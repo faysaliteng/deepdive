@@ -390,7 +390,7 @@ public static class Helper {
   static CacheRequest Ask(TreeScope scope) {
     CacheRequest c = new CacheRequest(); c.TreeScope = scope; c.TreeFilter = Automation.ControlViewCondition; c.AutomationElementMode = AutomationElementMode.Full;
     foreach (AutomationProperty p in new AutomationProperty[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.HelpTextProperty,
-      AutomationElement.AutomationIdProperty, AutomationElement.IsPasswordProperty, AutomationElement.IsEnabledProperty, AutomationElement.IsOffscreenProperty, AutomationElement.RuntimeIdProperty, ValuePattern.ValueProperty, TogglePattern.ToggleStateProperty, RangeValuePattern.ValueProperty }) c.Add(p);
+      AutomationElement.AutomationIdProperty, AutomationElement.IsPasswordProperty, AutomationElement.FrameworkIdProperty, AutomationElement.IsEnabledProperty, AutomationElement.IsOffscreenProperty, AutomationElement.RuntimeIdProperty, ValuePattern.ValueProperty, TogglePattern.ToggleStateProperty, RangeValuePattern.ValueProperty }) c.Add(p);
     foreach (object[] p in PATTERNS) c.Add((AutomationProperty)p[0]);
     return c;
   }
@@ -405,12 +405,17 @@ public static class Helper {
     n["x"] = (int)Math.Round(r.X); n["y"] = (int)Math.Round(r.Y); n["w"] = (int)Math.Round(r.Width); n["h"] = (int)Math.Round(r.Height);
     return true;
   }
+  static readonly string[] NAMED = { "Chrome", "Gecko", "XAML", "WPF", "InternetExplorer" };
   static Dictionary<string, object> Node(AutomationElement e, int i, int parent, int depth, int[] focus) {
     Dictionary<string, object> n = D("i", i, "p", parent, "d", depth, "role", RoleOf(e));
     // What is scrolled out of view has a place, but not on the screen.
     bool seen = !Is(Cached(e, AutomationElement.IsOffscreenProperty)) && Frame(e, n);
-    string s = Cached(e, AutomationElement.NameProperty) as string; if (!string.IsNullOrEmpty(s)) n["title"] = Clip(s, 120);
-    s = Cached(e, AutomationElement.HelpTextProperty) as string; if (!string.IsNullOrEmpty(s)) n["desc"] = Clip(s, 120);
+    // A plain Windows password box without a label gives what was typed as its name: only toolkits that never do that are asked.
+    bool hush = Is(Cached(e, AutomationElement.IsPasswordProperty)) && Array.IndexOf(NAMED, Cached(e, AutomationElement.FrameworkIdProperty) as string) < 0; string s;
+    if (!hush) {
+      s = Cached(e, AutomationElement.NameProperty) as string; if (!string.IsNullOrEmpty(s)) n["title"] = Clip(s, 120);
+      s = Cached(e, AutomationElement.HelpTextProperty) as string; if (!string.IsNullOrEmpty(s)) n["desc"] = Clip(s, 120);
+    }
     s = Cached(e, AutomationElement.AutomationIdProperty) as string; if (!string.IsNullOrEmpty(s)) n["ident"] = Clip(s, 120);
     if (Is(Cached(e, AutomationElement.IsPasswordProperty))) n["subrole"] = "AXSecureTextField";
     else if (seen) {
@@ -501,6 +506,7 @@ public static class Helper {
         if (Secure(n)) throw new HelperError("secure", "a password field is never read");
         string t = "";
         if (e.TryGetCurrentPattern(TextPattern.Pattern, out p)) t = ((TextPattern)p).DocumentRange.GetText(-1);
+        t = t.TrimEnd(); // a console hands over its whole buffer, thousands of empty lines at the end
         if (t.Length == 0 && e.TryGetCurrentPattern(ValuePattern.Pattern, out p)) t = ((ValuePattern)p).Current.Value ?? "";
         if (t.Length == 0) t = e.Current.Name ?? "";
         res["text"] = t.Length > 20000 ? t.Substring(t.Length - 20000) : t; return res;

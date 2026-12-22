@@ -515,6 +515,7 @@ test('native: Windows and Linux helpers speak the protocol, trees are normalised
     assert.ok(new RegExp(`cmd == '${cmd}'`).test(py), `linux: ${cmd}`);
   }
   assert.ok(/PostMessage/.test(cs) && /SendInput/.test(cs), 'Windows posts to a pid or sends input');
+  assert.ok(/if \(!hush\) \{\s+s = Cached\(e, AutomationElement\.NameProperty\)/.test(cs), 'the name of a plain password box is what was typed: it is not passed on');
   assert.ok(/IsPassword/.test(cs), 'Windows masks password fields');
   assert.ok(/generate_mouse_event/.test(py) && /generate_keyboard_event/.test(py), 'Linux drives through AT-SPI device events');
   assert.ok(/password text/.test(py));
