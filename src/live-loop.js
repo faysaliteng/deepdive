@@ -138,13 +138,14 @@ function createLiveLoop(deps = {}) {
    *   `app` is opened first; the pictures show the whole screen, or with `view: 'app'` only that app's window;
    *   `session` is an
    *   open realtime session (pre-warmed) or `openSession` opens one: async ({ instructions, tools, onEvent }) → session.
+   *   `words`: what the user said themselves, where a chat model wrote the task: only their words allow a payment without a card.
    */
-  async function run({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen' } = {}) {
+  async function run({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen', words = null } = {}) {
     if (!task || !String(task).trim()) throw Object.assign(new Error('Deepdive needs a task'), { code: 'no_task' });
     if (current && current.status === 'running') throw Object.assign(new Error('Deepdive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('Deepdive needs a live-video model (a realtime session)'), { code: 'no_live' });
     const prof = speedProfile(speed);
-    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), app, status: 'running', stopReason: '', paused: false,
+    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: mode === 'background' ? 'background' : 'drive',
       verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
@@ -542,7 +543,7 @@ function createLiveLoop(deps = {}) {
       let verdict = judge && approvals !== 'task' ? await judge.judge(input) : { ...gate.decide(input), tier: 'rules' };
       if (to && verdict.verdict === 'allow') { const end = elFromHit(await elementAt(to)); if (end) verdict = { ...gate.decide({ ...input, command: { ...cmd, x: to.x, y: to.y, id: 'under' }, element: end }), tier: 'rules' }; }
       if (approvals === 'task') {
-        if (verdict.verdict === 'confirm') verdict = { ...verdict, verdict: needs(verdict, cmd, r.task) };
+        if (verdict.verdict === 'confirm') verdict = { ...verdict, verdict: needs(verdict, cmd, r.words) };
         // The reviewer's look costs seconds: it runs alongside, and a refusal stops the run.
         if (judge && ['allow', 'pause'].includes(verdict.verdict)) Promise.resolve(judge.judge(input)).then((v) => {
           if (!v || v.tier === 'rules' || v.verdict === 'allow') return;

@@ -130,13 +130,18 @@ function createAgent(o = {}) {
     const s = liveSession; liveSession = null;
     if (s) { try { s.close(); } catch (_) {} emit({ type: 'deepdive', kind: 'warm_closed', why }); }
   }
+  /** The waiting session, if it is still open and of the model that is chosen now (the user may have switched since). */
+  function waiting(rt) {
+    const s = liveSession && liveSession.isOpen && liveSession.isOpen() ? liveSession : null;
+    return s && (!s.backend || !rt.backend || (s.backend === rt.backend && (s.model || '') === (rt.model || ''))) ? s : null;
+  }
   /** Open the realtime session ahead of the task (setup only: no frame, no text), so a run's first command is not a cold start. One at a time. */
   let opening = null;
   function openAhead() { if (!opening) opening = openOne().finally(() => { opening = null; }); return opening; }
   async function openOne() {
     const rt = realtime();
     if (!rt || !live) return null;
-    if (liveSession && liveSession.isOpen && liveSession.isOpen()) return { session: liveSession, ms: 0 };
+    if (waiting(rt)) return { session: liveSession, ms: 0 };
     dropSession('reopen');
     const t0 = Date.now();
     const s = await rt.open({ instructions: liveInstructions({ coords: rt.coords || 'px' }), tools: LIVE_TOOLS, onEvent: (ev) => { if (ev.kind === 'closed' || ev.kind === 'error') { if (liveSession === s) { liveSession = null; if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; } } } }, openTimeoutMs: 10000 });
@@ -173,7 +178,8 @@ function createAgent(o = {}) {
     if (live.status().running) throw Object.assign(new Error('Deepdive is already running'), { code: 'busy' });
     active = true;
     if (opening) { try { await opening; } catch (_) {} }
-    const pre = liveSession && liveSession.isOpen && liveSession.isOpen() ? liveSession : null;
+    const pre = waiting(rt);
+    if (!pre) dropSession('switched');
     if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
     try {
       return await live.run({ ...rest, maxMs: rest.maxMs || (maxTurns ? Math.min(600000, maxTurns * 30000) : undefined), session: pre, openSession: (sess) => rt.open({ ...sess, instructions: liveInstructions({ coords: rt.coords || 'px' }), openTimeoutMs: 10000 }) });

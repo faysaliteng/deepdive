@@ -2,14 +2,16 @@
 
 # Deepdive
 
-A computer-use agent for macOS. It looks at pictures of the screen and works in apps and browsers with real clicks and
+A computer-use agent for macOS and Windows. It looks at pictures of the screen and works in apps and browsers with real clicks and
 keystrokes, within one job. It is the engine behind *Deepdive* in [Akron Code](https://github.com/faysaliteng/akron-code)
 and runs without it.
 
 There are two ways to use it: **from Claude** as an MCP server (no API key), or **on its own** with an OpenAI Realtime or
 Gemini Live key.
 
-**Status: early, macOS only.** It takes over the real mouse and keyboard while it works, and does one job at a
+**Status: early.** macOS is used and tested by hand. On Windows, a scripted run on GitHub's Windows Server 2022 and 2025
+machines passes 22 of 22 checks in real apps (clicks, typing, windows, the sign, your own input); no live model has driven it
+there, and it has not been tried on a Windows 10 or 11 PC yet. It takes over the real mouse and keyboard while it works, and does one job at a
 time. It can make mistakes, so stay at the screen while it runs.
 
 ## See it work
@@ -57,7 +59,8 @@ This one is shown four times faster; its clock is not.
 
 ## Install
 
-You need macOS, Node 20 or newer, and the Xcode Command Line Tools (`xcode-select --install`).
+You need Node 20 or newer. On macOS also the Xcode Command Line Tools (`xcode-select --install`). Windows needs nothing more:
+its own PowerShell compiles the helper when Deepdive starts, so skip `npm run build:helper`.
 
 ```bash
 git clone https://github.com/faysaliteng/deepdive.git
@@ -72,7 +75,9 @@ Then add it to Claude Code:
 claude mcp add --scope user deepdive -- node "$PWD/bin/deepdive.js" mcp
 ```
 
-The app that starts it (Claude, or your terminal) must be allowed under *System Settings → Privacy & Security →
+In Windows PowerShell, write `"$PWD\bin\deepdive.js"` for the path.
+
+On macOS, the app that starts it (Claude, or your terminal) must be allowed under *System Settings → Privacy & Security →
 Accessibility* and *Screen Recording*.
 
 ## Use it from Claude (MCP)
@@ -92,10 +97,10 @@ API key is needed. This is one picture per step, not the live stream described b
   Paying still asks, unless your prompt speaks of buying or paying. Password fields, CAPTCHAs and one-time codes are left
   to you, and lines that would wipe a disk or run a remote script are refused.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
-- `deepdive mcp --ask` brings back a macOS dialog for each app and each risky step.
-- **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac", at the end "Deepdive is done")
+- `deepdive mcp --ask` brings back a dialog for each app and each risky step.
+- **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac" or "this PC", at the end "Deepdive is done")
   and Deepdive's own pointer, which makes a wave where it clicks. Neither is in Claude's pictures, and clicks go through both.
-- Nothing is written to disk and no port is opened. The host app needs macOS Accessibility and Screen Recording.
+- Nothing is written to disk and no port is opened. On macOS the host app needs Accessibility and Screen Recording.
 
 ## How it works on its own
 
@@ -128,8 +133,8 @@ node bin/deepdive.js see --app Calculator
 node bin/deepdive.js run "add 2 and 3" --app Calculator
 ```
 
-macOS only for now: the screen stream comes from the macOS helper. The few questions that remain appear in the
-terminal. To use a helper built elsewhere, point `AKRON_COMPUTER_HELPER` at it.
+The few questions that remain appear in the terminal. To use a macOS helper built elsewhere, point
+`AKRON_COMPUTER_HELPER` at it. A Windows program that runs as administrator does not take clicks from one that does not.
 
 ## The provider interface
 
@@ -194,7 +199,7 @@ src/                perception (ax-snapshot, grounding, perceive, watch, web), t
                     chat-model helpers (planner, model, loop; not used by a run), safety (gate, judge, grants), input (monitor, native*), journal, voice
 src/mcp.js          the MCP server for Claude (with caller-session, dialog and badge)
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
-native/             the macOS helper (Swift), and unfinished Windows UIA and Linux AT-SPI helpers
+native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
 bin/deepdive.js     the CLI demo
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
