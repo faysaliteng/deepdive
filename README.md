@@ -12,6 +12,25 @@ Gemini Live key.
 **Status: early, macOS only.** It takes over the real mouse and keyboard while it works, and does one job at a
 time. It can make mistakes, so stay at the screen while it runs.
 
+## See it work
+
+Claude Opus 5.6 does each job below through Deepdive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
+of the whole job, Claude's thinking included. The Mac was busy with other work (load 100 to 290), so these are not best cases.
+
+**Browser: 20 targets in order.** 20 of 20 hit, in 3.3 s of clicking; 11.5 s for the whole job.
+
+![Safari: 20 numbered targets are clicked in order](assets/demo-targets.webp)
+
+**A long document, finished from one prompt.** Title and seven headings, a misspelt name corrected in 9 places, a new
+summary written from the text, page numbers, a table of contents, saved: 127 s. Checked in the saved file.
+This one is shown four times faster; its clock is not.
+
+![LibreOffice Writer: a plain report gets styles, a summary, page numbers and a table of contents](assets/demo-report.webp)
+
+**A small edit.** Title bold and centred, a line added at the end: 8.1 s, in real time.
+
+![TextEdit: a title is formatted and a line is added](assets/demo-textedit.webp)
+
 ## Install
 
 You need macOS, Node 20 or newer, and the Xcode Command Line Tools (`xcode-select --install`).
@@ -150,7 +169,7 @@ providers/          the provider interface, six adapters, the realtime transport
 src/                perception (ax-snapshot, grounding, perceive, watch, web), the live loop (live-loop),
                     chat-model helpers (planner, model, loop; not used by a run), safety (gate, judge, grants), input (monitor, native*), journal, voice
 src/mcp.js          the MCP server for Claude (with caller-session, dialog and badge)
-assets/             the logo (svg, png) and the banner; colours #1ACCB8 to #082E6B
+assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), and unfinished Windows UIA and Linux AT-SPI helpers
 bin/deepdive.js     the CLI demo
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
