@@ -37,7 +37,7 @@ Accessibility* and *Screen Recording*.
 `deepdive mcp` is an MCP server on stdin/stdout. Claude looks at each picture and gives the next step itself, so no
 API key is needed. This is one picture per step, not the live stream described below.
 
-- **Tools:** `deepdive_start`, `deepdive_step` (click, type, key, scroll, open, wait, look), `deepdive_steps` (several
+- **Tools:** `deepdive_start`, `deepdive_step` (click, drag, type, key, scroll, open, wait, look), `deepdive_steps` (several
   at once), `deepdive_finish`, `deepdive_stop`. One job at a time; a job can move between browsers and apps with `open`.
 - **Few calls.** `deepdive_start` can carry the keyboard steps, and with `expect` a job ends by itself once that text is
   on the screen, so a simple job is one call. In a group of clicks, each one first checks that the control under its
@@ -50,8 +50,8 @@ API key is needed. This is one picture per step, not the live stream described b
   to you, and lines that would wipe a disk or run a remote script are refused.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `deepdive mcp --ask` brings back a macOS dialog for each app and each risky step.
-- **On the screen** while Claude works: a small sign at the top ("Deepdive is using this Mac") and Deepdive's own pointer,
-  which makes waves where it clicks. Neither is in Claude's pictures, and clicks go through both.
+- **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac", at the end "Deepdive is done")
+  and Deepdive's own pointer, which makes a wave where it clicks. Neither is in Claude's pictures, and clicks go through both.
 - Nothing is written to disk and no port is opened. The host app needs macOS Accessibility and Screen Recording.
 
 ## How it works on its own
@@ -59,7 +59,7 @@ API key is needed. This is one picture per step, not the live stream described b
 - **Live only.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
   something changes); its function calls run the moment they arrive. It needs an **OpenAI Realtime** key (default,
   `gpt-realtime-2.1`) or a **Gemini Live** key. Without one it says so; there is no text-planner fallback.
-- **One command vocabulary** as function calls: click, type, key, scroll, open, look, wait, say, ask, done, and
+- **One command vocabulary** as function calls: click, drag, type, key, scroll, open, look, wait, say, ask, done, and
   `do` for several steps in one answer. Each carries the id of the picture it was based on; a command based on a stale picture is refused.
 - **Pixel clicks.** A click goes to the picture's pixel position as a real mouse event. It is never moved to an
   accessibility element. With OpenAI, a click first gets an enlarged, gridded cut-out for a second, finer aim.

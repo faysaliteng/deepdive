@@ -1156,6 +1156,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             postMouse(t.drag, CGPoint(x: (p1.x + (p2.x - p1.x) * k).rounded(), y: (p1.y + (p2.y - p1.y) * k).rounded()), b, clicks: 1)
             sleepMs(12)
         }
+        sleepMs(40) // the app has to see the end point before the button comes up
         postMouse(t.up, p2, b, clicks: 1)
         return ["ok": true]
     case "scroll":
@@ -1281,9 +1282,10 @@ final class DivePointer {
     let arrow = CALayer()
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     var shown = false
+    var arrives = 0.0 // when the pointer is where it is going
     init() {
         let screen = NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: side, height: side)
-        win = overlayPanel(screen, level: .floating)
+        win = overlayPanel(screen, level: .screenSaver) // above menus and lists too, or it vanishes behind the menu it clicks in
         let v = NSView(frame: NSRect(origin: .zero, size: screen.size)); v.wantsLayer = true
         win.contentView = v
         let all = CGRect(x: 0, y: 0, width: side, height: side), c = side / 2
@@ -1320,26 +1322,44 @@ final class DivePointer {
         p.closeSubpath()
         return p
     }
-    func click(_ x: Double, _ y: Double) {
+    /// Where the mouse is now, from the start of a job on: the pointer is there also while Deepdive only types.
+    func rest() {
+        if shown { return }
+        guard let main = NSScreen.screens.first else { return }
+        let m = NSEvent.mouseLocation
+        go(Double(m.x), Double(main.frame.maxY - m.y), wave: false)
+    }
+    /// Moves to a point (with a wave where it clicks); `over`: how long the way takes.
+    func go(_ x: Double, _ y: Double, wave: Bool, over: Double = 0) {
         guard let main = NSScreen.screens.first else { return }
         let global = NSPoint(x: CGFloat(x), y: main.frame.maxY - CGFloat(y))
         if let on = NSScreen.screens.first(where: { NSMouseInRect(global, $0.frame, false) }), on.frame != win.frame {
             win.setFrame(on.frame, display: false); shown = false // a click on another display
         }
         let to = CGPoint(x: global.x - win.frame.minX, y: global.y - win.frame.minY)
-        let glide = calm || !shown ? 0 : 0.07
+        // Far takes longer than near, so that the eye can follow; on its way there already, it just goes on.
+        let at = arrow.presentation()?.position ?? arrow.position, now = CACurrentMediaTime()
+        let same = shown && hypot(arrow.position.x - to.x, arrow.position.y - to.y) < 1
+        let glide = calm || !shown ? 0 : same ? Swift.max(0, arrives - now) : over > 0 ? over : Swift.min(0.24, 0.09 + Double(hypot(at.x - to.x, at.y - to.y)) / 5000)
+        arrives = now + glide
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        if glide > 0 {
+        if glide > 0 && !same {
             let move = CABasicAnimation(keyPath: "position")
-            move.fromValue = arrow.presentation()?.position ?? arrow.position; move.toValue = to
-            move.duration = glide; move.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            move.fromValue = at; move.toValue = to
+            move.duration = glide; move.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             arrow.add(move, forKey: "position")
         }
         arrow.position = to; arrow.opacity = 1
         CATransaction.commit()
         system.hide(true)
         shown = true
-        if calm { return }
+        if !calm && wave { ripple(to, after: glide) }
+    }
+    /// Typing: a small wave from where the pointer stands.
+    func pulse() { if shown && !calm { ripple(arrow.position, after: 0) } }
+    /// The user has the mouse: their arrow is back, and Deepdive's stays, pale, where it was.
+    func dim() { if shown { CATransaction.begin(); CATransaction.setDisableActions(true); arrow.opacity = 0.4; CATransaction.commit(); system.hide(false); shown = false } }
+    func ripple(_ to: CGPoint, after glide: Double) {
         let ring = CAShapeLayer(); ring.bounds = CGRect(x: 0, y: 0, width: side, height: side); ring.position = to; ring.contentsScale = 2
         ring.path = waveRing(12); ring.fillColor = nil; ring.strokeColor = DEEPDIVE_TEAL.cgColor; ring.lineWidth = 1.8; ring.opacity = 0
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -1359,7 +1379,7 @@ func runBadge() -> Never {
     // Never an app that can be in front: as an accessory app it took the focus when it started, and keys went to it.
     NSApplication.shared.setActivationPolicy(.prohibited)
     let h: CGFloat = 30
-    let win = overlayPanel(NSRect(x: 0, y: 0, width: 200, height: h), level: .floating) // above the apps, below an approval dialog
+    let win = overlayPanel(NSRect(x: 0, y: 0, width: 200, height: h), level: .screenSaver) // on top of everything, in every space and beside full-screen apps, whatever app is in front
     win.hasShadow = true
     let back = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: h))
     back.wantsLayer = true
@@ -1370,8 +1390,8 @@ func runBadge() -> Never {
     let words = NSTextField(labelWithString: "")
     back.addSubview(words)
     win.contentView = back
-    func show(_ note: String) {
-        let t = NSMutableAttributedString(string: "Deepdive is using this Mac", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white])
+    func show(_ note: String, title: String = "Deepdive is using this Mac") {
+        let t = NSMutableAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white])
         if !note.isEmpty { t.append(NSAttributedString(string: "   " + note, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor(white: 1, alpha: 0.70)])) }
         words.attributedStringValue = t
         words.sizeToFit()
@@ -1390,14 +1410,22 @@ func runBadge() -> Never {
         while let l = readLine() {
             guard let d = l.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { continue }
             DispatchQueue.main.async {
-                if let t = o["text"] as? String { show(String(t.prefix(60))) }
-                if let c = o["click"] as? [Any], c.count == 2 { pointer.click(num(c[0]), num(c[1])) }
+                if let t = o["text"] as? String { show(String(t.prefix(60)), title: String(((o["title"] as? String) ?? "Deepdive is using this Mac").prefix(40))) }
+                if let c = o["click"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: true) }
+                if let c = o["move"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: false, over: Swift.min(1, num(o["ms"], 0) / 1000)) }
+                if o["pulse"] as? Bool == true { pointer.pulse() }
+                if o["dim"] as? Bool == true { pointer.dim() }
+                if o["cursor"] as? Bool == true { pointer.rest() }
                 if o["cursor"] as? Bool == false { pointer.hide() }
             }
         }
         exit(0) // the parent closed it, or is gone
     }
     setvbuf(stdout, nil, _IOLBF, 0)
+    // Another app came to the front, or another space: both go back on top of whatever that one shows.
+    for n in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+        NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { _ in win.orderFrontRegardless(); pointer.win.orderFrontRegardless() }
+    }
     DispatchQueue.main.async { send(["evt": "ready", "pid": Int(getpid())]) }
     while true { RunLoop.main.run(mode: .default, before: .distantFuture) } // not app.run(): that activates
 }
