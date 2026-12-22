@@ -21,7 +21,7 @@ function child(answer = () => null) {
 
 test('Windows: the helper starts through Windows\' own PowerShell, and hit, stream and open reach it', async () => {
   assert.strictEqual(powershell({ SystemRoot: 'D:\\Win' }), 'D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
-  assert.ok(scriptPath(REL, { resourcesPath: '/app/resources', exists: (p) => p.startsWith('/app/') }).startsWith('/app/resources/native/computer-helper-win'), 'a packaged app runs the script beside its archive');
+  assert.ok(scriptPath(REL, { resourcesPath: '/app/resources', exists: (p) => /^.app./.test(p) }).replace(/\\/g, '/').startsWith('/app/resources/native/computer-helper-win'), 'a packaged app runs the script beside its archive');
   let got; spawnWin('S.ps1', ['--badge'], { stdio: 'x' }, (b, a, o) => { got = [b, a, o]; });
   assert.ok(/powershell\.exe$/.test(got[0]) && got[1].slice(-3).join() === '-File,S.ps1,--badge' && got[2].windowsHide === true);
   const calls = [];

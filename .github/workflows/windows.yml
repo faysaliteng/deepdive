@@ -23,6 +23,11 @@ jobs:
       - name: The helper compiles
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File native/computer-helper-win/AkronUiaHelper.ps1 --version
+      - name: Edge without its welcome pages
+        shell: pwsh
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
       - name: Real apps
         shell: pwsh
         run: node test/windows-live.js pictures

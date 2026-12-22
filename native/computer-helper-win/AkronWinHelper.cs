@@ -251,7 +251,8 @@ public static class Helper {
   static List<IntPtr> AppWindows() {
     List<IntPtr> l = new List<IntPtr>();
     Native.EnumWindows(delegate (IntPtr h, IntPtr x) {
-      if (!Native.IsWindowVisible(h) || Cloaked(h) || TextOf(h).Length == 0) return true;
+      if (!Native.IsWindowVisible(h) || Cloaked(h)) return true;
+      if (TextOf(h).Length == 0) { Native.RECT r = RectOf(h); if (r.R - r.L < 300 || r.B - r.T < 200 || Native.GetWindow(h, 4) != IntPtr.Zero) return true; } // a welcome page can be without a title
       int ex = Native.GetWindowLong(h, -20);
       if ((ex & 0x80) != 0 || (ex & 0x08000000) != 0) return true; // tool windows, windows that never come to the front
       string c = ClassOf(h); if (c == "Progman" || c == "WorkerW") return true;
@@ -883,6 +884,7 @@ public static class Helper {
         if (b.Width < 2) { Native.SetWindowPos(Handle, IntPtr.Zero, -32000, -32000, 0, 0, 0x1 | 0x4 | 0x10); return; }
         using (Bitmap flat = new Bitmap(b.Width, b.Height, PixelFormat.Format32bppRgb)) {
           using (Graphics g = Graphics.FromImage(flat)) { g.Clear(NOTHING); g.DrawImageUnscaled(b, 0, 0); }
+          Harden(b, flat);
           Native.SetWindowPos(Handle, IntPtr.Zero, x, y, b.Width, b.Height, 0x4 | 0x10 | 0x100);
           using (Graphics g = Graphics.FromHwnd(Handle)) g.DrawImageUnscaled(flat, 0, 0);
         }
@@ -891,6 +893,13 @@ public static class Helper {
       IntPtr screen = Native.GetDC(IntPtr.Zero), dc = Native.CreateCompatibleDC(screen), h = b.GetHbitmap(Color.FromArgb(0)), old = Native.SelectObject(dc, h);
       try { Native.POINT p, z; p.X = x; p.Y = y; z.X = 0; z.Y = 0; Native.SIZE s; s.W = b.Width; s.H = b.Height; Native.BLENDFUNCTION f; f.Op = 0; f.Flags = 0; f.Alpha = alpha; f.Format = 1; Native.UpdateLayeredWindow(Handle, screen, ref p, ref s, dc, ref z, 0, ref f, 2); }
       finally { Native.SelectObject(dc, old); Native.DeleteObject(h); Native.DeleteDC(dc); Native.ReleaseDC(IntPtr.Zero, screen); }
+    }
+    /// Half-clear pixels cannot be half clear here: they are drawn in full, or not at all.
+    static unsafe void Harden(Bitmap from, Bitmap to) {
+      Rectangle all = new Rectangle(0, 0, from.Width, from.Height);
+      BitmapData a = from.LockBits(all, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb), b = to.LockBits(all, ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+      try { for (int y = 0; y < all.Height; y++) { uint* p = (uint*)((byte*)a.Scan0 + y * a.Stride), q = (uint*)((byte*)b.Scan0 + y * b.Stride); for (int x = 0; x < all.Width; x++) q[x] = (p[x] >> 24) < 90 ? (uint)NOTHING.ToArgb() : p[x] | 0xFF000000; } }
+      finally { from.UnlockBits(a); to.UnlockBits(b); }
     }
     public void OnTop() { Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40); }
   }

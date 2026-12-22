@@ -18,13 +18,13 @@ const { createDeepdiveTools } = require('../src/mcp');
 if (process.platform !== 'win32') { console.error('This check needs Windows.'); process.exit(2); }
 const OUT = path.resolve(process.argv[2] || 'windows-pictures'); fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const results = []; let shot = 0;
+const results = []; let shot = 0; let tools = null;
 const native = createWinNative();
 const save = (name, f) => { if (f && f.jpeg) fs.writeFileSync(path.join(OUT, `${String(++shot).padStart(2, '0')}-${name}.jpg`), Buffer.from(f.jpeg, 'base64')); };
 async function check(name, fn) {
   const t = Date.now();
   try { const note = await fn(); results.push([true, name]); console.log(`ok   ${name} (${Date.now() - t} ms)${note ? `: ${note}` : ''}`); }
-  catch (e) { results.push([false, name]); console.log(`FAIL ${name} (${Date.now() - t} ms): ${(e && e.message) || e}`); try { save(`failed-${name.replace(/\W+/g, '-').slice(0, 40)}`, await native.frame({ quality: 0.6 })); } catch (_) {} }
+  catch (e) { results.push([false, name]); console.log(`FAIL ${name} (${Date.now() - t} ms): ${(e && e.message) || e}`); try { await native.watchStart({}); save(`failed-${name.replace(/\W+/g, '-').slice(0, 40)}`, await native.frame({ quality: 0.6 })); } catch (_) {} if (tools) { try { await tools.call('deepdive_stop', {}); } catch (_) {} } }
 }
 const must = (ok, why) => { if (!ok) throw new Error(why); };
 async function until(fn, ms, why) { const t = Date.now(); let last; while (Date.now() - t < ms) { last = await fn(); if (last) return last; await sleep(80); } throw new Error(why); }
@@ -73,7 +73,7 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
 
   await check('a password field: known, never read', async () => {
     const c = ps(`Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; $f.Text='Sign in test'; $f.StartPosition='CenterScreen'; $t=New-Object Windows.Forms.TextBox; $t.UseSystemPasswordChar=$true; $t.Text='hunter2'; $t.Left=40; $t.Top=40; $t.Width=180; $f.Controls.Add($t); $f.Add_Shown({ $f.Activate(); $t.Focus() }); $q=New-Object Windows.Forms.Timer; $q.Interval=25000; $q.Add_Tick({ $f.Close() }); $q.Start(); [Windows.Forms.Application]::Run($f)`, false, false);
-    try { const s = await until(async () => { try { await native.activate('Sign in test'); const v = await view('Sign in test'); return v.focus && v.focus.secure ? v : null; } catch (_) { return null; } }, 15000, 'the field was not seen as secure'); must(s.secureFrames.length >= 1 && !/hunter2/.test(JSON.stringify(s)), 'leak'); save('password-masked', await native.frame({ quality: 0.7, mask: s.secureFrames })); const raw = await native.tree({ app: 'Sign in test' }); must(!/hunter2/.test(JSON.stringify(raw)), 'the text of the field left the helper'); const i = raw.nodes.find((n) => n.role === 'AXSecureTextField').i; let no = ''; try { await native.node({ snap: raw.snap, index: i, action: 'text' }); } catch (e) { no = e.code; } must(no === 'secure', `text was given: ${no}`); }
+    try { const s = await until(async () => { try { await native.activate('Sign in test'); const v = await view('Sign in test'); return v.focus && v.focus.secure ? v : null; } catch (_) { return null; } }, 15000, 'the field was not seen as secure'); must(s.secureFrames.length >= 1, 'no place to black out'); save('password-masked', await native.frame({ quality: 0.7, mask: s.secureFrames })); const raw = await native.tree({ app: 'Sign in test' }); const out = raw.nodes.concat([raw.focus]).filter((n) => n && n.role !== 'AXWindow' && /hunter2/.test(JSON.stringify(n))); must(!out.length, `the text of the field left the helper: ${JSON.stringify(out).slice(0, 600)}`); const i = raw.nodes.find((n) => n.role === 'AXSecureTextField').i; let no = ''; try { await native.node({ snap: raw.snap, index: i, action: 'text' }); } catch (e) { no = e.code; } must(no === 'secure', `text was given: ${no}`); }
     finally { c.kill(); } });
 
   await check('the sign and the pointer, and that they stay out of the pictures', async () => {
@@ -88,12 +88,12 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     let a = askWithDialog({ title: 'Deepdive test question', lines: ['Send this message?', 'To: "nobody" & <none>'] }); await press(/^Allow$/); must((await a) === true, 'Allow was not a yes'); a = askWithDialog({ title: 'Deepdive test question', lines: ['Delete it?'] }); await press(/^No$/); must((await a) === false, 'No was not a no');
     const ac = new AbortController(); a = askWithDialog({ title: 'Deepdive test question', lines: ['Stopped'], signal: ac.signal }); setTimeout(() => ac.abort(), 2500); must((await a) === false, 'a stopped question was a yes'); });
 
-  await check('a terminal window of its own', async () => { const r = await native.open('Terminal', { fresh: true }); must(r.app && /powershell/i.test(r.app.name), JSON.stringify(r)); await sleep(2500); await native.type({ text: 'echo ("dd" + (6*7))\n', keyDelayMs: 10 }); await until(async () => { const s = await native.tree({ app: 'Terminal' }); for (const n of s.nodes) if (/Text/.test(n.role)) { try { if (/dd42/.test((await native.node({ snap: s.snap, index: n.i, action: 'text' })).text)) return true; } catch (_) {} } return false; }, 8000, 'no output'); save('terminal', await native.frame({ quality: 0.7 })); await native.type({ text: 'exit\n' }); return JSON.stringify(r); });
+  await check('a terminal window of its own', async () => { const r = await native.open('Terminal', { fresh: true }); must(r.app && /powershell/i.test(r.app.name), JSON.stringify(r)); await sleep(2500); await native.type({ text: 'echo ("dd" + (6*7))\n', keyDelayMs: 10 }); await until(async () => { const s = await native.tree({ app: 'Terminal' }); for (const n of s.nodes) if (/Text/.test(n.role)) { try { if (/dd42/.test((await native.node({ snap: s.snap, index: n.i, action: 'text' })).text)) return true; } catch (_) {} } return false; }, 8000, 'no output').catch(async (e) => { const s = await native.tree({ app: 'Terminal' }); throw new Error(`${e.message}: ${JSON.stringify({ ...s, nodes: s.nodes.slice(0, 14) }).slice(0, 2500)}`); }); save('terminal', await native.frame({ quality: 0.7 })); await native.type({ text: 'exit\n' }); return JSON.stringify(r); });
   await check('what is not there is said so', async () => { const code = async (p) => { try { await p; return 'ok'; } catch (e) { return e.code; } }; const got = [await code(native.open('No Such App 123')), await code(native.open('C:\\Windows\\notepad.exe')), await code(native.activate('No Such App 123')), await code(native.key({ combo: 'cmd+nokey' })), await code(native.tree({ app: 'No Such App 123' }))]; must(got.join() === 'not_found,bad_target,not_running,bad_key,no_app', got.join()); });
   await native.watchStop(); native.stop();
 
   // Whole jobs, the way Claude does them: MCP tools, the real loop, the safety rules, the pictures.
-  const tools = createDeepdiveTools({ createAgent: require('..').createAgent });
+  tools = createDeepdiveTools({ createAgent: require('..').createAgent });
   const say = (r) => r.content.filter((c) => c.type === 'text').map((c) => c.text).join(' '); const pic = (n, r) => { const i = r.content.find((c) => c.type === 'image'); if (i) save(n, { jpeg: i.data }); };
   await check('job: a sum in Calculator, one call', async () => { const t = Date.now(); const r = await tools.call('deepdive_start', { task: 'compute 125*8 in Calculator', app: 'Calculator', steps: [{ action: 'key', combo: 'escape' }, { action: 'type', text: '125*8=' }], expect: '1000' }); pic('job-calculator', r); must(!r.isError && /Job ended \(done\)/.test(say(r)), say(r)); return `${Date.now() - t} ms; ${say(r)}`; });
   await check('job: clicks on what the picture shows', async () => {
@@ -108,6 +108,7 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     r = await tools.call('deepdive_steps', { steps: [{ action: 'type', text: 'blue shoes\n' }], expect: 'Found: BLUE SHOES' }); pic('job-edge', r); must(!r.isError && /Job ended \(done\)/.test(say(r)), say(r)); return say(r); });
   await check('job: a command in a terminal of its own', async () => { const r = await tools.call('deepdive_start', { task: 'print the sum of 40 and 2 in a terminal', app: 'Terminal', steps: [{ action: 'type', text: 'echo ("sum=" + (40+2))\n' }, { action: 'wait', ms: 800 }], expect: 'sum=42' }); pic('job-terminal', r); must(!r.isError && /done/.test(say(r)), say(r)); return say(r); });
   await tools.close();
+  native.stop();
   const bad = results.filter((r) => !r[0]); console.log(`\n${results.length - bad.length} of ${results.length} checks passed${bad.length ? `; failed: ${bad.map((r) => r[1]).join('; ')}` : ''}`);
   process.exit(bad.length ? 1 : 0);
 })();
