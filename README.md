@@ -1,0 +1,162 @@
+# Deepdive
+
+A computer-use agent for macOS. It looks at pictures of the screen and works in apps and browsers with real clicks and
+keystrokes, within one job. It is the engine behind *Deepdive* in [Akron Code](https://github.com/faysaliteng/akron-code)
+and runs without it.
+
+There are two ways to use it: **from Claude** as an MCP server (no API key), or **on its own** with an OpenAI Realtime or
+Gemini Live key.
+
+**Status: early, macOS only.** It takes over the real mouse and keyboard while it works, and does one job at a
+time. It can make mistakes, so stay at the screen while it runs.
+
+## Install
+
+You need macOS, Node 20 or newer, and the Xcode Command Line Tools (`xcode-select --install`).
+
+```bash
+git clone https://github.com/faysaliteng/deepdive.git
+cd deepdive
+npm install
+npm run build:helper
+```
+
+Then add it to Claude Code:
+
+```bash
+claude mcp add --scope user deepdive -- node "$PWD/bin/deepdive.js" mcp
+```
+
+The app that starts it (Claude, or your terminal) must be allowed under *System Settings → Privacy & Security →
+Accessibility* and *Screen Recording*.
+
+## Use it from Claude (MCP)
+
+`deepdive mcp` is an MCP server on stdin/stdout. Claude looks at each picture and gives the next step itself, so no
+API key is needed. This is one picture per step, not the live stream described below.
+
+- **Tools:** `deepdive_start`, `deepdive_step` (click, type, key, scroll, open, wait, look), `deepdive_steps` (several
+  at once), `deepdive_finish`, `deepdive_stop`. One job at a time; a job can move between browsers and apps with `open`.
+- **Few calls.** `deepdive_start` can carry the keyboard steps, and with `expect` a job ends by itself once that text is
+  on the screen, so a simple job is one call. In a group of clicks, each one first checks that the control under its
+  point is still the one that was there at the start of the group, and stops if it is not.
+- **What Claude sees:** the window of the app it named, or the whole screen when it names none. The host app's own
+  windows are left out. The pictures become part of the conversation with Claude.
+- **Approvals** are macOS dialogs on the user's screen (No is the default); the tools cannot answer them. Each app asks
+  once per server start; Terminal text, sending, paying and deleting ask every time.
+- There is no second model to review unclear steps here, so text ending in Return asks in a web page unless the
+  address or search field has the focus.
+- Nothing is written to disk and no port is opened. The host app needs macOS Accessibility and Screen Recording.
+
+## How it works on its own
+
+- **Live only.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
+  something changes); its function calls run the moment they arrive. It needs an **OpenAI Realtime** key (default,
+  `gpt-realtime-2.1`) or a **Gemini Live** key. Without one it says so; there is no text-planner fallback.
+- **One command vocabulary** as function calls: click, type, key, scroll, open, look, wait, say, ask, done. Each
+  carries the id of the picture it was based on; a command based on a stale picture is refused.
+- **Pixel clicks.** A click goes to the picture's pixel position as a real mouse event. It is never moved to an
+  accessibility element. With OpenAI, a click first gets an enlarged, gridded cut-out for a second, finer aim.
+- **Accessibility is evidence, not aim.** It tells the safety gate what lies under the point, protects password
+  fields, checks which app and window are in front, and checks numbers in the final answer against the screen.
+- **Safety in code, not in the prompt.** A gate decides locally before every click, keystroke and key combo:
+  send, pay, delete, quit and destructive shortcuts hold for the user's answer; password fields are never typed
+  into (handover); a two-tier judge (a small fast model, then the main model) backs the rules for anything they
+  cannot classify. A fail-closed audit hook refuses the action when the ledger cannot be written.
+- **The user owns the input.** Their own mouse or keyboard pauses the agent at once, queued commands are
+  dropped, commands based on frames older than that input are refused, and Escape twice stops. Nothing is stored
+  except an expiring journal the host may encrypt. Streaming happens only during a task, and the host is told
+  when it is on.
+- **Measured.** Every command reports three latencies: observation → command, queue wait, execution.
+
+## Run it with just an API key
+
+```bash
+export OPENAI_API_KEY=...              # or GEMINI_API_KEY with --backend gemini; read it from your secret store
+node bin/deepdive.js see --app Calculator
+node bin/deepdive.js run "add 2 and 3" --app Calculator
+```
+
+macOS only for now: the screen stream comes from the macOS helper. Approval cards become questions in the
+terminal. To use a helper built elsewhere, point `AKRON_COMPUTER_HELPER` at it.
+
+## The provider interface
+
+A provider is a plain object; six adapters ship in `providers/`, and a host can hand in its own.
+
+```js
+provider = {
+  id, kind, model,
+  complete({ messages, tools, maxTokens, temperature, signal, onDelta })
+    → { text, toolCalls: [{ id, name, args }], usage, ms, model, finish },
+  warm?()                      // one tiny request, to open the connection while the user types
+  realtime?: { available(), open({ instructions, tools, onEvent }) → session }   // required to run a task
+}
+```
+
+Messages are in the OpenAI chat shape (`content` a string or parts of `text` / `image_url` data URLs); tools are
+`{ name, description, parameters }` JSON-schema functions. A realtime `session` has `sendFrame(jpegBase64,
+{ frameId, capturedAt })`, `sendText`, `sendAudio`, `commitAudio`, `sendToolResult`, `respond`, `interrupt`,
+`close`, and reports `ready | text | toolCall | turnDone | interrupted | error | closed` events.
+
+| kind | adapter | notes |
+| --- | --- | --- |
+| `anthropic` | `createAnthropic({ apiKey, model })` | Messages API, streamed, tools and images |
+| `openai` | `createOpenAI({ apiKey, model, realtimeModel })` | chat completions + Realtime websocket |
+| `gemini` | `createGemini({ apiKey, model, liveModel })` | generateContent SSE + Live API websocket |
+| `openai-compatible` | `createOpenAICompatible({ baseUrl, apiKey, model })` | any server with `/chat/completions` |
+| `ollama` | `createOllama({ model, baseUrl })` | a local server, no key |
+| `akron-tiny` | `createAkronTiny({ tiny })` | a host's small model as the fast tier |
+
+`createProvider(spec)` picks by `kind`; `providerFromEnv()` reads the variables above. No key is ever stored by
+this package: hosts pass keys in at run time.
+
+## Use it from a host
+
+```js
+const { createAgent, createProvider } = require('akron-deepdive');
+const agent = createAgent({
+  provider, fastProvider,                 // the main model and an optional fast tier
+  browser,                                // optional: a DOM adapter for a web surface
+  journalDir, grantsFile, cipher,         // storage under the host's data folder; optional line cipher
+  confirm, requestGrant,                  // the approval and per-app grant cards (async → boolean)
+  audit,                                  // a ledger; throwing refuses the action
+  hud, emit, openApp, capture, speak,     // overlay, events, app launcher, screenshots, speech
+  realtime, excludeBundle,                // a host-supplied live session factory; the host's own windows stay out of the capture
+});
+await agent.warm({ app: 'Calculator' });  // while the user is still typing
+const out = await agent.run({ task, app, speed: 'balanced', mode: 'background', });
+agent.stop(); agent.steer('use the second result'); agent.interrupt(); agent.status();
+```
+
+`run` resolves with `{ status: done | asked | stopped | denied | handover | failed | max_turns, message, actions,
+ms, timing: { obsToCmdMs, queueMs, execMs, … } }` and `emit` receives every event along the way
+(`started`, `turn`, `frame`, `action`, `nack`, `confirm`, `confirm_pill`, `paused`, `resumed`, `say`, `live`,
+`judged`, `warm`, `ended`).
+
+## Layout
+
+```
+index.js            createAgent and the public surface
+providers/          the provider interface, six adapters, the realtime transport
+src/                perception (ax-snapshot, grounding, perceive, watch, web), the live loop (live-loop),
+                    chat-model helpers (planner, model, loop; not used by a run), safety (gate, judge, grants), input (monitor, native*), journal, voice
+src/mcp.js          the MCP server for Claude (with caller-session and dialog)
+native/             the macOS helper (Swift), and unfinished Windows UIA and Linux AT-SPI helpers
+bin/deepdive.js     the CLI demo
+test/               runs with `npm test`; the one test that needs a live server skips without its variables
+```
+
+## Development
+
+```bash
+npm test                              # every test, no network, no real home folder touched
+DEEPDIVE_LIVE_BASE_URL=… DEEPDIVE_LIVE_API_KEY=… DEEPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
+```
+
+Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
+
+## License
+
+The [Akron Code Source-Available License](LICENSE.md): free to use, also at work; no rebranded redistribution. See
+[TRADEMARKS.md](TRADEMARKS.md).

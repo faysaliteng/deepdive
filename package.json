@@ -1,0 +1,37 @@
+{
+  "name": "akron-deepdive",
+  "version": "0.4.0",
+  "description": "A computer-use agent for macOS that works in apps and browsers from pictures of the screen: an MCP server for Claude, or on its own with an OpenAI Realtime or Gemini Live key.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "main": "index.js",
+  "bin": {
+    "deepdive": "bin/deepdive.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build:helper": "bash scripts/build-helper.sh"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0",
+    "ws": "^8.23.0"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "providers",
+    "native",
+    "bin",
+    "README.md",
+    "scripts",
+    "LICENSE.md",
+    "TRADEMARKS.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faysaliteng/deepdive.git"
+  },
+  "private": true
+}
