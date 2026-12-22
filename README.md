@@ -17,9 +17,33 @@ time. It can make mistakes, so stay at the screen while it runs.
 Claude Opus 5.6 does each job below through Deepdive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
 of the whole job, Claude's thinking included. The Mac was busy with other work (load 100 to 290), so these are not best cases.
 
+**Video: a trailer in DaVinci Resolve.** Six shots cut to four seconds each, music under them, a dissolve on every cut,
+zooms, a title, a colour grade on all shots, exported: 250 s from the prompt to the finished file. The clips were in the media
+pool already. The first 154 s are shown five times faster (the clock is real); the save dialog is left out, and another app
+that came to the front for a moment is blurred.
+
+![DaVinci Resolve: a 24 second trailer is cut, titled and graded](assets/demo-trailer.webp)
+
+The film it made (24 s, 1920×1080, with sound; here small and silent). Footage: NASA, which does not endorse this project.
+
+![The finished trailer: To the Moon](assets/demo-trailer-film.webp)
+
+**Photo: a dull picture graded.** Gain, contrast, saturation, temperature, a vignette, a still saved: 99 s (shown three times faster).
+
+![DaVinci Resolve: a dark photo becomes bright and warm](assets/demo-photo.webp)
+
+**An app, made and tried.** Claude types a tip calculator in VS Code, saves it, opens it in Safari and enters 80 and 15 %:
+92.00, after 82 s (shown three times faster).
+
+![VS Code and Safari: a tip calculator is written and used](assets/demo-app.webp)
+
 **Browser: 20 targets in order.** 20 of 20 hit, in 3.3 s of clicking; 11.5 s for the whole job.
 
 ![Safari: 20 numbered targets are clicked in order](assets/demo-targets.webp)
+
+**Browser: a shop.** Three things in the cart and a note on the parcel: 16.3 s, in real time (Safari's own start page is blurred).
+
+![Safari: a cart is filled and a note written](assets/demo-shop.webp)
 
 **A long document, finished from one prompt.** Title and seven headings, a misspelt name corrected in 9 places, a new
 summary written from the text, page numbers, a table of contents, saved: 127 s. Checked in the saved file.
