@@ -1,3 +1,5 @@
+![Deepdive: lets Claude use the mouse and keyboard of your Mac](assets/banner.png)
+
 # Deepdive
 
 A computer-use agent for macOS. It looks at pictures of the screen and works in apps and browsers with real clicks and
@@ -46,6 +48,8 @@ API key is needed. This is one picture per step, not the live stream described b
   once per server start; Terminal text, sending, paying and deleting ask every time.
 - There is no second model to review unclear steps here, so text ending in Return asks in a web page unless the
   address or search field has the focus.
+- **On the screen** while Claude works: a small sign at the top ("Deepdive is using this Mac") and Deepdive's own pointer,
+  which makes waves where it clicks. Neither is in Claude's pictures, and clicks go through both.
 - Nothing is written to disk and no port is opened. The host app needs macOS Accessibility and Screen Recording.
 
 ## How it works on its own
@@ -53,8 +57,8 @@ API key is needed. This is one picture per step, not the live stream described b
 - **Live only.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
   something changes); its function calls run the moment they arrive. It needs an **OpenAI Realtime** key (default,
   `gpt-realtime-2.1`) or a **Gemini Live** key. Without one it says so; there is no text-planner fallback.
-- **One command vocabulary** as function calls: click, type, key, scroll, open, look, wait, say, ask, done. Each
-  carries the id of the picture it was based on; a command based on a stale picture is refused.
+- **One command vocabulary** as function calls: click, type, key, scroll, open, look, wait, say, ask, done, and
+  `do` for several steps in one answer. Each carries the id of the picture it was based on; a command based on a stale picture is refused.
 - **Pixel clicks.** A click goes to the picture's pixel position as a real mouse event. It is never moved to an
   accessibility element. With OpenAI, a click first gets an enlarged, gridded cut-out for a second, finer aim.
 - **Accessibility is evidence, not aim.** It tells the safety gate what lies under the point, protects password
@@ -141,7 +145,8 @@ index.js            createAgent and the public surface
 providers/          the provider interface, six adapters, the realtime transport
 src/                perception (ax-snapshot, grounding, perceive, watch, web), the live loop (live-loop),
                     chat-model helpers (planner, model, loop; not used by a run), safety (gate, judge, grants), input (monitor, native*), journal, voice
-src/mcp.js          the MCP server for Claude (with caller-session and dialog)
+src/mcp.js          the MCP server for Claude (with caller-session, dialog and badge)
+assets/             the logo (svg, png) and the banner; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), and unfinished Windows UIA and Linux AT-SPI helpers
 bin/deepdive.js     the CLI demo
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
