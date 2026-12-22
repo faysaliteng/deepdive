@@ -74,6 +74,8 @@ public static class Native {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+  [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint f);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
   [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
@@ -312,18 +314,20 @@ public static class Helper {
     HashSet<IntPtr> before = new HashSet<IntPtr>(AppWindows());
     string via;
     if (fresh && Array.IndexOf(SHELLS, low) >= 0) {
-      // A console window of Deepdive's own, never a tab in the user's terminal.
+      // A console window of Deepdive's own, never a tab in the user's terminal. Through the shell: it must not inherit this
+      // process's pipes, a console host that finds pipes serves those instead of a window.
       ProcessStartInfo s = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "conhost.exe"), low == "cmd" || low == "command prompt" ? "cmd.exe" : "powershell.exe -NoLogo");
-      s.UseShellExecute = false; s.WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+      s.UseShellExecute = true; s.WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
       Process.Start(s); via = "console";
     } else {
       string id = StartMenu(low), exe = id == null ? Program(low) : null;
       if (id == null && exe == null) throw new HelperError("not_found", "no app named \"" + q + "\" in the Start menu");
-      if (id != null) Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + id + "\"") { UseShellExecute = false }); else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+      if (id != null) Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + id + "\"") { UseShellExecute = true }); else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
       via = id != null ? "start-menu" : "program";
     }
     // The window that is new now is the app's, whatever the program calls itself.
-    for (int k = 0; k < 160; k++) {
+    long asked = clock.ElapsedMilliseconds; // a browser's very first start takes ten seconds and more
+    for (int k = 0; clock.ElapsedMilliseconds - asked < 15000; k++) {
       Thread.Sleep(50);
       foreach (IntPtr h in AppWindows()) if (!before.Contains(h)) {
         Native.RECT r = RectOf(h); if (r.R - r.L < 60 || r.B - r.T < 40) continue;
@@ -832,6 +836,7 @@ public static class Helper {
   static void EndWithParent(Action last) { Thread t = new Thread(delegate () { StreamReader i = Input(); try { while (i.ReadLine() != null) { } } catch (Exception) { } if (last != null) last(); Environment.Exit(0); }); t.IsBackground = true; t.Start(); }
 
   // ---------------------------------------------------------------- --ask
+  // A program that was started hidden (no console window) has its first window hidden too, whatever it asks for: it is shown a second time.
   static int Ask() {
     Dictionary<string, object> o = Json().DeserializeObject(Input().ReadLine() ?? "{}") as Dictionary<string, object>;
     Application.EnableVisualStyles(); bool allow = false;
@@ -844,7 +849,7 @@ public static class Helper {
       Button no = new Button(), yes = new Button(); no.Text = "No"; yes.Text = "Allow"; no.AutoSize = yes.AutoSize = true; no.Click += delegate { f.Close(); }; yes.Click += delegate { allow = true; f.Close(); };
       row.Controls.Add(no); row.Controls.Add(yes); t.Controls.Add(l); t.Controls.Add(row); f.Controls.Add(t); f.CancelButton = no; f.AcceptButton = no; f.ActiveControl = no;
       System.Windows.Forms.Timer end = new System.Windows.Forms.Timer(); end.Interval = (int)Clamp(Num(o, "timeoutMs", 115000), 500, 600000); end.Tick += delegate { f.Close(); }; end.Start();
-      f.Shown += delegate { Native.SetForegroundWindow(f.Handle); Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id)); };
+      f.Shown += delegate { Native.ShowWindow(f.Handle, 5); Native.SetForegroundWindow(f.Handle); Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id)); };
       Application.Run(f);
     }
     Send(D("answer", allow ? "Allow" : "No"));
@@ -854,12 +859,35 @@ public static class Helper {
   // ---------------------------------------------------------------- --badge
   static readonly Color TEAL = Color.FromArgb(0x1A, 0xCC, 0xB8), DEEP = Color.FromArgb(0x08, 0x2E, 0x6B);
   /// A picture that floats above everything: clicks go through it, it never takes the focus, and no capture shows it.
+  /// Windows 10 does not hide a window with soft edges from captures; there it is painted plainly, one color standing for "nothing here".
   class Overlay : Form {
+    static readonly Color NOTHING = Color.FromArgb(9, 17, 35);
+    bool plain; public bool Hidden;
     public Overlay() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; }
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { CreateParams c = base.CreateParams; c.ExStyle |= 0x80000 | 0x20 | 0x8 | 0x08000000 | 0x80; return c; } }
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); if (Environment.GetEnvironmentVariable("DEEPDIVE_SHOW_IN_CAPTURE") != "1") Native.SetWindowDisplayAffinity(Handle, 0x11); }
+    protected override void OnPaintBackground(PaintEventArgs e) { }
+    /// Once, after the first picture.
+    public void KeepOut(bool show) {
+      Native.ShowWindow(Handle, 8);
+      Hidden = Native.SetWindowDisplayAffinity(Handle, 0x11);
+      if (!Hidden) {
+        int ex = Native.GetWindowLong(Handle, -20); Native.SetWindowLong(Handle, -20, ex & ~0x80000); Native.SetWindowLong(Handle, -20, ex);
+        Native.SetLayeredWindowAttributes(Handle, (uint)(NOTHING.R | NOTHING.G << 8 | NOTHING.B << 16), 255, 1); plain = true;
+        Hidden = Native.SetWindowDisplayAffinity(Handle, 0x11);
+      }
+      if (show) { Native.SetWindowDisplayAffinity(Handle, 0); Hidden = false; }
+    }
     public void Paint(Bitmap b, int x, int y, byte alpha) {
+      if (plain) {
+        if (b.Width < 2) { Native.SetWindowPos(Handle, IntPtr.Zero, -32000, -32000, 0, 0, 0x1 | 0x4 | 0x10); return; }
+        using (Bitmap flat = new Bitmap(b.Width, b.Height, PixelFormat.Format32bppRgb)) {
+          using (Graphics g = Graphics.FromImage(flat)) { g.Clear(NOTHING); g.DrawImageUnscaled(b, 0, 0); }
+          Native.SetWindowPos(Handle, IntPtr.Zero, x, y, b.Width, b.Height, 0x4 | 0x10 | 0x100);
+          using (Graphics g = Graphics.FromHwnd(Handle)) g.DrawImageUnscaled(flat, 0, 0);
+        }
+        return;
+      }
       IntPtr screen = Native.GetDC(IntPtr.Zero), dc = Native.CreateCompatibleDC(screen), h = b.GetHbitmap(Color.FromArgb(0)), old = Native.SelectObject(dc, h);
       try { Native.POINT p, z; p.X = x; p.Y = y; z.X = 0; z.Y = 0; Native.SIZE s; s.W = b.Width; s.H = b.Height; Native.BLENDFUNCTION f; f.Op = 0; f.Flags = 0; f.Alpha = alpha; f.Format = 1; Native.UpdateLayeredWindow(Handle, screen, ref p, ref s, dc, ref z, 0, ref f, 2); }
       finally { Native.SelectObject(dc, old); Native.DeleteObject(h); Native.DeleteDC(dc); Native.ReleaseDC(IntPtr.Zero, screen); }
@@ -892,12 +920,12 @@ public static class Helper {
     }
   }
   /// The arrow of deep water with a wave through it, its tip at (cx, cy).
-  static void DrawArrow(Graphics g, float cx, float cy) {
+  static void DrawArrow(Graphics g, float cx, float cy, bool shadow) {
     float[][] pts = { new float[] { 0, 0 }, new float[] { 0, 20.5f }, new float[] { 4.8f, 16 }, new float[] { 8, 23.8f }, new float[] { 11.6f, 22.3f }, new float[] { 8.4f, 14.8f }, new float[] { 14.8f, 14.8f } };
     PointF[] p = new PointF[pts.Length]; for (int i = 0; i < p.Length; i++) p[i] = new PointF(cx + pts[i][0] * ui, cy + pts[i][1] * ui);
     using (GraphicsPath path = new GraphicsPath()) using (Pen white = new Pen(Color.White, 3 * ui)) using (LinearGradientBrush water = new LinearGradientBrush(new RectangleF(cx - 2, cy - 1, 20 * ui, 26 * ui), TEAL, DEEP, 90f)) using (Pen crest = new Pen(Color.FromArgb(230, 255, 255, 255), 1.4f * ui)) {
       path.AddPolygon(p); white.LineJoin = LineJoin.Round;
-      using (GraphicsPath sh = (GraphicsPath)path.Clone()) using (Matrix m = new Matrix()) using (Pen dark = new Pen(Color.FromArgb(70, 0, 0, 0), 4 * ui)) { m.Translate(0, 1.2f * ui); sh.Transform(m); dark.LineJoin = LineJoin.Round; g.DrawPath(dark, sh); }
+      if (shadow) using (GraphicsPath sh = (GraphicsPath)path.Clone()) using (Matrix m = new Matrix()) using (Pen dark = new Pen(Color.FromArgb(70, 0, 0, 0), 4 * ui)) { m.Translate(0, 1.2f * ui); sh.Transform(m); dark.LineJoin = LineJoin.Round; g.DrawPath(dark, sh); }
       g.DrawPath(white, path); g.FillPath(water, path); g.SetClip(path);
       List<PointF> w = new List<PointF>(); w.Add(new PointF(cx - 3 * ui, cy + 11.5f * ui)); for (int k = 0; k < 3; k++) { float x = cx + (-3 + k * 7) * ui; w.Add(new PointF(x + 2.3f * ui, cy + 8.3f * ui)); w.Add(new PointF(x + 4.7f * ui, cy + 14.7f * ui)); w.Add(new PointF(x + 7 * ui, cy + 11.5f * ui)); }
       g.DrawBeziers(crest, w.ToArray()); g.ResetClip();
@@ -910,7 +938,7 @@ public static class Helper {
     if (!on) { Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); return; } // the user's own pointers, as they set them
     int side = (int)(34 * ui); int tip = (int)(4 * ui);
     using (Bitmap b = new Bitmap(side, side, PixelFormat.Format32bppArgb)) {
-      using (Graphics g = Smooth(b)) DrawArrow(g, tip, tip);
+      using (Graphics g = Smooth(b)) DrawArrow(g, tip, tip, false); // a pointer has hard edges
       IntPtr c = b.GetHbitmap(Color.FromArgb(0)), m; using (Bitmap mono = new Bitmap(side, side, PixelFormat.Format1bppIndexed)) m = mono.GetHbitmap();
       Native.ICONINFO i = new Native.ICONINFO(); i.fIcon = false; i.xHotspot = i.yHotspot = tip; i.hbmColor = c; i.hbmMask = m;
       IntPtr cur = Native.CreateIconIndirect(ref i); Native.DeleteObject(c); Native.DeleteObject(m);
@@ -943,7 +971,7 @@ public static class Helper {
             for (int i = 0; i < ring.Length; i++) { double a = i * 2 * Math.PI / ring.Length, q = rr + 0.9 * ui * Math.Sin(a * 9); ring[i] = new PointF((float)(side / 2 + Math.Cos(a) * q), (float)(side / 2 + Math.Sin(a) * q)); }
             using (Pen t = new Pen(Color.FromArgb((int)(255 * (1 - p)), TEAL), 1.8f * ui)) g.DrawPolygon(t, ring);
           }
-          if (gliding) DrawArrow(g, side / 2f, side / 2f);
+          if (gliding) DrawArrow(g, side / 2f, side / 2f, true);
         }
         wave.Paint(b, (int)Math.Round(x) - side / 2, (int)Math.Round(y) - side / 2, gliding ? (byte)150 : (byte)255);
       }
@@ -955,7 +983,9 @@ public static class Helper {
       if (ripple && !calm) waveAt = Math.Max(now, glideAt + glide);
       OurArrow(true); tick.Interval = 15; draw();
     };
-    sign.Show(); wave.Show(); show("Deepdive is using this PC", ""); tick.Start();
+    bool visible = Environment.GetEnvironmentVariable("DEEPDIVE_SHOW_IN_CAPTURE") == "1";
+    sign.Show(); wave.Show(); show("Deepdive is using this PC", ""); sign.KeepOut(visible); wave.KeepOut(visible);
+    title = ""; show("Deepdive is using this PC", ""); clean = false; draw(); tick.Start();
     IntPtr hwnd = sign.Handle; Action close = delegate { OurArrow(false); };
     Thread reader = new Thread(delegate () {
       StreamReader i = Input(); string l; JavaScriptSerializer j = Json();
@@ -976,7 +1006,7 @@ public static class Helper {
       Environment.Exit(0); // the parent closed it, or is gone
     });
     reader.IsBackground = true; reader.Start();
-    Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id));
+    Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id, "hidden", sign.Hidden && wave.Hidden));
     try { Application.Run(); } finally { OurArrow(false); }
   }
 }
