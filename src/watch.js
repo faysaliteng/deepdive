@@ -30,10 +30,10 @@ function createWatcher({ native, now = Date.now } = {}) {
     on = false;
     try { return await native.watchStop(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }
-  /** `{ watching, stillMs, changedCells, frames, frameAgeMs }` or null when the watcher is off or failed. */
-  async function status() {
+  /** `maxAge`: a picture that old (ms) will do. `{ watching, stillMs, changedCells, frames, frameAgeMs }` or null when the watcher is off or failed. */
+  async function status({ maxAge } = {}) {
     if (!on) return null;
-    try { const r = await native.watchStatus(); return r && r.ok ? r : null; } catch (e) { lastError = String(e && e.message || e); return null; }
+    try { const r = await native.watchStatus(maxAge ? { maxAge } : undefined); return r && r.ok ? r : null; } catch (e) { lastError = String(e && e.message || e); return null; }
   }
   /** Latest changed frame as `{ jpeg (base64), width, height, scale, pointsWidth, pointsHeight, originX, originY, frameId, capturedAt }`; `mask` / `keep` rectangles in screen points; `shortSide` resizes, `grid` draws labelled coordinates on it; `region` (screen points) cuts out one part. */
   async function frame({ quality = 0.6, mask = [], keep = [], shortSide, grid, gridUnit, region } = {}) {
@@ -45,9 +45,10 @@ function createWatcher({ native, now = Date.now } = {}) {
    * `{ settled, waitedMs, stillMs, polls }`; `settled: null` when the watcher is not running.
    * `since`: the status from just before an action. Then it is that action's effect that counts: an app gets `firstMs` to
    * begin with something, and stillness is measured from there. `changed: false`: not one pixel is different.
+   * `tree`: have the controls read meanwhile where the helper can do that. `status`: the last one, for the picture that follows.
    */
-  async function settle({ quietMs = 200, budgetMs = 900, intervalMs = 60, since = null, firstMs = 150, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-    if (since && on) return effect({ quietMs, budgetMs, intervalMs, since, firstMs, sleep });
+  async function settle({ quietMs = 200, budgetMs = 900, intervalMs = 60, since = null, firstMs = 150, tree = false, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    if (since && on) return effect({ quietMs, budgetMs, intervalMs, since, firstMs, tree, sleep });
     if (!on) return { settled: null, waitedMs: 0, stillMs: null, polls: 0 };
     const t0 = now();
     let polls = 0;
@@ -61,15 +62,17 @@ function createWatcher({ native, now = Date.now } = {}) {
       await sleep(intervalMs);
     }
   }
-  async function effect({ quietMs, budgetMs, intervalMs, since, firstMs, sleep }) {
+  async function effect({ quietMs, budgetMs, intervalMs, since, firstMs, tree, sleep }) {
     const t0 = now(); let polls = 0; let began = 0;
     // A film or an advert was playing already: there is no stillness to wait for.
     const budget = since.stillMs < 200 ? Math.min(budgetMs, 300) : budgetMs;
+    // Windows: the helper waits by itself, without a question and an answer for every picture, and reads the controls meanwhile.
+    if (typeof native.settle === 'function') { try { const st = await native.settle({ since: since.frameId, quietMs, firstMs, budgetMs: budget, tree }); if (st && st.ok) return { settled: st.settled, changed: st.changed, waitedMs: st.waitedMs, stillMs: st.stillMs, polls: st.polls, status: st }; } catch (e) { lastError = String(e && e.message || e); } }
     for (;;) {
       const st = await status(); polls++; const t = now(); const waitedMs = t - t0;
       if (!st) return { settled: null, changed: null, waitedMs, stillMs: null, polls };
       if (!began && st.frameId !== since.frameId) began = t;
-      const out = (settled) => ({ settled, changed: !!began, waitedMs, stillMs: st.stillMs, polls });
+      const out = (settled) => ({ settled, changed: !!began, waitedMs, stillMs: st.stillMs, polls, status: st });
       if (began ? t - began >= quietMs && st.stillMs >= quietMs : waitedMs >= firstMs) return out(true);
       if (waitedMs >= budget) return out(false);
       await sleep(intervalMs);

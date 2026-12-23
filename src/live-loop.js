@@ -255,9 +255,9 @@ function createLiveLoop(deps = {}) {
      */
     const markSeen = async () => { try { const st = await watcher.status(); if (st && st.frameId) lastSeen = st.changeId != null ? st.changeId : st.frameId; } catch (_) {} };
     function sendFrame(force = false, opts = {}) { const p = sending.then(() => sendOne(force, opts)); sending = p.catch(() => 0); return p; }
-    async function sendOne(force, { respond = false, region = null } = {}) {
+    async function sendOne(force, { respond = false, region = null, status = null } = {}) {
       if (!stillGood() || !r.session) return 0;
-      let st = await watcher.status();
+      let st = status || await watcher.status(); // `status`: just known from waiting for the action's effect
       const seen = (x) => (x.changeId != null ? x.changeId : x.frameId);
       if (!st || !st.frameId || (!force && seen(st) === lastSeen)) return 0;
       const snap = await appSnapshot();
@@ -784,7 +784,7 @@ function createLiveLoop(deps = {}) {
       if (r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' });
       try { audit({ actor: 'deepdive', runId: r.runId, action: safe, decision: 'allowed', detail: { rule: verdict.rule, category: verdict.category, app: appInfo && appInfo.name, under, mode: 'live', approved: verdict.verdict === 'confirm', paused: verdict.verdict === 'pause' || undefined } }); }
       catch (_) { r.endWith = { status: 'failed', message: 'The audit ledger could not be written, so Deepdive stopped before acting.' }; return finish({ ok: false, reason: 'audit' }); }
-      try { r.mark = await watcher.status(); } catch (_) { r.mark = null; } // what the screen was like just before: its effect is measured from here
+      try { r.mark = await watcher.status({ maxAge: 60 }); } catch (_) { r.mark = null; } // what the screen was like just before: its effect is measured from here
       const pid = r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined;
       try {
         if (call.name === 'open') { return finish((await bringFront(cmd.app)) ? { ok: true, via: 'open' } : { ok: false, reason: `${cmd.app} did not open` }); }
@@ -970,13 +970,14 @@ function createLiveLoop(deps = {}) {
           }
           r.blind = false;
           let effect = null;
-          try { effect = await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
+          try { effect = await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: true, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
           if (key && r.mark && res.ok !== false && effect && effect.changed === false && !res.check) {
             r.same = r.same.key === key ? { key, n: r.same.n + 1 } : { key, n: 1 };
             results[0].result = { ...results[0].result, unchanged: true, reason: results[0].result.reason || 'Nothing visible changed on the screen after that.' };
           } else if (key) r.same = { key: '', n: 0 };
+          const status = effect && effect.status;
           if (r.session.pictureFirst) {
-            const id = await sendFrame(true);
+            const id = await sendFrame(true, { status });
             if (!id && r.held) { result = { status: 'handover', message: HELD }; reply(results); break; }
             results[results.length - 1].result = { ...results[results.length - 1].result, newest_frame: id || lastSentFrame };
             reply(results, true);
@@ -984,7 +985,7 @@ function createLiveLoop(deps = {}) {
             continue;
           }
           reply(results);
-          const sent = await sendFrame(true, { respond: true });
+          const sent = await sendFrame(true, { respond: true, status });
           if (!sent && r.held) { result = { status: 'handover', message: HELD }; break; }
           if (!sent && r.session.respond) { try { r.session.respond(); } catch (_) {} }
         } else reply(results, true);

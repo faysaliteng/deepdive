@@ -65,6 +65,8 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
+  [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
   [StructLayout(LayoutKind.Sequential)] public struct GUITHREADINFO { public int cbSize, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public RECT rcCaret; }
   [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO i);
   [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] public static extern IntPtr SendText(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint ms, out IntPtr res);
@@ -132,7 +134,8 @@ public static class Helper {
   // ---------------------------------------------------------------- words
   static JavaScriptSerializer Json() { JavaScriptSerializer j = new JavaScriptSerializer(); j.MaxJsonLength = int.MaxValue; j.RecursionLimit = 64; return j; }
   static void Send(Dictionary<string, object> o) {
-    byte[] b = new UTF8Encoding(false).GetBytes(Json().Serialize(o) + "\n");
+    string pic = Get(o, "jpeg") as string; if (pic != null) o["jpeg"] = "*"; string line = Json().Serialize(o); if (pic != null) line = line.Replace("\"jpeg\":\"*\"", "\"jpeg\":\"" + pic + "\"");
+    byte[] b = new UTF8Encoding(false).GetBytes(line + "\n");
     lock (outLock) { stdout.Write(b, 0, b.Length); stdout.Flush(); }
   }
   static Dictionary<string, object> D(params object[] kv) { Dictionary<string, object> d = new Dictionary<string, object>(); for (int i = 0; i + 1 < kv.Length; i += 2) d[(string)kv[i]] = kv[i + 1]; return d; }
@@ -189,7 +192,8 @@ public static class Helper {
   }
 
   static Dictionary<string, object> Handle(Dictionary<string, object> r) {
-    switch (Str(r, "cmd")) {
+    string cmd = Str(r, "cmd"); if (watching && (cmd == "ax_tree" || cmd == "hit")) { goodUntil = 0; soon.Set(); }
+    switch (cmd) {
       case "ping": return D("ok", true, "version", VERSION, "trusted", true, "platform", "win32", "layout", "uia", "pid", Process.GetCurrentProcess().Id);
       case "trusted": return D("ok", true, "trusted", true);
       case "browser": return D("ok", true, "name", Browser());
@@ -208,7 +212,8 @@ public static class Helper {
       case "activity": return Activity(r);
       case "watch_start": return WatchStart(r);
       case "watch_stop": WatchStop(); return D("ok", true);
-      case "watch_status": return WatchStatus();
+      case "watch_status": return WatchStatus((int)Clamp(Num(r, "maxAge", 16), 0, 200));
+      case "settle": return Settle(r);
       case "patch": return Patch(r);
       case "frame": return Frame(r);
       case "signal": return D("ok", true);
@@ -607,7 +612,7 @@ public static class Helper {
     }
     Reachable(RootAt(x, y));
     uint down = middle ? 0x20u : right != (Native.GetSystemMetrics(23) != 0) ? 0x08u : 0x02u; // 23: the user has swapped the buttons
-    MoveTo(x, y); Thread.Sleep(12);
+    MoveTo(x, y); Thread.Sleep(8);
     for (int k = 0; k < clicks; k++) { if (k > 0) Thread.Sleep(50); Mouse(down, 0, 0, 0); Thread.Sleep(12); Mouse(down * 2, 0, 0, 0); }
     Mark(); return D("ok", true, "via", "send-input");
   }
@@ -744,6 +749,8 @@ public static class Helper {
   // ---------------------------------------------------------------- the screen as a stream
   // The newest picture is taken when it is asked for; between the questions a thread keeps the clock of changes.
   static readonly object watch = new object();
+  static readonly AutoResetEvent soon = new AutoResetEvent(false); // a picture is wanted soon: take it while the caller is still busy
+  static long goodUntil = 0; // until then the picture of `Settle` belongs to the controls it read
   static bool watching = false; static int watchRun = 0; static double fps = 15, scale = 1, maxSide = 0;
   static bool hasCrop; static Rectangle crop, area; static IntPtr memDc, dib, oldObj, bits;
   static ulong hash; static byte[] luma; static long frames, changeFrame, changeAt, frameAt, takenAt, keptAt; static int changedCells; static string watchError = "";
@@ -790,17 +797,17 @@ public static class Helper {
         Dictionary<string, object> c = Get(r, "crop") as Dictionary<string, object>;
         hasCrop = c != null && Num(c, "w", 0) >= 40 && Num(c, "h", 0) >= 40;
         if (hasCrop) crop = new Rectangle((int)Num(c, "x", 0), (int)Num(c, "y", 0), (int)Num(c, "w", 0), (int)Num(c, "h", 0));
-        frames = changeFrame = 0; takenAt = 0; changedCells = 0; luma = null; hash = 0; changeAt = clock.ElapsedMilliseconds; watching = true;
+        frames = changeFrame = 0; takenAt = 0; changedCells = 0; luma = null; hash = 0; changeAt = clock.ElapsedMilliseconds; watching = true; Native.timeBeginPeriod(1); // waits of 8 ms are 8 ms and not 16, as long as a job runs
         int run = ++watchRun;
         try { Grab(0); } catch (Exception) { watching = false; throw; }
         if (frames == 0) { watching = false; throw new HelperError("capture", watchError); }
-        Thread t = new Thread(delegate () { Dpi(); while (true) { Thread.Sleep((int)(1000 / Math.Min(fps, 8))); lock (watch) { if (!watching || run != watchRun) return; try { Grab(60); } catch (Exception e) { watchError = e.Message; } } } });
+        Thread t = new Thread(delegate () { Dpi(); while (true) { bool asked = soon.WaitOne((int)(1000 / Math.Min(fps, 8))); lock (watch) { if (!watching || run != watchRun) return; try { Grab(asked ? 16 : 60); } catch (Exception e) { watchError = e.Message; } } } });
         t.IsBackground = true; t.Start();
       }
       return D("ok", true, "fps", fps, "width", area.Width, "height", area.Height, "pointsWidth", area.Width, "pointsHeight", area.Height, "originX", area.X, "originY", area.Y, "scope", hasCrop ? "window" : "display");
     }
   }
-  static void WatchStop() { lock (watch) { watching = false; watchRun++; FreeBits(); takenAt = 0; looks.Clear(); } }
+  static void WatchStop() { lock (watch) { if (watching) Native.timeEndPeriod(1); watching = false; goodUntil = 0; watchRun++; FreeBits(); takenAt = 0; looks.Clear(); } }
   /// What the last pictures handed out looked like, every second pixel in grey: enough to tell whether a spot still looks the same.
   class Seen { public long id; public byte[] grey; public Rectangle area; }
   static readonly List<Seen> looks = new List<Seen>();
@@ -815,16 +822,37 @@ public static class Helper {
   static unsafe Dictionary<string, object> Patch(Dictionary<string, object> r) {
     lock (watch) {
       if (!watching) return D("ok", true, "known", false);
-      Grab(8); long id = (long)Num(r, "frame", -1); if (id == frames) return D("ok", true, "known", true, "diff", 0.0, "frameId", id);
+      Grab(40); long id = (long)Num(r, "frame", -1); if (id == frames) return D("ok", true, "known", true, "diff", 0.0, "frameId", id);
       Seen s = looks.Find(delegate (Seen q) { return q.id == id; }); if (s == null || s.area != area) return D("ok", true, "known", false);
       int w = area.Width / 2, h = area.Height / 2, x0 = (int)Clamp((Num(r, "x", 0) - area.X) / 2, 0, w), y0 = (int)Clamp((Num(r, "y", 0) - area.Y) / 2, 0, h), x1 = (int)Math.Min(w, x0 + Math.Max(2, Num(r, "w", 0) / 2)), y1 = (int)Math.Min(h, y0 + Math.Max(2, Num(r, "h", 0) / 2)), n = 0, off = 0, stride = area.Width * 4; byte* p = (byte*)bits;
       for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { n++; if (Math.Abs(Grey(p, stride, x * 2, y * 2) - s.grey[y * w + x]) > 28) off++; }
       return n == 0 ? D("ok", true, "known", false) : D("ok", true, "known", true, "diff", (double)off / n, "frameId", frames);
     }
   }
-  static Dictionary<string, object> WatchStatus() {
+  /// What an action did: waits, from picture to picture, until something is different from picture `since` and has been at rest for
+  /// `quietMs`; nothing different within `firstMs` ends it too. Meanwhile the controls are read, so that they are there with the
+  /// picture; they come along when nothing moved after they were read.
+  static Dictionary<string, object> Settle(Dictionary<string, object> r) {
+    long since = (long)Num(r, "since", -1), t0 = clock.ElapsedMilliseconds, began = -1, id, t = t0, still; int quiet = (int)Clamp(Num(r, "quietMs", 60), 0, 2000), first = (int)Clamp(Num(r, "firstMs", 150), 0, 2000), budget = (int)Clamp(Num(r, "budgetMs", 500), 0, 4000), polls = 0;
+    Dictionary<string, object> ask = Get(r, "tree") as Dictionary<string, object>, got = null; Thread reader = null; long readAt = -1; bool settled;
+    while (true) {
+      lock (watch) { if (!watching) throw new HelperError("no_frame", "no picture is being watched"); Grab(0); t = clock.ElapsedMilliseconds; id = frames; still = t - changeAt; }
+      polls++; if (began < 0 && id != since) began = t;
+      if (ask != null && began >= 0 && readAt != id && (reader == null || !reader.IsAlive)) {
+        readAt = id; got = null; reader = new Thread(delegate () { Dpi(); try { got = Tree(ask); } catch (Exception) { } }); reader.SetApartmentState(ApartmentState.MTA); reader.IsBackground = true; reader.Start();
+      }
+      if (began >= 0 ? t - began >= quiet && still >= quiet : t - t0 >= first) { settled = true; break; }
+      if (t - t0 >= budget) { settled = false; break; }
+      Thread.Sleep(6);
+    }
+    if (reader != null) reader.Join(3000);
+    Dictionary<string, object> res = Status(); res["settled"] = settled; res["changed"] = began >= 0; res["waitedMs"] = (int)(t - t0); res["polls"] = polls;
+    if (got != null && readAt == id && !reader.IsAlive) { res["tree"] = got; lock (watch) goodUntil = clock.ElapsedMilliseconds + 80; }
+    return res;
+  }
+  static Dictionary<string, object> WatchStatus(int age) { lock (watch) if (watching) Grab(age); return Status(); }
+  static Dictionary<string, object> Status() {
     lock (watch) {
-      if (watching) Grab(16);
       long now = clock.ElapsedMilliseconds;
       return D("ok", true, "watching", watching, "frames", frames, "changedCells", changedCells, "stillMs", (int)(now - changeAt), "frameAgeMs", frames > 0 ? (int)(now - frameAt) : -1, "fps", fps, "width", area.Width, "height", area.Height,
         "pointsWidth", area.Width, "pointsHeight", area.Height, "originX", area.X, "originY", area.Y, "error", watchError, "changeId", changeFrame, "frameId", frames, "capturedAt", keptAt);
@@ -839,7 +867,7 @@ public static class Helper {
   static Dictionary<string, object> Frame(Dictionary<string, object> r) {
     lock (watch) {
       if (!watching) throw new HelperError("no_frame", "no frame yet");
-      Grab(8);
+      if (clock.ElapsedMilliseconds >= goodUntil) Grab(8); goodUntil = 0;
       if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
       Remember();
       // Password fields are blacked out here, before any pixel leaves (`keep`: everything but these rectangles).

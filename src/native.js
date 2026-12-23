@@ -87,15 +87,21 @@ function createWinNative({ helper, spawnFn, scriptPath: sp } = {}) {
   const start = spawnFn || spawnWin;
   // Windows compiles the helper when it starts: the first request may take that much longer.
   const h = helper || createHelperClient({ platform: 'win32', platforms: ['win32'], binPath: script, startMs: 20000, spawnFn: start });
+  const base = adapter(h, { platform: 'win32', mapRole: winRole, backgroundPosting: true });
+  // The controls that `settle` read along the way answer the next question for them, once, when it is the same question asked right after.
+  let last = null; let ahead = null;
   return {
-    ...adapter(h, { platform: 'win32', mapRole: winRole, backgroundPosting: true }),
+    ...base,
+    tree: async (args) => { const key = JSON.stringify(compact(args)); const a = ahead; ahead = null; last = { key, args: compact(args) }; return a && a.key === key && Date.now() - a.at < 80 ? a.tree : base.tree(args); },
+    /** Wait for an action's effect inside the helper, picture by picture; see `createWatcher().settle`. */
+    settle: async ({ tree: wanted, ...a } = {}) => { ahead = null; const q = wanted && last; const r = await h.call('settle', compact({ ...a, tree: q ? q.args : undefined })); if (r && r.tree) { ahead = { key: q.key, at: Date.now(), tree: normalizeTree(r.tree, winRole) }; delete r.tree; } return r; },
     hit: async ({ x, y, pid }) => { const r = await h.call('hit', compact({ x, y, pid })); if (r && r.node) normalizeTree({ nodes: [r.node] }, winRole); return r; },
     /** Start an app by its Start-menu name, or bring the running one to the front; `fresh`: a window of its own in any case. */
     open: (app, { fresh = false } = {}) => h.call('open', compact({ app: String(app || ''), fresh: fresh || undefined })),
     watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, crop: a.crop, maxSide: a.maxSide })),
     patch: (a = {}) => h.call('patch', a),
     watchStop: () => h.call('watch_stop', {}),
-    watchStatus: () => h.call('watch_status', {}),
+    watchStatus: ({ maxAge } = {}) => h.call('watch_status', compact({ maxAge })),
     frame: (a = {}) => h.call('frame', compact({ quality: a.quality, mask: a.mask && a.mask.length ? a.mask : undefined, keep: a.keep && a.keep.length ? a.keep : undefined, shortSide: a.shortSide, grid: a.grid, gridUnit: a.gridUnit, region: a.region })),
     // The input monitor is a second process of the same helper: createMonitor({ binPath: monitorBin(), spawnFn: monitorSpawn }).
     monitorBin: () => script, monitorSpawn: start,

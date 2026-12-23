@@ -143,6 +143,7 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     const own = createDeepdiveTools({ createAgent: require('..').createAgent, agentOptions: { native: traced } }); const lines = [];
     await own.call('deepdive_start', { task: 'press keys', app: 'Calculator' });
     for (const k of ['5', '4', '5']) { await sleep(400); list = []; t0 = performance.now(); await own.call('deepdive_step', { action: 'click', name: names[k] }); lines.push(`${Math.round(performance.now() - t0)} ms: ${list.map((e) => `${e[0]}@${Math.round(e[1])}+${Math.round(e[2] || 0)}`).join(' ')}`); }
+    await own.call('deepdive_stop', {}); await sleep(400); list = []; t0 = performance.now(); await own.call('deepdive_start', { task: 'compute 125*8', app: 'Calculator', steps: [{ action: 'key', combo: 'escape' }, { action: 'type', text: '125*8=' }], expect: '1000' }); lines.push(`a sum, ${Math.round(performance.now() - t0)} ms: ${list.map((e) => `${e[0]}@${Math.round(e[1])}+${Math.round(e[2] || 0)}`).join(' ')}`);
     await own.close(); inner.stop(); return `\n  ${lines.join('\n  ')}`; });
   await tools.close();
   native.stop();

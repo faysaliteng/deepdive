@@ -209,3 +209,18 @@ test('live: a long text is done when the app has caught up, not when the last ke
     await pc.begin('write it'); const t = pc.now(); const r = await pc.do('type', { text: long }); const ms = pc.now() - t; await pc.end(); assert.ok(r.ok, JSON.stringify(r)); return ms; };
   const keys = await run('send-input'); assert.ok(keys >= 3000 && keys < 4300, `${keys}`); const whole = await run('insert'); assert.ok(whole < 1300, `${whole}`);
 });
+
+test('windows: the helper waits for the effect itself and hands the controls along; they answer the next question once, and only right away', async () => {
+  const { createWinNative } = require('../src/native'); const asked = []; let answer = {};
+  const tree = () => ({ ok: true, nodes: [{ role: 'Button', title: 'Save' }], focus: { role: 'Edit' } });
+  const helper = { available: () => true, stop() {}, call: async (cmd, args) => { asked.push([cmd, args]); if (cmd === 'watch_start') return { ok: true }; if (cmd === 'ax_tree') return tree(); return cmd === 'settle' ? answer : { ok: true, frameId: 3, stillMs: 900 }; } };
+  const native = createWinNative({ helper }); const w = createWatcher({ native }); await w.start({}); const mark = await w.status({ maxAge: 60 }); assert.deepStrictEqual(asked.pop(), ['watch_status', { maxAge: 60 }]);
+  await native.tree({ app: 'Notepad', budgetMs: undefined });
+  answer = { ok: true, settled: true, changed: true, waitedMs: 90, stillMs: 61, polls: 3, frameId: 5, tree: tree() }; const e = await w.settle({ quietMs: 60, budgetMs: 500, since: mark, tree: true });
+  assert.deepStrictEqual(asked.pop(), ['settle', { since: 3, quietMs: 60, firstMs: 150, budgetMs: 500, tree: { app: 'Notepad' } }]); assert.deepStrictEqual([e.settled, e.changed, e.status.frameId, e.status.tree], [true, true, 5, undefined]);
+  const n = asked.length; const got = await native.tree({ app: 'Notepad' }); assert.deepStrictEqual([asked.length, got.nodes[0].role, got.focus.role], [n, 'AXButton', 'AXTextField'], 'read once, in the usual names');
+  await native.tree({ app: 'Notepad' }); assert.strictEqual(asked.length, n + 1, 'the second question is asked');
+  answer = { ...answer, tree: tree() }; await w.settle({ since: mark, tree: true }); await native.tree({ app: 'Edge' }); assert.strictEqual(asked[asked.length - 1][0], 'ax_tree', 'another app is another question');
+  answer = { ...answer, tree: tree() }; await native.tree({ app: 'Notepad' }); await w.settle({ since: mark, tree: true }); await new Promise((r) => setTimeout(r, 100)); const k = asked.length; await native.tree({ app: 'Notepad' }); assert.strictEqual(asked.length, k + 1, 'old ones are not used');
+  answer = { ok: true, settled: true, changed: false }; await w.settle({ since: mark }); assert.strictEqual(asked[asked.length - 1][1].tree, undefined);
+});
