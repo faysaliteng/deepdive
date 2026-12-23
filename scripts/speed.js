@@ -20,7 +20,9 @@ const say = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || 
 /** One call: its time in ms. A step that was not done ends the test: a fast failure is no speed. */
 async function call(name, args) { const t = performance.now(); const r = await rpc('tools/call', { name, arguments: args }); const ms = performance.now() - t; if (r.isError || !r.content) throw new Error(say(r)); call.last = r; return ms; }
 const middle = (l) => { const s = [...l].sort((a, b) => a - b); return { median: Math.round(s[Math.floor(s.length / 2)]), fastest: Math.round(s[0]), slowest: Math.round(s[s.length - 1]), times: s.length }; };
-const times = async (count, f) => { const l = []; for (let i = 0; i < count; i++) l.push(await f(i)); return middle(l); };
+/** `clean` runs before every `each`-th time and is not counted: a full display takes no more digits, and a step that changes nothing is waited for longer. */
+const times = async (count, f, each = 0) => { const l = []; for (let i = 0; i < count; i++) { if (each && i && i % each === 0) await clean(); l.push(await f(i)); } if (each) await clean(); return middle(l); };
+const clean = () => call('deepdive_step', { action: 'key', combo: 'escape' });
 
 (async () => {
   await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'speed', version: '1' } });
@@ -28,13 +30,11 @@ const times = async (count, f) => { const l = []; for (let i = 0; i < count; i++
   const size = /(\d+)×(\d+) pixels/.exec(say(call.last)); const native = dd.createNativeFor({}); const st = await native.watchStart({}); const seen = buildSnapshot(await native.tree({ app: 'Calculator' }), {}); await native.watchStop({}); if (native.stop) native.stop();
   const k = Number(size[1]) / (st.pointsWidth || st.width); const at = {};
   for (const [d, re] of Object.entries(DIGITS)) { const e = seen.elements.find((x) => x.kind === 'button' && re.test(x.label)); if (!e) throw new Error(`The ${d} key was not found in Calculator.`); at[d] = { name: e.label, x: Math.round((e.center.x - (st.originX || 0)) * k), y: Math.round((e.center.y - (st.originY || 0)) * k) }; }
-  const point = (d) => ({ action: 'click', x: at[d].x, y: at[d].y, target: d }); const out = {};
-  out['one click at a point, with the new picture'] = await times(18, (i) => call('deepdive_step', point(ORDER[i % 6])));
-  await call('deepdive_step', { action: 'key', combo: 'escape' });
-  out['one click by name, with the new picture'] = await times(18, (i) => call('deepdive_step', { action: 'click', name: at[ORDER[i % 6]].name }));
-  await call('deepdive_step', { action: 'key', combo: 'escape' });
-  out['six clicks in one call'] = await times(5, () => call('deepdive_steps', { steps: ORDER.map(point) }));
-  out['one key'] = await times(12, () => call('deepdive_step', { action: 'key', combo: 'escape' }));
+  await clean(); const point = (d) => ({ action: 'click', x: at[d].x, y: at[d].y, target: d }); const out = {};
+  out['one click at a point, with the new picture'] = await times(18, (i) => call('deepdive_step', point(ORDER[i % 6])), 6);
+  out['one click by name, with the new picture'] = await times(18, (i) => call('deepdive_step', { action: 'click', name: at[ORDER[i % 6]].name }), 6);
+  out['six clicks in one call'] = await times(5, () => call('deepdive_steps', { steps: ORDER.map(point) }), 1);
+  out['one key'] = await times(12, (i) => call('deepdive_step', { action: 'key', combo: ORDER[i % 6] }), 6);
   await call('deepdive_stop', {});
   out['a whole sum: Calculator to the front, typed, result checked'] = await times(5, async (i) => { const ms = await call('deepdive_start', { task: `compute 125*${8 + i}`, app: 'Calculator', steps: [{ action: 'key', combo: 'escape' }, { action: 'type', text: `125*${8 + i}=` }], expect: String(125 * (8 + i)) }); if (!/Job ended \(done\)/.test(say(call.last))) throw new Error(say(call.last)); return ms; });
   const cpu = os.cpus()[0] || {}; console.log(`Deepdive ${require('../package.json').version} on ${process.platform === 'win32' ? 'Windows' : 'macOS'} ${os.release()}, ${String(cpu.model || '').trim()}, ${os.cpus().length} cores, ${Math.round(os.totalmem() / 2 ** 30)} GB; load ${os.loadavg()[0].toFixed(1)}`);
