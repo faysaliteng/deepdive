@@ -127,7 +127,11 @@ function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = 
           let picture = null; let wanted = false;
           for (const c of m.calls) {
             let a = null; try { a = unpacked(JSON.parse(c.args || '{}')); } catch (_) {} const known = list.some((f) => f.function.name === c.name); const t1 = now(); let r;
+            // The job is over and proven already, and this is only the closing sentence.
+            if (c.name === 'deepdive_finish' && !open && proven && proven.status === 'done' && a && String(a.say || '').trim()) return await end('done', a.say);
             if (a && !Array.isArray(a) && c.name === 'deepdive_start' && !String(a.task || '').trim()) a.task = text; // some models leave it out: it is known here
+            // Another start in the middle of the job is its next part.
+            if (a && open && c.name === 'deepdive_start' && (a.app || Array.isArray(a.steps))) { c.name = 'deepdive_steps'; a = { ...a, steps: [...(a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : [])].slice(0, 20) }; delete a.app; delete a.task; }
             if (!a || typeof a !== 'object' || Array.isArray(a) || !known) r = { isError: true, content: [{ type: 'text', text: known ? 'The arguments were no valid JSON object. Send the call again.' : `There is no function ${c.name}.` }] };
             else r = await t.call(c.name, a) || { isError: true, content: [{ type: 'text', text: 'Not done.' }] };
             if (mine.stopped) return await end('stopped', 'You stopped it.');

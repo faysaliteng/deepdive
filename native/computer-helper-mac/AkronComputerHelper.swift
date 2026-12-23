@@ -491,6 +491,17 @@ func focusedRole(_ pid: pid_t) -> String {
     guard let f = axAttr(el, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else { return "" }
     return axString(axAttr(f as! AXUIElement, kAXRoleAttribute))
 }
+/// A list has the keyboard, and a name field is about to open in it (a new folder in the Finder, F2 in a table): what is
+/// typed before it stands there is lost. A word meant for the list itself is typed after the same moment.
+var openedAt = Date.distantPast // the last shortcut or menu entry: the Finder takes up to two seconds to make a folder and open its name
+func fieldOpens(_ pid: pid_t, _ s: String) {
+    guard pid > 0, s.count > 1, ["AXOutline", "AXTable", "AXList", "AXBrowser", "AXRow", "AXCell"].contains(focusedRole(pid)) else { return }
+    let end = Date().addingTimeInterval(Date().timeIntervalSince(openedAt) < 2.5 ? 2.2 : 0.3)
+    while Date() < end {
+        sleepMs(25)
+        if ["AXTextField", "AXTextArea", "AXComboBox"].contains(focusedRole(pid)) { sleepMs(30); return }
+    }
+}
 var ownEvents = 0
 func postOwn(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: Int64, to w: ScreenWindow) {
     let kinds: [CGEventType: NSEvent.EventType] = [.mouseMoved: .mouseMoved, .leftMouseDown: .leftMouseDown, .leftMouseUp: .leftMouseUp, .leftMouseDragged: .leftMouseDragged, .rightMouseDown: .rightMouseDown, .rightMouseUp: .rightMouseUp, .rightMouseDragged: .rightMouseDragged, .otherMouseDown: .otherMouseDown, .otherMouseUp: .otherMouseUp, .otherMouseDragged: .otherMouseDragged]
@@ -1405,6 +1416,7 @@ func ownMenuClick(_ p: CGPoint) throws -> [String: Any] {
     ownMenu = []
     let err = AXUIElementPerformAction(at.el, kAXPressAction as CFString)
     if err != .success && err != .cannotComplete { throw bad("ax_error", "could not choose \"\(at.title)\" (AXError \(err.rawValue))") } // cannotComplete: a dialog it opened is still waiting
+    openedAt = Date()
     return ["ok": true, "chosen": at.title]
 }
 func menuItems(_ req: [String: Any]) throws -> [String: Any] {
@@ -1764,12 +1776,13 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         postEvent(e)
         return ["ok": true]
     case "type":
+        fieldOpens(targetPid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0, text(req["text"]))
         if (req["chunks"] as? Bool) == true { return typeChunks(text(req["text"])) }
         return typeText(text(req["text"]), keyDelay: min(200, Swift.max(0, num(req["keyDelayMs"], 30))))
     case "key":
         let tab = beside && targetPid == ownApp && !isRealFront(ownApp) && text(req["combo"]).lowercased().range(of: "^(cmd|command|meta)\\+[tn]$", options: .regularExpression) != nil && NSRunningApplication(processIdentifier: ownApp).map(isChromium) == true
         let title = tab ? frontTitle(ownApp) : ""
-        let done = try pressCombo(text(req["combo"]), holdMs: num(req["holdMs"], 0))
+        let done = try pressCombo(text(req["combo"]), holdMs: num(req["holdMs"], 0)); openedAt = Date()
         // A new tab of a browser that is not in front does not give its address bar the keyboard by itself.
         if tab {
             for _ in 0..<12 where frontTitle(ownApp) == title { sleepMs(50) }

@@ -27,8 +27,10 @@ const RULES = `You are Deepdive. You use the user's own computer for them: you s
  * it, and "the page is open" is not it. What it says is the answer when it holds a number that proves it (a sum) and that was not in the question.
  */
 const ASKS = /\?|(?:^|[.,;:!]\s*|\b(?:and|then|say|know|see|me)\s+)(?:what|which|when|where|who|whose|why|how)\b|\b(tell me|let me know|find out|look up|read (me|out|it|the)|how (many|much|long|high|far|old|big|late)|check (if|whether|what|when|how)|sag mir|finde heraus|wann|welche[rsnm]?|wieviel|wie (viele?|hoch|lange|alt|spät)|dime|dis-moi|quand|combien|cu[áa]nd?o)\b/i;
+/** "Tell me when it is there" asks for a word at the end, not for something to be found out. */
+const NOTIFY = /\b(?:and |then |please )*(?:tell me|let me know|say)(?: so)? (?:when|once|as soon as|after) (?:it|that|this|you|they|everything|all|the [\p{L}]+)(?:['’]s|['’]re|['’]ve| is| are| has| have)?(?: all| been)? (?:there|done|ready|finished|completed?|made|created|sent|saved|open|up|working|through)\b/giu;
 function answers(task, say, expect) {
-  if (!say || !ASKS.test(task)) return say;
+  if (!say || !ASKS.test(String(task).replace(NOTIFY, ' '))) return say;
   const bare = (t) => String(t).toLowerCase().replace(/(\d)[ .,'’\u00a0\u202f](?=\d{3})/g, '$1').replace(/\s+/g, ' ').trim(); const proof = bare(expect);
   return /\d/.test(proof) && bare(say).includes(proof) && !bare(task).includes(proof) ? say : '';
 }

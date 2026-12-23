@@ -76,3 +76,14 @@ test('chat: a screen that came in words goes without its picture until a look is
   const pics = (i) => x.asked[i].messages.filter((m) => Array.isArray(m.content)).length; assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7].map(pics), [0, 0, 0, 1, 1, 2, 2]);
   const views = (i) => x.asked[i].messages.filter((m) => m.role === 'tool' && /In front/.test(m.content)).map((m) => /App (\d)/.exec(m.content)[1]); assert.deepStrictEqual([views(1), views(3), views(7)], [['1'], ['2', '3'], ['6', '7']]);
 });
+
+test('chat: a forgotten task is filled in, and another start in the middle of the job is its next part', async () => {
+  const x = made([{ calls: [['deepdive_start', { app: 'Notes' }]] }, { calls: [['deepdive_start', { task: 'the sum', app: 'Calculator', steps: [{ action: 'type', text: '1+1\n' }] }]] }, { calls: [['deepdive_finish', { result: '2', say: 'It is 2.' }]] }], ['Started. Picture 1, 8×5 pixels.', '2 steps done. Done. Picture 3, 8×5 pixels.', 'Job ended (done): 2 [3 actions, 1.0 s]']);
+  const r = await x.run('work it out'); assert.strictEqual(r.status, 'done'); const calls = x.calls || x.done; assert.deepStrictEqual(calls.map((c) => c[0]), ['deepdive_start', 'deepdive_steps', 'deepdive_finish']); assert.strictEqual(calls[0][1].task, 'work it out'); assert.deepStrictEqual(calls[1][1], { steps: [{ action: 'open', app: 'Calculator' }, { action: 'type', text: '1+1\n' }] });
+});
+
+test('chat: "tell me when it is there" is no question, and the closing sentence of a job that is over costs no further round', async () => {
+  const over = 'Job ended (done): "Trips" is on the screen. [3 actions, 2.0 s]'; const start = { calls: [['deepdive_start', { task: 't', app: 'Finder', steps: [{ action: 'type', text: 'Trips' }], expect: 'Trips', say: 'The folder is there.' }]] };
+  const x = made([start], [over]); const r = await x.run('Make a folder called Trips and tell me when it is there'); assert.deepStrictEqual([r.status, r.message, x.asked.length], ['done', 'The folder is there.', 1]);
+  const y = made([start, { calls: [['deepdive_finish', { result: 'Trips', say: 'It landed on July 20.' }]] }], [over]); const q = await y.run('Tell me when Apollo 11 landed'); assert.deepStrictEqual([q.status, q.message, y.asked.length, y.calls.length], ['done', 'It landed on July 20.', 2, 1], 'a real question is still answered from the screen');
+});
