@@ -37,6 +37,18 @@ jobs:
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'the app did not finish' }
           Get-Content shots\result.txt
           if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }
+      - name: Spoken orders, heard and done
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          DEEPDIVE_APP_TEST: test/app-voice-live.js
+          DEEPDIVE_APP_DATA: ${{ runner.temp }}\deepdive-voice
+          SHOTS: ${{ github.workspace }}\shots
+        run: |
+          $p = Start-Process app\node_modules\electron\dist\electron.exe -ArgumentList app -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); throw 'the app did not finish' }
+          Get-Content shots\voice.txt
+          if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }
       - run: npm run dist --prefix app
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -48,6 +60,7 @@ jobs:
           # As Claude starts it: the app's own program runs the MCP server.
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | ELECTRON_RUN_AS_NODE=1 "$exe" "$core/bin/deepdive.js" mcp | tee mcp.txt | cut -c1-300
           grep -q deepdive_start mcp.txt
+          ELECTRON_RUN_AS_NODE=1 "$exe" -e "const s = require(require('path').resolve(process.argv[1])); if (typeof s.OfflineRecognizer !== 'function') process.exit(1); console.log('the speech engine loads')" "$core/../node_modules/sherpa-onnx-node"
           "$exe" & pid=$!; sleep 12; kill -0 $pid; kill $pid || true
       - name: Installed, it does a job the way Claude calls it
         if: runner.os == 'Windows'
