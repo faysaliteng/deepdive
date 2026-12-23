@@ -32,7 +32,7 @@ function computer({ controls = [], front = APP, focus = null, deps = {}, native:
   const loop = createLiveLoop({ approvals: 'task', native, watcher, gate, grants: { allows: () => true, grant() {} }, confirm: async () => { pc.asked = (pc.asked || 0) + 1; return false; }, platform: 'darwin', now,
     engine: { see: async () => { const v = see(); return { snapshot: v, text: v.elements.map((e) => `${e.kind} "${e.label}" ${e.value}`).join('\n') }; }, last: see },
     emit: (e) => pc.events.push(e), sleep: async (ms) => { t += ms; pc.still += ms; onSleep(pc, t); await tick(); }, ...deps });
-  return Object.assign(pc, { loop, now, begin: async (task) => { pc.run = loop.run({ task, openSession: async (o) => { onEvent = o.onEvent; return s; } }); await until(() => pc.texts.length); },
+  return Object.assign(pc, { loop, now, begin: async (task) => { pc.run = loop.run({ task, ...(pc.runMode ? { mode: pc.runMode } : {}), openSession: async (o) => { onEvent = o.onEvent; return s; } }); await until(() => pc.texts.length); },
     do: async (name, args = {}) => { const n = pc.results.length; onEvent({ kind: 'toolCall', id: `c${n}`, name, args: { frame_id: pc.frames[pc.frames.length - 1].frameId, ...args } }); await until(() => pc.results.length > n || !loop.status().running); return pc.results[pc.results.length - 1]; },
     clicks: () => pc.calls.filter((c) => c[0] === 'click').length, end: async () => { loop.stop(); return pc.run; } });
 }
@@ -180,4 +180,18 @@ test('live: "browser" opens the person\'s default browser, an app\'s own name st
   await pc.begin('open the browser'); await pc.do('open', { app: 'the browser' }); await pc.do('open', { app: 'Tor Browser' }); await pc.end();
   assert.deepStrictEqual(opened, ['Firefox', 'Tor Browser']);
   const old = []; const without = computer({ controls: [], deps: { openApp: async (n) => { old.push(n); } } }); await without.begin('x'); await without.do('open', { app: 'browser' }); await without.end(); assert.deepStrictEqual(old, ['browser'], 'a helper that cannot say leaves the name');
+});
+
+test('live: showing how: Deepdive points and waits for the user\'s hand, and touches nothing itself', async () => {
+  let tell = null; const marks = []; const said = [];
+  const monitor = { start() {}, stop() {}, on: (f) => { tell = f; return () => {}; } };
+  const pc = computer({ controls: [button('Export', 100, 100)], session: {}, deps: { monitor, hud: { label: (t) => said.push(t), cursor: (c) => marks.push(c), clear() {} } }, onSleep: (me, t) => { if (me.acts && t > me.acts) { me.acts = 0; tell({ type: 'input', kind: 'mouse', at: t }); tell({ type: 'input', kind: 'click', at: t }); } } });
+  pc.runMode = 'show'; await pc.begin('show me how to export');
+  pc.acts = pc.now() + 2000; const r = await pc.do('point', { name: 'Export', text: 'Click Export' });
+  assert.ok(r.ok, JSON.stringify(r)); assert.match(r.note, /did something/); assert.deepStrictEqual([marks[0].x, marks[0].y, marks[0].ripple], [100, 100, false]); assert.ok(said.includes('Here: Click Export'));
+  assert.ok(!pc.loop.status().paused, 'their click is what was asked for, not a takeover');
+  const none = await pc.do('point', { x: 100, y: 100, text: 'here', ms: 600 }); assert.match(none.note, /not clicked or typed yet/);
+  for (const [name, args] of [['click', { name: 'Export' }], ['type', { text: 'x' }], ['key', { combo: 'a' }], ['move', { x: 1, y: 1 }], ['open', { app: 'Mail' }], ['do', { steps: [{ action: 'key', combo: 'return' }] }]]) assert.ok(!(await pc.do(name, args)).ok, name);
+  assert.strictEqual(pc.calls.length, 0, JSON.stringify(pc.calls)); assert.strictEqual((await pc.do('point', { name: 'Nothing like it', text: 'x' })).ok, false); await pc.end();
+  const drive = computer({ controls: [button('Export', 100, 100)] }); await drive.begin('x'); assert.ok(!(await drive.do('point', { name: 'Export' })).ok); await drive.end();
 });

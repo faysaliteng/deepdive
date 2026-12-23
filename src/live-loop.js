@@ -95,6 +95,7 @@ function startText({ task, app, width, height, coords, frameId }) {
   return [`Task: ${task}`, app ? `Target app: ${app}. It is already open and in front.` : '', `Pictures are ${width}×${height} pixels${coords === 'k1000' ? ' (coordinates on the 0–1000 grid)' : ''}.`, `Start from the frame you have${frameId ? ` (frame ${frameId})` : ''}.`].filter(Boolean).join('\n');
 }
 const TERMINALS = process.platform === 'win32' ? /^((windows )?(terminal|powershell)|command prompt|cmd)$/i : /^(terminal|com\.apple\.terminal)$/i;
+const SHOWING = 'this job only shows: use point, and the user does the step';
 const HELD = 'A password field has the keyboard focus, so Deepdive sends no picture and types nothing. The keyboard is yours.';
 
 /** `approvals: 'task'`: what a step that the gate would ask about gets instead: nothing, a pause, or still the question. */
@@ -163,7 +164,7 @@ function createLiveLoop(deps = {}) {
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('Deepdive needs a live-video model (a realtime session)'), { code: 'no_live' });
     const prof = speedProfile(speed);
     const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), app, status: 'running', stopReason: '', paused: false,
-      actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: mode === 'background' ? 'background' : 'drive',
+      actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
       verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
     try { audit({ actor: 'deepdive', runId: r.runId, action: 'run', decision: 'started', detail: { task: r.task.slice(0, 200), app, mode: 'live' } }); } catch (e) {
@@ -174,7 +175,7 @@ function createLiveLoop(deps = {}) {
     }
     r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0;
     log({ kind: 'run_start', runId: r.runId, task: r.task.slice(0, 200), app, mode: 'live', speed: prof.name });
-    emit({ type: 'deepdive', kind: 'started', runId: r.runId, task: r.task, app, mode: 'live', background: r.mode === 'background', speed: prof.name, surface: 'native', live: true });
+    emit({ type: 'deepdive', kind: 'started', runId: r.runId, task: r.task, app, mode: 'live', background: r.mode === 'background', ...(r.mode === 'show' ? { show: true } : {}), speed: prof.name, surface: 'native', live: true });
     label('Deepdive is watching your screen');
     let result = null;
     let unsub = null;
@@ -559,7 +560,7 @@ function createLiveLoop(deps = {}) {
         emit({ type: 'deepdive', kind: 'action', runId: r.runId, command: safe, ms: execMs, obsToCmdMs, queueMs, frameId: fid, live: true, ok: res.ok !== false, under: res.under, via: res.via, ...(res.ok === false && res.reason ? { why: String(res.reason).slice(0, 160) } : {}) });
         return { ...res, ms: execMs, obsToCmdMs, queueMs };
       };
-      const byName = call.name === 'click' && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
+      const byName = (call.name === 'click' || call.name === 'point') && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
       const needsFrame = !byName && ['click', 'drag', 'type', 'key', 'scroll', 'confirm'].includes(call.name);
       // Stale: the frame the command was based on is older than the user's last own input, or than Deepdive's own last action.
       if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || fid < r.minFrame)) {
@@ -638,7 +639,19 @@ function createLiveLoop(deps = {}) {
           r.endWith = missing.length ? { status: 'done', message: `${claim} (not confirmed: ${missing.join(', ')} was not found on the screen)`, unconfirmed: missing } : { status: 'done', message: claim };
           return finish({ ok: true });
         }
-        case 'move': { const pt = toPoint(a.x, a.y, fr ? fr.meta : frameMeta); if (!pt) return finish({ ok: false, reason: 'that point is outside the picture' }); try { await native.move(pt); } catch (e) { return finish({ ok: false, reason: String(e && e.message || e) }); } cursor(pt.x, pt.y, 'move', false); return finish({ ok: true }); }
+        // Showing how: Deepdive's own pointer goes to the control and the sign says what to do there; the user does it.
+        case 'point': {
+          if (r.mode !== 'show') return finish({ ok: false, reason: 'point is for a job that was started with show: true; here you do the steps yourself' });
+          const own = byName ? await byItsName(byName) : null; const pt = own ? own.pt : toPoint(a.x, a.y, fr ? fr.meta : frameMeta);
+          if (!pt) return finish({ ok: false, reason: (own && own.why) || 'that point is outside the picture' });
+          const text = String(a.text || byName || a.target || '').trim().slice(0, 70); const el = own ? own.el : elFromHit(await elementAt(pt)); const under = el ? `${el.kind} "${el.label}"` : '';
+          cursor(pt.x, pt.y, text, false); label(`Here: ${text}`); emit({ type: 'deepdive', kind: 'say', runId: r.runId, text }); if (speak) { try { speak(text); } catch (_) {} }
+          // Until they clicked or typed something and have rested for a moment.
+          const t1 = now(); const most = Math.max(500, Math.min(40000, Number(a.ms) || 40000));
+          while (stillGood() && now() - t1 < most && !(r.didAt > t1 && now() - r.didAt >= 1200)) await sleep(150);
+          return finish({ ok: true, under, waitedMs: now() - t1, note: r.didAt > t1 ? 'The user did something after you pointed there: compare the picture with what you asked for.' : 'The user has not clicked or typed yet. Point again with other words, or wait.' });
+        }
+        case 'move': { if (r.mode === 'show') return finish({ ok: false, reason: SHOWING }); const pt = toPoint(a.x, a.y, fr ? fr.meta : frameMeta); if (!pt) return finish({ ok: false, reason: 'that point is outside the picture' }); try { await native.move(pt); } catch (e) { return finish({ ok: false, reason: String(e && e.message || e) }); } cursor(pt.x, pt.y, 'move', false); return finish({ ok: true }); }
         case 'confirm': {
           const ms = 2500;
           label(`About to: ${String(a.reason || 'continue').slice(0, 60)} (Esc twice to stop)`);
@@ -651,6 +664,7 @@ function createLiveLoop(deps = {}) {
         default: break;
       }
       if (!INPUT.has(call.name)) return finish({ ok: false, reason: `unknown command ${call.name}` });
+      if (r.mode === 'show') return finish({ ok: false, reason: SHOWING });
       if (a.proof) await noteExpected(String(a.proof));
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name);
@@ -882,7 +896,7 @@ function createLiveLoop(deps = {}) {
           if (e.type === 'stop') { stop('esc2'); return; }
           // The hand that just pressed Allow is still moving, and that click itself may be reported late: neither is a takeover (a key is).
           const fromCard = now() < r.graceUntil && (e.kind === 'mouse' || (e.kind === 'click' && (e.at || now()) < r.graceUntil - graceMs + 200));
-          if (e.type === 'input') r.handAt = now();
+          if (e.type === 'input') { r.handAt = now(); if (r.mode === 'show') { if (e.kind !== 'mouse') r.didAt = now(); return; } } // being shown something, it is their hand that works
           if (e.type === 'input' && !r.asking && !fromCard) {
             r.lastUserInputAt = e.at || now();
             // Yield: what is queued was planned on frames older than this input; drop it (the nack path answers each).
@@ -922,7 +936,7 @@ function createLiveLoop(deps = {}) {
         if (r.expect && INPUT.has(call.name) && res.ok && !r.endWith) {
           for (const t1 = now(); stillGood() && !r.paused && now() - t1 < 800;) { if (!(await notOnScreen('', r.expect)).length) { if (await unfinished({ dialog: true })) break; r.endWith = { status: 'done', message: `"${r.expect}" is on the screen.` }; break; } await sleep(100); }
         }
-        const acted = call.name === 'do' || INPUT.has(call.name) || call.name === 'wait' || call.name === 'look' || res.check;
+        const acted = call.name === 'do' || INPUT.has(call.name) || call.name === 'wait' || call.name === 'look' || call.name === 'point' || res.check;
         // One step at a time: what else the model queued was planned before it saw this step's result.
         const rest = acted ? queue.splice(0, queue.length) : [];
         const results = [{ id: call.id, name: call.name, result: res }];
@@ -1065,6 +1079,7 @@ function describeCall(c) {
     case 'do': return `do ${Array.isArray(a.steps) ? a.steps.length : 0} steps`;
     case 'type': return `type (${String(a.text || '').length} chars)`;
     case 'key': return `key ${String(a.combo || '')}`;
+    case 'point': return `point to ${JSON.stringify(String(a.name || a.target || a.text || '').slice(0, 40))}`;
     case 'open': return `open ${JSON.stringify(String(a.app || '').slice(0, 40))}`;
     case 'scroll': return `scroll ${Math.round(a.x)} ${Math.round(a.y)} ${a.dx || 0} ${a.dy || 0}`;
     case 'say': case 'ask': case 'done': return `${c.name} ${JSON.stringify(String(a.text || '').slice(0, 80))}`;

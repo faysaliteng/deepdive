@@ -32,7 +32,7 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
   const tell = (o) => { if (child) try { child.stdin.write(`${JSON.stringify(o)}\n`); } catch (_) {} };
   return {
     /** Show the sign, with `note` after its name. */
-    show(note = '') { if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (note === text) return; text = note; tell({ text: note }); },
+    show(note = '', title = '') { if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; tell({ text: note, ...(title ? { title } : {}) }); },
     /** The pointer clicks at a point of the screen; without a point it goes. */
     click(x, y) { tell(Number.isFinite(x) && Number.isFinite(y) ? { click: [x, y] } : { cursor: false }); },
     /** The pointer moves there without a click, in `ms` (0: longer for a longer way). */
@@ -54,19 +54,20 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
 /** The sign and the pointer as an agent's `hud` and `emit`: up for the whole job, saying what it waits for, "done" only when it is. */
 const NOTE = 'Press Esc twice to stop';
 function createSign(badge, onEvent = () => {}) {
-  let endedWell = false;
-  const working = () => { badge.show(NOTE); if (badge.pointer) badge.pointer(); };
+  let endedWell = false; let title = '';
+  const working = () => { badge.show(NOTE, title); if (badge.pointer) badge.pointer(); };
   return {
     hud: {
-      label: (t) => { const theirs = /^Your turn: /.test(t); badge.show(/approval/i.test(t) ? 'Waiting for your approval' : theirs || /^About to:? /.test(t) ? t.slice(0, 70) : NOTE); if (theirs && badge.dim) badge.dim(); else if (badge.pointer) badge.pointer(); },
+      label: (t) => { const theirs = /^Your turn: /.test(t); badge.show(/approval/i.test(t) ? 'Waiting for your approval' : theirs || /^About to:? /.test(t) ? t.slice(0, 70) : /^Here: /.test(t) ? t.slice(6, 76) : NOTE, title); if (theirs && badge.dim) badge.dim(); else if (badge.pointer) badge.pointer(); },
       cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)),
       pulse: () => { if (badge.pulse) badge.pulse(); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),
       pid: () => badge.pid(),
     },
     emit: (e) => {
+      if (e.kind === 'started') title = e.show ? 'Deepdive is showing you how' : '';
       if (e.kind === 'ended') endedWell = e.status === 'done';
-      else if (e.kind === 'paused') { badge.show('Paused while you use the mouse or keyboard'); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') working();
+      else if (e.kind === 'paused') { badge.show('Paused while you use the mouse or keyboard', title); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') working();
       onEvent(e);
     },
   };
