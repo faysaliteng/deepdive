@@ -169,7 +169,15 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     if (name === 'deepdive_stop') { if (!job) return say('No job is running.'); agent.stop('stopped by the client'); const e = await job.ended; job = null; clearTimeout(idle); return say(`Stopped after ${e.actions || 0} actions.`); }
     return null;
   }
-  return { call, stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); badge.hide(); if (agent) await agent.close(); } };
+  /** Started when the client connects, so that the first job does not wait for it. Nothing is looked at; one that gets no job in ten minutes ends again and comes back with the first. */
+  let ahead = null;
+  function warm() {
+    try {
+      const n = theAgent().native; if (!n || typeof n.ping !== 'function') return; Promise.resolve(n.ping()).catch(() => {});
+      ahead = setTimeout(() => { const end = n.stop || n.restart; if (!prior && typeof end === 'function') end(); }, 600000); if (ahead.unref) ahead.unref();
+    } catch (_) {}
+  }
+  return { call, warm, stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
 }
 
 /** Newline-delimited JSON-RPC. `input`/`output` are streams; resolves when the client goes away. */
@@ -181,7 +189,7 @@ function serve({ tools, input = process.stdin, output = process.stdout, version 
     if (m.id === undefined) { if (m.method === 'notifications/cancelled' && open.has((m.params || {}).requestId)) tools.stop('cancelled'); return; }
     const ok = (result) => send({ id: m.id, result });
     const p = m.params || {};
-    if (m.method === 'initialize') return ok({ protocolVersion: VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'deepdive', version }, instructions: INSTRUCTIONS });
+    if (m.method === 'initialize') { if (typeof tools.warm === 'function') tools.warm(); return ok({ protocolVersion: VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'deepdive', version }, instructions: INSTRUCTIONS }); }
     if (m.method === 'ping') return ok({});
     if (m.method === 'tools/list') return ok({ tools: process.env.DEEPDIVE_SAY ? withSay(TOOLS) : TOOLS });
     if (m.method !== 'tools/call') return send({ id: m.id, error: { code: -32601, message: `Unknown method ${m.method}` } });

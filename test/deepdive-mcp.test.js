@@ -306,3 +306,8 @@ test('mcp: a job that ended by its expected text goes on with the next step; a f
   await tools.call('deepdive_finish', { result: '99' }); assert.match(text(await tools.call('deepdive_step', { action: 'type', text: '1' })), /No job is running/); assert.match(text(await tools.call('deepdive_start', { app: 'Calculator' })), /task is missing/);
   await tools.call('deepdive_start', { task: 'x', app: 'Calculator' }); await tools.call('deepdive_stop', {}); assert.match(text(await tools.call('deepdive_step', { action: 'type', text: '1' })), /No job is running/); await tools.close();
 });
+
+test('mcp: the helper is started when the client connects, looks at nothing, and ends with the client', async () => {
+  const did = []; const tools = createDeepdiveTools({ badge: { hide() {} }, createAgent: () => ({ native: { ping: async () => { did.push('ping'); }, tree: async () => { did.push('tree'); }, stop: () => did.push('stop') }, close: async () => { did.push('close'); } }) });
+  const input = new PassThrough(); const output = new PassThrough(); output.resume(); const end = serve({ tools, input, output }); input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })}\n`); await new Promise((r) => setTimeout(r, 30)); input.end(); await end; assert.deepStrictEqual(did, ['ping', 'close']);
+});
