@@ -58,12 +58,21 @@ function screenWords({ snapshot = null, lines = null, menus = null, frame, brows
 }
 
 /** Reads all three at the same time; what the computer cannot say is left out. */
+const inVain = new Set(); // windows of a browser that never said what is on their page
+const pageOf = (v) => { const s = v && v.snapshot; const n = s ? (s.elements || []).length : 0; return { n, page: !!s && s.elements.some((e) => e.kind === 'web area'), key: s ? `${(s.app || {}).pid}|${((s.windows || [])[0] || {}).title || ''}` : '' }; };
 async function readScreen({ agent, frame, before, isBrowser = () => false, budgetMs = 1200, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const native = agent.native || {}; const quiet = (p) => Promise.resolve(p).catch(() => null);
   const words = async () => { if (typeof native.ocr !== 'function') return null; const t0 = Date.now(); for (let fresh = true; Date.now() - t0 < budgetMs; fresh = false) { const r = await native.ocr({ fresh }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(20); } return null; };
   let [v, lines, m] = await Promise.all([quiet(agent.see({ budgetMs: 500 })), quiet(words()), quiet(typeof native.menus === 'function' ? native.menus({}) : null)]);
   // A browser that Deepdive has just begun to read says what is on its page in a moment: that is worth more than a picture, and faster.
   const soon = v && v.snapshot && v.snapshot.webSoon; if (soon > 0) { await sleep(Math.min(2500, soon)); [v, lines] = await Promise.all([quiet(agent.see({ budgetMs: 500 })), quiet(words())]); }
+  // A page that has just been opened is on the picture a moment before its links and buttons have names.
+  let at = pageOf(v);
+  if (!(soon > 0) && v && v.snapshot && isBrowser(v.snapshot.app || {}) && !at.page && !inVain.has(at.key)) {
+    const t0 = Date.now(); let more = null; let waited = 0;
+    for (; waited < 1500; waited = Math.max(waited + 60, Date.now() - t0)) { await sleep(60); const next = await quiet(agent.see({ budgetMs: 500 })); if (!next || !next.snapshot) break; const was = at; more = next; at = pageOf(next); if (at.page && was.page && at.n === was.n) break; }
+    if (at.page) { v = more; lines = await quiet(words()); } else { if (inVain.size > 200) inVain.clear(); inVain.add(at.key); }
+  }
   const snapshot = (v && v.snapshot) || null; const hidden = (snapshot && snapshot.secureFrames) || []; // password fields stay out of it, as they stay out of the pictures
   return screenWords({ snapshot, lines: lines && lines.filter((l) => !hidden.some((f) => l.x < f.x + f.w && l.x + l.w > f.x && l.y < f.y + f.h && l.y + l.h > f.y)), menus: (m && m.items) || null, frame, before, browser: isBrowser((snapshot && snapshot.app) || {}) });
 }

@@ -4,7 +4,7 @@ require('./helpers/seal');
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('events'); const { PassThrough } = require('stream');
-const { computer, button, APP } = require('./helpers/computer');
+const { computer, button, tick, APP } = require('./helpers/computer');
 const { createMacNative } = require('../src/native-mac');
 const gate = require('../src/gate');
 
@@ -86,4 +86,40 @@ test('windows: the mouse is shared and the keys are not: a click or a key of the
   assert.deepStrictEqual([on, told], [[true], [[true, true]]]); cb({ type: 'input', kind: 'mouse', at: pc.now() }); assert.strictEqual(paused(), false); cb({ type: 'input', kind: 'click', at: pc.now() }); assert.strictEqual(paused(), true); await pc.end(); assert.deepStrictEqual(on, [true, false]);
   const { createWinNative } = require('../src/native'); const log = []; const n = createWinNative({ helper: { call: async (cmd, a) => { log.push([cmd, a]); if (cmd === 'beside') throw new Error('gone'); return { ok: true }; }, available: () => true, stop() {} } });
   assert.strictEqual(await n.beside(true), null, 'a helper that is gone does not stop the job from ending'); await n.scroll({ dy: -3, x: 5, y: 6 }); assert.deepStrictEqual(log, [['beside', { on: true }], ['scroll', { dx: 0, dy: -3, x: 5, y: 6 }]]);
+});
+
+test('pages: right after a page is opened its links have no names yet: that is waited for, and in a browser that never tells them only once', async () => {
+  const { readScreen } = require('../src/screen-words'); const isBrowser = (a) => /Brave/.test(a.name); const FRAME = { width: 1200, height: 800, scale: 1, pointsWidth: 1200, pointsHeight: 800, originX: 0, originY: 0 };
+  const el = (kind, label, i) => ({ index: i, kind, label, value: '', enabled: true, windowIndex: 1, frame: { x: 50, y: 60 + 40 * i, w: 60, h: 20 }, center: { x: 80, y: 70 + 40 * i } });
+  const run = async (title, pages, app = 'Brave Browser') => { let n = 0; const read = []; const v = await readScreen({ isBrowser, agent: { see: async () => { const p = pages[Math.min(n++, pages.length - 1)]; return { snapshot: { snap: 's', app: { name: app, pid: 3 }, windowFrame: { x: 0, y: 0, w: 1200, h: 800 }, windows: [{ n: 1, title }], secureFrames: [], elements: p.map(([k, l], i) => el(k, l, i)) } }; }, native: { ocr: async () => { read.push(n); return { lines: [] }; } } }, frame: FRAME, before: new Set(), sleep: async () => {} }); return { n, read, text: v.text }; };
+  const bar = ['button', 'Back']; const page = ['web area', 'Wiki']; const done = [bar, page, ['link', 'Moon landing']];
+  const r = await run('Wiki', [[bar], [bar], [bar, page], done, done]); assert.match(r.text, /"Moon landing"/); assert.deepStrictEqual([r.n, r.read.length], [5, 2]);
+  const never = await run('Old browser', [[bar]]); assert.ok(never.n > 10, String(never.n)); assert.strictEqual((await run('Old browser', [[bar]])).n, 1); assert.strictEqual((await run('Mail', [[bar]], 'Mail')).n, 1);
+});
+
+test('typing: a web address goes into a browser in one piece, other short texts key by key', async () => {
+  const typed = async (app, text) => { const pc = computer({ front: app, controls: [{ ...button('Address', 100, 100), kind: 'text field', role: 'AXTextField', app }], native: { front: async () => app } }); await pc.begin('open the page'); await pc.do('type', { text }); await pc.end(); return pc.calls.filter((c) => c[0] === 'type').map((c) => [c[1].text, !!c[1].chunks]); };
+  const brave = { name: 'Brave Browser', bundleId: 'com.brave.Browser', pid: 7 }; const url = 'https://en.wikipedia.org/wiki/Apollo_11\n';
+  assert.deepStrictEqual(await typed(brave, url), [[url, true]]); assert.ok((await typed(brave, 'apollo 11 landing')).every((t) => !t[1])); assert.ok((await typed(APP, url)).every((t) => !t[1]));
+});
+
+test('live: the person clicks in another window: who is in front is asked a moment later, and the job goes on', async () => {
+  let cb = null; const monitor = { start() {}, stop() {}, on: (f) => { cb = f; return () => {}; } }; let clickedAt = 0; let pc = null;
+  const b = beside({ person: async () => ({ ok: true, front: pc.now() - clickedAt >= 80 ? { name: 'Mail', pid: 99 } : APP }) }); pc = computer({ controls: [button('Go', 100, 100)], native: b.native, deps: { monitor } }); await pc.begin('press go');
+  clickedAt = pc.now(); cb({ type: 'input', kind: 'click', at: clickedAt }); for (let i = 0; i < 20; i++) await tick(); assert.ok(!pc.events.some((e) => e.kind === 'paused')); await pc.end();
+});
+
+test('typing is seen: a sum is clicked on the buttons of the calculator, a text is written where the pointer goes', async () => {
+  const { signsIn, padOf, isCalculator } = require('../src/keypad'); const CALC = { name: 'Calculator', bundleId: 'com.apple.calculator', pid: 7 };
+  assert.deepStrictEqual(signsIn('63×27\n'), ['6', '3', '*', '2', '7', '=']); assert.deepStrictEqual(signsIn('1,5 / 2'), ['1', '.', '5', '/', '2']); assert.strictEqual(signsIn('sqrt(2)'), null); assert.strictEqual(signsIn(''), null);
+  assert.ok(isCalculator(CALC) && isCalculator({ name: 'Rechner' }) && !isCalculator({ name: 'Notes' }) && !isCalculator(null)); assert.strictEqual(padOf({ elements: [] }, 0), null);
+  const labels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Multiply', 'Equals', 'Point']; const keys = labels.map((l, i) => ({ ...button(l, 60 + 40 * (i % 5), 100 + 40 * Math.floor(i / 5)), app: CALC }));
+  const moves = []; const hud = { label() {}, clear() {}, pulse: () => moves.push('pulse'), cursor: (c) => moves.push([c.x, c.y, !!c.ripple]) }; const native = { front: async () => CALC };
+  const at = (l) => { const k = keys.find((e) => e.label === l); return [k.x, k.y]; };
+  const pc = computer({ front: CALC, controls: keys, native, deps: { hud } }); await pc.begin('work out 63 times 27'); await pc.do('type', { text: '63*27' }); await pc.do('key', { combo: 'return' });
+  assert.deepStrictEqual(pc.calls.filter((c) => /click|type|key/.test(c[0])).map((c) => [c[0], c[1].x, c[1].y]), ['6', '3', 'Multiply', '2', '7', 'Equals'].map((l) => ['click', ...at(l)]));
+  assert.deepStrictEqual(moves.filter((m) => m[2]).map((m) => [m[0], m[1]]), ['6', '3', 'Multiply', '2', '7', 'Equals'].map(at), 'the pointer clicks each of them'); await pc.end();
+  const plus = computer({ front: CALC, controls: keys, native }); await plus.begin('add'); await plus.do('type', { text: '1+2' }); assert.deepStrictEqual(plus.calls.filter((c) => /click|type/.test(c[0])).map((c) => c[1].text || 'click'), ['click', '+', 'click'], 'a sign without a button is typed'); await plus.end();
+  moves.length = 0; let caret = 100; const note = computer({ controls: [{ ...button('Note', 300, 200), kind: 'text area', role: 'AXTextArea' }], native: { caret: async () => ({ ok: true, caret: true, x: caret += 50, y: 300, w: 1, h: 20 }) }, deps: { hud } });
+  await note.begin('write hello'); await note.do('type', { text: 'hello there' }); assert.deepStrictEqual(moves[0], [153, 316, false], 'first the pointer goes to the caret'); assert.ok(moves.indexOf('pulse') > 0); await note.end();
 });

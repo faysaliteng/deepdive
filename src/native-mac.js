@@ -32,6 +32,8 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     type: ({ text, pid, keyDelayMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, chunks: chunks && !pid ? true : undefined })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),
+    /** Where the next letter goes: { x, y, w, h, caret } or nothing. */
+    caret: () => h.call('caret', {}),
     move: ({ x, y }) => h.call('move', { x, y, noGlide: true }),
     // `windowMs`: how far back user input still counts (the loop passes the time since its last check);
     // `rebaseline`: forget where an earlier run or Computer Use left the pointer.

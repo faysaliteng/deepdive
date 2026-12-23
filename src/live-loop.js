@@ -44,6 +44,7 @@
  */
 const { profile: speedProfile } = require('./speed');
 const { chunksOf } = require('./loop');
+const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions } = require('./gate');
 const { forPlatform, deep } = require('./words');
 
@@ -132,7 +133,8 @@ function createLiveLoop(deps = {}) {
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
   const pulse = () => { try { hud.pulse && hud.pulse(); } catch (_) {} };
-  const cursor = (x, y, text, ripple, ms) => { try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
+  let seenAt = null; // where Deepdive's pointer is
+  const cursor = (x, y, text, ripple, ms) => { seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
   const log = (e) => { try { journal && journal.append({ at: now(), ...e }); } catch (_) {} };
   const auditSoft = (e) => { try { audit(e); } catch (_) {} };
   let current = null;
@@ -570,6 +572,27 @@ function createLiveLoop(deps = {}) {
       const open = (snap.elements || []).some((e) => (!front || e.windowIndex === front) && /button/.test(e.kind) && CANCEL.test(String(e.label || '').trim()));
       return open ? 'A window with a Cancel button is still open, so this looks like a step on the way. Finish what it asks for; call done only if the task was to open it.' : '';
     };
+    /** Where the keys go is where the pointer is seen: at the caret, else in the field that has the keyboard, else at least in the window. */
+    const toCaret = async () => {
+      let p = null; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
+      const inside = (q, f) => !!(q && f && q.x >= f.x && q.y >= f.y && q.x <= f.x + f.w && q.y <= f.y + f.h);
+      try { const c = typeof native.caret === 'function' ? await native.caret() : null; if (c && c.h > 0) p = c.caret ? { x: c.x + 3, y: c.y + c.h * 0.8 } : { x: c.x + Math.min(c.w / 2, 40), y: c.y + Math.min(c.h / 2, 40) }; } catch (_) {}
+      const f = win && snap.focus && snap.focus.frame; if (!p && f && f.w > 0 && f.h > 0) p = { x: f.x + Math.min(f.w / 2, 40), y: f.y + Math.min(f.h / 2, 40) };
+      if (!p && win && !inside(seenAt, win)) p = { x: win.x + win.w / 2, y: win.y + win.h / 2 };
+      if (!p || (win && !inside(p, win)) || (seenAt && Math.hypot(seenAt.x - p.x, seenAt.y - p.y) < 4)) return;
+      cursor(Math.round(p.x), Math.round(p.y), '', false);
+    };
+    const thePad = async () => { try { const v = await engine.see({ app: r.app || undefined }); return padOf(v.snapshot, frontWindow(v.snapshot)); } catch (_) { return null; } };
+    /** A sum on the buttons of the calculator, one after the other. */
+    const onPad = async (signs, pad, length) => {
+      for (let i = 0; i < signs.length; i++) {
+        const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : ''; if (why) return { ok: false, typed: i, reason: `${why} after ${i} of ${signs.length} keys` };
+        const at = pad.get(signs[i]); const t1 = now();
+        if (at) { cursor(at.x, at.y, at.label, true); await native.clickAt({ x: at.x, y: at.y, button: 'left', clicks: 1 }); } else { pulse(); await native.type({ text: signs[i], keyDelayMs }); }
+        if (i < signs.length - 1) { const next = pad.get(signs[i + 1]); await sleep(12); if (next) cursor(next.x, next.y, '', false, 80); await sleep(Math.max(0, 100 - (now() - t1))); }
+      }
+      return { ok: true, typed: length, via: 'buttons' };
+    };
     const noteExpected = async (want) => {
       r.already = null; r.expect = null;
       if (!want) return;
@@ -718,7 +741,7 @@ function createLiveLoop(deps = {}) {
       // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
       let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const to = call.name === 'drag' ? toPoint(a.x2, a.y2, fr.meta) : null;
-      if (pt && !call.chained && !r.paused) cursor(pt.x, pt.y, '', false); // on its way while the step is checked
+      if (pt && !r.paused) cursor(pt.x, pt.y, '', false, call.chained ? 70 : undefined); // on its way while the step is checked
       if ((aims && !pt) || (call.name === 'drag' && !to)) return finish({ ok: false, reason: 'that point is outside the picture' });
       // Aim twice: a click on the whole picture only chooses where to look closer; the click in the enlarged part runs.
       let aimed = !named && call.name === 'click' && r.session.closer && !fr.closer ? elFromHit(await elementAt(pt)) : null;
@@ -857,19 +880,26 @@ function createLiveLoop(deps = {}) {
         if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 
           // In short parts, so Stop, the user's hand or another app coming to the front ends the typing at once.
           // A long text in an ordinary field or document goes in pieces; a terminal or a calculator gets every key by itself.
-          const long = text.length > 80 && !gate.isTerminal(appInfo);
+          const address = platform === 'darwin' && text.length > 12 && gate.isBrowser(appInfo) && /^https?:\/\/\S+\s?$/.test(text);
+          const long = (text.length > 80 || address) && !gate.isTerminal(appInfo);
+          const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
+          if (pad) return finish(await onPad(signs, pad, text.length));
+          await toCaret();
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           for (const part of long ? chunksOf(text, 160) : chunksOf(text)) {
             const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             pulse();
             const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : keyDelayMs, chunks: long || undefined });
-            typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length;
+            typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           return finish({ ok: true, typed }); }
-        if (call.name === 'key') { pulse(); await native.key({ combo: cmd.combo, pid }); return finish({ ok: true }); }
+        if (call.name === 'key') {
+          if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
+          await toCaret(); pulse(); await native.key({ combo: cmd.combo, pid }); return finish({ ok: true });
+        }
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });
       } catch (e) {
@@ -956,7 +986,8 @@ function createLiveLoop(deps = {}) {
             if (e.kind === 'mouse' || r.asking || r.paused || r.asksWho) return;
             if (typeof native.person !== 'function') { hand({ ...e, same: true }); return; }
             r.asksWho = true; const mine = r.appInfo && r.appInfo.pid;
-            Promise.resolve(native.person()).then((p) => { r.asksWho = false; if (p && p.front && mine && p.front.pid === mine) hand({ ...e, same: true }); }).catch(() => { r.asksWho = false; });
+            // A click in another window has only just brought that one to the front.
+            Promise.resolve(e.kind === 'click' ? sleep(80) : null).then(() => native.person()).then((p) => { r.asksWho = false; if (p && p.front && mine && p.front.pid === mine) hand({ ...e, same: true }); }).catch(() => { r.asksWho = false; });
             return;
           }
           if (e.type === 'input') { r.handAt = now(); if (r.mode === 'show') { if (e.kind !== 'mouse') r.didAt = now(); return; } } // being shown something, it is their hand that works

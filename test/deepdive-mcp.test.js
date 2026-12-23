@@ -250,10 +250,10 @@ test('mcp: by default nobody is asked for an app, a click or a Terminal line, al
 
 test('mcp: drag works alone and in a group, and the pointer is there from the start of a job, before any click', async () => {
   const s = setup({ approvals: 'task' }); 
-  await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator' }); assert.ok(s.rested > 0, 'the pointer is shown without a click');
+  await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator' }); assert.ok(s.rested > 0, 'the pointer is shown without a click'); s.seen = [];
   const r = await s.tools.call('deepdive_steps', { steps: [{ action: 'drag', x: 10, y: 10, x2: 60, y2: 10, target: 'handle' }, { action: 'key', combo: 'return' }] });
   assert.ok(!r.isError, text(r)); assert.deepStrictEqual(s.did.map((d) => d[0]), ['drag', 'key']);
-  assert.deepStrictEqual([s.did[0][1].x2 - s.did[0][1].x, s.moved], [100, [s.did[0][1].x2, s.did[0][1].y2]]);
+  const end = [s.did[0][1].x2, s.did[0][1].y2]; assert.strictEqual(end[0] - s.did[0][1].x, 100); assert.ok(s.seen.some((x) => x[0] === 'move' && x[1] === end[0] && x[2] === end[1]), 'the pointer goes along with the drag');
   assert.strictEqual((await s.tools.call('deepdive_step', { action: 'drag', x: 1, y: 1 })).isError, true, 'an end point is needed');
   await s.tools.close();
 });
@@ -292,7 +292,7 @@ test('mcp: a click on something a step before has just opened is done when it ca
 test('mcp: the pointer sets out for the next point of a group before that step, and pulses while typing', async () => {
   const s = setup({ approvals: 'task' }); await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator' }); s.seen = [];
   await s.tools.call('deepdive_steps', { steps: [{ action: 'click', x: 10, y: 10, target: 'a' }, { action: 'click', x: 40, y: 10, target: 'b' }, { action: 'type', text: 'hello' }] });
-  assert.deepStrictEqual(s.seen.map((x) => x[0]), ['move', 'click', 'move', 'click', 'pulse']);
+  assert.deepStrictEqual(s.seen.map((x) => x[0]), ['move', 'click', 'move', 'click', 'move', 'pulse'], 'typing is seen where the text goes');
   assert.deepStrictEqual(s.seen[2].slice(1), s.seen[3].slice(1), 'to where the click lands'); await s.tools.close();
 });
 

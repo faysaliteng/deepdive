@@ -69,6 +69,7 @@ public static class Native {
   [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
   [StructLayout(LayoutKind.Sequential)] public struct GUITHREADINFO { public int cbSize, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public RECT rcCaret; }
   [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO i);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] public static extern IntPtr SendText(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint ms, out IntPtr res);
   [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] public static extern IntPtr AskText(IntPtr h, uint msg, IntPtr w, StringBuilder l, uint flags, uint ms, out IntPtr res);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -201,6 +202,7 @@ public static class Helper {
       case "ping": return D("ok", true, "version", VERSION, "trusted", true, "platform", "win32", "layout", "uia", "pid", Process.GetCurrentProcess().Id);
       case "trusted": return D("ok", true, "trusted", true);
       case "browser": return D("ok", true, "name", Browser());
+      case "caret": return CaretPlace();
       case "front": return D("ok", true, "front", AppOf(Native.GetForegroundWindow()), "secureInput", false);
       case "activate": return Activate(Str(r, "app"));
       case "open": return Open(Str(r, "app"), Yes(r, "fresh"));
@@ -616,6 +618,14 @@ public static class Helper {
     int l = Native.GetSystemMetrics(76), t = Native.GetSystemMetrics(77), w = Math.Max(1, Native.GetSystemMetrics(78)), h = Math.Max(1, Native.GetSystemMetrics(79));
     Mouse(0x0001 | 0x8000 | 0x4000, (int)(((long)(x - l) * 65536 + w - 1) / w), (int)(((long)(y - t) * 65536 + h - 1) / h), 0);
     Native.POINT p; if (Native.GetCursorPos(out p) && (p.X != x || p.Y != y)) Native.SetCursorPos(x, y);
+  }
+  /// Where the next letter goes, when the app has a caret of Windows' own; empty otherwise.
+  static Dictionary<string, object> CaretPlace() {
+    uint whose; uint thread = Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out whose);
+    Native.GUITHREADINFO g = new Native.GUITHREADINFO(); g.cbSize = Marshal.SizeOf(typeof(Native.GUITHREADINFO));
+    if (thread == 0 || !Native.GetGUIThreadInfo(thread, ref g) || g.caret == IntPtr.Zero || g.rcCaret.B - g.rcCaret.T < 4) return D("ok", true);
+    Native.POINT c; c.X = g.rcCaret.L; c.Y = g.rcCaret.T; if (!Native.ClientToScreen(g.caret, ref c)) return D("ok", true);
+    return D("ok", true, "caret", true, "x", c.X, "y", c.Y, "w", 1, "h", g.rcCaret.B - g.rcCaret.T);
   }
   // The mouse is the person's. It is borrowed for the moment of a click, and it is back where they left it as soon as they
   // need it: at once while they are using it, otherwise at their first move, or when the job is over.

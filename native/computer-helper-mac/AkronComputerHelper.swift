@@ -491,6 +491,25 @@ func focusedRole(_ pid: pid_t) -> String {
     guard let f = axAttr(el, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else { return "" }
     return axString(axAttr(f as! AXUIElement, kAXRoleAttribute))
 }
+/// Where the next letter goes: the caret, else the field that has the keyboard. Empty when neither is known.
+func caretPlace() -> [String: Any] {
+    let pid = beside ? keyPid(keyWindow()) : frontApp()?.processIdentifier ?? 0
+    let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.15)
+    guard pid > 0, let v = axAttr(app, kAXFocusedUIElementAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return ["ok": true] }
+    let f = v as! AXUIElement; AXUIElementSetMessagingTimeout(f, 0.15)
+    if let sel = axAttr(f, kAXSelectedTextRangeAttribute), CFGetTypeID(sel) == AXValueGetTypeID() {
+        var r = CFRange(); AXValueGetValue(sel as! AXValue, .cfRange, &r)
+        for (from, end) in [(r.location, false), (r.location - 1, true)] where from >= 0 { // at the end of a text there is only a letter before it
+            var one = CFRange(location: from, length: end ? 1 : 0), out: CFTypeRef? = nil
+            guard let q = AXValueCreate(.cfRange, &one), AXUIElementCopyParameterizedAttributeValue(f, kAXBoundsForRangeParameterizedAttribute as CFString, q, &out) == .success, let o = out, CFGetTypeID(o) == AXValueGetTypeID() else { continue }
+            var b = CGRect.zero; AXValueGetValue(o as! AXValue, .cgRect, &b)
+            if b.height > 3 && b.height < 200 && (b.minX != 0 || b.minY != 0) { return ["ok": true, "caret": true, "x": Double(end ? b.maxX : b.minX), "y": Double(b.minY), "w": 1.0, "h": Double(b.height)] }
+        }
+    }
+    guard ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(axString(axAttr(f, kAXRoleAttribute))), let p = axAttr(f, kAXPositionAttribute), let s = axAttr(f, kAXSizeAttribute) else { return ["ok": true] }
+    var o = CGPoint.zero, z = CGSize.zero; AXValueGetValue(p as! AXValue, .cgPoint, &o); AXValueGetValue(s as! AXValue, .cgSize, &z)
+    return ["ok": true, "caret": false, "x": Double(o.x), "y": Double(o.y), "w": Double(z.width), "h": Double(z.height)]
+}
 /// A list has the keyboard, and a name field is about to open in it (a new folder in the Finder, F2 in a table): what is
 /// typed before it stands there is lost. A word meant for the list itself is typed after the same moment.
 var openedAt = Date.distantPast // the last shortcut or menu entry: the Finder takes up to two seconds to make a folder and open its name
@@ -553,6 +572,23 @@ func guardFront(_ was: pid_t) {
     }
 }
 var guards = 0
+
+/// Where Deepdive works is to be seen: its app comes to the front, unless the person is busy in another one at that moment. Whoever
+/// goes to another window during the job is left there until they have not clicked or typed for a while; the work goes on behind it.
+var raised: pid_t = 0, away = false
+func comeForward() {
+    if !beside || ownApp <= 0 { return }
+    if isRealFront(ownApp) { raised = ownApp; away = false; return }
+    if raised == ownApp { away = true }
+    let idle = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel].map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? 0
+    if idle < (away ? 10 : raised == 0 ? 1 : 3) { return }
+    guards += 1 // the one that watches over their window has nothing to bring back now
+    let el = AXUIElementCreateApplication(ownApp); AXUIElementSetMessagingTimeout(el, 0.5)
+    if AXUIElementSetAttributeValue(el, kAXFrontmostAttribute as CFString, kCFBooleanTrue) != .success { NSRunningApplication(processIdentifier: ownApp)?.activate(options: []) }
+    for _ in 0..<25 where !isRealFront(ownApp) { sleepMs(12) }
+    raised = ownApp; away = false; awake = nil
+    recover()
+}
 
 // MARK: - Accessibility
 
@@ -1671,14 +1707,15 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     if let n = req["pid"] as? NSNumber, n.intValue > 0 { targetPid = pid_t(n.intValue) } else { targetPid = nil }
     // `beside`: the app Deepdive worked in, for a helper that has just taken over from another; 0 is the one in front.
     aimed = nil
-    if let b = req["beside"] as? NSNumber { if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0 }
+    if let b = req["beside"] as? NSNumber { if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
     if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
     if beside, targetPid == nil, ["click", "down", "up", "drag", "scroll", "move", "type", "key"].contains(cmd) {
+        comeForward()
         let was = isRealFront(ownApp) ? ownApp : realFront()?.processIdentifier ?? 0
         if req["menu"] as? Bool == true { guardFront(was); wake(ownApp, keyWindow()) }
         else if cmd == "type" || cmd == "key" {
             if !ownMenu.isEmpty { ownMenu = []; if cmd == "key", ["escape", "esc"].contains(text(req["combo"]).lowercased()) { return ["ok": true] } }
-            let w = keyWindow(); targetPid = keyPid(w); wake(ownApp, w) } else if cmd != "click" || dockApp(point(req)) == nil { ownMenu = []; let before = ownApp; try aim(point(req)); targetPid = aimed?.pid; if before != ownApp { recover() } }
+            let w = keyWindow(); targetPid = keyPid(w); wake(ownApp, w) } else if cmd != "click" || dockApp(point(req)) == nil { ownMenu = []; let before = ownApp; try aim(point(req)); targetPid = aimed?.pid; if before != ownApp { recover(); comeForward() } }
         guardFront(was)
     }
     switch cmd {
@@ -1694,6 +1731,8 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     case "browser": // the person's default browser: what opens a web address
         guard let link = URL(string: "https://example.com"), let url = NSWorkspace.shared.urlForApplication(toOpen: link) else { return ["ok": true, "name": ""] }
         return ["ok": true, "name": url.deletingPathExtension().lastPathComponent, "bundleId": Bundle(url: url)?.bundleIdentifier ?? ""]
+    case "caret":
+        return caretPlace()
     case "front":
         return ["ok": true, "front": appInfo(frontApp()), "secureInput": IsSecureEventInputEnabled()]
     case "activate":
@@ -1708,6 +1747,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             if !shows() { throw bad("no_window", "\(ra.localizedName ?? "The app") has no window on this screen") }
             let was = ownApp; ownApp = ra.processIdentifier
             if was != ownApp { recover() }
+            comeForward()
             return ["ok": true, "front": appInfo(ra), "beside": true, "was": was == ownApp]
         }
         if frontApp()?.processIdentifier != ra.processIdentifier {
@@ -1733,7 +1773,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             let sem = DispatchSemaphore(value: 0); var ra: NSRunningApplication? = nil
             NSWorkspace.shared.openApplication(at: url, configuration: cfg) { a, _ in ra = a; sem.signal() }
             _ = sem.wait(timeout: .now() + 8)
-            if let a = ra { ownApp = a.processIdentifier; recover() }
+            if let a = ra { ownApp = a.processIdentifier; recover(); comeForward() }
             return ["ok": true, "opened": appInfo(ra)]
         }
         glide(req)
