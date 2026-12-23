@@ -103,6 +103,11 @@ function createWinNative({ helper, spawnFn, scriptPath: sp } = {}) {
     open: (app, { fresh = false } = {}) => h.call('open', compact({ app: String(app || ''), fresh: fresh || undefined })),
     watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, crop: a.crop, maxSide: a.maxSide })),
     patch: (a = {}) => h.call('patch', a),
+    // 2.1.0: acts by itself the moment something happens on the screen; the mouse without a place, for a 3D game.
+    react: { start: (a = {}) => h.call('react_start', compact(a)), status: () => h.call('react_status', {}), stop: () => h.call('react_stop', {}) },
+    turn: ({ dx, dy, ms }) => h.call('turn', compact({ dx, dy, ms })),
+    /** What stands on the picture as an area of one color, for a model that cannot see. */
+    shapes: (a = {}) => h.call('shapes', a.boxes ? { boxes: a.boxes } : a.all ? { all: true } : {}),
     watchStop: () => h.call('watch_stop', {}),
     watchStatus: ({ maxAge } = {}) => h.call('watch_status', compact({ maxAge })),
     frame: (a = {}) => h.call('frame', compact({ quality: a.quality, mask: a.mask && a.mask.length ? a.mask : undefined, keep: a.keep && a.keep.length ? a.keep : undefined, shortSide: a.shortSide, grid: a.grid, gridUnit: a.gridUnit, region: a.region })),

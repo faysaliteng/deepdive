@@ -5,6 +5,8 @@
 //   ax_tree, ax_node, hit                  UI Automation: an app's controls, one control, the control under a point
 //   click, drag, move, scroll, type, key   SendInput; with a `pid` posted to that process's window (the pointer stays)
 //   watch_start/_stop/_status, frame       the screen as a stream of pictures, with a clock of its changes
+//   shapes                                 what stands on the picture as an area of one color
+//   react_start/_stop/_status, turn        acts by itself the moment something happens on the screen; the mouse without a place
 //   activity, signal
 //   --monitor   the user's own keyboard and mouse, as it happens (what SwoopDive sends carries a mark and is left out)
 //   --badge     the sign at the top of the screen and SwoopDive's pointer; both stay out of every screen capture
@@ -115,6 +117,7 @@ public static class Native {
   [DllImport("gdi32.dll")] public static extern int SetStretchBltMode(IntPtr dc, int m);
   [DllImport("gdi32.dll")] public static extern bool SetBrushOrgEx(IntPtr dc, int x, int y, IntPtr p);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+  [DllImport("dwmapi.dll")] public static extern int DwmFlush();
   [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] public static extern int DwmGetWindowRect(IntPtr h, int a, out RECT v, int n);
   [DllImport("kernel32.dll")] public static extern uint GetTickCount();
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
@@ -129,7 +132,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.0.0";
+  public const string VERSION = "2.1.0";
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
@@ -184,14 +187,14 @@ public static class Helper {
       Dictionary<string, object> req = null, res;
       try { req = json.DeserializeObject(line) as Dictionary<string, object>; } catch (Exception) { }
       if (req == null) { Send(D("ok", false, "code", "bad_json", "error", "request is not a JSON object")); continue; }
-      try { res = Handle(req); }
+      try { if (Array.IndexOf(ACTS, Str(req, "cmd")) >= 0) { lock (acting) res = Handle(req); } else res = Handle(req); }
       catch (HelperError e) { res = D("ok", false, "code", e.Code, "error", e.Message); }
       catch (ElementNotAvailableException) { res = D("ok", false, "code", "stale", "error", "the element is gone"); }
       catch (Exception e) { res = D("ok", false, "code", "error", "error", e.Message); }
       res["id"] = Get(req, "id");
       Send(res);
     }
-    WatchStop();
+    WatchStop(); lock (acting) { } // a click that a reflex has begun is brought to its end: no button stays down
     // A pointer that was cut off (see Badge) must not leave its arrow behind.
     Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0);
   }
@@ -214,6 +217,11 @@ public static class Helper {
       case "beside": return Beside(Yes(r, "on"));
       case "move": lock (hand) { Borrow(); MoveTo((int)Math.Round(Num(r, "x", 0)), (int)Math.Round(Num(r, "y", 0))); Native.GetCursorPos(out seen); Mark(); } return D("ok", true); // it stays there: what opens under it needs it
       case "scroll": return Scroll(r);
+      case "shapes": return r.ContainsKey("boxes") ? Inks(r) : Shapes(Is(Get(r, "all")));
+      case "react_start": return ReactStart(r);
+      case "react_status": return ReactStatus();
+      case "react_stop": return ReactStop();
+      case "turn": return Turn(r);
       case "type": return TypeText(r);
       case "key": return Key(r);
       case "activity": return Activity(r);
@@ -245,7 +253,7 @@ public static class Helper {
   static readonly Dictionary<uint, string[]> procs = new Dictionary<uint, string[]>();
   /// { the program's own name for itself, its file name }
   static string[] ProcOf(uint pid) {
-    string[] a; if (procs.TryGetValue(pid, out a)) return a;
+    string[] a; lock (procs) if (procs.TryGetValue(pid, out a)) return a;
     string path = "";
     IntPtr p = Native.OpenProcess(0x1000, false, pid);
     if (p != IntPtr.Zero) { StringBuilder s = new StringBuilder(1024); uint n = 1024; if (Native.QueryFullProcessImageName(p, 0, s, ref n)) path = s.ToString(); Native.CloseHandle(p); }
@@ -254,8 +262,7 @@ public static class Helper {
     if (name.Length == 0) name = Path.GetFileNameWithoutExtension(file);
     if (file == "explorer.exe") name = "File Explorer";
     a = new string[] { name, file };
-    if (procs.Count > 400) procs.Clear();
-    if (path.Length > 0) procs[pid] = a;
+    lock (procs) { if (procs.Count > 400) procs.Clear(); if (path.Length > 0) procs[pid] = a; }
     return a;
   }
   static Dictionary<string, object> AppOf(IntPtr h) {
@@ -459,7 +466,7 @@ public static class Helper {
   static CacheRequest Ask(TreeScope scope) {
     CacheRequest c = new CacheRequest(); c.TreeScope = scope; c.TreeFilter = Automation.ControlViewCondition; c.AutomationElementMode = AutomationElementMode.Full;
     foreach (AutomationProperty p in new AutomationProperty[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.HelpTextProperty,
-      AutomationElement.AutomationIdProperty, AutomationElement.IsPasswordProperty, AutomationElement.FrameworkIdProperty, AutomationElement.IsEnabledProperty, AutomationElement.IsOffscreenProperty, AutomationElement.RuntimeIdProperty, ValuePattern.ValueProperty, TogglePattern.ToggleStateProperty, RangeValuePattern.ValueProperty }) c.Add(p);
+      AutomationElement.AutomationIdProperty, AutomationElement.IsPasswordProperty, AutomationElement.FrameworkIdProperty, AutomationElement.IsEnabledProperty, AutomationElement.IsOffscreenProperty, AutomationElement.RuntimeIdProperty, ValuePattern.ValueProperty, TogglePattern.ToggleStateProperty, RangeValuePattern.ValueProperty, RangeValuePattern.MinimumProperty, RangeValuePattern.MaximumProperty }) c.Add(p);
     foreach (object[] p in PATTERNS) c.Add((AutomationProperty)p[0]);
     return c;
   }
@@ -482,7 +489,7 @@ public static class Helper {
     // A plain Windows password box without a label gives what was typed as its name: only toolkits that never do that are asked.
     bool hush = Is(Cached(e, AutomationElement.IsPasswordProperty)) && Array.IndexOf(NAMED, Cached(e, AutomationElement.FrameworkIdProperty) as string) < 0; string s;
     if (!hush) {
-      s = Cached(e, AutomationElement.NameProperty) as string; if (!string.IsNullOrEmpty(s)) n["title"] = Clip(s, 120);
+      s = Cached(e, AutomationElement.NameProperty) as string; if (!string.IsNullOrEmpty(s)) n["title"] = Clip(s, RoleOf(e) == "Text" ? 600 : 120); // what a page says is told whole
       s = Cached(e, AutomationElement.HelpTextProperty) as string; if (!string.IsNullOrEmpty(s)) n["desc"] = Clip(s, 120);
     }
     s = Cached(e, AutomationElement.AutomationIdProperty) as string; if (!string.IsNullOrEmpty(s)) n["ident"] = Clip(s, 120);
@@ -496,6 +503,11 @@ public static class Helper {
       if (string.IsNullOrEmpty(s)) { object t = Cached(e, TogglePattern.ToggleStateProperty); if (t != null && Is(Cached(e, AutomationElement.IsTogglePatternAvailableProperty))) s = t.ToString() == "On" ? "1" : t.ToString() == "Off" ? "0" : "mixed"; }
       if (string.IsNullOrEmpty(s)) { object t = Cached(e, RangeValuePattern.ValueProperty); if (t is double && RoleOf(e) != "ScrollBar" && ((double)t) != 0) s = ((double)t).ToString(System.Globalization.CultureInfo.InvariantCulture); }
       if (!string.IsNullOrEmpty(s)) n["value"] = Clip(s, 120);
+      // How far a slider goes: without it nobody knows where on it a value lies.
+      if (RoleOf(e) == "Slider" || RoleOf(e) == "Spinner") {
+        object lo = Cached(e, RangeValuePattern.MinimumProperty), hi = Cached(e, RangeValuePattern.MaximumProperty);
+        if (lo is double && hi is double && !double.IsNaN((double)lo) && !double.IsNaN((double)hi) && !double.IsInfinity((double)lo) && !double.IsInfinity((double)hi) && (double)hi > (double)lo) { n["min"] = lo; n["max"] = hi; if (string.IsNullOrEmpty(s)) n["value"] = "0"; }
+      }
     }
     // Where a page comes from, by the browser's own word: a saved password is typed only there. Never the rest of its address.
     if (RoleOf(e) == "Document") {
@@ -941,7 +953,7 @@ public static class Helper {
       return D("ok", true, "fps", fps, "width", area.Width, "height", area.Height, "pointsWidth", area.Width, "pointsHeight", area.Height, "originX", area.X, "originY", area.Y, "scope", hasCrop ? "window" : "display");
     }
   }
-  static void WatchStop() { lock (watch) { if (watching) Native.timeEndPeriod(1); watching = false; goodUntil = 0; watchRun++; FreeBits(); takenAt = 0; looks.Clear(); } }
+  static void WatchStop() { ReactEnd("the job ended"); lock (watch) { if (watching) Native.timeEndPeriod(1); watching = false; goodUntil = 0; watchRun++; FreeBits(); takenAt = 0; looks.Clear(); given.Clear(); } }
   /// What the last pictures handed out looked like, every second pixel in grey: enough to tell whether a spot still looks the same.
   class Seen { public long id; public byte[] grey; public Rectangle area; }
   static readonly List<Seen> looks = new List<Seen>();
@@ -951,6 +963,8 @@ public static class Helper {
     int w = area.Width / 2, h = area.Height / 2, stride = area.Width * 4; byte* p = (byte*)bits; Seen s = new Seen(); s.id = frames; s.area = area; s.grey = new byte[w * h];
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) s.grey[y * w + x] = Grey(p, stride, x * 2, y * 2);
     looks.Add(s); if (looks.Count > 6) looks.RemoveAt(0);
+    int size = area.Width * area.Height * 4; Given g = given.Count >= 2 ? given[0] : new Given(); if (given.Count >= 2) given.RemoveAt(0); if (g.px == null || g.px.Length != size) g.px = new byte[size]; // the older one's memory is used again: it is 8 to 33 MB each time
+    Marshal.Copy(bits, g.px, 0, size); g.id = frames; g.area = area; given.Add(g);
   }
   /// `patch` {x, y, w, h, frame}: how much of that spot looks different now than in the picture with that id, 0 to 1.
   static unsafe Dictionary<string, object> Patch(Dictionary<string, object> r) {
@@ -963,6 +977,276 @@ public static class Helper {
       return n == 0 ? D("ok", true, "known", false) : D("ok", true, "known", true, "diff", (double)off / n, "frameId", frames);
     }
   }
+  // ---------------------------------------------------------------- reflexes
+  // `react_start`: SwoopDive acts by itself the moment something happens on the screen, without a question to the AI. The rule comes
+  // from the AI and has passed the same checks as a click. `like`: clicks each thing that looks like the one at a given point as soon as
+  // it appears. `change`: clicks a point or presses a key as soon as a place looks different (or has a given color). It ends after
+  // `times`, after `ms`, when another app comes to the front, or with `react_stop` (the person's hand).
+  class Thing { public int x0, y0, x1, y1, n; public double at; public int X { get { return (x0 + x1) / 2; } } public int Y { get { return (y0 + y1) / 2; } } public bool Holds(int x, int y) { return x >= x0 && x <= x1 && y >= y0 && y <= y1; } }
+  class Given { public long id; public byte[] px; public Rectangle area; }
+  static readonly List<Given> given = new List<Given>(); // the last two pictures handed out, in color; under the lock of `watch`
+  /// One reflex: its rule, and what came of it. Its thread and the commands share it: `lock` on it for what changes.
+  class Reflex {
+    public volatile bool on = true; public bool change, then, inFront; public string combo = "", why = ""; public int x, y, thenX, thenY, left, done, missed, grain = 1; public uint pid; public long began, until; public double lead, dots = 1;
+    public int[] color; public Thing like; public Rectangle area; public System.Text.RegularExpressions.Regex never; public byte[] mask; // area: in pixels of the screen, fixed when it begins
+    public readonly List<int> lags = new List<int>(); public readonly List<object> spots = new List<object>();
+    public void End(string reason) { lock (this) if (on) { on = false; why = reason; } }
+  }
+  static volatile Reflex reflex; // the newest one
+  static readonly object acting = new object(); // one hand: a reflex and a command of the loop never act at the same time
+  static readonly string[] ACTS = { "click", "drag", "beside", "move", "scroll", "turn", "type", "key", "ax_node", "activate", "open", "activity", "react_start" };
+  const int GRAIN = 700; // about so many points are looked at across a picture
+  /// How far ahead of the picture a moving thing is clicked, in ms, on top of the time since the picture was taken (`lead` of
+  /// `react_start`): what an app draws reaches a picture one or two refreshes later, and the click needs some ms to reach the app.
+  /// 28 as on the Mac, though the pictures come another way here. At 60 Hz the right number is about 20 when a picture shows what
+  /// Windows has just put together, and about 36 when it shows what the display has already; which of them it is depends on Windows
+  /// and the graphics driver, and 28 still hits a ball of 28 pixels at 900 pixels a second in both cases.
+  const double LEAD = 28;
+  static double Ms() { return clock.Elapsed.TotalMilliseconds; }
+  static double Dots() { try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) return Math.Max(1.0, g.DpiX / 96.0); } catch (Exception) { return 1; } }
+  static int Off(int[] a, int[] b) { return Math.Abs(a[0] - b[0]) + Math.Abs(a[1] - b[1]) + Math.Abs(a[2] - b[2]); }
+  static unsafe int[] Mean(byte* p, int w, int h, int x, int y, int r) {
+    int a = 0, b = 0, c = 0, n = 0;
+    for (int yy = Math.Max(0, y - r); yy <= Math.Min(h - 1, y + r); yy++) for (int xx = Math.Max(0, x - r); xx <= Math.Min(w - 1, x + r); xx++) { byte* q = p + ((long)yy * w + xx) * 4; a += q[2]; b += q[1]; c += q[0]; n++; }
+    n = Math.Max(1, n); return new int[] { a / n, b / n, c / n };
+  }
+  /// The things of one color in a part `a` of a picture that is `w` wide, as boxes; every `s`th pixel is looked at, `n`: how many of those they have.
+  static unsafe List<Thing> Things(byte* p, int w, int s, int[] c, Rectangle a, ref byte[] mask) {
+    int gw = a.Width / s, gh = a.Height / s, size = gw * gh; List<Thing> res = new List<Thing>(); if (gw < 1 || gh < 1) return res;
+    if (mask == null || mask.Length < size) mask = new byte[size]; else Array.Clear(mask, 0, size); // kept: sixty new ones a second would keep the garbage collector busy
+    int c0 = c[0], c1 = c[1], c2 = c[2];
+    for (int gy = 0; gy < gh; gy++) { byte* q = p + ((long)(a.Y + gy * s) * w + a.X) * 4; int row = gy * gw; for (int gx = 0; gx < gw; gx++, q += s * 4) if (Math.Abs(q[2] - c0) + Math.Abs(q[1] - c1) + Math.Abs(q[0] - c2) <= 66) mask[row + gx] = 1; }
+    Stack<int> todo = new Stack<int>();
+    for (int k = 0; k < size; k++) {
+      if (mask[k] != 1) continue; Thing b = new Thing(); b.x0 = b.x1 = k % gw; b.y0 = b.y1 = k / gw; mask[k] = 2; todo.Push(k);
+      while (todo.Count > 0) {
+        int q = todo.Pop(), x = q % gw, y = q / gw; b.n++; b.x0 = Math.Min(b.x0, x); b.x1 = Math.Max(b.x1, x); b.y0 = Math.Min(b.y0, y); b.y1 = Math.Max(b.y1, y);
+        if (x > 0 && mask[q - 1] == 1) { mask[q - 1] = 2; todo.Push(q - 1); } if (x + 1 < gw && mask[q + 1] == 1) { mask[q + 1] = 2; todo.Push(q + 1); }
+        if (y > 0 && mask[q - gw] == 1) { mask[q - gw] = 2; todo.Push(q - gw); } if (y + 1 < gh && mask[q + gw] == 1) { mask[q + gw] = 2; todo.Push(q + gw); }
+      }
+      if (b.n >= 4) { b.x0 = a.X + b.x0 * s; b.x1 = a.X + b.x1 * s; b.y0 = a.Y + b.y0 * s; b.y1 = a.Y + b.y1 * s; res.Add(b); }
+    }
+    return res;
+  }
+  /// `shapes`: what stands on the picture as an area of one color, for a model that cannot see: a ball, a tile, a piece on a board.
+  /// The colors the words in these places are painted in, when they are colors: the ground is what most of a place looks like, the ink
+  /// what differs from it most. Black, white and gray words say nothing.
+  static unsafe Dictionary<string, object> Inks(Dictionary<string, object> r) {
+    List<object> res = new List<object>(); IEnumerable boxes = r["boxes"] as IEnumerable; if (boxes == null) return D("ok", true, "inks", res.ToArray());
+    lock (watch) {
+      if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
+      int w = area.Width, h = area.Height; byte* p = (byte*)bits;
+      foreach (object o in boxes) {
+        Dictionary<string, object> b = o as Dictionary<string, object>; if (b == null) { res.Add(null); continue; }
+        Rectangle q = Rectangle.Intersect(new Rectangle((int)Num(b, "x", 0) - area.X, (int)Num(b, "y", 0) - area.Y, (int)Num(b, "w", 0), (int)Num(b, "h", 0)), new Rectangle(0, 0, w, h)); if (q.Width < 6 || q.Height < 6) { res.Add(null); continue; }
+        int sx = Math.Max(1, q.Width / 90), sy = Math.Max(1, q.Height / 24), top = 0, most = 0; List<int[]> dots = new List<int[]>(); Dictionary<int, int> many = new Dictionary<int, int>();
+        for (int y = q.Y; y < q.Bottom; y += sy) for (int x = q.X; x < q.Right; x += sx) { byte* c = p + ((long)y * w + x) * 4; int k = (c[2] >> 4) << 8 | (c[1] >> 4) << 4 | c[0] >> 4, n; many.TryGetValue(k, out n); many[k] = n + 1; if (n + 1 > most) { most = n + 1; top = k; } dots.Add(new int[] { c[2], c[1], c[0] }); }
+        int g0 = (top >> 8) * 16 + 8, g1 = (top >> 4 & 15) * 16 + 8, g2 = (top & 15) * 16 + 8, far = 0; foreach (int[] c in dots) far = Math.Max(far, Math.Abs(c[0] - g0) + Math.Abs(c[1] - g1) + Math.Abs(c[2] - g2)); if (far <= 90) { res.Add(null); continue; }
+        int r0 = 0, r1 = 0, r2 = 0, m = 0; foreach (int[] c in dots) if ((Math.Abs(c[0] - g0) + Math.Abs(c[1] - g1) + Math.Abs(c[2] - g2)) * 5 >= far * 4) { r0 += c[0]; r1 += c[1]; r2 += c[2]; m++; }
+        r0 /= m; r1 /= m; r2 /= m; res.Add(Math.Max(r0, Math.Max(r1, r2)) - Math.Min(r0, Math.Min(r1, r2)) >= 60 ? new int[] { r0, r1, r2 } : null);
+      }
+    }
+    return D("ok", true, "inks", res.ToArray());
+  }
+  static unsafe Dictionary<string, object> Shapes(bool all) { // all: also the ground that things stand on
+    lock (watch) {
+      if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
+      int w = area.Width, h = area.Height, s = Math.Max(1, w / 1100), gw = w / s, gh = h / s; byte* p = (byte*)bits; int[] m = new int[gw * gh];
+      for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++) { byte* c = p + ((long)y * s * w + x * s) * 4; m[y * gw + x] = c[2] << 16 | c[1] << 8 | c[0]; }
+      List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>(); Stack<int> todo = new Stack<int>(4096); int[] to = new int[4];
+      for (int k = 0; k < m.Length; k++) {
+        if (m[k] < 0) continue; int r = m[k] >> 16, g = (m[k] >> 8) & 255, b = m[k] & 255, x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0; m[k] = -1; todo.Push(k);
+        while (todo.Count > 0) {
+          int q = todo.Pop(), x = q % gw, y = q / gw; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          to[0] = x > 0 ? q - 1 : -1; to[1] = x + 1 < gw ? q + 1 : -1; to[2] = y > 0 ? q - gw : -1; to[3] = y + 1 < gh ? q + gw : -1;
+          for (int i = 0; i < 4; i++) { int o = to[i]; if (o < 0) continue; int v = m[o]; if (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48) { m[o] = -1; todo.Push(o); } }
+        }
+        int bw = (x1 - x0 + 1) * s, bh = (y1 - y0 + 1) * s; double fill = (double)n / ((x1 - x0 + 1) * (y1 - y0 + 1)); if (n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > m.Length / 5)) continue;
+        found.Add(new KeyValuePair<int, object>(n, D("x", area.X + x0 * s, "y", area.Y + y0 * s, "w", bw, "h", bh, "fill", Math.Round(fill, 2), "color", new int[] { r, g, b })));
+      }
+      found.Sort(delegate (KeyValuePair<int, object> one, KeyValuePair<int, object> other) { return other.Key.CompareTo(one.Key); }); List<object> res = new List<object>(); for (int i = 0; i < found.Count && i < 700; i++) res.Add(found[i].Value);
+      return D("ok", true, "frameId", frames, "shapes", res.ToArray());
+    }
+  }
+  /// One place of the screen, copied again and again onto a surface of its own: the pictures for the AI stay as they are, a small
+  /// place takes less time than the whole screen, and `react_stop` never waits for a picture.
+  class Look : IDisposable {
+    public readonly int X, Y, W, H; IntPtr dc, old, mem; readonly IntPtr picture;
+    public Look(Rectangle r) { X = r.X; Y = r.Y; W = r.Width; H = r.Height; picture = Surface(W, H, out dc, out old, out mem); }
+    public unsafe byte* Px { get { return (byte*)mem; } }
+    public bool Take() { IntPtr screen = Native.GetDC(IntPtr.Zero); try { return Native.BitBlt(dc, 0, 0, W, H, screen, X, Y, 0x00CC0020); } finally { Native.ReleaseDC(IntPtr.Zero, screen); } }
+    public void Dispose() { Native.SelectObject(dc, old); Native.DeleteObject(picture); Native.DeleteDC(dc); }
+  }
+  static bool Fits(Reflex f, Thing b) {
+    double bw = b.x1 - b.x0, bh = b.y1 - b.y0; if (f.like == null) return bw >= 8 * f.dots && bh >= 8 * f.dots && bw < 400 * f.dots && bh < 400 * f.dots;
+    double lw = f.like.x1 - f.like.x0 + f.grain, lh = f.like.y1 - f.like.y0 + f.grain; bw += f.grain; bh += f.grain;
+    return b.n > f.like.n * 0.3 && b.n < f.like.n * 3.2 && bw > lw * 0.45 && bw < lw * 2.2 && bh > lh * 0.45 && bh < lh * 2.2;
+  }
+  static bool Unmoved(List<Thing> a, List<Thing> b) {
+    if (a.Count != b.Count) return false;
+    for (int i = 0; i < a.Count; i++) if (a[i].x0 != b[i].x0 || a[i].y0 != b[i].y0 || a[i].x1 != b[i].x1 || a[i].y1 != b[i].y1 || a[i].n != b[i].n) return false;
+    return true;
+  }
+  /// The name of the control at a point, quickly or not at all: UI Automation has no time limit of its own, and an app that does not answer must not hold the reflex.
+  static string NameAt(int x, int y) {
+    string[] got = new string[] { "" };
+    Thread t = new Thread(delegate () {
+      Dpi();
+      try {
+        AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return;
+        CacheRequest q = new CacheRequest(); q.TreeFilter = Automation.RawViewCondition; q.Add(AutomationElement.NameProperty); q.Add(AutomationElement.HelpTextProperty); q.Add(AutomationElement.IsPasswordProperty); e = e.GetUpdatedCache(q);
+        // A plain password box can give what was typed as its name (see `Node`): it is told by what it is.
+        got[0] = Is(Cached(e, AutomationElement.IsPasswordProperty)) ? "password" : ((Cached(e, AutomationElement.NameProperty) as string ?? "") + " " + (Cached(e, AutomationElement.HelpTextProperty) as string ?? "")).Trim();
+      } catch (Exception) { }
+    });
+    t.IsBackground = true; t.SetApartmentState(ApartmentState.MTA); t.Start(); return t.Join(80) ? got[0] : "";
+  }
+  static unsafe Dictionary<string, object> ReactStart(Dictionary<string, object> r) {
+    ReactEnd("a new one began");
+    Reflex f = new Reflex(); f.change = Str(r, "to") == "change"; f.combo = Str(r, "combo"); f.lead = Clamp(Num(r, "lead", LEAD), -50, 200); f.dots = Dots();
+    bool at = Get(r, "x") != null && Get(r, "y") != null, keys = f.combo.Length > 0; f.x = (int)Math.Round(Num(r, "x", 0)); f.y = (int)Math.Round(Num(r, "y", 0));
+    f.then = Get(r, "x2") != null && Get(r, "y2") != null; f.thenX = (int)Math.Round(Num(r, "x2", 0)); f.thenY = (int)Math.Round(Num(r, "y2", 0));
+    object[] c = Get(r, "color") as object[]; if (c != null && c.Length >= 3) f.color = new int[] { (int)Num(c[0], 0), (int)Num(c[1], 0), (int)Num(c[2], 0) };
+    if (!at && (f.change || f.color == null)) throw new HelperError("bad_request", "a reflex needs a place, or a color");
+    string never = Str(r, "never");
+    try { if (never.Length > 0) f.never = new System.Text.RegularExpressions.Regex(never, System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant); }
+    catch (ArgumentException) { throw new HelperError("bad_never", "the words to stay away from could not be read"); }
+    if (keys) { int key; Combo(f.combo, new List<int>(), out key); } // a key that this keyboard does not have is told now, not in the moment it is needed
+    // The app it is for: the one at the place where it acts, else the one in front. Its clicks bring it to the front by themselves, keys go to the one that is there.
+    IntPtr own = !keys && f.then ? RootAt(f.thenX, f.thenY) : at ? RootAt(f.x, f.y) : IntPtr.Zero; if (own != IntPtr.Zero) own = Native.GetAncestor(own, 2); if (own == IntPtr.Zero) own = Native.GetForegroundWindow();
+    f.pid = (uint)Math.Max(0.0, Num(r, "pid", 0));
+    if (f.pid == 0) { f.pid = RealPid(own); if (keys && f.pid != 0 && RealPid(Native.GetForegroundWindow()) != f.pid && !Raise(own)) throw new HelperError("not_front", "the app did not come to the front, and the key would go to another one"); }
+    lock (watch) {
+      if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(0); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
+      int w = area.Width, h = area.Height, s = Math.Max(1, w / GRAIN), px = (int)Clamp(f.x - area.X, 0, w - 1), py = (int)Clamp(f.y - area.Y, 0, h - 1); Rectangle part = new Rectangle(0, 0, w, h);
+      Dictionary<string, object> a = Get(r, "area") as Dictionary<string, object>; if (a != null && Num(a, "w", 0) >= 20 && Num(a, "h", 0) >= 20) part.Intersect(new Rectangle((int)Num(a, "x", 0) - area.X, (int)Num(a, "y", 0) - area.Y, (int)Num(a, "w", 0), (int)Num(a, "h", 0)));
+      if (f.change) part = Rectangle.FromLTRB(Math.Max(0, px - 4), Math.Max(0, py - 4), Math.Min(w, px + 5), Math.Min(h, py + 5));
+      else if (part.Width < s || part.Height < s) throw new HelperError("no_area", "the window is not on the screen that is being watched");
+      f.grain = s; f.area = new Rectangle(area.X + part.X, area.Y + part.Y, part.Width, part.Height);
+      if (!f.change && (f.color == null || at)) {
+        // How the thing looks: as in the picture the AI saw, or as it is now.
+        long asked = (long)Num(r, "frame", -1); Given old = given.Find(delegate (Given q) { return q.id == asked; }); byte[] shot = old != null && old.area == area ? old.px : null;
+        fixed (byte* o = shot) {
+          byte* p = shot != null ? o : (byte*)bits; if (f.color == null) f.color = Mean(p, w, h, px, py, 2);
+          f.like = Things(p, w, s, f.color, part, ref f.mask).Find(delegate (Thing b) { return px >= b.x0 - s && px <= b.x1 + s && py >= b.y0 - s && py <= b.y1 + s; });
+        }
+        if (f.like == null) throw new HelperError("no_thing", "nothing of one color stands at that point");
+        if ((long)(f.like.x1 - f.like.x0) * (f.like.y1 - f.like.y0) > (long)part.Width * part.Height / 6) throw new HelperError("no_thing", "at that point is the background, not a thing of its own");
+      }
+    }
+    f.left = (int)Clamp(Num(r, "times", 1), 1, 500); f.inFront = f.pid != 0 && RealPid(Native.GetForegroundWindow()) == f.pid; f.began = clock.ElapsedMilliseconds; f.until = f.began + (long)Clamp(Num(r, "ms", 10000), 200, 120000); reflex = f;
+    Thread t = new Thread(delegate () { Dpi(); try { React(f); } catch (Exception e) { f.End(e.Message); } }); t.IsBackground = true; t.Priority = ThreadPriority.AboveNormal; t.SetApartmentState(ApartmentState.MTA); t.Start();
+    return D("ok", true, "kind", f.change ? "change" : "like", "color", f.color ?? new int[] { 0, 0, 0 });
+  }
+  /// The thread of a reflex: picture after picture, until it has ended. What stands there already counts as the first one.
+  static unsafe void React(Reflex f) {
+    List<Thing> spent = new List<Thing>(), was = new List<Thing>(); int[] first = null; double wasAt = -1000, waits = -1, last = -1000; bool movers = false, opening = true; // waits: since when a new thing is looked at to learn its way
+    List<double> checks = new List<double>(), paces = new List<double>(); int struck = 0, again = 0; // when the clicks on things that roll went out of which nothing has been seen yet; how fast the things usually go
+    using (Look look = new Look(f.area)) while (f.on) {
+      if (clock.ElapsedMilliseconds > f.until) { f.End("time"); return; }
+      // The way of a thing is measured from picture to picture: each is taken right after Windows has put the screen together, so
+      // that the time between two of them is the time between what they show. A place that only has to look different is simply asked often.
+      if (f.change) Thread.Sleep(3); else if (Native.DwmFlush() != 0 || Ms() - last < 3) Thread.Sleep(4);
+      double shown = Ms(), since = shown, x = 0, y = 0, vx = 0, vy = 0; last = shown; bool act = false; // since: when it was first seen
+      if (!look.Take()) { Thread.Sleep(30); continue; } // a locked screen, a permission prompt
+      if (f.change) {
+        int[] c = Mean(look.Px, look.W, look.H, look.W / 2, look.H / 2, 4);
+        act = first != null && (f.color != null ? Off(c, f.color) <= 130 && Off(first, f.color) > 130 : Off(c, first) > 60);
+        if (act || first == null || f.color != null) first = c;
+        x = f.then ? f.thenX : f.x; y = f.then ? f.thenY : f.y;
+      } else {
+        List<Thing> all = Things(look.Px, look.W, f.grain, f.color, new Rectangle(0, 0, look.W, look.H), ref f.mask);
+        List<Thing> clicked = new List<Thing>(spent);
+        spent.RemoveAll(delegate (Thing q) { return shown - q.at > 900 || !all.Exists(delegate (Thing b) { return q.Holds(b.X, b.Y); }); });
+        List<Thing> mine = all.FindAll(delegate (Thing b) { return Fits(f, b); }), before = was; double dt = shown - wasAt; bool fresh = !Unmoved(mine, was); if (fresh) { was = mine; wasAt = shown; }
+        // Whoever hits a rolling ball sees it leave its way: it goes, or stands somewhere else. One that just rolls on was missed. That does not count,
+        // and it is clicked once more: as long as others showed that a hit is seen here.
+        if (fresh && dt > 0 && dt < 500) {
+          List<double> usual = new List<double>(paces); usual.Sort(); double reach = Math.Max(10, (usual.Count == 0 ? 0.6 : usual[usual.Count / 2]) * dt * 1.6 + 6) * f.dots; int came = 0, went = 0;
+          foreach (Thing b in mine) { double far = Gap(b, before); if (far > reach) came++; if (far / f.dots / dt < 2.5) { paces.Add(far / f.dots / dt); if (paces.Count > 25) paces.RemoveAt(0); } }
+          foreach (Thing b in before) if (Gap(b, mine) > reach) went++;
+          for (int off = Math.Max(came, went), i = 0; i < checks.Count && off > 0; ) { double age = shown - checks[i]; if (age > 5 && age < 220) { checks.RemoveAt(i); off--; struck++; } else i++; }
+        }
+        for (int i = checks.Count - 1; i >= 0; i--) if (shown - checks[i] >= 220) { checks.RemoveAt(i); if (movers) lock (f) f.missed++; }
+        if (f.missed > again && struck > again) { int more = Math.Min(f.missed, struck) - again; again += more; lock (f) { f.left += more; f.done -= more; } }
+        if (f.left <= 0) { if (checks.Count == 0 || !movers) { f.End("done"); return; } continue; }
+        Thing hit = mine.Find(delegate (Thing b) { return !spent.Exists(delegate (Thing q) { return q.Holds(b.X, b.Y); }); });
+        if (hit == null) waits = -1;
+        else {
+          // A thing that moves is clicked where it will be: its way since the last picture says how fast it goes.
+          bool known = false;
+          if (fresh && dt >= 4 && dt <= 80 && !f.then) {
+            Thing near = null; double best = double.MaxValue; foreach (Thing o in before) { double far = Math.Sqrt(Math.Pow(o.X - hit.X, 2) + Math.Pow(o.Y - hit.Y, 2)); if (far < best) { best = far; near = o; } }
+            // What was just clicked and stands close by now has jumped, it does not roll; and nothing rolls faster than 2500 points in a second.
+            if (near != null && !clicked.Exists(delegate (Thing q) { return q.Holds(near.X, near.Y); }) && best < Math.Max(40 * f.dots, (hit.x1 - hit.x0) * 2.5) && best / f.dots / dt < 2.5 && Math.Abs(near.n - hit.n) * 3 < hit.n) { known = true; if (best > f.grain) { vx = (hit.X - near.X) / dt; vy = (hit.Y - near.Y) / dt; movers = true; } }
+          }
+          // Where things move, or nobody knows yet whether they do, a new one is looked at for one picture more, which tells where it is going. When none comes, it stands still.
+          act = known || !(movers || opening) || f.then || (waits >= 0 && shown - waits >= 55);
+          if (!act) { if (waits < 0) waits = shown; }
+          else { opening = false; if (!known && waits >= 0) since = waits; waits = -1; hit.at = shown; spent.Add(hit); bool there = f.then && f.combo.Length == 0; x = there ? f.thenX : look.X + hit.X; y = there ? f.thenY : look.Y + hit.Y; }
+        }
+      }
+      if (!act) continue;
+      string stop; lock (acting) stop = Act(f, x, y, vx, vy, shown, since);
+      if (stop.Length > 0) { f.End(stop); return; }
+      if (f.combo.Length == 0 && !f.change && !f.then) checks.Add(Ms());
+      bool over; lock (f) over = f.left <= 0 && (checks.Count == 0 || !movers); if (over) f.End("done"); // the last one is looked after for a moment
+    }
+  }
+  /// How far the nearest of them is from a thing.
+  static double Gap(Thing a, List<Thing> l) { double best = double.MaxValue; foreach (Thing b in l) best = Math.Min(best, Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Y - a.Y, 2))); return best; }
+  /// Where a thing seen at x, y is by the time the click arrives; a moving one never outside the place that is watched.
+  static void Ahead(Reflex f, double x, double y, double vx, double vy, double shown, out int px, out int py) {
+    if (vx != 0 || vy != 0) { double t = Ms() - shown + f.lead; x = Clamp(x + vx * t, f.area.X, f.area.Right - 1); y = Clamp(y + vy * t, f.area.Y, f.area.Bottom - 1); }
+    px = (int)Math.Round(x); py = (int)Math.Round(y);
+  }
+  /// The click or the key; what stood in the way, or nothing. Under the lock of `acting`.
+  static string Act(Reflex f, double x, double y, double vx, double vy, double shown, double since) {
+    bool keys = f.combo.Length > 0; int px, py; Ahead(f, x, y, vx, vy, shown, out px, out py);
+    uint front = RealPid(Native.GetForegroundWindow()); // 0: just changing
+    if (f.pid != 0 && front == f.pid) f.inFront = true; else if (f.pid != 0 && front != 0 && (keys || f.inFront)) return "another app came to the front";
+    if (!keys) {
+      IntPtr h = RootAt(px, py); if (h == IntPtr.Zero) return "there is no window at that point";
+      if (f.pid != 0 && PidOf(h) != f.pid && RealPid(Native.GetAncestor(h, 2)) != f.pid) return "another window lies over that place";
+      Reachable(h);
+      if (f.never != null) { string n = NameAt(px, py); if (n.Length > 0 && f.never.IsMatch(n)) return "there is \"" + Clip(n, 60) + "\" at that place now"; }
+    }
+    lock (f) { if (!f.on) return ""; f.done++; f.left--; } // stopped by the person's hand while it was looking
+    int lag = (int)Math.Round(Math.Max(0, Ms() - since));
+    try { if (keys) Key(D("combo", f.combo, "holdMs", 17)); else { Ahead(f, x, y, vx, vy, shown, out px, out py); QuickClick(px, py); } }
+    catch (Exception) { lock (f) { f.done--; f.left++; } throw; } // Windows did not take it: it does not count
+    lock (f) { f.lags.Add(lag); f.spots.Add(new object[] { px, py, (int)(clock.ElapsedMilliseconds - f.began) }); }
+    return "";
+  }
+  /// A click as short as a page that draws 60 pictures a second still sees.
+  static void QuickClick(int x, int y) {
+    uint down = Native.GetSystemMetrics(23) != 0 ? 0x08u : 0x02u; // 23: the user has swapped the buttons
+    lock (hand) {
+      Borrow(); MoveTo(x, y); Thread.Sleep(2);
+      if (beside) { Native.POINT c; if (Native.GetCursorPos(out c) && (c.X != x || c.Y != y)) { movedAt = clock.ElapsedMilliseconds; MoveTo(x, y); } } // their hand is moving it this very moment
+      Mouse(down, 0, 0, 0); try { Thread.Sleep(17); } finally { Mouse(down * 2, 0, 0, 0); }
+      Used(); Mark();
+    }
+  }
+  static void ReactEnd(string why) { Reflex f = reflex; if (f != null) f.End(why); }
+  static Dictionary<string, object> ReactStatus() {
+    Reflex f = reflex; if (f == null) return D("ok", true, "on", false, "done", 0, "why", "", "lagMs", 0, "lagMax", 0, "spots", new object[0]);
+    if (clock.ElapsedMilliseconds > f.until) f.End("time");
+    lock (f) { List<int> l = new List<int>(f.lags); l.Sort(); int from = Math.Max(0, f.spots.Count - 40); return D("ok", true, "on", f.on, "done", f.done, "why", f.why, "missed", f.missed, "lagMs", l.Count == 0 ? 0 : l[l.Count / 2], "lagMax", l.Count == 0 ? 0 : l[l.Count - 1], "spots", f.spots.GetRange(from, f.spots.Count - from).ToArray()); }
+  }
+  static Dictionary<string, object> ReactStop() { ReactEnd("stopped"); return ReactStatus(); }
+  /// `turn` {dx, dy, ms}: the mouse moves without a place, as a 3D game wants it that holds the pointer.
+  static Dictionary<string, object> Turn(Dictionary<string, object> r) {
+    double dx = Num(r, "dx", 0), dy = Num(r, "dy", 0), ms = Clamp(Num(r, "ms", 0), 0, 5000); int n = (int)Clamp(Math.Ceiling(Math.Max(ms / 8, Math.Max(Math.Abs(dx), Math.Abs(dy)) / 30)), 1, 400), ax = 0, ay = 0;
+    Reachable(Native.GetForegroundWindow());
+    lock (hand) {
+      lent = false; // `Follow` would take these moves for the person's hand and put the mouse back, and the game would see that as a jerk. A game that holds the pointer leaves no place to bring it back to
+      for (int i = 1; i <= n; i++) { int x = (int)Math.Round(dx * i / n), y = (int)Math.Round(dy * i / n); Mouse(0x0001, x - ax, y - ay, 0); ax = x; ay = y; if (i < n) Thread.Sleep(8); }
+      Native.GetCursorPos(out seen); Mark();
+    }
+    return D("ok", true);
+  }
+
   /// What an action did: waits, from picture to picture, until something is different from picture `since` and has been at rest for
   /// `quietMs`; nothing different within `firstMs` ends it too. Meanwhile the controls are read, so that they are there with the
   /// picture; they come along when nothing moved after they were read.

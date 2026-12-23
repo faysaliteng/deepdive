@@ -13,7 +13,7 @@
  *   swoopdive help
  *
  * --ai takes a name (openrouter, anthropic, mistral, ollama, …) or an address that speaks the OpenAI chat or the Anthropic
- * messages format; --format openai|anthropic and --blind (a model without eyes) save trying it first. SWOOPDIVE_AI and
+ * messages format; --format openai|anthropic and --blind (a model without eyes) save trying it first; --calls has it call functions instead of writing one action per line. SWOOPDIVE_AI and
  * SWOOPDIVE_AI_MODEL are the same from the environment. A server on this computer (ollama, lmstudio, …) needs no key.
  *
  * Without a key, or with --backend claude, Claude Code does the job when it is installed and signed in (--model haiku|sonnet|opus,
@@ -113,15 +113,15 @@ async function main() {
     if (!model && known && known.local) { const here = (await dd.services.findLocal()).find((s) => s.id === known.id); model = (here && here.models[0]) || ''; }
     if (!model) { console.error(`Which model? --model NAME; swoopdive models --ai ${ai} lists them.`); process.exit(2); }
     const said = String(flag('format', '')); const door = ['openai', 'anthropic'].includes(said) ? { base: dd.baseOf(baseUrl), format: said, sees: !flag('blind', false) } : await dd.findDoor({ baseUrl, apiKey, model });
-    const tools = require('../src/mcp').createSwoopDiveTools({ createAgent: dd.createAgent, ...(process.argv.includes('--ask') ? { approvals: 'ask' } : {}) });
-    await drive(dd.createChatDriver({ baseUrl: door.base, apiKey, model, format: door.format, sees: door.sees !== false && !flag('blind', false), tools: () => tools }), tools); return;
+    const tools = require('../src/mcp').createSwoopDiveTools({ createAgent: dd.createAgent, inWords: true, ...(process.argv.includes('--ask') ? { approvals: 'ask' } : {}) });
+    await drive(dd.createChatDriver({ baseUrl: door.base, apiKey, model, format: door.format, sees: door.sees !== false && !flag('blind', false), hands: flag('calls', false) ? 'calls' : 'lines', tools: () => tools }), tools); return;
   }
   const wanted = String(flag('backend', process.env.SWOOPDIVE_LIVE_BACKEND || '')).toLowerCase();
   if (cmd === 'run' && (wanted === 'claude' || (!wanted && !process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY))) {
-    const model = flag('model', ''); const effort = flag('effort', ''); const claude = dd.createClaudeDriver({ entry: { command: process.execPath, args: [__filename, 'mcp'] }, ...(model ? { model: String(model) } : {}), ...(effort ? { effort: String(effort) } : {}), maxMs: Number(flag('max-ms', 900000)) });
+    const model = flag('model', ''); const effort = flag('effort', ''); const tools = flag('calls', false) ? null : require('../src/mcp').createSwoopDiveTools({ createAgent: dd.createAgent, inWords: true, ...(process.argv.includes('--ask') ? { approvals: 'ask' } : {}) }); const claude = dd.createClaudeDriver({ entry: { command: process.execPath, args: [__filename, 'mcp'] }, ...(tools ? { tools: () => tools, hands: 'lines' } : {}), ...(model ? { model: String(model) } : {}), ...(effort ? { effort: String(effort) } : {}), maxMs: Number(flag('max-ms', 900000)) });
     if (claude.installed() || wanted === 'claude') {
       if (!positional[0]) { console.error('run needs a task in quotes'); process.exit(2); }
-      await drive(claude); return;
+      await drive(claude, tools); return;
     }
   }
   const p = provider();

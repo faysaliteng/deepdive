@@ -29,7 +29,7 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     node: (args) => h.call('ax_node', compact(args)),
     clickAt: ({ x, y, button = 'left', clicks = 1, pid, menu, hold }) => h.call('click', compact({ x, y, button, clicks, pid, hold: hold || undefined, menu: menu || undefined, noGlide: pid ? true : undefined })),
     drag: ({ x, y, x2, y2, button = 'left', pid, through, hold }) => h.call('drag', compact({ x, y, x2, y2, button, pid, through: through && through.length ? through : undefined, hold: hold || undefined })),
-    type: ({ text, pid, keyDelayMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, chunks: chunks && !pid ? true : undefined })),
+    type: ({ text, pid, keyDelayMs, holdMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, holdMs, chunks: chunks && !pid ? true : undefined })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),
     /** Where the next letter goes: { x, y, w, h, caret } or nothing. */
@@ -51,10 +51,16 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     // Live perception (helper 1.3.0+): a ScreenCaptureKit stream with a change clock and masked frames; 1.4.0 stamps
     // each frame with its id and capture time.
     // 1.5.0: `crop` {x,y,w,h} in points scopes the capture to one window's rectangle (frames carry originX/originY).
+    diary: (a = {}) => h.call('diary', compact({ mark: a.mark, ago: a.ago, area: a.area, mask: a.mask && a.mask.length ? a.mask : undefined })),
     watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, excludeBundle: a.excludeBundle, excludePid: a.excludePid || undefined, crop: a.crop, near: a.near, patient: a.patient || undefined, maxSide: a.maxSide })),
     // 1.7.0: how much a spot changed since a picture; the words in the newest picture, read on this Mac.
     patch: (a = {}) => h.call('patch', a),
-    ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, find: a.find || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
+    // 1.10.0: acts by itself the moment something happens on the screen; the mouse without a place, for a 3D game.
+    react: { start: (a = {}) => h.call('react_start', compact(a)), status: () => h.call('react_status', {}), stop: () => h.call('react_stop', {}) },
+    turn: ({ dx, dy, ms }) => h.call('turn', compact({ dx, dy, ms })),
+    /** What stands on the picture as an area of one color, for a model that cannot see. */
+    shapes: (a = {}) => h.call('shapes', a.boxes ? { boxes: a.boxes } : a.all ? { all: true } : {}),
+    ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, live: a.live || undefined, quick: a.quick || undefined, whole: a.whole || undefined, find: a.find || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
     // 1.8.0: the menu bar and the open menu; the word reader is loaded ahead, once.
     menus: (a = {}) => h.call('menus', compact({ app: a.app })),
     loadReader: () => h.call('ocr_load', {}),

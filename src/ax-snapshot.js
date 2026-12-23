@@ -39,6 +39,8 @@ function roleWord(role, subrole) {
 function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; }
 /** An identifier is a label only when a person wrote it: `_NS:122`-style auto ids are not words. */
 function usefulIdent(id) { const s = String(id || '').trim(); return s && !/^_NS:|^_?[A-Z]{2,}:\d|^\d+$/.test(s) ? s : ''; }
+/** A sentence that is longer than a name: told whole. The value of a heading is only its level. */
+function wholeOf(n, secure) { const t = String((n.role === 'AXHeading' ? n.title || n.desc : n.value || n.title) || ''); return TEXT_ROLES.has(n.role) && !secure && t.length > 60 ? { whole: t.slice(0, 600) } : {}; }
 function labelOf(n) { return clip(n.title || n.desc || n.placeholder || usefulIdent(n.ident) || '', 60); }
 /** Is there anything in this password field? Only yes or no: never the text, never its length. */
 function isFilled(n) { return isSecureNode(n) && (n.filled === true || String(n.value || '').length > 0); }
@@ -86,9 +88,10 @@ function buildSnapshot(raw, o = {}) {
   const winRank = (n) => { const w = windowOf(n); if (!w) return windows.length + 1; return w === focusedWin ? 0 : windows.indexOf(w) + 1; };
   // What a page has scrolled away comes last: the list is short, and nobody can click it now.
   const picked = nodes.filter(isMarkable).sort((a, b) => (winRank(a) - winRank(b)) || (a.off ? 1 : 0) - (b.off ? 1 : 0) || readingOrder(a, b));
+  const rowOf = (n) => { for (let q = n, k = 0; q && k < 12; q = byIndex.get(q.p), k++) if (/^AX(Row|OutlineRow)$/.test(q.role)) return q.i; return -1; }; // the cells of one row belong together
   // Controls that are there, but scrolled out of view: nobody can click them now, but their app can bring them into view.
   const outside = (n) => { if (n.off || !hasFrame(n)) return true; const w = windowOf(n); const c = center(n); return !!w && hasFrame(w) && (c.x < w.x || c.y < w.y || c.x > w.x + w.w || c.y > w.y + w.h); };
-  const away = nodes.filter((n) => n.role !== 'AXWindow' && (INTERACTIVE_ROLES.has(n.role) || TEXT_ROLES.has(n.role) || isPressable(n)) && !isSecureNode(n) && (labelOf(n) || n.value) && outside(n)).slice(0, 600).map((n) => { const w = windowOf(n); return { index: n.i, kind: TEXT_ROLES.has(n.role) ? 'text' : roleWord(n.role, n.subrole), label: labelOf(n) || clip(n.value, 60), windowIndex: w ? windows.indexOf(w) + 1 : 0 }; });
+  const away = nodes.filter((n) => n.role !== 'AXWindow' && (INTERACTIVE_ROLES.has(n.role) || TEXT_ROLES.has(n.role) || isPressable(n)) && !isSecureNode(n) && (labelOf(n) || n.value) && outside(n)).slice(0, 600).map((n) => { const w = windowOf(n); return { index: n.i, kind: TEXT_ROLES.has(n.role) ? 'text' : roleWord(n.role, n.subrole), label: labelOf(n) || clip(n.value, 60), windowIndex: w ? windows.indexOf(w) + 1 : 0, center: hasFrame(n) ? center(n) : null, row: rowOf(n) }; });
   const seen = new Set();
   const elements = [];
   for (const n of picked) {
@@ -107,10 +110,10 @@ function buildSnapshot(raw, o = {}) {
       role: n.role,
       subrole: n.subrole || '',
       kind: roleWord(n.role, n.subrole),
-      label: labelOf(n),
+      label: labelOf(n), ...wholeOf(n, secure),
       // A password field's value never leaves this module: AppKit gives bullets (a length leak), a
       // "show password" toggle or a custom field gives the secret itself.
-      value: secure ? '' : clip(n.value || '', 80),
+      value: secure ? '' : clip(n.value || '', 80), ...(Number.isFinite(n.min) && Number.isFinite(n.max) && n.max > n.min ? { min: n.min, max: n.max } : {}),
       placeholder: n.placeholder || '',
       ident: n.ident || '',
       frame: { x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h) },
@@ -122,6 +125,7 @@ function buildSnapshot(raw, o = {}) {
       actions: Array.isArray(n.actions) ? n.actions.slice() : [],
       pressable: isPressable(n),
       windowIndex: win ? windows.indexOf(win) + 1 : 0,
+      ...(rowOf(n) >= 0 ? { row: rowOf(n) } : {}),
       fp: fingerprint(n),
     });
   }

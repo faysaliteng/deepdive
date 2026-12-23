@@ -4,7 +4,7 @@ require('./helpers/seal');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
-const { screenWords, readScreen } = require('../src/screen-words'); const { takeTurn } = require('../src/one-at-a-time'); const { createSwoopDiveTools } = require('../src/mcp');
+const { screenWords, markCovered, meanwhile, readScreen } = require('../src/screen-words'); const { takeTurn } = require('../src/one-at-a-time'); const { createSwoopDiveTools } = require('../src/mcp');
 const FRAME = { originX: 0, originY: 0, scale: 0.5, width: 640, height: 416 };
 const el = (kind, label, x, y, more = {}) => ({ kind, label, value: '', center: { x, y }, windowIndex: 1, enabled: true, ...more });
 const snap = (elements, more = {}) => ({ app: { name: 'TextEdit' }, focusedWindow: 'Letter', windowFrame: { x: 100, y: 100, w: 800, h: 500 }, secureFrames: [], elements, ...more });
@@ -23,6 +23,22 @@ test('words: of a browser only the open tab, and not what is installed in it; ou
   assert.strictEqual(screenWords({ frame: FRAME, snapshot: s, lines: null, browser: true }).rich, false, 'a page that could not be read needs the picture'); assert.strictEqual(screenWords({ frame: FRAME }).text, '');
 });
 
+test('words: the buttons of a browser are named once, a long sentence is told whole, and dim words behind the window are no news each time they are read a little differently', () => {
+  const bar = (more) => snap([el('field', 'smart search field', 300, 130, { value: 'example.org', frame: { x: 200, y: 120, w: 200, h: 20 } }), el('button', 'Share', 500, 130), el('button', more, 420, 130), el('text', 'Remember every word of this long sentence, because the', 300, 200, { whole: 'Remember every word of this long sentence, because the last ones say what is to be done: press Go twice.' })], { app: { name: 'Safari' } });
+  const before = new Set(); const page = [line('A line of the page', 300, 260)]; const a = screenWords({ frame: FRAME, snapshot: bar('Stop loading this page'), lines: [...page, line('Search or enter website name', 1100, 700)], browser: true, before });
+  assert.match(a.text, /In the browser's bar: Share\./); assert.doesNotMatch(a.text, /Stop loading/); assert.match(a.text, /press Go twice\./); assert.match(a.text, /address field = "example\.org"/);
+  const b = screenWords({ frame: FRAME, snapshot: bar('Reload this page'), lines: [...page, line('arch or enter website na', 1098, 700)], browser: true, before }); assert.doesNotMatch(b.text, /New elsewhere/); const c = screenWords({ frame: FRAME, snapshot: bar('Reload this page'), lines: page, browser: true, before }); const d = screenWords({ frame: FRAME, snapshot: bar('Reload this page'), lines: [...page, line('Search or enter website name', 1100, 700), line('Battery is low', 1000, 60)], browser: true, before });
+  assert.doesNotMatch(c.text, /New elsewhere/); assert.match(d.text, /New elsewhere on the screen:\n"Battery is low"/); assert.doesNotMatch(d.text, /website name/);
+});
+
+test('words: what came and went between two looks is told with how long it stood; a tremble is not', () => {
+  const gray = [225, 225, 225]; const red = [220, 30, 30]; const blue = [40, 90, 220]; const ev = (x, ms, ago, color, text) => ({ x, y: 100, w: 40, h: 40, ms, ago, color, now: gray, ...(text ? { text } : {}) });
+  assert.match(meanwhile([ev(100, 700, 100, blue), ev(100, 800, 1200, red), ev(100, 400, 800, gray)], { scale: 1 }), /^Meanwhile at 120,120, oldest first: red 0\.8 s, .*gray 0\.4 s, blue 0\.7 s; now .*gray$/);
+  const two = meanwhile([ev(200, 900, 900, gray, 'copper'), ev(204, 900, 100, gray, 'river'), ev(400, 900, 500, gray, 'stone'), ev(200, 300, 700, gray)], { scale: 1 }); assert.equal(two, 'Meanwhile at 220,120, oldest first: "copper" 0.9 s, "river" 0.9 s\nMeanwhile at 420,120: "stone" 0.9 s');
+  const clock = meanwhile([...Array.from({ length: 30 }, (_, i) => ev(500, 100, 3100 - i * 100, gray, `${(i / 10).toFixed(1)}`)), ev(506, 400, 50, red)], { scale: 1 }); assert.equal(clock, 'Meanwhile at 520,120, oldest first: "0.0" 0.1 s, … (a running number, 30 seen) …, "2.9" 0.1 s', 'a clock is told short, and a stroke of its digits not at all');
+  assert.equal(meanwhile([ev(300, 130, 10, red)], { scale: 1 }), ''); assert.equal(meanwhile(null, {}), ''); assert.equal(meanwhile(Array.from({ length: 9 }, (_, i) => ev(i * 60, 500, i, red)), { scale: 1 }), '', 'when everything moves, nothing stands out');
+});
+
 test('words: they are read together; what lies under a password field is left out, and a reader that is not ready is not waited for', async () => {
   let n = 0; const agent = { see: async () => ({ snapshot: snap([el('button', 'Go', 200, 200)], { secureFrames: [{ x: 280, y: 390, w: 60, h: 20 }] }) }), native: { ocr: async () => (n++ < 2 ? { pending: true } : { lines: [line('hunter2', 300, 400), line('Welcome', 300, 300)] }), menus: async () => { throw new Error('no'); } } };
   const v = await readScreen({ agent, frame: FRAME, before: new Set() }); assert.ok(/Welcome/.test(v.text) && !/hunter2/.test(v.text)); const slow = { ...agent, native: { ocr: async () => ({ pending: true }) } }; const t = Date.now(); assert.ok(/"Go"/.test((await readScreen({ agent: slow, frame: FRAME, budgetMs: 60 })).text)); assert.ok(Date.now() - t < 1000);
@@ -32,4 +48,17 @@ test('one at a time: the second one waits, then is refused; a turn left behind b
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dd-turn-')), 'turn'); const back = await takeTurn({ file }); assert.ok(back); assert.strictEqual(await takeTurn({ file, waitMs: 20 }), null); const next = takeTurn({ file, waitMs: 2000 }); back(); const b2 = await next; assert.ok(b2); back(); assert.ok(fs.existsSync(file), 'only the one who has it gives it back'); b2(); assert.ok(!fs.existsSync(file));
   fs.writeFileSync(file, JSON.stringify({ pid: 2 ** 30, id: 'x', until: Date.now() + 1e6 })); const c = await takeTurn({ file, waitMs: 50 }); assert.ok(c); c(); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, id: 'x', until: Date.now() - 1 })); const d = await takeTurn({ file, waitMs: 50 }); assert.ok(d); d();
   const dd = require('..'); const ended = []; const agent = dd.createAgent({ native: { platform: 'darwin', tree: async () => ({}), node: async () => ({}), clickAt: async () => ({}), watchStart: async () => ({ ok: false }) }, platform: 'darwin', turn: async () => null, realtime: { available: () => true, open: async () => { throw new Error('not opened'); } }, emit: (e) => ended.push(e) }); const r = await agent.run({ task: 'x' }); assert.deepStrictEqual([r.status, r.code], ['failed', 'taken']); assert.match(r.message, /Another SwoopDive/); await agent.close();
+});
+
+test('words: controls that something lies over are told as covered; a box drawn by the page itself is not', async () => {
+  const f = (e) => ({ ...e, frame: { x: e.center.x - 30, y: e.center.y - 10, w: 60, h: 20 } }); const web = { kind: 'web area', label: 'Page', value: '', center: { x: 500, y: 350 }, windowIndex: 1, frame: { x: 100, y: 100, w: 800, h: 500 } };
+  const make = () => [web, f(el('field', 'Seats', 300, 200)), f(el('button', 'Book', 300, 300)), f(el('button', 'Decline', 400, 420)), f(el('checkbox', 'Terms', 300, 250))]; const page = { role: 'AXWebArea', title: 'Page', x: 100, y: 100, w: 800, h: 500 };
+  const hit = (free) => async ({ x, y }) => { const e = make().slice(1).find((q) => q.center.x === x && q.center.y === y); return { hit: true, node: free.includes(e.label) ? { role: 'AXButton', title: e.label, ...e.frame } : page }; };
+  let s = snap(make()); await markCovered({ hit: hit(['Decline']) }, s); assert.deepStrictEqual(s.elements.filter((e) => e.covered).map((e) => e.label), ['Seats', 'Book', 'Terms']); assert.match(screenWords({ frame: FRAME, snapshot: s, lines: [], browser: true, before: new Set() }).text, /"Book" button 150,150 \(covered\)/);
+  s = snap(make()); await markCovered({ hit: hit(['Decline', 'Seats', 'Book']) }, s); assert.ok(!s.elements.some((e) => e.covered)); s = snap(make()); await markCovered({ hit: hit([]) }, s); assert.ok(!s.elements.some((e) => e.covered), 'nothing at all can be hit: then that says nothing');
+});
+
+test('words: a row is seen or hidden as a whole, and what its row says is not said again', () => {
+  const cell = (label, x, y, row) => ({ ...el('text', label, x, y), row, frame: { x: x - 20, y: y - 6, w: 40, h: 12 } }); const s = snap([cell('5', 200, 200, 1), cell('Eli', 300, 200, 1), cell('Bergen', 400, 200, 1), cell('34', 500, 200, 1), cell('6', 200, 560, 2), cell('Olga', 300, 560, 2), cell('Oslo', 400, 560, 2), cell('77', 500, 560, 2)], { app: { name: 'Safari' }, away: [cell('7', 200, 700, null), cell('Tara', 300, 700, null), { ...el('row', '7 | Tara | 12', 350, 700) }] });
+  const v = screenWords({ frame: FRAME, snapshot: s, lines: [line('5', 200, 200), line('Bergen', 400, 200), line('34', 500, 200)], browser: true, before: new Set() }); assert.match(v.text, /row: 5 \| Eli \| Bergen \| 34/); assert.doesNotMatch(v.text, /Olga/); assert.deepStrictEqual(v.far.map((x) => x.line), ['6 | Olga | Oslo | 77', '7 | Tara | 12']);
 });

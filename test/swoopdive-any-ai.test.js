@@ -47,7 +47,7 @@ test('any AI: signed thoughts stay valid: nothing earlier is changed, and at mos
 
 test('any AI: a long talk is cut back in one stroke, its thoughts with it', async () => {
   const big = (n) => ({ content: [{ type: 'text', text: `Done. Picture ${n}, 8×5 pixels.` }, PIC], screen: `App ${n}. ${'x'.repeat(60000)}`, rich: true }); const x = made([[{ think: 'a' }, START], ...Array(5).fill([{ think: 'b' }, NEXT]), [END]], [1, 2, 3, 4, 5, 6].map(big).concat(OVER));
-  assert.strictEqual((await x.run('go on')).status, 'done'); const sizes = x.asked.map((a) => (JSON.stringify(a.messages).match(/x{60000}/g) || []).length); assert.deepStrictEqual(sizes, [0, 1, 2, 3, 2, 3, 2]); assert.ok(!JSON.stringify(x.asked[5].messages.slice(0, -2)).includes('"thinking"')); assert.match(JSON.stringify(x.asked[5].messages[2]), /left out/);
+  assert.strictEqual((await x.run('go on')).status, 'done'); const sizes = x.asked.map((a) => (JSON.stringify(a.messages).match(/x{60000}/g) || []).length); assert.deepStrictEqual(sizes, [0, 1, 2, 3, 1, 2, 3], 'back to the last whole view'); assert.ok(!JSON.stringify(x.asked[5].messages.slice(0, -2)).includes('"thinking"')); assert.match(JSON.stringify(x.asked[5].messages[2]), /left out/);
   for (const a of x.asked) for (const m of a.messages) assert.ok(m.content.length && m.content.every((b) => b.type !== 'text' || b.text.trim()), 'no empty block');
 });
 
@@ -110,7 +110,7 @@ test('any AI: the command line takes a name or an address, lists models, and nee
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const at = `http://127.0.0.1:${server.address().port}/v1`;
   const cli = (args, env = {}) => new Promise((res) => { const e = { ...process.env, ...env }; for (const k of ['SWOOPDIVE_AI', 'SWOOPDIVE_AI_MODEL', 'OPENAI_API_KEY', 'GEMINI_API_KEY']) if (!(k in env)) delete e[k]; require('child_process').execFile(process.execPath, [require('path').join(__dirname, '../bin/swoopdive.js'), ...args], { env: e, timeout: 20000 }, (x, out, err) => res({ code: x ? x.code : 0, out, err })); });
   try {
-    const [m, none, unknown, job] = await Promise.all([cli(['models', '--ai', at]), cli(['run', 'x', '--ai', 'groq']), cli(['run', 'x', '--ai', 'http://example.com', '--model', 'm', '--format', 'openai']), cli(['run', 'say something', '--ai', at, '--model', 'small-1', '--format', 'openai', '--blind'], { SWOOPDIVE_AI_KEY: 'k-1' })]);
+    const [m, none, unknown, job] = await Promise.all([cli(['models', '--ai', at]), cli(['run', 'x', '--ai', 'groq']), cli(['run', 'x', '--ai', 'http://example.com', '--model', 'm', '--format', 'openai']), cli(['run', 'say something', '--ai', at, '--model', 'small-1', '--format', 'openai', '--blind', '--calls'], { SWOOPDIVE_AI_KEY: 'k-1' })]);
     assert.deepStrictEqual([m.code, m.out], [0, 'small-1\n']); assert.deepStrictEqual([none.code, /Which model\?/.test(none.err)], [2, true]); assert.ok(unknown.code && /https:/.test(unknown.err), unknown.err);
     assert.match(job.out, /Nothing to do here\./); const asked = seen.find((x) => x[0] === 'POST'); assert.deepStrictEqual([asked[1], asked[2], JSON.parse(asked[3]).model], ['/v1/chat/completions', 'Bearer k-1', 'small-1']); assert.ok(!/k-1/.test(job.out + job.err));
   } finally { server.close(); }

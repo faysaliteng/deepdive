@@ -55,7 +55,7 @@ function createService(o) {
   function theClaude() {
     if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals } = store.settings(); const want = `${speed} ${approvals}`;
     if (driver && !driver.busy() && (driverFor !== want || !driver.installed())) { driver.close(); driver = null; }
-    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ entry: approvals === 'ask' ? { ...entry, args: [...entry.args, '--ask'] } : entry, ...(CLAUDE[speed] || CLAUDE.balanced) }); } catch (_) { return null; } }
+    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ entry: approvals === 'ask' ? { ...entry, args: [...entry.args, '--ask'] } : entry, ...(CLAUDE[speed] || CLAUDE.balanced), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
     return driver.installed() ? driver : null;
   }
   /** Any other AI service: the one that is chosen. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
@@ -65,7 +65,7 @@ function createService(o) {
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const want = JSON.stringify([s, key]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
-    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
+    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, hands: 'lines', tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
     return chat;
   }
   const nameOf = (by) => (by === 'service' && chat ? chat.name : keys.NAMES[by] || by);
@@ -164,14 +164,14 @@ function createService(o) {
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = '';
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
-      if (by === 'service') out = await theService().run({ task: words, context: more, onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
+      if (by === 'service') out = await theService().run({ task: words, context: more, before: () => (store.settings().history ? store.jobs().past : []), onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
       else try { out = await theAgent().run({ task: more ? `${task}\n\n(${more})` : task, app, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
       const why = keys.cause(out); if (!why || mine.stopped) return out;
       if (!theClaude()) return { ...out, message: keys.because(why, nameOf(by)) };
       note = `${keys.because(why, nameOf(by))} Claude Code goes on with it.`; lean = true; mine.by = 'claude'; by = 'claude'; send({ kind: 'switched', by, text: note });
       if (mine.did.length) extra = `\n\nPart of this may be done already (${mine.did.slice(-20).join('; ')}). Look first, and do only what is missing.`;
     }
-    const out = await theClaude().run({ context: more, task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
+    const own = theClaude(); const out = await own.run({ context: more, before: () => (store.settings().history ? store.jobs().past : []), task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { if (e.kind === 'model_text' || !(own.here && own.here())) step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
     return out;
   }
 
@@ -192,7 +192,7 @@ function createService(o) {
         out = steps ? await runQuick(text, steps) : null; last = out ? text : null;
         if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; else before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), hide(text)], status: out.status, said: out.status === 'stopped' ? '' : String(out.message || '').replace(/\s+/g, ' ').slice(0, 400), at: Date.now() }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
-      const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by };
+      const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(out.way ? { way: out.way } : {}) };
       busy = null; if (past.status !== 'passed') store.past(past); back(past); send({ kind: 'idle' });
       return past;
     };

@@ -63,8 +63,9 @@ function envFor(env, bin) {
 }
 
 const describe = (s = {}) => ({
-  open: () => `open ${s.app || ''}`, type: () => (s.given === true || s.password ? 'type the password' : `type ${String(s.text || '').length} characters`), key: () => `press ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
+  open: () => `open ${s.app || ''}`, type: () => (s.given === true || s.password ? 'type the password' : `type ${String(s.text || '').length} characters`), key: () => `${s.ms > 0 ? 'hold' : 'press'} ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
   scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `click ${s.name || s.target || `${s.x} ${s.y}`}${s.hold ? ` holding ${s.hold}` : ''}`, drag: () => (Array.isArray(s.path) && s.path.length ? `drag ${s.x} ${s.y} through ${s.path.length} points` : 'drag'), look: () => 'look',
+  react: () => (s.combo ? `react with ${s.combo}` : 'react by itself'), turn: () => 'turn the view',
 }[s.action] || (() => String(s.action || 'step')))().slice(0, 80);
 
 /** What went wrong, for a person. */
@@ -79,15 +80,17 @@ function plain(text) {
 /**
  * @param {object} o
  * @param {object} o.entry      how SwoopDive's MCP server is started: { command, args, env }
+ * @param {Function} [o.tools]  → SwoopDive's tools in this program; with hands 'lines' Claude writes one action per line and these carry it out (see claude-lines.js)
  * @param {string} [o.model]    a Claude model or alias (default sonnet)
  * @param {string} [o.effort]   low (default) | medium | high
  * @param {string} [o.bin]      the claude command (default: found)
  * @param {number} [o.warmMs]   how long one that was started ahead waits for its job
  * @param {number} [o.maxMs]    longest job
  */
-function createClaudeDriver({ entry, model = 'sonnet', effort = 'low', bin = '', warmMs = 300000, maxMs = 900000, silentMs = 180000, spawnFn = spawn, platform = process.platform, env = process.env, tmp = os.tmpdir(), now = Date.now } = {}) {
+function createClaudeDriver({ entry, tools = null, hands = 'calls', model = 'sonnet', effort = 'low', bin = '', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 180000, slowMs = 15000, spawnFn = spawn, platform = process.platform, env = process.env, tmp = os.tmpdir(), now = Date.now } = {}) {
   if (!entry || !entry.command) throw new Error('claude-driver: how to start SwoopDive is missing');
   const command = bin || findClaude({ env, platform }); let ready = null; let live = null;
+  const lines = command && tools && hands === 'lines' ? require('./claude-lines').createClaudeLines({ command, tools, model, effort, warmMs, maxMs, slowMs, spawnFn, env, tmp, now }) : null; // somebody who wants to be shown how it is done is served the other way
 
   function start() {
     const dir = fs.mkdtempSync(path.join(tmp, 'swoopdive-claude-')); const file = (n, t) => { const f = path.join(dir, n); fs.writeFileSync(f, t, { mode: 0o600 }); return f; };
@@ -109,14 +112,17 @@ function createClaudeDriver({ entry, model = 'sonnet', effort = 'low', bin = '',
   return {
     installed: () => !!command, path: command,
     /** Start it ahead of a job. Nothing is asked and no picture is taken. */
-    warm() { if (!command || ready || live) return; try { const me = start(); ready = me; me.timer = setTimeout(() => { if (ready === me) { ready = null; end(me); } }, warmMs); if (me.timer.unref) me.timer.unref(); } catch (_) {} },
-    busy: () => !!live,
+    warm() { if (lines) return lines.warm(); if (!command || ready || live) return; try { const me = start(); ready = me; me.timer = setTimeout(() => { if (ready === me) { ready = null; end(me); } }, warmMs); if (me.timer.unref) me.timer.unref(); } catch (_) {} },
+    busy: () => !!live || !!(lines && lines.busy()),
+    /** Is the job that is running done by the tools of this program? They tell of every step themselves. */
+    here: () => !!(lines && lines.busy()),
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number }>} */
-    run({ task, context = '', onEvent = () => {} } = {}) { // context: what helps to understand the job and is no part of it
+    run({ task, context = '', onEvent = () => {}, before = null } = {}) { // context: what helps to understand the job and is no part of it
       const t0 = now(); const text = String(task || '').trim();
       if (!command) return Promise.resolve({ status: 'failed', message: 'Claude Code is not installed on this computer.', actions: 0, ms: 0 });
-      if (live) return Promise.resolve({ status: 'failed', message: 'A job is already running.', actions: 0, ms: 0 });
+      if (live || (lines && lines.busy())) return Promise.resolve({ status: 'failed', message: 'A job is already running.', actions: 0, ms: 0 });
       if (!text) return Promise.resolve({ status: 'failed', message: 'Say what SwoopDive should do.', actions: 0, ms: 0 });
+      if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, onEvent, before });
       return new Promise((resolve) => {
         const me = ready || start(); ready = null; clearTimeout(me.timer); live = me;
         let actions = 0; let open = false; let proven = null; const asked = new Map(); let settled = false; let quietT = null;
@@ -161,9 +167,9 @@ function createClaudeDriver({ entry, model = 'sonnet', effort = 'low', bin = '',
       });
     },
     /** One more word from the user while it works. */
-    steer(text) { const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: t }] } })}\n`); return { ok: true }; },
-    stop() { if (!live) return false; live.finish('stopped', 'You stopped it.'); return true; },
-    close() { if (live) this.stop(); const r = ready; ready = null; end(r); },
+    steer(text) { if (lines && lines.busy()) return lines.steer(text); const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: t }] } })}\n`); return { ok: true }; },
+    stop() { if (lines && lines.busy()) return lines.stop(); if (!live) return false; live.finish('stopped', 'You stopped it.'); return true; },
+    close() { if (lines) lines.close(); if (live) this.stop(); const r = ready; ready = null; end(r); },
   };
 }
-module.exports = { answers, lastWord, outcome, createClaudeDriver, findClaude, envFor, describe, RULES };
+module.exports = { answers, lastWord, outcome, createClaudeDriver, findClaude, envFor, plain, describe, RULES };

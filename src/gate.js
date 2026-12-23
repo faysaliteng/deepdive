@@ -265,4 +265,6 @@ function decide({ command, element = null, app = null, focused = null, request =
   return human || out('allow', 'default', '');
 }
 
-module.exports = { decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
+/** All words of the floor as one pattern, for the helper's own look at what a reflex is about to click. */
+const neverWords = () => [...FLOOR.map(([, re]) => re.source), ...Object.values(LOCAL_FLOOR_RE).map((re) => re.source)].join('|');
+module.exports = { neverWords, decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
