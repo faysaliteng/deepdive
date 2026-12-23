@@ -78,7 +78,7 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     await time('hit', () => native.hit(p)); await time('front', () => native.front()); await time('tree', () => native.tree({ app: 'Calculator' })); await time('tree of what is in front', () => native.tree({})); await time('status', () => native.watchStatus()); await time('picture', () => native.frame({ quality: 0.7, shortSide: 768 })); await time('move', () => native.move({ x: 300, y: 300 })); await time('click', () => native.clickAt(p)); await time('key', () => native.key({ combo: 'escape' })); await time('activity', () => native.activity({}));
     return `${out.join(', ')} ms`; });
   await check('a place that changed since the picture is noticed', async () => {
-    await native.key({ combo: 'cmd+a' }); await native.type({ text: 'x' }); await sleep(300); const f = await native.frame({ quality: 0.6 }); const w = (await view('Notepad')).windowFrame; const box = { x: w.x + 20, y: w.y + 90, w: 200, h: 60, frame: f.frameId };
+    await native.open('Notepad'); await native.key({ combo: 'cmd+a' }); await native.type({ text: 'x' }); await sleep(300); const f = await native.frame({ quality: 0.6 }); const w = (await view('Notepad')).windowFrame; const box = { x: w.x + 20, y: w.y + 90, w: 200, h: 60, frame: f.frameId };
     const same = await native.patch(box); await native.type({ text: `\n${'\u2588'.repeat(40)}`.repeat(4) }); await sleep(400); const other = await native.patch(box); const none = await native.patch({ ...box, frame: 999999 }); await native.key({ combo: 'cmd+a' }); await native.key({ combo: 'delete' });
     must(same.known && same.diff < 0.05 && other.known && other.diff > 0.25 && !none.known, JSON.stringify([same, other, none])); return `${same.diff} and ${other.diff.toFixed(2)}`; });
 
@@ -131,6 +131,13 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     r = await tools.call('deepdive_steps', { steps: [{ action: 'key', combo: 'cmd+l' }, { action: 'type', text: `file:///${page.replace(/\\/g, '/')}\n` }, { action: 'wait', ms: 1500 }] }); pic('job-edge-page', r); must(!r.isError, say(r));
     r = await tools.call('deepdive_steps', { steps: [{ action: 'type', text: 'blue shoes\n' }], expect: 'Found: BLUE SHOES' }); pic('job-edge', r); must(!r.isError && /Job ended \(done\)/.test(say(r)), say(r)); return say(r); });
   await check('job: a command in a terminal of its own', async () => { const r = await tools.call('deepdive_start', { task: 'print the sum of 40 and 2 in a terminal', app: 'Terminal', steps: [{ action: 'type', text: 'echo ("sum=" + (40+2))\n' }, { action: 'wait', ms: 800 }], expect: 'sum=42' }); pic('job-terminal', r); must(!r.isError && /Job ended \(done\)/.test(say(r)), say(r)); return say(r); });
+  await check('one click, part by part', async () => {
+    const inner = createWinNative(); let t0 = 0; let list = null;
+    const traced = new Proxy(inner, { get: (o, k) => (typeof o[k] !== 'function' ? o[k] : (...a) => { const s = performance.now(); const r = o[k](...a); if (list && r && r.then) { const e = [k, s - t0]; list.push(e); r.then(() => e.push(performance.now() - s), () => {}); } return r; }) });
+    const own = createDeepdiveTools({ createAgent: require('..').createAgent, agentOptions: { native: traced } }); const lines = [];
+    await own.call('deepdive_start', { task: 'press keys', app: 'Calculator' });
+    for (const k of ['5', '4', '5']) { await sleep(400); list = []; t0 = performance.now(); await own.call('deepdive_step', { action: 'click', name: names[k] }); lines.push(`${Math.round(performance.now() - t0)} ms: ${list.map((e) => `${e[0]}@${Math.round(e[1])}+${Math.round(e[2] || 0)}`).join(' ')}`); }
+    await own.close(); inner.stop(); return `\n  ${lines.join('\n  ')}`; });
   await tools.close();
   native.stop();
   const bad = results.filter((r) => !r[0]); console.log(`\n${results.length - bad.length} of ${results.length} checks passed${bad.length ? `; failed: ${bad.map((r) => r[1]).join('; ')}` : ''}`);
