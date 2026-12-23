@@ -79,3 +79,11 @@ test('live: what a chosen list had covered can be clicked in the same answer; a 
   const go = [{ action: 'click', x: 96, y: 300 }, { action: 'click', x: 96, y: 344 }];
   assert.deepStrictEqual(await run({}, go, entry, size), [true, 2]); assert.deepStrictEqual(await run({}, go, button('Send', 96, 344), button('Delete all', 96, 344)), [false, 1]);
 });
+
+test('windows: the mouse is shared and the keys are not: a click or a key of the person pauses, their mouse does not', async () => {
+  let cb = null; const monitor = { start() {}, stop() {}, on: (f) => { cb = f; return () => {}; } }; const on = []; const told = []; const hud = { label() {}, cursor() {}, clear() {}, beside: (...x) => told.push(x) };
+  const pc = computer({ controls: [button('Go', 100, 100)], native: { beside: (x) => { on.push(x); return Promise.resolve(null); } }, deps: { monitor, hud, platform: 'win32' } }); await pc.begin('press go'); const paused = () => pc.events.some((e) => e.kind === 'paused');
+  assert.deepStrictEqual([on, told], [[true], [[true, true]]]); cb({ type: 'input', kind: 'mouse', at: pc.now() }); assert.strictEqual(paused(), false); cb({ type: 'input', kind: 'click', at: pc.now() }); assert.strictEqual(paused(), true); await pc.end(); assert.deepStrictEqual(on, [true, false]);
+  const { createWinNative } = require('../src/native'); const log = []; const n = createWinNative({ helper: { call: async (cmd, a) => { log.push([cmd, a]); if (cmd === 'beside') throw new Error('gone'); return { ok: true }; }, available: () => true, stop() {} } });
+  assert.strictEqual(await n.beside(true), null, 'a helper that is gone does not stop the job from ending'); await n.scroll({ dy: -3, x: 5, y: 6 }); assert.deepStrictEqual(log, [['beside', { on: true }], ['scroll', { dx: 0, dy: -3, x: 5, y: 6 }]]);
+});

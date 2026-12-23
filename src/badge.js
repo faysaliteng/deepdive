@@ -81,7 +81,7 @@ function createSign(badge, onEvent = () => {}) {
       label: (t) => { const theirs = /^Your turn: /.test(t); badge.show(/approval/i.test(t) ? 'Waiting for your approval' : theirs || /^About to:? /.test(t) ? t.slice(0, 70) : /^Here: /.test(t) ? t.slice(6, 76) : NOTE, title); if (theirs && badge.dim) badge.dim(); else if (badge.pointer) badge.pointer(); },
       cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)),
       pulse: () => { if (badge.pulse) badge.pulse(); },
-      beside: (on) => { beside = !!on; if (badge.beside) badge.beside(on); },
+      beside: (on, inFront = false) => { beside = on ? (inFront ? 'mouse' : 'app') : false; if (badge.beside) badge.beside(on); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),
       pid: () => badge.pid(),
       ...(badge.ready ? { ready: () => badge.ready() } : {}),
@@ -89,7 +89,7 @@ function createSign(badge, onEvent = () => {}) {
     emit: (e) => {
       if (e.kind === 'started') title = e.show ? 'Deepdive is showing you how' : '';
       if (e.kind === 'ended') endedWell = e.status === 'done';
-      else if (e.kind === 'paused') { badge.show(beside ? 'Paused while you work in the same app' : 'Paused while you use the mouse or keyboard', title); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') working();
+      else if (e.kind === 'paused') { badge.show(beside === 'app' ? 'Paused while you work in the same app' : beside ? 'Paused while you click or type' : 'Paused while you use the mouse or keyboard', title); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') working();
       onEvent(e);
     },
   };

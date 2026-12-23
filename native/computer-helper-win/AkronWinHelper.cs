@@ -209,7 +209,8 @@ public static class Helper {
       case "hit": return Hit(r);
       case "click": return Click(r);
       case "drag": return Drag(r);
-      case "move": MoveTo((int)Math.Round(Num(r, "x", 0)), (int)Math.Round(Num(r, "y", 0))); Mark(); return D("ok", true);
+      case "beside": return Beside(Yes(r, "on"));
+      case "move": lock (hand) { Borrow(); MoveTo((int)Math.Round(Num(r, "x", 0)), (int)Math.Round(Num(r, "y", 0))); Native.GetCursorPos(out seen); Mark(); } return D("ok", true); // it stays there: what opens under it needs it
       case "scroll": return Scroll(r);
       case "type": return TypeText(r);
       case "key": return Key(r);
@@ -361,8 +362,11 @@ public static class Helper {
     }
     // The window that is new now is the app's, whatever the program calls itself.
     long asked = clock.ElapsedMilliseconds; // a browser's very first start takes ten seconds and more
-    for (int k = 0; clock.ElapsedMilliseconds - asked < 15000; k++) {
+    string program = low.IndexOf("edge") >= 0 ? "msedge" : low.IndexOf("chrome") >= 0 ? "chrome" : low.IndexOf("brave") >= 0 ? "brave" : low.IndexOf("firefox") >= 0 ? "firefox" : null; bool again = false;
+    for (int k = 0; clock.ElapsedMilliseconds - asked < (again ? 22000 : 15000); k++) {
       Thread.Sleep(15);
+      // Once in a while Windows starts a browser and nothing comes of it, not even a process: then it is asked a second time.
+      if (!again && !fresh && program != null && clock.ElapsedMilliseconds - asked > 5000) { again = true; if (Process.GetProcessesByName(program).Length == 0) { string id2 = StartMenu(low), exe2 = id2 == null ? Program(low) : null; if (id2 != null) StartApp(id2); else if (exe2 != null) Process.Start(new ProcessStartInfo(exe2) { UseShellExecute = true }); via += ", twice"; } }
       foreach (IntPtr h in AppWindows()) if (!before.Contains(h)) {
         Native.RECT r = RectOf(h); if (r.R - r.L < 60 || r.B - r.T < 40) continue;
         opened[low] = h; bool ok = Raise(h);
@@ -613,6 +617,37 @@ public static class Helper {
     Mouse(0x0001 | 0x8000 | 0x4000, (int)(((long)(x - l) * 65536 + w - 1) / w), (int)(((long)(y - t) * 65536 + h - 1) / h), 0);
     Native.POINT p; if (Native.GetCursorPos(out p) && (p.X != x || p.Y != y)) Native.SetCursorPos(x, y);
   }
+  // The mouse is the person's. It is borrowed for the moment of a click, and it is back where they left it as soon as they
+  // need it: at once while they are using it, otherwise at their first move, or when the job is over.
+  static readonly object hand = new object(); static bool beside = false, lent = false; static int handRun = 0; static Native.POINT theirs, seen; static long movedAt = -100000;
+  static Dictionary<string, object> Beside(bool on) {
+    lock (hand) {
+      if (on == beside) return D("ok", true);
+      beside = on; int run = ++handRun; movedAt = -100000;
+      if (!on) { GiveBack(0, 0); return D("ok", true); }
+      lent = false; Native.GetCursorPos(out seen);
+      Thread t = new Thread(delegate () { Follow(run); }); t.IsBackground = true; t.Start();
+    }
+    return D("ok", true);
+  }
+  static void Follow(int run) {
+    for (;;) {
+      Thread.Sleep(12);
+      lock (hand) {
+        if (run != handRun) return;
+        Native.POINT p; if (!Native.GetCursorPos(out p)) continue;
+        int dx = p.X - seen.X, dy = p.Y - seen.Y; if (dx == 0 && dy == 0) continue;
+        movedAt = clock.ElapsedMilliseconds; if (lent) GiveBack(dx, dy); else seen = p;
+      }
+    }
+  }
+  static void Borrow() { if (beside && !lent) { Native.GetCursorPos(out theirs); lent = true; } }
+  static void GiveBack(int dx, int dy) { if (!lent) return; lent = false; Native.SetCursorPos(theirs.X + dx, theirs.Y + dy); Native.GetCursorPos(out seen); }
+  /// After a click, a drag or the wheel: the app has a moment to take it, then the mouse goes back to a hand that is on it.
+  static void Used() {
+    Native.GetCursorPos(out seen); if (!beside || clock.ElapsedMilliseconds - movedAt > 4000) return;
+    Thread.Sleep(15); Native.POINT p; Native.GetCursorPos(out p); GiveBack(p.X - seen.X, p.Y - seen.Y);
+  }
   static int Integrity(uint pid) {
     IntPtr p = Native.OpenProcess(0x1000, false, pid), t; if (p == IntPtr.Zero) return -1;
     try {
@@ -652,18 +687,26 @@ public static class Helper {
     }
     Stopwatch sw = Stopwatch.StartNew(); List<object> took = new List<object>(); Reachable(RootAt(x, y)); took.Add(sw.ElapsedMilliseconds);
     uint down = middle ? 0x20u : right != (Native.GetSystemMetrics(23) != 0) ? 0x08u : 0x02u; // 23: the user has swapped the buttons
-    MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds);
-    for (int k = 0; k < clicks; k++) { if (k > 0) Thread.Sleep(50); Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(12); took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); }
-    Mark(); return D("ok", true, "via", "send-input", "took", took);
+    lock (hand) {
+      Borrow(); MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds);
+      for (int k = 0; k < clicks; k++) {
+        if (k > 0) Thread.Sleep(50); if (beside) { Native.POINT c; if (Native.GetCursorPos(out c) && (c.X != x || c.Y != y)) { movedAt = clock.ElapsedMilliseconds; MoveTo(x, y); } } // their hand is moving it this very moment
+        Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(12); took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds);
+      }
+      Used(); Mark();
+    }
+    return D("ok", true, "via", "send-input", "took", took);
   }
   static Dictionary<string, object> Drag(Dictionary<string, object> r) {
     int x = (int)Math.Round(Num(r, "x", 0)), y = (int)Math.Round(Num(r, "y", 0)), x2 = (int)Math.Round(Num(r, "x2", 0)), y2 = (int)Math.Round(Num(r, "y2", 0));
     Reachable(RootAt(x, y));
     uint down = (Str(r, "button") == "right") != (Native.GetSystemMetrics(23) != 0) ? 0x08u : 0x02u;
     int n = (int)Clamp(Math.Sqrt(Math.Pow(x2 - x, 2) + Math.Pow(y2 - y, 2)) / 12, 8, 24);
-    MoveTo(x, y); Thread.Sleep(20); Mouse(down, 0, 0, 0); Thread.Sleep(40);
-    try { for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); } Thread.Sleep(40); }
-    finally { Mouse(down * 2, 0, 0, 0); Mark(); }
+    lock (hand) {
+      Borrow(); MoveTo(x, y); Thread.Sleep(20); Mouse(down, 0, 0, 0); Thread.Sleep(40);
+      try { for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); } Thread.Sleep(40); }
+      finally { Mouse(down * 2, 0, 0, 0); Used(); Mark(); }
+    }
     return D("ok", true, "via", "send-input");
   }
   static Dictionary<string, object> Scroll(Dictionary<string, object> r) {
@@ -676,9 +719,14 @@ public static class Helper {
       if (v != 0) Native.PostMessage(h, 0x20A, new IntPtr(v << 16), lp); if (hz != 0) Native.PostMessage(h, 0x20E, new IntPtr(hz << 16), lp);
       Mark(); return D("ok", true, "via", "post-message");
     }
+    bool at = r.ContainsKey("x") && r.ContainsKey("y"); if (at) { p.X = (int)Math.Round(Num(r, "x", 0)); p.Y = (int)Math.Round(Num(r, "y", 0)); }
     Reachable(RootAt(p.X, p.Y));
+    lock (hand) {
+    if (at) { Borrow(); MoveTo(p.X, p.Y); Thread.Sleep(8); }
     foreach (int[] a in new int[][] { new int[] { 0x0800, v }, new int[] { 0x1000, hz } }) for (int left = a[1]; left != 0;) { int s = Math.Abs(left) > 120 ? Math.Sign(left) * 120 : left; Mouse((uint)a[0], 0, 0, s); left -= s; }
-    Mark(); return D("ok", true, "via", "send-input");
+    if (at) Used(); Mark();
+    }
+    return D("ok", true, "via", "send-input");
   }
   static readonly HashSet<int> EXTENDED = new HashSet<int>(new int[] { 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D });
   static Native.INPUT KeyInput(int vk, bool up) {
@@ -1131,11 +1179,17 @@ public static class Helper {
     for (int i = 0; i < rings.Length; i++) { rings[i] = new Overlay(); ringAt[i] = -1; ringTo[i] = to; }
     Dictionary<IntPtr, bool> known = new Dictionary<IntPtr, bool>(); foreach (uint id in SHAPES) { IntPtr h = Native.LoadCursor(IntPtr.Zero, new IntPtr((int)id)); if (h != IntPtr.Zero) known[h] = true; }
     int[] drawn = null; // where the arrow stands now, and how strong
+    bool two = false; long hereSince = -1; // two pointers: the person's own arrow, and this one, which stays where Deepdive works
     Action<Overlay> clear = delegate (Overlay o) { using (Bitmap e = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) o.Paint(e, 0, 0, 0); };
     System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); tick.Interval = 15; int beat = 0;
     Action draw = delegate {
       if (resting) return; long now = clock.ElapsedMilliseconds; bool gliding = glideAt >= 0 && now - glideAt < glide, moving = gliding;
       double k = gliding ? (now - glideAt) / (double)glide : 1; k = k * k * (3 - 2 * k); int[] want = null;
+      if (two) {
+        // The mouse is lying where this pointer is, untouched: then they are one. When the person has it, both are seen.
+        Native.POINT m; bool here = placed && !gliding && Native.GetCursorPos(out m) && Math.Abs(m.X - to[0]) + Math.Abs(m.Y - to[1]) <= 3; if (!here) hereSince = -1; else if (hereSince < 0) hereSince = now;
+        bool one = here && now - hereSince >= 150; if (one != arrowIsOurs) OurArrow(one);
+      }
       if (gliding) want = new int[] { (int)Math.Round(from[0] + (to[0] - from[0]) * k), (int)Math.Round(from[1] + (to[1] - from[1]) * k), strong ? 255 : 150 };
       else if (arrowIsOurs) {
         Native.CURSORINFO c = new Native.CURSORINFO(); c.cbSize = Marshal.SizeOf(typeof(Native.CURSORINFO)); bool got = Native.GetCursorInfo(ref c);
@@ -1143,6 +1197,7 @@ public static class Helper {
         bool away = placed && clickAt >= 0 && now - clickAt > glide + 80 && now - clickAt < 1500 && got && Math.Abs(c.at.X - to[0]) + Math.Abs(c.at.Y - to[1]) > 3;
         if (away) want = new int[] { (int)to[0], (int)to[1], 255 }; else if (got && (c.flags != 1 || !known.ContainsKey(c.hCursor))) { want = new int[] { c.at.X, c.at.Y, 255 }; moving = drawn == null || drawn[0] != want[0] || drawn[1] != want[1]; }
       }
+      if (want == null && two && placed && !arrowIsOurs) want = new int[] { (int)to[0], (int)to[1], 255 };
       if (want == null) { if (drawn != null) { clear(wave); drawn = null; } }
       else if (drawn == null || drawn[0] != want[0] || drawn[1] != want[1] || drawn[2] != want[2]) {
         using (Bitmap b = new Bitmap(side, side, PixelFormat.Format32bppPArgb)) { using (Graphics g = Smooth(b)) DrawArrow(g, side / 2f, side / 2f, true); wave.Paint(b, want[0] - side / 2, want[1] - side / 2, (byte)want[2]); }
@@ -1170,7 +1225,7 @@ public static class Helper {
       long now = clock.ElapsedMilliseconds; bool same = placed && Math.Abs(to[0] - x) < 1 && Math.Abs(to[1] - y) < 1; strong = click;
       if (!same) { Native.POINT c; Native.GetCursorPos(out c); from = placed ? new double[] { to[0], to[1] } : new double[] { c.X, c.Y }; to = new double[] { x, y }; glide = calm ? 0 : (int)(over > 0 ? over : click ? 40 : Math.Min(240, 90 + Math.Sqrt(Math.Pow(x - from[0], 2) + Math.Pow(y - from[1], 2)) / 5)); glideAt = now; placed = true; }
       if (click) { clickAt = now; ripples(new double[] { x, y, 1 }, Math.Max(now, glideAt + glide)); } else clickAt = -1; // three numbers: a click, and it is reported
-      OurArrow(true); tick.Interval = 15; draw();
+      if (!two) OurArrow(true); tick.Interval = 15; draw();
     };
     Action rest = delegate { OurArrow(false); placed = false; resting = true; tick.Stop(); title = ""; note = null; clear(sign); clear(wave); drawn = null; for (int r = 0; r < rings.Length; r++) { ringAt[r] = -1; clear(rings[r]); } };
     Action wake = delegate { if (!resting) return; resting = false; tick.Interval = 15; tick.Start(); };
@@ -1190,7 +1245,8 @@ public static class Helper {
             c = Get(o, "move") as object[]; if (c != null && c.Length == 2) go(Num(c[0], 0), Num(c[1], 0), false, Math.Min(1000, Num(o, "ms", 0)));
             if (Yes(o, "pulse") && !calm) { Native.POINT p; Native.GetCursorPos(out p); ripples(placed ? new double[] { to[0], to[1] } : new double[] { p.X, p.Y }, clock.ElapsedMilliseconds); tick.Interval = 15; }
             if (Yes(o, "dim")) { OurArrow(false); placed = false; }
-            object cu = Get(o, "cursor"); if (cu is bool) { OurArrow((bool)cu); if (!(bool)cu) placed = false; }
+            if (Get(o, "beside") is bool) { two = (bool)Get(o, "beside"); if (two) OurArrow(false); }
+            object cu = Get(o, "cursor"); if (cu is bool) { OurArrow((bool)cu && !two); if (!(bool)cu) placed = false; }
           });
         }
       } catch (Exception) { }

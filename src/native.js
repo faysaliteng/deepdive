@@ -65,7 +65,7 @@ function adapter(h, { platform, mapRole, backgroundPosting }) {
     drag: ({ x, y, x2, y2, button = 'left', pid }) => h.call('drag', compact({ x, y, x2, y2, button, pid })),
     type: ({ text, pid, keyDelayMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, chunks: chunks && !pid && platform === 'win32' ? true : undefined })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
-    scroll: ({ dx = 0, dy = 0, pid }) => h.call('scroll', compact({ dx, dy, pid })),
+    scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, ...(platform === 'win32' ? { x, y } : {}) })),
     move: ({ x, y }) => h.call('move', { x, y }),
     activity: (args = {}) => h.call('activity', compact({ windowMs: args.windowMs, rebaseline: args.rebaseline ? true : undefined })),
     /** The person's default browser: { name }. */
@@ -92,6 +92,8 @@ function createWinNative({ helper, spawnFn, scriptPath: sp } = {}) {
   let last = null; let ahead = null;
   return {
     ...base,
+    /** The mouse stays the person's: Deepdive borrows it for the moment of a click and has a pointer of its own. The app it works in is in front, so their keys and clicks do pause it. */
+    beside: (on) => h.call('beside', { on: !!on }).catch(() => null),
     tree: async (args) => { const key = JSON.stringify(compact(args)); const a = ahead; ahead = null; last = { key, args: compact(args) }; return a && a.key === key && Date.now() - a.at < 80 ? a.tree : base.tree(args); },
     /** Wait for an action's effect inside the helper, picture by picture; see `createWatcher().settle`. */
     settle: async ({ tree: wanted, ...a } = {}) => { ahead = null; const q = wanted && last; const r = await h.call('settle', compact({ ...a, tree: q ? q.args : undefined })); if (r && r.tree) { ahead = { key: q.key, at: Date.now(), tree: normalizeTree(r.tree, winRole) }; delete r.tree; } return r; },

@@ -177,7 +177,7 @@ function createLiveLoop(deps = {}) {
     }
     // A pointer of its own beside the person, who goes on with theirs, wherever the computer can do that.
     r.beside = r.mode === 'drive' && ownPointer !== false && typeof native.beside === 'function';
-    if (r.beside) native.beside(true); if (hud.beside) hud.beside(r.beside);
+    if (r.beside) native.beside(true); if (hud.beside) hud.beside(r.beside, typeof native.person !== 'function'); // on Windows the keys go to the window in front: there only the mouse is shared
     r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0;
     log({ kind: 'run_start', runId: r.runId, task: r.task.slice(0, 200), app, mode: 'live', speed: prof.name });
     emit({ type: 'deepdive', kind: 'started', runId: r.runId, task: r.task, app, mode: 'live', background: r.mode === 'background', ...(r.mode === 'show' ? { show: true } : {}), speed: prof.name, surface: 'native', live: true });
@@ -954,6 +954,7 @@ function createLiveLoop(deps = {}) {
           // Beside the person only one thing is in the way: their hand in the very app Deepdive works in.
           if (e.type === 'input' && r.beside && !e.same) {
             if (e.kind === 'mouse' || r.asking || r.paused || r.asksWho) return;
+            if (typeof native.person !== 'function') { hand({ ...e, same: true }); return; }
             r.asksWho = true; const mine = r.appInfo && r.appInfo.pid;
             Promise.resolve(native.person()).then((p) => { r.asksWho = false; if (p && p.front && mine && p.front.pid === mine) hand({ ...e, same: true }); }).catch(() => { r.asksWho = false; });
             return;
