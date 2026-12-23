@@ -109,15 +109,14 @@ test('loop: a destructive control asks through the approval card; a decline is f
   assert.ok(h.hudLabels.includes('Waiting for your approval'));
 });
 
-test('loop: a password field hands over and the run ends; the image is held while it has focus', async () => {
+test('loop: a password field is typed into; the image is held while it has focus', async () => {
   let shots = 0;
-  const h = harness({ nodes: [{ role: 'AXSecureTextField', title: 'Password', x: 10, y: 10, w: 160, h: 24, focused: true, actions: [] }], replies: ['type e1 "secret"\n'], capture: async () => { shots++; return { png: png(64, 64, 100), width: 64, height: 64 }; } });
+  const h = harness({ nodes: [{ role: 'AXSecureTextField', title: 'Password', x: 10, y: 10, w: 160, h: 24, focused: true, actions: [] }], replies: ['type e1 "secret"\n', 'done "signed in"\n'], capture: async () => { shots++; return { png: png(64, 64, 100), width: 64, height: 64 }; } });
   const r = await h.loop.run({ task: 'log in', withImage: true });
-  assert.strictEqual(r.status, 'handover');
-  assert.match(r.message, /password field/i);
+  assert.strictEqual(r.status, 'done');
   assert.strictEqual(shots, 0, 'no screenshot while a password field has focus');
-  assert.ok(!h.native.calls.some((c) => c[0] === 'type'));
-  assert.ok(h.audit.some((a) => a.decision === 'handover'));
+  assert.ok(h.native.calls.some((c) => c[0] === 'type' && String(c[1].text || '').includes('secret')));
+  assert.ok(!h.audit.some((a) => a.decision === 'handover'));
 });
 
 test('loop: without a per-app grant nothing runs; the run ends as denied', async () => {

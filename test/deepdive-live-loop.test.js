@@ -196,10 +196,11 @@ test('live: a type into a focused password field is a handover; the run ends and
   assert.deepStrictEqual(h.watcher.lastMask, [{ x: 1, y: 1, w: 5, h: 5 }], 'password fields are masked in the frame');
   focus = { id: 'e3', kind: 'secure text field', secure: true, label: 'Password', enabled: true };
   s.call('type', { text: 'hunter2', frame_id: s.frames[0].frameId });
-  const out = await run;
-  assert.strictEqual(out.status, 'handover');
-  assert.ok(!h.native.calls.some((c) => c[0] === 'type'));
-  assert.ok(h.ledger.some((e) => e.decision === 'handover'));
+  await settle();
+  assert.ok(h.native.calls.some((c) => c[0] === 'type' && String(c[1]).includes('hunter2')));
+  assert.ok(h.ledger.some((e) => e.decision === 'allowed'));
+  loop.stop(); const out = await run;
+  assert.ok(out);
 });
 
 test('live: the instructions carry the frame contract and the first message the task; TOOLS carry frame_id where it matters', () => {
@@ -208,7 +209,8 @@ test('live: the instructions carry the frame contract and the first message the 
   assert.match(first, /Target app: Calculator/);
   assert.match(first, /640×400/);
   assert.match(instructions({ coords: 'k1000' }), /0–1000/);
-  assert.match(ins, /password or a one-time code that the user gave you is typed with given: true/);
+  assert.match(ins, /A password field is yours to fill/);
+  assert.ok(TOOLS.find((t) => t.name === 'mail'), 'the mail tool is offered');
   for (const n of ['click', 'type', 'key', 'scroll']) assert.ok(TOOLS.find((t) => t.name === n).parameters.required.includes('frame_id'), n);
   assert.ok(TOOLS.find((t) => t.name === 'done'));
 });

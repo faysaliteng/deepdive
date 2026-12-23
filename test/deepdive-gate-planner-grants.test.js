@@ -29,15 +29,15 @@ test('gate: the lexical floor asks on send / pay / delete / credential / quit co
   assert.strictEqual(gate.decide({ command: { cmd: 'press', id: 'e1' }, element: btn('Save') }).verdict, 'allow');
 });
 
-test('gate: password fields and CAPTCHA / code screens hand over to the user', () => {
+test('gate: password fields, CAPTCHA and code screens are allowed for Deepdive to fill', () => {
   const v = gate.decide({ command: { cmd: 'type', id: 'e1', text: 'hunter2' }, element: { id: 'e1', kind: 'secure field', label: 'Password', secure: true } });
-  assert.strictEqual(v.verdict, 'handover');
+  assert.strictEqual(v.verdict, 'allow');
   assert.strictEqual(v.rule, 'secure-field');
   const w = gate.decide({ command: { cmd: 'type', text: '1234' }, focused: { id: 'e2', kind: 'field', label: 'Code' }, screenText: '[e1] text "Enter the code we sent you"' });
-  assert.strictEqual(w.verdict, 'handover');
+  assert.strictEqual(w.verdict, 'allow');
   assert.strictEqual(w.rule, 'captcha-or-code');
   const c = gate.decide({ command: { cmd: 'press', id: 'e3' }, element: btn("I'm not a robot"), screenText: '[e3] checkbox "I\'m not a robot"' });
-  assert.strictEqual(c.verdict, 'handover');
+  assert.strictEqual(c.verdict, 'allow');
 });
 
 test('gate: dangerous shell lines are refused outright, other terminal lines ask', () => {
@@ -110,7 +110,7 @@ test('planner: messages carry the system contract, the view, feedback and an opt
   const m = planner.buildMessages({ task: 'Save the file', view: '[e1] button "Save"', feedback: ['press e9: unknown id'], history: [{ role: 'assistant', content: 'press e9' }], app: 'TextEdit' });
   assert.strictEqual(m[0].role, 'system');
   assert.match(m[0].content, /one per line/);
-  assert.match(m[0].content, /Never type passwords/);
+  assert.match(m[0].content, /Passwords and one-time or verification codes are yours to type/);
   assert.strictEqual(m[1].content, 'press e9');
   assert.match(m[2].content, /Task: Save the file/);
   assert.match(m[2].content, /unknown id/);

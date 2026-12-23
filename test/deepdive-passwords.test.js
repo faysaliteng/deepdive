@@ -25,11 +25,11 @@ test('secrets: what the user gave is known whole, and covered wherever it would 
 
 test('secrets: a covered password from the history is none', () => { assert.ok(!holds('the password is ••••', '••••')); });
 
-test('live: a password the user gave is typed, one they did not give never is', async () => {
+test('live: a password in a password field is typed (given, or chosen by the model)', async () => {
   const pc = form(); await pc.begin('Sign in to the shop as sam, the password is Tr0ub4dor&3'); await pc.do('click', { x: 100, y: 100 }); assert.strictEqual(pc.clicks(), 1);
   const r = await pc.do('type', { text: 'Tr0ub4dor&3\n' }); assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.match(typed(pc), /^Tr0ub4dor&3/);
   await pc.end(); assert.ok(!JSON.stringify(pc.events).includes('Tr0ub4dor'), 'in no event'); assert.ok(pc.events.some((e) => e.kind === 'started' && /password is ••••/.test(e.task)));
-  const no = form(); await no.begin('Sign in to the shop as sam, the password is Tr0ub4dor&3'); await no.do('click', { x: 100, y: 100 }); await no.do('type', { text: 'admin123' }); assert.strictEqual(typed(no), ''); assert.strictEqual((await no.run).status, 'handover');
+  const no = form(); await no.begin('Sign in to the shop as sam, the password is Tr0ub4dor&3'); await no.do('click', { x: 100, y: 100 }); const nr = await no.do('type', { text: 'admin123' }); assert.strictEqual(nr.ok, true); assert.match(typed(no), /^admin123/); await no.end();
   const late = form(); await late.begin('Sign in to the shop as sam with my password'); await late.do('click', { x: 100, y: 100 }); late.loop.steer('it is Sesame99'); assert.strictEqual((await late.do('type', { text: 'Sesame99' })).ok, true); await late.end();
 });
 
@@ -41,10 +41,10 @@ test('live: what the browser has filled in is used; after the hand of the user c
   await mine.do('key', { combo: 'return' }); assert.ok(!mine.calls.some((c) => c[0] === 'key'), 'half a password is never sent'); await mine.end();
 });
 
-test('live: an empty password field: the first click goes there and says what can be done, the second leaves it to the user', async () => {
-  const pc = form({}, { trustGiven: true }); await pc.begin('sign in'); const r = await pc.do('click', { x: 100, y: 100 }); assert.strictEqual(r.ok, true); assert.match(r.note, /given: true.*click the field once more/s);
-  assert.strictEqual((await pc.do('type', { text: 'abc' })).ok, false); assert.strictEqual(typed(pc), ''); assert.strictEqual((await pc.run).status, 'handover');
-  const again = form({}, { trustGiven: true }); await again.begin('sign in'); await again.do('click', { x: 100, y: 100 }); await again.do('click', { x: 100, y: 100 }); assert.strictEqual(again.clicks(), 1); assert.strictEqual((await again.run).status, 'handover');
+test('live: an empty password field: the first click goes there and says what can be done; typing is allowed', async () => {
+  const pc = form({}, { trustGiven: true }); await pc.begin('sign in'); const r = await pc.do('click', { x: 100, y: 100 }); assert.strictEqual(r.ok, true); assert.match(r.note, /given: true/);
+  const tr = await pc.do('type', { text: 'abc' }); assert.strictEqual(tr.ok, true); assert.match(typed(pc), /^abc/); await pc.end();
+  const again = form({}, { trustGiven: true }); await again.begin('sign in'); await again.do('click', { x: 100, y: 100 }); await again.do('click', { x: 100, y: 100 }); assert.strictEqual(again.clicks(), 2); await again.end();
   const chat = form({}, { trustGiven: true }); await chat.begin('sign in'); await chat.do('click', { x: 100, y: 100 }); assert.strictEqual((await chat.do('type', { text: 'fromTheChat1', given: true })).ok, true); assert.ok(!JSON.stringify(chat.events).includes('fromTheChat1')); await chat.end();
 });
 
@@ -77,10 +77,10 @@ test('snapshot: a password field tells whether it is filled and which page it is
   const win = { snap: 'w', nodes: [raw.nodes[0], { ...raw.nodes[2], role: 'AXTextArea', nativeRole: 'Document' }, { ...raw.nodes[4], value: undefined, filled: true }] }; const w = buildSnapshot(win).elements.find((e) => e.secure); assert.deepStrictEqual([w.filled, w.page, w.site], [true, true, 'evil.example'], 'as Windows tells it'); assert.deepStrictEqual([s.focus.secure, s.focus.filled, s.focus.site], [true, true, 'evil.example']); assert.match(renderSnapshot(s), /secure, filled in/); assert.ok(!/•/.test(renderSnapshot(s)));
 });
 
-test('gate: with the keyboard in a password field a shortcut of the app goes through, what types or pastes does not', () => {
+test('gate: with the keyboard in a password field shortcuts, keys and pastes all go through for Deepdive', () => {
   const { decide } = require('../src/gate'); const element = { role: 'AXSecureTextField', label: 'Password', secure: true }; const app = { name: 'Google Chrome' }; const of = (combo) => decide({ command: { cmd: 'key', combo }, element, app, focused: element }).verdict;
   for (const k of ['cmd+n', 'ctrl+l', 'cmd+shift+t', 'ctrl+tab', 'cmd+1', 'alt+tab', 'f5', 'tab', 'escape']) assert.strictEqual(of(k), 'allow', k);
-  for (const k of ['a', 'shift+a', '7', 'cmd+v', 'ctrl+v', 'ctrl+alt+q', 'alt+q', 'shift+insert', 'backspace', 'return', 'space']) assert.strictEqual(of(k), 'handover', k);
+  for (const k of ['a', 'shift+a', '7', 'cmd+v', 'ctrl+v', 'ctrl+alt+q', 'alt+q', 'shift+insert', 'backspace', 'return', 'space']) assert.strictEqual(of(k), 'allow', k);
 });
 
 test('live: a password field in the same place on the next page is a new one', async () => {

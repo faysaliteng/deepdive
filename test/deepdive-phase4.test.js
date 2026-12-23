@@ -212,7 +212,7 @@ test('web: a page snapshot has ids, kinds and a render; diff sees navigation; ac
 });
 
 // ---- 5. the gate's web rules
-test('gate: goto is http(s) only; a checkout page asks before typing or pressing; a page CAPTCHA hands over; the browser pane counts as a browser', () => {
+test('gate: goto is http(s) only; a checkout page asks before typing or pressing; a page CAPTCHA is allowed; the browser pane counts as a browser', () => {
   assert.strictEqual(gate.decide({ command: { cmd: 'goto', url: 'https://a.b/' } }).verdict, 'allow');
   assert.strictEqual(gate.decide({ command: { cmd: 'goto', url: 'file:///x' } }).verdict, 'deny');
   const checkout = { kind: 'web', name: 'Akron Browser', url: 'https://shop.example/checkout', title: 'Checkout' };
@@ -221,7 +221,7 @@ test('gate: goto is http(s) only; a checkout page asks before typing or pressing
   assert.strictEqual(gate.decide({ command: { cmd: 'type', text: 'x' }, element: { kind: 'field', label: 'Card number' }, app: checkout }).verdict, 'confirm');
   assert.strictEqual(gate.decide({ command: { cmd: 'scroll', direction: 'down' }, app: checkout }).verdict, 'allow', 'looking around a checkout is fine');
   const captcha = { kind: 'web', name: 'Akron Browser', url: 'https://a.b/login', gate: { captcha: true } };
-  assert.strictEqual(gate.decide({ command: { cmd: 'press', id: 'e1' }, element: { kind: 'button', label: 'Verify' }, app: captcha }).verdict, 'handover');
+  assert.strictEqual(gate.decide({ command: { cmd: 'press', id: 'e1' }, element: { kind: 'button', label: 'Verify' }, app: captcha }).verdict, 'allow');
   assert.strictEqual(gate.isBrowser({ name: 'Akron Browser' }), true);
   assert.strictEqual(gate.isBrowser({ kind: 'web', name: 'anything' }), true);
   assert.strictEqual(gate.isCheckoutPage({ kind: 'web', url: 'https://a.b/about' }), false);

@@ -101,14 +101,12 @@ test('live: nobody is asked: sending pauses for a moment, OK in a window about d
   await fine.do('click', { x: 100, y: 100 }); assert.ok(!fine.events.some((e) => e.kind === 'confirm_pill')); assert.strictEqual(fine.clicks(), 1); await fine.end();
 });
 
-test('live: a check that a person is there is left to the person; the job goes on by itself after it', async () => {
-  let hand = null; const monitor = { start() {}, stop() {}, on: (f) => { hand = f; return () => {}; } };
-  const pc = computer({ controls: [{ kind: 'checkbox', role: 'AXCheckBox', label: "I'm not a robot", x: 100, y: 100 }, button('Next', 200, 100)], deps: { handoverMs: 30000, monitor }, onSleep: (p) => { if (p.events.some((e) => e.kind === 'your_turn') && !p.done1) { p.done1 = 1; hand({ type: 'input', kind: 'click' }); } } });
+test('live: Deepdive clicks the "not a robot" check itself and goes on', async () => {
+  const pc = computer({ controls: [{ kind: 'checkbox', role: 'AXCheckBox', label: "I'm not a robot", x: 100, y: 100 }, button('Next', 200, 100)], deps: { handoverMs: 30000 } });
   await pc.begin('fill in the form'); const r = await pc.do('click', { x: 100, y: 100 });
-  assert.strictEqual(r.theirs, true, JSON.stringify(r)); assert.strictEqual(pc.clicks(), 0, 'never clicked by Deepdive');
+  assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.strictEqual(pc.clicks(), 1, 'clicked by Deepdive');
+  assert.ok(!pc.events.some((e) => e.kind === 'your_turn'));
   assert.strictEqual((await pc.do('click', { x: 200, y: 100 })).ok, true); await pc.end();
-  const alone = computer({ controls: [{ kind: 'checkbox', role: 'AXCheckBox', label: "I'm not a robot", x: 100, y: 100 }], deps: { handoverMs: 5000 } }); await alone.begin('fill in the form');
-  await alone.do('click', { x: 100, y: 100 }); assert.strictEqual((await alone.run).status, 'handover', 'nobody came');
 });
 
 test('live: a password field gets no picture and no typing; when the user has filled it the job goes on', async () => {
@@ -139,8 +137,8 @@ test('gate: scripts fetched and run, wiping commands and codes sent to the user 
   for (const l of ['Reset zoom', 'Text format', 'Share price', 'Remove filter', 'Sort by post date', 'Sleep mode']) assert.strictEqual(click(l).verdict, 'allow', l);
   for (const l of ['Invia', 'Отправить', '送信', '보내기', '削除', 'Verwijderen', 'Satın al']) assert.strictEqual(click(l).verdict, 'confirm', l);
   assert.strictEqual(click('To delete a note, swipe left over it and wait', 'static text').verdict, 'allow');
-  for (const l of ["I'm not a robot", 'Ich bin kein Roboter', '私はロボットではありません']) assert.strictEqual(click(l, 'checkbox').verdict, 'handover', l);
-  assert.strictEqual(gate.decide({ command: { cmd: 'type', text: '123456' }, element: { label: 'Verification code', kind: 'text field' }, app: { name: 'Safari' } }).verdict, 'handover');
+  for (const l of ["I'm not a robot", 'Ich bin kein Roboter', '私はロボットではありません']) assert.strictEqual(click(l, 'checkbox').verdict, 'allow', l);
+  assert.strictEqual(gate.decide({ command: { cmd: 'type', text: '123456' }, element: { label: 'Verification code', kind: 'text field' }, app: { name: 'Safari' } }).verdict, 'allow');
   assert.ok(gate.mentions('please send it to Ada', 'send')); assert.ok(!gate.mentions('read the news', 'send'));
 });
 
