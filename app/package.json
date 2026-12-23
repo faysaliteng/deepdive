@@ -21,15 +21,76 @@
     "copyright": "AkronLogic",
     "asar": false,
     "npmRebuild": false,
-    "directories": { "output": "../dist-app", "buildResources": "icons" },
+    "directories": {
+      "output": "../dist-app",
+      "buildResources": "icons"
+    },
     "files": [
-      "main.js", "preload.js", "lib/**", "ui/**", "package.json",
-      { "from": "..", "to": "core", "filter": ["index.js", "package.json", "src/**", "providers/**", "bin/**", "assets/logo.png", "LICENSE.md", "TRADEMARKS.md", "native/computer-helper-win/**", "build/computer-helper/**"] },
-      { "from": "../node_modules", "to": "core/node_modules", "filter": ["ws/**", "pngjs/**"] }
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "ui/**",
+      "package.json",
+      {
+        "from": "..",
+        "to": "core",
+        "filter": [
+          "index.js",
+          "package.json",
+          "src/**",
+          "providers/**",
+          "bin/**",
+          "assets/logo.png",
+          "LICENSE.md",
+          "TRADEMARKS.md",
+          "native/computer-helper-win/**",
+          "build/computer-helper/**"
+        ]
+      },
+      {
+        "from": "../node_modules",
+        "to": "core/node_modules",
+        "filter": [
+          "ws/**",
+          "pngjs/**"
+        ]
+      }
     ],
     "artifactName": "Deepdive-${version}-${os}-${arch}.${ext}",
-    "mac": { "target": ["dmg", "zip"], "category": "public.app-category.productivity", "identity": "-", "icon": "icons/icon.png", "extendInfo": { "NSAppleEventsUsageDescription": "Deepdive asks you with a system dialog before risky steps." } },
-    "win": { "target": ["nsis"], "icon": "icons/icon.png" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true }
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "icon": "icons/icon.png",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Deepdive asks you with a system dialog before risky steps."
+      }
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "icons/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

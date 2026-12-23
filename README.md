@@ -107,7 +107,9 @@ Checked in the saved file.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
 - **History and settings.** Your last 50 jobs, encrypted, or no history at all; when it asks; pace; opening at sign-in.
 
-Start it from this folder, after [Install](#install):
+**Get it:** [Releases](https://github.com/faysaliteng/deepdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
+They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
+and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
 
 ```bash
 npm run app

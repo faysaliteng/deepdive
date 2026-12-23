@@ -49,6 +49,15 @@ jobs:
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | ELECTRON_RUN_AS_NODE=1 "$exe" "$core/bin/deepdive.js" mcp | tee mcp.txt | cut -c1-300
           grep -q deepdive_start mcp.txt
           "$exe" & pid=$!; sleep 12; kill -0 $pid; kill $pid || true
+      - name: Installed, it does a job the way Claude calls it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process (Get-ChildItem dist-app\*.exe | Select-Object -First 1).FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", $env:ProgramFiles -Recurse -Depth 2 -Filter Deepdive.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'not installed' }
+          Get-Process Deepdive, CalculatorApp, Calculator, win32calc -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:DEEPDIVE_EXE = $exe.FullName; node test/mcp-live.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
