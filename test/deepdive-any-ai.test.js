@@ -115,3 +115,8 @@ test('any AI: the command line takes a name or an address, lists models, and nee
     assert.match(job.out, /Nothing to do here\./); const asked = seen.find((x) => x[0] === 'POST'); assert.deepStrictEqual([asked[1], asked[2], JSON.parse(asked[3]).model], ['/v1/chat/completions', 'Bearer k-1', 'small-1']); assert.ok(!/k-1/.test(job.out + job.err));
   } finally { server.close(); }
 });
+
+test('any AI: the list tells the name of each model and whether it sees pictures', async () => {
+  const fetchFn = async () => new Response(JSON.stringify({ data: [{ id: 'blind', name: 'Blind One', input_modalities: ['text'] }, { id: 'sees', display_name: 'Seeing One', input_modalities: ['text', 'image'] }, { id: 'silent' }] }), { headers: { 'content-type': 'application/json' } });
+  assert.deepStrictEqual(await listModels({ baseUrl: 'https://ai.example/v1', apiKey: 'k', detail: true, fetchFn }), [{ id: 'sees', name: 'Seeing One', sees: true }, { id: 'silent', name: '', sees: null }, { id: 'blind', name: 'Blind One', sees: false }]);
+});

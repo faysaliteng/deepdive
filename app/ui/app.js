@@ -22,6 +22,22 @@ async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 
 async function refresh() { S = await api.call('state'); draw(); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(good); await refresh(); return r; }
 
+// Every model of a service, to choose from. A list is asked for when it is opened, and kept while the window is open.
+const LISTS = new Map(); const entry = (m, on) => ({ ...m, on, about: m.sees === false ? 'sees no pictures' : '' });
+async function modelsOf(key, payload) { let l = LISTS.get(key); if (!l || Date.now() - l.at > 600000) { const r = await api.call('serviceModels', payload); if (!r.ok) throw new Error(r.error); l = { at: Date.now(), models: r.models }; LISTS.set(key, l); } return l.models; }
+/** Puts a model to work: it is tried first, and the one before stays when it does not answer. */
+async function employ(x, model, p) {
+  p.busy('Testing…'); const r = await api.call(x.model === model ? 'useService' : 'saveService', { id: x.id, model }); p.busy('');
+  note(r.ok ? (r.ms ? `${model} answered in ${took(r.ms)}. It is in use.${r.sees === false ? ' It sees no pictures: it works from the words on the screen.' : ''}` : `${model} is in use.`) : `${model} is not in use. ${r.error}`, !r.ok); await refresh();
+}
+function modelOf(x, using) { const p = picker({ label: 'Model', load: async () => ({ groups: [{ items: (await modelsOf(x.id, { id: x.id })).map((m) => entry(m, using && m.id === x.model)) }] }), pick: (m) => employ(x, m.id, p) }); p.set(x.model); return p; }
+/** On the job page: everything that can do the job, every model of every saved service. */
+const jobAi = picker({ label: 'AI', hint: 'Choose an AI', free: false,
+  load: async () => { const s = S.settings; const own = [...(S.claudeCode ? [{ id: 'claude', title: 'Claude Code', about: 'on your Claude plan', on: S.who === 'claude', use: 'claude' }] : []), ...Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => ({ id: b, title: NAMES[b], about: 'live video', on: S.who === b, use: b }))];
+    const rest = await Promise.all(S.services.map(async (x) => { const using = S.who === 'service' && s.service === x.id; try { return { name: x.name, items: (await modelsOf(x.id, { id: x.id })).map((m) => ({ ...entry(m, using && m.id === x.model), x })) }; } catch (e) { return { name: x.name, error: e.message, items: [{ id: x.model, on: using, x }] }; } }));
+    return { groups: [...(own.length ? [{ name: '', items: own }] : []), ...rest] }; },
+  pick: (m) => (m.use ? act('set', { backend: m.use }, `${m.title} is in use.`) : employ(m.x, m.id, jobAi)) });
+
 function draw() {
   const s = S.settings; const has = !!S.who; const missing = S.access.filter((a) => a.needed && !a.on);
   $('version').textContent = S.version ? `Version ${S.version}` : '';
@@ -31,6 +47,8 @@ function draw() {
   const li = (done, text, go, where) => { const n = el('li', { className: done ? 'done' : '' }, done ? `${text}: done` : ''); if (!done) n.append(link(text, () => page(go)), where || ''); return n; };
   $('first').replaceChildren(el('h3', { textContent: 'Before the first job' }), el('ol', {}, li(ready, 'Add an AI, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : '')));
   $('who').textContent = S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : S.who === 'service' && S.service.own === 'here' ? `${S.service.model} in ${S.service.name} does the job. It runs on this computer, so nothing of your screen leaves it.` : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : 'No AI yet, and no Claude Code on this computer: only simple commands will run.';
+  const mine = S.services.find((x) => x.id === s.service); if (!jobAi.isOpen()) jobAi.set(S.who, S.who === 'claude' ? 'Claude Code' : S.who === 'service' && mine ? `${mine.model} · ${mine.name}` : S.who ? `${NAMES[S.who]} (live video)` : '');
+  $('job-ai').hidden = !S.claudeCode && !S.services.length && !Object.keys(NAMES).some((b) => S.keys[b].saved);
   $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
   $('stop').hidden = !S.busy; $('steer-form').hidden = !S.busy;
   $('saved-title').hidden = !S.jobs.saved.length;
@@ -46,11 +64,10 @@ function draw() {
   });
   const others = S.services.map((x) => {
     const using = S.who === 'service' && s.service === x.id; const about = [x.own === 'here' ? 'on this computer' : x.own === 'near' ? 'in your network' : '', x.key.saved ? `key ends in ${x.key.end}` : 'no key', `${x.format === 'anthropic' ? 'Anthropic' : 'OpenAI'} format`].filter(Boolean).join(' · ');
-    const model = el('input', { value: x.model, spellcheck: false }); model.addEventListener('change', async () => { model.disabled = true; note('Testing…'); const r = await act('saveService', { id: x.id, model: model.value }); if (r.ok) note(`${r.model} answered in ${took(r.ms)}. It is in use.`); });
-    return card(x.name, about, using, el('label', {}, 'Model', model), x.sees ? '' : el('p', { className: 'soft', textContent: 'This model does not see pictures. It works from the names and words on the screen, so jobs with drawings, photos or videos are not for it.' }), x.own === 'near' ? el('p', { className: 'soft', textContent: 'The way to this address is not encrypted. Use it only in a network you trust.' }) : '',
+    return card(x.name, about, using, modelOf(x, using).node, x.sees ? '' : el('p', { className: 'soft', textContent: 'This model does not see pictures. It works from the names and words on the screen, so jobs with drawings, photos or videos are not for it.' }), x.own === 'near' ? el('p', { className: 'soft', textContent: 'The way to this address is not encrypted. Use it only in a network you trust.' }) : '',
       el('div', { className: 'row' }, using ? '' : button('Use this one', () => act('useService', { id: x.id }), 'main'), button('Test', (e) => trial(e.target, 'testService', { id: x.id }, x.name)), button('Remove', () => act('removeService', { id: x.id }, 'The address and its key are removed from this computer.'))));
   });
-  if (!$('providers').contains(document.activeElement) || !/^(INPUT)$/.test(document.activeElement.tagName)) $('providers').replaceChildren(...live, ...others); // what is being typed there is left alone
+  if (!$('providers').contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') $('providers').replaceChildren(...live, ...others); // what is being typed there is left alone
   $('ai-title').textContent = live.length || others.length ? 'Add another AI' : 'Add an AI';
   if (!$('ai-service').options.length) {
     const group = (label, list) => Object.assign(el('optgroup', {}, ...list.map((x) => el('option', { value: x.id, textContent: x.live ? `${x.name} (live video)` : x.name }))), { label }); const cloud = S.catalog.filter((x) => !x.local);
@@ -166,11 +183,12 @@ $('steer-form').addEventListener('submit', async (e) => { e.preventDefault(); co
 $('examples').append(...EXAMPLES.map((x) => button(x, () => fill({ task: x }))));
 
 // One form for every AI: paste a key, or choose a service, or let it look on this computer.
-let picked = false; const inCatalog = (id) => S.catalog.find((x) => x.id === id) || null;
+let picked = false; const newModel = picker({ label: 'Model', load: async () => { const r = await api.call('serviceModels', typed()); if (!r.ok) throw new Error(r.error); return { groups: [{ items: r.models.map((m) => entry(m, false)) }] }; }, pick: (m) => newModel.set(m.id) });
+$('ai-model').append(newModel.node); $('job-ai').append(jobAi.node); const inCatalog = (id) => S.catalog.find((x) => x.id === id) || null;
 /** The fields that belong to the chosen service. */
 function choose(id, { url = '', model = null } = {}) {
   $('ai-service').value = id; const x = inCatalog(id); const live = !!(x && x.live); $('ai-more').hidden = !id || live; $('ai-url-row').hidden = id !== 'other' && !(x && x.local);
-  $('ai-url').value = url || (x && x.url) || (id === 'other' && !inCatalogUrl($('ai-url').value) ? $('ai-url').value : ''); $('ai-model').value = model == null ? (x && x.model) || '' : model; $('ai-models').replaceChildren();
+  $('ai-url').value = url || (x && x.url) || (id === 'other' && !inCatalogUrl($('ai-url').value) ? $('ai-url').value : ''); newModel.forget(); newModel.set(model == null ? (x && x.model) || '' : model);
   $('ai-key').placeholder = x && x.local ? 'None is needed' : 'Paste a key of any AI service'; $('ai-get').hidden = !(x && x.get); if (x && x.get) { $('ai-get').href = x.get; $('ai-get').textContent = x.local ? `Get ${x.name}` : 'Get a key'; }
   $('ai-note').textContent = !id ? '' : live ? 'The test opens a connection and closes it again. Nothing of your screen is sent.' : x && x.local ? 'The model needs to call functions, and it should see pictures. In Ollama and LM Studio, give it a context length of 32,000 or more. The test sends a red square.' : 'The model needs to call functions, and it should see pictures. The test sends a red square, nothing of your screen.';
 }
@@ -181,16 +199,10 @@ $('ai-key').addEventListener('input', async () => {
   $('ai-whose').textContent = !v ? 'Deepdive sees whose key it is.' : !w.id ? 'Deepdive does not know this kind of key. Choose its service, or type the address.' : w.sure ? `This is a key of ${w.name}.` : `This looks like a key of ${w.name}, but other services make the same kind. Choose the right one.`;
   if (w.id && (w.sure || !picked) && $('ai-service').value !== w.id && !(w.live && $('ai-service').value === `${w.id}-chat`)) choose(w.id);
 });
-const typed = () => ({ url: $('ai-url').value.trim(), key: $('ai-key').value.trim(), model: $('ai-model').value.trim() });
-/** Its models as suggestions; true when there are some to choose from. */
-async function models() {
-  $('ai-list').disabled = true; $('ai-list').textContent = 'Asking…'; const r = await api.call('serviceModels', typed()); $('ai-list').disabled = false; $('ai-list').textContent = 'Show its models'; if (!r.ok) { note(r.error, true); return false; }
-  $('ai-models').replaceChildren(...r.models.map((m) => el('option', { value: m }))); if (!r.models.includes($('ai-model').value)) $('ai-model').value = ''; $('ai-model').focus(); note(r.models.length ? `${r.models.length} models. Choose one in the field Model.` : 'It has no models yet.', !r.models.length); return true;
-}
-$('ai-list').addEventListener('click', models);
+const typed = () => ({ url: $('ai-url').value.trim(), key: $('ai-key').value.trim(), model: newModel.value() });
 $('ai-form').addEventListener('submit', async (e) => {
   e.preventDefault(); const id = $('ai-service').value; const x = inCatalog(id); if (!id) { note($('ai-key').value ? 'Choose the service this key is for.' : 'Paste a key, or choose a service.', true); $('ai-service').focus(); return; }
-  if (!(x && x.live) && !$('ai-model').value.trim()) { await models(); return; }
+  if (!(x && x.live) && !newModel.value()) { newModel.open(); return; }
   const b = $('ai-save'); b.disabled = true; b.textContent = 'Testing…'; const r = x && x.live ? await api.call('saveKey', { key: $('ai-key').value, backend: id }) : await api.call('saveService', typed()); b.disabled = false; b.textContent = 'Test and save';
   if (r.ok) { $('ai-key').value = ''; $('ai-whose').textContent = 'Deepdive sees whose key it is.'; $('found').replaceChildren(); picked = false; choose(''); note(`${r.name || NAMES[r.backend]} answered${r.ms ? ` in ${took(r.ms)}` : ''}. It is saved and in use.${r.sees === false ? ' This model does not see pictures: it works from the words on the screen.' : ''}`); } else note(r.error, true);
   await refresh(); if (r.ok) document.querySelector('main').scrollTop = 0;
@@ -199,7 +211,7 @@ $('find-local').addEventListener('click', async () => {
   const b = $('find-local'); b.disabled = true; b.textContent = 'Looking…'; const r = await api.call('findLocal'); b.disabled = false; b.textContent = 'Find AI on this computer'; const found = (r && r.found) || [];
   if (!found.length) note('No AI server answers on this computer. Start Ollama, LM Studio or another one, switch its server on, then look again.', true);
   $('found').replaceChildren(...found.map((x) => el('li', {}, el('div', {}, x.name, el('small', { textContent: x.models.length ? `${x.models.length === 1 ? '1 model' : `${x.models.length} models`}: ${x.models.slice(0, 4).join(', ')}${x.models.length > 4 ? '…' : ''}` : 'It runs, but it has no model that can call functions.' })),
-    x.models.length ? button('Choose', () => { picked = true; choose(x.id, { url: x.url, model: x.models[0] }); $('ai-models').replaceChildren(...x.models.map((m) => el('option', { value: m }))); $('ai-model').focus(); }, 'main') : '')));
+    x.models.length ? button('Choose', () => { picked = true; choose(x.id, { url: x.url, model: x.models[0] }); $('ai-model').scrollIntoView({ block: 'center' }); }, 'main') : '')));
 });
 
 $('connect').addEventListener('click', () => act('connect', {}, 'Connected. Quit Claude and open it again.')); $('disconnect').addEventListener('click', () => act('disconnect', {}, 'Deepdive is removed from Claude.'));

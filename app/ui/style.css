@@ -90,3 +90,10 @@ body.box { display: block; background: none; padding: 10px; font-size: 13px; lin
 #box footer { display: flex; align-items: center; gap: 8px; margin-top: 9px; } #box footer span { flex: 1; color: var(--soft); font-size: 12px; }
 #ai-more { margin-top: 14px; }
 #found:empty { display: none; } #ai-form #found { margin: 0 0 12px; }
+.picker { position: relative; margin: 8px 0 12px; } .picker-label { display: block; font-weight: 550; }
+main .picker-button { display: flex; align-items: center; width: 100%; margin-top: 5px; padding: 8px 10px; text-align: left; background: var(--field); }
+.picker-button .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .picker-button::after { content: ""; flex: none; width: 7px; height: 7px; margin: -3px 5px 0 10px; border: solid var(--soft); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+.picker-menu { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0006; scroll-margin: 16px; }
+.picker-menu input { margin: 0 0 6px; } .picker-list { max-height: 300px; overflow: auto; } .picker-list p { margin: 6px 8px; font-size: 13px; }
+.picker-list .picker-group { margin: 10px 8px 2px; font-size: 12px; font-weight: 600; color: var(--soft); }
+.picker-row { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 7px; overflow-wrap: anywhere; } .picker-row[aria-selected="true"] { background: color-mix(in srgb, var(--sea) 20%, transparent); } .picker-row small { display: block; color: var(--soft); font-size: 12.5px; } .picker-row .good { flex: none; font-size: 13px; }

@@ -31,6 +31,7 @@
         <button class="main" id="run">Start</button>
         <button type="button" id="keep">Save job</button>
       </div>
+      <div id="job-ai"></div>
       <p class="soft" id="who"></p>
       <p class="soft" id="talk-note" role="status" hidden></p>
     </form>
@@ -59,7 +60,7 @@
       <label>Service<select id="ai-service"></select></label>
       <div id="ai-more" hidden>
         <label id="ai-url-row">Address<input id="ai-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1"></label>
-        <div class="row"><label class="grow">Model<input id="ai-model" list="ai-models" autocomplete="off" spellcheck="false" placeholder="Choose one, or type its name"></label><datalist id="ai-models"></datalist><button type="button" id="ai-list">Show its models</button></div>
+        <div id="ai-model"></div>
       </div>
       <div class="row"><button class="main" id="ai-save">Test and save</button><a id="ai-get" target="_blank" rel="noreferrer" hidden></a></div>
       <p class="soft" id="ai-note"></p>
@@ -124,6 +125,7 @@
   </section>
 </main>
 <div id="note" role="status" hidden></div>
+<script src="picker.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

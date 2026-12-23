@@ -179,8 +179,8 @@ async function findDoor({ baseUrl, apiKey = '', model, ...rest }) {
   throw best.door ? new Error('No AI service answers at this address, neither in the OpenAI nor in the Anthropic format. Look at the address again.') : best;
 }
 
-/** The models of the service that call functions, the seeing ones first, as far as it says so. Both formats keep their list at the same place. */
-async function listModels({ baseUrl, apiKey = '', fetchFn = (...a) => fetch(...a) }) {
+/** The models of the service that call functions, the seeing ones first, as far as it says so; with `detail` as { id, name, sees: true, false or null }. Both formats keep their list at the same place. */
+async function listModels({ baseUrl, apiKey = '', detail = false, fetchFn = (...a) => fetch(...a) }) {
   let last = null; const seen = new Set(); const hide = (t) => String(t || '').split(apiKey || '\u0000').join('(key)').replace(/\s+/g, ' ').slice(0, 200);
   for (const d of doors(baseUrl, apiKey)) {
     const at = `${d.format} ${d.base}`; if (seen.has(at)) continue; seen.add(at); const f = formats[d.format];
@@ -189,7 +189,7 @@ async function listModels({ baseUrl, apiKey = '', fetchFn = (...a) => fetch(...a
       const j = await r.json(); const all = (Array.isArray(j) ? j : Array.isArray(j.data) ? j.data : Array.isArray(j.models) ? j.models : []).filter((m) => m && typeof m.id === 'string'); if (!all.length && d !== doors(baseUrl, apiKey).pop()) { last = new Error('The service lists no models.'); continue; }
       const eyes = (m) => { const i = m.input_modalities || (m.architecture && m.architecture.input_modalities); if (Array.isArray(i)) return i.includes('image'); const c = m.capabilities; const v = c && (c.image_input ? c.image_input.supported : c.vision); return typeof v === 'boolean' ? v : null; };
       const works = (m) => { const o = m.output_modalities || (m.architecture && m.architecture.output_modalities); const p = m.supported_parameters; return !/embed|whisper|tts|rerank|moderation|guard/i.test(m.id) && !(Array.isArray(o) && !o.includes('text')) && !(Array.isArray(p) && !p.includes('tools')); };
-      const ok = all.filter(works); return [...ok.filter((m) => eyes(m) !== false), ...ok.filter((m) => eyes(m) === false)].map((m) => m.id.slice(0, 120)).slice(0, 500);
+      const ok = all.filter(works); return [...ok.filter((m) => eyes(m) !== false), ...ok.filter((m) => eyes(m) === false)].slice(0, 1000).map((m) => { const id = m.id.slice(0, 120); return detail ? { id, name: String(m.name || m.display_name || '').replace(/\s+/g, ' ').trim().slice(0, 120), sees: eyes(m) } : id; });
     } catch (e) { last = e.cause ? new Error(e.cause.code || e.cause.message) : e; if (e.cause) break; }
   }
   throw last;

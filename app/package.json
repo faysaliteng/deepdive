@@ -1,7 +1,7 @@
 {
   "name": "deepdive-app",
   "productName": "Deepdive",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Deepdive with a window: keys, permissions, jobs and settings.",
   "author": "AkronLogic",
   "license": "SEE LICENSE IN ../LICENSE.md",
