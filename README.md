@@ -312,7 +312,7 @@ API key is needed. This is one picture per step, not the live stream described b
 - **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, SwoopDive makes one of 20
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
-  to save the password itself, SwoopDive answers "Not Now".
+  to save the password itself, SwoopDive answers "Not Now"; when the question comes late, the AI may answer it, or it is left to you.
 - **Passwords, codes and CAPTCHA are its own.** SwoopDive fills password fields itself (a password you gave, one it saved, or a new strong one it makes and keeps in the Keychain), types one-time and verification codes, and works on "I'm not a robot" checks (it clicks the checkbox, then the tiles and the verify button). For a new account it can use a temporary email address (`mail` tool/command) and read the verification code or link it sends. Card numbers are still the user's, and it holds no wallet.
   Good to know: we have no measured rate for CAPTCHAs, and many sites do not allow programs to answer them or to open accounts; you decide where you use this. The temporary address is one of
   Guerrilla Mail, a public service without a password, so use it for nothing that matters to you.
