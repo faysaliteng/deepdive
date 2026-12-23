@@ -761,7 +761,7 @@ function createLiveLoop(deps = {}) {
       const cmd = call.name === 'click' ? { cmd: a.clicks === 2 ? 'double' : a.button === 'right' ? 'right' : 'click', x: pt.x, y: pt.y, id: el ? 'under' : undefined }
         : call.name === 'drag' ? { cmd: 'click', x: pt.x, y: pt.y, id: el ? 'under' : undefined } // judged as a press where it starts, and where it ends below
         : call.name === 'type' ? { cmd: 'type', text: String(a.text || '') }
-        : call.name === 'key' ? { cmd: 'key', combo: String(a.combo || '').toLowerCase() }
+        : call.name === 'key' ? { cmd: 'key', combo: String(a.combo || '').toLowerCase().replace(/(^|\+)\s*\+$/, '$1plus') }
         : call.name === 'open' ? { cmd: 'open', app: String(a.app || '').trim() }
         : { cmd: 'scroll', direction: Number(a.dy) < 0 ? 'up' : Number(a.dy) > 0 ? 'down' : Number(a.dx) > 0 ? 'right' : 'left', amount: Math.min(200, Math.max(1, Math.abs(Number(a.dy) || Number(a.dx) || 3))) };
       // Read the focus with the judged app in front, not whatever took over since the last frame.

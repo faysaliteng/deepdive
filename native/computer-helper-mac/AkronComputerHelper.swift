@@ -262,6 +262,9 @@ let NAMED: [String: CGKeyCode] = [
     "cmd": 55, "command": 55, "meta": 55, "shift": 56, "alt": 58, "option": 58, "ctrl": 59, "control": 59,
 ]
 
+/// Signs that are said by name, the plus above all: it is what stands between the keys of a combination.
+let SIGN_NAMES: [String: String] = ["plus": "+", "minus": "-", "hyphen": "-", "equals": "=", "equal": "=", "comma": ",", "period": ".", "slash": "/"]
+
 func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
     refreshLayout()
     var flags: CGEventFlags = []
@@ -277,6 +280,7 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
         }
     }
     if main.isEmpty { main = parts.last ?? "return" }
+    main = SIGN_NAMES[main] ?? main
     var code: CGKeyCode
     var unicode: String? = nil
     if let c = NAMED[main] {
