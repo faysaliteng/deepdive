@@ -53,6 +53,8 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     click(x, y) { tell(Number.isFinite(x) && Number.isFinite(y) ? { click: [x, y] } : { cursor: false }); },
     /** The pointer moves there without a click, in `ms` (0: longer for a longer way). */
     move(x, y, ms = 0) { if (Number.isFinite(x) && Number.isFinite(y)) tell({ move: [x, y], ms }); },
+    /** The entries of the menu that is open for Deepdive, each with its place; none: it goes. */
+    menu(items) { tell({ menu: (items || []).slice(0, 300).map((m) => ({ title: m.title, x: m.x, y: m.y, w: m.w, h: m.h, enabled: m.enabled !== false, mark: m.mark === true, more: m.more === true })) }); },
     /** The pointer is on the screen, where the mouse is, also before the first click. */
     pointer() { tell({ cursor: true }); },
     /** Something is typed: a small wave where the pointer stands. */
@@ -81,6 +83,7 @@ function createSign(badge, onEvent = () => {}) {
       label: (t) => { const theirs = /^Your turn: /.test(t); badge.show(/approval/i.test(t) ? 'Waiting for your approval' : theirs || /^About to:? /.test(t) ? t.slice(0, 70) : /^Here: /.test(t) ? t.slice(6, 76) : NOTE, title); if (theirs && badge.dim) badge.dim(); else if (badge.pointer) badge.pointer(); },
       cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)),
       pulse: () => { if (badge.pulse) badge.pulse(); },
+      menu: (items) => { if (badge.menu) badge.menu(items); },
       beside: (on, inFront = false) => { beside = on ? (inFront ? 'mouse' : 'app') : false; if (badge.beside) badge.beside(on); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),
       pid: () => badge.pid(),

@@ -1414,8 +1414,9 @@ func loadReader() {
     }
 }
 /// `menus`: the titles in the menu bar of the app and, when one is open, its items (and those of an open submenu), each with its place.
-/// Beside the person the menu bar on the screen is that of their app. The menus of the one Deepdive works in are opened for
-/// Deepdive alone: each entry has the place where it would be, the pointer goes there, and the choice is made through accessibility.
+/// The menus of the app Deepdive works in are opened for Deepdive alone, whether that app is in front or not: each entry has the place
+/// where it would be, the overlay shows them there with the pointer on the chosen one, and the choice is made through accessibility.
+/// Never open the app's own menu from outside: its loop can outlive the menu, and then the app takes no click any more until it is quit.
 struct MenuPlace { let el: AXUIElement; let title: String; let enabled: Bool; let box: CGRect; let bar: Bool; let more: Bool; let mark: Bool }
 var ownMenu: [AXUIElement] = []
 var ownMenuOf: pid_t = 0
@@ -1457,7 +1458,7 @@ func ownMenuClick(_ p: CGPoint) throws -> [String: Any] {
 }
 func menuItems(_ req: [String: Any]) throws -> [String: Any] {
     try requireTrust()
-    if beside, ownApp > 0, !isRealFront(ownApp), text(req["app"]).isEmpty || runningApp(text(req["app"]))?.processIdentifier == ownApp {
+    if beside, ownApp > 0, text(req["app"]).isEmpty || runningApp(text(req["app"]))?.processIdentifier == ownApp {
         let places = ownMenuPlaces()
         return ["ok": true, "own": true, "items": places.map { ["title": String($0.title.prefix(120)), "x": Int($0.box.minX), "y": Int($0.box.minY), "w": Int($0.box.width), "h": Int($0.box.height), "enabled": $0.enabled, "bar": $0.bar, "beside": true, "more": $0.more, "mark": $0.mark] as [String: Any] }, "app": appInfo(NSRunningApplication(processIdentifier: ownApp))]
     }
@@ -1709,13 +1710,14 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     aimed = nil
     if let b = req["beside"] as? NSNumber { if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
     if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
+    var onBar = false // a click at a point of the menu bar, while that is the one of Deepdive's app
     if beside, targetPid == nil, ["click", "down", "up", "drag", "scroll", "move", "type", "key"].contains(cmd) {
         comeForward()
         let was = isRealFront(ownApp) ? ownApp : realFront()?.processIdentifier ?? 0
         if req["menu"] as? Bool == true { guardFront(was); wake(ownApp, keyWindow()) }
         else if cmd == "type" || cmd == "key" {
             if !ownMenu.isEmpty { ownMenu = []; if cmd == "key", ["escape", "esc"].contains(text(req["combo"]).lowercased()) { return ["ok": true] } }
-            let w = keyWindow(); targetPid = keyPid(w); wake(ownApp, w) } else if cmd != "click" || dockApp(point(req)) == nil { ownMenu = []; let before = ownApp; try aim(point(req)); targetPid = aimed?.pid; if before != ownApp { recover(); comeForward() } }
+            let w = keyWindow(); targetPid = keyPid(w); wake(ownApp, w) } else if cmd == "click", point(req).y < 38, isRealFront(ownApp), ownMenuPlaces().contains(where: { $0.bar && $0.box.contains(point(req)) }) { onBar = true } else if cmd != "click" || dockApp(point(req)) == nil { ownMenu = []; let before = ownApp; try aim(point(req)); targetPid = aimed?.pid; if before != ownApp { recover(); comeForward() } }
         guardFront(was)
     }
     switch cmd {
@@ -1765,7 +1767,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         glide(req)
         postMouse(.mouseMoved, point(req), .left)
         return ["ok": true]
-    case "click" where beside && req["menu"] as? Bool == true:
+    case "click" where beside && (onBar || req["menu"] as? Bool == true):
         return try ownMenuClick(point(req))
     case "click":
         if beside, aimed == nil, let url = dockApp(point(req)) { // an icon in the Dock: that app opens beside the person too
@@ -1946,6 +1948,43 @@ final class SystemArrow {
 /// Deepdive's pointer: an arrow of deep water with a wave through it, about as big as the system's.
 /// `click` glides it to the point and sends a small wave out from its tip. The window covers the screen and stands still:
 /// the pointer moves inside it (moving the window instead was ignored by macOS after the first time).
+/// The menu that is open for Deepdive, drawn at the place of its entries. The chosen one lights up, then it goes.
+final class DiveMenu {
+    let win: NSPanel, root = NSView()
+    var rows: [(box: CGRect, view: NSView)] = [], closing = 0
+    init() {
+        let screen = NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 80, height: 80)
+        win = overlayPanel(screen, level: .screenSaver); root.frame = NSRect(origin: .zero, size: screen.size); root.wantsLayer = true; win.contentView = root
+    }
+    func show(_ items: [[String: Any]]) {
+        closing += 1; root.subviews.forEach { $0.removeFromSuperview() }; rows = []
+        if items.isEmpty { win.orderOut(nil); return }
+        let high = root.bounds.height
+        func place(_ i: [String: Any]) -> CGRect { CGRect(x: num(i["x"]), y: num(i["y"]), width: num(i["w"]), height: num(i["h"])) }
+        for (_, column) in Dictionary(grouping: items.prefix(300), by: { Int(num($0["x"])) }).sorted(by: { $0.key < $1.key }) {
+            let all = column.map(place).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -5)
+            let back = NSView(frame: NSRect(x: all.minX, y: high - all.maxY, width: all.width, height: all.height)); back.wantsLayer = true
+            back.layer?.cornerRadius = 9; back.layer?.backgroundColor = NSColor(srgbRed: 0.05, green: 0.09, blue: 0.15, alpha: 0.95).cgColor
+            back.layer?.borderWidth = 1; back.layer?.borderColor = DEEPDIVE_TEAL.withAlphaComponent(0.55).cgColor
+            for i in column {
+                let b = place(i), on = i["enabled"] as? Bool != false
+                let row = NSView(frame: NSRect(x: b.minX - all.minX + 3, y: all.maxY - b.maxY, width: b.width - 6, height: b.height)); row.wantsLayer = true; row.layer?.cornerRadius = 5
+                let t = NSTextField(labelWithString: (i["mark"] as? Bool == true ? "\u{2713} " : "") + String(((i["title"] as? String) ?? "").prefix(60)) + (i["more"] as? Bool == true ? "  \u{203A}" : ""))
+                t.font = .systemFont(ofSize: Swift.min(13, Swift.max(8, b.height * 0.6))); t.textColor = NSColor(white: 1, alpha: on ? 0.95 : 0.4); t.lineBreakMode = .byTruncatingTail
+                t.sizeToFit(); t.frame = NSRect(x: 12, y: (b.height - t.frame.height) / 2, width: row.frame.width - 18, height: t.frame.height)
+                row.addSubview(t); back.addSubview(row); rows.append((b, row))
+            }
+            root.addSubview(back)
+        }
+        win.orderFrontRegardless()
+    }
+    /// The pointer clicked there.
+    func chose(_ p: CGPoint) {
+        guard let hit = rows.last(where: { $0.box.contains(p) }) else { return }
+        hit.view.layer?.backgroundColor = DEEPDIVE_DEEP.cgColor; leave(0.28)
+    }
+    func leave(_ after: Double) { closing += 1; let mine = closing; DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in if let s = self, s.closing == mine { s.show([]) } } }
+}
 final class DivePointer {
     let side: CGFloat = 80
     let system = SystemArrow()
@@ -2078,6 +2117,7 @@ func runBadge() -> Never {
         back.frame = NSRect(x: 0, y: 0, width: w, height: h)
     }
     show("")
+    let menu = DiveMenu()
     let pointer = DivePointer()
     pointer.win.orderFrontRegardless() // from the start, so that a capture that leaves this process out knows the window
     win.orderFrontRegardless()
@@ -2086,13 +2126,14 @@ func runBadge() -> Never {
             guard let d = l.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { continue }
             DispatchQueue.main.async {
                 if let t = o["text"] as? String { show(String(t.prefix(60)), title: String(((o["title"] as? String) ?? "Deepdive is using this Mac").prefix(40))) }
-                if let c = o["click"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: true); send(["evt": "click", "x": num(c[0]), "y": num(c[1])]) } // said back, so that a test can count them
+                if let c = o["click"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: true); menu.chose(CGPoint(x: num(c[0]), y: num(c[1]))); send(["evt": "click", "x": num(c[0]), "y": num(c[1])]) } // said back, so that a test can count them
                 if let c = o["move"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: false, over: Swift.min(1, num(o["ms"], 0) / 1000)) }
+                if let m = o["menu"] as? [[String: Any]] { if m.isEmpty { if !menu.rows.isEmpty { menu.leave(0.28) } } else { menu.show(m); pointer.win.orderFrontRegardless() } }
                 if o["pulse"] as? Bool == true { pointer.pulse() }
                 if o["dim"] as? Bool == true { pointer.dim() }
                 if let own = o["beside"] as? Bool { pointer.beside = own; if own { pointer.system.hide(false) } }
                 if o["cursor"] as? Bool == true { pointer.rest() }
-                if o["cursor"] as? Bool == false { pointer.hide() }
+                if o["cursor"] as? Bool == false { pointer.hide(); menu.show([]) }
             }
         }
         exit(0) // the parent closed it, or is gone

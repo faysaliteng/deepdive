@@ -42,6 +42,21 @@ test('live: menus of an app that is not in front are opened for Deepdive alone, 
   items = [bar, at('Delete Page', 24)]; const d = computer({ controls: [], native: b.native, deps: { confirm: async () => true } }); await d.begin('delete the page'); assert.strictEqual((await d.do('click', { name: 'Delete Page' })).ok, true); await d.end();
 });
 
+test('live: the menu that is open for Deepdive is seen on the screen, until something is chosen or done elsewhere', async () => {
+  const at = (title, y, o = {}) => ({ title, x: 60, y, w: 240, h: 22, enabled: true, bar: false, beside: true, more: false, mark: false, ...o }); const bar = at('View', 0, { bar: true, w: 50, h: 24, more: true }); let items = [bar]; const seen = []; let told = null;
+  const b = beside({ menus: async () => ({ ok: true, own: true, items }), clickAt: async (o) => { const opens = o.y < 24; items = opens ? [bar, at('Basic', 24, { mark: true }), at('Scientific', 46), at('Convert', 68, { enabled: false })] : [bar]; return told && opens ? { ok: true, menu: told } : { ok: true }; } });
+  const pc = computer({ controls: [button('7', 300, 300)], native: b.native, deps: { hud: { menu: (l) => seen.push(l.map((m) => m.title).join()) } } }); await pc.begin('scientific mode');
+  await pc.do('click', { name: 'View' }); assert.deepStrictEqual(seen, ['Basic,Scientific,Convert'], 'also what cannot be chosen now'); await pc.do('click', { name: 'Scientific' }); assert.deepStrictEqual(seen.slice(1), ['']);
+  await pc.do('click', { name: '7' }); assert.strictEqual(seen.length, 2, 'nothing is told when none is open'); told = 'View'; const r = await pc.do('click', { x: 85, y: 12 }); assert.strictEqual(r.entries, 'Basic | Scientific', 'a click at its place in the menu bar opens it too'); assert.strictEqual(seen.length, 3);
+  await pc.do('key', { combo: 'escape' }); assert.deepStrictEqual(seen.slice(3), ['']); await pc.end();
+});
+
+test('the sign: the entries of a menu go to the overlay with their places, at most 300', async () => {
+  const { createBadge, createSign } = require('../src/badge'); let c = null; const b = createBadge({ binPath: '/x', platform: 'darwin', spawnFn: () => { c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => {}; return c; } }); b.show('n'); c.stdin.read();
+  const { hud } = createSign(b); hud.menu([{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, mark: true, bar: false, beside: true }]); assert.deepStrictEqual(JSON.parse(String(c.stdin.read())), { menu: [{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, enabled: true, mark: true, more: false }] });
+  hud.menu([]); assert.deepStrictEqual(JSON.parse(String(c.stdin.read())), { menu: [] }); hud.menu(Array.from({ length: 900 }, () => ({ title: 'x' }))); assert.strictEqual(JSON.parse(String(c.stdin.read())).menu.length, 300); b.hide();
+});
+
 test('live: a wheel turns over its place, since there is no mouse lying there', async () => {
   const b = beside(); const pc = computer({ controls: [], native: b.native }); await pc.begin('scroll down'); await pc.do('scroll', { x: 300, y: 200, dy: 5 }); const s = pc.calls.find((c) => c[0] === 'scroll')[1]; assert.deepStrictEqual([s.x, s.y, s.dy], [300, 200, -5]); await pc.end();
 });

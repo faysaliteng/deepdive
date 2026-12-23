@@ -132,6 +132,7 @@ function createLiveLoop(deps = {}) {
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
+  let menuUp = false; const menuOn = (items) => { if (!items.length && !menuUp) return; menuUp = items.length > 0; try { hud.menu && hud.menu(items); } catch (_) {} };
   const pulse = () => { try { hud.pulse && hud.pulse(); } catch (_) {} };
   let seenAt = null; // where Deepdive's pointer is
   const cursor = (x, y, text, ripple, ms) => { seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
@@ -875,12 +876,13 @@ function createLiveLoop(deps = {}) {
       try {
         if (call.name === 'open') { return finish((await bringFront(cmd.app)) ? { ok: true, via: 'open' } : { ok: false, reason: `${cmd.app} did not open` }); }
         // Typing right after an app came to the front loses letters: wait the rest of the settle time first.
+        if (call.name !== 'click') menuOn([]);
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
-          await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(named && named.menu ? { menu: true } : {}) });
-          // The entries of a menu that is open only for Deepdive are told, no picture shows them.
-          let entries = ''; if (named && named.menu && named.more) { try { entries = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar && m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} }
+          const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(named && named.menu ? { menu: true } : {}) });
+          // The entries of a menu that is open only for Deepdive are told, no picture shows them; the person sees them on the overlay.
+          let entries = ''; if ((named && named.menu && named.more) || (did && did.menu)) { try { const open = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar); menuOn(open); entries = open.filter((m) => m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} } else menuOn([]);
           return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
         }
         if (call.name === 'drag') {
