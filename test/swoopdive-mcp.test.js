@@ -18,7 +18,7 @@ function setup({ approvals = 'ask', confirm = async () => true, stepMs = 3000, i
   const native = { hit: async (p) => ({ ok: true, hit: true, app: front, node: { role: 'AXButton', title: s.label(p), x: 0, y: 0, w: 50, h: 50 } }), clickAt: act('click'), type: act('type'), key: act('key'), scroll: act('scroll'), drag: act('drag'), move: async () => ({ ok: true }), front: async () => ({ front }), activate: async () => ({ ok: true }), stop() {} };
   const watcher = { start: async (o) => { started.push(o); id++; return { ok: true, scope: o.crop ? 'window' : 'display' }; }, stop: async () => ({ ok: true }), status: async () => ({ ok: true, frameId: id, stillMs: 500 }), settle: async () => { s.settles = (s.settles || 0) + 1; return {}; }, lastError: () => '',
     frame: async (o) => { s.frames = (s.frames || 0) + 1; watcher.last = o; return { ok: true, jpeg: 'QUJD', width: 200, height: 100, scale: 0.5, pointsWidth: 400, pointsHeight: 200, originX, frameId: id }; } };
-  const engine = { see: async ({ app } = {}) => { const a = app ? APPS[app] : front; if (!a) throw new Error('not running'); return { text: s.shown, snapshot: { snap: 's', app: a, windowFrame: { x: 100, y: 50, w: 400, h: 200 }, focus, elements: [] } }; }, last: () => null };
+  const engine = { see: async ({ app } = {}) => { const a = app ? APPS[app] : front; if (!a) throw new Error('not running'); return { text: s.shown, snapshot: { snap: 's', app: a, windowFrame: { x: 100, y: 50, w: 400, h: 200 }, focus, elements: s.elements ? s.elements() : [] } }; }, last: () => null };
   const monitor = { start() {}, stop() {}, on: (f) => { userInput = f; return () => {}; } };
   const signs = []; const badge = { pointer: () => { s.rested = (s.rested || 0) + 1; }, move: (x, y) => { s.moved = [x, y]; if (s.seen) s.seen.push(['move', x, y]); }, pulse: () => { if (s.seen) s.seen.push(['pulse']); }, show: (t) => { if (signs[signs.length - 1] !== t) signs.push(t); }, hide: () => { if (signs[signs.length - 1] !== 'off') signs.push('off'); }, dim: () => { s.dimmed = true; }, click: (x, y) => { if (s.seen) s.seen.push(['click', x, y]); if (x !== undefined) s.halo = [x, y]; else s.halo = null; }, pid: async () => 777 };
   const tools = createSwoopDiveTools({ createAgent: dd.createAgent, badge, stepMs, idleMs, hostBundle: 'com.example.host', approvals, confirm: async (c) => { cards.push(c.lines.join(' | ')); return confirm(c); },
@@ -322,4 +322,14 @@ test('mcp: a job that ended by its expected text goes on with the next step; a f
 test('mcp: the helper is started when the client connects, looks at nothing, and ends with the client', async () => {
   const did = []; const tools = createSwoopDiveTools({ badge: { hide() {} }, createAgent: () => ({ native: { ping: async () => { did.push('ping'); }, tree: async () => { did.push('tree'); }, stop: () => did.push('stop') }, close: async () => { did.push('close'); } }) });
   const input = new PassThrough(); const output = new PassThrough(); output.resume(); const end = serve({ tools, input, output }); input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })}\n`); await new Promise((r) => setTimeout(r, 30)); input.end(); await end; assert.deepStrictEqual(did, ['ping', 'close']);
+});
+
+test('mcp: each: what stands at a place is read by this computer and the step done with it, as often as something new comes there', async () => {
+  const s = setup({ approvals: 'task' }); const words = ['413', '92', '92', '7']; const typed = () => s.did.filter((d) => d[0] === 'type').map((d) => d[1].text); let gone = false;
+  s.elements = () => (gone ? [] : [{ kind: 'text', role: 'AXStaticText', label: '', value: words[Math.min(typed().length, words.length - 1)], frame: { x: 180, y: 70, w: 40, h: 20 }, center: { x: 200, y: 80 } }]);
+  await s.tools.call('swoopdive_start', { task: 'type every number that shows up', app: 'Calculator' });
+  let r = await s.tools.call('swoopdive_steps', { steps: [{ action: 'type', text: '{text};', each: [100, 40], times: 4 }] }); assert.ok(!r.isError, text(r)); assert.match(text(r), /4 times/);
+  assert.deepStrictEqual(typed(), ['413;', '92;', '92;', '7;'], 'two that read alike are two');
+  gone = true; r = await s.tools.call('swoopdive_step', { action: 'type', text: '{text}', each: [100, 40], times: 2 }); assert.strictEqual(r.isError, true); assert.match(text(r), /0 of 2 times done, then nothing stood at that place any more/);
+  r = await s.tools.call('swoopdive_step', { action: 'scroll', dy: 3, each: [100, 40], times: 2 }); assert.match(text(r), /each goes with click, type and key/); await s.tools.close();
 });

@@ -91,10 +91,17 @@ test('live: the Dock is clicked where it is, and on Windows a click brings its w
   assert.strictEqual((await win.do('click', { x: 100, y: 480 })).ok, true); assert.ok(!win.calls.some((c) => c[0] === 'activate')); await win.end();
 });
 
-test('live: nobody is asked: sending pauses for a moment, OK in a window about deleting too, signing in does not', async () => {
+test('live: sending does not stand still, nor deleting that the task speaks of; what the task forbids or never named gets its moment', async () => {
+  for (const [task, name, moments] of [['send the mail', 'Send', 0], ['fill in the form', 'Send', 0], ['write the mail but do not send it', 'Send', 1], ['delete the old draft', 'Delete', 0], ['tidy up, delete nothing', 'Delete', 1], ['tidy up', 'Delete', 1], ['open the note', 'Delete', 1]]) {
+    const pc = computer({ controls: [button(name, 100, 100)] }); await pc.begin(task); await pc.do('click', { x: 100, y: 100 });
+    assert.strictEqual(pc.events.filter((e) => e.kind === 'confirm_pill').length, moments, `${task} → ${name}`); assert.strictEqual(pc.clicks(), 1); await pc.end();
+  }
+});
+
+test('live: nobody is asked: OK in a window about deleting pauses for a moment, signing in and sending do not', async () => {
   const pc = computer({ controls: [button('Send', 100, 100), button('Log in', 200, 100)] }); await pc.begin('send the mail');
   await pc.do('click', { x: 100, y: 100 }); await pc.do('click', { x: 200, y: 100 }); assert.strictEqual(pc.clicks(), 2);
-  assert.strictEqual(pc.events.filter((e) => e.kind === 'confirm_pill').length, 1); assert.strictEqual(pc.asked, undefined); await pc.end();
+  assert.strictEqual(pc.events.filter((e) => e.kind === 'confirm_pill').length, 0); assert.strictEqual(pc.asked, undefined); await pc.end();
   const ok = computer({ controls: [{ kind: 'text', role: 'AXStaticText', label: 'Permanently delete 3 files?', x: 100, y: 50 }, button('OK', 100, 100)] }); await ok.begin('tidy up');
   await ok.do('click', { x: 100, y: 100 }); assert.strictEqual(ok.events.filter((e) => e.kind === 'confirm_pill' && /delete/.test(e.reason)).length, 1); await ok.end();
   const fine = computer({ controls: [{ kind: 'text', role: 'AXStaticText', label: 'Your file was saved.', x: 100, y: 50 }, button('OK', 100, 100)] }); await fine.begin('save');

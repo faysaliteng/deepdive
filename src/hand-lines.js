@@ -31,8 +31,9 @@ react 320 410 x6           for what is too fast to ask you about, or comes again
 steer 300 200 > 480 350 x4  for a thing that moves with the arrow keys: it goes from the first place to the thing at the second, round what is in its way, then to the next one like that, here 4 in all (at the end: keys wasd, if letters move it)
 if Save password: click Not now     only when these words are on the screen then (unless Total: …  only when they are not)
 until Finished: click Next          again and again until these words are there
+each 300 200 x8: click {text}       8 times, each time something new stands at that place: the hands read it themselves and do the line with it, without asking you ({text}: what stands there, {color}: the colour it is written in; also type {text}\\n)
 wait Your order            until these words stand on the screen
-wait gone Loading          until they have left (wait: until something changes, 1.5 s at most; wait 700: exactly so many ms). After your last line no wait is needed: the next screen comes by itself as soon as it shows what you did
+wait gone Loading          until they have left (wait: until something changes, comes or goes away again, 1.5 s at most: the best one between lines when you do not know how long it takes; wait 700: exactly so many ms). After your last line no wait is needed: the next screen comes by itself as soon as it shows what you did
 look                       you get a picture of the screen (look 300 400: that place enlarged)
 done Order 77 | It is ordered.   the job is over when the words before | stand on the screen; the sentence after it is read aloud to the user
 stop It is sold out.       it cannot be done`;
@@ -62,6 +63,7 @@ function readLine(line) {
   let s = String(line).replace(/\r$/, ''); const lead = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?/.exec(s)[0]; s = s.slice(lead.length); if (!s.trim() || /^```/.test(s)) return { steps: [] };
   if (s[0] === '{') { try { return fromJson(JSON.parse(s.replace(/,\s*$/, ''))); } catch (_) { return null; } }
   const cond = /^(if|unless|until)\s+(.+?):\s+(\S.*)$/i.exec(s); if (cond) { const x = readLine(cond[3]); return x && x.steps && x.steps.length ? { steps: x.steps.map((a) => ({ ...a, [cond[1].toLowerCase()]: bare(cond[2]) })) } : null; }
+  const every = /^each\s+(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?\s*:\s+(\S.*)$/i.exec(s); if (every) { const x = readLine(every[4]); return x && x.steps && x.steps.length === 1 ? { steps: [{ ...x.steps[0], each: [+every[1], +every[2]], times: every[3] ? +every[3] : 1 }] } : null; }
   if (/^\d{1,4}[ ,]+\d{1,4}$/.test(s.trim())) return readLine(`click ${s.trim()}`); // a place and nothing else: the word before it got lost
   const m = /^([a-z]+)(?:[ \t]?(.*))?$/i.exec(s); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = rest.trim();
   const pair = () => { const i = rest.search(/\s=(?:\s|$)|=/); if (i < 0) return null; const j = rest.indexOf('=', i); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };

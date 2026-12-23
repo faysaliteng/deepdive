@@ -10,7 +10,7 @@ browsers, in one go and without questions, with a pointer of its own beside your
 - **Your AI.** Claude Code or Claude Desktop, without an API key. A key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek or any other service that speaks the OpenAI
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
 - **Fast hands.** A click, with a fresh look at the screen after it, takes about a quarter of a second; six clicks take about half a second. Up to 20 steps go into one answer. [Measure it yourself](#proof).
-- **No questions.** Your prompt is the permission. Before it sends something or deletes it for good, it waits 3 seconds so you can stop it.
+- **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
   and runs along with the text it writes. A small sign stands at the top of the screen as long as it works,
@@ -159,7 +159,7 @@ Something wrong or out of date? Open an issue and we correct it.
 | Price | part of ChatGPT Pro and Business Premium: 5 to 25 hours a week, depending on the plan, then credits | free; you pay for the AI you use, for example your Claude plan |
 | How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | 1 to 3 s with Claude or DeepSeek Flash, for up to 20 steps at once |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
-| Questions on the way | a short pause before it sends or deletes for good | the same: 3 seconds, Escape twice stops it |
+| Questions on the way | a short pause before it sends or deletes for good | none for what your prompt names, sending included; 3 seconds before paying and before deleting something you never spoke of |
 | Passwords, one-time codes, "I'm not a robot" checks | – | filled in and answered by the AI itself, without asking you. How often it gets past a CAPTCHA has not been measured |
 | You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
 | Use from other AI programs | – | yes, as an MCP server |
@@ -199,7 +199,7 @@ program judged the results. Medians of 24 repeats, for each tool the fastest way
 | 125 × 8, Calculator already open | 1.32 s | 0.76 s | **0.30 s** |
 | 1,200 characters in Notepad | 0.58 s | 0.55 s | **0.10 s** |
 | A web form with four fields and a button | 1.71 s | **0.20 s** | 1.73 s |
-| The same form, its button says "Submit" | 4.74 s, of which 3 s are the pause to stop it | **0.20 s** | 1.78 s |
+| The same form, its button says "Submit" | 4.74 s with version 0.8, of which 3 s were a pause that version 0.9 no longer makes | **0.20 s** | 1.78 s |
 | Calls the AI has to make: sum closed, sum open, form | **1**, **1**, **2** | 3, 4, 6 | **1**, **1**, 3 |
 
 **SwoopDive is not the fastest here.** Part of it is on purpose: it goes to every button with a pointer you can see, where the others set a value directly. All of its 360 results were right.
@@ -307,9 +307,10 @@ API key is needed. This is one picture per step, not the live stream described b
   point is still the one that was there at the start of the group, and stops if it is not.
 - **What Claude sees:** the whole screen, whichever app is in front, without the host app's own windows. Everything else
   that is visible is in the pictures, and they become part of the conversation with Claude: close what it should not see.
-- **Your prompt is the permission.** Nobody is asked anything on the way. Before it sends something, deletes it for good, quits an app you did not
-  speak of, or runs a line such as `rm` or `sudo`, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
-  It pays only when your prompt speaks of buying or paying, after the same pause. Lines that would wipe a disk or run a remote script are refused.
+- **Your prompt is the permission.** Nobody is asked anything on the way. It sends without a stop, and deletes or quits
+  without one when your prompt speaks of it. Before it deletes for good or quits what you never named, does what your prompt forbids, or runs a line
+  such as `rm` or `sudo` that does not stand in your prompt, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
+  It pays only when your prompt speaks of buying or paying, after such a pause. Lines that would wipe a disk or run a remote script are refused.
 - **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, SwoopDive makes one of 20
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
@@ -352,7 +353,7 @@ the app's menu, so that yours is never touched.
 - **Accessibility is evidence, not aim.** It tells the safety gate what lies under the point, protects password
   fields, checks which app and window are in front, and checks numbers in the final answer against the screen.
 - **The prompt is the permission; safety is in code.** A gate decides locally before every click, keystroke and key combo:
-  it pauses 3 seconds before sending or deleting for good, pays only if the prompt spoke of it,
+  it pauses 3 seconds before deleting for good what the prompt never named and before paying, and pays only if the prompt spoke of it,
   keeps what is typed into a password or code field out of every log, and refuses destructive shell lines. If the host supplies a judge (a small
   fast model, then the main model), it runs alongside, and its refusal stops the run; a step already made stays made.
   `approvals: 'ask'` asks per app and per risky step instead. A fail-closed audit hook refuses the action when the ledger

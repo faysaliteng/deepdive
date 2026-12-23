@@ -129,3 +129,18 @@ test('lines: one thing that cannot be done does not end the job; whoever says so
     const d = createChatDriver({ baseUrl: 'https://ai.example.org/v1', apiKey: 'svc_0123456789', model: 'm', tools: () => tools, hands: 'lines', retryMs: 1, fetchFn: async () => told(answers[Math.min(n++, answers.length - 1)]) }); const r = await d.run({ task: 'go through all pages' }); return [r.status, n]; };
   assert.deepStrictEqual(await run(['stop I cannot see that.\n', 'click Next\n', 'stop Not this one either.\n', 'click Next\n', 'done Pay | All through.\n']), ['done', 5]); assert.deepStrictEqual(await run(['stop Sold out.\n']), ['failed', 2]);
 });
+
+test('lines: the page after the last click is still on its way: one question when it is there, not one before it and one after; numbers that are news are told at once', async () => {
+  const run = async (first, news, line = 'click Send') => { const asked = []; let n = 0; const looks = []; const tools = { news: ({ ms } = {}) => { if (!ms) return { done: new Promise(() => {}), quiet: async () => null }; looks.push(ms); return { done: Promise.resolve(news.shift() || null), quiet: async () => null }; }, anew() {}, call: async (name) => ({ content: [{ type: 'text', text: name === 'swoopdive_start' ? 'Started.' : OVER }], screen: `Screen 1, all of it:\n"Send" button 5,5`, whole: true, rich: true }), begin: () => ({ push() {}, end: async () => (n++ ? { content: [{ type: 'text', text: OVER }] } : { ...page(2, first.text), brings: first.brings, figures: first.figures }), drop: async () => ({ content: [] }) }) };
+    const d = createChatDriver({ baseUrl: 'https://ai.example.org/v1', apiKey: 'svc_0123456789', model: 'm', tools: () => tools, hands: 'lines', retryMs: 1, fetchFn: async (u, q) => { asked.push(JSON.stringify(JSON.parse(q.body).messages)); return told(asked.length === 1 ? `${line}\n` : 'done Thanks | It is sent.'); } }); const r = await d.run({ task: 'send it' }); return { r, asked, looks }; };
+  let v = await run({ text: '- "Send" button at 5,5', brings: false }, [{ ...page(3, '+ "Thanks" heading 9,9'), whole: false }]); assert.equal(v.r.status, 'done'); assert.equal(v.asked.length, 2); assert.match(v.asked[1], /Screen 2, only[\s\S]*Screen 3, only[\s\S]*Thanks/); assert.deepStrictEqual(v.looks, [700]);
+  v = await run({ text: '+ "Thanks" heading 9,9', brings: true }, []); assert.deepStrictEqual(v.looks, [], 'there is something to go on with: no waiting'); assert.equal(v.asked.length, 2);
+  v = await run({ text: '+ text = "1701" 9,9', brings: false, figures: ['1701'] }, []); assert.deepStrictEqual(v.looks, [], 'a result is news');
+  v = await run({ text: '~ "Size" slider = "81" 9,9', brings: false, figures: ['81'] }, [], 'set Size = 81'); assert.deepStrictEqual(v.looks, [700], 'the number that was just set is none');
+});
+
+test('lines: each time something new stands at a place, the line is done with it', () => {
+  const { readLine } = require('../src/hand-lines');
+  assert.deepStrictEqual(readLine('each 591 240 x10: click {text}').steps, [{ action: 'click', name: '{text}', each: [591, 240], times: 10 }]);
+  assert.deepStrictEqual(readLine('each 30, 40: type {text}\\n').steps, [{ action: 'type', text: '{text}\n', each: [30, 40], times: 1 }]); assert.equal(readLine('each 30 40 x3: fill Name = {text}'), null, 'three strokes are not one step');
+});

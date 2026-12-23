@@ -93,7 +93,7 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
           const on = []; const t1 = now(); let won = null; let tries = 0; let soon = null; let late = null; const quiet = () => { clearTimeout(soon); clearTimeout(late); };
           const take = (r) => { if (won) return; won = r; quiet(); me = r.who; for (const o of on) if (o !== r) end(o.who); };
           const more = () => {
-            const mid = [...begins].sort((a, b) => a - b)[begins.length >> 1]; const wait = Math.min(slowMs, begins.length < 3 ? slowMs : Math.max(5000, mid * 4)) * 2 ** tries;
+            const mid = [...begins].sort((a, b) => a - b)[begins.length >> 1]; const wait = Math.min(slowMs, begins.length < 3 ? slowMs : Math.max(3000, mid * 3)) * 2 ** tries;
             soon = setTimeout(() => { if (!spare && !won && !signal.aborted) spare = start(); }, wait / 2); late = setTimeout(() => { if (won || signal.aborted || on.some((r) => r.heard && !r.over)) return; const who = spare && !spare.gone ? spare : start(); spare = null; begin(who, everything()); if (++tries < 3) more(); }, wait);
             for (const x of [soon, late]) if (x.unref) x.unref();
           };

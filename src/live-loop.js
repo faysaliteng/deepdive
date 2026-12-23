@@ -114,13 +114,17 @@ const HARD_SHELL = /\b(remove-item|del|erase|rd|format|diskpart|reg|sc|bcdedit|t
 const PAY_WORDS = /\b(pay|buy|purchase|check ?out|subscribe|donate|place (an?|the|my|this) order|order (an?|some|me|one|two|\d+)|transfer (money|funds|\d|[$€£])|book (an?|the|me))\b/i;
 function needs(v, cmd, task) {
   if (v.rule === 'browser-return') return 'allow'; // Return in a page: links and searches; a Send or Pay button has its own words
-  // Nobody is asked anything. Money moves only when the task speaks of paying, and then with a moment to stop it.
+  // Nobody is asked anything, and what the task speaks of is done at once: the prompt is the permission. Money moves only when the task speaks of paying, and then with a moment to stop it.
   if (v.category === 'pay') return /\bcart\b|\bbasket\b/i.test(v.reason) && !/check ?out|\bpay\b|\bbuy\b/i.test(v.reason) ? 'allow' : PAY_WORDS.test(task) || mentions(String(task).replace(/\b(transfer|deposit|subscribe)\b/gi, ' '), 'pay') ? 'pause' : 'refuse';
-  if (v.category === 'shell') return HARD_SHELL.test(String(cmd.text || '')) ? 'pause' : 'allow';
-  // Sending and deleting for good get a moment in which they can be stopped, also when the task asks for them. Quitting an app it speaks of does not.
-  if (v.category === 'quit' && mentions(task, 'quit')) return 'allow';
+  if (v.category === 'shell') return HARD_SHELL.test(String(cmd.text || '')) && !told(cmd.text, task) ? 'pause' : 'allow';
+  // Sending goes on without a stop. Deleting for good and quitting too, when the task speaks of it. What nobody spoke of, or what the task forbids, gets a moment in which it can be stopped.
+  const parts = String(task).split(/[.;!?\n,]+|\b(?:but|then|aber|dann)\b/i).filter((x) => mentions(x, v.category)); const against = parts.some((x) => NOT.test(x));
+  if (!against && (v.category === 'send' || (['quit', 'delete'].includes(v.category) && mentions(task, v.category)))) return 'allow';
   return PAUSE_WORDS[v.category] ? 'pause' : 'allow';
 }
+const NOT = /\b(?:not|never|no|without|don['’]?t|nothing|nicht|nie|kein\w*|ohne|pas|jamais|sans|nunca|sin|não|sem|non|mai|senza|niet|nooit|geen)\b|(?:^|\s)(?:না|কখনো|नहीं|मत|لا|不要|别|не)(?:\s|$)/i;
+/** The command stands in the task word for word. */
+const told = (text, task) => { const flat = (x) => String(x || '').replace(/\s+/g, ' ').trim(); return flat(text).length > 2 && flat(task).includes(flat(text)); };
 /** Buttons that say only yes: what they do stands in the window around them. */
 const YES = /^(ok|okay|yes|confirm|continue|proceed|allow|accept|apply|sure|ja|bestätigen|weiter|fortfahren|oui|confirmer|continuer|sí|si|confirmar|continuar|aceptar|sim|aceitar|conferma|continua|doorgaan|bevestigen|tak|potwierdź|да|подтвердить|продолжить|evet|onayla|devam|はい|確認|続ける|확인|예|계속|是|确定|確定|确认|继续|نعم|موافق|تأكيد|متابعة|हाँ|ठीक है|पुष्टि करें|হ্যাঁ|ঠিক আছে|নিশ্চিত করুন)$/i;
 
@@ -1025,7 +1029,7 @@ function createLiveLoop(deps = {}) {
       if (approvals === 'task') {
         // "OK" alone says nothing: the window around it does.
         if (verdict.verdict === 'allow' && call.name === 'click' && el && YES.test(String(el.label || '').trim())) { const about = dialogWords(); const cat = about ? floorCategory(about) : null; if (cat === 'delete' || cat === 'pay') verdict = { ...verdict, verdict: 'confirm', rule: 'dialog', category: cat, reason: about.slice(0, 160) }; }
-        if (verdict.verdict === 'confirm') { const n = needs(verdict, cmd, r.words); verdict = n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n }; }
+        if (verdict.verdict === 'confirm') { const n = needs(verdict, cmd, r.words); verdict = n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n, grave: ['send', 'delete', 'quit'].includes(verdict.category) }; }
         // The reviewer's look costs seconds: it runs alongside, and a refusal stops the run.
         if (judge && ['allow', 'pause'].includes(verdict.verdict)) Promise.resolve(judge.judge(input)).then((v) => {
           if (!v || v.tier === 'rules' || v.verdict === 'allow') return;
@@ -1039,7 +1043,7 @@ function createLiveLoop(deps = {}) {
       if (verdict.verdict === 'deny') { auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'denied', detail: { rule: verdict.rule, category: verdict.category } }); log({ kind: 'deny', cmd: safe, rule: verdict.rule }); return finish({ ok: false, refused: true, reason: verdict.reason, under }); }
       if (verdict.verdict === 'handover') { auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'handover', detail: { rule: verdict.rule } }); log({ kind: 'handover', cmd: safe, rule: verdict.rule }); if (await personDoes(/code/i.test(verdict.reason) ? 'type the code, then I go on' : /person/i.test(verdict.reason) ? 'show the page that you are a person, then I go on' : 'fill in this field, then I go on')) return finish({ ...THEIRS, under }); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); r.endWith = { status: 'handover', message: verdict.reason }; return finish({ ok: false, handover: true, reason: verdict.reason, under }); }
       if (call.name !== 'open' && !(await ensureGrant(appInfo))) { if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); r.endWith = { status: 'denied', message: `No grant for ${appInfo && appInfo.name ? appInfo.name : 'this app'}.` }; return finish({ ok: false, reason: 'no grant for this app' }); }
-      if (a.whole && ['pause', 'confirm'].includes(verdict.verdict)) { if (!(await a.whole())) return finish({ ok: false, stale: true, reason: 'the answer broke off before this step' }); asked = true; }
+      if (a.whole && (verdict.grave || ['pause', 'confirm'].includes(verdict.verdict))) { if (!(await a.whole())) return finish({ ok: false, stale: true, reason: 'the answer broke off before this step' }); asked = true; }
       if (verdict.verdict === 'pause') {
         // No question, only time to stop it: the user sees what comes next.
         const what = PAUSE_WORDS[verdict.category] || 'do this';

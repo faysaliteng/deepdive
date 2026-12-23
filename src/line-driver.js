@@ -12,6 +12,7 @@ const OWN = RULES.split('\n').filter((l) => /^- (?:A password field is yours|See
 const LINES = `You are SwoopDive. You use the user's own computer for them, in any app and any browser. The screen comes to you as text and you answer with what the hands do next.
 - The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on.
 - ${HOW} Every line of it is one thing: its name, its kind, the x,y of its middle.
+- Do not think it over first: the first line is written at once. Only a sum or an order that has to be worked out is thought about, and shortly.
 - Write at once, without a word before it, every action that is already clear, up to the point where you must read something that is not on the screen yet. The next screen comes by itself after your last line; when the job goes on, just go on. A form is filled in one answer, from its first field to its button.
 - The user already has things open. Begin clean where something of before is in the way: key escape in Calculator before a sum, a new tab in the browser, a new document for a new text. A web address is typed in the address bar: key ${process.platform === 'darwin' ? 'cmd' : 'ctrl'}+l, then type it with \\n.
 ${OWN}
@@ -42,6 +43,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
   { const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); talk.told({ said: '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
   let late = null; const tell = (o, pic, words) => { if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; talk.told(o, pic, words); };
+  let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
   let idle = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0;
   const show = (r, said, words = []) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && poor(r) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
@@ -90,8 +92,14 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     }
     if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)})`);
     // Nothing came of it: first the computer itself waits a moment for something to happen, then the model hears it, with the whole screen before it.
-    const still = /: nothing is different from screen \d+\.$/.test(String(r.screen || '').trim()); const said1 = reader.from.join('\n'); const waits = reader.steps.length > 0 && reader.steps.every((s) => s.action === 'wait'); same = said1 === before && !(waits && !still) ? same + 1 : 0; before = said1;
+    const still = /: nothing is different from screen \d+\.$/.test(String(r.screen || '').split('\n')[0].trim()); const said1 = reader.from.join('\n'); const waits = reader.steps.length > 0 && reader.steps.every((s) => s.action === 'wait'); same = said1 === before && !(waits && !still) ? same + 1 : 0; before = said1;
     if (still && open && !r.isError && t.news && !waits && !reader.steps.some((s) => s.x != null && s.action === 'look')) { const x = await t.news({ ms: idle ? 1200 : 2500 }).done; if (mine.stopped) return end('stopped', 'You stopped it.'); if (x) { idle = 0; show(x, told.join('\n'), words); continue; } }
+    // What the last line did is to be seen, but there is nothing to go on with yet: the next page is on its way. One question at the right moment instead of two.
+    if (!still && r.brings === false && (r.figures || []).every((x) => said1.includes(x)) && open && !r.isError && t.news && !waits && !o && !words.length && acted) {
+      const t0 = now(); const x = await t.news({ ms: slowest }).done; if (mine.stopped) return end('stopped', 'You stopped it.');
+      if (x) { const oo = outcome(split(x).said); if (oo && oo.over) return end(oo.over === 'stopped' ? 'stopped' : 'failed', oo.message); slowest = Math.min(1500, Math.max(slowest, (now() - t0) * 1.5)); idle = 0; show(x.whole ? x : { ...x, screen: [r.screen, x.screen].filter(Boolean).join('\n\n') }, told.join('\n'), words); continue; }
+      slowest = Math.max(200, slowest / 2);
+    }
     idle = still || (r.isError && !r.screen) ? idle + 1 : 0;
     if (idle >= 9) return end('failed', 'Nothing on the screen changed any more, whatever was tried.');
     if ((idle && idle % 3 === 0) || same >= 3) { told.push('(What you try changes nothing. Read the whole screen again and go another way: another thing, a drag from the thing itself, a key.)'); if (t.anew) t.anew(); const w = await t.call('swoopdive_step', { action: 'wait', ms: 50 }); if (w && w.screen) r = w; same = 0; }

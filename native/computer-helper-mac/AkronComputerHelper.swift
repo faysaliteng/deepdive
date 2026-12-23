@@ -1304,7 +1304,7 @@ final class Diary {
         let same = gw == nw && gh == nh && cells.count == now.count && before.count == w * h * 4; let old = cells; cells = now; gw = nw; gh = nh; cell = c
         guard same else { last = [Date](repeating: t, count: nw * nh); clear(t); return }
         var mark = [Bool](repeating: false, count: nw * nh), some = 0
-        for k in 0..<(nw * nh) where abs(Int(old[k * 3]) - Int(now[k * 3])) + abs(Int(old[k * 3 + 1]) - Int(now[k * 3 + 1])) + abs(Int(old[k * 3 + 2]) - Int(now[k * 3 + 2])) > 24 { mark[k] = true; some += 1 }
+        for k in 0..<(nw * nh) { var d = 0; for j in (k * 3)..<(k * 3 + 3) { let a = Int(old[j]), b = Int(now[j]); d += a > b ? a - b : b - a }; if d > 24 { mark[k] = true; some += 1 } }
         if some == 0 { return }
         var there = 0, room = 0; if home.width > 0 { let gx0 = Swift.max(0, Int(home.minX) / c), gx1 = Swift.min(nw, Int(home.maxX) / c), gy0 = Swift.max(0, Int(home.minY) / c), gy1 = Swift.min(nh, Int(home.maxY) / c); if gx1 > gx0, gy1 > gy0 { for gy in gy0..<gy1 { for gx in gx0..<gx1 { room += 1; if mark[gy * nw + gx] { there += 1 } } } } }
         if some * 3 > nw * nh || (room > 0 && there * 5 > room * 2) { clear(t); return } // another page: what was before belongs to that one
