@@ -623,7 +623,7 @@ function createLiveLoop(deps = {}) {
       if (r.timing.firstCommandMs == null) r.timing.firstCommandMs = call.at - r.startedAt;
       let safe = describeCall(call);
       const finish = (res) => {
-        const execMs = now() - t0;
+        const execMs = now() - t0; if (res.ok !== false && res.via && !res.entries) r.changedAt = now();
         if (obsToCmdMs != null) r.timing.obsToCmd.push(obsToCmdMs);
         r.timing.queue.push(queueMs); r.timing.exec.push(execMs);
         if (r.timing.steps.length < 200) r.timing.steps.push({ cmd: safe, obsToCmdMs, queueMs, execMs, ok: res.ok !== false, under: res.under || undefined });
@@ -749,7 +749,9 @@ function createLiveLoop(deps = {}) {
       if (a.proof) await noteExpected(String(a.proof));
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name);
-      const named = byName ? await byItsName(byName) : null;
+      let named = byName ? await byItsName(byName) : null;
+      // An app sets the check marks of a closed menu about a second after a change: until then they tell how it was before.
+      if (named && named.menu && typeof a.on === 'boolean' && typeof named.state === 'boolean' && r.changedAt && now() - r.changedAt < 1300) { await sleep(1300 - (now() - r.changedAt)); named = await byItsName(byName); }
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
       // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });

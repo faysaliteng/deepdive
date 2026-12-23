@@ -51,6 +51,13 @@ test('live: the menu that is open for Deepdive is seen on the screen, until some
   await pc.do('key', { combo: 'escape' }); assert.deepStrictEqual(seen.slice(3), ['']); await pc.end();
 });
 
+test('live: a check mark in a menu decides only when the app has had the time to set it', async () => {
+  const at = (title, y, o = {}) => ({ title, x: 60, y, w: 240, h: 22, enabled: true, bar: false, beside: true, more: false, mark: false, ...o }); const bar = at('Format', 0, { bar: true, w: 50, h: 24, more: true }); let pc = null; let open = false; let changed = -1e9; let bold = false; let chosen = 0;
+  const b = beside({ menus: async () => ({ ok: true, own: true, items: open ? [bar, at('Bold', 24, { mark: pc.now() - changed > 1100 ? bold : !bold })] : [bar] }), clickAt: async (o) => { if (o.y < 24) open = true; else if (open) { open = false; bold = !bold; changed = pc.now(); chosen++; } return { ok: true }; } });
+  pc = computer({ controls: [], native: b.native }); await pc.begin('make it bold'); await pc.do('click', { name: 'Format' }); await pc.do('click', { name: 'Bold', on: true }); assert.deepStrictEqual([bold, chosen], [true, 1]);
+  await pc.do('click', { name: 'Format' }); assert.strictEqual((await pc.do('click', { name: 'Bold', on: true })).already, 'on', 'a second click would have undone it'); assert.deepStrictEqual([bold, chosen], [true, 1]); await pc.end();
+});
+
 test('the sign: the entries of a menu go to the overlay with their places, at most 300', async () => {
   const { createBadge, createSign } = require('../src/badge'); let c = null; const b = createBadge({ binPath: '/x', platform: 'darwin', spawnFn: () => { c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => {}; return c; } }); b.show('n'); c.stdin.read();
   const { hud } = createSign(b); hud.menu([{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, mark: true, bar: false, beside: true }]); assert.deepStrictEqual(JSON.parse(String(c.stdin.read())), { menu: [{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, enabled: true, mark: true, more: false }] });
