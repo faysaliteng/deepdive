@@ -176,6 +176,7 @@ public static class Helper {
   static StreamReader Input() { return new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false), false, 65536); }
 
   static void Serve() {
+    ReadMenu();
     StreamReader input = Input(); string line; JavaScriptSerializer json = Json();
     while ((line = input.ReadLine()) != null) {
       if (line.Trim().Length == 0) continue;
@@ -344,7 +345,7 @@ public static class Helper {
       if (h == IntPtr.Zero && Coming(low)) while (h == IntPtr.Zero && clock.ElapsedMilliseconds - came < 1500) { Thread.Sleep(25); h = WindowOf(q); }
       if (h != IntPtr.Zero) { bool was = Front(h) && !Native.IsIconic(h), ok = Raise(h); return D("ok", true, "via", "running", "front", ok, "was", was, "app", AppOf(h), "waited", (int)(clock.ElapsedMilliseconds - came)); }
     }
-    HashSet<IntPtr> before = new HashSet<IntPtr>(AppWindows());
+    long began = clock.ElapsedMilliseconds; HashSet<IntPtr> before = new HashSet<IntPtr>(AppWindows());
     string via;
     if (fresh && Array.IndexOf(SHELLS, low) >= 0) {
       // A console window of Deepdive's own, never a tab in the user's terminal. Through the shell: it must not inherit this
@@ -355,34 +356,52 @@ public static class Helper {
     } else {
       string id = StartMenu(low), exe = id == null ? Program(low) : null;
       if (id == null && exe == null) throw new HelperError("not_found", "no app named \"" + q + "\" in the Start menu");
-      if (id != null) Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + id + "\"") { UseShellExecute = true }); else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+      if (id != null) StartApp(id); else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
       via = id != null ? "start-menu" : "program";
     }
     // The window that is new now is the app's, whatever the program calls itself.
     long asked = clock.ElapsedMilliseconds; // a browser's very first start takes ten seconds and more
     for (int k = 0; clock.ElapsedMilliseconds - asked < 15000; k++) {
-      Thread.Sleep(50);
+      Thread.Sleep(15);
       foreach (IntPtr h in AppWindows()) if (!before.Contains(h)) {
         Native.RECT r = RectOf(h); if (r.R - r.L < 60 || r.B - r.T < 40) continue;
         opened[low] = h; bool ok = Raise(h);
-        return D("ok", true, "via", via, "front", ok, "app", AppOf(h));
+        return D("ok", true, "via", via, "front", ok, "app", AppOf(h), "askedMs", (int)(asked - began), "windowMs", (int)(clock.ElapsedMilliseconds - asked));
       }
-      if (k > 20 && !fresh) { IntPtr h = WindowOf(q); if (h != IntPtr.Zero) { bool ok = Raise(h); return D("ok", true, "via", via, "front", ok, "app", AppOf(h)); } } // it reused a window
+      if (clock.ElapsedMilliseconds - asked > 1000 && !fresh) { IntPtr h = WindowOf(q); if (h != IntPtr.Zero) { bool ok = Raise(h); return D("ok", true, "via", via, "front", ok, "app", AppOf(h)); } } // it reused a window
     }
     return D("ok", true, "via", via, "front", false, "app", null);
   }
-  static string StartMenu(string low) {
-    List<string[]> items = new List<string[]>();
+  /// Starts it as a click in the Start menu does; through the Explorer only where Windows does not take the address itself.
+  static void StartApp(string id) {
+    try { Process.Start(new ProcessStartInfo("shell:AppsFolder\\" + id) { UseShellExecute = true, ErrorDialog = false }); }
+    catch (Exception) { menuAt = -30001; Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + id + "\"") { UseShellExecute = true }); }
+  }
+  /// What the Start menu holds, read once when the helper starts: reading it takes a quarter of a second, and every open waited for it.
+  static volatile List<string[]> menu; static Thread menuReader; static long menuAt;
+  static void ReadMenu() {
     Thread t = new Thread(delegate () {
+      List<string[]> items = new List<string[]>();
       try {
         Type st = Type.GetTypeFromProgID("Shell.Application"); object sh = Activator.CreateInstance(st);
         object folder = st.InvokeMember("NameSpace", BindingFlags.InvokeMethod, null, sh, new object[] { "shell:AppsFolder" });
         object list = folder.GetType().InvokeMember("Items", BindingFlags.InvokeMethod, null, folder, null);
         foreach (object i in (IEnumerable)list) items.Add(new string[] { (string)i.GetType().InvokeMember("Name", BindingFlags.GetProperty, null, i, null), (string)i.GetType().InvokeMember("Path", BindingFlags.GetProperty, null, i, null) });
       } catch (Exception) { }
+      if (items.Count > 0) { menu = items; menuAt = clock.ElapsedMilliseconds; }
     });
-    t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join(6000);
-    string best = null; int rank = 99, len = 0;
+    t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; menuReader = t; t.Start();
+  }
+  /// The id of the app with this name; an app installed since the menu was read is found too.
+  static string StartMenu(string low) {
+    if (menuReader == null) ReadMenu(); menuReader.Join(6000);
+    int rank; string id = InMenu(low, out rank); long age = clock.ElapsedMilliseconds - menuAt;
+    if (menu == null || rank > 0 && age > 30000) { ReadMenu(); menuReader.Join(6000); id = InMenu(low, out rank); }
+    return id;
+  }
+  static string InMenu(string low, out int rank) {
+    List<string[]> items = menu ?? new List<string[]>();
+    string best = null; int len = 0; rank = 99;
     foreach (string[] i in items.ToArray()) {
       string n = (i[0] ?? "").ToLowerInvariant(), id = i[1] ?? "";
       if (id.Length == 0 || id.IndexOf('"') >= 0 || id.StartsWith("http", StringComparison.OrdinalIgnoreCase)) continue;
