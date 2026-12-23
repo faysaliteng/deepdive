@@ -37,7 +37,7 @@ const keychain = (run) => ({
     const of = async (name) => (await run('/usr/bin/security', ['find-generic-password', '-s', `${name}: ${e.site}`, '-a', e.user, '-w'], '')).replace(/\r?\n$/, '');
     try { return await of(SERVICE); } catch (err) { try { return await of(OLD_NAME); } catch (_) { throw err; } }
   },
-  drop: async (e) => { await run('/usr/bin/security', ['delete-generic-password', '-s', `${SERVICE}: ${e.site}`, '-a', e.user], ''); },
+  drop: async (e) => { for (const n of [SERVICE, OLD_NAME]) { try { await run('/usr/bin/security', ['delete-generic-password', '-s', `${n}: ${e.site}`, '-a', e.user], ''); } catch (_) {} } }, // also the entry from before version 0.8
 });
 /** Windows: sealed for this user by the system; what is kept is of no use to anybody else. */
 const PS = (verb) => `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $t=[Console]::In.ReadToEnd().Trim(); [Console]::Out.Write([Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${verb}([Convert]::FromBase64String($t),$null,'CurrentUser')))`;

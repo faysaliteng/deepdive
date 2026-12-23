@@ -13,7 +13,7 @@ function nameOfColor([r, g, b]) {
   const max = Math.max(r, g, b); const min = Math.min(r, g, b); const d = max - min;
   if (d < 28) return max < 45 ? 'black' : max < 110 ? 'dark gray' : max < 200 ? 'gray' : max < 240 ? 'light gray' : 'white';
   const h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; const light = max > 200 && min > 140 ? 'light ' : max < 110 ? 'dark ' : '';
-  const n = h < 14 || h >= 345 ? 'red' : h < 42 ? (max < 170 ? 'brown' : 'orange') : h < 68 ? 'yellow' : h < 165 ? 'green' : h < 196 ? 'cyan' : h < 255 ? 'blue' : h < 295 ? 'purple' : 'pink';
+  const n = h < 14 || h >= 345 ? 'red' : h < 42 ? (max < 170 ? 'brown' : 'orange') : h < 68 ? 'yellow' : h < 165 ? 'green' : h < 196 ? 'cyan' : h < 255 ? 'blue' : h < 295 || (h < 318 && max < 200) ? 'purple' : 'pink';
   return `${light}${n}`;
 }
 module.exports = { colorOf, nameOfColor };

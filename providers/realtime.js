@@ -161,7 +161,7 @@ function createRealtime({ backend, apiKey, model = '', WebSocketImpl = null, now
       ws.on('error', (e) => { clearTimeout(t); const err = Object.assign(new Error(String(e && e.message || e)), { code: 'open_failed' }); reject(err); emit({ kind: 'error', error: err.message }); });
       ws.on('close', (code, reason) => { open_ = false; inFlight = false; clearTimeout(t); reject(Object.assign(new Error(`the live session closed (${code || ''} ${String(reason || '').slice(0, 160)})`), { code: 'closed' })); emit({ kind: 'closed', code, reason: String(reason || '') }); });
     });
-    await ready;
+    try { await ready; } catch (e) { open_ = false; try { ws.close(); } catch (_) {} throw e; } // a line that did not open in time must not stay open unseen
     return {
       backend, model: theModel, openedAt: now(), audioRate: S.audioRate, coords: S.coords, pictureFirst: !!S.autoTurn, // the next picture goes out before a command's result, which names it (`newest_frame`)
       closer: backend === 'openai' ? true : 'miss', // a second, enlarged look to place a click: always, or when the first one is not on the named control

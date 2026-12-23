@@ -35,7 +35,7 @@ const openai = {
   headers: (key, base) => (key ? { authorization: `Bearer ${key}`, ...(/\.azure\.com$/.test(new URL(base).hostname) ? { 'api-key': key } : {}) } : {}),
   talk({ system = '', text, picture = null, limit = 24000 }) {
     const see = (t, p) => [{ type: 'text', text: t }, { type: 'image_url', image_url: { url: dataUrl(p) } }]; const old = memory(limit);
-    const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: picture ? see(text, picture) : text }];
+    const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: picture ? see(text, picture) : text }]; const parts = new WeakMap(); // what a message of the user is made of: each part can be cut by itself
     const user = (words) => { for (const w of words) messages.push({ role: 'user', content: w }); };
     return {
       messages, user,
@@ -50,8 +50,8 @@ const openai = {
       },
       /** The same without functions: what happened, the screen and the user's words are one message of the user; right after the job itself it is part of that. */
       told(r, pic, words) {
-        const last = messages[messages.length - 1]; const head = last && last.role === 'user' && typeof last.content === 'string' ? last : null; const before = head ? `${head.content}\n\n` : ''; const more = words.length ? `\n\nThe user says now: ${words.join('\n')}` : ''; const m = head || { role: 'user' };
-        let screen = r.screen; let shown = pic; const put = () => { const t = `${before}${[r.said, screen].filter(Boolean).join('\n\n')}${more}`.trim() || 'Go on.'; m.content = shown ? see(t, shown) : t; }; put(); if (!head) messages.push(m);
+        const last = messages[messages.length - 1]; const head = last && last.role === 'user' && typeof last.content === 'string' ? last : null; const more = words.length ? `\n\nThe user says now: ${words.join('\n')}` : ''; const m = head || { role: 'user' }; if (!parts.has(m)) { const was = head ? head.content : ''; parts.set(m, was ? [() => was] : []); } const mine = parts.get(m);
+        let screen = r.screen; let shown = pic; const put = () => { const t = mine.map((f) => f()).filter(Boolean).join('\n\n').trim() || 'Go on.'; m.content = shown ? see(t, shown) : t; }; mine.push(() => `${[r.said, screen].filter(Boolean).join('\n\n')}${more}`.trim()); put(); if (!head) messages.push(m);
         if (r.screen) old.add({ cost: tokens(r.screen), whole: r.whole !== false, cut: () => { screen = '(What stood on the screen then is left out.)'; put(); } }); if (pic) { old.add({ cost: 1500, picture: true, cut: () => { shown = null; put(); } }); old.pictures(PICTURES * 2, PICTURES); }
         if (old.long()) old.cut();
       },

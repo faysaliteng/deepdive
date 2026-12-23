@@ -119,7 +119,7 @@ function createTempMail({ base = BASE, site = SITE, fetchFn = null, file = '', n
   }
 
   /** Wait up to `timeoutMs` for the next new message; returns its code/link. */
-  async function wait({ timeoutMs = 30000, ms = 0, since = 0 } = {}) {
+  async function wait({ timeoutMs = 30000, ms = 0, since = 0, signal = null } = {}) {
     const s = await ensure();
     const limit = Math.max(1000, Math.min(120000, Number(timeoutMs || ms) || 30000));
     const t0 = now();
@@ -134,7 +134,7 @@ function createTempMail({ base = BASE, site = SITE, fetchFn = null, file = '', n
           return { found: true, address: s.address, ...info };
         }
       } catch (_) { /* keep polling until the time is over */ }
-      if (now() - t0 >= limit) return { found: false, timeout: true, address: s.address };
+      if ((signal && signal.aborted) || now() - t0 >= limit) return { found: false, timeout: true, address: s.address };
       await sleep(Math.min(pollMs, Math.max(200, limit)));
     }
   }

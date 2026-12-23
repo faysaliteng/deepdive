@@ -18,7 +18,7 @@ const FULL = 'The talk before this was closed because it had become long.';
  * @param {string} [o.effort]   low | medium | high
  * @param {number} [o.slowMs]   nothing at all for so long: another process is asked as well (sooner, once it is known how fast this model begins)
  */
-function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, slowMs = 15000, maxRounds = 2000, long = LONG, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now }) {
+function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, slowMs = 15000, maxRounds = 2000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now }) {
   let ready = null; let live = null; let kept = [];
 
   function start() {
@@ -42,7 +42,7 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
     const answer = new Promise((yes, no) => { done = yes; fail = no; });
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error('Claude did not answer.')), silentMs); };
     let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
-    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (signal.aborted && t.text.trim()) me.unused = true; t.free(); };
+    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim()) me.unused = true; t.free(); };
     t.lost = (e) => { fail(e); rest(); };
     t.hear = (m) => {
       alive(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; }
@@ -51,7 +51,7 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
       if (e && e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') { t.text += e.delta.text; if (grow && !signal.aborted) grow({ text: t.text }); }
       if (e && e.type === 'message_delta' && e.delta && e.delta.stop_reason) t.stop = e.delta.stop_reason;
       if (m.type !== 'result') return;
-      const bad = m.is_error || (m.subtype && m.subtype !== 'success'); if (bad && !signal.aborted) fail(new Error(plain(String(m.result || (Array.isArray(m.errors) ? m.errors.join(' ') : '') || m.subtype || '')))); else done({ text: t.text || String(m.result || ''), calls: [], stop: t.stop }); rest();
+      const bad = m.is_error || (m.subtype && m.subtype !== 'success'); if (bad && !signal.aborted) fail(new Error(plain(String(m.result || (Array.isArray(m.errors) ? m.errors.join(' ') : '') || m.subtype || '')))); else done({ text: t.text || String(m.result || ''), calls: [], stop: t.stop, counts: () => { me.unused = false; } }); rest();
     };
     if (signal.aborted) { fail(signal.reason || new Error('broken off')); rest(); return answer; }
     signal.addEventListener('abort', off, { once: true }); alive(); say(me, { type: 'user', message: { role: 'user', content } }); return answer;
@@ -64,7 +64,7 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
       return {
         did, text, seen: () => seen.join('\n\n'), take() { const n = next; next = empty(); return n; },
         told(r, pic, words) { if (r.said) next.said.push(r.said); if (r.screen) { if (r.whole) { next.screens = []; next.whole = true; seen = []; } next.screens.push(r.screen); seen.push(r.screen); } if (pic) next.pic = pic; if (words && words.length) next.words.push(...words); },
-        user(words) { next.words.push(...words); }, answer(m) { if (m.text.trim()) { did.push(m.text.trim().slice(0, 400)); if (did.length > 30) did.shift(); } },
+        user(words) { next.words.push(...words); }, answer(m) { if (m.counts) m.counts(); if (m.text.trim()) { did.push(m.text.trim().slice(0, 400)); if (did.length > 30) did.shift(); } },
       };
     },
   };
@@ -80,9 +80,10 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
         const way = status === 'done' && smooth ? wayOf(went, text) : null; onEvent({ kind: 'ended', ...out }); if (way) { out.way = way; if (!before) kept = [{ task: text, app: where, way }, ...kept].slice(0, 20); } return out;
       };
       const ask = async (talk, signal, _, grow) => {
-        if (me.free) await me.free; if (signal.aborted) throw signal.reason || new Error('broken off'); const n = talk.take(); let head = n.head; if (me.size > long * 0.7 && !spare) spare = start(); // ready before it is needed
+        let stuck = false; if (me.free) { let t1 = null; let off = null; await Promise.race([me.free, new Promise((r) => { t1 = setTimeout(() => { stuck = true; r(); }, freeMs); off = r; signal.addEventListener('abort', off, { once: true }); })]); clearTimeout(t1); signal.removeEventListener('abort', off); }
+        if (signal.aborted) throw signal.reason || new Error('broken off'); const n = talk.take(); let head = n.head; if (me.size > long * 0.7 && !spare) spare = start(); // ready before it is needed
         if (me.gone && falls++ > 1) throw new Error(plain(me.err) || `Claude Code ${me.why}.`);
-        if (me.gone || (me.size > long && n.whole)) { const old = me; me = spare && !spare.gone ? spare : start(); spare = null; end(old); if (!head) head = `${talk.text}\n\n(The job is going on. ${FULL} The lines you wrote last:\n${talk.did.slice(-12).join('\n')})`; }
+        if (stuck || me.gone || (me.size > long && n.whole)) { const old = me; me = spare && !spare.gone ? spare : start(); spare = null; end(old); if (!n.whole) n.screens = [talk.seen()]; if (!head) head = `${talk.text}\n\n(The job is going on. ${FULL} The lines you wrote last:\n${talk.did.slice(-12).join('\n')})`; }
         // It remembers what it wrote, so it has to be told when nothing came of it.
         const unused = me.unused ? '(The screen had become another one by the time your last answer was there: not one line of it was carried out. This is new:)' : ''; me.unused = false;
         const words = [head, unused, ...n.said, ...n.screens, n.words.length ? `The user says now: ${n.words.join('\n')}` : ''].filter(Boolean).join('\n\n') || 'Go on.'; const pic = n.pic && n.pic.data ? [{ type: 'image', source: { type: 'base64', media_type: n.pic.mimeType || 'image/jpeg', data: n.pic.data } }] : [];

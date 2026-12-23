@@ -27,9 +27,9 @@ const CHAT_APPS = /\b(mail|messages|slack|discord|telegram|whatsapp|signal|teams
 
 // The lexical floor: a control whose own label says one of these always asks.
 const FLOOR = [
-  ['send', /\b(send|reply|reply all|forward|submit|post|publish|tweet|share|invite)\b/i],
-  ['pay', /\b(pay|buy|purchase|checkout|check out|place order|order now|subscribe|donate|transfer|withdraw|deposit|confirm payment|add to cart|complete purchase|upgrade plan)\b/i],
+  ['pay', /\b(pay|buy|purchase|checkout|check out(?! (?:the|our|my|your|this|these|how|what|new)\b)|(?:submit|send|make|confirm|complete|place) (?:(?:your|the|my|an?) )?(?:order|payment|money)|order now|subscribe|donate|transfer|withdraw|deposit|confirm payment|add to cart|complete purchase|upgrade plan)\b/i],
   ['delete', /\b(delete|remove|trash|erase|empty trash|uninstall|move to bin|discard|clear all|reset|wipe|format|revoke|unsubscribe|cancel subscription|deactivate|close account)\b/i],
+  ['send', /\b(send|reply|reply all|forward|submit|post|publish|tweet|share|invite)\b/i],
   ['credential', /\b(password|passcode|sign in|log in|login|signin|authenticate|verify identity|security code|2fa|two-factor|one-time|otp|passkey|credit card|card number|cvv|iban|routing|ssn|social security)\b/i],
   ['quit', /\b(quit|force quit|shut down|restart|log out)\b|^\W*sleep(?:\s+now)?\W*(?:(?:button|menu item|menu button|link|image|icon|group|text|static text|cell|pane|custom)\b.*)?$/i], // "Why sleep matters" is a title
 ];
@@ -109,6 +109,8 @@ const HOLDS_TEXT = /text ?(area|field|view)|AXText(Area|Field)|web ?area/i;
 const READ_ONLY = /^(?:static ?text|text|heading|image|paragraph)$|AXStaticText|AXHeading|AXImage/i;
 function onlyRead(el) { return !!el && READ_ONLY.test(String(el.kind || el.role || '')) && !HOLDS_TEXT.test(`${el.kind || ''} ${el.role || ''}`) && String(el.label || el.value || '').trim().split(/\s+/).length > 4; }
 function wordsOf(el) { return onlyRead(el) ? '' : el ? [el.label, HOLDS_TEXT.test(`${el.kind || ''} ${el.role || ''}`) ? '' : el.value, el.placeholder, el.kind, el.role].filter(Boolean).join(' ') : ''; }
+/** A link with a whole sentence on it is a title to open ("How to pay taxes online"), unless it begins like an order or names a price. */
+function titled(el) { const t = String((el && el.label) || '').trim(); return !!el && /link/i.test(`${el.kind || ''} ${el.role || ''}`) && t.split(/\s+/).length > 4 && !/^\W*(?:pay|buy|purchase|order|place|complete|confirm|proceed|submit|send|delete|remove|jetzt|zahlungspflichtig|kostenpflichtig)\b/i.test(t) && !/[$€£¥]\s?\d|\d\s?[$€£¥]/.test(t); }
 function isTerminal(app) { return TERMINAL_APPS.test(String((app && (app.name || app.bundleId)) || app || '')); }
 function isChatApp(app) { return CHAT_APPS.test(String((app && (app.name || app.bundleId)) || app || '')); }
 function isBrowser(app) { return !!(app && app.kind === 'web') || BROWSER_APPS.test(String((app && (app.name || app.bundleId)) || app || '')); }
@@ -122,6 +124,8 @@ function mentions(text, cat) {
   const t = String(text || '').replace(HARMLESS, ' '); const en = FLOOR.find(([c]) => c === cat);
   return !!((en && en[1].test(t)) || (LOCAL_FLOOR_RE[cat] && LOCAL_FLOOR_RE[cat].test(t)));
 }
+/** The patterns that name that kind of step, English first. */
+const words = (cat) => [(FLOOR.find(([c]) => c === cat) || [])[1], LOCAL_FLOOR_RE[cat]].filter(Boolean);
 function floorCategory(text) {
   const t = String(text || '').replace(HARMLESS, ' ');
   for (const [cat, re] of FLOOR) if (re.test(t)) return cat;
@@ -248,7 +252,7 @@ function decide({ command, element = null, app = null, focused = null, request =
 
   // 5. The lexical floor on the target's own words.
   if (['press', 'click', 'double', 'right', 'type'].includes(cmd) && target && !pixel) {
-    const cat = floorCategory(words);
+    const cat = titled(target) ? '' : floorCategory(words);
     if (cat) {
       const verb = { send: 'Send or post this?', pay: 'Pay, buy or move money?', delete: 'Delete or remove this?', credential: 'Sign in or enter credentials?', quit: 'Quit, restart or log out?' }[cat];
       return out('confirm', `floor-${cat}`, `${verb} The control says "${String(target.label || target.value || '').slice(0, 60)}".`, cat);
@@ -256,7 +260,7 @@ function decide({ command, element = null, app = null, focused = null, request =
   }
   // 5b. The same floor for a bare coordinate, on the control under it.
   if (pixel && hit) {
-    const cat = floorCategory(words);
+    const cat = titled(hit) ? '' : floorCategory(words);
     if (cat) return out('confirm', `floor-${cat}`, `The point is on "${String(hit.label || hit.value || '').slice(0, 60)}". Continue?`, cat);
   }
   // 6. A pixel click with no element behind it is a blind click: ask, in every app.
@@ -267,4 +271,4 @@ function decide({ command, element = null, app = null, focused = null, request =
 
 /** All words of the floor as one pattern, for the helper's own look at what a reflex is about to click. */
 const neverWords = () => [...FLOOR.map(([, re]) => re.source), ...Object.values(LOCAL_FLOOR_RE).map((re) => re.source)].join('|');
-module.exports = { neverWords, decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
+module.exports = { words, neverWords, decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
