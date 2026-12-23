@@ -262,3 +262,9 @@ test('voice: talk in the room after a job is no order: nothing is done, said or 
   assert.strictEqual(begins().pop().args[2], 45000); v.t += 30000; const spoken = v.kinds('speak').length; v.hears({ kind: 'final', id: begins().pop().args[1], text: 'did you eat already' }); v.busy = true; await rest(); v.voice.aloud({ kind: 'started', task: 'x' }); v.voice.aloud({ kind: 'ended', status: 'stopped', passed: true, message: 'That was not for me.' }); v.busy = false; v.voice.aloud({ kind: 'idle' });
   assert.strictEqual(v.kinds('speak').length, spoken, 'not a word about it'); assert.strictEqual(begins().length, 3); assert.strictEqual(begins().pop().args[2], 15000, 'only what was left of the time'); v.voice.close();
 });
+
+test('voice: a goodbye as it is really said or heard', () => {
+  const { isBye } = require('../app/lib/words');
+  for (const t of ['Oh, thank you.', 'Great, thanks!', 'No, thank you.', 'Okay, bye.', "Alright, that's all.", 'Thank you, Deepdive.']) assert.ok(isBye(t), t);
+  for (const t of ['Good', 'Oh, open the second one.', 'Okay, no, the other tab.', 'Great, now send it.']) assert.ok(!isBye(t), t);
+});
