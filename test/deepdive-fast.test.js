@@ -17,7 +17,7 @@ function computer({ controls = [], front = APP, focus = null, deps = {}, native:
   let t = 1000; const now = () => t;
   const pc = { controls, front, focus, calls: [], frame: 1, still: 5000, events: [], results: [], frames: [], texts: [] };
   const see = () => ({ snap: 's1', app: pc.front, windowFrame: pc.window || WINDOW, windows: [{ frame: pc.window || WINDOW }], focus: pc.focus, stats: {}, secureFrames: [],
-    elements: pc.controls.map((c, i) => ({ index: i, enabled: true, windowIndex: 1, value: '', ...c, frame: { x: c.x - 10, y: c.y - 10, w: 20, h: 20 }, center: { x: c.x, y: c.y } })) });
+    elements: pc.controls.map((c, i) => ({ index: i, enabled: true, windowIndex: 1, value: '', ...c, frame: c.big ? { x: c.x - 300, y: c.y - 200, w: 600, h: 400 } : { x: c.x - 10, y: c.y - 10, w: 20, h: 20 }, center: { x: c.x, y: c.y } })) });
   const act = (name) => async (o) => { pc.calls.push([name, o]); if (changes) { pc.frame++; pc.still = 0; } pc.after && pc.after(name, o); return { ok: true }; };
   const native = {
     hit: async ({ x, y }) => { const c = pc.controls.find((q) => Math.abs(q.x - x) <= 10 && Math.abs(q.y - y) <= 10); return c ? { ok: true, hit: true, pid: 7, app: c.app || APP, node: { role: c.role || 'AXButton', title: c.label, x: c.x - 10, y: c.y - 10, w: 20, h: 20 } } : { ok: true, hit: false, app: APP }; },
@@ -223,4 +223,12 @@ test('windows: the helper waits for the effect itself and hands the controls alo
   answer = { ...answer, tree: tree() }; await w.settle({ since: mark, tree: true }); await native.tree({ app: 'Edge' }); assert.strictEqual(asked[asked.length - 1][0], 'ax_tree', 'another app is another question');
   answer = { ...answer, tree: tree() }; await native.tree({ app: 'Notepad' }); await w.settle({ since: mark, tree: true }); await new Promise((r) => setTimeout(r, 100)); const k = asked.length; await native.tree({ app: 'Notepad' }); assert.strictEqual(asked.length, k + 1, 'old ones are not used');
   answer = { ok: true, settled: true, changed: false }; await w.settle({ since: mark }); assert.strictEqual(asked[asked.length - 1][1].tree, undefined);
+});
+
+test('live: a name in a page that the browser is still opening up gets longer; one that is not there is said soon', async () => {
+  const EDGE = { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 7 }; const page = { kind: 'text area', label: 'Form', x: 400, y: 300, app: EDGE };
+  const wait = async (controls, later) => { const pc = computer({ front: EDGE, controls, onSleep: (p) => { if (later && p.now() > p.at + later) { p.controls.push({ ...button('Name', 300, 250), app: EDGE }); later = 0; } } });
+    const see = pc.loop; void see; pc.at = Infinity; await pc.begin('fill in the form'); pc.at = pc.now(); const t = pc.now(); const r = await pc.do('click', { name: 'Name' }); const ms = pc.now() - t; await pc.end(); return { ok: r.ok, ms }; };
+  const slow = await wait([{ ...page, big: true }], 3000); assert.strictEqual(slow.ok, true, JSON.stringify(slow));
+  const none = await wait([{ ...page, big: true }, { ...button('Other', 300, 250), app: EDGE }]); assert.strictEqual(none.ok, false); assert.ok(none.ms < 2600, `${none.ms}`);
 });

@@ -493,7 +493,7 @@ function createLiveLoop(deps = {}) {
      * be opening). `{ pt, el }`, or `{ why }` with the names that come near.
      */
     const byItsName = async (name) => {
-      let near = []; let many = 0;
+      let near = []; let many = 0; let count = 0; let grewAt = now();
       for (const t1 = now(); stillGood() && !r.paused;) {
         const snap = await appSnapshot(); noteApp(snap);
         const front = frontWindow(snap);
@@ -506,7 +506,12 @@ function createLiveLoop(deps = {}) {
         }
         const w = name.toLowerCase().split(/\s+/).filter((x) => x.length > 2);
         near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop/i.test(e.kind) && w.some((x) => String(e.label).toLowerCase().includes(x))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
-        if (now() - t1 > 1500) break;
+        // A browser tells what is in a page only after the first question for it, and a slow computer takes a while: a page that
+        // is still empty for us, or still growing, gets longer than a name that is simply not there.
+        if (all.length > count) { count = all.length; grewAt = now(); }
+        const page = all.find((e) => /text area|web area/.test(e.kind) && e.frame && e.frame.w > 300 && e.frame.h > 200);
+        const loading = gate.isBrowser(r.appInfo) && (now() - grewAt < 800 || (page && !all.some((e) => e !== page && e.center.x > page.frame.x && e.center.x < page.frame.x + page.frame.w && e.center.y > page.frame.y && e.center.y < page.frame.y + page.frame.h)));
+        if (now() - t1 > (loading ? 4500 : 1500)) break;
         await sleep(100);
       }
       return { why: many > 1 ? `"${name}" is there ${many} times; click the right one by its place in a frame` : `no control named "${name}" can be clicked in the front window${near.length ? `; there is: ${near.map((x) => `"${x}"`).join(', ')}` : ''}` };
