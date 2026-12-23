@@ -36,3 +36,4 @@ api.on(async (e) => {
     if (e.error || e.why) { say(told(e.text, e.error || e.why), !!e.error); $('t').value = ''; } else if (e.did === 'steer') { $('t').value = ''; say(`Told: “${e.text}”.`); } else if (e.did === 'stop') { $('t').value = ''; say('Stopped.'); } else if (e.did === 'nothing') { $('t').value = ''; say(told(e.text)); }
   }
 });
+new ResizeObserver(() => api.call('fit', { height: $('bar').offsetHeight + 28 })).observe($('bar'));

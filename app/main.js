@@ -176,6 +176,7 @@ else {
       if (![win, bar].some((w) => w && !w.isDestroyed() && w.webContents === e.sender)) return { ok: false, error: 'not allowed' };
       if (op === 'window') { showWindow(); hideBar(); return { ok: true }; }
       if (op === 'hide') { hideBar(); return { ok: true }; }
+      if (op === 'fit') { const h = Math.max(110, Math.min(420, Math.round(Number(payload && payload.height)) || 150)); const b = bar.getBounds(); if (b.height !== h) bar.setBounds({ ...b, height: h }); return { ok: true }; } // the whole answer is seen, with the question at its end
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       return service.call(op, payload);
     });

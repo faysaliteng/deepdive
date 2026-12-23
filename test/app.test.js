@@ -103,3 +103,8 @@ test('app: another AI service: address, key and model are tried and saved as one
   await c('run', { task: 'tidy it again' }); await until(() => x.chat.end); await c('stop'); await until(() => !x.service.busy()); assert.strictEqual(x.store.jobs().past[0].status, 'stopped'); await c('run', { task: 'once more, please' }); await until(() => x.chat.end); x.chat.end({ status: 'failed', message: 'ai.example: 402 no credit', code: 'live_error' }); await until(() => !x.service.busy()); assert.strictEqual(x.events.filter((e) => e.kind === 'ended').pop().message, 'The ai.example account has no credit left.');
   await c('saveService', { url: 'http://localhost:11434/v1', model: 'local' }); assert.deepStrictEqual([x.store.key('service'), (await c('state')).who], ['', 'service'], 'a new address has no key until it gets its own'); await c('removeService'); s = await c('state'); assert.deepStrictEqual([s.who, s.service, s.settings.serviceUrl], ['', null, '']);
 });
+
+test('app: the bar grows with a long answer, so that the question at its end is seen', () => {
+  const dir = path.join(__dirname, '..', 'app'); const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  assert.match(read('ui/bar.js'), /ResizeObserver\(\(\) => api\.call\('fit'/); assert.match(read('main.js'), /op === 'fit'.*payload && payload\.height.*bar\.setBounds/); assert.match(read('ui/style.css'), /#bar p \{[^}]*overflow: auto/);
+});
