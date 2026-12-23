@@ -232,3 +232,10 @@ test('live: a name in a page that the browser is still opening up gets longer; o
   const slow = await wait([{ ...page, big: true }], 3000); assert.strictEqual(slow.ok, true, JSON.stringify(slow));
   const none = await wait([{ ...page, big: true }, { ...button('Other', 300, 250), app: EDGE }]); assert.strictEqual(none.ok, false); assert.ok(none.ms < 2600, `${none.ms}`);
 });
+
+test('mac: a helper that macOS no longer answers is replaced, once, and the job goes on', async () => {
+  const { createMacNative } = require('../src/native-mac'); const log = []; let stuck = 1;
+  const helper = { available: () => true, stop: () => log.push('new process'), call: async (cmd, a) => { log.push([cmd, !!a.patient]); if (cmd === 'watch_start' && stuck-- > 0) throw Object.assign(new Error('no answer'), { code: 'timeout' }); return { ok: true }; } };
+  const w = createWatcher({ native: createMacNative({ helper }) }); assert.strictEqual((await w.start({})).ok, true); assert.deepStrictEqual(log, [['watch_start', false], 'new process', ['watch_start', true]]);
+  await w.stop(); stuck = 5; const r = await w.start({}); assert.deepStrictEqual([r.ok, r.error], [false, 'no answer']); assert.strictEqual(log.filter((x) => x === 'new process').length, 2, 'once per start');
+});

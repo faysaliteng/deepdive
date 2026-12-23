@@ -94,3 +94,11 @@ test('mcp: the sentence is offered only to a driver that reads it out', async ()
   const list = async () => { const input = new PassThrough(); const output = new PassThrough(); let got = ''; output.on('data', (d) => { got += d; }); const over = serve({ tools: { close: async () => {} }, input, output }); input.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'); input.end(); await over; return JSON.parse(got).result.tools.filter((t) => t.inputSchema.properties.say).map((t) => t.name); };
   assert.deepStrictEqual(await list(), []); process.env.DEEPDIVE_SAY = '1'; try { assert.deepStrictEqual(await list(), ['deepdive_start', 'deepdive_steps']); } finally { delete process.env.DEEPDIVE_SAY; }
 });
+
+test('claude: a planned last word counts as the answer only when it is one', () => {
+  const { answers } = require('../src/claude-driver');
+  assert.strictEqual(answers('open the article on Apollo 11 and tell me on which date it landed', 'The Apollo 11 article is open.', 'Apollo 11'), '', 'where it stands is no answer');
+  assert.strictEqual(answers('What is 63 times 27?', '63 times 27 is 1,701.', '1701'), '63 times 27 is 1,701.');
+  assert.strictEqual(answers('Work out 63 times 27', 'It is 1,701.', '1701'), 'It is 1,701.'); assert.strictEqual(answers('open a new tab', 'A new tab is open.', 'New Tab'), 'A new tab is open.');
+  assert.strictEqual(answers('Sag mir, wann der Zug fährt', 'Der Fahrplan ist offen.', 'Fahrplan'), '');
+});

@@ -283,3 +283,16 @@ test('mcp: the pointer sets out for the next point of a group before that step, 
   assert.deepStrictEqual(s.seen.map((x) => x[0]), ['move', 'click', 'move', 'click', 'pulse']);
   assert.deepStrictEqual(s.seen[2].slice(1), s.seen[3].slice(1), 'to where the click lands'); await s.tools.close();
 });
+
+test('the first rule: no click without the pointer, whoever asks for it; one that is gone is started again', async () => {
+  const { createBadge, withPointer } = require('../src/badge'); const log = []; let on = true;
+  const w = withPointer({ clickAt: async (a) => { log.push(['click', a.x]); return { ok: true }; }, drag: async (a) => { log.push(['drag', a.x]); }, tree: () => 7 }, { cursor: (c) => log.push([c.ripple === false ? 'move' : 'wave', c.x]), ready: async () => on });
+  await w.native.clickAt({ x: 1, y: 1 }); w.hud.cursor({ x: 2, y: 2, ripple: false }); await w.native.clickAt({ x: 2, y: 2 }); w.hud.cursor({ x: 3, y: 3, ripple: true }); await w.native.clickAt({ x: 3, y: 3 }); await w.native.drag({ x: 4, y: 4, x2: 9, y2: 9 });
+  assert.deepStrictEqual(log, [['wave', 1], ['click', 1], ['move', 2], ['wave', 2], ['click', 2], ['wave', 3], ['click', 3], ['wave', 4], ['drag', 4]], 'shown once, and before the click'); assert.strictEqual(w.native.tree(), 7);
+  on = false; log.length = 0; await assert.rejects(w.native.clickAt({ x: 1, y: 1 }), { code: 'no_pointer' }); assert.deepStrictEqual(log, [], 'not clicked');
+  const made = []; const spawnFn = () => { const c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => c.emit('exit', 0); made.push(c); if (made.length < 3) setTimeout(() => c.stdout.write('{"evt":"ready","pid":5}\n{"evt":"click","x":1,"y":2}\n'), 5); else setTimeout(() => c.emit('exit', 1), 5); return c; };
+  const b = createBadge({ binPath: '/x', spawnFn, platform: 'darwin' }); b.show('n'); assert.strictEqual(await b.ready(), true); made[0].emit('exit', 1); assert.strictEqual(await b.ready(), true, 'started again'); assert.strictEqual(made.length, 2);
+  assert.strictEqual(String(made[1].stdin.read()), '{"text":"n"}\n{"cursor":true}\n', 'with its words'); assert.deepStrictEqual(b.seen(), [[1, 2], [1, 2]]);
+  made[1].emit('exit', 1); assert.strictEqual(await b.ready(), false, 'it cannot be shown'); assert.strictEqual(made.length, 4);
+  assert.strictEqual(await createBadge().ready(), true, 'none on the real screen in tests');
+});

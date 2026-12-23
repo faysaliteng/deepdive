@@ -27,6 +27,7 @@ const { createLiveLoop, TOOLS: LIVE_TOOLS, instructions: liveInstructions } = re
 const { createModel } = require('./src/model');
 const { createMonitor } = require('./src/monitor');
 const { createWatcher } = require('./src/watch');
+const { createBadge, createSign, withPointer } = require('./src/badge');
 const { createWebSurface } = require('./src/web');
 const { createJudge } = require('./src/judge');
 const { createNativeFor, SUPPORTED } = require('./src/native');
@@ -72,7 +73,7 @@ function defaultOpenTerminal(platform, native) {
  * @param {function} [o.confirm]       async ({ title, lines, category, runId, signal }) → bool (the approval card). Default: refuse.
  * @param {function} [o.requestGrant]  async ({ app, tier, runId, signal }) → bool (the per-app grant card). Default: confirm.
  * @param {function} [o.audit]         (event) → void; throws to refuse (fail closed). Default: the journal.
- * @param {object}   [o.hud]           { label, marks, cursor, guide, clear }
+ * @param {object}   [o.hud]           { label, marks, cursor, guide, clear, ready }; left out: Deepdive's own sign and pointer
  * @param {function} [o.emit]          (event) → void: every run event ({ type: 'deepdive', kind, … })
  * @param {function} [o.openApp] [o.openTerminal] [o.speak] [o.enabled]
  * @param {string}   [o.excludeBundle] the host's own bundle id, kept out of the capture
@@ -89,10 +90,12 @@ function createAgent(o = {}) {
   const audit = o.audit || ((event) => journal.append({ at: Date.now(), kind: 'audit', ...event }));
   const confirm = o.confirm || (async () => false);
   const requestGrant = o.requestGrant || (async ({ app, tier }) => confirm({ title: 'Deepdive', lines: [`Let Deepdive work in ${(app && app.name) || 'this app'}?`, `Tier: ${tier}`] }));
-  const emit = o.emit || (() => {});
-  const hud = o.hud || {};
-  const native = o.native || createNativeFor({ platform, helperDir: o.helperDir });
-  if (!native) throw Object.assign(new Error('no native layer'), { code: 'platform' });
+  const bare = o.native || createNativeFor({ platform, helperDir: o.helperDir });
+  if (!bare) throw Object.assign(new Error('no native layer'), { code: 'platform' });
+  // Whoever starts an agent without a sign of their own gets Deepdive's: no click without its pointer.
+  const badge = o.hud === undefined ? createBadge({ platform }) : null; const sign = badge && createSign(badge, o.emit);
+  const emit = (sign && sign.emit) || o.emit || (() => {});
+  const { native, hud } = withPointer(bare, (sign && sign.hud) || o.hud || {});
   const openApp = o.openApp === null ? null : (o.openApp || defaultOpenApp(platform, native));
   const openTerminal = o.openTerminal === null ? null : (o.openTerminal || defaultOpenTerminal(platform, native));
   const engine = o.engine || createDeepdive({ native, journal });
@@ -191,6 +194,7 @@ function createAgent(o = {}) {
   }
   async function close() {
     try { if (live) live.stop('close'); } catch (_) {}
+    if (badge) badge.hide();
     dropSession('close');
     try { if (monitor) monitor.stop(); } catch (_) {}
     try { if (watcher) await watcher.stop(); } catch (_) {}

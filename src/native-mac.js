@@ -39,11 +39,13 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     // Live perception (helper 1.3.0+): a ScreenCaptureKit stream with a change clock and masked frames; 1.4.0 stamps
     // each frame with its id and capture time.
     // 1.5.0: `crop` {x,y,w,h} in points scopes the capture to one window's rectangle (frames carry originX/originY).
-    watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, excludeBundle: a.excludeBundle, excludePid: a.excludePid || undefined, crop: a.crop, near: a.near, maxSide: a.maxSide })),
+    watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, excludeBundle: a.excludeBundle, excludePid: a.excludePid || undefined, crop: a.crop, near: a.near, patient: a.patient || undefined, maxSide: a.maxSide })),
     // 1.7.0: how much a spot changed since a picture; the words in the newest picture, read on this Mac.
     patch: (a = {}) => h.call('patch', a),
     ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
-    watchStop: () => h.call('watch_stop', {}),
+    watchStop: () => h.call('watch_stop', {}, { renew: true }),
+    /** A helper that macOS no longer answers is replaced; the next call starts a new one. */
+    restart: () => { if (typeof h.stop === 'function') h.stop(); },
     watchStatus: () => h.call('watch_status', {}),
     frame: (a = {}) => h.call('frame', compact({ quality: a.quality, mask: a.mask && a.mask.length ? a.mask : undefined, keep: a.keep && a.keep.length ? a.keep : undefined, shortSide: a.shortSide, grid: a.grid, gridUnit: a.gridUnit, region: a.region })),
     // The input monitor is a second process of the same binary (`--monitor`): deepdive/src/monitor.js.

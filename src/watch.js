@@ -12,13 +12,15 @@ function createWatcher({ native, now = Date.now } = {}) {
   if (!native) throw new Error('createWatcher needs the native layer');
   let on = false;
   let info = null;
-  let lastError = '';
+  let lastError = ''; let restarts = 0;
 
   /** `pid`: capture that app's windows only; `crop` `{x,y,w,h}` in screen points: the frame is that rectangle (the target's front window). */
   async function start({ fps = 4, scale = 0.25, pid, excludeBundle, excludePid, crop, near, maxSide } = {}) {
     if (typeof native.watchStart !== 'function') { lastError = 'no watcher in this native layer'; return { ok: false, error: lastError }; }
     try {
-      const r = await native.watchStart({ fps, scale, pid, excludeBundle, excludePid, maxSide, near: near || undefined, crop: crop && crop.w > 0 && crop.h > 0 ? { x: Math.round(crop.x), y: Math.round(crop.y), w: Math.round(crop.w), h: Math.round(crop.h) } : undefined });
+      const wanted = { fps, scale, pid, excludeBundle, excludePid, maxSide, near: near || undefined, crop: crop && crop.w > 0 && crop.h > 0 ? { x: Math.round(crop.x), y: Math.round(crop.y), w: Math.round(crop.w), h: Math.round(crop.h) } : undefined };
+      // Now and then macOS stops answering a process that records the screen, for good. A fresh one gets its answer.
+      const r = await native.watchStart(wanted).catch(async (e) => { if (!e || e.code !== 'timeout' || typeof native.restart !== 'function') throw e; restarts++; native.restart(); await new Promise((next) => setTimeout(next, 1000)); return native.watchStart({ ...wanted, patient: true }); }); // it needs a moment to see that the old one is gone
       on = !!(r && r.ok);
       info = r;
       if (!on) lastError = String((r && r.error) || 'watch_start failed');

@@ -7,7 +7,7 @@ const { spawn } = require('child_process');
 
 function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform = process.platform } = {}) {
   const win = platform === 'win32';
-  let child = null; let ready = null; let text = ''; let ending = null;
+  let child = null; let ready = null; let up = null; let text = ''; let last = null; let ending = null; const seen = [];
   function start() {
     // Unit tests never put anything on the real screen.
     if (spawnFn === spawn && process.env.NODE_TEST_CONTEXT) return false;
@@ -16,15 +16,18 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     const bin = binPath || (win ? w.scriptPath() : require('./helper-client').locateHelper());
     if (!bin) return false;
     const io = { stdio: ['pipe', 'pipe', 'ignore'] };
-    let c; try { c = win && spawnFn === spawn ? w.spawnWin(bin, ['--badge'], io) : spawnFn(bin, ['--badge'], io); } catch (_) { return false; }
+    let c; try { c = win && spawnFn === spawn ? w.spawnWin(bin, ['--badge'], io) : spawnFn(bin, ['--badge'], io); } catch (_) { return null; }
     child = c; text = '';
-    ready = new Promise((res) => {
-      const t = setTimeout(() => res(0), readyMs); let buf = '';
-      const done = (pid) => { clearTimeout(t); res(pid); };
-      c.stdout.on('data', (d) => { buf += String(d); const m = /"pid":\s*(\d+)/.exec(buf); if (m && /"ready"/.test(buf)) done(Number(m[1])); });
-      const gone = () => { done(0); if (child === c) { child = null; ready = null; } };
+    up = new Promise((res) => {
+      let buf = '';
+      c.stdout.on('data', (d) => {
+        buf += String(d); const lines = buf.split('\n'); buf = lines.pop();
+        for (const l of lines) { let e; try { e = JSON.parse(l); } catch (_) { continue; } if (e.evt === 'ready') res(Number(e.pid) || 1); else if (e.evt === 'click') { seen.push([e.x, e.y]); if (seen.length > 500) seen.shift(); } }
+      });
+      const gone = () => { res(0); if (child === c) { child = null; ready = null; up = null; } };
       c.on('error', gone); c.on('exit', gone);
     });
+    const mine = up; ready = Promise.race([mine, new Promise((res) => { const t = setTimeout(() => res(0), readyMs); mine.then(() => clearTimeout(t)); })]);
     c.stdin.on('error', () => {});
     for (const s of [c, c.stdin, c.stdout]) { try { if (s.unref) s.unref(); } catch (_) {} }
     return true;
@@ -32,7 +35,20 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
   const tell = (o) => { if (child) try { child.stdin.write(`${JSON.stringify(o)}\n`); } catch (_) {} };
   return {
     /** Show the sign, with `note` after its name. */
-    show(note = '', title = '') { if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; tell({ text: note, ...(title ? { title } : {}) }); },
+    show(note = '', title = '') { if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; last = { text: note, ...(title ? { title } : {}) }; tell(last); },
+    /**
+     * Is the pointer on the screen? Waits for it, and starts one that is gone again, once. False: it cannot be shown, and then
+     * Deepdive does not click. True also where there is none to show (unit tests, another platform).
+     */
+    async ready(ms = 15000) {
+      for (let k = 0; k < 2; k++) {
+        if (!child) { const s = start(); if (s === false) return true; if (s === null) continue; if (last) tell(last); tell({ cursor: true }); }
+        const mine = up; let t; const on = await Promise.race([mine, new Promise((r) => { t = setTimeout(() => r(0), ms); })]); clearTimeout(t); if (on) return true;
+      }
+      return false;
+    },
+    /** The clicks that were shown, as the screen's points, oldest first. */
+    seen: () => seen.slice(),
     /** The pointer clicks at a point of the screen; without a point it goes. */
     click(x, y) { tell(Number.isFinite(x) && Number.isFinite(y) ? { click: [x, y] } : { cursor: false }); },
     /** The pointer moves there without a click, in `ms` (0: longer for a longer way). */
@@ -63,6 +79,7 @@ function createSign(badge, onEvent = () => {}) {
       pulse: () => { if (badge.pulse) badge.pulse(); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),
       pid: () => badge.pid(),
+      ...(badge.ready ? { ready: () => badge.ready() } : {}),
     },
     emit: (e) => {
       if (e.kind === 'started') title = e.show ? 'Deepdive is showing you how' : '';
@@ -72,4 +89,22 @@ function createSign(badge, onEvent = () => {}) {
     },
   };
 }
-module.exports = { createBadge, createSign, NOTE };
+/**
+ * The first rule of Deepdive: no click without its pointer. Every click and drag of an agent goes through here, whatever asked for it:
+ * the pointer is on the screen, and at that point, or the click is not made. `hud.ready` may be missing (a host with its own overlay).
+ */
+function withPointer(native, hud) {
+  let last = null; const now = () => performance.now();
+  const cursor = (c) => { if (c && c.ripple !== false) last = { x: c.x, y: c.y, at: now() }; if (hud.cursor) hud.cursor(c); };
+  const show = async (a) => {
+    if (a && a.pid == null && !Number.isFinite(a.x)) return;
+    const t = now(); if (hud.ready && !(await hud.ready())) throw Object.assign(new Error("Deepdive's pointer cannot be shown on this screen, so it did not click"), { code: 'no_pointer' });
+    if (!last || last.x !== a.x || last.y !== a.y || now() - last.at > 1000 || now() - t > 60) { try { cursor({ x: a.x, y: a.y, label: '', ripple: true }); } catch (_) {} }
+    last = null;
+  };
+  return {
+    hud: { ...hud, cursor },
+    native: new Proxy(native, { get: (o, k) => ((k === 'clickAt' || k === 'drag') && typeof o[k] === 'function' ? async (a) => { await show(a); return o[k](a); } : o[k]) }),
+  };
+}
+module.exports = { createBadge, createSign, withPointer, NOTE };

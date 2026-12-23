@@ -895,6 +895,7 @@ func displayNow(_ c: SCShareableContent, _ req: [String: Any]) -> SCDisplay? {
     guard let p = at else { return main }
     return c.displays.first { $0.frame.contains(p) } ?? main
 }
+var watchRetries = 0 // how often a second start was needed
 func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     guard #available(macOS 12.3, *) else { throw bad("unsupported", "ScreenCaptureKit needs macOS 12.3") }
     if watchStream != nil { return ["ok": true, "already": true] }
@@ -906,7 +907,8 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     var content: SCShareableContent? = nil
     var err: Error? = nil
     SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { c, e in content = c; err = e; sem.signal() }
-    if sem.wait(timeout: .now() + 5) == .timedOut { throw bad("timeout", "ScreenCaptureKit did not answer (Screen Recording permission?)") }
+    let patient = req["patient"] as? Bool == true // the second try, in a fresh process: this Mac is slow, not stuck
+    if sem.wait(timeout: .now() + (patient ? 6 : 2.5)) == .timedOut { throw bad("timeout", "ScreenCaptureKit did not answer (Screen Recording permission?)") }
     if let e = err { throw bad("sck", "\(e)") }
     guard let c = content, let display = displayNow(c, req) else { throw bad("no_display", "no display to capture") }
     let filter: SCContentFilter
@@ -941,28 +943,32 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     cfg.pixelFormat = kCVPixelFormatType_32BGRA
     cfg.showsCursor = false
     cfg.queueDepth = 3
-    let out = WatchOutput()
-    let stream = SCStream(filter: filter, configuration: cfg, delegate: out)
-    try stream.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "akron.watch"))
-    // Cleared before the stream starts: a still screen sends one frame only, and it must not be thrown away.
-    watch.lock.lock()
-    watch.frames = 0; watch.changeFrame = 0; watch.keptFrame = 0; watch.width = 0; watch.height = 0; watch.grid = []; watch.changedCells = 0; watch.lastChangeAt = Date(); watch.bgra = []; watch.error = ""; watch.looks = []
-    watch.pointsW = cw; watch.pointsH = ch; watch.originX = ox; watch.originY = oy; watch.fps = fps
-    watch.lock.unlock()
-    let sem2 = DispatchSemaphore(value: 0)
-    var startErr: Error? = nil
-    stream.startCapture { e in startErr = e; sem2.signal() }
-    // On a loaded Mac the "started" callback can come late or never while the frames already flow: a frame counts too.
-    let giveUp = Date().addingTimeInterval(8)
-    var started = false
-    while !started {
-        if sem2.wait(timeout: .now() + 0.05) == .success { started = true; break }
-        watch.lock.lock(); started = watch.frames > 0; watch.lock.unlock()
-        if !started && Date() > giveUp { stream.stopCapture { _ in }; throw bad("timeout", "the screen stream did not start") }
+    // A stream that is started right after another one ended sometimes never answers and sends nothing: then a fresh one, soon.
+    for patience in patient ? [3.0, 4.5] : [1.5, 2.0] {
+        let out = WatchOutput()
+        let stream = SCStream(filter: filter, configuration: cfg, delegate: out)
+        try stream.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "akron.watch"))
+        // Cleared before the stream starts: a still screen sends one frame only, and it must not be thrown away.
+        watch.lock.lock()
+        watch.frames = 0; watch.changeFrame = 0; watch.keptFrame = 0; watch.width = 0; watch.height = 0; watch.grid = []; watch.changedCells = 0; watch.lastChangeAt = Date(); watch.bgra = []; watch.error = ""; watch.looks = []
+        watch.pointsW = cw; watch.pointsH = ch; watch.originX = ox; watch.originY = oy; watch.fps = fps
+        watch.lock.unlock()
+        let answered = DispatchSemaphore(value: 0)
+        var startErr: Error? = nil
+        stream.startCapture { e in startErr = e; answered.signal() }
+        // On a loaded Mac the "started" callback can come late or never while the frames already flow: a frame counts too.
+        let giveUp = Date().addingTimeInterval(patience)
+        var started = false
+        while !started && Date() < giveUp {
+            if answered.wait(timeout: .now() + 0.02) == .success { started = true; break }
+            watch.lock.lock(); started = watch.frames > 0; watch.lock.unlock()
+        }
+        if !started { stream.stopCapture { _ in }; watchRetries += 1; continue }
+        if let e = startErr { throw bad("sck", "\(e)") }
+        watchStream = stream; watchOutput = out
+        return ["ok": true, "retries": watchRetries, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox != dx || oy != dy || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
     }
-    if let e = startErr { throw bad("sck", "\(e)") }
-    watchStream = stream; watchOutput = out
-    return ["ok": true, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox != dx || oy != dy || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
+    throw bad("timeout", "the screen stream did not start")
 }
 func watchStop() -> [String: Any] {
     guard #available(macOS 12.3, *) else { return ["ok": true, "stopped": false] }
@@ -1479,10 +1485,12 @@ final class DivePointer {
         // Far takes longer than near, so that the eye can follow; on its way there already, it just goes on.
         let at = arrow.presentation()?.position ?? arrow.position, now = CACurrentMediaTime()
         let same = shown && hypot(arrow.position.x - to.x, arrow.position.y - to.y) < 1
-        let glide = calm || !shown ? 0 : same ? Swift.max(0, arrives - now) : over > 0 ? over : Swift.min(0.24, 0.09 + Double(hypot(at.x - to.x, at.y - to.y)) / 5000)
+        var glide: Double = calm || !shown ? 0 : same ? Swift.max(0, arrives - now) : over > 0 ? over : Swift.min(0.24, 0.09 + Double(hypot(at.x - to.x, at.y - to.y)) / 5000)
+        let hurry = wave && glide > 0.045 // the click happens now: the pointer is there with it, also when the next one follows at once
+        if hurry { glide = 0.045 }
         arrives = now + glide
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        if glide > 0 && !same {
+        if glide > 0 && (!same || hurry) {
             let move = CABasicAnimation(keyPath: "position")
             move.fromValue = at; move.toValue = to
             move.duration = glide; move.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -1492,7 +1500,7 @@ final class DivePointer {
         CATransaction.commit()
         system.hide(true)
         shown = true
-        if !calm && wave { ripple(to, after: glide) }
+        if wave { ripple(to, after: glide) }
     }
     /// Typing: a small wave from where the pointer stands.
     func pulse() { if shown && !calm { ripple(arrow.position, after: 0) } }
@@ -1503,7 +1511,7 @@ final class DivePointer {
         ring.path = waveRing(12); ring.fillColor = nil; ring.strokeColor = DEEPDIVE_TEAL.cgColor; ring.lineWidth = 1.8; ring.opacity = 0
         CATransaction.begin(); CATransaction.setDisableActions(true)
         win.contentView?.layer?.insertSublayer(ring, below: arrow)
-        let grow = CABasicAnimation(keyPath: "transform.scale"); grow.fromValue = 0.3; grow.toValue = 1.15
+        let grow = CABasicAnimation(keyPath: "transform.scale"); grow.fromValue = calm ? 1 : 0.3; grow.toValue = calm ? 1 : 1.15
         let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 1; fade.toValue = 0
         let g = CAAnimationGroup(); g.animations = [grow, fade]; g.duration = 0.4
         g.beginTime = CACurrentMediaTime() + glide; g.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -1550,7 +1558,7 @@ func runBadge() -> Never {
             guard let d = l.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { continue }
             DispatchQueue.main.async {
                 if let t = o["text"] as? String { show(String(t.prefix(60)), title: String(((o["title"] as? String) ?? "Deepdive is using this Mac").prefix(40))) }
-                if let c = o["click"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: true) }
+                if let c = o["click"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: true); send(["evt": "click", "x": num(c[0]), "y": num(c[1])]) } // said back, so that a test can count them
                 if let c = o["move"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: false, over: Swift.min(1, num(o["ms"], 0) / 1000)) }
                 if o["pulse"] as? Bool == true { pointer.pulse() }
                 if o["dim"] as? Bool == true { pointer.dim() }
