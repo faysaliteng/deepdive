@@ -10,11 +10,13 @@ There are two ways to use it: **from Claude** as an MCP server (no API key), or 
 Gemini Live key. Both can be set up in a window: [the Deepdive app](#the-app).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and
-2025 machines, where Claude Opus 5.6 filled in a web form, drew a picture in Paint and wrote, saved and used a small program,
-and a scripted run passes 22 of 22 checks. It has not been tried on a Windows 10 or 11 PC yet. It takes over the real mouse and keyboard while it works, and does one job at a
+2025 machines, where Claude Opus 5.6 did the [jobs shown below](#on-windows), and a scripted run passes 22 of 22 checks. It has not been
+tried on a Windows 10 or 11 PC yet. It takes over the real mouse and keyboard while it works, and does one job at a
 time. It can make mistakes, so stay at the screen while it runs.
 
 ## See it work
+
+### On a Mac
 
 Claude Opus 5.6 does each job below through Deepdive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
 of the whole job, Claude's thinking included. The Mac was busy with other work (load 100 to 290), so these are not best cases.
@@ -56,6 +58,41 @@ This one is shown four times faster; its clock is not.
 **A small edit.** Title bold and centred, a line added at the end: 8.1 s, in real time.
 
 ![TextEdit: a title is formatted and a line is added](assets/demo-textedit.webp)
+
+### On Windows
+
+Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes
+several seconds each, so **this clock counts only the time Deepdive worked**, and the waiting between commands is cut out. It cannot be compared
+with the Mac's clock above. The film and the house are second tries: in the first, a recording was lost and two shapes were drawn in the wrong order.
+
+**Video: a short film in Kdenlive.** Four clips brought in, each trimmed at both ends, a dissolve on every cut, played and rendered: 53 s in ten commands.
+
+![Kdenlive: four clips are trimmed, joined with dissolves and rendered](assets/demo-win-film.webp)
+
+The film it made (11 s, 1280×720; here small). Footage: NASA, which does not endorse this project.
+
+![The finished film: Orion, the Moon, the Earth at night](assets/demo-win-film-result.webp)
+
+**A long document in LibreOffice.** A title and eight headings, a misspelt name corrected in 9 places, a new summary, page numbers, a table of contents, saved: 68 s.
+Checked in the saved file.
+
+![LibreOffice Writer on Windows: a plain report is finished](assets/demo-win-report.webp)
+
+**An app, made and tried.** A tip calculator typed in VS Code (18 lines in 6 s), saved, opened in Edge, 80 and 15 % entered: 92.00, after 19 s.
+
+![VS Code and Edge: a tip calculator is written and used](assets/demo-win-app.webp)
+
+**A picture in Paint.** Drawn in 4.9 s, coloured in 3.7 s, then saved.
+
+![Paint: a house is drawn and coloured](assets/demo-win-paint.webp)
+
+**Browser: 20 targets.** 20 of 20 hit in 1.9 s of clicking.
+
+![Edge: 20 numbered targets are clicked](assets/demo-win-targets.webp)
+
+**Browser: a shop.** Three things in the cart and a note on the parcel: 4.3 s.
+
+![Edge: a cart is filled and a note written](assets/demo-win-shop.webp)
 
 ## The app
 
