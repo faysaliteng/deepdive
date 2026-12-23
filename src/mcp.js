@@ -16,7 +16,7 @@ const { deep } = require('./words');
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TERMINAL_HOST = /terminal|iterm|warp|ghostty|kitty|alacritty|hyper|wezterm|tabby/i;
 const INSTRUCTIONS = deep([
-  'Deepdive works in the apps and browsers of this Mac with the real mouse and keyboard, one job at a time.',
+  'Deepdive works in the apps and browsers of this computer with the real mouse and keyboard, one job at a time.',
   'deepdive_start opens the app and returns a picture; deepdive_step does one thing and returns the picture after it; deepdive_steps does several that are already clear; deepdive_finish ends the job.',
   'Be quick: every call costs the user a second or two. Put all steps that are already clear into one call, and give expect so the job ends by itself. Report only what the last picture shows.',
   'The pictures show the whole screen, so you can work in any app that is visible. Name the app to begin with, and it is opened first; "open" brings another one to the front within the same job.',
@@ -30,8 +30,8 @@ const STEP = { type: 'object', properties: { action: { type: 'string', enum: ['c
 const STEPS = { type: 'array', minItems: 1, maxItems: 20, items: STEP };
 const EXPECT = { ...STR, description: 'Text that stands on the screen only once the task is done: the result, a heading, a name. Not what you type or click on the way (for a sum: its result, not the sum). If it is there after the steps, the job ends by itself and you get the last picture; if not, the job stays open.' };
 const TOOLS = deep([
-  { name: 'deepdive_start', description: 'Start a job on this Mac: opens the app and returns a picture. When the keyboard is enough, give the steps (type, key, open, wait) and expect right here: the whole job is then one call.', annotations: ACTS,
-    inputSchema: { type: 'object', properties: { task: { ...STR, description: 'What the user asked for, in one sentence. Shown to them on approval dialogs.' }, app: { ...STR, description: 'App to open first (Safari, Calculator). The picture shows the whole screen either way.' }, steps: STEPS, expect: EXPECT }, required: ['task'] } },
+  { name: 'deepdive_start', description: 'Start a job on this computer: opens the app and returns a picture. When the keyboard is enough, give the steps (type, key, open, wait) and expect right here: the whole job is then one call.', annotations: ACTS,
+    inputSchema: { type: 'object', properties: { task: { ...STR, description: 'What the user asked for, in one sentence. Shown to them on approval dialogs.' }, app: { ...STR, description: 'App to open first (a browser, Calculator). The picture shows the whole screen either way.' }, steps: STEPS, expect: EXPECT }, required: ['task'] } },
   { name: 'deepdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks). drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things). type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx, in lines: 3 is one notch of the wheel, about 20 a screen. open: app. wait: ms. look: just a fresh picture.', annotations: ACTS,
     inputSchema: STEP },
   { name: 'deepdive_steps', description: 'Several steps in one call, much faster: use it whenever the next steps are already clear from the newest picture (keys of a keypad, a shortcut and then text). Same fields as deepdive_step, in order. It stops at the first step that is not done, and before a click once the window moved or the control at that point changed. Returns the picture after the last step.', annotations: ACTS,

@@ -18,7 +18,7 @@ function one(part, platform) {
   if ((m = /^(?:open|start|launch)\s+([^,;"\n]{2,60})$/i.exec(t)) && !/\b(and|then|to|with|in|on|the|a|my|https?|www)\b|[/\\.]{1,}\w*\//i.test(m[1])) return { action: 'open', app: m[1].trim() };
   if ((m = /^type\s+(?:"([^"]+)"|“([^”]+)”|(.+))$/is.exec(t))) return { action: 'type', text: m[1] || m[2] || m[3] };
   if ((m = /^press\s+(.+)$/i.exec(t))) { const c = combo(m[1], platform); return c ? { action: 'key', combo: c } : null; }
-  if ((m = /^wait(?:\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?)?$/i.exec(t))) return { action: 'wait', ms: Math.min(5000, Math.round(Number(m[1] || 1) * 1000)) };
+  if ((m = /^wait(?:\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?)?$/i.exec(t))) return { action: 'wait', ms: Math.min(5000, Math.round(Number(m[1] || 1) * 1000)), full: true };
   if ((m = /^scroll\s+(up|down)(?:\s+(a bit|a little|a lot))?$/i.exec(t))) return { action: 'scroll', dy: (/up/i.test(m[1]) ? -1 : 1) * (!m[2] ? 15 : /lot/i.test(m[2]) ? 60 : 5) };
   return null;
 }

@@ -11,7 +11,7 @@ const temp = () => fs.mkdtempSync(path.join(os.homedir(), 'app-'));
 
 test('app: simple commands are understood whole or not at all', () => {
   assert.deepStrictEqual(parse('open Calculator, type 12*34, press return', 'darwin'), [{ action: 'open', app: 'Calculator' }, { action: 'type', text: '12*34' }, { action: 'key', combo: 'return' }]);
-  assert.deepStrictEqual(parse('Open Notes; wait 2 s, then type "milk, eggs and bread", press primary+s.', 'win32'), [{ action: 'open', app: 'Notes' }, { action: 'wait', ms: 2000 }, { action: 'type', text: 'milk, eggs and bread' }, { action: 'key', combo: 'ctrl+s' }]);
+  assert.deepStrictEqual(parse('Open Notes; wait 2 s, then type "milk, eggs and bread", press primary+s.', 'win32'), [{ action: 'open', app: 'Notes' }, { action: 'wait', ms: 2000, full: true }, { action: 'type', text: 'milk, eggs and bread' }, { action: 'key', combo: 'ctrl+s' }]);
   assert.deepStrictEqual(parse('press cmd+shift+page down'), [{ action: 'key', combo: 'cmd+shift+pagedown' }]);
   assert.strictEqual(parse('scroll up a lot')[0].dy, -60); assert.strictEqual(parse('scroll down a bit')[0].dy, 5);
   for (const t of ['open Notes and write a note titled Groceries', 'open the report and fix it', 'press the blue button', 'buy milk', '', 'open Notes, tidy it up', 'open https://example.org/x']) assert.strictEqual(parse(t), null, t);

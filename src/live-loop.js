@@ -493,13 +493,14 @@ function createLiveLoop(deps = {}) {
           return finish(++r.looks > 2 ? { ok: true, reason: 'You have looked several times and nothing was done in between. Do the next step now, start over with other steps, or call ask.' } : { ok: true });
         case 'wait': {
           // The first wait after an action is short (the screen was already let settle); a repeated one gets its full time. A change ends it.
+          // full: a wait a person wrote lasts as long as they wrote.
           // Between steps nobody has seen the screen yet: there it is the next change that counts, and the time asked for.
           const between = !!(call.chained || a.quick || r.blind);
           const ms = Math.max(50, Math.min(r.waits++ || between ? 5000 : 500, Number(a.ms) || 500));
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
-          while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.min(100, ms)); const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
-          if (between && changed) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
+          while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.min(100, ms)); const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; if (!a.full) break; } }
+          if (between && changed && !a.full) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
           return finish({ ok: true, waitedMs: now() - t1 });
         }
         case 'say': { emit({ type: 'deepdive', kind: 'say', runId: r.runId, text: String(a.text || '') }); label(String(a.text || '').slice(0, 48)); if (speak) { try { speak(String(a.text || '')); } catch (_) {} } return finish({ ok: true }); }
