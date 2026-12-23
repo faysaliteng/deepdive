@@ -114,7 +114,8 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     if (path.length > 1 && path.length < 7) { for (const [i, name] of path.entries()) { const last = i === path.length - 1; const r = await send(action, { ...rest, name, target: undefined, ...(last ? plan : { quick: 'fast' }) }); if (last || r.isError || r.waiting || !job) return r; } }
     if (!named && rest.name && !rest.target && action === 'click') rest.target = String(rest.name); // a place and a name: the name says what is meant there
     if (action === 'drag') lastOfWay(rest);
-    const missing = named ? [] : (NEEDS[action] || []).filter((k) => rest[k] == null || rest[k] === '');
+    if (action === 'type' && rest.password && rest.text == null) rest.text = ''; // Deepdive puts it in itself
+    const missing = named || (action === 'type' && rest.password) ? [] : (NEEDS[action] || []).filter((k) => rest[k] == null || rest[k] === '');
     return missing.length ? say(`${action} needs ${missing.join(' and ')}.`, true) : send(action, { ...rest, ahead: undefined, planned: undefined, quick: undefined, proof: undefined, ...plan });
   }
   /** Whether a step goes on to the next one without a picture: always between clicks; before any other point the view is looked at again. */

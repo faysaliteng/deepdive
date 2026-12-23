@@ -75,3 +75,14 @@ test('snapshot: a password field tells whether it is filled and which page it is
   const s = buildSnapshot(raw); const [b, a] = ['PIN', 'Password'].map((l) => s.elements.find((e) => e.secure && e.label === l)); assert.deepStrictEqual([a.filled, a.page, a.site, a.value], [true, true, 'evil.example', ''], 'by the page around it, whatever stands on that page');
   assert.deepStrictEqual([b.filled, b.page, b.site], [false, false, '']); assert.deepStrictEqual([s.focus.secure, s.focus.filled, s.focus.site], [true, true, 'evil.example']); assert.match(renderSnapshot(s), /secure, filled in/); assert.ok(!/•/.test(renderSnapshot(s)));
 });
+
+test('gate: with the keyboard in a password field a shortcut of the app goes through, what types or pastes does not', () => {
+  const { decide } = require('../src/gate'); const element = { role: 'AXSecureTextField', label: 'Password', secure: true }; const app = { name: 'Google Chrome' }; const of = (combo) => decide({ command: { cmd: 'key', combo }, element, app, focused: element }).verdict;
+  for (const k of ['cmd+n', 'ctrl+l', 'cmd+shift+t', 'ctrl+tab', 'cmd+1', 'alt+tab', 'f5', 'tab', 'escape']) assert.strictEqual(of(k), 'allow', k);
+  for (const k of ['a', 'shift+a', '7', 'cmd+v', 'ctrl+v', 'ctrl+alt+q', 'alt+q', 'shift+insert', 'backspace', 'return', 'space']) assert.strictEqual(of(k), 'handover', k);
+});
+
+test('live: a password field in the same place on the next page is a new one', async () => {
+  const pc = form({}, { trustGiven: true }); await pc.begin('sign in'); await pc.do('click', { x: 100, y: 100 }); await pc.do('key', { combo: 'cmd+l' });
+  assert.match((await pc.do('click', { x: 100, y: 100 })).note, /password field/); assert.strictEqual(pc.clicks(), 2); assert.ok(!pc.events.some((e) => e.kind === 'your_turn')); await pc.end();
+});

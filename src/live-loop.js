@@ -540,7 +540,7 @@ function createLiveLoop(deps = {}) {
         const [snap, menu] = await Promise.all([appSnapshot(), inMenus(name, true)]); noteApp(snap);
         if (menu) return menu; // an open menu lies on top of everything else
         const front = frontWindow(snap);
-        const all = ((snap && snap.elements) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && e.enabled !== false && !e.secure && e.label && e.center);
+        const all = ((snap && snap.elements) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && e.enabled !== false && e.label && e.center);
         const away = ((snap && snap.away) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && (bears(e, name) || isNamed(e, name) || (e.kind === 'text' && same(e.label, name)))); const out = new Set(away.map((e) => e.index));
         const own = all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index));
         many = own.length;
@@ -846,6 +846,7 @@ function createLiveLoop(deps = {}) {
       const input = { command: cmd, element: el, app: appInfo, focused, request: r.task, screenText: '', elements: [], focusKnown: focused ? true : view && view.focusKnown === false ? false : null };
       let verdict = judge && approvals !== 'task' ? await judge.judge(input) : { ...gate.decide(input), tier: 'rules' };
       if (to && verdict.verdict === 'allow') { const end = elFromHit(await elementAt(to)); if (end) verdict = { ...gate.decide({ ...input, command: { ...cmd, x: to.x, y: to.y, id: 'under' }, element: end }), tier: 'rules' }; }
+      if (r.tried && !(call.name === 'click' && el && el.frame && spot(el.frame) === r.tried)) r.tried = ''; // only two clicks in a row mean that nothing helped; the next page may have its field in the same place
       if (approvals === 'task' && verdict.rule === 'secure-field' && call.name === 'click' && el && el.frame && r.tried !== spot(el.frame)) {
         // The first click into a password field. Filled in already: the button is next. Empty: the click lets the browser offer
         // what it has saved, and the person chooses or types. A second click there means neither helped: the person's turn.

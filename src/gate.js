@@ -194,7 +194,10 @@ function decide({ command, element = null, app = null, focused = null, request =
 
   // 1. Hand over: a human must do these.
   const keyCombo = cmd === 'key' ? String(c.combo || '').toLowerCase().replace(/\s+/g, '') : '';
-  const harmlessKey = /^(shift\+)?tab$|^(escape|esc)$/.test(keyCombo);
+  // A shortcut of the app (new window, address bar, next tab) is not typing, wherever the keyboard stands. Pasting, copying and deleting are.
+  const parts = keyCombo.split('+').filter(Boolean); const last = parts[parts.length - 1] || ''; const mods = parts.slice(0, -1); const mod = (re) => mods.some((m) => re.test(m));
+  const shortcut = (mod(/^(cmd|command|meta|primary|win|windows|super)$/) || (mod(/^(ctrl|control)$/) && !mod(/^(alt|option|altgr)$/))) ? !/^(v|c|x|z|y|k|d|h|insert|space|return|enter|backspace|delete|del|forwarddelete)$/.test(last) : mod(/^(alt|option)$/) ? /^(tab|left|right|f\d+)$/.test(last) : /^f\d+$/.test(last);
+  const harmlessKey = shortcut || /^(shift\+)?tab$|^(escape|esc)$/.test(keyCombo);
   // Return in a password field that the browser has filled in signs in, as the button beside it does; nothing is typed.
   const signsIn = !!(target && target.secure && target.filled === true && /^(return|enter)$/.test(keyCombo));
   if (target && target.secure && !signsIn && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'double' || cmd === 'right' || (cmd === 'key' && !harmlessKey))) return out('handover', 'secure-field', 'That is a password field. Deepdive never fills secrets: the keyboard is yours.', 'credential');
