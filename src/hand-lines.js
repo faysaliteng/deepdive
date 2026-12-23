@@ -62,6 +62,7 @@ function readLine(line) {
   let s = String(line).replace(/\r$/, ''); const lead = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?/.exec(s)[0]; s = s.slice(lead.length); if (!s.trim() || /^```/.test(s)) return { steps: [] };
   if (s[0] === '{') { try { return fromJson(JSON.parse(s.replace(/,\s*$/, ''))); } catch (_) { return null; } }
   const cond = /^(if|unless|until)\s+(.+?):\s+(\S.*)$/i.exec(s); if (cond) { const x = readLine(cond[3]); return x && x.steps && x.steps.length ? { steps: x.steps.map((a) => ({ ...a, [cond[1].toLowerCase()]: bare(cond[2]) })) } : null; }
+  if (/^\d{1,4}[ ,]+\d{1,4}$/.test(s.trim())) return readLine(`click ${s.trim()}`); // a place and nothing else: the word before it got lost
   const m = /^([a-z]+)(?:[ \t]?(.*))?$/i.exec(s); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = rest.trim();
   const pair = () => { const i = rest.search(/\s=(?:\s|$)|=/); if (i < 0) return null; const j = rest.indexOf('=', i); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };
   const step = (o) => (o ? { steps: [o] } : null); const at = (o, more = {}) => step(o && { action: 'click', ...o, ...more });

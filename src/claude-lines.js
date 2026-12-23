@@ -42,11 +42,12 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
     const answer = new Promise((yes, no) => { done = yes; fail = no; });
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error('Claude did not answer.')), silentMs); };
     let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
-    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; t.free(); };
+    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (signal.aborted && t.text.trim()) me.unused = true; t.free(); };
     t.lost = (e) => { fail(e); rest(); };
     t.hear = (m) => {
       alive(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; }
       if (e && e.type === 'content_block_start' && t.text && e.content_block && e.content_block.type === 'text' && !/\n$/.test(t.text)) t.text += '\n';
+      if (e && e.type === 'content_block_start' && e.content_block && e.content_block.type === 'text' && e.content_block.text) t.text += e.content_block.text;
       if (e && e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') { t.text += e.delta.text; if (grow && !signal.aborted) grow({ text: t.text }); }
       if (e && e.type === 'message_delta' && e.delta && e.delta.stop_reason) t.stop = e.delta.stop_reason;
       if (m.type !== 'result') return;
@@ -82,7 +83,9 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
         if (me.free) await me.free; if (signal.aborted) throw signal.reason || new Error('broken off'); const n = talk.take(); let head = n.head; if (me.size > long * 0.7 && !spare) spare = start(); // ready before it is needed
         if (me.gone && falls++ > 1) throw new Error(plain(me.err) || `Claude Code ${me.why}.`);
         if (me.gone || (me.size > long && n.whole)) { const old = me; me = spare && !spare.gone ? spare : start(); spare = null; end(old); if (!head) head = `${talk.text}\n\n(The job is going on. ${FULL} The lines you wrote last:\n${talk.did.slice(-12).join('\n')})`; }
-        const words = [head, ...n.said, ...n.screens, n.words.length ? `The user says now: ${n.words.join('\n')}` : ''].filter(Boolean).join('\n\n') || 'Go on.'; const pic = n.pic && n.pic.data ? [{ type: 'image', source: { type: 'base64', media_type: n.pic.mimeType || 'image/jpeg', data: n.pic.data } }] : [];
+        // It remembers what it wrote, so it has to be told when nothing came of it.
+        const unused = me.unused ? '(The screen had become another one by the time your last answer was there: not one line of it was carried out. This is new:)' : ''; me.unused = false;
+        const words = [head, unused, ...n.said, ...n.screens, n.words.length ? `The user says now: ${n.words.join('\n')}` : ''].filter(Boolean).join('\n\n') || 'Go on.'; const pic = n.pic && n.pic.data ? [{ type: 'image', source: { type: 'base64', media_type: n.pic.mimeType || 'image/jpeg', data: n.pic.data } }] : [];
         const content = [...pic, { type: 'text', text: words }];
         const everything = () => [...pic, { type: 'text', text: [`${talk.text}\n\n(The job is going on.${talk.did.length ? ` The lines you wrote last:\n${talk.did.slice(-12).join('\n')}` : ''})`, ...n.said, talk.seen(), n.words.length ? `The user says now: ${n.words.join('\n')}` : ''].filter(Boolean).join('\n\n') }]; // what somebody who knows nothing of the job yet needs
         // Not even a beginning of an answer for unusually long: another process gets the same question as well, and whoever answers first goes on with the job.

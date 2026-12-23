@@ -6,6 +6,7 @@ const assert = require('node:assert');
 const { readLine, createLineReader } = require('../src/hand-lines'); const { LINES, spoken, plain } = require('../src/line-driver'); const { RULES } = require('../src/claude-driver'); const { createChatDriver } = require('../src/chat-driver');
 const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl'; const one = (l) => { const x = readLine(l); return x && x.steps ? x.steps.map(({ fill, ...s }) => s) : x; };
 
+test('lines: a place without its word is a click there', () => { const r = createLineReader(); r.feed(' 302 267\nclick 869 267\n', true); assert.deepStrictEqual(r.steps.map((x) => [x.action, x.x, x.y]), [['click', 302, 267], ['click', 869, 267]]); assert.equal(r.odd.length, 0); });
 test('lines: every verb means what the list says', () => {
   for (const [l, want] of [
     ['open Calculator', [{ action: 'open', app: 'Calculator' }]], ['click Next', [{ action: 'click', name: 'Next' }]], ['click "Save as…"', [{ action: 'click', name: 'Save as…' }]], ['click 511 413', [{ action: 'click', x: 511, y: 413 }]], ['click Edit 511,413', [{ action: 'click', x: 511, y: 413, target: 'Edit' }]],
@@ -94,10 +95,11 @@ test('live: nothing is closed that the task does not speak of; what the job open
 });
 
 test('live: words typed fast into a long text are compared with the whole of it, not with the beginning that the list of controls carries', async () => {
-  const first = 'The harbor was quiet when the last boat came in, and nobody on the pier said a word until noon. '; const more = 'Then the bell rang nine times over the water.'; const run = async (whole, value = first.slice(0, 80)) => {
-    const field = { kind: 'text area', role: 'AXTextArea', id: 'e0', label: 'Copy', value, x: 300, y: 200 }; const asked = []; const pc = computer({ controls: [field, button('Send it', 100, 300)], focus: { id: 'e0', kind: 'text area', role: 'AXTextArea', inView: true, frame: { x: 290, y: 190, w: 20, h: 20 } }, deps: { swift: true }, native: { node: async (o) => { asked.push(o.action); return o.action === 'text' ? { ok: true, text: whole } : { ok: true }; } } });
+  const first = 'The harbor was quiet when the last boat came in, and nobody on the pier said a word until noon. '; const more = 'Then the bell rang nine times over the water.'; const run = async (whole, value = first.slice(0, 80), platform = 'darwin', label = 'Copy') => {
+    const field = { kind: 'text area', role: 'AXTextArea', id: 'e0', label, value, x: 300, y: 200 }; const asked = []; const pc = computer({ controls: [field, button('Send it', 100, 300)], focus: { id: 'e0', kind: 'text area', role: 'AXTextArea', inView: true, frame: { x: 290, y: 190, w: 20, h: 20 } }, deps: { swift: true, platform }, native: { node: async (o) => { asked.push(o.action); return o.action === 'text' ? { ok: true, text: whole } : { ok: true }; } } });
     await pc.begin('copy the text and send it'); await pc.do('type', { text: more }); const r = await pc.do('click', { name: 'Send it' }); await pc.end(); return [r.ok, asked.includes('text')]; };
   assert.deepStrictEqual(await run(first + more), [true, true]); assert.deepStrictEqual(await run(first + more.replace('nine', 'ine')), [false, true], 'a letter lost far behind the beginning is noticed');
+  assert.deepStrictEqual(await run(more, '', 'win32'), [true, true], 'a document on Windows says nothing in the list: it is asked'); assert.deepStrictEqual(await run('Text Editor', '', 'win32', 'Text Editor'), [true, true], 'one that only gives its name is believed'); assert.deepStrictEqual(await run(more.replace('nine', 'ine'), '', 'win32'), [false, true]);
 });
 
 test('driver: a service that has no room for a moment is asked again; one that says so for good is not asked for ever', async () => {
