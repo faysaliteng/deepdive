@@ -1,4 +1,4 @@
-![SwoopDive: lets Claude use the mouse and keyboard of your computer, macOS or Windows](assets/banner.png)
+![SwoopDive: lets your AI use the mouse and keyboard of your computer, macOS or Windows](assets/banner.png)
 
 # SwoopDive
 
@@ -23,6 +23,7 @@ browsers, in one go and without questions, with a pointer of its own beside your
 
 Nothing here is a promise: [the proof](#proof) has the runs, and [how it compares](#how-it-compares) has the measured times against other free
 tools, also where they win. It is the engine behind *Deepdive* in [Akron Code](https://github.com/faysaliteng/akron-code).
+Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
 machines, where every change runs 34 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
@@ -160,7 +161,7 @@ Something wrong or out of date? Open an issue and we correct it.
 | How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | 1 to 3 s with Claude or DeepSeek Flash, for up to 20 steps at once |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | the same: 3 seconds, Escape twice stops it |
-| "I'm not a robot" checks | – | yours: it takes you to the box, waits, and goes on by itself |
+| Passwords, one-time codes, "I'm not a robot" checks | – | filled in and answered by the AI itself, without asking you. How often it gets past a CAPTCHA has not been measured |
 | You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
@@ -179,7 +180,7 @@ For work with many small looks, such as a game, Skydive is faster.
 | Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | – | behind your window, on all three | – | background mode, through the app's controls |
 | Steps in one answer | 20 | 8 | 6 | 12 | 1 | 40 |
 | Who says "done" | the screen and the files | the AI | a second AI call | a check per step | refused if no step had an effect | a check per step |
-| Password fields | blacked out; it types only one you gave it, or one it made for that site | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
+| Password fields | blacked out in the pictures; it fills them itself, with one you gave it, one it made for that site, or one the AI chose | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
 | Before sending, paying, deleting | rules in code, about 10 languages | asks | asks | – | rules in code, several languages | asks, by the button's label |
 | "Show me how", without clicking | yes | points | yes | – | yes | – |
 | Open port on your computer | none | local, with a secret path | local | none unless you want it | none unless you want it | local, with a token |
@@ -255,6 +256,17 @@ Voice is off until you turn it on. The app then fetches one of two speech models
 - **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), the ear for
   speech is Silero VAD (MIT), and all run in sherpa-onnx (Apache 2.0).
 
+## From Deepdive to SwoopDive
+
+The name changed with version 0.8.0; the logo, the makers and the licence did not. "Deepdive" was already taken by many other projects.
+
+- **The app** takes your settings, keys, saved jobs and voice model along when it starts for the first time; the old app and its folder stay until you delete them.
+  macOS asks again for Accessibility and Screen Recording, because to macOS it is a new app.
+- **Passwords** it made for you are still found. New ones are kept as "SwoopDive: …".
+- **Claude Desktop:** press *Connect* on the Claude page once more; the old entry is replaced. **Claude Code:** `claude mcp remove deepdive`, then add it [as below](#install). The tools are now called `swoopdive_…`.
+- **The command** `bin/deepdive.js` and the variables `DEEPDIVE_…` still work.
+- **Voice:** say "Hey SwoopDive".
+
 ## Install
 
 You need Node 20 or newer. On macOS also the Xcode Command Line Tools (`xcode-select --install`). Windows needs nothing more:
@@ -301,7 +313,9 @@ API key is needed. This is one picture per step, not the live stream described b
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
   to save the password itself, SwoopDive answers "Not Now".
-- **Passwords, codes and CAPTCHA are its own.** SwoopDive fills password fields itself (a password you gave, one it saved, or a new strong one it makes and keeps in the Keychain), types one-time and verification codes, and solves "I'm not a robot" checks (it clicks the checkbox, then the tiles and the verify button). For a new account it can use a temporary email address (`mail` tool/command) and read the verification code or link it sends. Card numbers are still the user's, and it holds no wallet.
+- **Passwords, codes and CAPTCHA are its own.** SwoopDive fills password fields itself (a password you gave, one it saved, or a new strong one it makes and keeps in the Keychain), types one-time and verification codes, and works on "I'm not a robot" checks (it clicks the checkbox, then the tiles and the verify button). For a new account it can use a temporary email address (`mail` tool/command) and read the verification code or link it sends. Card numbers are still the user's, and it holds no wallet.
+  Good to know: we have no measured rate for CAPTCHAs, and many sites do not allow programs to answer them or to open accounts; you decide where you use this. The temporary address is one of
+  Guerrilla Mail, a public service without a password, so use it for nothing that matters to you.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
@@ -338,7 +352,7 @@ the app's menu, so that yours is never touched.
   fields, checks which app and window are in front, and checks numbers in the final answer against the screen.
 - **The prompt is the permission; safety is in code.** A gate decides locally before every click, keystroke and key combo:
   it pauses 3 seconds before sending or deleting for good, pays only if the prompt spoke of it,
-  types into a password field only what the user gave or what was made for that site, and refuses destructive shell lines. If the host supplies a judge (a small
+  keeps what is typed into a password or code field out of every log, and refuses destructive shell lines. If the host supplies a judge (a small
   fast model, then the main model), it runs alongside, and its refusal stops the run; a step already made stays made.
   `approvals: 'ask'` asks per app and per risky step instead. A fail-closed audit hook refuses the action when the ledger
   cannot be written.
