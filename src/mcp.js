@@ -104,7 +104,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
   async function steps(list, expect = '') {
     if (!Array.isArray(list) || !list.length || list.length > 20) return say('steps must be a list of 1 to 20 steps.', true);
     const from = caller.view(); let r = null;
-    const clicks = list.map((s) => (s && s.action === 'click' ? { x: s.x, y: s.y } : null));
+    const clicks = list.map((s) => (s && ['click', 'drag'].includes(s.action) ? { x: s.x, y: s.y } : null));
     for (let i = 0; i < list.length; i++) {
       const at = `Step ${i + 1} of ${list.length}`; const s = list[i] || {}; const v = caller.view();
       if (i && ['click', 'drag', 'scroll'].includes(s.action) && ['width', 'height', 'originX', 'originY'].some((k) => (v || {})[k] !== (from || {})[k])) { r.content[0].text = `${at} and later were not done: the window moved or changed since your picture. ${r.content[0].text}`; r.isError = true; return r; }
