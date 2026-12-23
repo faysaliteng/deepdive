@@ -141,10 +141,10 @@ function buildSnapshot(raw, o = {}) {
   const focusedNode = nodes.find((n) => n.focused === true) || null;
   const rf = raw && raw.focus && typeof raw.focus === 'object' ? raw.focus : null;
   let focus = null;
-  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, ...(focusedEl.secure ? { filled: focusedEl.filled, page: focusedEl.page, site: focusedEl.site } : {}), frame: focusedEl.frame };
+  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, page: siteAround(byIndex.get(focusedEl.index)).page, ...(focusedEl.secure ? { filled: focusedEl.filled, site: focusedEl.site } : {}), frame: focusedEl.frame };
   else if (focusedNode || rf) {
     const fn = focusedNode || rf;
-    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), ...(isFilled(fn) ? { filled: true } : {}), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
+    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), ...(focusedNode ? { page: siteAround(focusedNode).page } : {}), ...(isFilled(fn) ? { filled: true } : {}), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
   }
   if (focus && focus.secure && focus.frame) addFrame(focus.frame);
   // `true`/`false` from a helper that reports it; null when the helper is older and cannot say.

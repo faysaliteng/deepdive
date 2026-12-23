@@ -88,16 +88,27 @@ test('live: a password field in the same place on the next page is a new one', a
   assert.match((await pc.do('click', { x: 100, y: 100 })).note, /password field/); assert.strictEqual(pc.clicks(), 2); assert.ok(!pc.events.some((e) => e.kind === 'your_turn')); await pc.end();
 });
 
-test('live: in Safari a form is sent only after the list at the field is gone, by itself or put away', async () => {
+test('live: in Safari the list at a field is gone after typing, by itself or put away, before anything else is done', async () => {
   const run = async (o) => { let open = 0; let left = o.stays ? 1e9 : 3; const seen = []; const listAt = async (a) => { open++; seen.push(a); return { ok: true, open: !!o.list && left-- > 0 }; };
-    const pc = form({ native: { listAt } }, { trustGiven: true, platform: 'darwin', listMs: 9000 }); const keys = () => pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo);
-    if (o.stays) { const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') left = 0; return push(c); }; }
+    const pc = form({ native: { listAt }, front: o.front }, { trustGiven: true, platform: 'darwin', listMs: 9000 }); const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') left = 0; return push(c); };
     await pc.begin('sign in'); await pc.do('click', { x: 100, y: 100 }); for (const [n, a] of o.steps) { const r = await pc.do(n, a); assert.strictEqual(r.ok, true, JSON.stringify(r)); } await pc.end();
-    return { keys: keys(), text: typed(pc), open, seen }; };
+    return { did: pc.calls.filter((c) => c[0] === 'key' || c[0] === 'type').map((c) => (c[0] === 'key' ? c[1].combo : 'type')).filter((x, i, l) => x !== l[i - 1]), text: typed(pc), open, seen }; };
   const one = [['type', { text: 'Given-by-the-user-7\n', given: true }]]; const two = [['type', { text: 'Given-by-the-user-7', given: true }], ['key', { combo: 'return' }]];
   for (const steps of [one, two]) {
-    let r = await run({ steps, list: true }); assert.deepStrictEqual([r.keys, r.text], [['return'], 'Given-by-the-user-7'], 'it closed by itself'); assert.strictEqual(r.open, 4); assert.strictEqual(r.seen[0].pid, 7); assert.ok(r.seen[0].w > 0);
-    r = await run({ steps, list: true, stays: true }); assert.deepStrictEqual(r.keys, ['escape', 'return'], 'it was put away'); r = await run({ steps }); assert.deepStrictEqual(r.keys, ['return']);
+    let r = await run({ steps, list: true }); assert.deepStrictEqual([r.did, r.text], [['type', 'return'], 'Given-by-the-user-7'], 'it closed by itself'); assert.strictEqual(r.open, 4); assert.strictEqual(r.seen[0].pid, 7); assert.ok(r.seen[0].w > 0);
+    r = await run({ steps, list: true, stays: true }); assert.deepStrictEqual(r.did, ['type', 'escape', 'return'], 'it was put away'); r = await run({ steps }); assert.deepStrictEqual(r.did, ['type', 'return']);
+    r = await run({ steps, list: true, stays: true, front: { name: 'Google Chrome', bundleId: 'com.google.Chrome', pid: 8 } }); assert.deepStrictEqual([r.did, r.open], [steps === one ? ['type'] : ['type', 'return'], 0], 'only Safari has it');
   }
-  const chosen = await run({ steps: [['type', { text: 'Given-by-the-user-7', given: true }], ['key', { combo: 'tab' }], ['key', { combo: 'return' }]], list: true, stays: true }); assert.deepStrictEqual([chosen.keys, chosen.open], [['tab', 'return'], 0], 'only a Return right after the typing');
+});
+
+test('live: a user name with a dot in a form is no web address: nothing is taken away behind it, and the list at it is put away', async () => {
+  for (const [app, listed] of [[{ name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 }, true], [{ name: 'Google Chrome', bundleId: 'com.google.Chrome', pid: 7 }, false]]) for (const page of [true, false]) {
+    let open = true; const listAt = async () => ({ ok: true, open }); const pc = computer({ front: app, controls: [{ ...button('User name', 100, 100), kind: 'text field', role: 'AXTextField', app }], native: { front: async () => app, listAt }, deps: { platform: 'darwin' } });
+    const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') open = false; return push(c); }; pc.focus = { role: 'AXTextField', label: 'User name', secure: false, page, frame: { x: 90, y: 90, w: 20, h: 20 } };
+    await pc.begin('sign in'); assert.strictEqual((await pc.do('type', { text: 'sam.miller\n' })).ok, true); await pc.end(); const keys = pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo); const text = typed(pc);
+    if (!page) { assert.deepStrictEqual([text, keys], ['sam.miller', ['forwarddelete', 'return']], 'the address bar'); continue; }
+    assert.deepStrictEqual([text, keys], listed ? ['sam.miller', ['escape', 'return']] : ['sam.miller\n', []], app.name);
+  }
+  const raw = { snap: 'x', nodes: [{ i: 1, p: 0, role: 'AXWindow', title: 'W', x: 0, y: 0, w: 800, h: 600 }, { i: 2, p: 1, role: 'AXTextField', title: 'Address', x: 10, y: 10, w: 300, h: 20 }, { i: 3, p: 1, role: 'AXWebArea', x: 0, y: 40, w: 800, h: 560 }, { i: 4, p: 3, role: 'AXTextField', title: 'User name', x: 10, y: 80, w: 200, h: 20 }] };
+  for (const [i, page] of [[1, false], [3, true]]) assert.strictEqual(buildSnapshot({ ...raw, nodes: raw.nodes.map((n, k) => (k === i ? { ...n, focused: true } : n)) }).focus.page, page);
 });

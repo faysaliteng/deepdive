@@ -7,22 +7,25 @@ browsers, in one go and without questions, with a pointer of its own beside your
 
 - **Talk to it.** "Hey Deepdive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
   is turned into text on your own computer.
-- **Your AI.** Claude Code or Claude Desktop, without an API key. Your own OpenAI or Gemini key. Or any service with the OpenAI chat format,
-  such as DeepSeek Flash, also one on your own computer.
+- **Your AI.** Claude Code or Claude Desktop, without an API key. A key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek or any other service that speaks the OpenAI
+  or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
 - **Fast hands.** A click, with a fresh look at the screen after it, takes about a quarter of a second; six clicks take about half a second. Up to 20 steps go into one answer. [Measure it yourself](#proof).
 - **No questions.** Your prompt is the permission. Before it sends something or deletes it for good, it waits 3 seconds so you can stop it.
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
-  and runs along with the text it writes. A small sign stands at the top of the screen as long as it works.
+  and runs along with the text it writes. A small sign stands at the top of the screen as long as it works,
+  and with the app a box at the right edge tells each step in words.
 - **Go on working.** That pointer is its own; your mouse stays yours. On a Mac you can go to another window at any time, and Deepdive carries on behind it.
   More [below](#its-own-pointer).
-- **Yours stays yours.** Passwords are blacked out before a picture leaves the computer. No open port, no telemetry.
+- **It signs in for you.** A password you give it goes into the right field. For a new account it makes a strong one, keeps it in your Mac's Keychain (on Windows, sealed
+  for your user) and types it only on that site.
+- **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry.
 
 Nothing here is a promise: [the proof](#proof) has the runs, and [how it compares](#how-it-compares) has the measured times against other free
 tools, also where they win. It is the engine behind *Deepdive* in [Akron Code](https://github.com/faysaliteng/akron-code).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
-machines, where every change runs 32 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
+machines, where every change runs 34 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
 and it can make mistakes, so stay near the screen while it runs.
 
 ## See it work
@@ -136,7 +139,7 @@ Most of that time is the AI. In earlier rounds of the same day, with older versi
 that now and then. With Claude, the sum took 4.7 s (Haiku 5.5) and 5.6 s (Sonnet), on a Claude plan and without an API key.
 Try it: `node bin/deepdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
 
-**It works on Windows:** [every change](https://github.com/faysaliteng/deepdive/actions/workflows/windows.yml) goes through 32 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
+**It works on Windows:** [every change](https://github.com/faysaliteng/deepdive/actions/workflows/windows.yml) goes through 34 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
 
 **Long jobs:** [the films above](#see-it-work), with a real clock in the corner.
 
@@ -152,11 +155,12 @@ Something wrong or out of date? Open an issue and we correct it.
 | | ChatGPT Skydive | Deepdive |
 | --- | --- | --- |
 | Systems | macOS 26 or later; Windows [since 18 December](https://openai.com/index/meet-skydive/) | macOS and Windows |
-| AI | OpenAI's own model | Claude, OpenAI Realtime, Gemini Live, or any service with the OpenAI chat format |
+| AI | OpenAI's own model | Claude, OpenAI Realtime, Gemini Live, any service with the OpenAI or the Anthropic format, or a model on your own computer |
 | Price | part of ChatGPT Pro and Business Premium: 5 to 25 hours a week, depending on the plan, then credits | free; you pay for the AI you use, for example your Claude plan |
 | How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | 1 to 3 s with Claude or DeepSeek Flash, for up to 20 steps at once |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | the same: 3 seconds, Escape twice stops it |
+| "I'm not a robot" checks | – | yours: it takes you to the box, waits, and goes on by itself |
 | You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
@@ -175,7 +179,7 @@ For work with many small looks, such as a game, Skydive is faster.
 | Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | – | behind your window, on all three | – | background mode, through the app's controls |
 | Steps in one answer | 20 | 8 | 6 | 12 | 1 | 40 |
 | Who says "done" | the screen and the files | the AI | a second AI call | a check per step | refused if no step had an effect | a check per step |
-| Password fields | blacked out; you type them | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
+| Password fields | blacked out; it types only one you gave it, or one it made for that site | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
 | Before sending, paying, deleting | rules in code, about 10 languages | asks | asks | – | rules in code, several languages | asks, by the button's label |
 | "Show me how", without clicking | yes | points | yes | – | yes | – |
 | Open port on your computer | none | local, with a secret path | local | none unless you want it | none unless you want it | local, with a token |
@@ -209,8 +213,9 @@ Deepdive got 3 forms wrong, 2 of them when Edge had put a new tab over the page.
 
 - **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
-- **Another AI service.** An address, a key and a model name: any service with the OpenAI chat format works when its model calls functions and sees pictures. While a
-  job runs, that service receives the words on your screen, and pictures of it when words are not enough.
+- **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. A model must be able to
+  call functions; one that cannot see works from the words on the screen alone. While a job runs, that service receives those words, and pictures when words are not enough.
+- **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With one of them, nothing leaves the computer. How good it is depends on the model.
 - **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds Deepdive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
@@ -218,6 +223,8 @@ Deepdive got 3 forms wrong, 2 of them when Edge had put a new tab over the page.
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
 - **The small bar.** Command+Shift+Space (Ctrl+Shift+Space on Windows) opens it over any app. You can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
+- **Passwords.** The settings list the ones Deepdive made, to copy or to remove. One you give it in the job is used for that job and left out of the history.
+- **The box.** At the right edge: what it does now and what it has done, with a button to stop. It is not in the pictures the AI gets, and can be turned off.
 - **History and settings.** Your last 50 jobs, encrypted, or no history at all; when it asks; pace; opening at sign-in.
 
 **Get it:** [Releases](https://github.com/faysaliteng/deepdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
@@ -290,8 +297,11 @@ API key is needed. This is one picture per step, not the live stream described b
 - **Your prompt is the permission.** Nobody is asked anything on the way. Before it sends something, deletes it for good, quits an app you did not
   speak of, or runs a line such as `rm` or `sudo`, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
   It pays only when your prompt speaks of buying or paying, after the same pause. Lines that would wipe a disk or run a remote script are refused.
-- **Your part stays yours.** Passwords, one-time codes, card numbers and "I'm not a robot" checks: it goes to the field, says "Your turn", and
-  carries on by itself when you are done. It does not solve such checks and holds no wallet. A password you give it is typed where it belongs. For a sign-up it makes a strong password and keeps it in your Keychain (on Windows, sealed for your user), typed only on the site it was made for; Settings lists them, where you can copy or remove one.
+- **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, Deepdive makes one of 20
+  characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
+  order and never sees that password. What the browser has filled in is used too.
+- **Your part stays yours.** Card numbers, codes you did not give it, and "I'm not a robot" checks: it goes to the field, says "Your turn", and
+  carries on by itself when you are done. It does not solve such checks, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `deepdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac" or "this PC", at the end "Deepdive is done")
@@ -328,7 +338,7 @@ the app's menu, so that yours is never touched.
   fields, checks which app and window are in front, and checks numbers in the final answer against the screen.
 - **The prompt is the permission; safety is in code.** A gate decides locally before every click, keystroke and key combo:
   it pauses 3 seconds before sending or deleting for good, pays only if the prompt spoke of it,
-  never types into password fields (handover) and refuses destructive shell lines. If the host supplies a judge (a small
+  types into a password field only what the user gave or what was made for that site, and refuses destructive shell lines. If the host supplies a judge (a small
   fast model, then the main model), it runs alongside, and its refusal stops the run; a step already made stays made.
   `approvals: 'ask'` asks per app and per risky step instead. A fail-closed audit hook refuses the action when the ledger
   cannot be written.
@@ -343,6 +353,9 @@ the app's menu, so that yours is never touched.
 ```bash
 node bin/deepdive.js run "open the browser and go to example.com"      # Claude Code, installed and signed in: no key
 node bin/deepdive.js run "add 2 and 3 in Calculator" --model haiku     # haiku is the fastest, sonnet the default, opus the strongest
+node bin/deepdive.js services                                          # the AI services it knows, and the ones running on this computer
+node bin/deepdive.js models --ai openrouter                            # the models of a service; the key is read from DEEPDIVE_AI_KEY
+node bin/deepdive.js run "add 2 and 3 in Calculator" --ai ollama --model qwen3-vl:8b
 export OPENAI_API_KEY=...              # or GEMINI_API_KEY with --backend gemini; read it from your secret store
 node bin/deepdive.js run "add 2 and 3" --app Calculator
 node bin/deepdive.js see --app Calculator                              # what it reads there, no AI
@@ -428,7 +441,7 @@ test/               runs with `npm test`; the one test that needs a live server 
 npm test                              # every test, no network, no real home folder touched
 DEEPDIVE_LIVE_BASE_URL=… DEEPDIVE_LIVE_API_KEY=… DEEPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
-node test/windows-live.js pictures    # Windows only: 32 checks in real apps
+node test/windows-live.js pictures    # Windows only: 34 checks in real apps
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
