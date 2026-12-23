@@ -83,6 +83,7 @@ function instructions({ coords = 'px', platform = process.platform } = {}) {
     platform === 'win32'
       ? 'In a form: click the first field and fill the rest with the keyboard, all in one do: type, key tab, type. Tab goes to the next field, typing the first letters of an entry chooses it in a list, space ticks a box. Select what a field already holds with cmd+a before you type.'
       : 'In a form, put the fields into one do: click a field, select what it already holds with cmd+a, type, and so on.',
+    'Never use a page\'s find (cmd+f) to reach a field or a button: click it. A value you pass on, such as an order number or a total, has to be read in a frame first; never make one up.',
     'Send a form only after you have read every filled field in a frame and all of them are right. Never send the same form a second time to correct it; call ask instead.',
     'In Terminal, work only in the window Deepdive opened for you; never type into another tab. End a command with \\n so it runs in one step.',
     'Never type passwords, one-time codes or card numbers; use ask. The task is your permission for the steps it needs, and for nothing else: never send, pay, delete or share something it did not ask for. Before such a step Deepdive itself waits a moment so that the user can stop it.',
@@ -166,7 +167,7 @@ function createLiveLoop(deps = {}) {
       emit({ type: 'deepdive', kind: 'ended', ...summary });
       return summary;
     }
-    r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState);
+    r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0;
     log({ kind: 'run_start', runId: r.runId, task: r.task.slice(0, 200), app, mode: 'live', speed: prof.name });
     emit({ type: 'deepdive', kind: 'started', runId: r.runId, task: r.task, app, mode: 'live', background: r.mode === 'background', speed: prof.name, surface: 'native', live: true });
     label('Deepdive is watching your screen');
@@ -186,7 +187,7 @@ function createLiveLoop(deps = {}) {
     /** The target app's snapshot (pid, name, password-field masks, front window) — cheap, read before a frame goes out. */
     async function appSnapshot() {
       if (!engine) return null;
-      try { const v = await engine.see({ app: r.app || undefined }); r.lastView = { v, at: now(), actions: r.actions }; return v.snapshot; } catch (_) { return null; }
+      try { const v = await engine.see({ app: r.app || undefined }); r.lastView = { v, at: now(), actions: r.actions }; for (const c of codesIn(screenText(v.text))) r.codes.add(c); return v.snapshot; } catch (_) { return null; }
     }
     const noteApp = (snap) => {
       if (!snap || !snap.app) return;
@@ -398,8 +399,10 @@ function createLiveLoop(deps = {}) {
       try { const v = known || await engine.see({ app: r.app || undefined }); if (!known) r.lastView = { v, at: now(), actions: r.actions }; text = String(v.text || ''); snap = v.snapshot; } catch (_) { return unknown; }
       const plain = (x) => String(x).replace(/[\s.,'\u2019\u00a0\u202f\u200b-\u200f\u2066-\u2069]/g, '').toLowerCase();
       // Element ids and frames of the listing are not screen text.
-      const seen = plain(text.replace(/^\s*\[e\d+\]/gm, ' ').replace(/\(-?\d+,-?\d+ \d+×\d+\)/g, ' '));
+      const seen = plain(screenText(text));
       if (!seen || (expected && !plain(expected))) return unknown;
+      const words = expected || r.session.patient || /\d/.test(claim) ? [] : [...new Set(String(claim).toLowerCase().match(/\p{L}{4,}/gu) || [])];
+      if (words.length && words.filter((w) => seen.includes(plain(w))).length * 2 < words.length) return [String(claim).slice(0, 80)];
       let missing = (expected ? [expected] : [...new Set((String(claim).match(/\d[\d.,]*\d|\d/g) || []))]).filter((n) => !seen.includes(plain(n)));
       // The listing shortens long values: read the text of the front window's own text elements whole before saying no. It stays on this Mac.
       const front = frontWindow(snap);
@@ -447,7 +450,7 @@ function createLiveLoop(deps = {}) {
       asked = false;
       const a = call.args || {};
       // Some models send the Return at the end as the two characters \\ and n; only there, so a path like C:\\new stays what it is.
-      if (call.name === 'type' && typeof a.text === 'string') a.text = a.text.replace(/(?:\\r)?\\n$/, '\n');
+      if (call.name === 'type' && typeof a.text === 'string') a.text = lineBreaks(a.text);
       const fid = Number(a.frame_id) || 0;
       const fr = fid ? r.frames.get(fid) : null;
       const obsToCmdMs = fr && !call.chained ? Math.max(0, call.at - fr.asOf) : null;
@@ -473,7 +476,9 @@ function createLiveLoop(deps = {}) {
         return finish({ ok: false, stale: true, reason: why === 'unknown frame' ? 'unknown frame id; here is a fresh one' : why === 'user input since' ? 'the user acted after that frame; here is a fresh one' : 'the screen changed after that frame; look at the fresh one before the next command' });
       }
       switch (call.name) {
-        case 'look': return finish(++r.looks > 2 ? { ok: true, reason: 'You have looked several times and nothing was done in between. Do the next step now, start over with other steps, or call ask.' } : { ok: true });
+        case 'look':
+          if (r.looks >= 9) { r.endWith = { status: 'failed', message: 'The model kept looking at the screen without doing anything, so the job was stopped. What was done so far is still there.' }; return finish({ ok: true }); }
+          return finish(++r.looks > 2 ? { ok: true, reason: 'You have looked several times and nothing was done in between. Do the next step now, start over with other steps, or call ask.' } : { ok: true });
         case 'wait': {
           // The first wait after an action is short (the screen was already let settle); a repeated one gets its full time. A change ends it.
           const ms = Math.max(50, Math.min(r.waits++ ? 5000 : 500, Number(a.ms) || 500));
@@ -492,7 +497,7 @@ function createLiveLoop(deps = {}) {
             let known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;
             for (const t1 = now(); stillGood() && !r.paused;) { gone = await notOnScreen('', want, known); known = null; if (!gone.length || now() - t1 > (r.session.looked ? 3000 : 1000)) break; await sleep(150); }
             log({ kind: 'verify', claim: want.slice(0, 200), missing: gone });
-            if (gone.length) { if (!r.session.looked) r.expect = want; return finish({ ok: true, check: true, reason: `"${want}" is not on the screen, so the job is still open. If a step was missing, send just that one.` }); }
+            if (gone.length) { if (!r.session.looked) r.expect = want; return finish({ ok: true, check: true, reason: `"${want}" is not on the screen, so the job is still open. The steps before it were done: do not send them again. Go on from what the frame shows; when it shows the finished task, call done quoting it, and leave expect out if that text was a guess.` }); }
             const open = await unfinished({ dialog: true });
             if (open) return finish({ ok: true, check: true, reason: open });
             await sendFrame(false); // a new picture only when something changed since the last one
@@ -503,12 +508,16 @@ function createLiveLoop(deps = {}) {
           // command answers a picture (`looked`) has already seen the one after the last action.
           if (!r.verified && !(r.session.looked && fr && fid >= r.minFrame && fr.asOf > r.lastUserInputAt)) { r.verified = true; r.claim = String(a.text || 'Done.'); log({ kind: 'verify', claim: r.claim.slice(0, 200) }); return finish({ ok: true, check: true, reason: 'Final check: read the fresh frame that follows and compare it with the task word by word: the same numbers, names and address as asked (for a calculation, the expression shown must be the one asked for). If anything differs, put it right and continue. If it all matches, call done again quoting exactly what you read there.' }); }
           const claim = String(a.text || r.claim || 'Done.');
-          const missing = await notOnScreen(claim);
+          const open = await unfinished();
+          // A file that was not there before and is there now proves the job better than any words on the screen.
+          if (open && r.unsaved++ < 2) { log({ kind: 'verify', claim: claim.slice(0, 200), missing: r.files }); return finish({ ok: false, check: true, reason: `Not accepted: ${open}` }); }
+          const missing = r.awaited && !/\d/.test(claim) ? [] : await notOnScreen(claim);
           // A number worked out in the model's head is not a result: it has to stand on the screen.
           // Asked once when the model has seen the last picture: some apps (DaVinci Resolve) tell little of their text.
           if (missing.length && r.unseen++ < (r.session.looked ? 1 : 2)) { log({ kind: 'verify', claim: claim.slice(0, 200), missing }); return finish({ ok: false, check: true, reason: `Not accepted: ${missing.map((x) => `"${x}"`).join(', ')} is nowhere in the app's text, so the task is not finished on the screen. Look at the frame, finish the task there, and report only what it shows.` }); }
-          const open = await unfinished();
-          if (open && r.unsaved++ < 2) { log({ kind: 'verify', claim: claim.slice(0, 200), missing: r.files }); return finish({ ok: false, check: true, reason: `Not accepted: ${open}` }); }
+          const own = r.session.patient ? [] : codesIn(claim).filter((c) => r.madeUp.has(c));
+          if (own.length && r.invented++ < 2) { log({ kind: 'verify', claim: claim.slice(0, 200), missing: own }); return finish({ ok: false, check: true, reason: `Not accepted: "${claim.slice(0, 80)}" stands there only because you typed it; that value was neither in the task nor on any screen before. Find the real one on the screen and correct it, and do what is still missing for it.` }); }
+          if (own.length) missing.push(`${own[0]} (typed, never read from a screen)`);
           if (open) missing.push(r.files[0]);
           r.endWith = missing.length ? { status: 'done', message: `${claim} (not confirmed: ${missing.join(', ')} was not found on the screen)`, unconfirmed: missing } : { status: 'done', message: claim };
           return finish({ ok: true });
@@ -539,6 +548,7 @@ function createLiveLoop(deps = {}) {
       if (call.name === 'click' && r.session.closer === 'miss' && !bears(aimed, a.target)) {
         const own = await namedPoint(a.target);
         if (own) { log({ kind: 'placed', target: String(a.target).slice(0, 60), from: pt, to: own.pt }); pt = own.pt; aimed = own.el; placed = true; cursor(pt.x, pt.y, '', false); }
+        else log({ kind: 'unplaced', target: String(a.target || '').slice(0, 60), under: aimed ? `${aimed.kind} "${aimed.label.slice(0, 40)}"` : '', listed: ((r.lastView && r.lastView.v && r.lastView.v.snapshot && r.lastView.v.snapshot.elements) || []).length });
       }
       if (call.name === 'click' && r.session.closer && !fr.closer && !(aimed && bears(aimed, a.target))) {
         if (++r.closerInARow > 4) { r.closerInARow = 0; return finish({ ok: false, reason: 'that target could not be placed; use the keyboard, or another way' }); }
@@ -649,7 +659,7 @@ function createLiveLoop(deps = {}) {
           const going = native.drag({ x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid }); cursor(to.x, to.y, safe.slice(0, 40), false, 200); await going;
           return finish({ ok: true, via: 'drag', under });
         }
-        if (call.name === 'type') { const text = cmd.text; if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 
+        if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 
           // In short parts, so Stop, the user's hand or another app coming to the front ends the typing at once.
           let typed = 0;
           for (const part of chunksOf(text)) {
@@ -849,6 +859,15 @@ function createLiveLoop(deps = {}) {
 function cardText(t) { const s = String(t || ''); const v = s.replace(/\r?\n/g, ' ⏎ ').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '�').trim(); return v.length > 600 ? `${v.slice(0, 400)} … ${v.slice(-180)} (${s.length} characters)` : v; }
 
 const sameRect = (a, b) => (!a && !b) || !!(a && b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 2));
+/** Some models write a line break out as \\n: at the end always, inside only where it cannot be part of a path or of code. */
+function lineBreaks(text) {
+  const t = text.replace(/(?:\\r)?\\n$/, '\n');
+  return /\\n/.test(t) && !/[a-z]:\\|\\\\|\\(?!r?\\?n)|["'`{}<>;=()]|\n./i.test(t) ? t.replace(/(?:\\r)?\\n/g, '\n') : t;
+}
+/** Order numbers, totals and the like: what a run has to read, never to make up. */
+const codesIn = (text) => (String(text || '').match(/[\p{L}\d][\p{L}\d.,:/-]*\d[\p{L}\d]*/gu) || []).filter((x) => (x.match(/\d/g) || []).length >= 3).map((x) => x.replace(/[^\p{L}\d]/gu, '').toLowerCase());
+/** A listing without its element ids and frames. */
+const screenText = (t) => String(t || '').replace(/^\s*\[e\d+\]/gm, ' ').replace(/\(-?\d+,-?\d+ \d+×\d+\)/g, ' ');
 /** Which window of the listing is the front one (1, 2, …), or 0 when that is not known. */
 const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).findIndex((x) => sameRect(x.frame, snap.windowFrame)) + 1 : 0);
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */

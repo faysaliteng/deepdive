@@ -26,7 +26,7 @@ function screen(controls, { closer = 'miss', app = 'Shop', text = () => 'view', 
     hit: async ({ x, y }) => { const c = at(x, y); return c ? { ok: true, hit: true, pid: 7, app: front, node: { role: ROLE[c.kind] || 'AXButton', title: c.label, enabled: true, ...c.frame } } : { ok: true, hit: false }; },
     clickAt: async (o) => { calls.push(['click', o.x, o.y]); bump(); if (state.onClick) state.onClick(o); return { ok: true }; },
     drag: async (o) => { calls.push(['drag', o.x, o.y, o.x2, o.y2]); bump(); return { ok: true }; },
-    type: async (o) => { calls.push(['type', o.text]); bump(); return { ok: true }; }, key: async (o) => { calls.push(['key', o.combo]); bump(); return { ok: true }; },
+    type: async (o) => { calls.push(['type', o.text]); bump(); if (state.onType) state.onType(o); return { ok: true }; }, key: async (o) => { calls.push(['key', o.combo]); bump(); return { ok: true }; },
     scroll: async () => ({ ok: true }), move: async () => ({ ok: true }), node: async () => ({ ok: true }),
   };
   const watcher = { start: async () => { bump(); return { ok: true, width: 400, height: 200 }; }, stop: async () => ({ ok: true }), status: async () => ({ ok: true, watching: true, frameId: id, capturedAt: t }), lastError: () => '', settle: async () => ({ settled: true }),
@@ -90,7 +90,7 @@ test('a file the task names has to exist before the job is done', async () => {
 
 test('files that were there before, that the system does not tell about, or that are web addresses hold nothing up', async () => {
   for (const [task, files] of [['open "C:\\My files\\a b.txt"', { 'C:\\My files\\a b.txt': true }], ['read ~/Documents/x.txt', { '~/Documents/x.txt': null }], ['open https://example.com/users/a.html', {}]]) {
-    const h = screen([], { files }); await h.begin(task); h.s.call('done', { text: 'Done.' });
+    const h = screen([], { files, text: () => 'Done' }); await h.begin(task); h.s.call('done', { text: 'Done.' });
     const out = await h.run; assert.strictEqual(out.status, 'done', task); assert.strictEqual(out.unconfirmed, undefined, task); h.end();
   }
 });
@@ -137,4 +137,42 @@ test('the model is told how to fill a form, and never to send one twice', () => 
   const win = instructions({ coords: 'k1000', platform: 'win32' });
   assert.match(win, /Tab goes to the next field/); assert.match(win, /ctrl\+a/); assert.match(win, /Never send the same form a second time/);
   assert.doesNotMatch(instructions({ coords: 'k1000', platform: 'darwin' }), /Tab goes to the next field/);
+});
+
+test('line breaks a model wrote out become real ones, but never inside a path or code', async () => {
+  const h = screen([]); await h.begin('write a list');
+  const typed = async (text) => { h.calls.length = 0; h.s.call('type', { text }); await settle(); return h.calls.filter((c) => c[0] === 'type').map((c) => c[1]).join(''); };
+  const seenKeys = async (text) => { const t = await typed(text); return { t, breaks: h.calls.filter((c) => c[0] === 'key').length + (t.match(/\n/g) || []).length }; };
+  const list = await seenKeys('Shopping\\nmilk\\neggs'); assert.doesNotMatch(list.t, /\\n/); assert.ok(list.breaks >= 2, JSON.stringify(h.calls));
+  assert.match(await typed('C:\\work\\number.txt'), /\\number/);
+  assert.match(await typed('print("a\\nb")'), /\\nb/);
+  h.loop.stop(); await h.run; h.end();
+});
+
+test('a model that only looks and never acts is stopped', async () => {
+  const h = screen([]); await h.begin('do something');
+  for (let i = 0; i < 12 && h.loop.status().running; i++) { h.s.call('look', {}); await settle(); }
+  const out = await h.run; assert.strictEqual(out.status, 'failed'); assert.match(out.message, /kept looking/); assert.strictEqual(h.s.results.length, 10); h.end();
+});
+
+test('"Order confirmed" is not believed when the screen does not say so', async () => {
+  let page = 'Test shop Name Article Order'; const h = screen([], { text: () => page });
+  await h.begin('order a hat');
+  h.s.call('done', { text: 'Your order was confirmed' }); await settle();
+  assert.match(h.s.results[0].reason, /Not accepted/); assert.strictEqual(h.loop.status().running, true);
+  page = 'Order received. Thank you'; h.s.call('done', { text: 'Order received' });
+  const out = await h.run; assert.strictEqual(out.message, 'Order received'); h.end();
+});
+
+test('a value the model made up and typed proves nothing; one it has read, or was given, does', async () => {
+  let page = 'Test shop'; const h = screen([], { text: () => page });
+  await h.begin('write the order number into Notepad, reference 7788');
+  let typed = ''; h.state.onType = (o) => { typed += o.text; page = `Notepad ${typed}`; };
+  h.s.call('type', { text: 'ORD-88888' }); await settle();
+  h.s.call('done', { text: 'ORD-88888' }); await settle();
+  assert.match(h.s.results[1].reason, /only because you typed it/);
+  page = 'Order received WX-4821'; h.s.call('look', {}); await settle();
+  typed = ''; h.s.call('type', { text: 'WX-4821 7788' }); await settle();
+  h.s.call('done', { text: 'WX-4821 7788' });
+  const out = await h.run; assert.strictEqual(out.status, 'done'); assert.strictEqual(out.unconfirmed, undefined); h.end();
 });
