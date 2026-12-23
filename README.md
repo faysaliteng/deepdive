@@ -155,7 +155,7 @@ Something wrong or out of date? Open an issue and we correct it.
 | | ChatGPT Skydive | SwoopDive |
 | --- | --- | --- |
 | Systems | macOS 26 or later; Windows [since 18 December](https://openai.com/index/meet-skydive/) | macOS and Windows |
-| AI | OpenAI's own model | Claude, OpenAI Realtime, Gemini Live, any service with the OpenAI or the Anthropic format, or a model on your own computer |
+| AI | OpenAI's GPT-6.1 Terra, no choice | Claude, OpenAI Realtime, Gemini Live, any service with the OpenAI or the Anthropic format, or a model on your own computer |
 | Price | part of ChatGPT Pro and Business Premium: 5 to 25 hours a week, depending on the plan, then credits | free; you pay for the AI you use, for example your Claude plan |
 | How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | 1 to 3 s with Claude or DeepSeek Flash, for up to 20 steps at once |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
@@ -165,8 +165,9 @@ Something wrong or out of date? Open an issue and we correct it.
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
 
-**Where Skydive is ahead: the AI.** OpenAI runs a model made for this on its own machines, and it answers several times faster than any model we can
-connect. SwoopDive makes up for part of that: it sends many steps at once, clicks by name without looking first, and ends a job by itself.
+**Where Skydive is ahead: reaction.** Its model, GPT-6.1 Terra, is also in OpenAI's API, but Skydive streams live video of the desktop to it on servers tuned for that
+([OpenAI](https://openai.com/index/meet-skydive/)), and so it answers several times faster than any model we can connect. SwoopDive's AI gets a new picture after each
+action or group of actions. SwoopDive makes up for part of that: it sends many steps at once, clicks by name without looking first, and ends a job by itself.
 For work with many small looks, such as a game, Skydive is faster.
 
 ### With other free projects
