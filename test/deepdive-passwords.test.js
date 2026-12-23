@@ -73,7 +73,8 @@ test('snapshot: a password field tells whether it is filled and which page it is
     { i: 2, p: 0, d: 1, role: 'AXWebArea', url: 'https://evil.example', x: 0, y: 50, w: 800, h: 500 }, { i: 3, p: 2, d: 2, role: 'AXTextField', title: 'Address', value: 'https://shop.example', x: 10, y: 60, w: 100, h: 20 },
     { i: 4, p: 2, d: 2, role: 'AXTextField', subrole: 'AXSecureTextField', title: 'Password', value: '•••••••', focused: true, x: 10, y: 90, w: 100, h: 20 }, { i: 5, p: 0, d: 1, role: 'AXTextField', subrole: 'AXSecureTextField', title: 'PIN', x: 300, y: 10, w: 100, h: 20 }] };
   const s = buildSnapshot(raw); const [b, a] = ['PIN', 'Password'].map((l) => s.elements.find((e) => e.secure && e.label === l)); assert.deepStrictEqual([a.filled, a.page, a.site, a.value], [true, true, 'evil.example', ''], 'by the page around it, whatever stands on that page');
-  assert.deepStrictEqual([b.filled, b.page, b.site], [false, false, '']); assert.deepStrictEqual([s.focus.secure, s.focus.filled, s.focus.site], [true, true, 'evil.example']); assert.match(renderSnapshot(s), /secure, filled in/); assert.ok(!/•/.test(renderSnapshot(s)));
+  assert.deepStrictEqual([b.filled, b.page, b.site], [false, false, '']);
+  const win = { snap: 'w', nodes: [raw.nodes[0], { ...raw.nodes[2], role: 'AXTextArea', nativeRole: 'Document' }, { ...raw.nodes[4], value: undefined, filled: true }] }; const w = buildSnapshot(win).elements.find((e) => e.secure); assert.deepStrictEqual([w.filled, w.page, w.site], [true, true, 'evil.example'], 'as Windows tells it'); assert.deepStrictEqual([s.focus.secure, s.focus.filled, s.focus.site], [true, true, 'evil.example']); assert.match(renderSnapshot(s), /secure, filled in/); assert.ok(!/•/.test(renderSnapshot(s)));
 });
 
 test('gate: with the keyboard in a password field a shortcut of the app goes through, what types or pastes does not', () => {

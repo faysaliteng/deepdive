@@ -497,6 +497,11 @@ public static class Helper {
       if (string.IsNullOrEmpty(s)) { object t = Cached(e, RangeValuePattern.ValueProperty); if (t is double && RoleOf(e) != "ScrollBar" && ((double)t) != 0) s = ((double)t).ToString(System.Globalization.CultureInfo.InvariantCulture); }
       if (!string.IsNullOrEmpty(s)) n["value"] = Clip(s, 120);
     }
+    // Where a page comes from, by the browser's own word: a saved password is typed only there. Never the rest of its address.
+    if (RoleOf(e) == "Document") {
+      string f = Cached(e, AutomationElement.FrameworkIdProperty) as string; Uri u;
+      if ((f == "Chrome" || f == "Gecko") && Uri.TryCreate(Cached(e, ValuePattern.ValueProperty) as string, UriKind.Absolute, out u) && !string.IsNullOrEmpty(u.Host)) n["url"] = u.Scheme + "://" + u.Authority;
+    }
     object en = Cached(e, AutomationElement.IsEnabledProperty); if (en is bool && !(bool)en) n["enabled"] = false;
     if (focus != null && Same(Cached(e, AutomationElement.RuntimeIdProperty) as int[], focus)) n["focused"] = true;
     if (seen) { List<string> a = new List<string>(); foreach (object[] p in PATTERNS) if (Is(Cached(e, (AutomationProperty)p[0])) && !a.Contains((string)p[1])) a.Add((string)p[1]); if (a.Count > 0) n["actions"] = a; }

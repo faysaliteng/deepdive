@@ -126,7 +126,7 @@ function buildSnapshot(raw, o = {}) {
     });
   }
   // Which site a password field belongs to: that of the page (or the frame in it) around the field, as the browser tells it.
-  const siteAround = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea') return { page: true, site: siteOf(q.url || q.value) }; return { page: false, site: '' }; };
+  const siteAround = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea' || q.url) return { page: true, site: siteOf(q.url) }; return { page: false, site: '' }; };
   for (const e of elements) if (e.secure) Object.assign(e, siteAround(byIndex.get(e.index)));
   const byId = new Map(elements.map((e) => [e.id, e]));
   const app = raw && raw.app && typeof raw.app === 'object' ? raw.app : {};
