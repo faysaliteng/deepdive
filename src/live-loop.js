@@ -133,7 +133,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
@@ -459,13 +459,14 @@ function createLiveLoop(deps = {}) {
       }
     };
     // After a password was sent Safari asks whether to keep it, in a sheet that takes the next keys: a Return would say yes. Nobody gave that order, so
-    // it is answered with "Not Now", unless the step is a click on the question itself. The sheet is there about 0.3 s after the form was sent.
+    // it is answered with "Not Now", unless the step is a click on the question itself. It is there about 0.3 s after the form was sent, on a slow site later.
+    // A sheet with a password field in it is no such question: it asks for a password.
     const sent = () => { if (r.mayAsk) { r.mayAsk = false; r.sentAt = now(); } };
-    const saveAsked = async () => { const v = await appSnapshot(); const s = v && v.sheet; return s && s.buttons.length >= 2 && !s.field && speaks(s.words) ? s : null; };
+    const saveAsked = async () => { const v = await appSnapshot(); const s = v && v.sheet; return s && s.buttons.length >= 2 && !s.secure && speaks(s.words) ? s : null; };
     const notNow = async (call, name, at) => {
-      if (!r.sentAt) return false; let s = null; while (stillGood() && !r.paused && !(s = await saveAsked()) && now() - r.sentAt < saveMs) await sleep(60);
-      r.sentAt = 0; if (!s || !stillGood() || r.paused) return false;
-      const f = s.frame; if (call.name === 'click' && (name ? s.buttons.some((b) => b.toLowerCase() === String(name).trim().toLowerCase()) : at && f && at.x >= f.x && at.x <= f.x + f.w && at.y >= f.y && at.y <= f.y + f.h)) return false;
+      if (!r.sentAt) return false; if (now() - r.sentAt > askMs) { r.sentAt = 0; return false; } let s = null; while (stillGood() && !r.paused && !(s = await saveAsked()) && now() - r.sentAt < saveMs) await sleep(60);
+      r.onAsked = false; if (!s || !stillGood() || r.paused) return false; r.sentAt = 0;
+      const f = s.frame; if (call.name === 'click' && (name ? s.buttons.some((b) => b.toLowerCase() === String(name).trim().toLowerCase()) : at && f && at.x >= f.x && at.x <= f.x + f.w && at.y >= f.y && at.y <= f.y + f.h)) { r.onAsked = true; return false; }
       await native.key({ combo: 'escape' }); for (let i = 0; i < 25 && stillGood() && !r.paused && await saveAsked(); i++) await sleep(60);
       log({ kind: 'not_now' }); return true;
     };
@@ -957,6 +958,8 @@ function createLiveLoop(deps = {}) {
           const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(named && named.menu ? { menu: true } : {}) });
           // The entries of a menu that is open only for Deepdive are told, no picture shows them; the person sees them on the overlay.
           let entries = ''; if ((named && named.menu && named.more) || (did && did.menu)) { try { const open = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar); menuOn(open); entries = open.filter((m) => m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} } else menuOn([]);
+          // Safari takes a click on this question only from a person's own mouse.
+          if (r.onAsked) { r.onAsked = false; let there = true; for (let i = 0; i < 12 && there; i++) { await sleep(60); there = !!(await saveAsked()); } if (there) { r.sentAt = now(); return finish({ ok: false, under, reason: 'the browser takes that click only from the user themselves. Press escape for "not now", or call ask so that the user clicks it' }); } }
           return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
         }
         if (call.name === 'drag') {

@@ -152,7 +152,7 @@ function buildSnapshot(raw, o = {}) {
   if (asking) {
     const inside = nodes.filter((n) => { for (let q = byIndex.get(n.p), k = 0; q && k < 40; q = byIndex.get(q.p), k++) if (q === asking) return true; return false; });
     sheet = { words: clip(inside.filter((n) => n.role === 'AXStaticText').map((n) => String(n.value || n.title || n.desc || '')).join(' ').trim(), 300), buttons: inside.filter((n) => n.role === 'AXButton').map((n) => labelOf(n)).filter(Boolean),
-      field: inside.some((n) => /TextField|TextArea/.test(String(n.role))), frame: hasFrame(asking) ? { x: Number(asking.x), y: Number(asking.y), w: Number(asking.w), h: Number(asking.h) } : null };
+      secure: inside.some(isSecureNode), frame: hasFrame(asking) ? { x: Number(asking.x), y: Number(asking.y), w: Number(asking.w), h: Number(asking.h) } : null };
   }
   // `true`/`false` from a helper that reports it; null when the helper is older and cannot say.
   const focusKnown = raw && typeof raw.focusKnown === 'boolean' ? (raw.focusKnown || !!focus) : (focus ? true : null);
