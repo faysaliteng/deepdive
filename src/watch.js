@@ -15,10 +15,10 @@ function createWatcher({ native, now = Date.now } = {}) {
   let lastError = '';
 
   /** `pid`: capture that app's windows only; `crop` `{x,y,w,h}` in screen points: the frame is that rectangle (the target's front window). */
-  async function start({ fps = 4, scale = 0.25, pid, excludeBundle, excludePid, crop, maxSide } = {}) {
+  async function start({ fps = 4, scale = 0.25, pid, excludeBundle, excludePid, crop, near, maxSide } = {}) {
     if (typeof native.watchStart !== 'function') { lastError = 'no watcher in this native layer'; return { ok: false, error: lastError }; }
     try {
-      const r = await native.watchStart({ fps, scale, pid, excludeBundle, excludePid, maxSide, crop: crop && crop.w > 0 && crop.h > 0 ? { x: Math.round(crop.x), y: Math.round(crop.y), w: Math.round(crop.w), h: Math.round(crop.h) } : undefined });
+      const r = await native.watchStart({ fps, scale, pid, excludeBundle, excludePid, maxSide, near: near || undefined, crop: crop && crop.w > 0 && crop.h > 0 ? { x: Math.round(crop.x), y: Math.round(crop.y), w: Math.round(crop.w), h: Math.round(crop.h) } : undefined });
       on = !!(r && r.ok);
       info = r;
       if (!on) lastError = String((r && r.error) || 'watch_start failed');
@@ -43,8 +43,11 @@ function createWatcher({ native, now = Date.now } = {}) {
   /**
    * Wait until the screen has been still for `quietMs`, or `budgetMs` is spent. Resolves
    * `{ settled, waitedMs, stillMs, polls }`; `settled: null` when the watcher is not running.
+   * `since`: the status from just before an action. Then it is that action's effect that counts: an app gets `firstMs` to
+   * begin with something, and stillness is measured from there. `changed: false`: not one pixel is different.
    */
-  async function settle({ quietMs = 200, budgetMs = 900, intervalMs = 60, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  async function settle({ quietMs = 200, budgetMs = 900, intervalMs = 60, since = null, firstMs = 150, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    if (since && on) return effect({ quietMs, budgetMs, intervalMs, since, firstMs, sleep });
     if (!on) return { settled: null, waitedMs: 0, stillMs: null, polls: 0 };
     const t0 = now();
     let polls = 0;
@@ -58,7 +61,30 @@ function createWatcher({ native, now = Date.now } = {}) {
       await sleep(intervalMs);
     }
   }
-  return { start, stop, status, frame, settle, isOn: () => on, info: () => info, lastError: () => lastError };
+  async function effect({ quietMs, budgetMs, intervalMs, since, firstMs, sleep }) {
+    const t0 = now(); let polls = 0; let began = 0;
+    // A film or an advert was playing already: there is no stillness to wait for.
+    const budget = since.stillMs < 200 ? Math.min(budgetMs, 300) : budgetMs;
+    for (;;) {
+      const st = await status(); polls++; const t = now(); const waitedMs = t - t0;
+      if (!st) return { settled: null, changed: null, waitedMs, stillMs: null, polls };
+      if (!began && st.frameId !== since.frameId) began = t;
+      const out = (settled) => ({ settled, changed: !!began, waitedMs, stillMs: st.stillMs, polls });
+      if (began ? t - began >= quietMs && st.stillMs >= quietMs : waitedMs >= firstMs) return out(true);
+      if (waitedMs >= budget) return out(false);
+      await sleep(intervalMs);
+    }
+  }
+  /** The words in the newest picture as lines `{ text, x, y, w, h }`, read on this computer; null when that is not possible or takes longer than `budgetMs`. */
+  async function words({ mask = [], budgetMs = 2500, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    if (!on || typeof native.ocr !== 'function') return null;
+    const t0 = now();
+    try {
+      for (let first = true; now() - t0 <= budgetMs; first = false) { const r = await native.ocr({ fresh: first, mask }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(40); }
+    } catch (e) { lastError = String(e && e.message || e); }
+    return null;
+  }
+  return { words, start, stop, status, frame, settle, isOn: () => on, info: () => info, lastError: () => lastError };
 }
 
 module.exports = { createWatcher };

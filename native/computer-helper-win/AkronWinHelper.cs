@@ -204,6 +204,7 @@ public static class Helper {
       case "watch_start": return WatchStart(r);
       case "watch_stop": WatchStop(); return D("ok", true);
       case "watch_status": return WatchStatus();
+      case "patch": return Patch(r);
       case "frame": return Frame(r);
       case "signal": return D("ok", true);
       default: throw new HelperError("bad_cmd", "unknown command " + Str(r, "cmd"));
@@ -616,10 +617,24 @@ public static class Helper {
     IntPtr fg = Native.GetForegroundWindow(); if (fg != IntPtr.Zero && RealPid(fg) == pid) return fg;
     throw new HelperError("not_target", "the focused window is not process " + pid);
   }
+  static Native.INPUT CharInput(char c, bool up) { Native.INPUT a = new Native.INPUT(); a.type = 1; a.u.ki.wScan = c; a.u.ki.dwFlags = up ? 6u : 4u; a.u.ki.dwExtraInfo = MARK; return a; }
+  /// A long text, up to 32 characters handed to Windows at a time, which keeps them in order; line ends and tabs stay real keys.
+  static Dictionary<string, object> TypeChunks(string s) {
+    List<Native.INPUT> part = new List<Native.INPUT>();
+    for (int i = 0; i <= s.Length; i++) {
+      char c = i < s.Length ? s[i] : '\0'; bool end = i == s.Length, key = !end && (c == '\n' || c == '\r' || c == '\t');
+      if (part.Count > 0 && (end || key || (part.Count >= 64 && !char.IsLowSurrogate(c)))) { Press(part.ToArray()); part.Clear(); lastPost = Native.GetTickCount(); posted = true; Thread.Sleep(8); }
+      if (end) break;
+      if (key) { int vk = c == '\t' ? 0x09 : 0x0D; Press(KeyInput(vk, false), KeyInput(vk, true)); Thread.Sleep(12); }
+      else { part.Add(CharInput(c, false)); part.Add(CharInput(c, true)); }
+    }
+    Mark(); return D("ok", true, "via", "send-input", "chars", s.Length, "chunks", true);
+  }
   static Dictionary<string, object> TypeText(Dictionary<string, object> r) {
     string s = Str(r, "text").Replace("\r\n", "\n"); int pid = (int)Num(r, "pid", 0), delay = (int)Clamp(Num(r, "keyDelayMs", 8), 0, 200);
     IntPtr h = pid > 0 ? Focused(pid) : IntPtr.Zero;
     if (pid <= 0) Reachable(Native.GetForegroundWindow());
+    if (pid <= 0 && Yes(r, "chunks")) return TypeChunks(s);
     foreach (char c in s) {
       int vk = c == '\n' || c == '\r' ? 0x0D : c == '\t' ? 0x09 : 0;
       if (pid > 0) { if (vk != 0) { Native.PostMessage(h, 0x100, new IntPtr(vk), IntPtr.Zero); Native.PostMessage(h, 0x101, new IntPtr(vk), IntPtr.Zero); } else Native.PostMessage(h, 0x102, new IntPtr(c), IntPtr.Zero); }
@@ -652,7 +667,8 @@ public static class Helper {
       if (VK.TryGetValue(p, out v)) key = v;
       else if (p.Length > 1 && p[0] == 'f' && int.TryParse(p.Substring(1), out v) && v >= 1 && v <= 24) key = 0x6F + v;
       else if (p == "plus" || p == "minus" || p.Length == 1) {
-        short k = Native.VkKeyScan(p == "plus" ? '+' : p == "minus" ? '-' : p[0]); if (k == -1) throw new HelperError("bad_key", "no key for \"" + p + "\" on this keyboard");
+        short k = Native.VkKeyScan(p == "plus" ? '+' : p == "minus" ? '-' : p[0]); if (k == -1 && p.Length == 1 && (p[0] >= 'a' && p[0] <= 'z' || p[0] >= '0' && p[0] <= '9')) k = (short)char.ToUpperInvariant(p[0]); // a layout without Latin letters keeps the Latin key codes: Ctrl+C is the C key there too
+        if (k == -1) throw new HelperError("bad_key", "no key for \"" + p + "\" on this keyboard");
         key = k & 0xFF; int st = (k >> 8) & 0xFF; if ((st & 1) != 0 && !mods.Contains(0x10)) mods.Add(0x10); if ((st & 6) == 6) { if (!mods.Contains(0x11)) mods.Add(0x11); if (!mods.Contains(0x12)) mods.Add(0x12); }
       } else throw new HelperError("bad_key", "unknown key \"" + p + "\"");
     }
@@ -741,7 +757,28 @@ public static class Helper {
       return D("ok", true, "fps", fps, "width", area.Width, "height", area.Height, "pointsWidth", area.Width, "pointsHeight", area.Height, "originX", area.X, "originY", area.Y, "scope", hasCrop ? "window" : "display");
     }
   }
-  static void WatchStop() { lock (watch) { watching = false; watchRun++; FreeBits(); takenAt = 0; } }
+  static void WatchStop() { lock (watch) { watching = false; watchRun++; FreeBits(); takenAt = 0; looks.Clear(); } }
+  /// What the last pictures handed out looked like, every second pixel in grey: enough to tell whether a spot still looks the same.
+  class Seen { public long id; public byte[] grey; public Rectangle area; }
+  static readonly List<Seen> looks = new List<Seen>();
+  static unsafe byte Grey(byte* p, int stride, int x, int y) { byte* c = p + (long)y * stride + x * 4; return (byte)((c[0] * 29 + c[1] * 150 + c[2] * 77) >> 8); }
+  static unsafe void Remember() {
+    if (looks.Count > 0 && looks[looks.Count - 1].id == frames) return;
+    int w = area.Width / 2, h = area.Height / 2, stride = area.Width * 4; byte* p = (byte*)bits; Seen s = new Seen(); s.id = frames; s.area = area; s.grey = new byte[w * h];
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) s.grey[y * w + x] = Grey(p, stride, x * 2, y * 2);
+    looks.Add(s); if (looks.Count > 6) looks.RemoveAt(0);
+  }
+  /// `patch` {x, y, w, h, frame}: how much of that spot looks different now than in the picture with that id, 0 to 1.
+  static unsafe Dictionary<string, object> Patch(Dictionary<string, object> r) {
+    lock (watch) {
+      if (!watching) return D("ok", true, "known", false);
+      Grab(8); long id = (long)Num(r, "frame", -1); if (id == frames) return D("ok", true, "known", true, "diff", 0.0, "frameId", id);
+      Seen s = looks.Find(delegate (Seen q) { return q.id == id; }); if (s == null || s.area != area) return D("ok", true, "known", false);
+      int w = area.Width / 2, h = area.Height / 2, x0 = (int)Clamp((Num(r, "x", 0) - area.X) / 2, 0, w), y0 = (int)Clamp((Num(r, "y", 0) - area.Y) / 2, 0, h), x1 = (int)Math.Min(w, x0 + Math.Max(2, Num(r, "w", 0) / 2)), y1 = (int)Math.Min(h, y0 + Math.Max(2, Num(r, "h", 0) / 2)), n = 0, off = 0, stride = area.Width * 4; byte* p = (byte*)bits;
+      for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { n++; if (Math.Abs(Grey(p, stride, x * 2, y * 2) - s.grey[y * w + x]) > 28) off++; }
+      return n == 0 ? D("ok", true, "known", false) : D("ok", true, "known", true, "diff", (double)off / n, "frameId", frames);
+    }
+  }
   static Dictionary<string, object> WatchStatus() {
     lock (watch) {
       if (watching) Grab(16);
@@ -761,6 +798,7 @@ public static class Helper {
       if (!watching) throw new HelperError("no_frame", "no frame yet");
       Grab(8);
       if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
+      Remember();
       // Password fields are blacked out here, before any pixel leaves (`keep`: everything but these rectangles).
       using (Graphics g = Graphics.FromHdc(memDc)) {
         List<Rectangle> keep = Rects(Get(r, "keep")), mask = Rects(Get(r, "mask"));

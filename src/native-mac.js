@@ -21,7 +21,7 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     node: (args) => h.call('ax_node', compact(args)),
     clickAt: ({ x, y, button = 'left', clicks = 1, pid }) => h.call('click', compact({ x, y, button, clicks, pid, noGlide: pid ? true : undefined })),
     drag: ({ x, y, x2, y2, button = 'left', pid }) => h.call('drag', compact({ x, y, x2, y2, button, pid })),
-    type: ({ text, pid, keyDelayMs }) => h.call('type', compact({ text, pid, keyDelayMs })),
+    type: ({ text, pid, keyDelayMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, chunks: chunks && !pid ? true : undefined })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
     scroll: ({ dx = 0, dy = 0, pid }) => h.call('scroll', compact({ dx, dy, pid })),
     move: ({ x, y }) => h.call('move', { x, y, noGlide: true }),
@@ -37,7 +37,10 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     // Live perception (helper 1.3.0+): a ScreenCaptureKit stream with a change clock and masked frames; 1.4.0 stamps
     // each frame with its id and capture time.
     // 1.5.0: `crop` {x,y,w,h} in points scopes the capture to one window's rectangle (frames carry originX/originY).
-    watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, excludeBundle: a.excludeBundle, excludePid: a.excludePid || undefined, crop: a.crop, maxSide: a.maxSide })),
+    watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, excludeBundle: a.excludeBundle, excludePid: a.excludePid || undefined, crop: a.crop, near: a.near, maxSide: a.maxSide })),
+    // 1.7.0: how much a spot changed since a picture; the words in the newest picture, read on this Mac.
+    patch: (a = {}) => h.call('patch', a),
+    ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
     watchStop: () => h.call('watch_stop', {}),
     watchStatus: () => h.call('watch_status', {}),
     frame: (a = {}) => h.call('frame', compact({ quality: a.quality, mask: a.mask && a.mask.length ? a.mask : undefined, keep: a.keep && a.keep.length ? a.keep : undefined, shortSide: a.shortSide, grid: a.grid, gridUnit: a.gridUnit, region: a.region })),

@@ -27,8 +27,9 @@ import CoreMedia
 import CoreVideo
 import Foundation
 import ScreenCaptureKit
+import Vision
 
-let HELPER_VERSION = "1.6.0" // 1.6.0: `--badge`, `excludePid`
+let HELPER_VERSION = "1.7.0" // 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -98,13 +99,13 @@ func glide(_ req: [String: Any]) {
 }
 func clickAt(_ p: CGPoint, button: CGMouseButton, clicks: Int) {
     let t = mouseTypes(button)
-    // Like a person: arrive on the target, settle, press ~50 ms, release.
+    // Arrive on the target, press long enough for an app that draws 60 pictures a second to see it, release.
     postMouse(.mouseMoved, p, .left)
-    sleepMs(30)
+    sleepMs(12)
     let n = max(1, min(clicks, 3))
     for c in 1...n {
         postMouse(t.down, p, button, clicks: Int64(c))
-        sleepMs(c == n && n == 1 ? 50 : 30)
+        sleepMs(c == n && n == 1 ? 20 : 30)
         postMouse(t.up, p, button, clicks: Int64(c))
         if c < n { sleepMs(30) }
     }
@@ -180,6 +181,13 @@ func refreshLayout() {
     layoutId = id
 }
 
+var asciiKeys: [String: Stroke] = [:]
+/// The keys of the user's Latin layout, for shortcuts while another script is chosen.
+func asciiMap() -> [String: Stroke] {
+    if asciiKeys.isEmpty, let s = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(), let d = layoutData(s) { asciiKeys = buildLayoutMap(d) }
+    return asciiKeys
+}
+
 func postKey(_ code: CGKeyCode, down: Bool, flags: CGEventFlags, unicode: String?) {
     guard let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down) else { return }
     e.flags = flags // set outright: a null-flag event would copy the session's modifiers
@@ -192,6 +200,31 @@ func postKey(_ code: CGKeyCode, down: Bool, flags: CGEventFlags, unicode: String
 let MOD_CODES: [(CGEventFlags, CGKeyCode)] = [(.maskCommand, 55), (.maskShift, 56), (.maskAlternate, 58), (.maskControl, 59)]
 func releaseModifiers(_ flags: CGEventFlags) {
     for (f, code) in MOD_CODES where flags.contains(f) { postKey(code, down: false, flags: [], unicode: nil) }
+}
+
+/// A long text in pieces of up to 16 characters, each sent as one keystroke that carries its text; line ends and tabs stay
+/// real keys. For documents and forms: a calculator or a terminal wants every key by itself.
+func typeChunks(_ s: String) -> [String: Any] {
+    var piece = ""
+    func flush() {
+        if piece.isEmpty { return }
+        postKey(0, down: true, flags: [], unicode: piece); sleepMs(6)
+        postKey(0, down: false, flags: [], unicode: piece); sleepMs(10)
+        piece = ""
+    }
+    for ch in s {
+        if ch == "\n" || ch == "\r" || ch == "\r\n" || ch == "\t" {
+            flush(); sleepMs(8)
+            let code: CGKeyCode = ch == "\t" ? 48 : 36
+            postKey(code, down: true, flags: [], unicode: ch == "\t" ? "\t" : "\r"); sleepMs(12)
+            postKey(code, down: false, flags: [], unicode: ch == "\t" ? "\t" : "\r"); sleepMs(16)
+            continue
+        }
+        if piece.utf16.count + String(ch).utf16.count > 16 { flush() }
+        piece.append(ch)
+    }
+    flush()
+    return ["ok": true, "typed": s.count, "chunks": true, "layout": layoutId]
 }
 
 func typeText(_ s: String, keyDelay: Double) -> [String: Any] {
@@ -254,7 +287,14 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
         // No Unicode override: the system translates the key itself, so shift+a is "A".
         code = k.code
         flags.formUnion(k.flags)
+    } else if main.count == 1, let k = asciiMap()[main] {
+        // A layout without Latin letters (Cyrillic, Arabic, …): macOS takes shortcuts from the Latin layout beside it.
+        code = k.code
+        flags.formUnion(k.flags)
+        unicode = flags.contains(.maskCommand) || flags.contains(.maskControl) ? nil : main
     } else if main.count == 1 {
+        // Key code 0 is the A key: with cmd it would be "select all", so a character no key has is only typed, never a shortcut.
+        if !flags.intersection([.maskCommand, .maskControl]).isEmpty { throw bad("bad_request", "no key for \(main) on this keyboard") }
         code = 0
         unicode = main
     } else {
@@ -780,6 +820,7 @@ final class WatchState {
     var originX = 0.0, originY = 0.0   // 1.5.0: a cropped capture's top-left in screen points
     var fps = 0.0
     var error = ""
+    var looks: [(id: Int, luma: [UInt8], w: Int, h: Int)] = [] // what the last pictures handed out looked like, small and grey (`patch`)
 }
 let watch = WatchState()
 var watchStream: AnyObject? = nil
@@ -843,6 +884,17 @@ final class WatchOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 }
 
+/// The display to show: the one with the crop or the window in front in it, else the main one.
+@available(macOS 12.3, *)
+func displayNow(_ c: SCShareableContent, _ req: [String: Any]) -> SCDisplay? {
+    let main = c.displays.first { $0.displayID == CGMainDisplayID() } ?? c.displays.first
+    if c.displays.count < 2 { return main }
+    var at: CGPoint? = nil
+    if let r = req["crop"] as? [String: Any], num(r["w"]) >= 40 { at = CGPoint(x: num(r["x"]) + num(r["w"]) / 2, y: num(r["y"]) + num(r["h"]) / 2) }
+    else if let r = req["near"] as? [String: Any], num(r["w"]) >= 40 { at = CGPoint(x: num(r["x"]) + num(r["w"]) / 2, y: num(r["y"]) + num(r["h"]) / 2) }
+    guard let p = at else { return main }
+    return c.displays.first { $0.frame.contains(p) } ?? main
+}
 func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     guard #available(macOS 12.3, *) else { throw bad("unsupported", "ScreenCaptureKit needs macOS 12.3") }
     if watchStream != nil { return ["ok": true, "already": true] }
@@ -856,7 +908,7 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { c, e in content = c; err = e; sem.signal() }
     if sem.wait(timeout: .now() + 5) == .timedOut { throw bad("timeout", "ScreenCaptureKit did not answer (Screen Recording permission?)") }
     if let e = err { throw bad("sck", "\(e)") }
-    guard let c = content, let display = c.displays.first else { throw bad("no_display", "no display to capture") }
+    guard let c = content, let display = displayNow(c, req) else { throw bad("no_display", "no display to capture") }
     let filter: SCContentFilter
     if pid > 0, let app = c.applications.first(where: { Int($0.processID) == pid }) {
         filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
@@ -872,11 +924,13 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     let cfg = SCStreamConfiguration()
     // 1.5.0: `crop` {x,y,w,h} in screen points scopes the frames to one rectangle (the target's front window), so
     // the model sees only that app and nothing beside it; frames then carry the crop's origin.
-    var ox = 0.0, oy = 0.0, cw = Double(display.width), ch = Double(display.height)
+    // A display's place among the others: points on the second one start where that one starts.
+    let dx = Double(display.frame.origin.x), dy = Double(display.frame.origin.y)
+    var ox = dx, oy = dy, cw = Double(display.width), ch = Double(display.height)
     if let crop = req["crop"] as? [String: Any], num(crop["w"]) >= 40, num(crop["h"]) >= 40 {
-        let x = Swift.max(0, Swift.min(Double(display.width) - 40, num(crop["x"]))), y = Swift.max(0, Swift.min(Double(display.height) - 40, num(crop["y"])))
+        let x = Swift.max(0, Swift.min(Double(display.width) - 40, num(crop["x"]) - dx)), y = Swift.max(0, Swift.min(Double(display.height) - 40, num(crop["y"]) - dy))
         cw = Swift.min(Double(display.width) - x, num(crop["w"])); ch = Swift.min(Double(display.height) - y, num(crop["h"]))
-        ox = x; oy = y
+        ox = dx + x; oy = dy + y
         cfg.sourceRect = CGRect(x: x, y: y, width: cw, height: ch)
     }
     // `maxSide`: the picture's long side in pixels (up to the Retina 2x), so a small window stays readable.
@@ -892,7 +946,7 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     try stream.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "akron.watch"))
     // Cleared before the stream starts: a still screen sends one frame only, and it must not be thrown away.
     watch.lock.lock()
-    watch.frames = 0; watch.changeFrame = 0; watch.keptFrame = 0; watch.width = 0; watch.height = 0; watch.grid = []; watch.changedCells = 0; watch.lastChangeAt = Date(); watch.bgra = []; watch.error = ""
+    watch.frames = 0; watch.changeFrame = 0; watch.keptFrame = 0; watch.width = 0; watch.height = 0; watch.grid = []; watch.changedCells = 0; watch.lastChangeAt = Date(); watch.bgra = []; watch.error = ""; watch.looks = []
     watch.pointsW = cw; watch.pointsH = ch; watch.originX = ox; watch.originY = oy; watch.fps = fps
     watch.lock.unlock()
     let sem2 = DispatchSemaphore(value: 0)
@@ -908,7 +962,7 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     }
     if let e = startErr { throw bad("sck", "\(e)") }
     watchStream = stream; watchOutput = out
-    return ["ok": true, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox > 0 || oy > 0 || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
+    return ["ok": true, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox != dx || oy != dy || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
 }
 func watchStop() -> [String: Any] {
     guard #available(macOS 12.3, *) else { return ["ok": true, "stopped": false] }
@@ -917,8 +971,74 @@ func watchStop() -> [String: Any] {
     s.stopCapture { _ in sem.signal() }
     _ = sem.wait(timeout: .now() + 3)
     watchStream = nil; watchOutput = nil
-    watch.lock.lock(); watch.bgra = []; watch.grid = []; watch.lock.unlock()
+    watch.lock.lock(); watch.bgra = []; watch.grid = []; watch.looks = []; watch.lock.unlock()
     return ["ok": true, "stopped": true]
+}
+/// Every second pixel of a picture in grey: enough to tell whether a spot still looks the same.
+func smallGrey(_ b: [UInt8], _ w: Int, _ h: Int) -> [UInt8] {
+    let sw = w / 2, sh = h / 2
+    var out = [UInt8](repeating: 0, count: sw * sh)
+    b.withUnsafeBufferPointer { p in out.withUnsafeMutableBufferPointer { o in
+        for y in 0..<sh { for x in 0..<sw { let i = (y * 2 * w + x * 2) * 4; o[y * sw + x] = UInt8((Int(p[i]) * 29 + Int(p[i + 1]) * 150 + Int(p[i + 2]) * 77) >> 8) } }
+    } }
+    return out
+}
+/// `patch` {x, y, w, h, frame}: how much of that spot (screen points) looks different now than in the picture with that id, 0 to 1.
+func watchPatch(_ req: [String: Any]) -> [String: Any] {
+    watch.lock.lock(); defer { watch.lock.unlock() }
+    let id = Int(num(req["frame"], -1)), w = watch.width, h = watch.height
+    if id == watch.keptFrame { return ["ok": true, "known": true, "diff": 0.0, "frameId": id] }
+    guard w > 0, watch.pointsW > 0, watch.bgra.count == w * h * 4, let old = watch.looks.last(where: { $0.id == id }), old.w == w / 2, old.h == h / 2 else { return ["ok": true, "known": false] }
+    let sx = Double(w) / watch.pointsW, sy = Double(h) / watch.pointsH
+    let x0 = Swift.max(0, Int((num(req["x"]) - watch.originX) * sx) / 2), y0 = Swift.max(0, Int((num(req["y"]) - watch.originY) * sy) / 2)
+    let x1 = Swift.min(old.w, x0 + Swift.max(2, Int(num(req["w"]) * sx) / 2)), y1 = Swift.min(old.h, y0 + Swift.max(2, Int(num(req["h"]) * sy) / 2))
+    var n = 0, off = 0
+    if x1 > x0 && y1 > y0 { for y in y0..<y1 { for x in x0..<x1 {
+        let i = (y * 2 * w + x * 2) * 4
+        let l = (Int(watch.bgra[i]) * 29 + Int(watch.bgra[i + 1]) * 150 + Int(watch.bgra[i + 2]) * 77) >> 8
+        n += 1; if abs(l - Int(old.luma[y * old.w + x])) > 28 { off += 1 }
+    } } }
+    return n == 0 ? ["ok": true, "known": false] : ["ok": true, "known": true, "diff": Double(off) / Double(n), "frameId": watch.keptFrame]
+}
+/// `ocr`: the words in the newest picture, read by macOS on this Mac, for an app that tells nothing of its text. Reading
+/// takes a moment (the first time many seconds, while macOS loads what it needs), so it goes on beside the other
+/// commands: the answer is `pending` until the words are there, then once the words.
+final class Reading { let lock = NSLock(); var busy = false; var done: [String: Any]? = nil }
+let reading = Reading()
+func watchText(_ req: [String: Any]) throws -> [String: Any] {
+    reading.lock.lock(); defer { reading.lock.unlock() }
+    if (req["fresh"] as? Bool) == true { reading.done = nil }
+    if let d = reading.done { reading.done = nil; return d }
+    if reading.busy { return ["ok": true, "pending": true] }
+    reading.busy = true
+    DispatchQueue.global(qos: .userInitiated).async {
+        let r: [String: Any]
+        do { r = try readWords(req) } catch { r = ["ok": true, "lines": [[String: Any]](), "error": "\(error)"] }
+        reading.lock.lock(); reading.busy = false; reading.done = r; reading.lock.unlock()
+    }
+    return ["ok": true, "pending": true]
+}
+func readWords(_ req: [String: Any]) throws -> [String: Any] {
+    watch.lock.lock()
+    let w = watch.width, h = watch.height, bytes = watch.bgra, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, id = watch.keptFrame
+    watch.lock.unlock()
+    guard w > 0, h > 0, bytes.count == w * h * 4, let data = CGDataProvider(data: Data(bytes) as CFData),
+          let img = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { throw bad("no_frame", "no frame yet") }
+    let ask = VNRecognizeTextRequest()
+    ask.recognitionLevel = .accurate; ask.usesLanguageCorrection = false
+    if #available(macOS 13.0, *) { ask.automaticallyDetectsLanguage = true }
+    // Password fields stay out of it, as they stay out of the pictures.
+    let masks = ((req["mask"] as? [[String: Any]]) ?? []).map { CGRect(x: num($0["x"]), y: num($0["y"]), width: num($0["w"]), height: num($0["h"])) }
+    try VNImageRequestHandler(cgImage: img, options: [:]).perform([ask])
+    let lines: [[String: Any]] = (ask.results ?? []).prefix(400).compactMap { o in
+        guard let t = o.topCandidates(1).first, t.confidence >= 0.3 else { return nil }
+        let b = o.boundingBox
+        let r = CGRect(x: ox + b.minX * pw, y: oy + (1 - b.maxY) * ph, width: b.width * pw, height: b.height * ph)
+        if masks.contains(where: { $0.intersects(r) }) { return nil }
+        return ["text": t.string, "x": Int(r.minX), "y": Int(r.minY), "w": Int(r.width), "h": Int(r.height)]
+    }
+    return ["ok": true, "lines": lines, "frameId": id]
 }
 func watchStatus() -> [String: Any] {
     watch.lock.lock(); defer { watch.lock.unlock() }
@@ -996,6 +1116,10 @@ func watchFrame(_ req: [String: Any]) throws -> [String: Any] {
     let frameId = watch.keptFrame, keptAt = watch.keptAt
     watch.lock.unlock()
     guard w > 0, h > 0, bytes.count == w * h * 4 else { throw bad("no_frame", "no frame yet") }
+    if watch.looks.last?.id != frameId {
+        let grey = smallGrey(bytes, w, h)
+        watch.lock.lock(); watch.looks.append((id: frameId, luma: grey, w: w / 2, h: h / 2)); if watch.looks.count > 6 { watch.looks.removeFirst() }; watch.lock.unlock()
+    }
     guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: w * 4, bitsPerPixel: 32),
           let dst = rep.bitmapData else { throw bad("encode", "could not make a bitmap") }
     // BGRA → RGBA
@@ -1169,6 +1293,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         postEvent(e)
         return ["ok": true]
     case "type":
+        if (req["chunks"] as? Bool) == true { return typeChunks(text(req["text"])) }
         return typeText(text(req["text"]), keyDelay: min(200, Swift.max(0, num(req["keyDelayMs"], 30))))
     case "key":
         return try pressCombo(text(req["combo"]), holdMs: num(req["holdMs"], 0))
@@ -1211,6 +1336,10 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         return watchStop()
     case "watch_status":
         return watchStatus()
+    case "patch":
+        return watchPatch(req)
+    case "ocr":
+        return try watchText(req)
     case "frame":
         return try watchFrame(req)
     case "signal":
