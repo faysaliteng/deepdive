@@ -123,3 +123,12 @@ test('typing is seen: a sum is clicked on the buttons of the calculator, a text 
   moves.length = 0; let caret = 100; const note = computer({ controls: [{ ...button('Note', 300, 200), kind: 'text area', role: 'AXTextArea' }], native: { caret: async () => ({ ok: true, caret: true, x: caret += 50, y: 300, w: 1, h: 20 }) }, deps: { hud } });
   await note.begin('write hello'); await note.do('type', { text: 'hello there' }); assert.deepStrictEqual(moves[0], [153, 316, false], 'first the pointer goes to the caret'); assert.ok(moves.indexOf('pulse') > 0); await note.end();
 });
+
+test('a title that an older document has too: written by the steps themselves and standing in the new one, it is proof; not when nothing was written', async () => {
+  const run = async (lands) => {
+    const field = (value) => [{ ...button('Note', 300, 200), kind: 'text area', role: 'AXTextArea', focused: true, value }]; const pc = computer({ controls: field('Why sleep matters. Old text.') });
+    pc.after = (name, o) => { if (name === 'key') { pc.controls = field(''); pc.window = { x: 20, y: 20, w: 800, h: 500 }; pc.controls[0].x += 20; } if (name === 'type' && lands) pc.controls[0].value += o.text; };
+    await pc.begin('write a note'); const steps = [...(lands === null ? [] : [{ action: 'key', combo: 'cmd+n' }]), { action: 'type', text: 'Why sleep matters\nSleep is good.' }];
+    const res = await pc.do('do', { steps, expect: 'Why sleep matters' }); await pc.end(); return res ? String(res.reason || '') : ''; };
+  assert.doesNotMatch(await run(true), /proves nothing/); assert.match(await run(false), /proves nothing/); assert.match(await run(null), /proves nothing/, 'the old text alone is none');
+});

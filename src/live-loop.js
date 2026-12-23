@@ -593,11 +593,20 @@ function createLiveLoop(deps = {}) {
       }
       return { ok: true, typed: length, via: 'buttons' };
     };
+    /** The field that has the keyboard: which one it is, and how often that text stands in it. */
+    const inTheField = async (want) => {
+      const flat = (x) => String(x).replace(/\s+/g, ' ').trim().toLowerCase();
+      try {
+        const s = (await engine.see({ app: r.app || undefined })).snapshot; const e = (s.elements || []).find((x) => x.focused && !x.secure && /text|field/.test(x.kind)); if (!e) return null;
+        const whole = typeof native.node === 'function' ? await native.node({ snap: s.snap, index: e.index, action: 'text' }).catch(() => null) : null;
+        return { id: [s.app && s.app.pid, s.focusedWindow, e.frame.x, e.frame.y].join('|'), n: flat((whole && whole.text) || e.value || '').split(flat(want)).length - 1 };
+      } catch (_) { return null; }
+    };
     const noteExpected = async (want) => {
-      r.already = null; r.expect = null;
+      r.already = null; r.expect = null; r.held = null;
       if (!want) return;
       const known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;
-      if (!(await notOnScreen('', want, known)).length) r.already = want;
+      if (!(await notOnScreen('', want, known)).length) { r.already = want; r.held = await inTheField(want); }
     };
     /** One tool call → result object for the model. */
     async function execute(call) {
@@ -673,6 +682,9 @@ function createLiveLoop(deps = {}) {
           // Steps that were to end with a given text on the screen: the run ends when it is there, else it stays open.
           if (a.expect) {
             const want = String(a.expect); let gone = [want];
+            // It stood somewhere before (another document of that name), but the steps wrote it themselves, and there it is now: once more than before.
+            const mine = r.already === want && a.typed ? await inTheField(want) : null;
+            if (mine && mine.n > (r.held && r.held.id === mine.id ? r.held.n : 0)) r.already = null;
             if (r.already === want) return finish({ ok: true, check: true, reason: `"${want}" was on the screen before these steps already, so it proves nothing. Look at the frame and call done if the task is complete.` });
             // What was read for the picture after the last action counts; only when the text is not in it is the app read again.
             let known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;
@@ -938,7 +950,7 @@ function createLiveLoop(deps = {}) {
         if (there) cursor(there.x, there.y, '', false);
         if (k + 1 < list.length) { await sleep(8); id = ++r.seq; r.frames.set(id, { asOf: now(), meta: base ? base.meta : frameMeta, closer: !!(base && base.closer) }); }
       }
-      if (expect && !r.paused && r.lastUserInputAt === began) return execute({ id: call.id, name: 'done', at: call.at, chained: true, args: { text: expect, expect } });
+      if (expect && !r.paused && r.lastUserInputAt === began) return execute({ id: call.id, name: 'done', at: call.at, chained: true, args: { text: expect, expect, typed: list.some((x) => x && x.action === 'type' && String(x.text || '').replace(/\s+/g, ' ').toLowerCase().includes(expect.replace(/\s+/g, ' ').toLowerCase())) } });
       return { ok: true, done: list.length, under: res && res.under };
     }
 
