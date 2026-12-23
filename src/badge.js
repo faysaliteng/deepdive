@@ -43,8 +43,8 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     pulse() { tell({ pulse: true }); },
     /** The user has the mouse: the pointer stays, pale, where it was. */
     dim() { tell({ dim: true }); },
-    /** The task is done: the sign says so for a moment. A task that goes on in a next job keeps the same sign. */
-    done(ms = 2500) { if (!child || ending) return; tell({ text: '', title: 'Deepdive is done' }); tell({ cursor: false }); ending = setTimeout(() => this.hide(), ms); if (ending.unref) ending.unref(); },
+    /** The job is over: the sign says so for a moment, so that also after a job of a second it is clear who it was. A task that goes on in a next job keeps the same sign. */
+    done(ms = 4000, title = 'Deepdive is done') { if (!child || ending) return; tell({ text: '', title }); tell({ cursor: false }); ending = setTimeout(() => this.hide(), ms); if (ending.unref) ending.unref(); },
     hide() { clearTimeout(ending); ending = null; const c = child; child = null; ready = null; if (c) { try { c.stdin.end(); } catch (_) {} const kill = () => { try { c.kill('SIGTERM'); } catch (_) {} }; if (win) { const t = setTimeout(kill, 3000); if (t.unref) t.unref(); } else kill(); } }, // on Windows it first gives the user their own pointer back
     /** Its process id once it is on the screen; 0 when there is none. */
     pid: async () => (ready && !win ? ready : 0), // on Windows the sign keeps itself out of every picture
@@ -61,7 +61,7 @@ function createSign(badge, onEvent = () => {}) {
       label: (t) => { badge.show(/approval/i.test(t) ? 'Waiting for your approval' : /^About to /.test(t) ? t.slice(0, 60) : NOTE); if (badge.pointer) badge.pointer(); },
       cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)),
       pulse: () => { if (badge.pulse) badge.pulse(); },
-      clear: () => (endedWell && badge.done ? badge.done() : badge.hide()),
+      clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),
       pid: () => badge.pid(),
     },
     emit: (e) => {

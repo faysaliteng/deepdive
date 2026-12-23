@@ -256,6 +256,12 @@ test('mcp: the sign stays when a task goes on in a next job, says when it is don
   b.done(30); await wait(80); assert.ok(made[0].dead);
 });
 
+test('mcp: also a job that is stopped leaves its sign for a moment, saying so', () => {
+  const { createSign } = require('../src/badge'); const said = []; const sign = createSign({ show() {}, done: (ms, title) => said.push([ms >= 3000, title]), hide: () => said.push('gone at once') });
+  sign.emit({ kind: 'ended', status: 'stopped' }); sign.hud.clear(); sign.emit({ kind: 'ended', status: 'done' }); sign.hud.clear();
+  assert.deepStrictEqual(said, [[true, 'Deepdive has stopped'], [true, 'Deepdive is done']]);
+});
+
 test('mcp: a click on something a step before has just opened is done when it carries the very name that was meant', async () => {
   for (const [target, done] of [['Page Number…', true], ['Delete page', false]]) {
     const s = setup({ approvals: 'task' }); await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator' });
