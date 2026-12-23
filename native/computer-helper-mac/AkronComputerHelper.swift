@@ -596,9 +596,22 @@ var guards = 0
 /// Where SwoopDive works is to be seen: its app comes to the front, unless the person is busy in another one at that moment. Whoever
 /// goes to another window during the job is left there until they have not clicked or typed for a while; the work goes on behind it.
 var raised: pid_t = 0, away = false
+/// Its app counts as the one in front, and still a window of another app can lie on top of it: a panel that was put there without
+/// its app coming forward. Then the window is raised, once for each window that covers it.
+var lifted = Set<Int>()
+func lift() {
+    let now = windowsNow().filter { $0.layer == 0 }
+    guard let k = now.firstIndex(where: { $0.pid == ownApp && $0.box.width > 200 && $0.box.height > 120 }) else { return }
+    let w = now[k]
+    let over = now[..<k].filter { let i = $0.box.intersection(w.box); return $0.pid != ownApp && !lifted.contains($0.id) && !i.isNull && i.width * i.height > w.box.width * w.box.height / 4 }
+    if over.isEmpty { return }
+    for o in over { lifted.insert(o.id) }
+    let el = AXUIElementCreateApplication(ownApp); AXUIElementSetMessagingTimeout(el, 0.5)
+    for x in (axAttr(el, kAXWindowsAttribute) as? [AXUIElement]) ?? [] { var id: UInt32 = 0; if windowOfElement?(x, &id) == 0, Int(id) == w.id { AXUIElementPerformAction(x, kAXRaiseAction as CFString); break } }
+}
 func comeForward() {
     if !beside || ownApp <= 0 { return }
-    if isRealFront(ownApp) { raised = ownApp; away = false; return }
+    if isRealFront(ownApp) { raised = ownApp; away = false; lift(); return }
     if raised == ownApp { away = true }
     let idle = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel].map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? 0
     if idle < (away ? 10 : raised == 0 ? 1 : 3) { return }
