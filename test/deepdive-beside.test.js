@@ -122,7 +122,17 @@ test('pages: right after a page is opened its links have no names yet: that is w
 test('typing: a web address goes into a browser in one piece, other short texts key by key', async () => {
   const typed = async (app, text) => { const pc = computer({ front: app, controls: [{ ...button('Address', 100, 100), kind: 'text field', role: 'AXTextField', app }], native: { front: async () => app } }); await pc.begin('open the page'); await pc.do('type', { text }); await pc.end(); return pc.calls.filter((c) => c[0] === 'type').map((c) => [c[1].text, !!c[1].chunks]); };
   const brave = { name: 'Brave Browser', bundleId: 'com.brave.Browser', pid: 7 }; const url = 'https://en.wikipedia.org/wiki/Apollo_11\n';
-  assert.deepStrictEqual(await typed(brave, url), [[url, true]]); assert.ok((await typed(brave, 'apollo 11 landing')).every((t) => !t[1])); assert.ok((await typed(APP, url)).every((t) => !t[1]));
+  assert.deepStrictEqual(await typed(brave, url), [[url.trim(), true]]); assert.ok((await typed(brave, 'apollo 11 landing')).every((t) => !t[1])); assert.ok((await typed(APP, url)).every((t) => !t[1]));
+});
+
+test('typing: what the browser adds to an address from its history is taken away before Return', async () => {
+  const brave = { name: 'Brave Browser', bundleId: 'com.brave.Browser', pid: 7 };
+  const run = async (app, steps) => { const pc = computer({ front: app, controls: [{ ...button('Field', 100, 100), kind: 'text field', role: 'AXTextField', app }], native: { front: async () => app } }); await pc.begin('open the page'); for (const [n, a] of steps) { const r = await pc.do(n, a); assert.strictEqual(r.ok, true, JSON.stringify(r)); } await pc.end(); let text = ''; const out = []; for (const c of pc.calls) { if (c[0] === 'type') text += c[1].text; else if (c[0] === 'key') { if (text) out.push(text); text = ''; out.push(`<${c[1].combo}>`); } } if (text) out.push(text); return out.join(''); };
+  const T = (text) => ['type', { text }]; const K = (combo) => ['key', { combo }];
+  assert.strictEqual(await run(brave, [T('http://127.0.0.1:8123/\n')]), 'http://127.0.0.1:8123/<forwarddelete><return>'); assert.strictEqual(await run(brave, [T('github.com'), K('return')]), 'github.com<forwarddelete><return>');
+  assert.strictEqual(await run(brave, [K('cmd+l'), T('apollo 11'), K('enter')]), '<cmd+l>apollo 11<forwarddelete><enter>', 'also words, while it is the address bar'); assert.strictEqual(await run(brave, [K('ctrl+t'), T('apollo 11\n')]), '<ctrl+t>apollo 11<forwarddelete><return>');
+  assert.strictEqual(await run(brave, [T('apollo 11'), K('return')]), 'apollo 11<return>', 'a field in the page is left alone'); assert.strictEqual(await run(brave, [K('cmd+l'), ['click', { name: 'Field' }], T('apollo 11'), K('return')]), '<cmd+l>apollo 11<return>');
+  assert.strictEqual(await run(brave, [K('cmd+l'), T('git'), K('down'), K('return')]), '<cmd+l>git<down><return>', 'an entry chosen from the list counts'); assert.strictEqual(await run(APP, [T('github.com\n')]), 'github.com\n', 'and other apps know nothing of it');
 });
 
 test('live: the person clicks in another window: who is in front is asked a moment later, and the job goes on', async () => {

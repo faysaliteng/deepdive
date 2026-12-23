@@ -40,7 +40,7 @@ test('mcp: a whole job: picture, a click at the picture\'s own pixels, a result 
   assert.strictEqual(s.cards.length, 1); assert.match(s.cards[0], /Calculator/);
   const no = await s.tools.call('deepdive_finish', { result: 'it says 512' });
   assert.strictEqual(no.isError, true); assert.match(text(no), /"512" is nowhere/); assert.ok(picture(no));
-  assert.match(text(await s.tools.call('deepdive_finish', { result: '408' })), /^Job ended \(done\): 408/);
+  assert.match(text(await s.tools.call('deepdive_finish', { result: '408, in 13 pt' })), /^Job ended \(done\): 408, in 13 pt(?! \(not confirmed)/, 'the size of a font is a setting, nobody writes it on the screen');
   assert.match(text(await s.tools.call('deepdive_step', { action: 'look' })), /No job is running/);
   await s.tools.close();
 });

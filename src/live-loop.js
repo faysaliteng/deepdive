@@ -709,7 +709,7 @@ function createLiveLoop(deps = {}) {
           const open = await unfinished();
           // A file that was not there before and is there now proves the job better than any words on the screen.
           if (open && r.unsaved++ < 2) { log({ kind: 'verify', claim: claim.slice(0, 200), missing: r.files }); return finish({ ok: false, check: true, reason: `Not accepted: ${open}` }); }
-          const missing = r.awaited && !/\d/.test(claim) ? [] : await notOnScreen(claim, '', null, { read: true });
+          const missing = r.awaited && !/\d/.test(claim) ? [] : await notOnScreen(claim.replace(/\b\d+(?:[.,]\d+)?[\s-]?(?:pt|px|points?|pixels?)\b/gi, ' '), '', null, { read: true }); // the size of a font is a setting, no text
           // A number worked out in the model's head is not a result: it has to stand on the screen.
           // Asked once when the model has seen the last picture: some apps (DaVinci Resolve) tell little of their text.
           if (missing.length && r.unseen++ < (r.session.looked || !/\d/.test(claim) ? 1 : 2)) { log({ kind: 'verify', claim: claim.slice(0, 200), missing }); return finish({ ok: false, check: true, reason: `Not accepted: ${missing.map((x) => `"${x}"`).join(', ')} is nowhere in the app's text, so the task is not finished on the screen. Look at the frame, finish the task there, and report only what it shows.` }); }
@@ -880,6 +880,7 @@ function createLiveLoop(deps = {}) {
         // Typing right after an app came to the front loses letters: wait the rest of the settle time first.
         if (call.name !== 'click') menuOn([]);
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
+        const before = r.bar; r.bar = ''; // the address bar: just opened, or just typed in
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
           const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(named && named.menu ? { menu: true } : {}) });
@@ -898,11 +899,13 @@ function createLiveLoop(deps = {}) {
           // A long text in an ordinary field or document goes in pieces; a terminal or a calculator gets every key by itself.
           const address = platform === 'darwin' && text.length > 12 && gate.isBrowser(appInfo) && /^https?:\/\/\S+\s?$/.test(text);
           const long = (text.length > 80 || address) && !gate.isTerminal(appInfo);
+          // A browser completes an address from its history while it is typed ("site.com/" becomes "site.com/old-page"), and Return would go there.
+          const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || ADDRESS.test(text.trim())); const goes = bar && /^[^\n]+\n$/.test(text); const body = goes ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signs, pad, text.length));
           await toCaret();
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
-          for (const part of long ? chunksOf(text, 160) : chunksOf(text)) {
+          for (const part of long ? chunksOf(body, 160) : chunksOf(body)) {
             const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             pulse();
@@ -911,10 +914,12 @@ function createLiveLoop(deps = {}) {
           }
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
+          if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed';
           return finish({ ok: true, typed }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
-          await toCaret(); pulse(); await native.key({ combo: cmd.combo, pid }); return finish({ ok: true });
+          await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
+          await native.key({ combo: cmd.combo, pid }); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
         }
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });
@@ -1163,6 +1168,9 @@ function filesNamed(task) {
 async function fileThere(p) {
   try { await require('fs').promises.access(p.startsWith('~/') ? require('path').join(require('os').homedir(), p.slice(2)) : p); return true; } catch (e) { return e && e.code === 'ENOENT' ? false : null; }
 }
+/** What is typed to go somewhere, and the keys that lead to the address bar. */
+const ADDRESS = /^(?:https?:\/\/\S+|localhost(?::\d+)?(?:\/\S*)?|[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:\/\S*)?)$/i;
+const TO_BAR = /^(?:(?:cmd|command|meta|ctrl|control)\+[lt]|f6|alt\+d)$/i;
 async function stillMissing(files, state) { const out = []; for (const f of files) if ((await state(f)) === false) out.push(f); return out; }
 
 /** The control under the point carries the very name the model gave its target: a menu item of a menu this group has just opened. */
