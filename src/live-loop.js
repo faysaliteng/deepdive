@@ -1331,6 +1331,7 @@ function describeCall(c) {
     case 'scroll': return `scroll ${Math.round(a.x)} ${Math.round(a.y)} ${a.dx || 0} ${a.dy || 0}`;
     case 'say': case 'ask': case 'done': return `${c.name} ${JSON.stringify(String(a.text || '').slice(0, 80))}`;
     case 'confirm': return `confirm ${JSON.stringify(String(a.reason || '').slice(0, 80))}`;
+    case 'mail': return `mail ${String(a.action || 'new')}${a.id ? ' ' + a.id : ''}${a.ms ? ' ' + a.ms : ''}`;
     default: return c.name;
   }
 }

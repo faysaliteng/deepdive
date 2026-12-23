@@ -301,8 +301,7 @@ API key is needed. This is one picture per step, not the live stream described b
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
   to save the password itself, Deepdive answers "Not Now".
-- **Your part stays yours.** Card numbers, codes you did not give it, and "I'm not a robot" checks: it goes to the field, says "Your turn", and
-  carries on by itself when you are done. It does not solve such checks, and it holds no wallet.
+- **Passwords, codes and CAPTCHA are its own.** Deepdive fills password fields itself (a password you gave, one it saved, or a new strong one it makes and keeps in the Keychain), types one-time and verification codes, and solves "I'm not a robot" checks (it clicks the checkbox, then the tiles and the verify button). For a new account it can use a temporary email address (`mail` tool/command) and read the verification code or link it sends. Card numbers are still the user's, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `deepdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac" or "this PC", at the end "Deepdive is done")
