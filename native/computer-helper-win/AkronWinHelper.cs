@@ -433,6 +433,9 @@ public static class Helper {
   static bool Same(int[] a, int[] b) { if (a == null || b == null || a.Length != b.Length) return false; for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false; return true; }
   static bool Secure(Dictionary<string, object> n) { return (Get(n, "subrole") as string) == "AXSecureTextField"; }
 
+  /// How many elements a window had when it was last read, element by element. A small one is asked for whole the next time:
+  /// one question instead of hundreds. A large one never is, since such a question cannot be broken off.
+  static readonly Dictionary<IntPtr, int> sizes = new Dictionary<IntPtr, int>();
   static Dictionary<string, object> Tree(Dictionary<string, object> r) {
     long t0 = clock.ElapsedMilliseconds;
     string name = Str(r, "app"); double pidAsked = Num(r, "pid", 0);
@@ -450,17 +453,22 @@ public static class Helper {
       string c = ClassOf(h); if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return true;
       wins.Add(h); return true;
     }, IntPtr.Zero);
-    AutomationElement fe = null; int[] fid = null; Dictionary<string, object> focus = null; CacheRequest one = Ask(TreeScope.Element), kids = Ask(TreeScope.Element | TreeScope.Children);
+    AutomationElement fe = null; int[] fid = null; Dictionary<string, object> focus = null; CacheRequest one = Ask(TreeScope.Element), kids = Ask(TreeScope.Element | TreeScope.Children), all = null;
     try { fe = AutomationElement.FocusedElement; if (fe != null) { fe = fe.GetUpdatedCache(one); fid = Cached(fe, AutomationElement.RuntimeIdProperty) as int[]; } } catch (Exception) { fe = null; }
     List<AutomationElement> els = new List<AutomationElement>(); List<int> parents = new List<int>(), depths = new List<int>();
-    foreach (IntPtr h in wins) { try { els.Add(AutomationElement.FromHandle(h)); parents.Add(-1); depths.Add(0); } catch (Exception) { } }
+    List<bool> whole = new List<bool>(); List<int> roots = new List<int>(); bool plain = Yes(r, "plain"); if (sizes.Count > 200) sizes.Clear();
+    foreach (IntPtr h in wins) { try { els.Add(AutomationElement.FromHandle(h)); parents.Add(-1); depths.Add(0); whole.Add(false); roots.Add(els.Count - 1); } catch (Exception) { } }
+    int[] count = new int[els.Count];
     List<object> nodes = new List<object>(), secure = new List<object>();
     int head = 0; bool timedOut = false, truncated = false, inTree = false; string focusedWindow = TextOf(wins[0]);
     for (; head < els.Count; head++) {
       if (clock.ElapsedMilliseconds > deadline) { timedOut = true; break; }
       if (head >= maxNodes) { truncated = true; break; }
       try {
-        AutomationElement e = els[head].GetUpdatedCache(kids); els[head] = e;
+        AutomationElement e = els[head]; int known;
+        if (parents[head] < 0 && !plain && sizes.TryGetValue(wins[head], out known) && known <= 400) { if (all == null) all = Ask(TreeScope.Subtree); e = e.GetUpdatedCache(all); whole[head] = true; }
+        else if (!whole[head]) e = e.GetUpdatedCache(kids);
+        els[head] = e; count[roots[head]]++;
         Dictionary<string, object> n = Node(e, head, parents[head], depths[head], fid);
         if (parents[head] < 0) {
           n["role"] = "Window"; int k = 0; foreach (IntPtr h in wins) if (k++ == head) { Native.RECT w = RectOf(h); n["x"] = w.L; n["y"] = w.T; n["w"] = w.R - w.L; n["h"] = w.B - w.T; }
@@ -469,11 +477,12 @@ public static class Helper {
         if (Secure(n) && n.ContainsKey("x")) secure.Add(D("x", n["x"], "y", n["y"], "w", n["w"], "h", n["h"]));
         nodes.Add(n);
         AutomationElementCollection ch = e.CachedChildren; int m = 0;
-        if (ch != null) foreach (AutomationElement c in ch) { if (m++ >= 2000) break; els.Add(c); parents.Add(head); depths.Add(depths[head] + 1); }
+        if (ch != null) foreach (AutomationElement c in ch) { if (m++ >= 2000) break; els.Add(c); parents.Add(head); depths.Add(depths[head] + 1); whole.Add(whole[head]); roots.Add(roots[head]); }
       } catch (Exception) { }
       // The budget is for reading: an app's very first answer can take seconds on a slow PC, and must not leave the list empty.
       if (head == 0) deadline = clock.ElapsedMilliseconds + budget;
     }
+    if (!timedOut && !truncated) for (int k = 0; k < count.Length && k < wins.Count; k++) if (count[k] > 0) sizes[wins[k]] = count[k];
     Dictionary<string, object> res = D("ok", true, "snap", Keep(els), "nodes", nodes, "inspected", head, "timedOut", timedOut, "truncated", truncated, "elapsedMs", (int)(clock.ElapsedMilliseconds - t0),
       "app", app, "secureFrames", secure, "focusKnown", fe != null, "focusedWindow", focusedWindow);
     if (fe != null) {
