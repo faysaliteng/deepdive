@@ -195,3 +195,10 @@ test('live: showing how: Deepdive points and waits for the user\'s hand, and tou
   assert.strictEqual(pc.calls.length, 0, JSON.stringify(pc.calls)); assert.strictEqual((await pc.do('point', { name: 'Nothing like it', text: 'x' })).ok, false); await pc.end();
   const drive = computer({ controls: [button('Export', 100, 100)] }); await drive.begin('x'); assert.ok(!(await drive.do('point', { name: 'Export' })).ok); await drive.end();
 });
+
+test('gate: Return in the body of a webmail is a new line, in a web chat it sends', () => {
+  const gate = require('../src/gate');
+  const rule = (label, app = 'Safari') => gate.decide({ command: { cmd: 'key', combo: 'return' }, focused: { label, kind: 'text area' }, app: { name: app } }).rule;
+  for (const l of ['Message Body', 'Nachrichtentext', 'Corps du message', 'Cuerpo del mensaje', '邮件正文', 'メッセージ本文']) assert.strictEqual(rule(l), 'browser-return', l);
+  for (const l of ['Message Anna', 'Nachricht an Tom', 'Write a comment', 'Escribe un mensaje', '输入消息', 'メッセージを入力']) assert.strictEqual(rule(l), 'chat-return', l);
+});

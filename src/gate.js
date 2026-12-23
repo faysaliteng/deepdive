@@ -80,6 +80,8 @@ const HUMAN_CHECK = /captcha|not a robot|verify (?:that )?you(?:'| a)re human|hu
 const CODE_FIELD = /\b(?:verification|authentication|confirmation|security|one[- ]time|sms|2fa|two[- ]factor|6[- ]digit)\s+(?:code|password|pin)\b|\benter (?:the|your) code\b|\b(?:otp|cvv|cvc)\b|best[äa]tigungscode|code de v[ée]rification|c[óo]digo de verifica|codice di verifica|kod weryfikacyjny|код подтверждения|do[ğg]rulama kodu|verificatiecode|验证码|驗證碼|認証コード|인증 ?(?:코드|번호)|رمز التحقق|सत्यापन कोड|যাচাইকরণ কোড/i;
 // A field whose Return sends what stands in it: a chat, a comment.
 const CHAT_FIELD = /\b(?:message|messages|reply|comment|chat|direct message|write to)\b|nachricht|antwort|kommentar|mensaje|comentario|mensagem|messaggio|commento|wiadomo|сообщение|комментарий|mesaj|yorum|bericht|消息|评论|メッセージ|コメント|메시지|댓글|رسالة|تعليق|संदेश|टिप्पणी|বার্তা|মন্তব্য/i;
+/** The large field of a mail (Gmail: "Message Body"): Return only starts a new line there. */
+const MAIL_BODY = /\bbody\b|nachrichtentext|corps du message|cuerpo del mensaje|corpo d(?:el messaggio|a mensagem|o e-?mail)|berichttekst|treść wiadomości|текст (?:сообщения|письма)|тело письма|ileti gövdesi|正文|本文|본문|نص الرسالة|मुख्य भाग/i;
 
 const HANDOVER = /\b(captcha|i'?m not a robot|verification code|one-time code|enter the code|authenticator|touch id|face id)\b/i;
 const DANGEROUS_SHELL = [
@@ -217,7 +219,7 @@ function decide({ command, element = null, app = null, focused = null, request =
     const cat = floorCategory(words);
     if (cat) return out('confirm', `key-floor-${cat}`, `Press ${keyCombo} on "${String((target && (target.label || target.placeholder)) || '').slice(0, 60)}"?`, cat);
     if (keyCombo !== 'space' && isBrowser(app) && !(target && /search|address|url|find|location|suche|buscar|recherche|szukaj|搜索|بحث|खोज|খুঁজ/i.test(`${target.kind || ''} ${target.label || ''} ${target.placeholder || ''}`))) {
-      if (target && CHAT_FIELD.test(own)) return out('confirm', 'chat-return', 'Press Return here? In this field that sends.', 'send');
+      if (target && CHAT_FIELD.test(own) && !MAIL_BODY.test(own)) return out('confirm', 'chat-return', 'Press Return here? In this field that sends.', 'send');
       return out('confirm', 'browser-return', 'Press Return in this page? That can submit a form, send or pay.', 'send');
     }
   }
