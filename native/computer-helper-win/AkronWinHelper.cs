@@ -277,7 +277,7 @@ public static class Helper {
   static readonly Dictionary<string, IntPtr> opened = new Dictionary<string, IntPtr>(); // names that `open` was asked for -> the window that came
   [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
   /// A title without the characters nobody sees: Edge has one in its own name.
-  static string Seen(string t) { StringBuilder s = new StringBuilder(t.Length); foreach (char c in t) if (char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format) s.Append(c); return s.ToString(); }
+  static string PlainTitle(string t) { StringBuilder s = new StringBuilder(t.Length); foreach (char c in t) if (char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format) s.Append(c); return s.ToString(); }
   /// The program runs and has its window, but it is not to be seen yet: it is just starting, or Windows hides it for a moment. A second start would bring a second window.
   static bool Coming(string low) {
     string file = Path.GetFileNameWithoutExtension(Program(low) ?? "").ToLowerInvariant(); bool yes = false;
@@ -298,7 +298,7 @@ public static class Helper {
     List<IntPtr> all = AppWindows(); int pid;
     if (int.TryParse(q, out pid)) { foreach (IntPtr h in all) if (RealPid(h) == pid) return h; }
     for (int pass = 0; pass < 6; pass++) foreach (IntPtr h in all) {
-      string[] a = ProcOf(RealPid(h)); string file = Path.GetFileNameWithoutExtension(a[1]), n = a[0].ToLowerInvariant(), t = Seen(TextOf(h)).ToLowerInvariant();
+      string[] a = ProcOf(RealPid(h)); string file = Path.GetFileNameWithoutExtension(a[1]), n = a[0].ToLowerInvariant(), t = PlainTitle(TextOf(h)).ToLowerInvariant();
       if (pass == 0 && (n == low || file == low)) return h;
       if (pass == 1 && t == low) return h;
       if (pass == 2 && n.Contains(low)) return h;
