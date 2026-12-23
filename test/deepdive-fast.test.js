@@ -172,3 +172,12 @@ test('gate: scripts fetched and run, wiping commands and codes sent to the user 
   assert.strictEqual(gate.decide({ command: { cmd: 'type', text: '123456' }, element: { label: 'Verification code', kind: 'text field' }, app: { name: 'Safari' } }).verdict, 'handover');
   assert.ok(gate.mentions('please send it to Ada', 'send')); assert.ok(!gate.mentions('read the news', 'send'));
 });
+
+test('live: "browser" opens the person\'s default browser, an app\'s own name stays what it is', async () => {
+  for (const w of ['browser', 'Browser', 'the browser', 'my web browser', 'web browser', 'navegador', 'mon navigateur', 'den Browser', 'браузер', 'ব্রাউজার', 'ब्राउज़र', 'المتصفح', '浏览器', 'ブラウザ', '브라우저', 'przeglądarkę']) assert.ok(gate.isBrowserWord(w), w);
+  for (const w of ['Safari', 'Google Chrome', 'Tor Browser', 'File Browser', 'Brave Browser', 'the', '', 'browser settings']) assert.ok(!gate.isBrowserWord(w), w);
+  const opened = []; const pc = computer({ controls: [button('New', 100, 100)], native: { browser: async () => ({ ok: true, name: 'Firefox' }) }, deps: { openApp: async (n) => { opened.push(n); } } });
+  await pc.begin('open the browser'); await pc.do('open', { app: 'the browser' }); await pc.do('open', { app: 'Tor Browser' }); await pc.end();
+  assert.deepStrictEqual(opened, ['Firefox', 'Tor Browser']);
+  const old = []; const without = computer({ controls: [], deps: { openApp: async (n) => { old.push(n); } } }); await without.begin('x'); await without.do('open', { app: 'browser' }); await without.end(); assert.deepStrictEqual(old, ['browser'], 'a helper that cannot say leaves the name');
+});

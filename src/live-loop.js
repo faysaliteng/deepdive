@@ -56,7 +56,7 @@ const TOOLS = deep([
   { name: 'key', description: 'Press a key or shortcut, e.g. cmd+l, return, escape, tab.', parameters: { type: 'object', properties: { combo: { type: 'string' }, frame_id: { type: 'number' } }, required: ['combo', 'frame_id'] } },
   { name: 'scroll', description: 'Scroll at a point of the frame. dy > 0 scrolls down, dx > 0 right, in lines: 3 is one notch of the wheel, about 20 a screen.', parameters: { type: 'object', properties: { ...POINT, dx: { type: 'number' }, dy: { type: 'number' } }, required: ['x', 'y', 'frame_id'] } },
   { name: 'move', description: 'Move the pointer to a point of the frame without clicking.', parameters: { type: 'object', properties: { ...POINT }, required: ['x', 'y'] } },
-  { name: 'open', description: 'Bring an app to the front by name (Calculator, Safari, Terminal). Terminal opens a new window of its own.', parameters: { type: 'object', properties: { app: { type: 'string' } }, required: ['app'] } },
+  { name: 'open', description: 'Bring an app to the front by name (Calculator, Safari, Terminal); "browser" is the user\'s default browser. Terminal opens a new window of its own.', parameters: { type: 'object', properties: { app: { type: 'string' } }, required: ['app'] } },
   { name: 'wait', description: 'Wait up to 5000 ms for the screen to change, then get a fresh frame. With text: wait up to 15000 ms until that text is on the screen (gone true: until it is no longer there).', parameters: { type: 'object', properties: { ms: { type: 'number' }, text: { type: 'string' }, gone: { type: 'boolean' } } } },
   { name: 'look', description: 'Ask for a fresh frame now.', parameters: { type: 'object', properties: {} } },
   { name: 'confirm', description: 'Pause before a sensitive click (send, pay, delete) and show the user what is about to happen; they can cancel.', parameters: { type: 'object', properties: { ...POINT, reason: { type: 'string' } }, required: ['reason'] } },
@@ -388,7 +388,8 @@ function createLiveLoop(deps = {}) {
     };
     /** Bring an app to the front: Terminal gets a window of Deepdive's own; the gate checks the name. */
     const bringFront = async (name) => {
-      const n = String(name || '').trim();
+      let n = String(name || '').trim();
+      if (gate.isBrowserWord && gate.isBrowserWord(n) && typeof native.browser === 'function') { try { n = String((await native.browser()).name || '').trim() || n; } catch (_) {} }
       if (!gate.isSafeAppTarget(n)) throw Object.assign(new Error('apps are opened by name only'), { code: 'bad_target' });
       const term = TERMINALS.test(n);
       const windowOf = async () => { try { const v = await engine.see({ app: n }); return (v.snapshot && v.snapshot.windowFrame) || null; } catch (_) { return null; } };

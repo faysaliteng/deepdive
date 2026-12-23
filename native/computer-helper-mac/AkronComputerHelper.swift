@@ -974,12 +974,14 @@ func watchStop() -> [String: Any] {
     watch.lock.lock(); watch.bgra = []; watch.grid = []; watch.looks = []; watch.lock.unlock()
     return ["ok": true, "stopped": true]
 }
+/// One pixel in grey. In small steps with types: older Swift compilers give up on it as one expression.
+@inline(__always) func greyOf(_ b: UInt8, _ g: UInt8, _ r: UInt8) -> Int { let x: Int = Int(b) * 29; let y: Int = Int(g) * 150; let z: Int = Int(r) * 77; return (x + y + z) >> 8 }
 /// Every second pixel of a picture in grey: enough to tell whether a spot still looks the same.
 func smallGrey(_ b: [UInt8], _ w: Int, _ h: Int) -> [UInt8] {
     let sw = w / 2, sh = h / 2
     var out = [UInt8](repeating: 0, count: sw * sh)
     b.withUnsafeBufferPointer { p in out.withUnsafeMutableBufferPointer { o in
-        for y in 0..<sh { for x in 0..<sw { let i = (y * 2 * w + x * 2) * 4; o[y * sw + x] = UInt8((Int(p[i]) * 29 + Int(p[i + 1]) * 150 + Int(p[i + 2]) * 77) >> 8) } }
+        for y in 0..<sh { for x in 0..<sw { let i: Int = (y * 2 * w + x * 2) * 4; o[y * sw + x] = UInt8(greyOf(p[i], p[i + 1], p[i + 2])) } }
     } }
     return out
 }
@@ -990,13 +992,15 @@ func watchPatch(_ req: [String: Any]) -> [String: Any] {
     if id == watch.keptFrame { return ["ok": true, "known": true, "diff": 0.0, "frameId": id] }
     guard w > 0, watch.pointsW > 0, watch.bgra.count == w * h * 4, let old = watch.looks.last(where: { $0.id == id }), old.w == w / 2, old.h == h / 2 else { return ["ok": true, "known": false] }
     let sx = Double(w) / watch.pointsW, sy = Double(h) / watch.pointsH
-    let x0 = Swift.max(0, Int((num(req["x"]) - watch.originX) * sx) / 2), y0 = Swift.max(0, Int((num(req["y"]) - watch.originY) * sy) / 2)
-    let x1 = Swift.min(old.w, x0 + Swift.max(2, Int(num(req["w"]) * sx) / 2)), y1 = Swift.min(old.h, y0 + Swift.max(2, Int(num(req["h"]) * sy) / 2))
+    let left: Double = (num(req["x"]) - watch.originX) * sx, top: Double = (num(req["y"]) - watch.originY) * sy
+    let wide: Double = num(req["w"]) * sx, high: Double = num(req["h"]) * sy
+    let x0: Int = Swift.max(0, Int(left) / 2), y0: Int = Swift.max(0, Int(top) / 2)
+    let x1: Int = Swift.min(old.w, x0 + Swift.max(2, Int(wide) / 2)), y1: Int = Swift.min(old.h, y0 + Swift.max(2, Int(high) / 2))
     var n = 0, off = 0
     if x1 > x0 && y1 > y0 { for y in y0..<y1 { for x in x0..<x1 {
-        let i = (y * 2 * w + x * 2) * 4
-        let l = (Int(watch.bgra[i]) * 29 + Int(watch.bgra[i + 1]) * 150 + Int(watch.bgra[i + 2]) * 77) >> 8
-        n += 1; if abs(l - Int(old.luma[y * old.w + x])) > 28 { off += 1 }
+        let i: Int = (y * 2 * w + x * 2) * 4
+        let l: Int = greyOf(watch.bgra[i], watch.bgra[i + 1], watch.bgra[i + 2]); let was: Int = Int(old.luma[y * old.w + x])
+        n += 1; if abs(l - was) > 28 { off += 1 }
     } } }
     return n == 0 ? ["ok": true, "known": false] : ["ok": true, "known": true, "diff": Double(off) / Double(n), "frameId": watch.keptFrame]
 }
@@ -1241,6 +1245,9 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         return ["ok": true, "version": HELPER_VERSION, "trusted": AXIsProcessTrusted(), "layout": layoutId, "pid": Int(getpid())]
     case "trusted":
         return ["ok": true, "trusted": AXIsProcessTrusted()]
+    case "browser": // the person's default browser: what opens a web address
+        guard let link = URL(string: "https://example.com"), let url = NSWorkspace.shared.urlForApplication(toOpen: link) else { return ["ok": true, "name": ""] }
+        return ["ok": true, "name": url.deletingPathExtension().lastPathComponent, "bundleId": Bundle(url: url)?.bundleIdentifier ?? ""]
     case "front":
         return ["ok": true, "front": appInfo(frontApp()), "secureInput": IsSecureEventInputEnabled()]
     case "activate":

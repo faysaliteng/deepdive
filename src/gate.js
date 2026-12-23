@@ -138,6 +138,10 @@ function isSafeAppTarget(name) {
   return true;
 }
 
+const BROWSER_WORD = /^(?:(?:the|an?|my|your|our|default|standard|main|web|internet|le|un|mon|el|un|mi|der|den|einen|meinen|o|um|meu|il|mio|de|mijn|мой|আমার|मेरा) ?)*(?:web ?)?(?:browser|webbrowser|navegador|navigateur|navegador web|navigateur web|przeglądark[aęi]|браузер|tarayıcı(?:yı)?|متصفح|المتصفح|ব্রাউজার(?:টা|টি)?|ब्राउज़र|ब्राउजर|浏览器|瀏覽器|ブラウザ|ブラウザー|브라우저)$/iu;
+/** "browser", "my browser", "the web browser": not an app's name but the person's default browser. */
+const isBrowserWord = (name) => BROWSER_WORD.test(String(name || '').normalize('NFC').trim());
+
 /** The control under a screen point: the smallest element whose frame holds it. */
 function elementAt(elements, x, y) {
   let best = null;
@@ -248,4 +252,4 @@ function decide({ command, element = null, app = null, focused = null, request =
   return out('allow', 'default', '');
 }
 
-module.exports = { decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
+module.exports = { decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };

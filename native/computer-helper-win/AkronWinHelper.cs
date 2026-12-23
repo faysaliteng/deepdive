@@ -188,6 +188,7 @@ public static class Helper {
     switch (Str(r, "cmd")) {
       case "ping": return D("ok", true, "version", VERSION, "trusted", true, "platform", "win32", "layout", "uia", "pid", Process.GetCurrentProcess().Id);
       case "trusted": return D("ok", true, "trusted", true);
+      case "browser": return D("ok", true, "name", Browser());
       case "front": return D("ok", true, "front", AppOf(Native.GetForegroundWindow()), "secureInput", false);
       case "activate": return Activate(Str(r, "app"));
       case "open": return Open(Str(r, "app"), Yes(r, "fresh"));
@@ -359,6 +360,18 @@ public static class Helper {
       if (k < rank || (k == rank && k < 99 && n.Length < len)) { rank = k; best = id; len = n.Length; }
     }
     return best;
+  }
+  /// The person's default browser by its program name ("msedge"): what opens a web address. Edge when Windows does not say.
+  static string Browser() {
+    try {
+      string id = Microsoft.Win32.Registry.GetValue("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice", "ProgId", null) as string;
+      string cmd = string.IsNullOrEmpty(id) ? null : Microsoft.Win32.Registry.GetValue("HKEY_CLASSES_ROOT\\" + id + "\\shell\\open\\command", null, null) as string;
+      if (!string.IsNullOrEmpty(cmd)) {
+        int end = cmd.IndexOf(".exe", StringComparison.OrdinalIgnoreCase); string p = end < 0 ? "" : cmd.Substring(0, end + 4).Trim('"', ' '); string n = p.Length == 0 ? "" : Path.GetFileNameWithoutExtension(p);
+        if (n.Length > 0 && Program(n.ToLowerInvariant()) != null) return n;
+      }
+    } catch (Exception) { }
+    return "msedge";
   }
   /// Programs that Windows knows by their file name ("notepad", "calc", "msedge").
   static string Program(string low) {

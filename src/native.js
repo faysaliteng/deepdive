@@ -68,6 +68,8 @@ function adapter(h, { platform, mapRole, backgroundPosting }) {
     scroll: ({ dx = 0, dy = 0, pid }) => h.call('scroll', compact({ dx, dy, pid })),
     move: ({ x, y }) => h.call('move', { x, y }),
     activity: (args = {}) => h.call('activity', compact({ windowMs: args.windowMs, rebaseline: args.rebaseline ? true : undefined })),
+    /** The person's default browser: { name }. */
+    browser: () => h.call('browser', {}),
     front: () => h.call('front', {}),
     activate: (app) => h.call('activate', { app: String(app || '') }),
     signal: () => h.call('signal', {}),

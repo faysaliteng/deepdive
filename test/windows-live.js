@@ -65,6 +65,7 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     const t = Date.now(); for (const re of [/^(7|seven)$/i, /^multiply( by)?$|^\*$/i, /^(8|eight)$/i, /^equals$|^=$/i]) { const p = key(re); const h = await native.hit(p); must(h.hit && re.test(h.node.title), `${re} -> ${JSON.stringify(h.node || h)}`); await native.clickAt(p); }
     const ms = Date.now() - t; await until(async () => /\b56\b/.test(words(await view('Calculator'))), 3000, 'no 56'); return `4 clicks in ${ms} ms`; });
 
+  await check('the default browser is known', async () => { const b = await native.browser(); must(/^[\w .-]+$/.test(b.name), JSON.stringify(b)); return b.name; });
   await check('a small window is read in one question, with the same result', async () => {
     const list = (t) => t.nodes.map((n) => [n.role, n.title, n.ident, n.d, n.x, n.y, n.w, n.h].join('|')).join('\n'); const a = await native.tree({ app: 'Calculator', plain: true }); const b = await native.tree({ app: 'Calculator' }); const c = await native.tree({ app: 'Calculator' });
     must(list(a) === list(b) && list(b) === list(c), `different: ${a.nodes.length}, ${b.nodes.length}, ${c.nodes.length} elements`); return `${a.nodes.length} elements: one by one ${a.elapsedMs} ms, whole ${b.elapsedMs} and ${c.elapsedMs} ms`; });

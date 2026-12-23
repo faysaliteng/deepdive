@@ -29,6 +29,8 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     // `rebaseline`: forget where an earlier run or Computer Use left the pointer.
     activity: (args = {}) => h.call('activity', compact({ windowMs: args.windowMs, rebaseline: args.rebaseline ? true : undefined })),
     // Drive mode posts to the HID tap, i.e. into whatever is frontmost: the loop checks it is the granted app.
+    /** The person's default browser: { name }. */
+    browser: () => h.call('browser', {}),
     front: () => h.call('front', {}),
     // Helper 1.4.0: the accessibility element under a screen point (the live mode snaps a pixel to the control there).
     hit: ({ x, y, pid }) => h.call('hit', compact({ x, y, pid })),
