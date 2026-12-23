@@ -257,7 +257,7 @@ function createLiveLoop(deps = {}) {
     function sendFrame(force = false, opts = {}) { const p = sending.then(() => sendOne(force, opts)); sending = p.catch(() => 0); return p; }
     async function sendOne(force, { respond = false, region = null, status = null } = {}) {
       if (!stillGood() || !r.session) return 0;
-      let st = status || await watcher.status(); // `status`: just known from waiting for the action's effect
+      let st = status || await watcher.status(force ? undefined : { maxAge: 60 }); // `status`: just known from waiting for the action's effect
       const seen = (x) => (x.changeId != null ? x.changeId : x.frameId);
       if (!st || !st.frameId || (!force && seen(st) === lastSeen)) return 0;
       const snap = await appSnapshot();
@@ -395,14 +395,16 @@ function createLiveLoop(deps = {}) {
       const term = TERMINALS.test(n);
       const windowOf = async () => { try { const v = await engine.see({ app: n }); return (v.snapshot && v.snapshot.windowFrame) || null; } catch (_) { return null; } };
       const before = term && openTerminal && !r.ownWindow && engine ? await windowOf() : null;
+      const isIt = (f) => !!(f && f.app && String(f.app.name || '').toLowerCase() === n.toLowerCase());
+      const was = term ? false : isIt(await frontNow()); let opened = null;
       if (term && openTerminal && !r.ownWindow) await openTerminal(n);
-      else if (openApp) await openApp(n);
-      else if (native.activate) await native.activate(n);
-      r.frontChangedAt = now();
+      else if (openApp) opened = await openApp(n);
+      else if (native.activate) opened = await native.activate(n);
+      // What was in front already has its keyboard: nothing to wait for. Windows also says itself when the app is there.
+      r.frontChangedAt = was || (opened && opened.was) ? 0 : now(); const known = !term && !!(opened && opened.front === true);
       // On as soon as it is in front; typing still waits out the rest of the settle time (see execute).
-      for (const t1 = now(); now() - t1 < switchSettleMs && stillGood();) {
-        const f = term ? null : await frontNow();
-        if (f && f.app && String(f.app.name || '').toLowerCase() === n.toLowerCase()) break;
+      for (const t1 = now(); !known && now() - t1 < switchSettleMs && stillGood();) {
+        if (!term && isIt(await frontNow())) break;
         await sleep(Math.min(30, switchSettleMs));
       }
       const named = !!r.app;
@@ -965,7 +967,7 @@ function createLiveLoop(deps = {}) {
           // target and the app under it, typed text its field. The id only says that it was planned to follow this action.
           const quick = call.args && call.args.quick;
           if (quick && res.ok && !res.check && (res.under || call.name !== 'click') && r.session.looked) {
-            if (quick === 'settle' && call.name !== 'wait') { try { await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(8);
+            if (quick !== 'fast' && call.name !== 'wait') { try { await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: quick === 'read', sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(8);
             r.blind = true;
             const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: frameMeta });
             results[results.length - 1].result = { ...res, newest_frame: id, unseen: true };

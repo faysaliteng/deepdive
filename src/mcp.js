@@ -66,7 +66,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
   const theAgent = () => agent || (agent = createAgent({
     realtime: caller.realtime, confirm, grants: createGrants({ file: require('os').devNull }), judge: createJudge({ gate: strictGate() }),
     journal: { file: '', append() {}, tail: () => [], expire() {} }, // nothing on disk
-    keyDelayMs: 20, approvals, handoverMs: 180000,
+    keyDelayMs: process.platform === 'win32' ? 8 : 20, approvals, handoverMs: 180000,
     ...createSign(badge), // the sign on the user's screen for as long as a job runs, with what it is waiting for
     excludeBundle: TERMINAL_HOST.test(hostBundle) ? '' : hostBundle, ...agentOptions,
   }));
@@ -109,7 +109,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     if (byName(next)) return ['open', 'look'].includes(s.action) ? {} : { quick: 'fast' }; // it waits for its control itself
     if (!next || ['open', 'look', 'scroll'].includes(s.action)) return {};
     if (point(next) || next.action === 'scroll') return point(s) && point(next) ? { quick: 'fast' } : {};
-    return { quick: 'settle' };
+    return { quick: next.action === 'type' ? 'read' : 'settle' }; // before typing, the field with the focus is looked at: read it while waiting
   }
   /** Steps planned on one picture: each is checked like a single one; a point only counts while the view is where it was. */
   async function steps(list, expect = '') {

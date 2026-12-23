@@ -42,7 +42,7 @@ function defaultOpenApp(platform, native) {
   return async (name) => {
     const n = String(name || '').trim();
     if (!gate.isSafeAppTarget(n)) throw Object.assign(new Error('apps are opened by name only'), { code: 'bad_target' });
-    if (platform === 'win32' && native && native.open) { await native.open(n); return; }
+    if (platform === 'win32' && native && native.open) return native.open(n); // { front, was, app }
     const { execFile } = require('child_process');
     const args = platform === 'darwin' ? ['/usr/bin/open', /^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/i.test(n) ? ['-b', n] : ['-a', n]] : ['xdg-open', [n]];
     await new Promise((res, rej) => execFile(args[0], args[1], { timeout: 8000 }, (e) => (e ? rej(e) : res())));

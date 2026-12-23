@@ -139,7 +139,7 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
   await check('job: a command in a terminal of its own', async () => { const r = await tools.call('deepdive_start', { task: 'print the sum of 40 and 2 in a terminal', app: 'Terminal', steps: [{ action: 'type', text: 'echo ("sum=" + (40+2))\n' }, { action: 'wait', ms: 800 }], expect: 'sum=42' }); pic('job-terminal', r); must(!r.isError && /Job ended \(done\)/.test(say(r)), say(r)); return say(r); });
   await check('one click, part by part', async () => {
     const inner = createWinNative(); let t0 = 0; let list = null;
-    const traced = new Proxy(inner, { get: (o, k) => (typeof o[k] !== 'function' ? o[k] : (...a) => { const s = performance.now(); const r = o[k](...a); if (list && r && r.then) { const e = [k, s - t0]; list.push(e); r.then(() => e.push(performance.now() - s), () => {}); } return r; }) });
+    const traced = new Proxy(inner, { get: (o, k) => (typeof o[k] !== 'function' ? o[k] : (...a) => { const s = performance.now(); const r = o[k](...a); if (list && r && r.then) { const e = [k, s - t0]; list.push(e); r.then((v) => { e.push(performance.now() - s); if (v && v.took) e[0] += `(${v.took.join(',')})`; }, () => {}); } return r; }) });
     const own = createDeepdiveTools({ createAgent: require('..').createAgent, agentOptions: { native: traced } }); const lines = [];
     await own.call('deepdive_start', { task: 'press keys', app: 'Calculator' });
     for (const k of ['5', '4', '5']) { await sleep(400); list = []; t0 = performance.now(); await own.call('deepdive_step', { action: 'click', name: names[k] }); lines.push(`${Math.round(performance.now() - t0)} ms: ${list.map((e) => `${e[0]}@${Math.round(e[1])}+${Math.round(e[2] || 0)}`).join(' ')}`); }

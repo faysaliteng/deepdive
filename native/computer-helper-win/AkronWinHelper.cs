@@ -322,7 +322,7 @@ public static class Helper {
   static Dictionary<string, object> Open(string app, bool fresh) {
     string q = app.Trim(), low = q.ToLowerInvariant();
     if (q.Length == 0 || q.Length > 120 || q.IndexOfAny(new char[] { '/', '\\', ':', '"', '<', '>', '|', '~', '\n', '\r' }) >= 0) throw new HelperError("bad_target", "apps are opened by name only");
-    if (!fresh) { IntPtr h = WindowOf(q); if (h != IntPtr.Zero) { bool ok = Raise(h); return D("ok", true, "via", "running", "front", ok, "app", AppOf(h)); } }
+    if (!fresh) { IntPtr h = WindowOf(q); if (h != IntPtr.Zero) { bool was = Front(h) && !Native.IsIconic(h), ok = Raise(h); return D("ok", true, "via", "running", "front", ok, "was", was, "app", AppOf(h)); } }
     HashSet<IntPtr> before = new HashSet<IntPtr>(AppWindows());
     string via;
     if (fresh && Array.IndexOf(SHELLS, low) >= 0) {
@@ -610,11 +610,11 @@ public static class Helper {
       for (int k = 0; k < clicks; k++) { Native.PostMessage(h, k == 1 ? d + 2 : d, new IntPtr(right ? 2 : middle ? 16 : 1), lp); Native.PostMessage(h, d + 1, IntPtr.Zero, lp); }
       Mark(); return D("ok", true, "via", "post-message", "pid", pid);
     }
-    Reachable(RootAt(x, y));
+    Stopwatch sw = Stopwatch.StartNew(); List<object> took = new List<object>(); Reachable(RootAt(x, y)); took.Add(sw.ElapsedMilliseconds);
     uint down = middle ? 0x20u : right != (Native.GetSystemMetrics(23) != 0) ? 0x08u : 0x02u; // 23: the user has swapped the buttons
-    MoveTo(x, y); Thread.Sleep(8);
-    for (int k = 0; k < clicks; k++) { if (k > 0) Thread.Sleep(50); Mouse(down, 0, 0, 0); Thread.Sleep(12); Mouse(down * 2, 0, 0, 0); }
-    Mark(); return D("ok", true, "via", "send-input");
+    MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds);
+    for (int k = 0; k < clicks; k++) { if (k > 0) Thread.Sleep(50); Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(12); took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); }
+    Mark(); return D("ok", true, "via", "send-input", "took", took);
   }
   static Dictionary<string, object> Drag(Dictionary<string, object> r) {
     int x = (int)Math.Round(Num(r, "x", 0)), y = (int)Math.Round(Num(r, "y", 0)), x2 = (int)Math.Round(Num(r, "x2", 0)), y2 = (int)Math.Round(Num(r, "y2", 0));
