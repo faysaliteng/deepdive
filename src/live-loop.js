@@ -752,7 +752,9 @@ function createLiveLoop(deps = {}) {
       }
       if (pt && a.known && !under) return finish({ ok: false, stale: true, reason: 'no known control under that point; look at the new frame first' });
       const was = pt && a.planned != null && r.plan ? r.plan[a.planned] || { under: '' } : null;
-      if (was && !placed && was.under !== under && !sameSurface(was.el, el) && !isNamed(el, a.target)) return finish({ ok: false, stale: true, reason: `the control at that point changed (${was.under || 'nothing known'}, now ${under || 'nothing known'})` });
+      // A list lay open over that place in the picture, and this group has just chosen from it: what stands there now is what was meant.
+      const uncovered = !!was && a.planned > 0 && !!was.el && /^menu item$/.test(was.el.kind) && !!el && !!el.label && !/menu/.test(el.kind);
+      if (was && !placed && !uncovered && was.under !== under && !sameSurface(was.el, el) && !isNamed(el, a.target)) return finish({ ok: false, stale: true, reason: `the control at that point changed (${was.under || 'nothing known'}, now ${under || 'nothing known'})` });
       // A web page's elements belong to the browser's helper process, those of an open or save dialog to macOS's panel
       // service: judge them as the app they are shown in, the one in front.
       const inPage = hit && hit.app && (/^com\.apple\.(WebKit|appkit\.xpc\.openAndSavePanel)/i.test(String(hit.app.bundleId || '')) || /^Open and Save Panel Service/.test(String(hit.app.name || '')));
@@ -827,7 +829,7 @@ function createLiveLoop(deps = {}) {
       if (call.name !== 'open') {
         // A click on Windows brings the window under it to the front by itself, and the taskbar has none to bring.
         if (!(pt && (isFixture(hit) || (platform === 'win32' && r.mode !== 'background'))) && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
-        if (pt && (asked || raised) && el) { const again = elFromHit(await elementAt(pt)); if (!again || again.label !== el.label || again.kind !== el.kind) return finish({ ok: false, stale: true, reason: raised ? 'another window came to the front and lies over that point; look at the fresh frame' : 'the screen changed while the user was asked; look at the fresh frame' }); }
+        if (pt && (asked || raised) && el) { const own = named && named.menu ? await inMenus(el.label, el.kind === 'menu item') : null; const again = named && named.menu ? own && own.el : elFromHit(await elementAt(pt)); if (!again || again.label !== el.label || again.kind !== el.kind) return finish({ ok: false, stale: true, reason: raised ? 'another window came to the front and lies over that point; look at the fresh frame' : 'the screen changed while the user was asked; look at the fresh frame' }); }
       }
       if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
       if (r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' });

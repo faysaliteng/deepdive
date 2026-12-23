@@ -38,6 +38,8 @@ test('live: menus of an app that is not in front are opened for Deepdive alone, 
   const r = await pc.do('click', { name: 'Format' }); assert.deepStrictEqual([r.ok, r.entries, r.under], [true, 'Font | Bold | Table…', 'menu bar item "Format"']); const t = await pc.do('click', { name: 'Table…' }); assert.deepStrictEqual([t.ok, t.entries], [true, undefined]);
   assert.deepStrictEqual(pc.calls.filter((c) => c[0] === 'click').map((c) => [c[1].x, c[1].y, c[1].menu]), [[85, 12, true], [180, 79, true]]); assert.strictEqual(looked, 0, 'what the person has at that place is not what is clicked');
   assert.strictEqual((await pc.do('click', { name: 'Bold', on: true })).already, 'on'); await pc.end();
+  // After the pause before something that cannot be undone, the menu itself is looked at again, not that place on the person's screen.
+  items = [bar, at('Delete Page', 24)]; const d = computer({ controls: [], native: b.native, deps: { confirm: async () => true } }); await d.begin('delete the page'); assert.strictEqual((await d.do('click', { name: 'Delete Page' })).ok, true); await d.end();
 });
 
 test('live: a wheel turns over its place, since there is no mouse lying there', async () => {
@@ -59,6 +61,7 @@ test('open: a window that is there is worked in where it lies, another app start
 test('rules: the Format menu is about text; on a disk it still asks', () => {
   const go = (label, role, kind, app) => gate.decide({ command: { cmd: 'click', x: 1, y: 1, id: 'under' }, element: { id: 'under', role, kind, label, value: '', enabled: true, actions: [] }, app }).verdict; const edit = { name: 'TextEdit', bundleId: 'com.apple.TextEdit' }; const disk = { name: 'Disk Utility', bundleId: 'com.apple.DiskUtility' };
   assert.deepStrictEqual([go('Format', 'AXMenuBarItem', 'menu bar item', edit), go('Format', 'AXButton', 'button', edit), go('Format…', 'AXMenuItem', 'menu item', edit)], ['allow', 'allow', 'allow']);
+  assert.deepStrictEqual([go('Why Sleep Matters 3', 'AXMenuItem', 'menu item', edit), go('Sleep', 'AXMenuItem', 'menu item', edit), go('Sleep…', 'AXMenuItem', 'menu item', edit)], ['allow', 'confirm', 'confirm']);
   assert.deepStrictEqual([go('Format…', 'AXMenuItem', 'menu item', { name: 'Windows Explorer', bundleId: 'explorer.exe' }), go('Format', 'AXButton', 'button', disk), go('Format', 'AXButton', 'button', null), go('Format disk', 'AXButton', 'button', edit), go('Delete', 'AXButton', 'button', edit)], ['confirm', 'confirm', 'confirm', 'confirm', 'confirm']);
 });
 
@@ -68,4 +71,11 @@ test('pages: a browser that Deepdive has just begun to read is waited for once; 
   const v = await readScreen({ agent: { see: async () => ({ snapshot: n++ ? snap(0, ['Back', 'Order']) : snap(700, ['Back']) }), native: {} }, frame: { width: 1200, height: 800, scale: 1, pointsWidth: 1200, pointsHeight: 800, originX: 0, originY: 0 }, before: new Set(), sleep: async (ms) => { waits.push(ms); } }); assert.deepStrictEqual([n, waits], [2, [700]]); assert.match(v.text, /"Order"/);
   const node = (i, p, title, y, o = {}) => ({ i, p, d: 2, role: 'AXButton', title, x: 20, y, w: 80, h: 20, actions: ['Press'], ...o }); const s = buildSnapshot({ snap: 's', app: { name: 'Brave Browser', pid: 3 }, webSoon: 12, nodes: [{ i: 0, p: -1, d: 0, role: 'AXWindow', title: 'W', x: 0, y: 0, w: 900, h: 700 }, node(1, 0, 'Far down', 30, { off: true }), node(2, 0, 'In view', 400)] });
   assert.strictEqual(s.webSoon, 12); assert.deepStrictEqual(s.elements.filter((e) => /Far|view/.test(e.label)).map((e) => e.label), ['In view', 'Far down']);
+});
+
+test('live: what a chosen list had covered can be clicked in the same answer; a place that changed for another reason cannot', async () => {
+  const entry = { kind: 'menu item', role: 'AXMenuItem', label: 'Green hat', x: 96, y: 344 }; const size = button('Size', 96, 344); const run = async (planned, steps, before, after) => {
+    const pc = computer({ controls: [{ kind: 'menu item', role: 'AXMenuItem', label: 'Blue shirt', x: 96, y: 300 }, before] }); pc.after = (n) => { if (n === 'click') pc.controls = [button('Article', 96, 296), after]; }; await pc.begin('order'); const r = await pc.do('do', { steps, ...planned }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
+  const go = [{ action: 'click', x: 96, y: 300 }, { action: 'click', x: 96, y: 344 }];
+  assert.deepStrictEqual(await run({}, go, entry, size), [true, 2]); assert.deepStrictEqual(await run({}, go, button('Send', 96, 344), button('Delete all', 96, 344)), [false, 1]);
 });

@@ -31,7 +31,7 @@ const FLOOR = [
   ['pay', /\b(pay|buy|purchase|checkout|check out|place order|order now|subscribe|donate|transfer|withdraw|deposit|confirm payment|add to cart|complete purchase|upgrade plan)\b/i],
   ['delete', /\b(delete|remove|trash|erase|empty trash|uninstall|move to bin|discard|clear all|reset|wipe|format|revoke|unsubscribe|cancel subscription|deactivate|close account)\b/i],
   ['credential', /\b(password|passcode|sign in|log in|login|signin|authenticate|verify identity|security code|2fa|two-factor|one-time|otp|passkey|credit card|card number|cvv|iban|routing|ssn|social security)\b/i],
-  ['quit', /\b(quit|force quit|shut down|restart|log out|sleep)\b/i],
+  ['quit', /\b(quit|force quit|shut down|restart|log out)\b|^\W*sleep(?:\s+now)?\W*(?:(?:button|menu item|menu button|link|image|icon|group|text|static text|cell|pane|custom)\b.*)?$/i], // "Why sleep matters" is a title
 ];
 // Round 21: the floor in the other languages Akron ships (and Polish). Latin words match as whole words
 // (Unicode-aware), CJK by substring. A German "Senden" or a Chinese 发送 asks like "Send" does.

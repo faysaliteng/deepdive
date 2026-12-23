@@ -129,6 +129,12 @@ test('mcp: planned clicks do not wait in between, and stop when the control unde
   await s.tools.close();
 });
 
+test('mcp: words on the screen do not prove a format that a shortcut switches on or off', async () => {
+  const s = setup({ stepMs: 8000 });
+  s.shown = 'Eiffel Tower'; const bold = await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'key', combo: 'cmd+b' }, { action: 'type', text: 'Eiffel Tower' }], expect: 'Eiffel Tower' });
+  assert.match(text(bold), /^2 steps done\. A shortcut like cmd\+b switches a format on or off/, 'the words prove nothing about bold'); assert.ok(bold.look && picture(bold)); await s.tools.call('deepdive_stop');
+});
+
 test('mcp: a whole job in one call: steps with the start, and it ends by itself only when the expected text is on the screen', async () => {
   const s = setup({ stepMs: 8000 }); s.shown = 'display 0'; s.onDid = () => { setTimeout(() => { s.shown = 'display \u200e12\u00d734 408'; }, 250); };
   const r = await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'type', text: '12*34\n' }], expect: '12 \u00d7 34' });

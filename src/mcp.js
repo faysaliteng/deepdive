@@ -110,6 +110,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     // A path through menus, "Format > Text > Center": one click after the other.
     const path = action === 'click' && named ? String(rest.name).split(/\s+[>›→]\s+/).map((x) => x.trim()).filter(Boolean) : [];
     if (path.length > 1 && path.length < 7) { for (const [i, name] of path.entries()) { const last = i === path.length - 1; const r = await send(action, { ...rest, name, target: undefined, ...(last ? plan : { quick: 'fast' }) }); if (last || r.isError || r.waiting || !job) return r; } }
+    if (!named && rest.name && !rest.target && action === 'click') rest.target = String(rest.name); // a place and a name: the name says what is meant there
     const missing = named ? [] : (NEEDS[action] || []).filter((k) => rest[k] == null || rest[k] === '');
     return missing.length ? say(`${action} needs ${missing.join(' and ')}.`, true) : send(action, { ...rest, ahead: undefined, planned: undefined, quick: undefined, proof: undefined, ...plan });
   }
@@ -133,6 +134,9 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
       r = await step(s, { ...(i ? {} : { ahead: clicks, ...(String(expect || '').trim() ? { proof: String(expect) } : {}) }), ...(clicks[i] ? { planned: i } : {}), ...quickly(s, list[i + 1]) });
       if (r.isError || r.waiting || !job) { r.content[0].text = `${at}${i + 1 < list.length ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
     }
+    // cmd+b switches bold on or off, and the words on the screen are the same either way: that is looked at, not taken as proven.
+    const swings = list.some((s) => s && s.action === 'key' && /^(cmd|command|meta|ctrl|control)\+[biu]$/i.test(String(s.combo || '').replace(/\s+/g, '')));
+    if (String(expect || '').trim() && swings) return Object.assign(r, { look: true, content: [{ ...r.content[0], text: `${list.length} step${list.length > 1 ? 's' : ''} done. A shortcut like cmd+b switches a format on or off, and expect cannot tell which: see in the picture whether it is as the task wants, put right what is not, then call deepdive_finish. ${r.content[0].text}` }, ...r.content.slice(1)] });
     if (String(expect || '').trim()) r = await send('done', { text: String(expect), expect: String(expect) }, { last: true });
     r.content[0].text = `${list.length} step${list.length > 1 ? 's' : ''} done. ${r.content[0].text}`;
     return r;
