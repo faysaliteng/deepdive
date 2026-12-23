@@ -1,4 +1,4 @@
-![Deepdive: lets Claude use the mouse and keyboard of your Mac](assets/banner.png)
+![Deepdive: lets Claude use the mouse and keyboard of your computer, macOS or Windows](assets/banner.png)
 
 # Deepdive
 
@@ -9,9 +9,9 @@ and runs without it.
 There are two ways to use it: **from Claude** as an MCP server (no API key), or **on its own** with an OpenAI Realtime or
 Gemini Live key.
 
-**Status: early.** macOS is used and tested by hand. On Windows, a scripted run on GitHub's Windows Server 2022 and 2025
-machines passes 22 of 22 checks in real apps (clicks, typing, windows, the sign, your own input); no live model has driven it
-there, and it has not been tried on a Windows 10 or 11 PC yet. It takes over the real mouse and keyboard while it works, and does one job at a
+**Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and
+2025 machines, where Claude Opus 5.6 filled in a web form, drew a picture in Paint and wrote, saved and used a small program,
+and a scripted run passes 22 of 22 checks. It has not been tried on a Windows 10 or 11 PC yet. It takes over the real mouse and keyboard while it works, and does one job at a
 time. It can make mistakes, so stay at the screen while it runs.
 
 ## See it work

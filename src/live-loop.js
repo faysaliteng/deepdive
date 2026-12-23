@@ -514,7 +514,7 @@ function createLiveLoop(deps = {}) {
           const missing = r.awaited && !/\d/.test(claim) ? [] : await notOnScreen(claim);
           // A number worked out in the model's head is not a result: it has to stand on the screen.
           // Asked once when the model has seen the last picture: some apps (DaVinci Resolve) tell little of their text.
-          if (missing.length && r.unseen++ < (r.session.looked ? 1 : 2)) { log({ kind: 'verify', claim: claim.slice(0, 200), missing }); return finish({ ok: false, check: true, reason: `Not accepted: ${missing.map((x) => `"${x}"`).join(', ')} is nowhere in the app's text, so the task is not finished on the screen. Look at the frame, finish the task there, and report only what it shows.` }); }
+          if (missing.length && r.unseen++ < (r.session.looked || !/\d/.test(claim) ? 1 : 2)) { log({ kind: 'verify', claim: claim.slice(0, 200), missing }); return finish({ ok: false, check: true, reason: `Not accepted: ${missing.map((x) => `"${x}"`).join(', ')} is nowhere in the app's text, so the task is not finished on the screen. Look at the frame, finish the task there, and report only what it shows.` }); }
           const own = r.session.patient ? [] : codesIn(claim).filter((c) => r.madeUp.has(c));
           if (own.length && r.invented++ < 2) { log({ kind: 'verify', claim: claim.slice(0, 200), missing: own }); return finish({ ok: false, check: true, reason: `Not accepted: "${claim.slice(0, 80)}" stands there only because you typed it; that value was neither in the task nor on any screen before. Find the real one on the screen and correct it, and do what is still missing for it.` }); }
           if (own.length) missing.push(`${own[0]} (typed, never read from a screen)`);
