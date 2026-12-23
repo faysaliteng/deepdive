@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.8.0" // 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.9.0" // 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -66,7 +66,19 @@ let AKRON_MARK: Int64 = 0x414B524E // "AKRN"
 // The mark is a property of the event *source*: every event created from `src` carries it in
 // kCGEventSourceUserData all the way through the HID and session taps (a field set on the event
 // itself is dropped on the way, as the first build showed).
-let _markSet: Void = { src?.userData = AKRON_MARK }()
+let _markSet: Void = {
+    src?.userData = AKRON_MARK
+    src?.localEventsSuppressionInterval = 0 // otherwise the person's own mouse stands still for a quarter of a second after each of our events
+}()
+/// Keys held down during a click or a drag (`hold`: "cmd+shift"): several things are selected, a copy is dragged.
+var held: CGEventFlags = []
+func holdKeys(_ s: String) -> CGEventFlags {
+    var f: CGEventFlags = []
+    for k in s.lowercased().split(separator: "+") {
+        switch k { case "cmd": f.insert(.maskCommand); case "shift": f.insert(.maskShift); case "alt": f.insert(.maskAlternate); case "ctrl": f.insert(.maskControl); default: break }
+    }
+    return f
+}
 func postEvent(_ e: CGEvent) {
     _ = _markSet
     lastPostAt = Date()
@@ -87,7 +99,7 @@ func postMouse(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: In
     if beside, let w = aimed { postOwn(type, p, b, clicks: clicks, to: w); return }
     if targetPid == nil { lastPostedPoint = p }
     guard let e = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: p, mouseButton: b) else { return }
-    e.flags = [] // never inherit a latched Shift/Cmd: that would be a Shift-click
+    e.flags = held // never inherit a latched Shift/Cmd: that would be a Shift-click nobody asked for
     if clicks > 0 { e.setIntegerValueField(.mouseEventClickState, value: clicks) }
     postEvent(e)
 }
@@ -526,7 +538,7 @@ func postOwn(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: Int6
     let kinds: [CGEventType: NSEvent.EventType] = [.mouseMoved: .mouseMoved, .leftMouseDown: .leftMouseDown, .leftMouseUp: .leftMouseUp, .leftMouseDragged: .leftMouseDragged, .rightMouseDown: .rightMouseDown, .rightMouseUp: .rightMouseUp, .rightMouseDragged: .rightMouseDragged, .otherMouseDown: .otherMouseDown, .otherMouseUp: .otherMouseUp, .otherMouseDragged: .otherMouseDragged]
     let down = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(type)
     if down { ownEvents += 1 }
-    guard let kind = kinds[type], let e = NSEvent.mouseEvent(with: kind, location: NSPoint(x: p.x - w.box.minX, y: w.box.maxY - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.id, context: nil, eventNumber: ownEvents, clickCount: type == .mouseMoved ? 0 : Int(Swift.max(1, clicks)), pressure: down ? 1 : 0)?.cgEvent else { return }
+    guard let kind = kinds[type], let e = NSEvent.mouseEvent(with: kind, location: NSPoint(x: p.x - w.box.minX, y: w.box.maxY - p.y), modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(held.rawValue)), timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.id, context: nil, eventNumber: ownEvents, clickCount: type == .mouseMoved ? 0 : Int(Swift.max(1, clicks)), pressure: down ? 1 : 0)?.cgEvent else { return }
     e.location = p
     e.setIntegerValueField(.mouseEventSubtype, value: 3)
     e.setIntegerValueField(.mouseEventButtonNumber, value: Int64(b.rawValue))
@@ -1054,6 +1066,18 @@ func axNode(_ req: [String: Any]) throws -> [String: Any] {
     switch action {
     case "refresh":
         return out
+    case "show":
+        // Scrolled out of view: its app brings it there. Nothing is pressed.
+        var at: AXUIElement? = el, did = false
+        for _ in 0..<4 { // the words of a row, or the row they stand in
+            guard let e = at, axString(axAttr(e, kAXRoleAttribute)) != "AXWindow" else { break }
+            var names: CFArray? = nil; AXUIElementCopyActionNames(e, &names)
+            if ((names as? [String]) ?? []).contains("AXScrollToVisible"), AXUIElementPerformAction(e, "AXScrollToVisible" as CFString) == .success { did = true; break }
+            at = axAttr(e, kAXParentAttribute).map { $0 as! AXUIElement }
+        }
+        if !did { throw bad("no_action", "the element cannot be scrolled to") }
+        sleepMs(60)
+        out["node"] = snapNodeDict(readNode(el), index: idx, parent: -1, depth: 0, focused: false, actions: acts); return out
     case "text":
         // The whole text of one element (its last 20,000 characters), to check a result against the screen. Never a password field.
         if n.role == "AXSecureTextField" || n.subrole == "AXSecureTextField" { throw bad("secure", "a password field is never read") }
@@ -1779,6 +1803,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             return ["ok": true, "opened": appInfo(ra)]
         }
         glide(req)
+        held = holdKeys(text(req["hold"])); defer { held = [] }
         let menus = openMenuWindows(), onMenu = menus.contains { $0.box.contains(point(req)) }
         clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)))
         // A menu blinks and fades after a choice, and until it is gone it swallows the next click. A submenu opening is the end of the wait too.
@@ -1793,12 +1818,23 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         let b = mouseButton(text(req["button"]))
         let t = mouseTypes(b)
         let p1 = point(req), p2 = point(req, "x2", "y2")
+        // `through`: the points of a line that is drawn, in order; without them it is one straight pull.
+        let through = ((req["through"] as? [[Any]]) ?? []).prefix(80).filter { $0.count >= 2 }.map { CGPoint(x: num($0[0]).rounded(), y: num($0[1]).rounded()) }
         glide(req)
+        held = holdKeys(text(req["hold"])); defer { held = [] }
         postMouse(.mouseMoved, p1, .left)
         postMouse(t.down, p1, b, clicks: 1)
         sleepMs(25)
-        let steps = 12
-        for i in 1...steps {
+        if !through.isEmpty {
+            let way = [p1] + through + [p2]
+            let long = zip(way, way.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }.reduce(0, +), step = max(10, long / 400)
+            for (a, b2) in zip(way, way.dropFirst()) {
+                let n = max(1, Int((hypot(b2.x - a.x, b2.y - a.y) / step).rounded(.up)))
+                for i in 1...n { let k = CGFloat(i) / CGFloat(n); postMouse(t.drag, CGPoint(x: (a.x + (b2.x - a.x) * k).rounded(), y: (a.y + (b2.y - a.y) * k).rounded()), b, clicks: 1); sleepMs(8) }
+            }
+        }
+        let steps = through.isEmpty ? 12 : 0
+        for i in stride(from: 1, through: steps, by: 1) {
             let k = 1 - pow(1 - Double(i) / Double(steps), 3) // ease-out like a hand
             postMouse(t.drag, CGPoint(x: (p1.x + (p2.x - p1.x) * k).rounded(), y: (p1.y + (p2.y - p1.y) * k).rounded()), b, clicks: 1)
             sleepMs(12)

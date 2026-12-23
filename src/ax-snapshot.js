@@ -83,6 +83,9 @@ function buildSnapshot(raw, o = {}) {
   const winRank = (n) => { const w = windowOf(n); if (!w) return windows.length + 1; return w === focusedWin ? 0 : windows.indexOf(w) + 1; };
   // What a page has scrolled away comes last: the list is short, and nobody can click it now.
   const picked = nodes.filter(isMarkable).sort((a, b) => (winRank(a) - winRank(b)) || (a.off ? 1 : 0) - (b.off ? 1 : 0) || readingOrder(a, b));
+  // Controls that are there, but scrolled out of view: nobody can click them now, but their app can bring them into view.
+  const outside = (n) => { if (n.off || !hasFrame(n)) return true; const w = windowOf(n); const c = center(n); return !!w && hasFrame(w) && (c.x < w.x || c.y < w.y || c.x > w.x + w.w || c.y > w.y + w.h); };
+  const away = nodes.filter((n) => n.role !== 'AXWindow' && (INTERACTIVE_ROLES.has(n.role) || TEXT_ROLES.has(n.role) || isPressable(n)) && !isSecureNode(n) && (labelOf(n) || n.value) && outside(n)).slice(0, 600).map((n) => { const w = windowOf(n); return { index: n.i, kind: TEXT_ROLES.has(n.role) ? 'text' : roleWord(n.role, n.subrole), label: labelOf(n) || clip(n.value, 60), windowIndex: w ? windows.indexOf(w) + 1 : 0 }; });
   const seen = new Set();
   const elements = [];
   for (const n of picked) {
@@ -148,6 +151,7 @@ function buildSnapshot(raw, o = {}) {
     // The front window's rectangle in screen points (the live capture is cropped to it when a target app is named).
     windowFrame: focusedWin && Number(focusedWin.w) > 0 ? { x: Number(focusedWin.x), y: Number(focusedWin.y), w: Number(focusedWin.w), h: Number(focusedWin.h) } : null,
     elements,
+    away,
     secureFrames,
     webSoon: Number(raw && raw.webSoon) || 0, // ms until this browser shows what is on its pages
     focus,

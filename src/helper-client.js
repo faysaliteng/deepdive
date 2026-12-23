@@ -46,7 +46,8 @@ function timeoutFor(cmd, args = {}) {
   if (cmd === 'ax_find' || cmd === 'ax_press') return 5000 + Math.min(15000, Number(args.budgetMs) || 4000);
   if (cmd === 'ax_tree') return 5000 + Math.min(15000, Number(args.budgetMs) || 2500); // Deepdive: a whole-tree read
   if (cmd === 'ax_node' || cmd === 'hit') return 6000;
-  if (cmd === 'click' || cmd === 'drag' || cmd === 'move') return 6000;
+  if (cmd === 'drag') return 10000;
+  if (cmd === 'click' || cmd === 'move') return 6000;
   if (cmd === 'open') return 20000; // starts an app and waits for its window
   if (cmd === 'watch_start') return 14000; // the helper itself gives up after 5 s (window list) + 8 s (first frame)
   return 5000;

@@ -64,7 +64,7 @@ function envFor(env, bin) {
 
 const describe = (s = {}) => ({
   open: () => `open ${s.app || ''}`, type: () => `type ${String(s.text || '').length} characters`, key: () => `press ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
-  scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `click ${s.name || s.target || `${s.x} ${s.y}`}`, drag: () => 'drag', look: () => 'look',
+  scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `click ${s.name || s.target || `${s.x} ${s.y}`}${s.hold ? ` holding ${s.hold}` : ''}`, drag: () => (Array.isArray(s.path) && s.path.length ? `drag ${s.x} ${s.y} through ${s.path.length} points` : 'drag'), look: () => 'look',
 }[s.action] || (() => String(s.action || 'step')))().slice(0, 80);
 
 /** What went wrong, for a person. */
@@ -136,7 +136,8 @@ function createClaudeDriver({ entry, model = 'sonnet', effort = 'low', bin = '',
             if (p.type === 'text' && String(p.text || '').trim()) onEvent({ kind: 'model_text', text: p.text });
             if (p.type !== 'tool_use') continue;
             const a = p.input || {}; const list = Array.isArray(a.steps) ? a.steps : /_step$/.test(p.name) ? [a] : [];
-            asked.set(p.id, { say: lastWord(p.name, a, text), list: [...(/_start$/.test(p.name) && a.app ? [{ action: 'open', app: a.app }] : []), ...list], at: now() });
+            const all = [...(/_start$/.test(p.name) && a.app ? [{ action: 'open', app: a.app }] : []), ...list]; asked.set(p.id, { say: lastWord(p.name, a, text), list: all, at: now() });
+            if (all.length) onEvent({ kind: 'doing', command: describe(all[0]), commands: all.map(describe) });
           }
           if (m.type === 'user') for (const p of parts) {
             if (p.type !== 'tool_result') continue;

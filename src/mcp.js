@@ -13,6 +13,7 @@ const { createBadge, createSign } = require('./badge');
 const gate = require('./gate');
 const { readScreen } = require('./screen-words');
 const { deep } = require('./words');
+const { lastOfWay } = require('./live-loop');
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TERMINAL_HOST = /terminal|iterm|warp|ghostty|kitty|alacritty|hyper|wezterm|tabby/i;
@@ -30,13 +31,13 @@ const INSTRUCTIONS = deep([
 ].join('\n'), process.platform);
 const STR = { type: 'string' }; const NUM = { type: 'number' };
 const ACTS = { title: 'Deepdive', readOnlyHint: false, destructiveHint: true, openWorldHint: true };
-const STEP = { type: 'object', properties: { action: { type: 'string', enum: ['click', 'drag', 'type', 'key', 'scroll', 'open', 'wait', 'look', 'point'] }, x: NUM, y: NUM, x2: NUM, y2: NUM, name: { ...STR, description: 'For a click or point without x and y: the control exactly as it is written on the screen.' }, on: { type: 'boolean', description: 'For a click by name on a switch, a check box or a format button (bold, centered): the state it shall have. It is only clicked when it is not there yet.' }, target: { ...STR, description: 'For click and drag: the control you mean.' }, button: { type: 'string', enum: ['left', 'right'] }, clicks: NUM, text: STR, combo: STR, dx: NUM, dy: NUM, app: STR, ms: NUM, gone: { type: 'boolean' } }, required: ['action'] };
+const STEP = { type: 'object', properties: { action: { type: 'string', enum: ['click', 'drag', 'type', 'key', 'scroll', 'open', 'wait', 'look', 'point'] }, x: NUM, y: NUM, x2: NUM, y2: NUM, name: { ...STR, description: 'For a click or point without x and y: the control exactly as it is written on the screen.' }, on: { type: 'boolean', description: 'For a click by name on a switch, a check box or a format button (bold, centered): the state it shall have. It is only clicked when it is not there yet.' }, target: { ...STR, description: 'For click and drag: the control you mean.' }, button: { type: 'string', enum: ['left', 'right'] }, clicks: NUM, hold: { ...STR, description: 'For click and drag: keys held down meanwhile. primary (⌘, Ctrl) adds to a selection, shift selects up to there.' }, path: { type: 'array', items: { type: 'array', items: NUM }, description: 'For drag: the points on the way, [[x, y], …], up to 80, to draw a curve or a shape in one stroke.' }, text: STR, combo: STR, dx: NUM, dy: NUM, app: STR, ms: NUM, gone: { type: 'boolean' } }, required: ['action'] };
 const STEPS = { type: 'array', minItems: 1, maxItems: 20, items: STEP };
 const EXPECT = { ...STR, description: 'Text that stands on the screen only once the task is done: the result, a heading, a name. Not what you type or click on the way (for a sum: its result, not the sum). If it is there after the steps, the job ends by itself and you get the last picture; if not, the job stays open.' };
 const TOOLS = deep([
   { name: 'deepdive_start', description: 'Start a job on this computer: opens the app and returns a picture. When the keyboard is enough or the controls are known by name, give the steps (type, key, open, wait, click by name) and expect right here: the whole job is then one call.', annotations: ACTS,
     inputSchema: { type: 'object', properties: { task: { ...STR, description: 'What the user asked for, in one sentence. Shown to them on approval dialogs.' }, app: { ...STR, description: 'App to open first (Calculator; "browser" is the user\'s default browser). The picture shows the whole screen either way.' }, steps: STEPS, expect: EXPECT, show: { type: 'boolean', description: 'true when the user wants to be shown how to do it, not have it done: Deepdive then only points. Use the step point for each thing they should do.' } }, required: ['task'] } },
-  { name: 'deepdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks), or only name: the control is then found by what is written on it, also in a menu that is just opening and on a web page. A way through menus is one name: "Format > Text > Center". drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things). type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx, in lines: 3 is one notch of the wheel, about 20 a screen. open: app. wait: ms, or text (until that text is on the screen; gone true: until it is no longer there). A page that loads: up to 5000. Something that is being built, exported or written: text with ms up to 120000, or without a text ms from 10000 to 60000. point (only with show): name or x, y, and text, what to do there in a few words of the user\'s language; it waits until they did it. look: just a fresh picture; with x, y an enlarged part around that point, for small print and small targets.', annotations: ACTS,
+  { name: 'deepdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks), or only name: the control is then found by what is written on it, also in a menu that is just opening and on a web page. A way through menus is one name: "Format > Text > Center". drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things), or along path to draw. click and drag take hold: primary adds to a selection, shift selects up to there. A name that is scrolled out of view is brought into view first. type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx, in lines: 3 is one notch of the wheel, about 20 a screen. open: app. wait: ms, or text (until that text is on the screen; gone true: until it is no longer there). A page that loads: up to 5000. Something that is being built, exported or written: text with ms up to 120000, or without a text ms from 10000 to 60000. point (only with show): name or x, y, and text, what to do there in a few words of the user\'s language; it waits until they did it. look: just a fresh picture; with x, y an enlarged part around that point, for small print and small targets.', annotations: ACTS,
     inputSchema: STEP },
   { name: 'deepdive_steps', description: 'Several steps in one call, much faster: use it whenever the next steps are already clear from the newest picture (keys of a keypad, a shortcut and then text). Same fields as deepdive_step, in order. It stops at the first step that is not done, and before a click once the window moved or the control at that point changed. Returns the picture after the last step.', annotations: ACTS,
     inputSchema: { type: 'object', properties: { steps: STEPS, expect: EXPECT }, required: ['steps'] } },
@@ -64,15 +65,16 @@ function strictGate(base = gate) {
 }
 
 /** @param {object} o `{ createAgent, confirm?, hostBundle?, stepMs?, idleMs?, maxMs?, agentOptions? }` */
-function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 900000, approvals = 'task', agentOptions = {}, inWords = false } = {}) {
+function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 900000, approvals = 'task', agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null } = {}) {
   const caller = createCallerSession();
   let prior = null; // the job before: what it was and how it ended
   let agent = null; let job = null; let idle = null; const elsewhere = new Set();
+  const sign = createSign(badge, onEvent); if (makeWay) sign.hud.makeWay = makeWay; // the host hears of every step, and moves a floating window of its own aside
   const theAgent = () => agent || (agent = createAgent({
     realtime: caller.realtime, confirm, grants: createGrants({ file: require('os').devNull }), judge: createJudge({ gate: strictGate() }),
     journal: { file: '', append() {}, tail: () => [], expire() {} }, // nothing on disk
     keyDelayMs: process.platform === 'win32' ? 8 : 20, approvals, handoverMs: 180000,
-    ...createSign(badge), // the sign on the user's screen for as long as a job runs, with what it is waiting for
+    ...sign, // the sign on the user's screen for as long as a job runs, with what it is waiting for
     excludeBundle: TERMINAL_HOST.test(hostBundle) ? '' : hostBundle, ...agentOptions,
   }));
   const say = (text, isError = false, frame = null) => ({ content: [{ type: 'text', text }, ...(frame && frame.jpeg ? [{ type: 'image', data: frame.jpeg, mimeType: 'image/jpeg' }] : [])], ...(isError ? { isError: true } : {}) });
@@ -111,6 +113,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     const path = action === 'click' && named ? String(rest.name).split(/\s+[>›→]\s+/).map((x) => x.trim()).filter(Boolean) : [];
     if (path.length > 1 && path.length < 7) { for (const [i, name] of path.entries()) { const last = i === path.length - 1; const r = await send(action, { ...rest, name, target: undefined, ...(last ? plan : { quick: 'fast' }) }); if (last || r.isError || r.waiting || !job) return r; } }
     if (!named && rest.name && !rest.target && action === 'click') rest.target = String(rest.name); // a place and a name: the name says what is meant there
+    if (action === 'drag') lastOfWay(rest);
     const missing = named ? [] : (NEEDS[action] || []).filter((k) => rest[k] == null || rest[k] === '');
     return missing.length ? say(`${action} needs ${missing.join(' and ')}.`, true) : send(action, { ...rest, ahead: undefined, planned: undefined, quick: undefined, proof: undefined, ...plan });
   }

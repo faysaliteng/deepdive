@@ -74,3 +74,19 @@ main button.mic.hears, #bar button.mic.hears { animation: hears 1.4s ease-in-out
 #mic-on button { padding: 2px 0; text-decoration: underline; }
 progress { width: 100%; height: 8px; accent-color: var(--sea); }
 @media (prefers-reduced-motion: reduce) { main button.mic.hears, #bar button.mic.hears { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 28%, transparent); } }
+body.box { display: block; background: none; padding: 10px; font-size: 13px; line-height: 1.4; }
+#box { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--sea); border-radius: 14px; box-shadow: 0 4px 10px #0004; padding: 11px 13px 11px 12px; user-select: none; }
+#box.good, #box.bad { color: var(--ink); } #box.good { border-left-color: var(--good); } #box.bad { border-left-color: var(--bad); } #box.ask { border-left-color: #e09a00; }
+#box.good #state { color: var(--good); } #box.bad #state { color: var(--bad); }
+#box header { display: flex; align-items: center; gap: 8px; -webkit-app-region: drag; }
+#box header strong { flex: 1; font-size: 13.5px; } #box time { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+#box button { -webkit-app-region: no-drag; font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 7px; padding: 3px 11px; } #box button:hover { border-color: var(--sea); }
+#box button.stop { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+#box #hide { border: 0; padding: 0 3px; font-size: 18px; line-height: 1; color: var(--soft); } #box #hide:hover { color: var(--ink); }
+#box p { margin: 6px 0 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#box #job { color: var(--soft); } #box #now { font-size: 14.5px; font-weight: 600; -webkit-line-clamp: 5; } #box #thought { color: var(--soft); -webkit-line-clamp: 3; }
+#box #done { list-style: none; margin: 8px 0 0; padding: 0; } #box #done li { display: flex; gap: 8px; padding: 2px 0; } #box #done li::before { content: "✓"; color: var(--good); flex: none; } #box #done li.no::before { content: "!"; color: var(--bad); font-weight: 700; padding: 0 3px; }
+#box #done span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#box footer { display: flex; align-items: center; gap: 8px; margin-top: 9px; } #box footer span { flex: 1; color: var(--soft); font-size: 12px; }
+#ai-more { margin-top: 14px; }
+#found:empty { display: none; } #ai-form #found { margin: 0 0 12px; }

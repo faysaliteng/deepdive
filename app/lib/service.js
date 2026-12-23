@@ -12,7 +12,9 @@ const { createInstalled } = require('./installed');
 
 /** The speed setting, for Claude Code. */
 const CLAUDE = { fast: { model: 'haiku', effort: 'low' }, balanced: { model: 'sonnet', effort: 'low' }, deliberate: { model: 'opus', effort: 'medium' } };
-const QUIET = new Set(['frame', 'model_text', 'warm', 'warm_closed', 'turn']);
+const QUIET = new Set(['frame', 'model_text', 'warm', 'warm_closed', 'turn', 'doing']);
+const { inWords } = require('./steps');
+const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
 
 /**
  * @param {object} o
@@ -31,9 +33,18 @@ function createService(o) {
   let agent = null; let made = ''; let busy = null; let quickTools = null; let hand = null; let last = null; let before = null; let running = Promise.resolve(); let next = 0;
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
   const badge = o.badge || tools.createBadge();
-  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e }); };
+  /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
+  const step = (e) => {
+    if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
+    else if (e.kind === 'action') { const did = inWords(e.command, { under: e.under, platform }); if (did) emit({ at: Date.now(), kind: 'step', did, ok: e.ok !== false, ...(e.ok === false ? { why: String(e.why || '').split(';')[0].slice(0, 120) } : {}) }); }
+    else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: String(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
+  };
+  /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
+  const watched = { onEvent: (e) => { step(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
+  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
+    if (!(busy && busy.by === 'service' && e.kind !== 'model_text')) step(e); // those come from its tools
     const why = e.kind === 'ended' && busy && !busy.stopped ? keys.cause(e) : ''; if (why && theClaude()) return;
     send(why ? { ...e, message: keys.because(why, nameOf(busy.by)) } : e);
   };
@@ -45,13 +56,14 @@ function createService(o) {
     if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ entry: approvals === 'ask' ? { ...entry, args: [...entry.args, '--ask'] } : entry, ...(CLAUDE[speed] || CLAUDE.balanced) }); } catch (_) { return null; } }
     return driver.installed() ? driver : null;
   }
-  /** Another AI service, when an address and a model are saved. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
+  /** Any other AI service: the one that is chosen. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
+  const chosen = () => { const s = store.settings(); return s.services.find((x) => x.id === s.service) || null; };
   let chat = null; let chatFor = ''; let seeing = null; let seeingFor = '';
-  const toolsFor = () => { const approvals = store.settings().approvals; if (seeing && seeingFor !== approvals) { seeing.close(); seeing = null; } seeingFor = approvals; return seeing || (seeing = tools.createDeepdiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, inWords: true })); };
+  const toolsFor = () => { const approvals = store.settings().approvals; if (seeing && seeingFor !== approvals) { seeing.close(); seeing = null; } seeingFor = approvals; return seeing || (seeing = tools.createDeepdiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, inWords: true, ...watched })); };
   function theService() {
-    const s = store.settings(); if (typeof core.createChatDriver !== 'function' || !s.serviceUrl || !s.models.service) return null; const want = `${s.serviceUrl} ${s.models.service} ${store.key('service')}`;
+    const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const want = JSON.stringify([s, key]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
-    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.serviceUrl, apiKey: store.key('service'), model: s.models.service, tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
+    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
     return chat;
   }
   const nameOf = (by) => (by === 'service' && chat ? chat.name : keys.NAMES[by] || by);
@@ -66,6 +78,7 @@ function createService(o) {
     const s = { ...store.settings(), backend: who() }; const key = store.key(s.backend);
     return key ? core.createRealtime({ backend: s.backend, apiKey: key, model: s.models[s.backend] }) : null;
   }
+  const signFor = () => { const s = tools.createSign(badge, live); if (o.makeWay && s.hud) s.hud.makeWay = o.makeWay; return s; };
   /** The engine is built once; it is built anew when the way it asks has changed. */
   function theAgent() {
     const { approvals } = store.settings();
@@ -74,12 +87,12 @@ function createService(o) {
       made = approvals;
       agent = core.createAgent({
         realtime, approvals, confirm: tools.askWithDialog, journalDir: require('path').join(o.dir, 'journal'), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
-        ...tools.createSign(badge, live), ownPid: process.pid, ...(o.agentOptions || {}),
+        ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createDeepdiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge }));
+  const byHand = () => quickTools || (quickTools = tools.createDeepdiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -137,7 +150,7 @@ function createService(o) {
   const LATER = 300000; const HEARD = 'This was spoken and written down by a machine. A name, a web address or a word that makes no sense was misheard: take the well-known one that sounds like it, and when several are possible, the one that fits the job. Letters said one after the other spell a word.';
   /** Heard without the name, in the time after a job: it may be people talking to each other. */
   const ROOM = 'Nobody said your name: you heard this because you were still listening after your last job, and people in a room also talk to each other. Is it clearly a job for this computer, an answer to your last sentence or a word about that job? Then do it. If not (small talk, a remark, a shout, words for somebody else, a scrap, words that name nothing to open, find, play, write or change), use no tool and answer with this one word only: NOTFORME';
-  const passed = (out, open) => !!open && !!out && !out.actions && /^\W*not\s?for\s?me\W*$/i.test(String(out.message || ''));
+  const passed = (out, open) => !!open && !!out && !out.actions && NOT_ME.test(String(out.message || ''));
   /** What was asked just before, so that "no, dot dev" or "now the same for K2" is understood; and that a sentence was heard, not typed. */
   function context(spoken, open) {
     const b = before && Date.now() - before.at < LATER ? before : null;
@@ -156,7 +169,7 @@ function createService(o) {
       note = `${keys.because(why, nameOf(by))} Claude Code goes on with it.`; lean = true; mine.by = 'claude'; by = 'claude'; send({ kind: 'switched', by, text: note });
       if (mine.did.length) extra = `\n\nPart of this may be done already (${mine.did.slice(-20).join('; ')}). Look first, and do only what is missing.`;
     }
-    const out = await theClaude().run({ context: more, task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e) });
+    const out = await theClaude().run({ context: more, task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
     return out;
   }
 
@@ -214,9 +227,11 @@ function createService(o) {
     try { if (by === 'claude' || (by && lean && theClaude())) theClaude().warm(); if (by === 'service') theService().warm(); else if (by && by !== 'claude') { const a = theAgent(); if (typeof a.warm === 'function') Promise.resolve(a.warm()).catch(() => {}); } } catch (_) {}
   }
 
-  /** The saved service, or one that is being typed in. A saved key goes only to the address it was saved for. */
-  const testService = ({ url, key, model } = {}) => { const s = store.settings(); return keys.testService({ url: url || s.serviceUrl, key: key || (!url || same(url, s.serviceUrl) ? store.key('service') : ''), model: model || s.models.service, createChatDriver: core.createChatDriver, tools: toolsFor }); };
-  const same = (a, b) => { try { return core.baseOf(a) === core.baseOf(b); } catch (_) { return false; } };
+  /** A saved service, or one that is being typed in. A saved key goes only to the address it was saved for. */
+  const same = (a, b) => { try { return core.baseOf(a).replace(/\/v\d+$/, '') === core.baseOf(b).replace(/\/v\d+$/, ''); } catch (_) { return false; } };
+  const savedAt = ({ id = '', url = '' }) => store.settings().services.find((x) => (id ? x.id === id : url && same(url, x.url))) || null;
+  const given = (p = {}) => { const s = p.id || p.url ? savedAt(p) : chosen(); return { was: s, url: p.url || (s && s.url) || '', key: String(p.key || '').trim() || (s && (!p.url || same(p.url, s.url)) ? store.key(`service:${s.id}`) : ''), model: String(p.model || (s && s.model) || '').trim() }; };
+  const testService = (p) => { const g = given(p); return keys.testService({ url: g.url, key: g.key, model: g.model, core, tools: toolsFor }); };
 
   /** Is this computer ready? Each line is tried, not guessed. */
   async function check() {
@@ -228,42 +243,49 @@ function createService(o) {
     await tried('It can read the controls of the app in front', async () => { const v = await a.see(); return `${(v.snapshot.elements || []).length} controls in ${(v.snapshot.app || {}).name || 'the app'}`; });
     const s = { ...store.settings(), backend: who() };
     if (s.backend === 'claude') await tried('Claude Code answers', async () => { const r = await theClaude().run({ task: 'Answer with the one word: ready' }); if (r.status !== 'done') throw new Error(r.message); return 'no key needed'; });
-    else if (s.backend === 'service') await tried(`${theService().name} answers`, async () => { const r = await testService(); if (!r.ok) throw new Error(r.error); return `${r.model}, it sees pictures`; });
+    else if (s.backend === 'service') await tried(`${theService().name} answers`, async () => { const r = await testService(); if (!r.ok) throw new Error(r.error); return `${r.model}${r.sees === false ? ', from the words on the screen only' : ', it sees pictures'}`; });
     else if (store.key(s.backend)) await tried(`${keys.NAMES[s.backend]} answers`, async () => { const r = await keys.testKey({ backend: s.backend, key: store.key(s.backend), model: s.models[s.backend], createRealtime: core.createRealtime }); if (!r.ok) throw new Error(r.error); return r.model; });
     else out.push({ name: 'AI', ok: false, soft: true, note: 'No key saved, and Claude Code is not on this computer. Simple commands work without.' });
     return out;
   }
 
   const ops = {
-    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { name: chat.name, model: chat.model } : null, access: access.list(), claude: { ...claude.status(entry, o.claudeFile), line: claude.commandLine(entry, platform) }, jobs: store.jobs(), busy: busy && { task: busy.task, at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
+    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entry, o.claudeFile), line: claude.commandLine(entry, platform) }, jobs: store.jobs(), busy: busy && { task: busy.task, at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
     run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick }; },
     stop,
     steer: ({ text } = {}) => steer(text),
     resume: () => ({ ok: !!(busy && agent && agent.resume()) }),
-    whose: ({ key } = {}) => keys.whose(key),
+    whose: ({ key } = {}) => core.services.whose(key),
     /** Try the key; only one that works takes the place of the old one. */
     saveKey: async ({ key, backend } = {}) => {
-      const w = keys.whose(key);
-      if (w.other) return { ok: false, error: `This is an ${w.other} key. Deepdive works live, with an OpenAI or a Google key. With Claude, use the Claude page: it needs no key.` };
-      const b = w.backend || backend; const s = store.settings();
+      const w = core.services.whose(key); if (w.id && w.sure && !w.live) return { ok: false, which: w.id, error: `This is a key of ${w.name}. Choose a model for it.` };
+      const b = backend || w.id; const s = store.settings();
       const r = await keys.testKey({ backend: b, key, model: s.models[b] || '', createRealtime: core.createRealtime });
       if (!r.ok) return r;
       store.setKey(b, key); store.set({ backend: b });
       return { ok: true, backend: b, model: r.model, sealed: store.sealed };
     },
     testKey: ({ backend } = {}) => keys.testKey({ backend, key: store.key(backend), model: store.settings().models[backend] || '', createRealtime: core.createRealtime }),
-    serviceModels: async ({ url, key } = {}) => { try { const s = store.settings(); return { ok: true, models: await core.listModels({ baseUrl: url, apiKey: String(key || (same(url, s.serviceUrl) ? store.key('service') : '')).trim() }) }; } catch (e) { return { ok: false, error: keys.explain(e, 'The service', key) }; } },
-    /** Address, key and model belong together: they are tried, then saved as one. */
-    saveService: async ({ url, key = '', model } = {}) => {
-      const r = await testService({ url, key, model }); if (!r.ok) return r; const k = String(key || '').trim(); const old = same(url, store.settings().serviceUrl);
-      if (k) store.setKey('service', k); else if (!old) store.removeKey('service');
-      store.set({ serviceUrl: core.baseOf(url), models: { service: String(model).trim() }, backend: 'service' }); return { ok: true, name: theService().name, model: r.model, ms: r.ms, sealed: store.sealed };
+    serviceModels: async (p = {}) => { const g = given(p); try { return { ok: true, models: await core.listModels({ baseUrl: g.url, apiKey: g.key }) }; } catch (e) { const own = core.services.where(g.url); return { ok: false, error: keys.explain(e, core.services.nameOf(g.url) || 'The service', g.key, own) }; } },
+    /** AI programs that run on this computer now. */
+    findLocal: async () => ({ ok: true, found: await core.services.findLocal(o.local) }),
+    /** Address, key and model belong together: they are tried, then saved as one. A second model at the same address takes the place of the first. */
+    saveService: async (p = {}) => {
+      const g = given(p); const r = await testService(p); if (!r.ok) return r; const s = store.settings();
+      const id = g.was ? g.was.id : `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; const one = { id, url: r.base, model: g.model, format: r.format, sees: r.sees !== false };
+      if (!g.was && s.services.length >= 20) return { ok: false, error: 'There are 20 services already. Remove one first.' };
+      if (g.key) store.setKey(`service:${id}`, g.key); store.set({ services: g.was ? s.services.map((x) => (x.id === id ? one : x)) : [...s.services, one], service: id, backend: 'service' });
+      return { ok: true, id, name: core.services.nameOf(r.base), model: r.model, format: r.format, sees: one.sees, ms: r.ms, sealed: store.sealed };
     },
-    testService: () => testService(),
-    removeService: () => { store.removeKey('service'); store.set({ serviceUrl: '', models: { service: '' }, ...(store.settings().backend === 'service' ? { backend: 'openai' } : {}) }); if (chat) { chat.close(); chat = null; } return { ok: true }; },
+    testService: (p) => testService(p),
+    useService: ({ id } = {}) => { if (!savedAt({ id })) return { ok: false, error: 'This service is not saved any more.' }; store.set({ service: id, backend: 'service' }); return { ok: true }; },
+    removeService: ({ id } = {}) => {
+      const s = store.settings(); const left = s.services.filter((x) => x.id !== id); store.removeKey(`service:${id}`);
+      store.set({ services: left, ...(s.service === id ? { service: left.length ? left[0].id : '', ...(s.backend === 'service' && !left.length ? { backend: 'openai' } : {}) } : {}) }); if (chat && !chat.busy()) { chat.close(); chat = null; } return { ok: true };
+    },
     removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
-    /** The address of the AI service is not among these: it changes only together with its key. */
-    set: async (patch) => { const before = store.settings(); const { serviceUrl, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } } return { ok: true }; },
+    /** The AI services are not among these: an address changes only together with its key. */
+    set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } } return { ok: true }; },
     access: ({ id } = {}) => { access.open(id); return { ok: true }; },
     check,
     connect: () => { try { claude.connect(entry, o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },

@@ -8,9 +8,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '', service: '' }, serviceUrl: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: false, voiceAuto: true, voiceWhy: true, voiceStay: true, welcomed: false };
-const KEYED = ['openai', 'gemini', 'service']; // the ones with a key; 'service' is any other AI service, at serviceUrl; 'claude' is the Claude Code of this computer
-const ALLOWED = { backend: [...KEYED, 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: false, voiceAuto: true, voiceWhy: true, voiceStay: true, welcomed: false, box: true };
+const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'claude' is the Claude Code of this computer
+const ALLOWED = { backend: [...LIVE, 'service', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const HISTORY = 50;
 
 function createStore({ dir, cipher = null }) {
@@ -28,26 +28,34 @@ function createStore({ dir, cipher = null }) {
     write(f, data);
   };
   let settings = { ...DEFAULTS };
-  try { settings = clean({ ...DEFAULTS, ...JSON.parse(fs.readFileSync(at('settings.json'), 'utf8')) }); } catch (_) {}
-  let keys = readSealed('keys.bin', {}); let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) };
+  try {
+    const was = JSON.parse(fs.readFileSync(at('settings.json'), 'utf8'));
+    // Up to version 0.7 there was room for one service.
+    if (!Array.isArray(was.services) && was.serviceUrl && was.models && was.models.service) { was.services = [{ id: 'first', url: was.serviceUrl, model: was.models.service, format: 'openai', sees: true }]; was.service = 'first'; }
+    settings = clean({ ...DEFAULTS, ...was });
+  } catch (_) {}
+  let keys = readSealed('keys.bin', {}); if (keys.service) { const { service, ...rest } = keys; keys = { 'service:first': service, ...rest }; } let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) };
 
   function clean(s) {
     const out = {};
     for (const [k, d] of Object.entries(DEFAULTS)) {
       const v = s[k];
-      if (k === 'models') out.models = Object.fromEntries(KEYED.map((b) => [b, String((v && v[b]) || '').trim().slice(0, 120)]));
+      if (k === 'models') out.models = Object.fromEntries(LIVE.map((b) => [b, String((v && v[b]) || '').trim().slice(0, 120)]));
+      else if (k === 'services') out.services = (Array.isArray(v) ? v : []).filter((x) => x && /^[a-z0-9]{1,40}$/.test(x.id) && /^https?:\/\//.test(x.url) && x.model).slice(0, 20).map((x) => ({ id: x.id, url: String(x.url).slice(0, 400), model: String(x.model).trim().slice(0, 120), format: x.format === 'anthropic' ? 'anthropic' : 'openai', sees: x.sees !== false }));
       else out[k] = typeof v !== typeof d || (ALLOWED[k] && !ALLOWED[k].includes(v)) ? d : v;
     }
+    if (!out.services.some((x) => x.id === out.service)) out.service = '';
     return out;
   }
+  const keyed = (b) => LIVE.includes(b) || /^service:[a-z0-9]{1,40}$/.test(b);
   return {
-    settings: () => ({ ...settings, models: { ...settings.models } }),
+    settings: () => ({ ...settings, models: { ...settings.models }, services: settings.services.map((x) => ({ ...x })) }),
     set(patch) { settings = clean({ ...settings, ...patch, models: { ...settings.models, ...((patch && patch.models) || {}) } }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`); return this.settings(); },
     /** Only for the engine; the window gets `keyInfo`. */
     key: (backend) => String(keys[backend] || ''),
-    setKey(backend, key) { if (!KEYED.includes(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
+    setKey(backend, key) { if (!keyed(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
     removeKey(backend) { keys = { ...keys }; delete keys[backend]; if (Object.keys(keys).length) writeSealed('keys.bin', keys); else fs.rmSync(at('keys.bin'), { force: true }); },
-    keyInfo: () => Object.fromEntries(KEYED.map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
+    keyInfo: () => Object.fromEntries([...LIVE, ...settings.services.map((x) => `service:${x.id}`)].map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
     get sealed() { return !!cipher && !refused; },
     jobs: () => ({ saved: jobs.saved.slice(), past: jobs.past.slice() }),
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); jobs.saved = [{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100); writeSealed('jobs.bin', jobs); return jobs.saved[0]; },

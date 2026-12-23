@@ -48,26 +48,24 @@
 
   <section id="ai" hidden>
     <h1>AI and keys</h1>
-    <p>A job in plain words needs an AI that sees the screen. Use the Claude Code of this computer, without a key, or your own key: then you pay that company, and it receives pictures of your screen while a job runs.</p>
+    <p>A job in plain words needs an AI. Use the Claude Code of this computer, a key of any AI service, or a model that runs on this computer. The service you choose receives the words on your screen and pictures of it while a job runs. With a model on this computer nothing leaves it.</p>
     <div id="claude-code" class="card"></div>
-    <form id="key-form" class="card">
-      <label>Paste a key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="OpenAI or Google key"></label>
-      <p class="soft" id="key-whose">Deepdive sees whose key it is.</p>
-      <div class="row" id="key-which" hidden><label>Whose key is it?<select id="key-backend"><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></label></div>
-      <button class="main" id="key-save">Test and save</button>
+    <div id="providers"></div>
+    <form id="ai-form" class="card">
+      <div class="row"><strong class="grow" id="ai-title">Add an AI</strong><button type="button" id="find-local">Find AI on this computer</button></div>
+      <ul id="found" class="list" aria-label="AI on this computer"></ul>
+      <label>Key<input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a key of any AI service"></label>
+      <p class="soft" id="ai-whose">Deepdive sees whose key it is.</p>
+      <label>Service<select id="ai-service"></select></label>
+      <div id="ai-more" hidden>
+        <label id="ai-url-row">Address<input id="ai-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1"></label>
+        <div class="row"><label class="grow">Model<input id="ai-model" list="ai-models" autocomplete="off" spellcheck="false" placeholder="Choose one, or type its name"></label><datalist id="ai-models"></datalist><button type="button" id="ai-list">Show its models</button></div>
+      </div>
+      <div class="row"><button class="main" id="ai-save">Test and save</button><a id="ai-get" target="_blank" rel="noreferrer" hidden></a></div>
+      <p class="soft" id="ai-note"></p>
       <p class="soft" id="key-safe"></p>
     </form>
-    <div id="providers"></div>
-    <form id="service-form" class="card">
-      <div class="row"><strong>Another AI service</strong><span class="grow"></span><span class="good" id="service-state"></span></div>
-      <p class="soft">Any service with the OpenAI chat format works, when its model sees pictures and calls functions. Also one on this computer.</p>
-      <label>Address<input id="service-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1"></label>
-      <label>Key<input id="service-key" type="password" autocomplete="off" spellcheck="false"></label>
-      <label>Model<input id="service-model" list="service-models" autocomplete="off" spellcheck="false"></label><datalist id="service-models"></datalist>
-      <div class="row"><button class="main" id="service-save">Test and save</button><button type="button" id="service-list">Show its models</button><button type="button" id="service-use" hidden>Use this one</button><button type="button" id="service-remove" hidden>Remove</button></div>
-      <p class="soft" id="service-note">The test sends a red square, nothing of your screen. While a job runs, this service receives the words on your screen, and pictures of it when words are not enough.</p>
-    </form>
-    <p class="soft">Get a key: <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI</a>, <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>. No key? <a href="#claude" data-go="claude">Use Deepdive from Claude</a>.</p>
+    <p class="soft">No key? <a href="#claude" data-go="claude">Use Deepdive from Claude</a>.</p>
   </section>
 
   <section id="claude" hidden>
@@ -101,6 +99,7 @@
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
       <label>Shortcut for the small bar<input id="shortcut" readonly></label>
       <p class="soft">Click the field and press the keys. Backspace turns the shortcut off.</p>
+      <label class="tick"><input type="checkbox" id="show-box"> Show a box at the right edge with what Deepdive does and has done</label>
       <label class="tick"><input type="checkbox" id="speak"> Read its questions and results aloud</label>
       <label class="tick"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
       <label class="tick"><input type="checkbox" id="keep-history"> Keep a history of jobs on this computer</label>

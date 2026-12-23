@@ -1,6 +1,7 @@
 'use strict';
 /**
- * The Deepdive app: a window for keys, permissions, jobs and settings, and a small bar on a shortcut. The engine is the
+ * The Deepdive app: a window for keys, permissions, jobs and settings, a small bar on a shortcut, and a box at the right
+ * edge that tells what Deepdive is doing. The engine is the
  * package itself (`core/` in a built app, the folder above in the repository). The windows load only local files, get
  * no Node, and talk to this process through one channel; no port is opened. Sound comes from the main window only, goes to
  * the speech engine in a process of its own, and stays on this computer.
@@ -8,6 +9,7 @@
 const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, safeStorage, screen, session, shell, systemPreferences, utilityProcess } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { freeSpot } = require('./lib/steps');
 
 const CORE = fs.existsSync(path.join(__dirname, 'core', 'index.js')) ? path.join(__dirname, 'core') : path.join(__dirname, '..');
 const mac = process.platform === 'darwin';
@@ -16,7 +18,7 @@ if (!app.isPackaged && process.env.DEEPDIVE_APP_DATA) app.setPath('userData', pr
 app.setName('Deepdive');
 if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.deepdive');
 
-let win = null; let bar = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let fromBar = false; let voice = null; let icons = {}; let hiding = null;
+let win = null; let bar = null; let box = null; let boxAt = null; let boxing = 0; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let fromBar = false; let voice = null; let icons = {}; let hiding = null;
 
 function secure(w) {
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -35,6 +37,34 @@ function makeBar() {
   secure(bar); bar.loadFile(path.join(__dirname, 'ui', 'bar.html'));
   bar.on('close', (e) => { if (!quitting) { e.preventDefault(); bar.hide(); } });
   bar.on('blur', () => { if (!testFile) hideBar(); });
+}
+/** The box beside the work. It never takes the keyboard, and it is not in Deepdive's own pictures (on a Mac by the app's name, on Windows by the window itself). */
+function makeBox() {
+  box = new BrowserWindow({ width: BOX, height: 200, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Deepdive at work', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
+  box.setAlwaysOnTop(true, 'floating'); if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else box.setContentProtection(true);
+  secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'));
+  box.on('close', (e) => { if (!quitting) { e.preventDefault(); box.hide(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) boxAt = box.getPosition(); }); // where the user put it, it stays
+}
+const BOX = 330; let stepped = 0;
+const place = (w, x, y) => { stepped = Date.now(); w.setPosition(Math.round(x), Math.round(y)); };
+function showBox() {
+  clearTimeout(boxing); if (!store.settings().box) return;
+  if (!box.isVisible()) { const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; const [w, h] = box.getSize(); const [x, y] = boxAt || [a.x + a.width - w - 6, a.y + 56]; place(box, Math.max(a.x, Math.min(a.x + a.width - w, x)), Math.max(a.y, Math.min(a.y + a.height - h, y))); }
+  box.showInactive();
+}
+function toBox(e) {
+  if (e.kind === 'started') showBox(); if (!box.isDestroyed()) box.webContents.send('event', e);
+  if (e.kind === 'ended') { clearTimeout(boxing); if (e.passed) box.hide(); else boxing = setTimeout(() => box.hide(), e.status === 'done' ? 8000 : 15000); }
+}
+/** What floats over the screen goes aside before Deepdive clicks there: it would catch the click, and hide it from the user. */
+async function makeWay(points) {
+  const at = mac ? points : points.map((p) => screen.screenToDipPoint({ x: Math.round(p.x), y: Math.round(p.y) })); let moved = false;
+  for (const w of [box, bar]) {
+    if (!w || w.isDestroyed() || !w.isVisible()) continue; const b = w.getBounds(); const a = screen.getDisplayMatching(b).workArea; const right = a.x + a.width - b.width - 6; const low = a.y + a.height - b.height - 6; const mid = Math.round(a.x + (a.width - b.width) / 2);
+    const spot = freeSpot({ box: b, points: at, spots: w === box ? [[right, a.y + 56], [right, low], [a.x + 6, a.y + 56], [a.x + 6, low]] : [[mid, low], [mid, a.y + 56], [a.x + 6, low], [right, low]] });
+    if (!spot) { w.hide(); moved = true; if (w === box) { clearTimeout(boxing); boxing = setTimeout(() => { if (service.busy()) showBox(); }, 1500); } } else if (spot[0] !== b.x || spot[1] !== b.y) { place(w, spot[0], spot[1]); moved = true; }
+  }
+  if (moved) await new Promise((r) => setTimeout(r, 40));
 }
 function showWindow() { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function hideBar() { clearTimeout(hiding); bar.hide(); if (voice && ['bar', 'next'].includes(voice.status().from)) voice.cancel(); }
@@ -67,7 +97,7 @@ const told = (e) => {
   else if (e.kind === 'voice_did') log(`  → ${e.error || e.why || { run: e.quick ? 'a simple command' : 'a job for the AI', steer: 'told to the running job', stop: 'stop', bye: 'the talk is over', nothing: 'nothing is running' }[e.did] || e.did}`);
   else if (e.kind === 'action') log(`  step: ${e.command}${e.ok === false ? ` (failed)${e.why ? `: ${e.why}` : ''}` : ''}`); else if (e.kind === 'switched') log(`  ${e.text}`); else if (e.kind === 'ended') log(`  ${e.status}: ${e.message}`);
 };
-const tell = (e) => { told(e); if (e.kind === 'voice_passed') return; for (const w of [win, bar]) if (w && !w.isDestroyed()) w.webContents.send('event', e); if (voice) voice.aloud(e); if (['started', 'idle'].includes(e.kind)) menus(); if (e.kind === 'voice_did' && e.did === 'bye') hideBar(); else if (e.kind === 'voice_did' && !bar.isFocused() && !stays() && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error) && !bar.isFocused() && !stays()) hideSoon(e.error ? 8000 : 3000); if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); bar.webContents.send('event', e); } };
+const tell = (e) => { told(e); if (e.kind === 'voice_passed') return; if (box && !box.isDestroyed()) toBox(e); if (e.kind === 'step') return; for (const w of [win, bar]) if (w && !w.isDestroyed()) w.webContents.send('event', e); if (voice) voice.aloud(e); if (['started', 'idle'].includes(e.kind)) menus(); if (e.kind === 'voice_did' && e.did === 'bye') hideBar(); else if (e.kind === 'voice_did' && !bar.isFocused() && !stays() && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error) && !bar.isFocused() && !stays()) hideSoon(e.error ? 8000 : 3000); if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); bar.webContents.send('event', e); } };
 
 /** Before a job the app's windows leave the screen, so the app the user was in is in front again. */
 async function away() {
@@ -158,7 +188,7 @@ else {
     const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
     store = require('./lib/store').createStore({ dir, cipher: seal });
     service = require('./lib/service').createService({
-      core: require(CORE), store, cipher: seal, dir, emit: tell, away, back, voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
+      core: require(CORE), store, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.deepdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'deepdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
     });
@@ -174,15 +204,17 @@ else {
     };
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('deepdive', (e, op, payload) => {
-      if (![win, bar].some((w) => w && !w.isDestroyed() && w.webContents === e.sender)) return { ok: false, error: 'not allowed' };
+      if (![win, bar, box].some((w) => w && !w.isDestroyed() && w.webContents === e.sender)) return { ok: false, error: 'not allowed' };
       if (op === 'window') { showWindow(); hideBar(); return { ok: true }; }
       if (op === 'hide') { hideBar(); return { ok: true }; }
-      if (op === 'fit') { const h = Math.max(110, Math.min(420, Math.round(Number(payload && payload.height)) || 150)); const b = bar.getBounds(); if (b.height !== h) bar.setBounds({ ...b, height: h }); return { ok: true }; } // the whole answer is seen, with the question at its end
+      if (box && e.sender === box.webContents && !['fit', 'stop', 'resume', 'hideBox'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (op === 'hideBox') { box.hide(); return { ok: true }; }
+      if (op === 'fit') { const w = e.sender === box.webContents ? box : bar; const h = Math.max(110, Math.min(420, Math.round(Number(payload && payload.height)) || 150)); const b = w.getBounds(); if (b.height !== h) { stepped = Date.now(); w.setBounds({ ...b, height: h }); } return { ok: true }; } // the whole answer is seen, with the question at its end
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       return service.call(op, payload);
     });
     if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's
-    makeWindow(); makeBar();
+    makeWindow(); makeBar(); makeBox();
     const icon = nativeImage.createFromPath(path.join(__dirname, 'ui', mac ? 'trayTemplate.png' : 'tray.png'));
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', showWindow); }
     const error = setShortcut(store.settings().shortcut); menus();
@@ -190,6 +222,6 @@ else {
     if (!process.argv.includes('--hidden')) { if (!testFile) showWindow(); else if (!fake.unseen) win.showInactive(); }
     voice.apply();
     if (error) tell({ kind: 'note', text: `${error} (${store.settings().shortcut})` });
-    if (fake && fake.start) fake.start({ app, win, bar, service, store, toggleBar, shortcut, voice, models });
+    if (fake && fake.start) fake.start({ app, win, bar, box, service, store, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('Deepdive could not start', String((e && e.message) || e)); app.exit(1); });
 }

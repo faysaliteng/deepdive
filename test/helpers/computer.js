@@ -12,13 +12,13 @@ const WINDOW = { x: 0, y: 0, w: 800, h: 500 };
 function computer({ controls = [], front = APP, focus = null, deps = {}, native: more = {}, session = {}, onSleep = () => {}, words, changes = true } = {}) {
   let t = 1000; const now = () => t;
   const pc = { controls, front, focus, calls: [], frame: 1, still: 5000, events: [], results: [], frames: [], texts: [] };
-  const see = () => ({ snap: 's1', app: pc.front, windowFrame: pc.window || WINDOW, windows: [{ frame: pc.window || WINDOW }], focus: pc.focus, stats: {}, secureFrames: [],
+  const see = () => ({ snap: 's1', app: pc.front, windowFrame: pc.window || WINDOW, windows: [{ frame: pc.window || WINDOW }], focus: pc.focus, away: pc.away || [], stats: {}, secureFrames: [],
     elements: pc.controls.map((c, i) => ({ index: i, enabled: true, windowIndex: 1, value: '', ...c, frame: c.big ? { x: c.x - 300, y: c.y - 200, w: 600, h: 400 } : { x: c.x - 10, y: c.y - 10, w: 20, h: 20 }, center: { x: c.x, y: c.y } })) });
   const act = (name) => async (o) => { pc.calls.push([name, o]); if (changes) { pc.frame++; pc.still = 0; } pc.after && pc.after(name, o); return { ok: true }; };
   const native = {
     hit: async ({ x, y }) => { const c = pc.controls.find((q) => Math.abs(q.x - x) <= 10 && Math.abs(q.y - y) <= 10); return c ? { ok: true, hit: true, pid: 7, app: c.app || APP, node: { role: c.role || 'AXButton', title: c.label, x: c.x - 10, y: c.y - 10, w: 20, h: 20 } } : { ok: true, hit: false, app: APP }; },
     front: async () => pc.front, activate: async (a) => { pc.calls.push(['activate', a]); pc.front = APP; pc.after && pc.after('activate'); return { ok: true }; },
-    clickAt: act('click'), type: act('type'), key: act('key'), scroll: act('scroll'), move: async () => ({ ok: true }), ...more,
+    clickAt: act('click'), type: act('type'), key: act('key'), scroll: act('scroll'), drag: act('drag'), move: async () => ({ ok: true }), ...more,
   };
   const watcher = { start: async () => ({ ok: true, pointsWidth: 800, pointsHeight: 500 }), stop: async () => ({}), lastError: () => '', words,
     status: async () => ({ frameId: pc.frame, stillMs: pc.still }), frame: async () => ({ jpeg: 'QUJD', width: 800, height: 500, scale: 1, pointsWidth: 800, pointsHeight: 500, frameId: pc.frame }),

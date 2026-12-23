@@ -106,6 +106,7 @@ function withPointer(native, hud) {
   const cursor = (c) => { if (c && c.ripple !== false) last = { x: c.x, y: c.y, at: now() }; if (hud.cursor) hud.cursor(c); };
   const show = async (a) => {
     if (a && a.pid == null && !Number.isFinite(a.x)) return;
+    if (hud.makeWay) { try { await hud.makeWay([a, ...(Number.isFinite(a.x2) ? [{ x: a.x2, y: a.y2 }] : [])]); } catch (_) {} }
     const t = now(); if (hud.ready && !(await hud.ready())) throw Object.assign(new Error("Deepdive's pointer cannot be shown on this screen, so it did not click"), { code: 'no_pointer' });
     if (!last || last.x !== a.x || last.y !== a.y || now() - last.at > 1000 || now() - t > 60) { try { cursor({ x: a.x, y: a.y, label: '', ripple: true }); } catch (_) {} }
     last = null;

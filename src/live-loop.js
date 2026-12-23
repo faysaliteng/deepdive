@@ -51,8 +51,8 @@ const { forPlatform, deep } = require('./words');
 const POINT = { x: { type: 'number' }, y: { type: 'number' }, frame_id: { type: 'number' } };
 const TOOLS = deep([
   { name: 'do', description: 'Several steps in one go, in order: the fast way, use it whenever the next steps are already clear. Steps: open (app), type (text, \\n at the end presses Return), key (combo), wait (ms), scroll (x, y, dx, dy), drag (x, y, x2, y2), click (x, y, target; only if you were told clicks may be in it). expect: a short text that stands on the screen only when the whole task is done (the result, a heading), never something on the way there (a dialog, a file name you type); when it is there the task ends by itself, without done. Leave expect out when you cannot know that text yet.', parameters: { type: 'object', properties: { frame_id: { type: 'number' }, steps: { type: 'array', items: { type: 'object', properties: { action: { type: 'string', enum: ['open', 'type', 'key', 'wait', 'scroll', 'drag', 'click'] }, x2: { type: 'number' }, y2: { type: 'number' }, app: { type: 'string' }, text: { type: 'string' }, combo: { type: 'string' }, ms: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, dx: { type: 'number' }, dy: { type: 'number' }, target: { type: 'string' } }, required: ['action'] } }, expect: { type: 'string' } }, required: ['frame_id', 'steps'] } },
-  { name: 'click', description: 'Click at a point of the latest frame. target: the control you mean, in a few words (the "4" key, the Save button). button: left|right; clicks: 1 or 2.', parameters: { type: 'object', properties: { target: { type: 'string' }, ...POINT, button: { type: 'string' }, clicks: { type: 'number' } }, required: ['target', 'x', 'y', 'frame_id'] } },
-  { name: 'drag', description: 'Press at x, y, move to x2, y2 and let go: sliders, trim handles, selecting text, moving things. target: what you take hold of.', parameters: { type: 'object', properties: { target: { type: 'string' }, ...POINT, x2: { type: 'number' }, y2: { type: 'number' } }, required: ['target', 'x', 'y', 'x2', 'y2', 'frame_id'] } },
+  { name: 'click', description: 'Click at a point of the latest frame. target: the control you mean, in a few words (the "4" key, the Save button). button: left|right; clicks: 1 or 2; hold: primary to add to a selection, shift to select up to there.', parameters: { type: 'object', properties: { target: { type: 'string' }, ...POINT, button: { type: 'string' }, clicks: { type: 'number' }, hold: { type: 'string' } }, required: ['target', 'x', 'y', 'frame_id'] } },
+  { name: 'drag', description: 'Press at x, y, move to x2, y2 and let go: sliders, trim handles, selecting text, moving things. target: what you take hold of. path: points on the way there, [[x, y], …], to draw a curve or a shape in one stroke. hold: keys held down meanwhile, like alt.', parameters: { type: 'object', properties: { target: { type: 'string' }, ...POINT, x2: { type: 'number' }, y2: { type: 'number' }, path: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, hold: { type: 'string' } }, required: ['target', 'x', 'y', 'x2', 'y2', 'frame_id'] } },
   { name: 'type', description: 'Type text into the focused control (keyboard first: type an expression or a whole field instead of clicking keys). End with \\n to press Return in the same step. Never type passwords or codes; ask instead.', parameters: { type: 'object', properties: { text: { type: 'string' }, frame_id: { type: 'number' } }, required: ['text', 'frame_id'] } },
   { name: 'key', description: 'Press a key or shortcut, e.g. cmd+l, return, escape, tab.', parameters: { type: 'object', properties: { combo: { type: 'string' }, frame_id: { type: 'number' } }, required: ['combo', 'frame_id'] } },
   { name: 'scroll', description: 'Scroll at a point of the frame. dy > 0 scrolls down, dx > 0 right, in lines: 3 is one notch of the wheel, about 20 a screen.', parameters: { type: 'object', properties: { ...POINT, dx: { type: 'number' }, dy: { type: 'number' } }, required: ['x', 'y', 'frame_id'] } },
@@ -134,6 +134,8 @@ function createLiveLoop(deps = {}) {
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
   let menuUp = false; const menuOn = (items) => { if (!items.length && !menuUp) return; menuUp = items.length > 0; try { hud.menu && hud.menu(items); } catch (_) {} };
   const pulse = () => { try { hud.pulse && hud.pulse(); } catch (_) {} };
+  /** A window of the host that floats over the screen goes out of the way of these points. */
+  const makeWay = async (points) => { try { if (hud.makeWay) await hud.makeWay(points.filter(Boolean)); } catch (_) {} };
   let seenAt = null; // where Deepdive's pointer is
   const cursor = (x, y, text, ripple, ms) => { seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
   const log = (e) => { try { journal && journal.append({ at: now(), ...e }); } catch (_) {} };
@@ -325,7 +327,7 @@ function createLiveLoop(deps = {}) {
     };
     /** The accessibility element under the point: evidence for the gate and the log, never the thing acted through. */
     const elementAt = async (pt) => {
-      if (typeof native.hit !== 'function') return null;
+      if (typeof native.hit !== 'function') return null; await makeWay([pt]);
       try { const h = await native.hit({ x: pt.x, y: pt.y }); return h && h.ok !== false ? h : null; } catch (_) { return null; }
     };
     /** The part of the screen (points) an enlarged look shows: a third of the picture's short side around the point, inside the picture. */
@@ -524,13 +526,14 @@ function createLiveLoop(deps = {}) {
       return null;
     };
     const byItsName = async (name) => {
-      let near = []; let many = 0; let count = 0; let grewAt = now();
+      let near = []; let many = 0; let count = 0; let grewAt = now(); let shown = false; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
       for (const t1 = now(); stillGood() && !r.paused;) {
         const [snap, menu] = await Promise.all([appSnapshot(), inMenus(name, true)]); noteApp(snap);
         if (menu) return menu; // an open menu lies on top of everything else
         const front = frontWindow(snap);
         const all = ((snap && snap.elements) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && e.enabled !== false && !e.secure && e.label && e.center);
-        const own = all.filter((e) => bears(e, name) || isNamed(e, name));
+        const away = ((snap && snap.away) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && (bears(e, name) || isNamed(e, name) || (e.kind === 'text' && same(e.label, name)))); const out = new Set(away.map((e) => e.index));
+        const own = all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index));
         many = own.length;
         if (own.length === 1) {
           const c = own[0].center; const hit = await elementAt(c); const el = elFromHit(hit);
@@ -538,7 +541,10 @@ function createLiveLoop(deps = {}) {
         }
         if (!own.length) {
           const bar = await inMenus(name, false); if (bar) return bar;
-          if (gate.isBrowser(r.appInfo) || now() - t1 > 500) { const seen = await onSight(name, snap); if (seen && seen.pt) return seen; if (seen) many = seen.many; }
+          if (gate.isBrowser(r.appInfo) || now() - t1 > 500) { const seen = await onSight(name, snap); if (seen && seen.pt) return seen; if (seen) many = seen.many;
+            // Nowhere to be seen, but the app has it further down in a list or a page: it is asked to bring it into view, and then it is looked for again.
+            const real = away.filter((e) => e.kind !== 'text'); const one = (real.length ? real : away); if (!shown && !many && one.length === 1 && typeof native.node === 'function') { shown = true; const did = await native.node({ snap: snap.snap, index: one[0].index, action: 'show' }).catch(() => null); if (did && did.ok !== false) { log({ kind: 'shown', name }); r.changedAt = now(); await sleep(120); continue; } }
+          }
         }
         const w = name.toLowerCase().split(/\s+/).filter((x) => x.length > 2);
         near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop/i.test(e.kind) && w.some((x) => String(e.label).toLowerCase().includes(x))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
@@ -616,12 +622,13 @@ function createLiveLoop(deps = {}) {
       const a = call.args || {};
       // Some models send the Return at the end as the two characters \\ and n; only there, so a path like C:\\new stays what it is.
       if (call.name === 'type' && typeof a.text === 'string') a.text = lineBreaks(a.text);
+      if (call.name === 'drag') lastOfWay(a); const hold = holdOf(a.hold, platform);
       const fid = Number(a.frame_id) || 0;
       const fr = fid ? r.frames.get(fid) : null;
       const obsToCmdMs = fr && !call.chained ? Math.max(0, call.at - fr.asOf) : null;
       const queueMs = Math.max(0, t0 - call.at);
       if (r.timing.firstCommandMs == null) r.timing.firstCommandMs = call.at - r.startedAt;
-      let safe = describeCall(call);
+      let safe = describeCall(call); if (SHOWN.has(call.name)) emit({ type: 'deepdive', kind: 'doing', runId: r.runId, command: safe, ...(a.target ? { target: String(a.target).slice(0, 80) } : {}) });
       const finish = (res) => {
         const execMs = now() - t0; if (res.ok !== false && res.via && !res.entries) r.changedAt = now();
         if (obsToCmdMs != null) r.timing.obsToCmd.push(obsToCmdMs);
@@ -642,7 +649,7 @@ function createLiveLoop(deps = {}) {
         return finish({ ok: false, stale: true, reason: why === 'unknown frame' ? 'unknown frame id; here is a fresh one' : why === 'user input since' ? 'the user acted after that frame; here is a fresh one' : 'the screen changed after that frame; look at the fresh one before the next command' });
       }
       // Several clicks planned on one picture: what lies under each point is noted before the first step, and has to be there still.
-      if (Array.isArray(a.ahead) && fr) { r.plan = []; for (const p of a.ahead.slice(0, 20)) { const at = p && p.x != null ? toPoint(p.x, p.y, fr.meta) : null; const e = at ? elFromHit(await elementAt(at)) : null; r.plan.push(e ? { under: `${e.kind} "${e.label}"`, el: e } : { under: '' }); } }
+      if (Array.isArray(a.ahead) && fr) { r.plan = []; await makeWay(a.ahead.slice(0, 20).map((p) => (p && p.x != null ? toPoint(p.x, p.y, fr.meta) : null))); for (const p of a.ahead.slice(0, 20)) { const at = p && p.x != null ? toPoint(p.x, p.y, fr.meta) : null; const e = at ? elFromHit(await elementAt(at)) : null; r.plan.push(e ? { under: `${e.kind} "${e.label}"`, el: e } : { under: '' }); } }
       switch (call.name) {
         case 'look':
           if (a.x != null && a.y != null) { const at = toPoint(a.x, a.y, fr ? fr.meta : frameMeta); return finish(at ? { ok: true, zoom: true, closer: closerRegion(at, fr ? fr.meta : frameMeta), reason: 'The newest frame is the enlarged part around that point, with its own size and coordinates.' } : { ok: false, reason: 'that point is outside the picture' }); }
@@ -756,6 +763,9 @@ function createLiveLoop(deps = {}) {
       // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
       let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const to = call.name === 'drag' ? toPoint(a.x2, a.y2, fr.meta) : null;
+      if (hold === null) return finish({ ok: false, reason: `hold takes primary, shift, alt or ctrl, not "${String(a.hold).slice(0, 30)}"` });
+      const way = call.name === 'drag' && Array.isArray(a.path) ? a.path.slice(0, 80).map((p) => (Array.isArray(p) ? toPoint(p[0], p[1], fr.meta) : p && toPoint(p.x, p.y, fr.meta))) : []; if (way.some((p) => !p)) return finish({ ok: false, reason: 'a point of that path is outside the picture' });
+      if (to) await makeWay([pt, ...way, to]);
       if (pt && !r.paused) cursor(pt.x, pt.y, '', false, call.chained ? 70 : undefined); // on its way while the step is checked
       if ((aims && !pt) || (call.name === 'drag' && !to)) return finish({ ok: false, reason: 'that point is outside the picture' });
       // Aim twice: a click on the whole picture only chooses where to look closer; the click in the enlarged part runs.
@@ -883,7 +893,7 @@ function createLiveLoop(deps = {}) {
         const before = r.bar; r.bar = ''; // the address bar: just opened, or just typed in
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
-          const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(named && named.menu ? { menu: true } : {}) });
+          const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(named && named.menu ? { menu: true } : {}) });
           // The entries of a menu that is open only for Deepdive are told, no picture shows them; the person sees them on the overlay.
           let entries = ''; if ((named && named.menu && named.more) || (did && did.menu)) { try { const open = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar); menuOn(open); entries = open.filter((m) => m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} } else menuOn([]);
           return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
@@ -891,7 +901,10 @@ function createLiveLoop(deps = {}) {
         if (call.name === 'drag') {
           if (!native.drag) return finish({ ok: false, reason: 'dragging is not possible here' });
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
-          const going = native.drag({ x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid }); cursor(to.x, to.y, safe.slice(0, 40), false, 200); await going;
+          let done = false; const going = native.drag({ x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(way.length ? { through: way.map((p) => [p.x, p.y]) } : {}), ...(hold ? { hold } : {}) }).finally(() => { done = true; });
+          if (!way.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
+          else { const all = [pt, ...way, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // Deepdive's pointer draws the line along with the mouse
+          await going;
           return finish({ ok: true, via: 'drag', under });
         }
         if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 
@@ -1194,11 +1207,21 @@ function bears(el, target) {
   return name === plain(target) || words(raw(el.label)) === kindless;
 }
 
+/** The keys held during a click or a drag, as the helpers know them ("cmd+shift"); '' for none, null for something else. "primary" is ⌘ on a Mac and Ctrl on Windows, and so is ⌘ there. */
+function holdOf(hold, platform) {
+  const all = String(hold == null ? '' : hold).toLowerCase().split(/[\s+,]+/).filter(Boolean); const mac = platform === 'darwin';
+  const names = { primary: mac ? 'cmd' : 'ctrl', cmd: mac ? 'cmd' : 'ctrl', command: mac ? 'cmd' : 'ctrl', meta: mac ? 'cmd' : 'ctrl', ctrl: 'ctrl', control: 'ctrl', shift: 'shift', alt: 'alt', option: 'alt' };
+  return all.some((k) => !names[k]) ? null : [...new Set(all.map((k) => names[k]))].join('+');
+}
+/** A drag that only gives its path ends at the path's last point. */
+function lastOfWay(a) { if (a.x2 == null && a.y2 == null && Array.isArray(a.path) && a.path.length) { const p = a.path[a.path.length - 1]; [a.x2, a.y2] = Array.isArray(p) ? p : [p && p.x, p && p.y]; a.path = a.path.slice(0, -1); } }
+/** Steps a person is told of when they begin, not only when they are done. */
+const SHOWN = new Set(['open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point']);
 function describeCall(c) {
-  const a = c.args || {};
+  const a = c.args || {}; const holding = a.hold ? ` holding ${String(a.hold).slice(0, 20)}` : '';
   switch (c.name) {
-    case 'click': return `${a.clicks === 2 ? 'double' : a.button === 'right' ? 'right' : 'click'} ${a.x == null ? JSON.stringify(String(a.name || a.target || '').slice(0, 60)) : `${Math.round(a.x)} ${Math.round(a.y)}`}`;
-    case 'drag': return `drag ${Math.round(a.x)} ${Math.round(a.y)} to ${Math.round(a.x2)} ${Math.round(a.y2)}`;
+    case 'click': return `${a.clicks === 2 ? 'double' : a.button === 'right' ? 'right' : 'click'} ${a.x == null ? JSON.stringify(String(a.name || a.target || '').slice(0, 60)) : `${Math.round(a.x)} ${Math.round(a.y)}`}${holding}`;
+    case 'drag': return `drag ${Math.round(a.x)} ${Math.round(a.y)} to ${Math.round(a.x2)} ${Math.round(a.y2)}${Array.isArray(a.path) && a.path.length ? ` through ${a.path.length} points` : ''}${holding}`;
     case 'do': return `do ${Array.isArray(a.steps) ? a.steps.length : 0} steps`;
     case 'type': return `type (${String(a.text || '').length} chars)`;
     case 'key': return `key ${String(a.combo || '')}`;
@@ -1211,4 +1234,4 @@ function describeCall(c) {
   }
 }
 
-module.exports = { createLiveLoop, TOOLS, instructions, startText, describeCall, streamError };
+module.exports = { createLiveLoop, TOOLS, instructions, startText, describeCall, streamError, holdOf, lastOfWay };

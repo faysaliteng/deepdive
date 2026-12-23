@@ -1,28 +1,21 @@
 'use strict';
 /**
- * Jobs by any AI service that speaks the OpenAI chat format (an address, a key, a model that sees pictures and calls
- * functions). It looks and acts through the same tools as every other client of Deepdive, in this process: no port, no
- * server. The key goes to that address only, and never into an error text.
+ * Jobs by any AI service, in the cloud or on this computer: an address, a key where one is needed, and a model that calls
+ * functions. It may speak the OpenAI chat format or the Anthropic one. It looks and acts through the same tools as every
+ * other client of Deepdive, in this process: no port, no server. The key goes to that address only, and never into an error text.
  */
 const { RULES, lastWord, describe, outcome } = require('./claude-driver');
 const { TOOLS, withSay } = require('./mcp');
 
+const formats = require('./formats');
+const { baseOf, where, nameOf, doors } = require('./services');
 const zlib = require('zlib');
-const PICTURES = 2; const VIEWS = 2; // how many pictures and views in words stay in the talk: older ones cost time and say nothing about the screen now
-/** The address as the service gives it ("https://host/v1"), checked: encrypted, or on this computer; no password in it. */
-function baseOf(url) {
-  let u; try { u = new URL(String(url || '').trim()); } catch (_) { throw new Error('This is not a web address.'); }
-  const here = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname);
-  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && here)) throw new Error('The address must begin with https://.');
-  if (u.username || u.password) throw new Error('Put the key into its own field, not into the address.');
-  return `${u.origin}${u.pathname}`.replace(/\/+(chat\/completions\/*)?$/, '');
-}
 /** 64 by 64 pixels, red: the only picture that is sent when the connection is tried. */
 const RED = (() => {
   const chunk = (type, data) => { const b = Buffer.concat([Buffer.from(type, 'latin1'), data]); const n = Buffer.alloc(4); n.writeUInt32BE(data.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc(b)); return Buffer.concat([n, b, c]); };
   const crc = (b) => { let c = 0xffffffff; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return (c ^ 0xffffffff) >>> 0; };
   const head = Buffer.from([0, 0, 0, 64, 0, 0, 0, 64, 8, 2, 0, 0, 0]); const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(192, Buffer.from([220, 20, 20]))]);
-  return `data:image/png;base64,${Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(64).fill(row)))), chunk('IEND', Buffer.alloc(0))]).toString('base64')}`;
+  return { mimeType: 'image/png', data: Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(64).fill(row)))), chunk('IEND', Buffer.alloc(0))]).toString('base64') };
 })();
 const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 const READING = `
@@ -38,95 +31,109 @@ function unpacked(a) {
   let x; try { x = JSON.parse(a.steps); } catch (_) { return a; }
   return Array.isArray(x) ? { ...a, steps: x } : x && Array.isArray(x.steps) ? { ...a, ...x } : a;
 }
-const functions = () => withSay(TOOLS).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
+/** For a model without eyes. */
+const BLIND = `
+- You get no pictures in this job, only the screen in words. When something can only be seen (a photo, a drawing, an icon without a name) and words and names do not get you there, end with deepdive_finish and say plainly what is missing. Never guess what a picture shows.`;
+/** An error of the service keeps what is known about it: the wrong place at this address, or a reason that no other place would change. */
+const failure = (message, o) => Object.assign(new Error(message), o);
 
 /**
  * @param {object} o
  * @param {string} o.baseUrl @param {string} o.apiKey @param {string} o.model
+ * @param {string} [o.format]   'openai' (chat completions) or 'anthropic' (messages)
+ * @param {boolean} [o.sees]    false: the model takes no pictures and works from the screen in words
  * @param {function} o.tools    () → createDeepdiveTools(): call(name, args)
  * @param {string} [o.name]     how the service is called in an error
  */
-function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = (...a) => fetch(...a), maxMs = 900000, silentMs = 60000, maxRounds = 120, now = Date.now, retryMs = 800 }) {
-  const base = baseOf(baseUrl); const who = name || new URL(base).hostname; let live = null; let plain = false; const list = functions();
+function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, tools, name = '', fetchFn = (...a) => fetch(...a), maxMs = 900000, silentMs = 0, maxRounds = 120, now = Date.now, retryMs = 800 }) {
+  const base = baseOf(baseUrl); const who = name || nameOf(base); const own = where(base); const f = formats[format] || formats.openai; const list = withSay(TOOLS); let live = null;
+  const quietMs = silentMs || (own ? 300000 : 60000); // a model on this computer may have to be loaded first
+  const bend = {}; // what this service has refused once, it is not asked for again
   const clean = (t) => { let s = String(t || ''); if (apiKey) s = s.split(apiKey).join('(key)'); return s.replace(/\s+/g, ' ').trim().slice(0, 300); };
-  const headers = () => ({ 'content-type': 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) });
-  // A step on a screen needs a quick look, not a long thought. A service that does not know the wish is asked without it.
-  const wish = () => (!plain && /deepseek|glm|kimi|qwen|hy\d/i.test(model) ? { thinking: { type: 'disabled' } } : {});
-
-  const forget = (list, keep, put) => { for (const x of keep ? list.slice(0, -keep) : list) put(x); };
+  const headers = () => ({ 'content-type': 'application/json', ...f.headers(apiKey, base) });
+  const wish = () => (bend.plain ? {} : f.wish(model));
 
   /** One answer of the model: its words and the calls it wants, put together from the stream. */
-  async function ask(messages, signal, body = {}) {
-    for (let k = 0; ; k++) {
-      const quiet = new AbortController(); let timer = null; const alive = () => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('did not open in time')), silentMs); };
-      const m = { text: '', calls: [] }; let begun = false; alive();
+  async function ask(talk, signal, tools = list) {
+    for (let k = 0, mended = 0; ; k++) {
+      const quiet = new AbortController(); let timer = null; const alive = () => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('did not open in time')), quietMs); };
+      const m = { text: '', calls: [] }; const read = f.read(m); let begun = false; alive();
+      const take = (j) => { if (j.error || j.type === 'error') { const e = j.error || {}; const t = clean(e.message || (typeof e === 'string' ? e : JSON.stringify(e))); throw failure(t, { again: /overloaded|rate_limit/.test(e.type || '') && !begun, door: /endpoint|route/i.test(t) }); } read(j); };
       try {
-        const r = await fetchFn(`${base}/chat/completions`, { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ model, messages, tools: list, stream: true, ...wish(), ...body }) });
+        const r = await fetchFn(`${base}${f.path}`, { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ ...f.body({ model, talk, tools, bend }), ...wish() }) });
+        const type = r.headers.get('content-type') || '';
         if (!r.ok) {
           const t = clean(await r.text().catch(() => ''));
-          if (r.status === 400 && Object.keys(wish()).length) { plain = true; k--; continue; }
-          throw Object.assign(new Error(`${r.status} ${t}`), { again: r.status >= 500 || (r.status === 429 && !/credit|quota|billing|balance/i.test(t)) });
+          if (mended++ < 6 && talk.mend(r.status, t, bend)) { k--; continue; }
+          if ([400, 422].includes(r.status) && Object.keys(wish()).length) { bend.plain = true; k--; continue; }
+          const poor = /credit|quota|billing|balance/i.test(t);
+          throw failure(`${r.status} ${/<html|<!doctype/i.test(t) ? '' : t}`.trim(), { status: r.status, again: r.status >= 500 || (r.status === 429 && !poor), door: ([404, 405, 501].includes(r.status) && !/model/i.test(t)) || /<html|<!doctype/i.test(t), final: r.status === 402 || r.status === 429 || poor });
         }
-        const take = (d) => {
-          if (!d) return; if (typeof d.content === 'string') m.text += d.content;
-          for (const [i, c] of (d.tool_calls || []).entries()) { const at = Number.isInteger(c.index) ? c.index : i; const x = m.calls[at] || (m.calls[at] = { id: '', name: '', args: '' }); if (c.id) x.id = c.id; if (c.function) { if (c.function.name) x.name = c.function.name; x.args += c.function.arguments || ''; } }
-        };
-        if (/json/.test(r.headers.get('content-type') || '')) { const j = await r.json(); if (j.error) throw new Error(clean(j.error.message || JSON.stringify(j.error))); take(j.choices && j.choices[0] && j.choices[0].message); } else {
+        if (/html/.test(type)) throw failure('This address shows a web page.', { door: true });
+        if (/json/.test(type)) take(await r.json()); else {
           let buf = ''; const dec = new TextDecoder();
           for await (const c of r.body) {
             alive(); buf += dec.decode(c, { stream: true }); let i;
             while ((i = buf.indexOf('\n')) >= 0) {
               const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l === 'data: [DONE]') continue;
-              let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } if (j.error) throw new Error(clean(j.error.message || JSON.stringify(j.error)));
-              begun = true; take(j.choices && j.choices[0] && j.choices[0].delta);
+              let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); if (m.heard) begun = true;
             }
           }
         }
+        if (read.end) read.end(); if (!m.heard) throw failure('This address gave no answer that an AI service gives.', { door: true });
         m.calls = m.calls.filter((c) => c && c.name).map((c, i) => ({ ...c, id: c.id || `call_${now()}_${i}` })); return m;
       } catch (e) {
-        if (signal.aborted) throw e; const why = quiet.signal.aborted ? quiet.signal.reason : e; const net = !why.again && (why.cause || why.name === 'TypeError');
+        if (signal.aborted) throw e; const late = quiet.signal.aborted; const why = late ? quiet.signal.reason : e; const net = !why.again && !why.door && (why.cause || why.name === 'TypeError');
         if (k < 2 && !begun && (why.again || net)) { await new Promise((r) => setTimeout(r, retryMs * (k + 1))); continue; }
-        throw new Error(clean(net && why.cause ? why.cause.code || why.cause.message : why.message));
+        throw failure(clean(net && why.cause ? why.cause.code || why.cause.message : why.message), { status: why.status, door: why.door, final: why.final || late || net });
       } finally { clearTimeout(timer); }
     }
   }
 
   return {
-    installed: () => true, name: who, model,
+    installed: () => true, name: who, model, format, sees, base,
     /** The connection is opened ahead; nothing is said and no picture goes out. */
-    warm() { if (!live) fetchFn(`${base}/models`, { headers: headers(), redirect: 'error', signal: AbortSignal.timeout(8000) }).then((r) => r.arrayBuffer()).catch(() => {}); },
+    warm() { if (!live) fetchFn(`${base}/models`, { headers: f.headers(apiKey, base), redirect: 'error', signal: AbortSignal.timeout(8000) }).then((r) => r.arrayBuffer()).catch(() => {}); },
     busy: () => !!live,
-    /** Does it answer, does it take pictures and call functions? One tiny question about a red square; nothing of the user's screen. */
+    /**
+     * Does it answer, does it call functions, does it take pictures? One tiny question about a red square; nothing of the
+     * user's screen. A model of the user's own is also asked whether it can keep all of Deepdive's rules in mind.
+     */
     async test(picture = RED) {
-      const t0 = now(); const say = { type: 'function', function: { name: 'answer', description: 'Your answer', parameters: { type: 'object', properties: { color: { type: 'string', description: 'the color of the picture, one English word' } }, required: ['color'] } } };
-      const m = await ask([{ role: 'user', content: [{ type: 'text', text: 'Which color is this picture? Answer with the function.' }, { type: 'image_url', image_url: { url: picture } }] }], AbortSignal.timeout(45000), { tools: [say] });
-      let a = {}; try { a = JSON.parse(m.calls[0].args); } catch (_) {}
-      if (!m.calls.length) throw new Error('This model does not call functions, so it cannot work a computer.');
-      if (!/red/i.test(String(a.color || ''))) throw new Error('This model does not see pictures, so it cannot work a computer. Choose one with vision.');
-      return { ok: true, model, ms: now() - t0 };
+      const t0 = now(); const wait = () => AbortSignal.timeout(own ? 300000 : 45000);
+      const answer = (key, what) => [{ name: 'answer', description: 'Your answer', inputSchema: { type: 'object', properties: { [key]: { type: 'string', description: what } }, required: [key] } }];
+      const said = async (key, what, o, more = []) => { const m = await ask(f.talk(o), wait(), [...more, ...answer(key, what)]); const c = m.calls.find((x) => x.name === 'answer'); return { called: !!m.calls.length, value: String((c && formats.object(c.args) || {})[key] || '') }; };
+      let seen = false; let first = null;
+      try { first = await said('color', 'the color of the picture, one English word', { text: 'Which color is this picture? Answer with the function.', picture }); seen = /\bred\b|crimson|scarlet/i.test(first.value); } catch (e) { if (![400, 404, 415, 422, 500].includes(e.status) || e.door || !/image|vision|visual|multi-?modal|picture|content|type/i.test(e.message)) throw e; }
+      if (!seen && !(first && first.called)) { first = await said('word', 'the capital of France, one word', { text: 'What is the capital of France? Answer with the function.' }); if (!first.called) throw new Error('This model does not call functions, so it cannot work a computer.'); if (!/paris/i.test(first.value)) throw new Error('This model did not get through a tiny test, so it cannot work a computer.'); }
+      if (own) { // a local server cuts off what is too long without a word
+        const w = `${['blue', 'green', 'quiet', 'early'][now() % 4]}${['harbor', 'lantern', 'meadow', 'anchor'][now() % 3]}`; const r = await said('word', 'the pass word', { system: `${RULES}\nThe pass word is "${w}".${READING}`, text: 'Which pass word stands in the middle of your rules? Answer with the function named answer.' }, list);
+        if (!r.value.toLowerCase().replace(/[^a-z]/g, '').includes(w)) throw new Error('This model loses parts of the rules: they do not fit in, or it is too small for this work. Give it a context length of 32,000 or more in the program it runs in, or take a larger model.');
+      }
+      return { ok: true, model, format, base, sees: seen, ms: now() - t0 };
     },
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number, code?: string }>} */
     async run({ task, context = '', onEvent = () => {} } = {}) {
-      const t0 = now(); const text = String(task || '').trim(); let actions = 0; let open = false; let proven = null; let nudged = 0; let misses = 0; const views = [];
+      const t0 = now(); const text = String(task || '').trim(); let actions = 0; let open = false; let proven = null; let nudged = 0; let misses = 0;
       const none = (message) => ({ status: 'failed', message, actions: 0, ms: 0 }); if (live) return none('A job is already running.'); if (!text) return none('Say what Deepdive should do.');
       const mine = { stop: new AbortController(), words: [], stopped: false }; live = mine; const t = tools(); const long = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs);
       const end = async (status, message, code) => {
         clearTimeout(long); if (open) { try { await t.call('deepdive_stop', {}); } catch (_) {} } live = null;
         const out = { status, message: String(message || '').trim().slice(0, 600), actions, ms: now() - t0, ...(code ? { code } : {}) }; onEvent({ kind: 'ended', ...out }); return out;
       };
-      const talk = [{ role: 'system', content: RULES + READING }, { role: 'user', content: context ? `${text}\n\n(${String(context).trim().slice(0, 2000)})` : text }]; onEvent({ kind: 'started', task: text });
+      const talk = f.talk({ system: RULES + READING + (sees ? '' : BLIND), text: context ? `${text}\n\n(${String(context).trim().slice(0, 2000)})` : text }); onEvent({ kind: 'started', task: text });
       try {
         for (let round = 0; round < maxRounds; round++) {
           const m = await ask(talk, mine.stop.signal); if (m.text.trim()) onEvent({ kind: 'model_text', text: m.text });
-          talk.push({ role: 'assistant', content: m.text || null, ...(m.calls.length ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args || '{}' } })) } : {}) });
+          talk.answer(m); if (m.stop === 'refusal' || m.stop === 'content_filter') return await end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`);
           if (!m.calls.length) {
-            if (mine.words.length) { talk.push(...mine.words.splice(0).map((w) => ({ role: 'user', content: w }))); continue; }
-            if (open && nudged++ < 2) { talk.push({ role: 'user', content: '(The job is still open. When it is finished, call deepdive_finish with the words on the screen that prove it; if not, go on with the next step.)' }); continue; }
+            if (mine.words.length) { talk.user(mine.words.splice(0)); continue; }
+            if (open && nudged++ < 2) { talk.user(['(The job is still open. When it is finished, call deepdive_finish with the words on the screen that prove it; if not, go on with the next step.)']); continue; }
             const done = proven ? proven.status === 'done' : !open; return await end(done ? 'done' : 'failed', m.text || (proven && proven.message) || (done ? 'Done.' : 'The job was not finished.'));
           }
-          let picture = null; let wanted = false;
+          let picture = null; let wanted = false; const results = [];
           for (const c of m.calls) {
-            let a = null; try { a = unpacked(JSON.parse(c.args || '{}')); } catch (_) {} const known = list.some((f) => f.function.name === c.name); const t1 = now(); let r;
+            let a = null; try { a = unpacked(JSON.parse(c.args || '{}')); } catch (_) {} const known = list.some((x) => x.name === c.name); const t1 = now(); let r;
             // The job is over and proven already, and this is only the closing sentence.
             if (c.name === 'deepdive_finish' && !open && proven && proven.status === 'done' && a && String(a.say || '').trim()) return await end('done', a.say);
             if (a && !Array.isArray(a) && c.name === 'deepdive_start' && !String(a.task || '').trim()) a.task = text; // some models leave it out: it is known here
@@ -143,13 +150,9 @@ function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = 
             for (const [i, s] of steps.entries()) { if (i > failedAt || !s) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; onEvent({ kind: 'action', command: describe(s), ms: i === steps.length - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(said) }) }); }
             const o = outcome(said);
             if (o && o.over) { open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return await end('stopped', 'You stopped it.'); const last = lastWord(c.name, a, text); if (o.over === 'done' && last) return await end('done', last); } else if (o) { open = true; proven = null; }
-            const told = { role: 'tool', tool_call_id: c.id, content: r.screen ? `${said}\n\n${r.screen}` : said }; talk.push(told); if (r.screen) { views.push({ told, said }); forget(views.splice(0, Math.max(0, views.length - VIEWS)), 0, (v) => { v.told.content = `${v.said} (What stood on the screen then is left out.)`; }); }
+            results.push({ id: c.id, said: !sees && !r.screen && pic ? `${said} (Nothing on it could be read as words.)` : said, screen: r.screen || '', isError: !!r.isError });
           }
-          if (picture && wanted) {
-            talk.push({ role: 'user', content: [{ type: 'text', text: 'The newest picture of the screen:' }, { type: 'image_url', image_url: { url: `data:${picture.mimeType || 'image/jpeg'};base64,${picture.data}` } }] });
-            forget(talk.filter((x) => Array.isArray(x.content) && x.content.some((y) => y.type === 'image_url')), PICTURES, (x) => { x.content = '(An older picture of the screen was here.)'; });
-          }
-          for (const w of mine.words.splice(0)) talk.push({ role: 'user', content: w });
+          talk.results(results, sees && wanted ? picture : null, mine.words.splice(0));
         }
         return await end('failed', 'The job took too many steps.');
       } catch (e) {
@@ -163,12 +166,32 @@ function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = 
   };
 }
 
-/** The models of the service that take pictures and call functions, as far as it says so; the others are left out only when it does. */
-async function listModels({ baseUrl, apiKey = '', fetchFn = (...a) => fetch(...a) }) {
-  const r = await fetchFn(`${baseOf(baseUrl)}/models`, { headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {}, redirect: 'error', signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`${r.status} ${String(await r.text().catch(() => '')).split(apiKey || '\u0000').join('(key)').slice(0, 200)}`);
-  const j = await r.json(); const all = (Array.isArray(j.data) ? j.data : Array.isArray(j.models) ? j.models : []).filter((m) => m && typeof m.id === 'string');
-  const sees = (m) => { const i = m.input_modalities || (m.architecture && m.architecture.input_modalities); return !Array.isArray(i) || i.includes('image'); };
-  return all.filter(sees).map((m) => m.id.slice(0, 120)).slice(0, 500);
+/**
+ * Finds out how an address is spoken to: the places and formats it may answer at are tried with the little test, the
+ * likely one first. → { ok, format, base, sees, model, ms, name }, or throws what stood in the way.
+ */
+async function findDoor({ baseUrl, apiKey = '', model, ...rest }) {
+  let best = null;
+  for (const d of doors(baseUrl, apiKey)) {
+    const c = createChatDriver({ ...rest, baseUrl: d.base, apiKey, model, format: d.format });
+    try { return { ...(await c.test()), name: c.name }; } catch (e) { if (/^This model /.test(e.message) || e.final) throw e; if (!best || (best.door && !e.door)) best = e; }
+  }
+  throw best.door ? new Error('No AI service answers at this address, neither in the OpenAI nor in the Anthropic format. Look at the address again.') : best;
 }
-module.exports = { createChatDriver, listModels, baseOf };
+
+/** The models of the service that call functions, the seeing ones first, as far as it says so. Both formats keep their list at the same place. */
+async function listModels({ baseUrl, apiKey = '', fetchFn = (...a) => fetch(...a) }) {
+  let last = null; const seen = new Set(); const hide = (t) => String(t || '').split(apiKey || '\u0000').join('(key)').replace(/\s+/g, ' ').slice(0, 200);
+  for (const d of doors(baseUrl, apiKey)) {
+    const at = `${d.format} ${d.base}`; if (seen.has(at)) continue; seen.add(at); const f = formats[d.format];
+    try {
+      const r = await fetchFn(`${d.base}/models${d.format === 'anthropic' ? '?limit=200' : ''}`, { headers: f.headers(apiKey, d.base), redirect: 'error', signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${r.status} ${hide(await r.text().catch(() => ''))}`);
+      const j = await r.json(); const all = (Array.isArray(j) ? j : Array.isArray(j.data) ? j.data : Array.isArray(j.models) ? j.models : []).filter((m) => m && typeof m.id === 'string'); if (!all.length && d !== doors(baseUrl, apiKey).pop()) { last = new Error('The service lists no models.'); continue; }
+      const eyes = (m) => { const i = m.input_modalities || (m.architecture && m.architecture.input_modalities); if (Array.isArray(i)) return i.includes('image'); const c = m.capabilities; const v = c && (c.image_input ? c.image_input.supported : c.vision); return typeof v === 'boolean' ? v : null; };
+      const works = (m) => { const o = m.output_modalities || (m.architecture && m.architecture.output_modalities); const p = m.supported_parameters; return !/embed|whisper|tts|rerank|moderation|guard/i.test(m.id) && !(Array.isArray(o) && !o.includes('text')) && !(Array.isArray(p) && !p.includes('tools')); };
+      const ok = all.filter(works); return [...ok.filter((m) => eyes(m) !== false), ...ok.filter((m) => eyes(m) === false)].map((m) => m.id.slice(0, 120)).slice(0, 500);
+    } catch (e) { last = e.cause ? new Error(e.cause.code || e.cause.message) : e; if (e.cause) break; }
+  }
+  throw last;
+}
+module.exports = { createChatDriver, findDoor, listModels, baseOf };

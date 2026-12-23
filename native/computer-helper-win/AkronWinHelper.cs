@@ -584,6 +584,10 @@ public static class Helper {
     string action = Str(r, "action"); object p;
     switch (action) {
       case "refresh": return res;
+      case "show": // scrolled out of view: its app brings it there. Nothing is pressed.
+        if (!e.TryGetCurrentPattern(ScrollItemPattern.Pattern, out p)) throw new HelperError("no_action", "the element cannot be scrolled to");
+        ((ScrollItemPattern)p).ScrollIntoView(); Thread.Sleep(60);
+        res["node"] = Node(els[i].GetUpdatedCache(Ask(TreeScope.Element)), i, -1, 0, null); return res;
       case "text":
         if (Secure(n)) throw new HelperError("secure", "a password field is never read");
         string t = "";
@@ -685,6 +689,16 @@ public static class Helper {
     return h;
   }
   static IntPtr LParam(int x, int y) { return new IntPtr(unchecked((int)(((uint)(y & 0xFFFF) << 16) | (uint)(x & 0xFFFF)))); }
+  /// Keys held down during a click or a drag ("ctrl+shift"): several things are selected, a copy is dragged.
+  static int[] HoldKeys(string s) {
+    List<int> k = new List<int>(); foreach (string x in s.ToLowerInvariant().Split('+')) { int v = x == "ctrl" ? 0xA2 : x == "shift" ? 0xA0 : x == "alt" ? 0xA4 : 0; if (v != 0) k.Add(v); }
+    return k.ToArray();
+  }
+  static void Hold(int[] keys, bool up) {
+    if (keys.Length == 0) return; Native.INPUT[] a = new Native.INPUT[keys.Length];
+    for (int i = 0; i < keys.Length; i++) a[i] = KeyInput(keys[up ? keys.Length - 1 - i : i], up);
+    Press(a); Thread.Sleep(15);
+  }
   static Dictionary<string, object> Click(Dictionary<string, object> r) {
     int x = (int)Math.Round(Num(r, "x", 0)), y = (int)Math.Round(Num(r, "y", 0)), clicks = (int)Clamp(Num(r, "clicks", 1), 1, 3), pid = (int)Num(r, "pid", 0);
     bool right = Str(r, "button") == "right", middle = Str(r, "button") == "middle";
@@ -697,25 +711,38 @@ public static class Helper {
     }
     Stopwatch sw = Stopwatch.StartNew(); List<object> took = new List<object>(); Reachable(RootAt(x, y)); took.Add(sw.ElapsedMilliseconds);
     uint down = middle ? 0x20u : right != (Native.GetSystemMetrics(23) != 0) ? 0x08u : 0x02u; // 23: the user has swapped the buttons
+    int[] keys = HoldKeys(Str(r, "hold"));
     lock (hand) {
-      Borrow(); MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds);
-      for (int k = 0; k < clicks; k++) {
+      Borrow(); MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds); Hold(keys, false);
+      try { for (int k = 0; k < clicks; k++) {
         if (k > 0) Thread.Sleep(50); if (beside) { Native.POINT c; if (Native.GetCursorPos(out c) && (c.X != x || c.Y != y)) { movedAt = clock.ElapsedMilliseconds; MoveTo(x, y); } } // their hand is moving it this very moment
         Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(12); took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds);
-      }
+      } } finally { Hold(keys, true); }
       Used(); Mark();
     }
     return D("ok", true, "via", "send-input", "took", took);
   }
+  static double Far(double[] a, double[] b) { return Math.Sqrt(Math.Pow(b[0] - a[0], 2) + Math.Pow(b[1] - a[1], 2)); }
   static Dictionary<string, object> Drag(Dictionary<string, object> r) {
     int x = (int)Math.Round(Num(r, "x", 0)), y = (int)Math.Round(Num(r, "y", 0)), x2 = (int)Math.Round(Num(r, "x2", 0)), y2 = (int)Math.Round(Num(r, "y2", 0));
     Reachable(RootAt(x, y));
     uint down = (Str(r, "button") == "right") != (Native.GetSystemMetrics(23) != 0) ? 0x08u : 0x02u;
     int n = (int)Clamp(Math.Sqrt(Math.Pow(x2 - x, 2) + Math.Pow(y2 - y, 2)) / 12, 8, 24);
+    // `through`: the points of a line that is drawn, in order; without them it is one straight pull.
+    List<double[]> way = new List<double[]>(); way.Add(new double[] { x, y }); object[] through = Get(r, "through") as object[];
+    if (through != null) foreach (object o in through) { object[] q = o as object[]; if (q != null && q.Length >= 2 && way.Count < 81) way.Add(new double[] { Num(q[0], 0), Num(q[1], 0) }); }
+    way.Add(new double[] { x2, y2 }); double length = 0; for (int i = 1; i < way.Count; i++) length += Far(way[i - 1], way[i]);
+    double pace = Math.Max(10, length / 300); int[] keys = HoldKeys(Str(r, "hold"));
     lock (hand) {
-      Borrow(); MoveTo(x, y); Thread.Sleep(20); Mouse(down, 0, 0, 0); Thread.Sleep(40);
-      try { for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); } Thread.Sleep(40); }
-      finally { Mouse(down * 2, 0, 0, 0); Used(); Mark(); }
+      Borrow(); MoveTo(x, y); Thread.Sleep(20); Hold(keys, false);
+      try {
+        Mouse(down, 0, 0, 0); Thread.Sleep(40);
+        try {
+          if (way.Count == 2) for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); }
+          else for (int i = 1; i < way.Count; i++) { int m = Math.Max(1, (int)Math.Ceiling(Far(way[i - 1], way[i]) / pace)); for (int k = 1; k <= m; k++) { MoveTo((int)Math.Round(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / m), (int)Math.Round(way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / m)); Thread.Sleep(8); } }
+          Thread.Sleep(40);
+        } finally { Mouse(down * 2, 0, 0, 0); }
+      } finally { Hold(keys, true); Used(); Mark(); }
     }
     return D("ok", true, "via", "send-input");
   }

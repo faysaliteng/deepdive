@@ -17,6 +17,8 @@ const button = (text, f, cls = '') => { const b = el('button', { type: 'button',
 const took = (ms) => (ms < 1000 ? `${ms} ms` : ms < 90000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60000)} min`);
 const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'Not allowed', handover: 'Your turn', asked: 'It has a question', max_turns: 'Out of time' };
 
+const card = (name, about, using, ...rest) => el('div', { className: 'card' }, el('div', { className: 'row' }, el('strong', { textContent: name }), el('span', { className: 'soft', textContent: about }), el('span', { className: 'grow' }), el('span', { className: 'good', textContent: using ? 'In use' : '' })), ...rest);
+async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 'Testing…'; const r = await api.call(op, payload); b.disabled = false; b.textContent = 'Test'; note(r.ok ? `${name} answered in ${took(r.ms)}.` : r.error, !r.ok); }
 async function refresh() { S = await api.call('state'); draw(); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(good); await refresh(); return r; }
 
@@ -27,28 +29,33 @@ function draw() {
   // The way in: what is still to do before the first job.
   const ready = has || S.claude.connected; $('first').hidden = ready && !missing.length;
   const li = (done, text, go, where) => { const n = el('li', { className: done ? 'done' : '' }, done ? `${text}: done` : ''); if (!done) n.append(link(text, () => page(go)), where || ''); return n; };
-  $('first').replaceChildren(el('h3', { textContent: 'Before the first job' }), el('ol', {}, li(ready, 'Add a key, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : '')));
-  $('who').textContent = S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : 'No key saved, and no Claude Code on this computer: only simple commands will run.';
+  $('first').replaceChildren(el('h3', { textContent: 'Before the first job' }), el('ol', {}, li(ready, 'Add an AI, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : '')));
+  $('who').textContent = S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : S.who === 'service' && S.service.own === 'here' ? `${S.service.model} in ${S.service.name} does the job. It runs on this computer, so nothing of your screen leaves it.` : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : 'No AI yet, and no Claude Code on this computer: only simple commands will run.';
   $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
   $('stop').hidden = !S.busy; $('steer-form').hidden = !S.busy;
   $('saved-title').hidden = !S.jobs.saved.length;
   $('saved').replaceChildren(...S.jobs.saved.map((j) => el('li', {}, el('div', {}, j.name, j.app ? el('small', { textContent: `in ${j.app}` }) : ''), button('Start', () => start(j.task, j.app)), button('Edit', () => fill(j)), button('Remove', () => act('unsave', { id: j.id })))));
 
-  $('key-safe').textContent = S.sealed ? 'Kept encrypted on this computer, and sent only to that company.' : 'This computer offers no safe place for keys, so the key is forgotten when Deepdive quits.';
+  $('key-safe').textContent = S.sealed ? 'A key is kept encrypted on this computer and sent only to its own service.' : 'This copy of Deepdive cannot keep a key encrypted, so it forgets it when it quits.';
   $('claude-code').replaceChildren(el('div', { className: 'row' }, el('strong', { textContent: CLAUDE }), el('span', { className: 'grow' }), S.who === 'claude' ? el('span', { className: 'good', textContent: 'In use' }) : S.claudeCode ? button('Use this one', () => act('set', { backend: 'claude' }), 'main') : ''),
     el('p', { className: 'soft', textContent: S.claudeCode ? 'It is on this computer. Jobs run on your Claude plan; pictures of your screen go to Anthropic while a job runs. When an OpenAI or Google account has no credit left, it takes the job over.' : 'It is not on this computer. Install Claude Code and sign in once; then jobs run on your Claude plan, without a key.' }));
-  $('providers').replaceChildren(...Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => {
+  const live = Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => {
     const using = S.who === b; const model = el('input', { value: s.models[b], placeholder: S.defaults[b] }); model.addEventListener('change', () => act('set', { models: { [b]: model.value } }, 'Saved.'));
-    return el('div', { className: 'card' }, el('div', { className: 'row' }, el('strong', { textContent: NAMES[b] }), el('span', { className: 'soft', textContent: `key ends in ${S.keys[b].end}` }), el('span', { className: 'grow' }), el('span', { className: 'good', textContent: using ? 'In use' : '' })),
-      el('label', {}, 'Live model ', el('span', { className: 'soft', textContent: '(empty: the usual one)' }), model),
-      el('div', { className: 'row' }, using ? '' : button('Use this one', () => act('set', { backend: b }), 'main'), button('Test', async (e) => { e.target.disabled = true; const r = await api.call('testKey', { backend: b }); e.target.disabled = false; note(r.ok ? `${NAMES[b]} answered in ${took(r.ms)}.` : r.error, !r.ok); }), button('Remove key', () => act('removeKey', { backend: b }, 'The key is removed from this computer.'))));
-  }));
-
-  // Another AI service: what is being typed in is left alone.
-  const v = S.service; const typing = ['service-url', 'service-key', 'service-model'].includes((document.activeElement || {}).id);
-  if (!typing && v && !$('service-url').value) { $('service-url').value = s.serviceUrl; $('service-model').value = s.models.service; }
-  $('service-key').placeholder = S.keys.service.saved ? `saved, ends in ${S.keys.service.end}` : 'none is needed for a model on this computer';
-  $('service-state').textContent = S.who === 'service' ? 'In use' : ''; $('service-use').hidden = !v || S.who === 'service'; $('service-remove').hidden = !v;
+    return card(NAMES[b], `live video · key ends in ${S.keys[b].end}`, using, el('label', {}, 'Live model ', el('span', { className: 'soft', textContent: '(empty: the usual one)' }), model),
+      el('div', { className: 'row' }, using ? '' : button('Use this one', () => act('set', { backend: b }), 'main'), button('Test', (e) => trial(e.target, 'testKey', { backend: b }, NAMES[b])), button('Remove key', () => act('removeKey', { backend: b }, 'The key is removed from this computer.'))));
+  });
+  const others = S.services.map((x) => {
+    const using = S.who === 'service' && s.service === x.id; const about = [x.own === 'here' ? 'on this computer' : x.own === 'near' ? 'in your network' : '', x.key.saved ? `key ends in ${x.key.end}` : 'no key', `${x.format === 'anthropic' ? 'Anthropic' : 'OpenAI'} format`].filter(Boolean).join(' · ');
+    const model = el('input', { value: x.model, spellcheck: false }); model.addEventListener('change', async () => { model.disabled = true; note('Testing…'); const r = await act('saveService', { id: x.id, model: model.value }); if (r.ok) note(`${r.model} answered in ${took(r.ms)}. It is in use.`); });
+    return card(x.name, about, using, el('label', {}, 'Model', model), x.sees ? '' : el('p', { className: 'soft', textContent: 'This model does not see pictures. It works from the names and words on the screen, so jobs with drawings, photos or videos are not for it.' }), x.own === 'near' ? el('p', { className: 'soft', textContent: 'The way to this address is not encrypted. Use it only in a network you trust.' }) : '',
+      el('div', { className: 'row' }, using ? '' : button('Use this one', () => act('useService', { id: x.id }), 'main'), button('Test', (e) => trial(e.target, 'testService', { id: x.id }, x.name)), button('Remove', () => act('removeService', { id: x.id }, 'The address and its key are removed from this computer.'))));
+  });
+  if (!$('providers').contains(document.activeElement) || !/^(INPUT)$/.test(document.activeElement.tagName)) $('providers').replaceChildren(...live, ...others); // what is being typed there is left alone
+  $('ai-title').textContent = live.length || others.length ? 'Add another AI' : 'Add an AI';
+  if (!$('ai-service').options.length) {
+    const group = (label, list) => Object.assign(el('optgroup', {}, ...list.map((x) => el('option', { value: x.id, textContent: x.live ? `${x.name} (live video)` : x.name }))), { label }); const cloud = S.catalog.filter((x) => !x.local);
+    $('ai-service').append(el('option', { value: '', textContent: 'Choose…' }), group('Sees your screen as live video', cloud.filter((x) => x.live)), group('Any model of', cloud.filter((x) => !x.live)), group('On this computer', S.catalog.filter((x) => x.local)), group('Everything else', [{ id: 'other', name: 'Another address (OpenAI or Anthropic format)' }]));
+  }
 
   const c = S.claude;
   $('claude-state').textContent = c.broken ? 'Claude’s settings file cannot be read, so Deepdive leaves it alone.' : !c.installed ? 'Claude Desktop is not on this computer.' : c.connected && c.current ? 'Connected. Ask Claude: “Use Deepdive to open Calculator and add 2 and 3.”' : c.connected ? 'Claude has a different Deepdive. Connect again to use this one.' : 'Adds Deepdive to Claude’s tools. Then quit Claude and open it again.';
@@ -61,7 +68,7 @@ function draw() {
   $('forget').hidden = !S.jobs.past.length;
 
   for (const k of ['approvals', 'mode', 'speed']) $(k).value = s[k];
-  $('shortcut').value = pretty(s.shortcut); $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('keep-history').checked = s.history;
+  $('shortcut').value = pretty(s.shortcut); $('show-box').checked = s.box; $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('keep-history').checked = s.history;
   drawVoice(s, S.voice);
 }
 function drawVoice(s, v) {
@@ -101,7 +108,7 @@ function event(e) {
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }
   if (e.kind === 'voice_did') { if (e.did === 'steer' && e.ok) line(`You: ${e.text}`); if (e.error) { note(e.error, true); if (e.needsKey) page('ai'); if (e.needsAccess) page('access'); } return undefined; }
-  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.task; line('Started'); } else if (e.kind === 'action') line(e.ok === false ? `${e.command}: not done${e.why ? `, ${e.why}` : ''}` : e.command); else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { line(`Paused: ${e.reason}`); $('resume').hidden = false; } else if (e.kind === 'resumed') { line('Goes on'); $('resume').hidden = true; } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); $('resume').hidden = true; }
+  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: not done${e.why ? `, ${e.why}` : ''}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { line(`Paused: ${e.reason}`); $('resume').hidden = false; } else if (e.kind === 'resumed') { line('Goes on'); $('resume').hidden = true; } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); $('resume').hidden = true; }
   if (['started', 'ended', 'idle'].includes(e.kind)) refresh();
   return undefined;
 }
@@ -158,20 +165,49 @@ $('stop').addEventListener('click', () => api.call('stop')); $('resume').addEven
 $('steer-form').addEventListener('submit', async (e) => { e.preventDefault(); const text = $('steer').value.trim(); if (!text) return; $('steer').value = ''; const r = await api.call('steer', { text }); if (r && r.ok) line(`You: ${text}`); });
 $('examples').append(...EXAMPLES.map((x) => button(x, () => fill({ task: x }))));
 
-$('key').addEventListener('input', async () => { const v = $('key').value; const w = await api.call('whose', { key: v }); $('key-whose').textContent = !v ? 'Deepdive sees whose key it is.' : w.other ? `This is an ${w.other} key.` : w.backend ? `This is a key from ${NAMES[w.backend]}.` : 'Deepdive does not know this kind of key.'; $('key-which').hidden = !v || !!w.backend || !!w.other; });
-$('key-form').addEventListener('submit', async (e) => { e.preventDefault(); $('key-save').disabled = true; $('key-save').textContent = 'Testing…'; const r = await api.call('saveKey', { key: $('key').value, backend: $('key-backend').value }); $('key-save').disabled = false; $('key-save').textContent = 'Test and save'; if (r.ok) { $('key').value = ''; $('key-which').hidden = true; $('key-whose').textContent = 'Deepdive sees whose key it is.'; note(`${NAMES[r.backend]} answered. The key is saved.`); } else note(r.error, true); refresh(); });
-
-const typedService = () => ({ url: $('service-url').value.trim(), key: $('service-key').value.trim(), model: $('service-model').value.trim() });
-$('service-list').addEventListener('click', async () => { $('service-list').disabled = true; const r = await api.call('serviceModels', typedService()); $('service-list').disabled = false; if (!r.ok) return note(r.error, true); $('service-models').replaceChildren(...r.models.map((m) => el('option', { value: m }))); if (!r.models.includes($('service-model').value)) $('service-model').value = ''; $('service-model').focus(); note(`${r.models.length} models: choose one in the field Model.`); });
-$('service-form').addEventListener('submit', async (e) => { e.preventDefault(); $('service-save').disabled = true; $('service-save').textContent = 'Testing…'; const r = await api.call('saveService', typedService()); $('service-save').disabled = false; $('service-save').textContent = 'Test and save'; if (r.ok) { $('service-key').value = ''; note(`${r.name} sees pictures and answered in ${took(r.ms)}. It is saved and in use.`); } else note(r.error, true); refresh(); });
-$('service-use').addEventListener('click', () => act('set', { backend: 'service' })); $('service-remove').addEventListener('click', async () => { for (const id of ['service-url', 'service-key', 'service-model']) $(id).value = ''; await act('removeService', {}, 'The address and the key are removed from this computer.'); });
+// One form for every AI: paste a key, or choose a service, or let it look on this computer.
+let picked = false; const inCatalog = (id) => S.catalog.find((x) => x.id === id) || null;
+/** The fields that belong to the chosen service. */
+function choose(id, { url = '', model = null } = {}) {
+  $('ai-service').value = id; const x = inCatalog(id); const live = !!(x && x.live); $('ai-more').hidden = !id || live; $('ai-url-row').hidden = id !== 'other' && !(x && x.local);
+  $('ai-url').value = url || (x && x.url) || (id === 'other' && !inCatalogUrl($('ai-url').value) ? $('ai-url').value : ''); $('ai-model').value = model == null ? (x && x.model) || '' : model; $('ai-models').replaceChildren();
+  $('ai-key').placeholder = x && x.local ? 'None is needed' : 'Paste a key of any AI service'; $('ai-get').hidden = !(x && x.get); if (x && x.get) { $('ai-get').href = x.get; $('ai-get').textContent = x.local ? `Get ${x.name}` : 'Get a key'; }
+  $('ai-note').textContent = !id ? '' : live ? 'The test opens a connection and closes it again. Nothing of your screen is sent.' : x && x.local ? 'The model needs to call functions, and it should see pictures. In Ollama and LM Studio, give it a context length of 32,000 or more. The test sends a red square.' : 'The model needs to call functions, and it should see pictures. The test sends a red square, nothing of your screen.';
+}
+const inCatalogUrl = (u) => S.catalog.some((x) => x.url && x.url === u);
+$('ai-service').addEventListener('change', () => { picked = true; choose($('ai-service').value); });
+$('ai-key').addEventListener('input', async () => {
+  const v = $('ai-key').value.trim(); const w = v ? await api.call('whose', { key: v }) : {}; if (v !== $('ai-key').value.trim()) return;
+  $('ai-whose').textContent = !v ? 'Deepdive sees whose key it is.' : !w.id ? 'Deepdive does not know this kind of key. Choose its service, or type the address.' : w.sure ? `This is a key of ${w.name}.` : `This looks like a key of ${w.name}, but other services make the same kind. Choose the right one.`;
+  if (w.id && (w.sure || !picked) && $('ai-service').value !== w.id && !(w.live && $('ai-service').value === `${w.id}-chat`)) choose(w.id);
+});
+const typed = () => ({ url: $('ai-url').value.trim(), key: $('ai-key').value.trim(), model: $('ai-model').value.trim() });
+/** Its models as suggestions; true when there are some to choose from. */
+async function models() {
+  $('ai-list').disabled = true; $('ai-list').textContent = 'Asking…'; const r = await api.call('serviceModels', typed()); $('ai-list').disabled = false; $('ai-list').textContent = 'Show its models'; if (!r.ok) { note(r.error, true); return false; }
+  $('ai-models').replaceChildren(...r.models.map((m) => el('option', { value: m }))); if (!r.models.includes($('ai-model').value)) $('ai-model').value = ''; $('ai-model').focus(); note(r.models.length ? `${r.models.length} models. Choose one in the field Model.` : 'It has no models yet.', !r.models.length); return true;
+}
+$('ai-list').addEventListener('click', models);
+$('ai-form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const id = $('ai-service').value; const x = inCatalog(id); if (!id) { note($('ai-key').value ? 'Choose the service this key is for.' : 'Paste a key, or choose a service.', true); $('ai-service').focus(); return; }
+  if (!(x && x.live) && !$('ai-model').value.trim()) { await models(); return; }
+  const b = $('ai-save'); b.disabled = true; b.textContent = 'Testing…'; const r = x && x.live ? await api.call('saveKey', { key: $('ai-key').value, backend: id }) : await api.call('saveService', typed()); b.disabled = false; b.textContent = 'Test and save';
+  if (r.ok) { $('ai-key').value = ''; $('ai-whose').textContent = 'Deepdive sees whose key it is.'; $('found').replaceChildren(); picked = false; choose(''); note(`${r.name || NAMES[r.backend]} answered${r.ms ? ` in ${took(r.ms)}` : ''}. It is saved and in use.${r.sees === false ? ' This model does not see pictures: it works from the words on the screen.' : ''}`); } else note(r.error, true);
+  await refresh(); if (r.ok) document.querySelector('main').scrollTop = 0;
+});
+$('find-local').addEventListener('click', async () => {
+  const b = $('find-local'); b.disabled = true; b.textContent = 'Looking…'; const r = await api.call('findLocal'); b.disabled = false; b.textContent = 'Find AI on this computer'; const found = (r && r.found) || [];
+  if (!found.length) note('No AI server answers on this computer. Start Ollama, LM Studio or another one, switch its server on, then look again.', true);
+  $('found').replaceChildren(...found.map((x) => el('li', {}, el('div', {}, x.name, el('small', { textContent: x.models.length ? `${x.models.length === 1 ? '1 model' : `${x.models.length} models`}: ${x.models.slice(0, 4).join(', ')}${x.models.length > 4 ? '…' : ''}` : 'It runs, but it has no model that can call functions.' })),
+    x.models.length ? button('Choose', () => { picked = true; choose(x.id, { url: x.url, model: x.models[0] }); $('ai-models').replaceChildren(...x.models.map((m) => el('option', { value: m }))); $('ai-model').focus(); }, 'main') : '')));
+});
 
 $('connect').addEventListener('click', () => act('connect', {}, 'Connected. Quit Claude and open it again.')); $('disconnect').addEventListener('click', () => act('disconnect', {}, 'Deepdive is removed from Claude.'));
 $('copy').addEventListener('click', () => { const r = document.createRange(); r.selectNodeContents($('claude-line')); const x = getSelection(); x.removeAllRanges(); x.addRange(r); document.execCommand('copy'); note('Copied.'); });
 $('check').addEventListener('click', async () => { $('check').disabled = true; $('check').textContent = 'Checking…'; const list = await api.call('check'); $('check').disabled = false; $('check').textContent = 'Check my computer'; $('check-list').replaceChildren(...(Array.isArray(list) ? list : [{ name: 'Check', ok: false, note: list.error }]).map((c) => el('li', {}, el('div', {}, c.name, el('small', { textContent: [c.note, c.ms != null ? took(c.ms) : ''].filter(Boolean).join(' · ') })), el('span', { className: c.ok ? 'good' : c.soft ? 'soft' : 'bad', textContent: c.ok ? 'Works' : c.soft ? 'Not set' : 'Does not work' })))); refresh(); });
 $('forget').addEventListener('click', () => act('forget', {}, 'History cleared.'));
 for (const k of ['approvals', 'mode', 'speed']) $(k).addEventListener('change', () => act('set', { [k]: $(k).value }, 'Saved.'));
-$('speak').addEventListener('change', () => act('set', { speak: $('speak').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('keep-history').addEventListener('change', () => act('set', { history: $('keep-history').checked }));
+$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('speak').addEventListener('change', () => act('set', { speak: $('speak').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('keep-history').addEventListener('change', () => act('set', { history: $('keep-history').checked }));
 $('shortcut').addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
   if (e.key === 'Backspace') { act('set', { shortcut: '' }, 'The shortcut is off.'); return; }

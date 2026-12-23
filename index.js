@@ -233,7 +233,8 @@ function createAgent(o = {}) {
 }
 
 module.exports = {
-  ...require('./src/chat-driver'), // createChatDriver, listModels, baseOf: jobs by any AI service with the OpenAI chat format
+  ...require('./src/chat-driver'), // createChatDriver, findDoor, listModels, baseOf: jobs by any AI service, in the OpenAI or the Anthropic format
+  services: require('./src/services'), // the services known by name, whose key it is, AI servers on this computer
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
   createAgent, defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
