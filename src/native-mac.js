@@ -42,7 +42,10 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, excludeBundle: a.excludeBundle, excludePid: a.excludePid || undefined, crop: a.crop, near: a.near, patient: a.patient || undefined, maxSide: a.maxSide })),
     // 1.7.0: how much a spot changed since a picture; the words in the newest picture, read on this Mac.
     patch: (a = {}) => h.call('patch', a),
-    ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
+    ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, find: a.find || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
+    // 1.8.0: the menu bar and the open menu; the word reader is loaded ahead, once.
+    menus: (a = {}) => h.call('menus', compact({ app: a.app })),
+    loadReader: () => h.call('ocr_load', {}),
     watchStop: () => h.call('watch_stop', {}, { renew: true }),
     /** A helper that macOS no longer answers is replaced; the next call starts a new one. */
     restart: () => { if (typeof h.stop === 'function') h.stop(); },

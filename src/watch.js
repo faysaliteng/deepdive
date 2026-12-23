@@ -80,12 +80,12 @@ function createWatcher({ native, now = Date.now } = {}) {
       await sleep(intervalMs);
     }
   }
-  /** The words in the newest picture as lines `{ text, x, y, w, h }`, read on this computer; null when that is not possible or takes longer than `budgetMs`. */
-  async function words({ mask = [], budgetMs = 2500, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  /** The words in the newest picture as lines `{ text, x, y, w, h }`, read on this computer (with `find` also where those words stand: mx, my, mw, mh, whole); null when that is not possible or takes longer than `budgetMs`. */
+  async function words({ mask = [], find = '', budgetMs = 2500, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
     if (!on || typeof native.ocr !== 'function') return null;
     const t0 = now();
     try {
-      for (let first = true; now() - t0 <= budgetMs; first = false) { const r = await native.ocr({ fresh: first, mask }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(40); }
+      for (let first = true; now() - t0 <= budgetMs; first = false) { const r = await native.ocr({ fresh: first, mask, find }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(40); }
     } catch (e) { lastError = String(e && e.message || e); }
     return null;
   }

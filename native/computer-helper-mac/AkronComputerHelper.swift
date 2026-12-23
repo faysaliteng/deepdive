@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.7.0" // 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.8.0" // 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -966,6 +966,7 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
         if !started { stream.stopCapture { _ in }; watchRetries += 1; continue }
         if let e = startErr { throw bad("sck", "\(e)") }
         watchStream = stream; watchOutput = out
+        loadReader()
         return ["ok": true, "retries": watchRetries, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox != dx || oy != dy || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
     }
     throw bad("timeout", "the screen stream did not start")
@@ -1028,6 +1029,57 @@ func watchText(_ req: [String: Any]) throws -> [String: Any] {
     }
     return ["ok": true, "pending": true]
 }
+/// Where `find` stands in `line`: any case, accents do not count, and never inside a longer word.
+func wordsRange(_ line: String, _ find: String) -> Range<String.Index>? {
+    var from = line.startIndex
+    while from < line.endIndex, let r = line.range(of: find, options: [.caseInsensitive, .diacriticInsensitive], range: from..<line.endIndex) {
+        let before = r.lowerBound > line.startIndex ? line[line.index(before: r.lowerBound)] : " ", after = r.upperBound < line.endIndex ? line[r.upperBound] : " "
+        if !(before.isLetter || before.isNumber) && !(after.isLetter || after.isNumber) { return r }
+        from = line.index(after: r.lowerBound)
+    }
+    return nil
+}
+/// macOS prepares its word reader for a computer at the first use, and that can take half a minute: once, ahead, in the background.
+var readerLoaded = false
+func loadReader() {
+    if readerLoaded { return }
+    readerLoaded = true
+    DispatchQueue.global(qos: .utility).async {
+        let w = 640, h = 416
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        c.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        let words = NSAttributedString(string: "Deepdive reads this 1969", attributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.black])
+        c.textPosition = CGPoint(x: 40, y: 200); CTLineDraw(CTLineCreateWithAttributedString(words), c)
+        guard let img = c.makeImage() else { return }
+        let ask = VNRecognizeTextRequest(); ask.recognitionLevel = .accurate; ask.usesLanguageCorrection = false
+        if #available(macOS 13.0, *) { ask.automaticallyDetectsLanguage = true }
+        try? VNImageRequestHandler(cgImage: img, options: [:]).perform([ask])
+    }
+}
+/// `menus`: the titles in the menu bar of the app and, when one is open, its items (and those of an open submenu), each with its place.
+func menuItems(_ req: [String: Any]) throws -> [String: Any] {
+    try requireTrust()
+    let name = text(req["app"])
+    guard let ra = name.isEmpty ? frontApp() : try targetApp(req) else { throw bad("no_front", "no frontmost app") }
+    var items: [[String: Any]] = []; let deadline = Date().addingTimeInterval(0.6)
+    func add(_ n: AXNode, bar: Bool) {
+        guard let f = n.frame, f.width > 0, f.height > 0, !n.title.isEmpty else { return }
+        items.append(["title": String(n.title.prefix(120)), "x": Int(f.minX), "y": Int(f.minY), "w": Int(f.width), "h": Int(f.height), "enabled": n.enabled, "bar": bar])
+    }
+    func open(_ holder: AXNode, _ depth: Int) {
+        if depth > 5 { return }
+        for menu in holder.children.prefix(4) { for i in readNode(menu).children.prefix(300) {
+            if Date() > deadline { return }
+            let n = readNode(i); add(n, bar: false)
+            if !n.children.isEmpty, (axAttr(i, kAXSelectedAttribute) as? Bool) == true { open(n, depth + 1) }
+        } }
+    }
+    if let mb = axAttr(axApp(ra), kAXMenuBarAttribute) { for el in readNode(mb as! AXUIElement).children.prefix(40) {
+        let n = readNode(el); add(n, bar: true)
+        if (axAttr(el, kAXSelectedAttribute) as? Bool) == true { open(n, 0) }
+    } }
+    return ["ok": true, "items": items, "app": appInfo(ra)]
+}
 func readWords(_ req: [String: Any]) throws -> [String: Any] {
     watch.lock.lock()
     let w = watch.width, h = watch.height, bytes = watch.bgra, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, id = watch.keptFrame
@@ -1040,13 +1092,21 @@ func readWords(_ req: [String: Any]) throws -> [String: Any] {
     if #available(macOS 13.0, *) { ask.automaticallyDetectsLanguage = true }
     // Password fields stay out of it, as they stay out of the pictures.
     let masks = ((req["mask"] as? [[String: Any]]) ?? []).map { CGRect(x: num($0["x"]), y: num($0["y"]), width: num($0["w"]), height: num($0["h"])) }
+    // `find`: where exactly these words stand inside a line, as words of their own.
+    let find = text(req["find"]).trimmingCharacters(in: .whitespacesAndNewlines)
+    if !find.isEmpty { ask.customWords = [find] }
     try VNImageRequestHandler(cgImage: img, options: [:]).perform([ask])
     let lines: [[String: Any]] = (ask.results ?? []).prefix(400).compactMap { o in
         guard let t = o.topCandidates(1).first, t.confidence >= 0.3 else { return nil }
         let b = o.boundingBox
         let r = CGRect(x: ox + b.minX * pw, y: oy + (1 - b.maxY) * ph, width: b.width * pw, height: b.height * ph)
         if masks.contains(where: { $0.intersects(r) }) { return nil }
-        return ["text": t.string, "x": Int(r.minX), "y": Int(r.minY), "w": Int(r.width), "h": Int(r.height)]
+        var line: [String: Any] = ["text": t.string, "x": Int(r.minX), "y": Int(r.minY), "w": Int(r.width), "h": Int(r.height)]
+        if !find.isEmpty, let at = wordsRange(t.string, find), let box = try? t.boundingBox(for: at)?.boundingBox {
+            line["mx"] = Int(ox + box.minX * pw); line["my"] = Int(oy + (1 - box.maxY) * ph); line["mw"] = Swift.max(1, Int(box.width * pw)); line["mh"] = Swift.max(1, Int(box.height * ph))
+            line["whole"] = t.string.filter { $0.isLetter || $0.isNumber }.count == find.filter { $0.isLetter || $0.isNumber }.count
+        }
+        return line
     }
     return ["ok": true, "lines": lines, "frameId": id]
 }
@@ -1353,6 +1413,10 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         return watchPatch(req)
     case "ocr":
         return try watchText(req)
+    case "ocr_load":
+        loadReader(); return ["ok": true]
+    case "menus":
+        return try menuItems(req)
     case "frame":
         return try watchFrame(req)
     case "signal":

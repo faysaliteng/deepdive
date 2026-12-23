@@ -463,7 +463,8 @@ function createLiveLoop(deps = {}) {
       const onPicture = async (list) => {
         if (!read || !list.length || typeof watcher.words !== 'function') return list;
         const box = snap && snap.windowFrame; const lines = await watcher.words({ mask: (snap && snap.secureFrames) || [], sleep });
-        if (!lines) return list;
+        // The reader has not answered (its first start takes a while): of a web page, which tells nothing itself, that says nothing against the claim.
+        if (!lines) return !expected && snap && gate.isBrowser(snap.app) ? [] : list;
         const shown = plain(lines.filter((l) => !box || (l.x + l.w / 2 >= box.x && l.x + l.w / 2 <= box.x + box.w && l.y + l.h / 2 >= box.y && l.y + l.h / 2 <= box.y + box.h)).map((l) => l.text).join(' '));
         return list.filter((n) => !shown.includes(plain(n)));
       };
@@ -496,10 +497,31 @@ function createLiveLoop(deps = {}) {
      * A click by name alone: the one control of the front window with that name, once it is there (a menu or a page may still
      * be opening). `{ pt, el }`, or `{ why }` with the names that come near.
      */
+    /** The one item of that name in the menu that is open, or in the menu bar. */
+    const inMenus = async (name, open) => {
+      if (typeof native.menus !== 'function') return null;
+      let items; try { items = (await native.menus({ app: r.app || undefined })).items || []; } catch (_) { return null; }
+      const as = (m) => ({ id: 'under', role: m.bar ? 'AXMenuBarItem' : 'AXMenuItem', kind: m.bar ? 'menu bar item' : 'menu item', label: m.title, value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: { x: m.x, y: m.y, w: m.w, h: m.h } });
+      const own = items.filter((m) => m.enabled !== false && (open ? !m.bar : m.bar) && (bears(as(m), name) || isNamed(as(m), name)));
+      return own.length === 1 ? { pt: { x: Math.round(own[0].x + own[0].w / 2), y: Math.round(own[0].y + own[0].h / 2) }, el: as(own[0]) } : null;
+    };
+    /** The same name as words in the picture: for a page or an app that tells nothing about its controls. What stands alone comes before a part of a sentence, the front window before the rest. */
+    const onSight = async (name, snap) => {
+      if (typeof watcher.words !== 'function') return null;
+      const lines = await watcher.words({ find: name, mask: (snap && snap.secureFrames) || [], budgetMs: 1500, sleep }); if (!lines) return null;
+      const box = snap && snap.windowFrame; const all = lines.filter((l) => l.mw > 0).map((l) => ({ l, x: Math.round(l.mx + l.mw / 2), y: Math.round(l.my + l.mh / 2) }));
+      const inside = (w) => !box || (w.x >= box.x && w.x <= box.x + box.w && w.y >= box.y && w.y <= box.y + box.h);
+      for (const fits of [(w) => inside(w) && w.l.whole, inside, (w) => w.l.whole, () => true]) {
+        const own = all.filter(fits); if (own.length > 1) return { many: own.length };
+        if (own.length === 1) return { pt: { x: own[0].x, y: own[0].y }, read: String(own[0].l.text).slice(0, 120) };
+      }
+      return null;
+    };
     const byItsName = async (name) => {
       let near = []; let many = 0; let count = 0; let grewAt = now();
       for (const t1 = now(); stillGood() && !r.paused;) {
-        const snap = await appSnapshot(); noteApp(snap);
+        const [snap, menu] = await Promise.all([appSnapshot(), inMenus(name, true)]); noteApp(snap);
+        if (menu) return menu; // an open menu lies on top of everything else
         const front = frontWindow(snap);
         const all = ((snap && snap.elements) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && e.enabled !== false && !e.secure && e.label && e.center);
         const own = all.filter((e) => bears(e, name) || isNamed(e, name));
@@ -507,6 +529,10 @@ function createLiveLoop(deps = {}) {
         if (own.length === 1) {
           const c = own[0].center; const hit = await elementAt(c); const el = elFromHit(hit);
           if (!hit || !hit.hit || bears(el, name) || isNamed(el, name) || sameRect(el.frame, own[0].frame)) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el };
+        }
+        if (!own.length) {
+          const bar = await inMenus(name, false); if (bar) return bar;
+          if (gate.isBrowser(r.appInfo) || now() - t1 > 500) { const seen = await onSight(name, snap); if (seen && seen.pt) return seen; if (seen) many = seen.many; }
         }
         const w = name.toLowerCase().split(/\s+/).filter((x) => x.length > 2);
         near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop/i.test(e.kind) && w.some((x) => String(e.label).toLowerCase().includes(x))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
@@ -706,7 +732,8 @@ function createLiveLoop(deps = {}) {
       }
       r.closerInARow = 0; r.closerUntil = 0;
       const hit = pt ? await elementAt(pt) : null;
-      const el = elFromHit(hit);
+      let el = elFromHit(hit); // what was read in the picture is the name of a control that has none of its own
+      if (named && named.read && !(el && el.label && !/area|group|image|web/.test(el.kind))) el = { id: 'under', role: '', kind: 'button', value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: null, ...(el || {}), label: named.read };
       const under = el ? `${el.kind} "${el.label}"` : '';
       // After other steps nobody has looked again: a point with nothing known under it is not clicked blind.
       // One click on one picture: the place has to look as it did there. Asked for once more at the same point, it is done.

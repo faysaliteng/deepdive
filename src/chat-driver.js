@@ -8,7 +8,7 @@ const { RULES, lastWord, describe, outcome } = require('./claude-driver');
 const { TOOLS, withSay } = require('./mcp');
 
 const zlib = require('zlib');
-const PICTURES = 2; // how many pictures stay in the talk: older ones cost time and say nothing about the screen now
+const PICTURES = 2; const VIEWS = 2; // how many pictures and views in words stay in the talk: older ones cost time and say nothing about the screen now
 /** The address as the service gives it ("https://host/v1"), checked: encrypted, or on this computer; no password in it. */
 function baseOf(url) {
   let u; try { u = new URL(String(url || '').trim()); } catch (_) { throw new Error('This is not a web address.'); }
@@ -24,6 +24,10 @@ const RED = (() => {
   const head = Buffer.from([0, 0, 0, 64, 0, 0, 0, 64, 8, 2, 0, 0, 0]); const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(192, Buffer.from([220, 20, 20]))]);
   return `data:image/png;base64,${Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(64).fill(row)))), chunk('IEND', Buffer.alloc(0))]).toString('base64')}`;
 })();
+const READING = `
+- After every call you get the screen in words: the controls of the window in front and the text on the screen, each with the x,y of its middle. That is what is there now; read answers from it. Click by name; when a name is there more than once, or a thing has none, click at its x,y. When you must see something itself (a photo, a drawing, a colour, an icon without a name, how things are placed), call deepdive_step with look: then the picture comes too.
+- Formatting is quickest while you write: the shortcut (cmd+b), the words, the shortcut again. What has no shortcut is in the menus, by name.
+- No calls just to check: every call is a wait for the user. Put the steps up to the end into one call, with expect and say.`;
 const functions = () => withSay(TOOLS).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
 
 /**
@@ -38,6 +42,8 @@ function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = 
   const headers = () => ({ 'content-type': 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) });
   // A step on a screen needs a quick look, not a long thought. A service that does not know the wish is asked without it.
   const wish = () => (!plain && /deepseek|glm|kimi|qwen|hy\d/i.test(model) ? { thinking: { type: 'disabled' } } : {});
+
+  const forget = (list, keep, put) => { for (const x of keep ? list.slice(0, -keep) : list) put(x); };
 
   /** One answer of the model: its words and the calls it wants, put together from the stream. */
   async function ask(messages, signal, body = {}) {
@@ -91,14 +97,14 @@ function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = 
     },
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number, code?: string }>} */
     async run({ task, context = '', onEvent = () => {} } = {}) {
-      const t0 = now(); const text = String(task || '').trim(); let actions = 0; let open = false; let proven = null; let nudged = 0;
+      const t0 = now(); const text = String(task || '').trim(); let actions = 0; let open = false; let proven = null; let nudged = 0; let misses = 0; const views = [];
       const none = (message) => ({ status: 'failed', message, actions: 0, ms: 0 }); if (live) return none('A job is already running.'); if (!text) return none('Say what Deepdive should do.');
       const mine = { stop: new AbortController(), words: [], stopped: false }; live = mine; const t = tools(); const long = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs);
       const end = async (status, message, code) => {
         clearTimeout(long); if (open) { try { await t.call('deepdive_stop', {}); } catch (_) {} } live = null;
         const out = { status, message: String(message || '').trim().slice(0, 600), actions, ms: now() - t0, ...(code ? { code } : {}) }; onEvent({ kind: 'ended', ...out }); return out;
       };
-      const talk = [{ role: 'system', content: RULES }, { role: 'user', content: context ? `${text}\n\n(${String(context).trim().slice(0, 2000)})` : text }]; onEvent({ kind: 'started', task: text });
+      const talk = [{ role: 'system', content: RULES + READING }, { role: 'user', content: context ? `${text}\n\n(${String(context).trim().slice(0, 2000)})` : text }]; onEvent({ kind: 'started', task: text });
       try {
         for (let round = 0; round < maxRounds; round++) {
           const m = await ask(talk, mine.stop.signal); if (m.text.trim()) onEvent({ kind: 'model_text', text: m.text });
@@ -108,23 +114,25 @@ function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = 
             if (open && nudged++ < 2) { talk.push({ role: 'user', content: '(The job is still open. When it is finished, call deepdive_finish with the words on the screen that prove it; if not, go on with the next step.)' }); continue; }
             const done = proven ? proven.status === 'done' : !open; return await end(done ? 'done' : 'failed', m.text || (proven && proven.message) || (done ? 'Done.' : 'The job was not finished.'));
           }
-          let picture = null;
+          let picture = null; let wanted = false;
           for (const c of m.calls) {
             let a = null; try { a = JSON.parse(c.args || '{}'); } catch (_) {} const known = list.some((f) => f.function.name === c.name); const t1 = now(); let r;
             if (!a || typeof a !== 'object' || Array.isArray(a) || !known) r = { isError: true, content: [{ type: 'text', text: known ? 'The arguments were no valid JSON object. Send the call again.' : `There is no function ${c.name}.` }] };
             else r = await t.call(c.name, a) || { isError: true, content: [{ type: 'text', text: 'Not done.' }] };
             if (mine.stopped) return await end('stopped', 'You stopped it.');
             const said = r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); const pic = r.content.find((x) => x.type === 'image'); if (pic) picture = pic;
+            // Words are enough as long as they say something; the picture goes along when it was asked for, when there is little to read, and after a second miss.
+            misses = r.isError ? misses + 1 : 0; if (!r.screen || !r.rich || misses > 1 || (a && (a.action === 'look' || (Array.isArray(a.steps) && a.steps.some((s) => s && s.action === 'look'))))) wanted = true;
             const steps = a ? [...(/_start$/.test(c.name) && a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : /_step$/.test(c.name) ? [a] : [])] : [];
             const failedAt = r.isError ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
             for (const [i, s] of steps.entries()) { if (i > failedAt || !s) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; onEvent({ kind: 'action', command: describe(s), ms: i === steps.length - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(said) }) }); }
             const o = outcome(said);
             if (o && o.over) { open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return await end('stopped', 'You stopped it.'); const last = lastWord(c.name, a, text); if (o.over === 'done' && last) return await end('done', last); } else if (o) { open = true; proven = null; }
-            talk.push({ role: 'tool', tool_call_id: c.id, content: said });
+            const told = { role: 'tool', tool_call_id: c.id, content: r.screen ? `${said}\n\n${r.screen}` : said }; talk.push(told); if (r.screen) { views.push({ told, said }); forget(views.splice(0, Math.max(0, views.length - VIEWS)), 0, (v) => { v.told.content = `${v.said} (What stood on the screen then is left out.)`; }); }
           }
-          if (picture) {
+          if (picture && wanted) {
             talk.push({ role: 'user', content: [{ type: 'text', text: 'The newest picture of the screen:' }, { type: 'image_url', image_url: { url: `data:${picture.mimeType || 'image/jpeg'};base64,${picture.data}` } }] });
-            const with_ = talk.filter((x) => Array.isArray(x.content) && x.content.some((y) => y.type === 'image_url')); for (const x of with_.slice(0, -PICTURES)) x.content = '(An older picture of the screen was here.)';
+            forget(talk.filter((x) => Array.isArray(x.content) && x.content.some((y) => y.type === 'image_url')), PICTURES, (x) => { x.content = '(An older picture of the screen was here.)'; });
           }
           for (const w of mine.words.splice(0)) talk.push({ role: 'user', content: w });
         }

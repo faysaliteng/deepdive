@@ -19,6 +19,7 @@
  */
 const providers = require('./providers');
 const { createDeepdive } = require('./src/grounding');
+const { takeTurn } = require('./src/one-at-a-time');
 const { createJournal } = require('./src/journal');
 const { createGrants } = require('./src/grants');
 const gate = require('./src/gate');
@@ -118,6 +119,7 @@ function createAgent(o = {}) {
   let liveSession = null; // a pre-opened realtime session, kept warm for the next run (no picture goes through it until a run starts)
   let liveTimer = null;
   let active = false;
+  const turn = o.turn !== undefined ? o.turn : (o.native ? null : takeTurn); // a made-up computer has no other user
   const warmTtlMs = o.warmTtlMs == null ? 300000 : o.warmTtlMs;
 
   // The realtime session factory: given, or a function returning one (read per run, so a key added later counts).
@@ -158,6 +160,7 @@ function createAgent(o = {}) {
    * (or frontmost) app and the live session. Idempotent. No picture of the screen leaves the machine here.
    */
   async function warm({ app = '' } = {}) {
+    if (native && typeof native.loadReader === 'function') Promise.resolve(native.loadReader()).catch(() => {});
     const t0 = Date.now();
     const jobs = [
       typeof native.ping === 'function' ? Promise.resolve().then(() => native.ping()).catch(() => null) : Promise.resolve(null),
@@ -180,6 +183,9 @@ function createAgent(o = {}) {
     if (!rt) { const out = { status: 'failed', code: 'no_live', message: NO_LIVE, live: true }; emit({ type: 'deepdive', kind: 'live', ok: false, error: NO_LIVE }); emit({ type: 'deepdive', kind: 'ended', ...out }); return out; }
     if (live.status().running) throw Object.assign(new Error('Deepdive is already running'), { code: 'busy' });
     active = true;
+    // One mouse, one job: also when the other Deepdive is another program.
+    const giveBack = turn ? await turn({ holdMs: (Number(rest.maxMs) || 900000) + 60000 }) : () => {};
+    if (!giveBack) { active = false; const out = { status: 'failed', code: 'taken', message: 'Another Deepdive is working on this computer right now. Wait until it is done, or press Esc twice to stop it.', actions: 0, ms: 0, live: true }; emit({ type: 'deepdive', kind: 'ended', ...out }); return out; }
     if (opening) { try { await opening; } catch (_) {} }
     const pre = waiting(rt);
     if (!pre) dropSession('switched');
@@ -187,7 +193,7 @@ function createAgent(o = {}) {
     try {
       return await live.run({ ...rest, maxMs: rest.maxMs || (maxTurns ? Math.min(600000, maxTurns * 30000) : undefined), session: pre, openSession: (sess) => rt.open({ ...sess, instructions: liveInstructions({ coords: rt.coords || 'px' }), openTimeoutMs: 10000 }) });
     } finally {
-      active = false; warmed = null;
+      active = false; warmed = null; giveBack();
       // The pre-opened session served this run; the next run opens its own (a session that carried pictures is not kept).
       if (pre) dropSession('used');
     }

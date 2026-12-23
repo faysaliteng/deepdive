@@ -45,9 +45,9 @@ function createService(o) {
     if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ entry: approvals === 'ask' ? { ...entry, args: [...entry.args, '--ask'] } : entry, ...(CLAUDE[speed] || CLAUDE.balanced) }); } catch (_) { return null; } }
     return driver.installed() ? driver : null;
   }
-  /** Another AI service, when an address and a model are saved. It works with the same tools as the simple commands, in this process. */
-  let chat = null; let chatFor = ''; let asking = null;
-  const toolsFor = () => (store.settings().approvals === 'ask' ? asking || (asking = tools.createDeepdiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals: 'ask' })) : byHand());
+  /** Another AI service, when an address and a model are saved. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
+  let chat = null; let chatFor = ''; let seeing = null; let seeingFor = '';
+  const toolsFor = () => { const approvals = store.settings().approvals; if (seeing && seeingFor !== approvals) { seeing.close(); seeing = null; } seeingFor = approvals; return seeing || (seeing = tools.createDeepdiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, inWords: true })); };
   function theService() {
     const s = store.settings(); if (typeof core.createChatDriver !== 'function' || !s.serviceUrl || !s.models.service) return null; const want = `${s.serviceUrl} ${s.models.service} ${store.key('service')}`;
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -276,7 +276,7 @@ function createService(o) {
       try { return await ops[op](payload || {}); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
     },
     busy: () => !!busy, stop, say, warm,
-    async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (quickTools) await quickTools.close(); if (asking) await asking.close(); badge.hide(); },
+    async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); badge.hide(); },
   };
 }
 module.exports = { createService };

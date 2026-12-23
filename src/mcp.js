@@ -11,6 +11,7 @@ const { createJudge } = require('./judge');
 const { askWithDialog } = require('./dialog');
 const { createBadge, createSign } = require('./badge');
 const gate = require('./gate');
+const { readScreen } = require('./screen-words');
 const { deep } = require('./words');
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -35,7 +36,7 @@ const EXPECT = { ...STR, description: 'Text that stands on the screen only once 
 const TOOLS = deep([
   { name: 'deepdive_start', description: 'Start a job on this computer: opens the app and returns a picture. When the keyboard is enough or the controls are known by name, give the steps (type, key, open, wait, click by name) and expect right here: the whole job is then one call.', annotations: ACTS,
     inputSchema: { type: 'object', properties: { task: { ...STR, description: 'What the user asked for, in one sentence. Shown to them on approval dialogs.' }, app: { ...STR, description: 'App to open first (Calculator; "browser" is the user\'s default browser). The picture shows the whole screen either way.' }, steps: STEPS, expect: EXPECT, show: { type: 'boolean', description: 'true when the user wants to be shown how to do it, not have it done: Deepdive then only points. Use the step point for each thing they should do.' } }, required: ['task'] } },
-  { name: 'deepdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks), or only name: the control is then found by what is written on it, also in a menu that is just opening. drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things). type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx, in lines: 3 is one notch of the wheel, about 20 a screen. open: app. wait: ms, or text (until that text is on the screen; gone true: until it is no longer there). A page that loads: up to 5000. Something that is being built, exported or written: text with ms up to 120000, or without a text ms from 10000 to 60000. point (only with show): name or x, y, and text, what to do there in a few words of the user\'s language; it waits until they did it. look: just a fresh picture; with x, y an enlarged part around that point, for small print and small targets.', annotations: ACTS,
+  { name: 'deepdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks), or only name: the control is then found by what is written on it, also in a menu that is just opening and on a web page. A way through menus is one name: "Format > Text > Center". drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things). type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx, in lines: 3 is one notch of the wheel, about 20 a screen. open: app. wait: ms, or text (until that text is on the screen; gone true: until it is no longer there). A page that loads: up to 5000. Something that is being built, exported or written: text with ms up to 120000, or without a text ms from 10000 to 60000. point (only with show): name or x, y, and text, what to do there in a few words of the user\'s language; it waits until they did it. look: just a fresh picture; with x, y an enlarged part around that point, for small print and small targets.', annotations: ACTS,
     inputSchema: STEP },
   { name: 'deepdive_steps', description: 'Several steps in one call, much faster: use it whenever the next steps are already clear from the newest picture (keys of a keypad, a shortcut and then text). Same fields as deepdive_step, in order. It stops at the first step that is not done, and before a click once the window moved or the control at that point changed. Returns the picture after the last step.', annotations: ACTS,
     inputSchema: { type: 'object', properties: { steps: STEPS, expect: EXPECT }, required: ['steps'] } },
@@ -63,9 +64,9 @@ function strictGate(base = gate) {
 }
 
 /** @param {object} o `{ createAgent, confirm?, hostBundle?, stepMs?, idleMs?, maxMs?, agentOptions? }` */
-function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 900000, approvals = 'task', agentOptions = {} } = {}) {
+function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 900000, approvals = 'task', agentOptions = {}, inWords = false } = {}) {
   const caller = createCallerSession();
-  let agent = null; let job = null; let idle = null;
+  let agent = null; let job = null; let idle = null; const elsewhere = new Set();
   const theAgent = () => agent || (agent = createAgent({
     realtime: caller.realtime, confirm, grants: createGrants({ file: require('os').devNull }), judge: createJudge({ gate: strictGate() }),
     journal: { file: '', append() {}, tail: () => [], expire() {} }, // nothing on disk
@@ -103,6 +104,9 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     if (!STEP.properties.action.enum.includes(action)) return say(`Unknown action "${action}".`, true);
     if (action === 'scroll' && rest.x == null && rest.y == null && caller.view()) { const v = caller.view(); rest.x = Math.round(v.width / 2); rest.y = Math.round(v.height / 2); } // without a point: the middle
     const named = ['click', 'point'].includes(action) && rest.x == null && rest.y == null && !!String(rest.name || '').trim();
+    // A path through menus, "Format > Text > Center": one click after the other.
+    const path = action === 'click' && named ? String(rest.name).split(/\s+[>›→]\s+/).map((x) => x.trim()).filter(Boolean) : [];
+    if (path.length > 1 && path.length < 7) { for (const [i, name] of path.entries()) { const last = i === path.length - 1; const r = await send(action, { ...rest, name, target: undefined, ...(last ? plan : { quick: 'fast' }) }); if (last || r.isError || r.waiting || !job) return r; } }
     const missing = named ? [] : (NEEDS[action] || []).filter((k) => rest[k] == null || rest[k] === '');
     return missing.length ? say(`${action} needs ${missing.join(' and ')}.`, true) : send(action, { ...rest, ahead: undefined, planned: undefined, quick: undefined, proof: undefined, ...plan });
   }
@@ -131,6 +135,12 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     return r;
   }
   async function call(name, a = {}) {
+    const out = await does(name, a); const f = caller.view();
+    // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
+    if (inWords && out && job && f && !out.waiting) { try { const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser }); if (w.text) Object.assign(out, { screen: w.text, rich: w.rich }); } catch (_) {} }
+    return out;
+  }
+  async function does(name, a) {
     if (name === 'deepdive_start') {
       if (job) return say('A job is already running. Finish or stop it first.', true);
       if (!String(a.task || '').trim()) return say('task is missing.', true);
@@ -138,7 +148,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
       if (first !== undefined && !Array.isArray(first)) return say('steps must be a list of steps.', true);
       // A point needs a picture, and there is none yet: what comes before it is done, and the picture after that is the answer.
       const blind = (s) => !!s && (['type', 'key', 'open', 'wait', 'look'].includes(s.action) || (['scroll', 'click'].includes(s.action) && s.x == null && (s.action === 'scroll' || !!s.name))); const cut = first ? first.findIndex((s) => !blind(s)) : -1; const ahead = cut < 0 ? first : first.slice(0, cut);
-      caller.reset();
+      caller.reset(); elsewhere.clear();
       const ended = theAgent().run({ task: String(a.task), app: String(a.app || ''), maxMs, ...(a.show === true ? { mode: 'show' } : {}) }).catch((e) => ({ status: 'failed', message: String((e && e.message) || e) }));
       job = { ended };
       const r = await answer();
