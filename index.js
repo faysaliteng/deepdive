@@ -24,6 +24,7 @@ const { createJournal } = require('./src/journal');
 const { createGrants } = require('./src/grants');
 const gate = require('./src/gate');
 const { createLoop } = require('./src/loop');
+const { createVault } = require('./src/vault');
 const { createLiveLoop, TOOLS: LIVE_TOOLS, instructions: liveInstructions } = require('./src/live-loop');
 const { createModel } = require('./src/model');
 const { createMonitor } = require('./src/monitor');
@@ -90,6 +91,7 @@ function defaultOpenTerminal(platform, native) {
  * @param {function} [o.openApp] [o.openTerminal] [o.speak] [o.enabled]
  * @param {string}   [o.excludeBundle] the host's own bundle id, kept out of the capture
  * @param {number}   [o.ownPid]        the host app's process id: its windows are never clicked or typed into
+ * @param {object}   [o.vault]         where passwords are kept that Deepdive makes (default: the Keychain, on Windows sealed for the user); null: none
  * @param {number}   [o.keyDelayMs]    pause between typed characters (default 60 ms)
  * @param {number}   [o.warmTtlMs]     how long a pre-opened live session is kept for the next run (default 5 min)
  */
@@ -124,7 +126,7 @@ function createAgent(o = {}) {
   });
   const common = { engine, native, gate, grants, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher };
   // The live loop is Deepdive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
-  const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}) }) : null;
+  const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault }) : null;
 
   let warmed = null;      // { at, view, ms }
   let liveSession = null; // a pre-opened realtime session, kept warm for the next run (no picture goes through it until a run starts)
@@ -238,5 +240,5 @@ module.exports = {
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
   createAgent, defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
-  createDeepdive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
+  secrets: require('./src/secrets'), createVault, createDeepdive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
 };

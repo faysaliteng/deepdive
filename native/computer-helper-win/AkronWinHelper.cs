@@ -486,7 +486,11 @@ public static class Helper {
       s = Cached(e, AutomationElement.HelpTextProperty) as string; if (!string.IsNullOrEmpty(s)) n["desc"] = Clip(s, 120);
     }
     s = Cached(e, AutomationElement.AutomationIdProperty) as string; if (!string.IsNullOrEmpty(s)) n["ident"] = Clip(s, 120);
-    if (Is(Cached(e, AutomationElement.IsPasswordProperty))) n["subrole"] = "AXSecureTextField";
+    if (Is(Cached(e, AutomationElement.IsPasswordProperty))) {
+      n["subrole"] = "AXSecureTextField";
+      // Only whether something stands in it: neither the text nor its length leaves here.
+      if (!string.IsNullOrEmpty(Cached(e, ValuePattern.ValueProperty) as string)) n["filled"] = true;
+    }
     else if (seen) {
       s = Cached(e, ValuePattern.ValueProperty) as string;
       if (string.IsNullOrEmpty(s)) { object t = Cached(e, TogglePattern.ToggleStateProperty); if (t != null && Is(Cached(e, AutomationElement.IsTogglePatternAvailableProperty))) s = t.ToString() == "On" ? "1" : t.ToString() == "Off" ? "0" : "mixed"; }

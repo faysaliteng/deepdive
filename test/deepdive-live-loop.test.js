@@ -208,7 +208,7 @@ test('live: the instructions carry the frame contract and the first message the 
   assert.match(first, /Target app: Calculator/);
   assert.match(first, /640×400/);
   assert.match(instructions({ coords: 'k1000' }), /0–1000/);
-  assert.match(ins, /Never type passwords/);
+  assert.match(ins, /password or a one-time code that the user gave you is typed with given: true/);
   for (const n of ['click', 'type', 'key', 'scroll']) assert.ok(TOOLS.find((t) => t.name === n).parameters.required.includes('frame_id'), n);
   assert.ok(TOOLS.find((t) => t.name === 'done'));
 });

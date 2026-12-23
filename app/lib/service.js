@@ -41,7 +41,9 @@ function createService(o) {
   };
   /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
   const watched = { onEvent: (e) => { step(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
-  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
+  // A password that stands in a job goes to the job and nowhere else: not to the windows, the history or the saved jobs.
+  const hide = (t) => (core.secrets ? core.secrets.hide(t) : String(t || '')); const vault = o.vault || (core.createVault ? core.createVault() : null);
+  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
     if (!(busy && busy.by === 'service' && e.kind !== 'model_text')) step(e); // those come from its tools
@@ -188,9 +190,9 @@ function createService(o) {
       try {
         await away();
         out = steps ? await runQuick(text, steps) : null; last = out ? text : null;
-        if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; else before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), text], status: out.status, said: out.status === 'stopped' ? '' : String(out.message || '').replace(/\s+/g, ' ').slice(0, 400), at: Date.now() }; } }
+        if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; else before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), hide(text)], status: out.status, said: out.status === 'stopped' ? '' : String(out.message || '').replace(/\s+/g, ' ').slice(0, 400), at: Date.now() }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
-      const past = { at: busy.at, task: text, app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by };
+      const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by };
       busy = null; if (past.status !== 'passed') store.past(past); back(past); send({ kind: 'idle' });
       return past;
     };
@@ -250,7 +252,7 @@ function createService(o) {
   }
 
   const ops = {
-    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entry, o.claudeFile), line: claude.commandLine(entry, platform) }, jobs: store.jobs(), busy: busy && { task: busy.task, at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
+    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entry, o.claudeFile), line: claude.commandLine(entry, platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
     run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick }; },
     stop,
     steer: ({ text } = {}) => steer(text),
@@ -290,9 +292,12 @@ function createService(o) {
     check,
     connect: () => { try { claude.connect(entry, o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     disconnect: () => { try { claude.disconnect(o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
-    save: (job) => { if (!String((job || {}).task || '').trim()) return { ok: false, error: 'There is no job to save.' }; return { ok: true, job: store.save(job) }; },
+    save: (job) => { if (!String((job || {}).task || '').trim()) return { ok: false, error: 'There is no job to save.' }; return { ok: true, job: store.save({ ...job, task: hide(job.task), ...(job.name ? { name: hide(job.name) } : {}) }) }; },
     unsave: ({ id } = {}) => { store.unsave(id); return { ok: true }; },
     forget: () => { store.forget(); return { ok: true }; },
+    /** A password that Deepdive made, for its owner: into the clipboard, never into the window. */
+    copyLogin: async ({ site, user } = {}) => { try { const p = vault && await vault.reveal(String(site), String(user)); if (!p || !o.copy) return { ok: false, error: 'This password is not there any more.' }; o.copy(p); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
+    dropLogin: async ({ site, user } = {}) => ({ ok: !!(vault && await vault.remove(String(site), String(user))) }),
   };
   return {
     run,

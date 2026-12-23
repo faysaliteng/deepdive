@@ -1,4 +1,5 @@
 'use strict';
+const { siteOf } = require('./vault');
 /**
  * Deepdive phase 1: a snapshot of one app's accessibility tree with short element ids.
  *
@@ -39,6 +40,8 @@ function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim()
 /** An identifier is a label only when a person wrote it: `_NS:122`-style auto ids are not words. */
 function usefulIdent(id) { const s = String(id || '').trim(); return s && !/^_NS:|^_?[A-Z]{2,}:\d|^\d+$/.test(s) ? s : ''; }
 function labelOf(n) { return clip(n.title || n.desc || n.placeholder || usefulIdent(n.ident) || '', 60); }
+/** Is there anything in this password field? Only yes or no: never the text, never its length. */
+function isFilled(n) { return isSecureNode(n) && (n.filled === true || String(n.value || '').length > 0); }
 function isSecureNode(n) { return !!n && (SECURE_ROLES.has(n.role) || SECURE_ROLES.has(n.subrole) || /password|secure/i.test(String(n.subrole || ''))); }
 function hasFrame(n) { return Number(n.w) > 0 && Number(n.h) > 0; }
 function isPressable(n) { return Array.isArray(n.actions) && n.actions.some((a) => PRESS_LIKE.has(a)); }
@@ -115,12 +118,16 @@ function buildSnapshot(raw, o = {}) {
       enabled: n.enabled !== false,
       focused: n.focused === true,
       secure,
+      ...(secure ? { filled: isFilled(n) } : {}),
       actions: Array.isArray(n.actions) ? n.actions.slice() : [],
       pressable: isPressable(n),
       windowIndex: win ? windows.indexOf(win) + 1 : 0,
       fp: fingerprint(n),
     });
   }
+  // Which site a password field belongs to: that of the page (or the frame in it) around the field, as the browser tells it.
+  const siteAround = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea') return { page: true, site: siteOf(q.url || q.value) }; return { page: false, site: '' }; };
+  for (const e of elements) if (e.secure) Object.assign(e, siteAround(byIndex.get(e.index)));
   const byId = new Map(elements.map((e) => [e.id, e]));
   const app = raw && raw.app && typeof raw.app === 'object' ? raw.app : {};
   // Every password field in the walked tree, not only the ones that made the capped element list (the helper
@@ -134,10 +141,10 @@ function buildSnapshot(raw, o = {}) {
   const focusedNode = nodes.find((n) => n.focused === true) || null;
   const rf = raw && raw.focus && typeof raw.focus === 'object' ? raw.focus : null;
   let focus = null;
-  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, frame: focusedEl.frame };
+  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, ...(focusedEl.secure ? { filled: focusedEl.filled, page: focusedEl.page, site: focusedEl.site } : {}), frame: focusedEl.frame };
   else if (focusedNode || rf) {
     const fn = focusedNode || rf;
-    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
+    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), ...(isFilled(fn) ? { filled: true } : {}), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
   }
   if (focus && focus.secure && focus.frame) addFrame(focus.frame);
   // `true`/`false` from a helper that reports it; null when the helper is older and cannot say.
@@ -197,7 +204,7 @@ function renderSnapshot(snapshot, { maxLines = 150, coordinates = true } = {}) {
     if (snapshot.windows.length > 1 && e.windowIndex) bits.push(`w${e.windowIndex}`);
     if (e.focused) bits.push('focused');
     if (!e.enabled) bits.push('disabled');
-    if (e.secure) bits.push('secure');
+    if (e.secure) bits.push(e.filled ? 'secure, filled in' : 'secure');
     out.push(bits.join(' '));
     lines++;
   }

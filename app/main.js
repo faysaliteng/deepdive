@@ -6,7 +6,7 @@
  * no Node, and talk to this process through one channel; no port is opened. Sound comes from the main window only, goes to
  * the speech engine in a process of its own, and stays on this computer.
  */
-const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, safeStorage, screen, session, shell, systemPreferences, utilityProcess } = require('electron');
+const { app, BrowserWindow, clipboard, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, safeStorage, screen, session, shell, systemPreferences, utilityProcess } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { freeSpot } = require('./lib/steps');
@@ -190,6 +190,7 @@ else {
     service = require('./lib/service').createService({
       core: require(CORE), store, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.deepdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
+      copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
       entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'deepdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
     });
     const models = require('./lib/models').createModels({ dir: path.join(dir, 'voice'), fetch: (url, o) => net.fetch(url, o) });
@@ -205,6 +206,7 @@ else {
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('deepdive', (e, op, payload) => {
       if (![win, bar, box].some((w) => w && !w.isDestroyed() && w.webContents === e.sender)) return { ok: false, error: 'not allowed' };
+      if (/Login$/.test(op) && op !== 'openAtLogin' && !(win && !win.isDestroyed() && e.sender === win.webContents)) return { ok: false, error: 'not allowed' };
       if (op === 'window') { showWindow(); hideBar(); return { ok: true }; }
       if (op === 'hide') { hideBar(); return { ok: true }; }
       if (box && e.sender === box.webContents && !['fit', 'stop', 'resume', 'hideBox'].includes(op)) return { ok: false, error: 'not allowed' };

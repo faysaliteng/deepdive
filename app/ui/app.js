@@ -86,8 +86,12 @@ function draw() {
 
   for (const k of ['approvals', 'mode', 'speed']) $(k).value = s[k];
   $('shortcut').value = pretty(s.shortcut); $('show-box').checked = s.box; $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('keep-history').checked = s.history;
+  $('logins-note').textContent = `When you have it open an account, Deepdive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
+  $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, l.site.replace(/^app /, ''), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.')))));
   drawVoice(s, S.voice);
 }
+/** What cannot be undone takes a second click. */
+function sure(text, again, f) { const b = button(text, () => { if (b.dataset.sure) f(); else { b.dataset.sure = '1'; b.textContent = again; setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 4000); } }); return b; }
 function drawVoice(s, v) {
   if (!v) return;
   $('talk').hidden = !v.usable; $('mic-on').hidden = !v.handsFree; const any = v.models.some((m) => m.has);

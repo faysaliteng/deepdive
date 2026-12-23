@@ -58,14 +58,15 @@ test('app: Claude gets one more tool, keeps its other settings and a copy of the
 function setup({ on = true, answer = null, chat = null, local = null } = {}) {
   const x = { events: [], calls: [], runs: [], stops: [], made: [], away: 0, back: 0, dir: temp() };
   x.store = createStore({ dir: x.dir, cipher });
-  const core = { services: { ...services, ...(local ? { findLocal: async () => local } : {}) },
+  const kept = new Map([['shop.example|sam', 'S3cret-of-sam']]); x.copied = []; x.vault = { list: () => [...kept.keys()].map((k) => ({ site: k.split('|')[0], user: k.split('|')[1], at: 1, old: false })), reveal: async (a, b) => kept.get(`${a}|${b}`) || null, remove: async (a, b) => kept.delete(`${a}|${b}`) };
+  const core = { secrets: require('../src/secrets'), services: { ...services, ...(local ? { findLocal: async () => local } : {}) },
     createRealtime: (o) => ({ ...o, model: o.model || 'usual', available: () => true, open: async () => { if (/bad/.test(o.apiKey)) throw new Error('invalid api key'); return { close() {} }; } }),
     createAgent: (o) => { x.made.push(o); return { native: { ping: async () => ({ version: 1 }) }, see: async () => ({ snapshot: { app: { name: 'Notes' }, elements: [1, 2] } }), run: async (r) => { x.runs.push({ ...r, backend: o.realtime().backend }); o.emit({ kind: 'started', task: r.task }); o.emit({ kind: 'frame' }); const end = await new Promise((res) => { x.finish = res; }); o.emit({ kind: 'ended', ...end }); return end; }, stop: (why) => { x.stops.push(why); x.finish({ status: 'stopped', message: 'stopped' }); }, steer: (t) => ({ ok: true, t }), resume: () => true, close: async () => {} }; },
   };
   if (chat) Object.assign(core, { baseOf, listModels: async (o) => { x.asked = o; return ['b', 'a']; }, findDoor: async (o) => ({ base: baseOf(o.baseUrl), format: /claude|anthropic/.test(o.baseUrl) ? 'anthropic' : 'openai', sees: !/words/.test(o.model), model: o.model, ms: 5, ok: true, ...(await chat(o)) }), createChatDriver: (o) => { baseOf(o.baseUrl); const d = { o, name: services.nameOf(o.baseUrl), model: o.model, busy: () => !!d.end, warm() {}, close() {}, stop: () => { d.end({ status: 'stopped', message: 'You stopped it.' }); }, steer: (t) => { x.word = t; return { ok: true }; }, test: async () => chat(o), run: ({ task, onEvent }) => new Promise((res) => { x.chat = d; onEvent({ kind: 'started', task }); d.end = (e) => { d.end = null; onEvent({ kind: 'ended', ...e }); res(e); }; }) }; x.chat = x.chat || d; return d; } });
   const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => ({ hud: {}, emit: f }), askWithDialog: async () => false,
     createDeepdiveTools: () => ({ call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
-  x.service = createService({ core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
+  x.service = createService({ vault: x.vault, copy: (t) => x.copied.push(t), core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
   return x;
 }
 const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(f()); };
@@ -148,4 +149,12 @@ test('app: the box goes aside before a click there, takes no keyboard, is not in
 test('app: the bar grows with a long answer, so that the question at its end is seen', () => {
   const dir = path.join(__dirname, '..', 'app'); const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   assert.match(read('ui/bar.js'), /ResizeObserver\(\(\) => api\.call\('fit'/); assert.match(read('main.js'), /op === 'fit'.*e\.sender === box\.webContents \? box : bar.*payload && payload\.height.*w\.setBounds/); assert.match(read('ui/style.css'), /#bar p \{[^}]*overflow: auto/);
+});
+
+test('app: a password in a job goes to the job only; the ones Deepdive made are copied, never shown', async () => {
+  const x = setup(); const c = (op, p) => x.service.call(op, p); x.store.setKey('openai', KEY); const task = 'Sign in to the shop as sam, the password is Tr0ub4dor&3'; await c('run', { task }); await until(() => x.runs.length);
+  assert.strictEqual(x.runs[0].task, task, 'the job has it'); assert.match((await c('state')).busy.task, /password is ••••/); await c('save', { task }); await c('stop'); await until(() => x.store.jobs().past.length);
+  const s = JSON.stringify([await c('state'), x.events, x.store.jobs()]); assert.ok(!s.includes('Tr0ub4dor')); assert.match(x.store.jobs().past[0].task, /password is ••••/);
+  assert.deepStrictEqual((await c('state')).logins.map((l) => [l.site, l.user]), [['shop.example', 'sam']]); assert.ok(!s.includes('S3cret-of-sam')); const r = await c('copyLogin', { site: 'shop.example', user: 'sam' }); assert.deepStrictEqual([r, x.copied], [{ ok: true }, ['S3cret-of-sam']]);
+  assert.strictEqual((await c('copyLogin', { site: 'other', user: 'sam' })).ok, false); assert.strictEqual((await c('dropLogin', { site: 'shop.example', user: 'sam' })).ok, true); assert.deepStrictEqual((await c('state')).logins, []);
 });

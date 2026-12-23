@@ -1,0 +1,77 @@
+'use strict';
+require('./helpers/seal');
+/** Signing in: a password the user gave, one the browser filled in, one Deepdive made; never one from nowhere, never on another site, never written down. */
+const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
+const { computer, button } = require('./helpers/computer');
+const { speaks, holds, hide } = require('../src/secrets'); const { createVault, makePassword, siteOf } = require('../src/vault'); const { buildSnapshot, renderSnapshot } = require('../src/ax-snapshot');
+const field = (o = {}) => ({ kind: 'field', role: 'AXSecureTextField', label: 'Password', x: 100, y: 100, secure: true, filled: false, page: true, site: 'shop.example', ...o });
+const FRAME = { x: 90, y: 90, w: 20, h: 20 };
+/** A click puts the keyboard into the field, typing fills it. */
+const form = (o = {}, deps = {}) => { const f = field(o); const pc = computer({ controls: [f, button('Sign in', 200, 100)], deps, front: o.front || { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 } });
+  const focus = () => { pc.focus = { role: 'AXSecureTextField', label: 'Password', secure: true, filled: f.filled, page: f.page, site: f.site, frame: FRAME }; };
+  pc.after = (name, a) => { if (name === 'click' && a.x === 100) focus(); if (name === 'click' && a.x === 200) pc.focus = null; if (name === 'type' && pc.focus) { f.filled = true; focus(); } }; pc.focusIt = focus; return pc; };
+const typed = (pc) => pc.calls.filter((c) => c[0] === 'type').map((c) => c[1].text).join('');
+/** A made-up Keychain. */
+const chain = () => { const kept = new Map(); const lines = []; const run = async (f, args, input) => { lines.push([f, ...args].join(' ')); const m = /-s "([^"]+)" -a "([^"]+)" -w "([^"]+)"\n$/.exec(input || ''); if (m) { kept.set(`${m[1]}|${m[2]}`, m[3]); return ''; } const at = (k) => args[args.indexOf(k) + 1]; const k = `${at('-s')}|${at('-a')}`; if (args[0] === 'delete-generic-password') { kept.delete(k); return ''; } if (!kept.has(k)) throw new Error('not found'); return `${kept.get(k)}\n`; }; return { kept, lines, run }; };
+const vaultOf = (c = chain()) => Object.assign(createVault({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), platform: 'darwin', run: c.run }), { chain: c });
+
+test('secrets: what the user gave is known whole, and covered wherever it would be written down', () => {
+  assert.ok(holds('log in with the password Tr0ub4dor&3.', 'Tr0ub4dor&3\n')); for (const t of ['Tr0ub4', 'dor&3', 'hunter2', 'in', '']) assert.ok(!holds('log in with the password Tr0ub4dor&3.', t), t);
+  assert.ok(speaks('mein Passwort ist x')); assert.ok(speaks('пароль: x')); assert.ok(!speaks('open Calculator'));
+  assert.strictEqual(hide('Log in as sam, password Tr0ub4dor&3, then open mail'), 'Log in as sam, password ••••, then open mail'); assert.strictEqual(hide('das Passwort lautet geheim'), 'das Passwort lautet ••••'); assert.strictEqual(hide('the password is "blue"'), 'the password is "••••"');
+  for (const t of ['Sign in with the saved password and open mail', 'type 12*34', 'Change my password to something new']) assert.strictEqual(hide(t), t);
+  assert.strictEqual(hide('Signed in with blue42', ['blue42']), 'Signed in with ••••');
+});
+
+test('secrets: a covered password from the history is none', () => { assert.ok(!holds('the password is ••••', '••••')); });
+
+test('live: a password the user gave is typed, one they did not give never is', async () => {
+  const pc = form(); await pc.begin('Sign in to the shop as sam, the password is Tr0ub4dor&3'); await pc.do('click', { x: 100, y: 100 }); assert.strictEqual(pc.clicks(), 1);
+  const r = await pc.do('type', { text: 'Tr0ub4dor&3\n' }); assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.match(typed(pc), /^Tr0ub4dor&3/);
+  await pc.end(); assert.ok(!JSON.stringify(pc.events).includes('Tr0ub4dor'), 'in no event'); assert.ok(pc.events.some((e) => e.kind === 'started' && /password is ••••/.test(e.task)));
+  const no = form(); await no.begin('Sign in to the shop as sam, the password is Tr0ub4dor&3'); await no.do('click', { x: 100, y: 100 }); await no.do('type', { text: 'admin123' }); assert.strictEqual(typed(no), ''); assert.strictEqual((await no.run).status, 'handover');
+  const late = form(); await late.begin('Sign in to the shop as sam with my password'); await late.do('click', { x: 100, y: 100 }); late.loop.steer('it is Sesame99'); assert.strictEqual((await late.do('type', { text: 'Sesame99' })).ok, true); await late.end();
+});
+
+test('live: what the browser has filled in is used; after the hand of the user came near it, it is theirs again', async () => {
+  const pc = form({ filled: true }); await pc.begin('open my shop account'); const r = await pc.do('click', { x: 100, y: 100 }); assert.match(r.reason, /filled in already/); assert.strictEqual(pc.clicks(), 0);
+  assert.strictEqual((await pc.do('click', { x: 200, y: 100 })).ok, true); await pc.end();
+  const at = form({ filled: true }); at.focusIt(); await at.begin('open my shop account'); assert.ok(at.frames.length, 'the job goes on, the field is black'); assert.strictEqual((await at.do('key', { combo: 'return' })).ok, true); assert.ok(at.calls.some((c) => c[0] === 'key')); await at.end();
+  let hand = null; const mine = form({ filled: true }, { monitor: { start() {}, stop() {}, on: (f) => { hand = f; return () => {}; } } }); mine.focusIt(); await mine.begin('open my shop account'); hand({ type: 'input', kind: 'click' });
+  await mine.do('key', { combo: 'return' }); assert.ok(!mine.calls.some((c) => c[0] === 'key'), 'half a password is never sent'); await mine.end();
+});
+
+test('live: an empty password field: the first click goes there and says what can be done, the second leaves it to the user', async () => {
+  const pc = form({}, { trustGiven: true }); await pc.begin('sign in'); const r = await pc.do('click', { x: 100, y: 100 }); assert.strictEqual(r.ok, true); assert.match(r.note, /given: true.*click the field once more/s);
+  assert.strictEqual((await pc.do('type', { text: 'abc' })).ok, false); assert.strictEqual(typed(pc), ''); assert.strictEqual((await pc.run).status, 'handover');
+  const again = form({}, { trustGiven: true }); await again.begin('sign in'); await again.do('click', { x: 100, y: 100 }); await again.do('click', { x: 100, y: 100 }); assert.strictEqual(again.clicks(), 1); assert.strictEqual((await again.run).status, 'handover');
+  const chat = form({}, { trustGiven: true }); await chat.begin('sign in'); await chat.do('click', { x: 100, y: 100 }); assert.strictEqual((await chat.do('type', { text: 'fromTheChat1', given: true })).ok, true); assert.ok(!JSON.stringify(chat.events).includes('fromTheChat1')); await chat.end();
+});
+
+test('vault: a strong password, kept before it is typed, for its own site; nothing secret in the list or on a command line', async () => {
+  const many = new Set(Array.from({ length: 200 }, () => makePassword())); assert.strictEqual(many.size, 200); for (const p of many) assert.ok(p.length === 20 && /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p) && /[-_!]/.test(p), p);
+  assert.deepStrictEqual(['https://www.Shop.example/login?x=1', 'http://shop.example', 'http://localhost:3000/a', 'https://a.b.example:8443', 'file:///x', ''].map(siteOf), ['shop.example', '', 'localhost:3000', 'a.b.example:8443', '', '']);
+  const v = vaultOf(); const one = await v.make('shop.example', 'sam@x.example', 'job1'); const same = await v.make('shop.example', 'sam@x.example', 'job1'); assert.strictEqual(one.secret, same.secret, 'the field that asks for it again');
+  assert.strictEqual((await v.get('shop.example')).secret, one.secret); assert.strictEqual(await v.get('evil.example'), null); assert.deepStrictEqual(v.accounts('shop.example'), ['sam@x.example']);
+  const next = await v.make('shop.example', 'sam@x.example', 'job2'); assert.notStrictEqual(next.secret, one.secret); assert.strictEqual((await v.get('shop.example')).secret, next.secret); const old = v.list().find((e) => e.old); assert.strictEqual(await v.reveal(old.site, old.user), one.secret, 'the one before is not lost');
+  assert.ok(![...v.chain.lines, JSON.stringify(v.list())].some((l) => l.includes(one.secret) || l.includes(next.secret)));
+  for (const u of ['', 'a b', 'a"b', 'a\nadd-generic-password', "a'b", 'a\\b']) await assert.rejects(v.make('shop.example', u, 'j'), /name of an account/, JSON.stringify(u));
+  assert.strictEqual(await v.remove('shop.example', 'sam@x.example'), true); assert.strictEqual(await v.get('shop.example'), null);
+  const broken = createVault({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), platform: 'darwin', run: async () => 'x' }); await assert.rejects(broken.make('shop.example', 'sam', 'j'), /could not be saved/); assert.deepStrictEqual(broken.list(), []);
+});
+
+test('live: a new password is made, saved and typed for the site of the page, and used again only there', async () => {
+  const v = vaultOf(); const pc = form({}, { trustGiven: true, vault: v }); await pc.begin('open an account at the shop for sam'); assert.match((await pc.do('click', { x: 100, y: 100 })).note, /password: "new"/);
+  const r = await pc.do('type', { text: '', password: 'new', user: 'sam' }); assert.strictEqual(r.ok, true, JSON.stringify(r)); const secret = (await v.get('shop.example')).secret; assert.strictEqual(typed(pc), secret); assert.ok(!JSON.stringify([r, pc.events, pc.results]).includes(secret), 'the AI and the events never get it'); await pc.end();
+  const back = form({}, { trustGiven: true, vault: v }); await back.begin('sign in'); assert.match((await back.do('click', { x: 100, y: 100 })).note, /keeps a password here for sam/); assert.strictEqual((await back.do('type', { text: '\n', password: 'saved' })).ok, true); assert.ok(typed(back).startsWith(secret)); await back.end();
+  for (const [o, why] of [[{ site: 'shop-example.evil' }, /keeps no password/], [{ site: '' }, /cannot tell which site/], [{ page: undefined, site: undefined }, /cannot tell which site/]]) { const x = form(o, { trustGiven: true, vault: v }); await x.begin('sign in'); await x.do('click', { x: 100, y: 100 }); const no = await x.do('type', { text: '', password: 'saved' }); assert.strictEqual(no.ok, false); assert.match(no.reason, why); assert.strictEqual(typed(x), ''); await x.end(); }
+  const plain = form({}, { trustGiven: true, vault: v }); await plain.begin('sign in'); assert.match((await plain.do('type', { text: '', password: 'saved' })).reason, /not in a password field/); assert.strictEqual(typed(plain), ''); await plain.end();
+});
+
+test('snapshot: a password field tells whether it is filled and which page it is in, never what it holds', () => {
+  const at = { x: 10, y: 10, w: 100, h: 20 }; const raw = { snap: 's', nodes: [{ i: 0, p: -1, d: 0, role: 'AXWindow', x: 0, y: 0, w: 800, h: 600 }, { i: 1, p: 0, d: 1, role: 'AXTextField', title: 'Address', value: 'shop.example', ...at },
+    { i: 2, p: 0, d: 1, role: 'AXWebArea', url: 'https://evil.example', x: 0, y: 50, w: 800, h: 500 }, { i: 3, p: 2, d: 2, role: 'AXTextField', title: 'Address', value: 'https://shop.example', x: 10, y: 60, w: 100, h: 20 },
+    { i: 4, p: 2, d: 2, role: 'AXTextField', subrole: 'AXSecureTextField', title: 'Password', value: '•••••••', focused: true, x: 10, y: 90, w: 100, h: 20 }, { i: 5, p: 0, d: 1, role: 'AXTextField', subrole: 'AXSecureTextField', title: 'PIN', x: 300, y: 10, w: 100, h: 20 }] };
+  const s = buildSnapshot(raw); const [b, a] = ['PIN', 'Password'].map((l) => s.elements.find((e) => e.secure && e.label === l)); assert.deepStrictEqual([a.filled, a.page, a.site, a.value], [true, true, 'evil.example', ''], 'by the page around it, whatever stands on that page');
+  assert.deepStrictEqual([b.filled, b.page, b.site], [false, false, '']); assert.deepStrictEqual([s.focus.secure, s.focus.filled, s.focus.site], [true, true, 'evil.example']); assert.match(renderSnapshot(s), /secure, filled in/); assert.ok(!/•/.test(renderSnapshot(s)));
+});

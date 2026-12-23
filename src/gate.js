@@ -195,7 +195,9 @@ function decide({ command, element = null, app = null, focused = null, request =
   // 1. Hand over: a human must do these.
   const keyCombo = cmd === 'key' ? String(c.combo || '').toLowerCase().replace(/\s+/g, '') : '';
   const harmlessKey = /^(shift\+)?tab$|^(escape|esc)$/.test(keyCombo);
-  if (target && target.secure && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'double' || cmd === 'right' || (cmd === 'key' && !harmlessKey))) return out('handover', 'secure-field', 'That is a password field. Deepdive never fills secrets: the keyboard is yours.', 'credential');
+  // Return in a password field that the browser has filled in signs in, as the button beside it does; nothing is typed.
+  const signsIn = !!(target && target.secure && target.filled === true && /^(return|enter)$/.test(keyCombo));
+  if (target && target.secure && !signsIn && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'double' || cmd === 'right' || (cmd === 'key' && !harmlessKey))) return out('handover', 'secure-field', 'That is a password field. Deepdive never fills secrets: the keyboard is yours.', 'credential');
   const own = target ? `${target.label || ''} ${target.placeholder || ''}` : '';
   if (target && ['click', 'double', 'press'].includes(cmd) && HUMAN_CHECK.test(own)) return out('handover', 'captcha-or-code', 'The page wants to know that a person is there. That click is yours.', 'credential');
   if (target && cmd === 'type' && CODE_FIELD.test(own)) return out('handover', 'captcha-or-code', 'That field wants a code that was sent to you. Please type it yourself.', 'credential');

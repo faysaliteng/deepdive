@@ -1015,6 +1015,8 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         if inPage[head], let f = n.frame, let v = view, f.width > 1, f.height > 1 { off = !f.intersects(v) }
         var d = snapNodeDict(n, index: head, parent: parent, depth: depth, focused: focused, actions: acts)
         if off { d["off"] = true }
+        // Where a page comes from, by the browser's own word: a saved password is typed only there. Never the rest of its address.
+        if n.role == "AXWebArea", let u = axAttr(el, "AXURL") as? URL, let host = u.host { d["url"] = "\(u.scheme ?? "")://\(host.contains(":") ? "[\(host)]" : host)\(u.port.map { ":\($0)" } ?? "")" }
         nodes.append(d)
         for c in n.children.prefix(2000) {
             if off { later.append((c, head, depth + 1, view)); continue }
