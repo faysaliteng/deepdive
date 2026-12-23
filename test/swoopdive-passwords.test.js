@@ -152,3 +152,22 @@ test('live: the temporary mail address: every action goes where it says, also in
   const pc = computer({ controls: [], deps: { mail } }); await pc.begin('open an account'); assert.strictEqual((await pc.do('mail', { action: 'new' })).address, 'a@b.example'); assert.strictEqual((await pc.do('mail', { mail: 'wait', ms: 5000 })).code, '123456'); await pc.do('mail', { mail: 'read', id: '7' }); await pc.end();
   assert.deepStrictEqual(asked, ['new', 'wait 5000', 'read 7']);
 });
+
+/** A form for a new account: a name, a password, and the password again. */
+const signUp = (deps, site = 'shop.example') => { const all = [{ kind: 'field', role: 'AXTextField', label: 'User name', x: 100, y: 50 }, field({ label: 'Choose a password', site }), field({ label: 'Repeat it', y: 150, site })];
+  const pc = computer({ controls: [...all, button('Create account', 200, 200)], deps, front: { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 } });
+  pc.after = (name, a) => { const f = name === 'click' && all.find((x) => x.x === a.x && x.y === a.y); if (f) pc.focus = { role: f.role, label: f.label, secure: !!f.secure, filled: false, page: true, site, frame: { x: 90, y: f.y - 10, w: 20, h: 20 } }; }; return pc; };
+const fill = async (pc, user, one, two = one) => { let r; for (const [y, text] of [[50, user], [100, one], [150, two]]) { await pc.do('click', { x: 100, y }); r = await pc.do('type', { text }); assert.strictEqual(r.ok, true, JSON.stringify(r)); } return r; };
+
+test('live: a password that the AI thought up for a new account is typed and kept, so that the user does not lose it', async () => {
+  const v = vaultOf(); const pc = signUp({ trustGiven: true, vault: v }); await pc.begin('open an account for sam.tester and make up a password'); const r = await fill(pc, 'sam.tester', 'MintyOtter-4821!');
+  assert.match(r.note, /saved on this computer for sam\.tester at shop\.example/); assert.deepStrictEqual(v.accounts('shop.example'), ['sam.tester']); assert.strictEqual((await v.get('shop.example', 'sam.tester')).secret, 'MintyOtter-4821!');
+  assert.strictEqual(typed(pc), 'sam.testerMintyOtter-4821!MintyOtter-4821!'); await pc.end(); assert.ok(!JSON.stringify([r, pc.events, v.list(), v.chain.lines]).includes('MintyOtter'));
+});
+
+test('live: one that the user gave is not kept, nor one typed once, nor two that differ; what cannot be saved is typed and said', async () => {
+  const v = vaultOf(); const mine = signUp({ trustGiven: true, vault: v }); await mine.begin('open an account for sam, the password is Tr0ub4dor&3'); await fill(mine, 'sam', 'Tr0ub4dor&3'); await mine.end(); assert.deepStrictEqual(v.list(), []);
+  const two = signUp({ trustGiven: true, vault: v }); await two.begin('open an account for sam'); await fill(two, 'sam', 'MintyOtter-4821!', 'MintyOtter-4822!'); await two.end(); assert.deepStrictEqual(v.list(), []);
+  const once = form({}, { trustGiven: true, vault: v }); await once.begin('sign in'); await once.do('click', { x: 100, y: 100 }); await once.do('type', { text: 'guess-1234' }); await once.do('type', { text: 'guess-1234' }); await once.end(); assert.deepStrictEqual(v.list(), []);
+  const odd = signUp({ trustGiven: true, vault: v }); await odd.begin('open an account for sam'); const r = await fill(odd, 'sam', 'Two words "x"'); assert.match(r.note, /could not be saved: tell it to the user/); await odd.end(); assert.deepStrictEqual(v.list(), []);
+});

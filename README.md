@@ -223,7 +223,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
 - **The small bar.** Command+Shift+Space (Ctrl+Shift+Space on Windows) opens it over any app. You can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
-- **Passwords.** The settings list the ones SwoopDive made, to copy or to remove. One you give it in the job is used for that job and left out of the history.
+- **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history.
 - **The box.** At the right edge: what it does now and what it has done, with a button to stop. It is not in the pictures the AI gets, and can be turned off.
 - **History and settings.** Your last 50 jobs, encrypted, or no history at all; when it asks; pace; opening at sign-in.
 

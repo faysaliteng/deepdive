@@ -929,6 +929,18 @@ function createLiveLoop(deps = {}) {
       }
       // Whatever goes into a password or code field is typed, and stands in no log, no history and no answer to the model.
       const wants = call.name === 'type' && !verdict.page && (verdict.verdict === 'allow' || (approvals === 'task' && verdict.verdict === 'handover')) && (verdict.rule === 'secure-field' || verdict.rule === 'captcha-or-code');
+      // A password that the AI thought up itself and types a second time, into the field that asks for it again: a new account. It
+      // is kept as if SwoopDive had made it, so that the user does not lose it.
+      if (call.name === 'type' && approvals === 'task' && vault && !r.fromVault) {
+        const t = String(cmd.text).replace(/[\r\n]+$/, '');
+        if (verdict.rule !== 'secure-field') { if (!covered(t) && t.length > 1) r.lastWord = t; } else if (a.given !== true && !holds(r.given, t)) {
+          const site = siteFor(focused, appInfo, gate.isBrowser(appInfo)); const at = spot(focused && focused.frame); const one = r.ownWord;
+          if (site && one && one.text === t && one.site === site && one.at !== at) {
+            r.ownWord = null; try { const k = await vault.keep(site, r.lastWord, t); r.hint = `This password is saved on this computer for ${k.user} at ${site}, in the settings of SwoopDive. Tell the user so at the end, without the password.`; } catch (_) { r.hint = 'This password could not be saved: tell it to the user at the end.'; }
+            if (!stillGood() || r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' });
+          } else if (site) r.ownWord = { text: t, site, at };
+        }
+      }
       if (wants && (r.fromVault || holds(r.given, cmd.text) || (trustGiven && a.given === true && !covered(cmd.text)) || verdict.verdict === 'allow')) {
         safe = verdict.rule === 'secure-field' ? 'type the password' : 'type the code'; const secret = String(cmd.text).replace(/[\r\n]+$/, ''); if (!r.typedSecrets.includes(secret)) r.typedSecrets.push(secret); if (verdict.rule === 'secure-field' && lists(appInfo, r.mode === 'background')) r.mayAsk = true;
         verdict = { ...verdict, verdict: 'allow', rule: r.fromVault ? 'vault' : 'given' }; r.fromVault = false;

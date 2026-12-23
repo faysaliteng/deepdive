@@ -87,3 +87,9 @@ test('chat: "tell me when it is there" is no question, and the closing sentence 
   const x = made([start], [over]); const r = await x.run('Make a folder called Trips and tell me when it is there'); assert.deepStrictEqual([r.status, r.message, x.asked.length], ['done', 'The folder is there.', 1]);
   const y = made([start, { calls: [['swoopdive_finish', { result: 'Trips', say: 'It landed on July 20.' }]] }], [over]); const q = await y.run('Tell me when Apollo 11 landed'); assert.deepStrictEqual([q.status, q.message, y.asked.length, y.calls.length], ['done', 'It landed on July 20.', 2, 1], 'a real question is still answered from the screen');
 });
+
+test('chat: a request that hangs before any answer is sent once more; a second one that hangs ends the job, and a model on this computer is given its time', async () => {
+  const h = made([{ hang: true }, { text: 'Yes.' }], [], { firstMs: 20 }); assert.strictEqual((await h.run('are you there?')).message, 'Yes.'); assert.strictEqual(h.asked.length, 2); assert.deepStrictEqual(h.asked[0], h.asked[1]);
+  const t = made([{ hang: true }], [], { firstMs: 10, silentMs: 30 }); assert.match((await t.run('x')).message, /did not open in time/); assert.strictEqual(t.asked.length, 2);
+  const own = made([{ hang: true }], [], { firstMs: 10, silentMs: 40, baseUrl: 'http://localhost:11434/v1' }); assert.match((await own.run('x')).message, /did not open in time/); assert.strictEqual(own.asked.length, 1);
+});

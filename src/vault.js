@@ -57,6 +57,17 @@ function createVault({ dir = require('./home').folder(), platform = process.plat
   const write = (list) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${file}.${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(list, null, 1), { mode: 0o600 }); fs.renameSync(tmp, file); };
   const find = (site, user) => { const l = read().filter((e) => e.site === site && !e.old); return user ? l.find((e) => e.user.toLowerCase() === String(user).toLowerCase()) || null : l.length === 1 ? l[0] : null; };
   const fits = (site, user) => { if (!SAFE.test(site.replace(/ /g, '_')) || !SAFE.test(user)) throw new Error('that is not the name of an account'); };
+  /** Kept before anybody types it, and read back. One from an earlier job may still be the right one: it stays beside the new one. */
+  const save = async (site, name, secret) => {
+    let list = read(); const before = find(site, name);
+    if (before) {
+      const kept = { ...before, user: `${before.user}.before-${new Date(now()).toISOString().slice(0, 19).replace(/[:T]/g, '-')}`, old: true }; await store.put(kept, await store.get(before));
+      list = list.filter((e) => !(e.site === before.site && e.user === before.user)); list.push(kept);
+    }
+    const e = { site, user: name, at: now() }; await store.put(e, secret);
+    if ((await store.get(e)) !== secret) throw new Error('the password could not be saved, so none was typed');
+    write([...list, e]);
+  };
   return {
     /** The accounts kept for a site: names only. */
     accounts: (site) => read().filter((e) => e.site === site && !e.old).map((e) => e.user),
@@ -67,14 +78,12 @@ function createVault({ dir = require('./home').folder(), platform = process.plat
     make: async (site, user, job = '') => {
       const name = String(user || '').trim(); fits(site, name); const key = `${job}|${site}|${name.toLowerCase()}`;
       if (fresh.has(key)) return { user: name, secret: fresh.get(key), again: true };
-      let list = read(); const before = find(site, name);
-      if (before) { // one from an earlier job may still be the right one: it is kept beside the new one
-        const kept = { ...before, user: `${before.user}.before-${new Date(now()).toISOString().slice(0, 19).replace(/[:T]/g, '-')}`, old: true }; await store.put(kept, await store.get(before));
-        list = list.filter((e) => !(e.site === before.site && e.user === before.user)); list.push(kept);
-      }
-      const secret = makePassword(); const e = { site, user: name, at: now() }; await store.put(e, secret);
-      if ((await store.get(e)) !== secret) throw new Error('the password could not be saved, so none was typed');
-      write([...list, e]); fresh.set(key, secret); return { user: name, secret };
+      const secret = makePassword(); await save(site, name, secret); fresh.set(key, secret); return { user: name, secret };
+    },
+    /** One that the AI thought up itself for a new account: kept like the others, so that the user does not lose it. */
+    keep: async (site, user, secret) => {
+      const name = String(user || '').trim(); fits(site, name); if (!SAFE.test(secret)) throw new Error('this password cannot be saved here');
+      const before = find(site, name); if (!before || (await store.get(before)) !== secret) await save(site, name, secret); return { user: name };
     },
     /** For the user themselves, in the app: to read one, or to take it out. */
     reveal: async (site, user) => { const e = read().find((x) => x.site === site && x.user === user); return e ? store.get(e) : null; },

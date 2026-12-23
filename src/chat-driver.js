@@ -45,7 +45,7 @@ const failure = (message, o) => Object.assign(new Error(message), o);
  * @param {function} o.tools    () → createSwoopDiveTools(): call(name, args)
  * @param {string} [o.name]     how the service is called in an error
  */
-function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, tools, name = '', fetchFn = (...a) => fetch(...a), maxMs = 900000, silentMs = 0, maxRounds = 120, now = Date.now, retryMs = 800 }) {
+function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, tools, name = '', fetchFn = (...a) => fetch(...a), maxMs = 900000, silentMs = 0, firstMs = 25000, maxRounds = 120, now = Date.now, retryMs = 800 }) {
   const base = baseOf(baseUrl); const who = name || nameOf(base); const own = where(base); const f = formats[format] || formats.openai; const list = withSay(TOOLS); let live = null;
   const quietMs = silentMs || (own ? 300000 : 60000); // a model on this computer may have to be loaded first
   const bend = {}; // what this service has refused once, it is not asked for again
@@ -56,12 +56,12 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
   /** One answer of the model: its words and the calls it wants, put together from the stream. */
   async function ask(talk, signal, tools = list) {
     for (let k = 0, mended = 0; ; k++) {
-      const quiet = new AbortController(); let timer = null; const alive = () => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('did not open in time')), quietMs); };
-      const m = { text: '', calls: [] }; const read = f.read(m); let begun = false; alive();
+      const quiet = new AbortController(); let timer = null; let opened = false; const alive = (ms = quietMs) => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('did not open in time')), ms); };
+      const m = { text: '', calls: [] }; const read = f.read(m); let begun = false; alive(k || own ? quietMs : Math.min(firstMs, quietMs)); // a request that hangs is sent once more: the next one mostly gets through
       const take = (j) => { if (j.error || j.type === 'error') { const e = j.error || {}; const t = clean(e.message || (typeof e === 'string' ? e : JSON.stringify(e))); throw failure(t, { again: /overloaded|rate_limit/.test(e.type || '') && !begun, door: /endpoint|route/i.test(t) }); } read(j); };
       try {
         const r = await fetchFn(`${base}${f.path}`, { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ ...f.body({ model, talk, tools, bend }), ...wish() }) });
-        const type = r.headers.get('content-type') || '';
+        opened = true; alive(); const type = r.headers.get('content-type') || '';
         if (!r.ok) {
           const t = clean(await r.text().catch(() => ''));
           if (mended++ < 6 && talk.mend(r.status, t, bend)) { k--; continue; }
@@ -84,6 +84,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         m.calls = m.calls.filter((c) => c && c.name).map((c, i) => ({ ...c, id: c.id || `call_${now()}_${i}` })); return m;
       } catch (e) {
         if (signal.aborted) throw e; const late = quiet.signal.aborted; const why = late ? quiet.signal.reason : e; const net = !why.again && !why.door && (why.cause || why.name === 'TypeError');
+        if (late && !opened && !k && !own) continue;
         if (k < 2 && !begun && (why.again || net)) { await new Promise((r) => setTimeout(r, retryMs * (k + 1))); continue; }
         throw failure(clean(net && why.cause ? why.cause.code || why.cause.message : why.message), { status: why.status, door: why.door, final: why.final || late || net });
       } finally { clearTimeout(timer); }
