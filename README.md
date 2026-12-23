@@ -34,12 +34,11 @@ and it can make mistakes, so stay near the screen while it runs.
 ### On a Mac
 
 Claude Opus 5.6 does each job below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
-of the whole job, Claude's thinking included. The Mac was busy with other work (load 100 to 290), so these are not best cases.
+of the whole job, Claude's thinking included. These films were made anew with version 0.8.0; each shows one run, not an average. Some were filmed again because a recording was lost.
 
 **Video: a trailer in DaVinci Resolve.** Six shots cut to four seconds each, music under them, a dissolve on every cut,
-zooms, a title, a colour grade on all shots, exported: 250 s from the prompt to the finished file. The clips were in the media
-pool already. The first 154 s are shown five times faster (the clock is real); the save dialog is left out, and another app
-that came to the front for a moment is blurred.
+zooms, a title, a colour grade on all shots, exported: 190 s from the prompt to the finished file, played once at the end. The clips were in
+the media pool already. Shown five times faster (the clock is real) up to the export at 150 s; the save dialog and the folder after it are left out.
 
 ![DaVinci Resolve: a 24 second trailer is cut, titled and graded](assets/demo-trailer.webp)
 
@@ -47,30 +46,30 @@ The film it made (24 s, 1920×1080, with sound; here small and silent). Footage:
 
 ![The finished trailer: To the Moon](assets/demo-trailer-film.webp)
 
-**Photo: a dull picture graded.** Gain, contrast, saturation, temperature, a vignette, a still saved: 99 s (shown three times faster).
+**Photo: a dull picture graded.** Gain, contrast, saturation, temperature, a still saved: 35 s (shown three times faster). Two takes before it took 62 s, and 107 s with a vignette.
 
 ![DaVinci Resolve: a dark photo becomes bright and warm](assets/demo-photo.webp)
 
 **An app, made and tried.** Claude types a tip calculator in VS Code, saves it, opens it in Safari and enters 80 and 15 %:
-92.00, after 82 s (shown three times faster).
+92.00, after 17.3 s, in real time.
 
 ![VS Code and Safari: a tip calculator is written and used](assets/demo-app.webp)
 
-**Browser: 20 targets in order.** 20 of 20 hit, in 3.3 s of clicking; 11.5 s for the whole job.
+**Browser: 20 targets in order.** 20 of 20 hit, in 1.3 s of clicking; 7.3 s for the whole job.
 
 ![Safari: 20 numbered targets are clicked in order](assets/demo-targets.webp)
 
-**Browser: a shop.** Three things in the cart and a note on the parcel: 16.3 s, in real time (Safari's own start page is blurred).
+**Browser: a shop.** Three things in the cart and a note on the parcel: 14.2 s, in real time.
 
 ![Safari: a cart is filled and a note written](assets/demo-shop.webp)
 
 **A long document, finished from one prompt.** Title and seven headings, a misspelt name corrected in 9 places, a new
-summary written from the text, page numbers, a table of contents, saved: 127 s. Checked in the saved file.
+summary written from the text, page numbers, a table of contents, saved: 129 s. Checked in the saved file.
 This one is shown four times faster; its clock is not.
 
 ![LibreOffice Writer: a plain report gets styles, a summary, page numbers and a table of contents](assets/demo-report.webp)
 
-**A small edit.** Title bold and centred, a line added at the end: 8.1 s, in real time.
+**A small edit.** Title bold and centred, a line added at the end: 6.3 s, in real time.
 
 ![TextEdit: a title is formatted and a line is added](assets/demo-textedit.webp)
 
@@ -78,9 +77,9 @@ This one is shown four times faster; its clock is not.
 
 Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes
 several seconds each, so **this clock counts only the time SwoopDive worked**, and the waiting between commands is cut out. It cannot be compared
-with the Mac's clock above. The film and the house are second tries: in the first, a recording was lost and two shapes were drawn in the wrong order.
+with the Mac's clock above. The film is a second try: in the first, Kdenlive itself crashed.
 
-**Video: a short film in Kdenlive.** Four clips brought in, each trimmed at both ends, a dissolve on every cut, played and rendered: 53 s in ten commands.
+**Video: a short film in Kdenlive.** Four clips brought in, each trimmed at both ends, a dissolve on every cut, played and rendered: 40 s in ten commands (shown twice as fast; the last seconds of rendering are not in it).
 
 ![Kdenlive: four clips are trimmed, joined with dissolves and rendered](assets/demo-win-film.webp)
 
@@ -88,24 +87,24 @@ The film it made (11 s, 1280×720; here small). Footage: NASA, which does not en
 
 ![The finished film: Orion, the Moon, the Earth at night](assets/demo-win-film-result.webp)
 
-**A long document in LibreOffice.** A title and eight headings, a misspelt name corrected in 9 places, a new summary, page numbers, a table of contents, saved: 68 s.
-Checked in the saved file.
+**A long document in LibreOffice.** A title and eight headings, a misspelt name corrected in 9 places, a new summary, page numbers, a table of contents, saved: 66 s.
+Checked in the saved file. Shown twice as fast.
 
 ![LibreOffice Writer on Windows: a plain report is finished](assets/demo-win-report.webp)
 
-**An app, made and tried.** A tip calculator typed in VS Code (18 lines in 6 s), saved, opened in Edge, 80 and 15 % entered: 92.00, after 19 s.
+**An app, made and tried.** A tip calculator typed in VS Code, saved, opened in Edge, 80 and 15 % entered: 92.00, after 14.8 s.
 
 ![VS Code and Edge: a tip calculator is written and used](assets/demo-win-app.webp)
 
-**A picture in Paint.** Drawn in 4.9 s, coloured in 3.7 s, then saved.
+**A picture in Paint.** Drawn in 7.5 s, coloured in 6.4 s; 25 s with the start of Paint. Then it was saved, which the film leaves out.
 
 ![Paint: a house is drawn and coloured](assets/demo-win-paint.webp)
 
-**Browser: 20 targets.** 20 of 20 hit in 1.9 s of clicking.
+**Browser: 20 targets.** 20 of 20 hit in 2.6 s of clicking.
 
 ![Edge: 20 numbered targets are clicked](assets/demo-win-targets.webp)
 
-**Browser: a shop.** Three things in the cart and a note on the parcel: 4.3 s.
+**Browser: a shop.** Three things in the cart and a note on the parcel: 3.2 s.
 
 ![Edge: a cart is filled and a note written](assets/demo-win-shop.webp)
 
@@ -248,8 +247,9 @@ Voice is off until you turn it on. The app then fetches one of two speech models
 - **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
 - **After a job it listens on**, for 45 seconds, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
   SwoopDive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
-- **How well it hears.** With computer voices speaking natural English, "Hey SwoopDive" was heard 29 of 32 times with Quick and 32 of 32 with Precise; in 128 other sentences
-  it never thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's
+- **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an
+  order behind the name, but only 6 of 14 when the name stood alone. So say the order in the same breath, or take Precise. The older, robot-like voices were often not understood. In 128 other
+  sentences neither ever thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's
   microphone: "Hey SwoopDive, open Calculator and work out 63 times 27", then "Now divide that by nine", each done about 4 s after it was heard.
 - **Where it is weak.** A single stop word in one of 17 languages was understood 24 of 55 times with Quick and 36 of 55 with Precise. Escape twice always stops.
   With the model loaded, the app needs about 0.85 GB of memory. With "Hey SwoopDive" off, it gives that back after five minutes without use.
