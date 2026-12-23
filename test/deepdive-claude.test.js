@@ -35,7 +35,7 @@ test('claude: a job goes in over stdin, its steps come out as events, and done i
   assert.deepStrictEqual([r.status, r.message, r.actions], ['done', 'It is open.', 3]);
   assert.deepStrictEqual(seen.map((e) => e.command || e.kind), ['started', 'open browser', 'press cmd+t', 'type 12 characters', 'ended']);
   const c = f.made[0]; assert.strictEqual(c.heard[0].message.content[0].text, 'open "example.com"; rm -rf /'); assert.ok(!c.args.join(' ').includes('example.com'), 'the task is on no command line');
-  assert.deepStrictEqual(c.config, { mcpServers: { deepdive: { type: 'stdio', command: '/x/deepdive', args: ['mcp'], env: { A: '1' } } } }); assert.strictEqual(c.rules, RULES);
+  assert.deepStrictEqual(c.config, { mcpServers: { deepdive: { type: 'stdio', command: '/x/deepdive', args: ['mcp'], env: { A: '1', DEEPDIVE_SAY: '1' } } } }); assert.strictEqual(c.rules, RULES);
   const after = (n) => c.args[c.args.indexOf(n) + 1];
   assert.deepStrictEqual([after('--tools'), after('--allowedTools'), after('--setting-sources')], ['', 'mcp__deepdive', ''], 'no shell, no files, no settings or hooks of the user'); assert.ok(c.args.includes('--strict-mcp-config') && !c.args.some((a) => /dangerously|bypass/i.test(a)));
   await new Promise((x) => setTimeout(x, 20)); assert.ok(c.ended && !fs.existsSync(c.opt.cwd), 'it is closed and its folder is gone');
@@ -80,4 +80,17 @@ test('claude: it is found without a shell PATH, and nothing of a session around 
 test('claude: a .cmd on Windows goes through the shell, with every part in quotes and none of the user\'s words', async () => {
   const f = fake((c) => over(c, 'ok')); const seen = []; const d = createClaudeDriver({ entry, bin: 'C:\\R x\\npm\\claude.cmd', platform: 'win32', spawnFn: (cmd, args, opt) => { seen.push([cmd, args.every((a) => /^"[^"]*"$/.test(a)), opt.shell]); return f.spawnFn(cmd, args.map((a) => a.slice(1, -1)), opt); } });
   await d.run({ task: 'say "hi" & calc' }); assert.deepStrictEqual(seen, [['"C:\\R x\\npm\\claude.cmd"', true, true]]);
+});
+
+test('claude: a sentence that came with the proof ends the job at once; without the proof it counts for nothing', async () => {
+  const f = fake((c) => { use(c, '1', 'deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'type', text: '63*27=' }], expect: '1701', say: '63 mal 27 ist 1701.' }); got(c, '1', '1 step done. Job ended (done): "1701" is on the screen. [2 actions, 0.6 s]'); });
+  const r = await driver(f).run({ task: 'x' }); assert.deepStrictEqual([r.status, r.message, r.actions], ['done', '63 mal 27 ist 1701.', 2], 'no further word from the model is waited for');
+  const g = fake((c) => { use(c, '1', 'deepdive_start', { task: 'x', steps: [{ action: 'type', text: '63*27=' }], expect: '1701', say: 'It is 1701.' }); got(c, '1', '1 step done. "1701" is not on the screen. Picture 2, 800×500 pixels.'); over(c, 'It did not work.'); });
+  const no = await driver(g).run({ task: 'x' }); assert.deepStrictEqual([no.status, no.message], ['failed', 'It did not work.']);
+});
+
+test('mcp: the sentence is offered only to a driver that reads it out', async () => {
+  const { PassThrough } = require('stream'); const { serve } = require('../src/mcp');
+  const list = async () => { const input = new PassThrough(); const output = new PassThrough(); let got = ''; output.on('data', (d) => { got += d; }); const over = serve({ tools: { close: async () => {} }, input, output }); input.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'); input.end(); await over; return JSON.parse(got).result.tools.filter((t) => t.inputSchema.properties.say).map((t) => t.name); };
+  assert.deepStrictEqual(await list(), []); process.env.DEEPDIVE_SAY = '1'; try { assert.deepStrictEqual(await list(), ['deepdive_start', 'deepdive_steps']); } finally { delete process.env.DEEPDIVE_SAY; }
 });

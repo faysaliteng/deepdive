@@ -41,6 +41,9 @@ const TOOLS = deep([
     inputSchema: { type: 'object', properties: { result: STR }, required: ['result'] } },
   { name: 'deepdive_stop', description: 'Stop the job at once.', annotations: { ...ACTS, destructiveHint: false }, inputSchema: { type: 'object', properties: {} } },
 ], process.platform);
+/** For a driver that reads the last sentence aloud (DEEPDIVE_SAY): it comes along with the proof, not in one more round to the model. */
+const SAY = { ...STR, description: 'With expect: one short sentence for the user, in their language, that is read aloud when expect is on the screen. The job is over then.' };
+const withSay = (tools) => tools.map((t) => (/_(start|steps)$/.test(t.name) ? { ...t, inputSchema: { ...t.inputSchema, properties: { ...t.inputSchema.properties, say: SAY } } } : t));
 const NEEDS = { click: ['x', 'y'], point: ['x', 'y'], drag: ['x', 'y', 'x2', 'y2'], scroll: ['x', 'y'], type: ['text'], key: ['combo'], open: ['app'] };
 
 /**
@@ -155,7 +158,7 @@ function serve({ tools, input = process.stdin, output = process.stdout, version 
     const p = m.params || {};
     if (m.method === 'initialize') return ok({ protocolVersion: VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'deepdive', version }, instructions: INSTRUCTIONS });
     if (m.method === 'ping') return ok({});
-    if (m.method === 'tools/list') return ok({ tools: TOOLS });
+    if (m.method === 'tools/list') return ok({ tools: process.env.DEEPDIVE_SAY ? withSay(TOOLS) : TOOLS });
     if (m.method !== 'tools/call') return send({ id: m.id, error: { code: -32601, message: `Unknown method ${m.method}` } });
     open.add(m.id);
     try { const r = await tools.call(p.name, p.arguments || {}); return r ? ok({ content: r.content, ...(r.isError ? { isError: true } : {}) }) : send({ id: m.id, error: { code: -32602, message: `Unknown tool ${p.name}` } }); }

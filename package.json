@@ -12,6 +12,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
+    "speed": "node scripts/speed.js",
     "build:helper": "bash scripts/build-helper.sh",
     "app": "npm install --prefix app --no-audit --no-fund && npm start --prefix app"
   },
