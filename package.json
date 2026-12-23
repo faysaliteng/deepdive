@@ -1,6 +1,6 @@
 {
   "name": "akron-deepdive",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A computer-use agent for macOS and Windows that works in apps and browsers from pictures of the screen: an MCP server for Claude, or on its own with an OpenAI Realtime or Gemini Live key.",
   "license": "SEE LICENSE IN LICENSE.md",
   "main": "index.js",
@@ -12,7 +12,8 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "build:helper": "bash scripts/build-helper.sh"
+    "build:helper": "bash scripts/build-helper.sh",
+    "app": "npm install --prefix app --no-audit --no-fund && npm start --prefix app"
   },
   "dependencies": {
     "pngjs": "^7.0.0",

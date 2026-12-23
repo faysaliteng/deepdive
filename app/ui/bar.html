@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>Deepdive bar</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="bar">
+<div id="bar">
+  <form id="f"><img src="logo.svg" alt="" width="28" height="28"><input id="t" aria-label="What should Deepdive do?" placeholder="What should Deepdive do?" autocomplete="off"><button type="button" id="stop" class="stop" hidden>Stop</button><button type="button" id="open">Open window</button></form>
+  <p id="s" class="soft" role="status">Enter starts. Esc closes.</p>
+</div>
+<script src="bar.js"></script>
+</body>
+</html>

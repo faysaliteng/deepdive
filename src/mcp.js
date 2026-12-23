@@ -9,12 +9,11 @@ const { createCallerSession } = require('./caller-session');
 const { createGrants } = require('./grants');
 const { createJudge } = require('./judge');
 const { askWithDialog } = require('./dialog');
-const { createBadge } = require('./badge');
+const { createBadge, createSign } = require('./badge');
 const gate = require('./gate');
 const { deep } = require('./words');
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const BADGE_NOTE = 'Press Esc twice to stop';
 const TERMINAL_HOST = /terminal|iterm|warp|ghostty|kitty|alacritty|hyper|wezterm|tabby/i;
 const INSTRUCTIONS = deep([
   'Deepdive works in the apps and browsers of this Mac with the real mouse and keyboard, one job at a time.',
@@ -59,14 +58,12 @@ function strictGate(base = gate) {
 /** @param {object} o `{ createAgent, confirm?, hostBundle?, stepMs?, idleMs?, maxMs?, agentOptions? }` */
 function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 900000, approvals = 'task', agentOptions = {} } = {}) {
   const caller = createCallerSession();
-  let agent = null; let job = null; let idle = null; let endedWell = false;
+  let agent = null; let job = null; let idle = null;
   const theAgent = () => agent || (agent = createAgent({
     realtime: caller.realtime, confirm, grants: createGrants({ file: require('os').devNull }), judge: createJudge({ gate: strictGate() }),
     journal: { file: '', append() {}, tail: () => [], expire() {} }, // nothing on disk
     keyDelayMs: 20, approvals,
-    // The sign on the user's screen for as long as a job runs, with what it is waiting for.
-    hud: { label: (t) => { badge.show(/approval/i.test(t) ? 'Waiting for your approval' : /^About to /.test(t) ? t.slice(0, 60) : BADGE_NOTE); if (badge.pointer) badge.pointer(); }, cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)), pulse: () => { if (badge.pulse) badge.pulse(); }, clear: () => (endedWell && badge.done ? badge.done() : badge.hide()), pid: () => badge.pid() },
-    emit: (e) => { if (e.kind === 'ended') endedWell = e.status === 'done'; else if (e.kind === 'paused') { badge.show('Paused while you use the mouse or keyboard'); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') { badge.show(BADGE_NOTE); if (badge.pointer) badge.pointer(); } },
+    ...createSign(badge), // the sign on the user's screen for as long as a job runs, with what it is waiting for
     excludeBundle: TERMINAL_HOST.test(hostBundle) ? '' : hostBundle, ...agentOptions,
   }));
   const say = (text, isError = false, frame = null) => ({ content: [{ type: 'text', text }, ...(frame && frame.jpeg ? [{ type: 'image', data: frame.jpeg, mimeType: 'image/jpeg' }] : [])], ...(isError ? { isError: true } : {}) });

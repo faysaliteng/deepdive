@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Deepdive logo">
+<defs><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1ACCB8"/><stop offset="1" stop-color="#082E6B"/></linearGradient></defs>
+<circle cx="50" cy="50" r="48" fill="url(#d)"/>
+<g fill="none" stroke="#fff" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 30 C31 20 40 20 50 30 S69 40 79 30"/><path d="M50 44 V77 M35 62 L50 77 L65 62"/></g>
+</svg>

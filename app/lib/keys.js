@@ -1,0 +1,43 @@
+'use strict';
+/**
+ * Whose key is it, and does it work? A key is tried by opening a live session and closing it again: no picture, no
+ * text and no sound goes out, so it costs nothing, and it proves more than a list of models would.
+ */
+const NAMES = { openai: 'OpenAI', gemini: 'Google Gemini' };
+
+/** 'openai', 'gemini' or '' (unknown). Other companies' keys that look alike are named, so the user knows why it is refused. */
+function whose(key) {
+  const k = String(key || '').trim();
+  if (/^sk-ant-/.test(k)) return { backend: '', other: 'Anthropic' };
+  if (/^sk-or-/.test(k)) return { backend: '', other: 'OpenRouter' };
+  if (/^sk-/.test(k)) return { backend: 'openai' };
+  if (/^(AIza|AQ\.)/.test(k)) return { backend: 'gemini' };
+  return { backend: '' };
+}
+
+/** What went wrong, for a person. The key itself is never part of it. */
+function explain(error, backend, key = '') {
+  let t = String((error && error.message) || error || '');
+  if (key) t = t.split(key).join('(key)');
+  const n = NAMES[backend] || backend;
+  if (/\b401\b|\b403\b|invalid.{0,12}api.?key|incorrect api key|api key not valid|unauthori[sz]ed|permission.?denied/i.test(t)) return `${n} does not accept this key. Copy it again, whole.`;
+  if (/credit|quota|billing|\b429\b/i.test(t)) return `The key is right, but this ${n} account has no credit left. Add credit there, then test again.`;
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|ETIMEDOUT|EHOSTUNREACH/i.test(t)) return `${n} could not be reached. Is this computer online?`;
+  if (/did not open in time/i.test(t)) return `${n} did not answer in time. Try again.`;
+  if (/model.{0,40}(not found|does not exist|not supported)|\b404\b/i.test(t)) return `This account cannot use the chosen live model. Leave the model field empty, or pick another one.`;
+  return `${n}: ${t.slice(0, 160)}`;
+}
+
+async function testKey({ backend, key, model = '', createRealtime }) {
+  const k = String(key || '').trim(); const t0 = Date.now();
+  if (!NAMES[backend]) return { ok: false, error: 'Choose OpenAI or Google Gemini.' };
+  if (!k) return { ok: false, error: 'Paste a key first.' };
+  if (/\s/.test(k)) return { ok: false, error: 'This does not look like a key: there is a space in it.' };
+  try {
+    const rt = createRealtime({ backend, apiKey: k, model });
+    const s = await rt.open({ instructions: 'Connection test.', tools: [], openTimeoutMs: 10000 });
+    try { s.close(); } catch (_) {}
+    return { ok: true, model: rt.model, ms: Date.now() - t0 };
+  } catch (e) { return { ok: false, error: explain(e, backend, k) }; }
+}
+module.exports = { whose, explain, testKey, NAMES };
