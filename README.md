@@ -291,7 +291,7 @@ API key is needed. This is one picture per step, not the live stream described b
   speak of, or runs a line such as `rm` or `sudo`, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
   It pays only when your prompt speaks of buying or paying, after the same pause. Lines that would wipe a disk or run a remote script are refused.
 - **Your part stays yours.** Passwords, one-time codes, card numbers and "I'm not a robot" checks: it goes to the field, says "Your turn", and
-  carries on by itself when you are done. It does not solve such checks and holds no wallet or passwords.
+  carries on by itself when you are done. It does not solve such checks and holds no wallet. A password you give it is typed where it belongs. For a sign-up it makes a strong password and keeps it in your Keychain (on Windows, sealed for your user), typed only on the site it was made for; Settings lists them, where you can copy or remove one.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `deepdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac" or "this PC", at the end "Deepdive is done")

@@ -7,7 +7,7 @@ const { speaks, holds, hide } = require('../src/secrets'); const { createVault, 
 const field = (o = {}) => ({ kind: 'field', role: 'AXSecureTextField', label: 'Password', x: 100, y: 100, secure: true, filled: false, page: true, site: 'shop.example', ...o });
 const FRAME = { x: 90, y: 90, w: 20, h: 20 };
 /** A click puts the keyboard into the field, typing fills it. */
-const form = (o = {}, deps = {}) => { const f = field(o); const pc = computer({ controls: [f, button('Sign in', 200, 100)], deps, front: o.front || { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 } });
+const form = (o = {}, deps = {}) => { const f = field(o); const pc = computer({ controls: [f, button('Sign in', 200, 100)], deps, native: o.native, front: o.front || { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 } });
   const focus = () => { pc.focus = { role: 'AXSecureTextField', label: 'Password', secure: true, filled: f.filled, page: f.page, site: f.site, frame: FRAME }; };
   pc.after = (name, a) => { if (name === 'click' && a.x === 100) focus(); if (name === 'click' && a.x === 200) pc.focus = null; if (name === 'type' && pc.focus) { f.filled = true; focus(); } }; pc.focusIt = focus; return pc; };
 const typed = (pc) => pc.calls.filter((c) => c[0] === 'type').map((c) => c[1].text).join('');
@@ -86,4 +86,18 @@ test('gate: with the keyboard in a password field a shortcut of the app goes thr
 test('live: a password field in the same place on the next page is a new one', async () => {
   const pc = form({}, { trustGiven: true }); await pc.begin('sign in'); await pc.do('click', { x: 100, y: 100 }); await pc.do('key', { combo: 'cmd+l' });
   assert.match((await pc.do('click', { x: 100, y: 100 })).note, /password field/); assert.strictEqual(pc.clicks(), 2); assert.ok(!pc.events.some((e) => e.kind === 'your_turn')); await pc.end();
+});
+
+test('live: in Safari a form is sent only after the list at the field is gone, by itself or put away', async () => {
+  const run = async (o) => { let open = 0; let left = o.stays ? 1e9 : 3; const seen = []; const listAt = async (a) => { open++; seen.push(a); return { ok: true, open: !!o.list && left-- > 0 }; };
+    const pc = form({ native: { listAt } }, { trustGiven: true, platform: 'darwin', listMs: 9000 }); const keys = () => pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo);
+    if (o.stays) { const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') left = 0; return push(c); }; }
+    await pc.begin('sign in'); await pc.do('click', { x: 100, y: 100 }); for (const [n, a] of o.steps) { const r = await pc.do(n, a); assert.strictEqual(r.ok, true, JSON.stringify(r)); } await pc.end();
+    return { keys: keys(), text: typed(pc), open, seen }; };
+  const one = [['type', { text: 'Given-by-the-user-7\n', given: true }]]; const two = [['type', { text: 'Given-by-the-user-7', given: true }], ['key', { combo: 'return' }]];
+  for (const steps of [one, two]) {
+    let r = await run({ steps, list: true }); assert.deepStrictEqual([r.keys, r.text], [['return'], 'Given-by-the-user-7'], 'it closed by itself'); assert.strictEqual(r.open, 4); assert.strictEqual(r.seen[0].pid, 7); assert.ok(r.seen[0].w > 0);
+    r = await run({ steps, list: true, stays: true }); assert.deepStrictEqual(r.keys, ['escape', 'return'], 'it was put away'); r = await run({ steps }); assert.deepStrictEqual(r.keys, ['return']);
+  }
+  const chosen = await run({ steps: [['type', { text: 'Given-by-the-user-7', given: true }], ['key', { combo: 'tab' }], ['key', { combo: 'return' }]], list: true, stays: true }); assert.deepStrictEqual([chosen.keys, chosen.open], [['tab', 'return'], 0], 'only a Return right after the typing');
 });

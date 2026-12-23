@@ -133,7 +133,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 450, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
@@ -447,6 +447,17 @@ function createLiveLoop(deps = {}) {
     /** The app that is in front right now, and whether macOS reports secure keyboard entry; null when the layer cannot say. */
     const frontNow = async () => { if (typeof native.front !== 'function') return null; try { const f = await native.front(); return f ? { app: f.front || f, secureInput: !!f.secureInput } : null; } catch (_) { return null; } };
     /** Keystrokes land in whatever is in front: make sure that is the judged app (an approval card or another app may have taken over). */
+    // Safari opens a list of its own at a name or password field, and a Return goes to that list as long as it is there: it would offer
+    // the user's own accounts instead of sending the form. So the list is let go, or put away, before a Return that follows typing.
+    const lists = (appInfo, pid) => platform === 'darwin' && !pid && !!native.listAt && /^com\.apple\.Safari/.test(String((appInfo && appInfo.bundleId) || ''));
+    const listGone = async (at) => {
+      if (!at || !at.frame) return; const open = async () => { try { return !!(await native.listAt({ ...at.frame, pid: at.pid })).open; } catch (_) { return false; } };
+      for (const t1 = now(); await open();) {
+        if (!stillGood() || r.paused) return;
+        if (now() - t1 >= listMs) { await native.key({ combo: 'escape' }); for (const t2 = now(); now() - t2 < listMs && await open();) await sleep(40); return; }
+        await sleep(40);
+      }
+    };
     const keepFront = async (appInfo) => {
       if (r.mode === 'background' || !appInfo || !(appInfo.pid > 0)) return true;
       for (let k = 0; k < 2; k++) {
@@ -929,6 +940,7 @@ function createLiveLoop(deps = {}) {
         if (call.name !== 'click') menuOn([]);
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
         const before = r.bar; r.bar = ''; // the address bar: just opened, or just typed in
+        const typedIn = r.typedIn; r.typedIn = null; // the field of the step before, when that was typing
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
           const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(named && named.menu ? { menu: true } : {}) });
@@ -951,7 +963,7 @@ function createLiveLoop(deps = {}) {
           const address = platform === 'darwin' && text.length > 12 && gate.isBrowser(appInfo) && /^https?:\/\/\S+\s?$/.test(text);
           const long = (text.length > 80 || address) && !gate.isTerminal(appInfo);
           // A browser completes an address from its history while it is typed ("site.com/" becomes "site.com/old-page"), and Return would go there.
-          const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || ADDRESS.test(text.trim())); const goes = bar && /^[^\n]+\n$/.test(text); const body = goes ? text.slice(0, -1) : text;
+          const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || ADDRESS.test(text.trim())); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signs, pad, text.length));
           await toCaret();
@@ -965,11 +977,12 @@ function createLiveLoop(deps = {}) {
           }
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
-          if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed';
+          if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid) && focused && focused.frame) r.typedIn = { frame: focused.frame, pid: appInfo.pid };
+          if (sends) { await sleep(60); await listGone(r.typedIn); r.typedIn = null; if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); typed++; }
           return finish({ ok: true, typed }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
-          await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
+          await toCaret(); pulse(); if (/^(return|enter)$/i.test(cmd.combo)) { await listGone(typedIn); if (!stillGood() || r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' }); } if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
           await native.key({ combo: cmd.combo, pid }); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
         }
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }

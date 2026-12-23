@@ -34,6 +34,8 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),
     /** Where the next letter goes: { x, y, w, h, caret } or nothing. */
     caret: () => h.call('caret', {}),
+    /** Is a small window of the app open at this field, as Safari's list of accounts is? `{ open }` */
+    listAt: (at = {}) => h.call('list_at', { x: at.x, y: at.y, w: at.w, h: at.h, pid: at.pid }),
     move: ({ x, y }) => h.call('move', { x, y, noGlide: true }),
     // `windowMs`: how far back user input still counts (the loop passes the time since its last check);
     // `rebaseline`: forget where an earlier run or Computer Use left the pointer.

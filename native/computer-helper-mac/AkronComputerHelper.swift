@@ -388,6 +388,14 @@ func windowsNow() -> [ScreenWindow] {
         return ScreenWindow(id: id, pid: pid_t(pid), layer: (w[kCGWindowLayer as String] as? Int) ?? 0, box: box)
     }
 }
+/// Is a small window of the app open right below or above this field, as Safari's list of accounts is?
+func listAt(_ field: CGRect, pid: pid_t) -> Bool {
+    windowsNow().contains { w in
+        guard w.pid == pid || !isApp(w.pid), w.box.width >= 40, w.box.width < 700, w.box.height >= 12, w.box.height < 460 else { return false }
+        guard abs(w.box.minX - field.minX) <= 40 || (w.box.minX < field.maxX && w.box.maxX > field.maxX - 40) else { return false }
+        return (w.box.minY > field.maxY - 10 && w.box.minY < field.maxY + 26) || (w.box.maxY < field.minY + 10 && w.box.maxY > field.minY - 26)
+    }
+}
 /// Has it an icon in the Dock? What has none works for another app, as the service does that draws the dialog for saving.
 var apps: [pid_t: Bool] = [:]
 let appsLock = NSLock()
@@ -1761,6 +1769,8 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         return ["ok": true, "name": url.deletingPathExtension().lastPathComponent, "bundleId": Bundle(url: url)?.bundleIdentifier ?? ""]
     case "caret":
         return caretPlace()
+    case "list_at":
+        return ["ok": true, "open": listAt(CGRect(x: num(req["x"]), y: num(req["y"]), width: num(req["w"]), height: num(req["h"])), pid: pid_t(num(req["pid"])))]
     case "front":
         return ["ok": true, "front": appInfo(frontApp()), "secureInput": IsSecureEventInputEnabled()]
     case "activate":
