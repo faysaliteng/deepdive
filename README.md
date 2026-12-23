@@ -2,22 +2,28 @@
 
 # Deepdive
 
-**The alternative to ChatGPT Skydive for macOS and Windows that works with the AI you already have.** Say or write what you want.
-Deepdive looks at your screen and does it in your apps and browsers, with the real mouse and keyboard, in one go and without questions.
+**The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and Deepdive does it: in your apps and
+browsers, in one go and without questions, with a pointer of its own beside yours. And you choose the AI.
 
-- **Your AI.** Claude Desktop or Claude Code, without an API key. Or your own OpenAI Realtime or Gemini Live key.
-- **Fast hands.** A click and the new picture take 0.18 s on a Mac. Up to 20 steps go into one answer. [Measure it yourself](#proof).
+- **Talk to it.** "Hey Deepdive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
+  is turned into text on your own computer.
+- **Your AI.** Claude Code or Claude Desktop, without an API key. Your own OpenAI or Gemini key. Or any service with the OpenAI chat format,
+  such as DeepSeek Flash, also one on your own computer.
+- **Fast hands.** A click, with a fresh look at the screen after it, takes about a quarter of a second; six clicks take about half a second. Up to 20 steps go into one answer. [Measure it yourself](#proof).
 - **No questions.** Your prompt is the permission. Before it sends something or deletes it for good, it waits 3 seconds so you can stop it.
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
+- **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
+  and runs along with the text it writes. A small sign stands at the top of the screen as long as it works.
+- **Go on working.** That pointer is its own; your mouse stays yours. On a Mac you can go to another window at any time, and Deepdive carries on behind it.
+  More [below](#its-own-pointer).
 - **Yours stays yours.** Passwords are blacked out before a picture leaves the computer. No open port, no telemetry.
 
-We build it to be the best alternative to Skydive there is, and we say only what can be checked: [the proof](#proof), and
-[how it compares](#how-it-compares) with Skydive and five free projects, also where they are ahead.
-It is the engine behind *Deepdive* in [Akron Code](https://github.com/faysaliteng/akron-code).
+Nothing here is a promise: [the proof](#proof) has the runs, and [how it compares](#how-it-compares) has the measured times against other free
+tools, also where they win. It is the engine behind *Deepdive* in [Akron Code](https://github.com/faysaliteng/akron-code).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
-machines, where every change runs 30 checks in real apps; not yet on a Windows 10 or 11 PC. It takes over the real mouse and
-keyboard while it works, one job at a time, and it can make mistakes, so stay at the screen while it runs.
+machines, where every change runs 32 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
+and it can make mistakes, so stay near the screen while it runs.
 
 ## See it work
 
@@ -105,22 +111,36 @@ Checked in the saved file.
 
 | Median | Mac (M4) | Windows Server 2022 | Windows Server 2025 |
 | --- | --- | --- | --- |
-| One click | 0.18 s | 0.34 s | 0.36 s |
-| Several clicks in one call | four in 0.40 s | six in 1.05 s | six in 0.87 s |
-| Text | about 500 characters in 0.9 s (TextEdit) | 1,286 characters in 0.6 s (Notepad) | 1,286 characters in 0.6 s (Notepad) |
-| A whole sum in Calculator: opened, typed, result checked | – | 1.14 s | 1.15 s |
+| One click at a point | 0.24 s | 0.16 s | 0.22 s |
+| One click by name | 0.26 s | 0.23 s | 0.27 s |
+| Six clicks in one call | 0.53 s | 0.51 s | 0.64 s |
+| One key | 0.21 s | 0.11 s | 0.14 s |
+| Text | 495 characters in 1.3 s (TextEdit) | 1,286 characters in 0.3 s (Notepad) | 1,286 characters in 0.3 s (Notepad) |
+| A whole sum: Calculator to the front, every button clicked, result checked | 1.5 s | 1.1 s | 1.2 s |
 
-The Windows numbers are from [run 51300598752](https://github.com/faysaliteng/deepdive/actions/runs/51300598752) on GitHub's machines, which have no graphics card; anyone
-can read its log, and every change to Deepdive is measured there again. For your own computer: `npm run speed` (it uses your mouse for about 20 seconds and prints fastest and slowest too).
+The Windows numbers are from [run 51345299724](https://github.com/faysaliteng/deepdive/actions/runs/51345299724) on GitHub's machines, which have no graphics card; anyone
+can read its log, and every change to Deepdive is measured there again. For your own computer: `npm run speed` (about 20 seconds in Calculator; it prints fastest and slowest too).
 
-**A whole job with the AI:** "work out 63 times 27 in Calculator" took 4.7 s from the prompt to the checked result with Claude Haiku 5.5, 5.6 s with Claude Sonnet,
-on a Mac with a Claude plan and no API key. Try it: `node bin/deepdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
+**Whole jobs with an AI**, from the prompt to the checked result: DeepSeek V4.1 Flash on the same Mac, 23 December 2026, everything run in one go. All 12 came out right.
 
-**It works on Windows:** [every change](https://github.com/faysaliteng/deepdive/actions/workflows/windows.yml) goes through 30 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
+| Job | Time |
+| --- | --- |
+| Work out 63 × 27 in Calculator | 2.6, 3.1 and 3.7 s |
+| A new TextEdit document: a bold, centred title and three plain sentences | 8.3 and 8.8 s |
+| Look up on Wikipedia when Apollo 11 landed, date and time | 15.9 and 18.1 s |
+| Order two shirts in a test shop, with size, name and gift wrapping | 16.1 and 17.4 s |
+| Hit 20 targets on a web page in order | 21.9 and 55.4 s (34 s of that was one slow answer of the AI service) |
+| Wikipedia, then Calculator, then a finished document in TextEdit | 22.5 s |
+
+Most of that time is the AI. In earlier rounds of the same day, with older versions, single jobs took up to 130 s, because the service was slow or the AI doubted its own work; expect
+that now and then. With Claude, the sum took 4.7 s (Haiku 5.5) and 5.6 s (Sonnet), on a Claude plan and without an API key.
+Try it: `node bin/deepdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
+
+**It works on Windows:** [every change](https://github.com/faysaliteng/deepdive/actions/workflows/windows.yml) goes through 32 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
 
 **Long jobs:** [the films above](#see-it-work), with a real clock in the corner.
 
-The whole jobs are single runs, not averages. **Not proven yet:** it has never run on a Windows 10 or 11 PC, and there is no large test over many tasks yet, such as OSWorld.
+The films are single runs, not averages. **Not proven yet:** it has never run on a Windows 10 or 11 PC, and there is no large test over many tasks yet, such as OSWorld.
 
 ## How it compares
 
@@ -132,12 +152,12 @@ Something wrong or out of date? Open an issue and we correct it.
 | | ChatGPT Skydive | Deepdive |
 | --- | --- | --- |
 | Systems | macOS 26 or later; Windows [since 18 December](https://openai.com/index/meet-skydive/) | macOS and Windows |
-| AI | OpenAI's own model | Claude, OpenAI Realtime or Gemini Live |
+| AI | OpenAI's own model | Claude, OpenAI Realtime, Gemini Live, or any service with the OpenAI chat format |
 | Price | part of ChatGPT Pro and Business Premium: 5 to 25 hours a week, depending on the plan, then credits | free; you pay for the AI you use, for example your Claude plan |
-| How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | 1 to 3 s with Claude, for up to 20 steps at once |
-| Whole small job | – | 63 × 27 in Calculator: 4.7 s from the prompt to the checked result (Claude Haiku 5.5) |
+| How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | 1 to 3 s with Claude or DeepSeek Flash, for up to 20 steps at once |
+| Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | the same: 3 seconds, Escape twice stops it |
-| You take the mouse | it lets go | it lets go, and goes on from a new picture |
+| You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
 
@@ -152,7 +172,8 @@ For work with many small looks, such as a game, Skydive is faster.
 | Systems | macOS, Windows | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
 | Works from Claude, without an API key | yes, over MCP | – | over MCP | over MCP | over MCP | over MCP |
 | A plan instead of a key, without another program | Claude, through Claude Code | ChatGPT, through Codex | ChatGPT, through Codex, in part | – | – | – |
-| Steps in one answer | 20 | 8 | 6 | 64 | 1 | 40 |
+| Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | – | behind your window, on all three | – | background mode, through the app's controls |
+| Steps in one answer | 20 | 8 | 6 | 12 | 1 | 40 |
 | Who says "done" | the screen and the files | the AI | a second AI call | a check per step | refused if no step had an effect | a check per step |
 | Password fields | blacked out; you type them | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
 | Before sending, paying, deleting | rules in code, about 10 languages | asks | asks | – | rules in code, several languages | asks, by the button's label |
@@ -160,10 +181,27 @@ For work with many small looks, such as a game, Skydive is faster.
 | Open port on your computer | none | local, with a secret path | local | none unless you want it | none unless you want it | local, with a token |
 | Licence | [source-available](LICENSE.md) | MIT | MIT | MIT | Apache 2.0 | MIT |
 
-**Where they are ahead:** OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver can work in a
-window in the background, without your mouse. localdive runs on your own computer, with no cloud at all. All of them have a freer licence.
+**Where they are ahead:** OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
+background mode work behind your window on Windows too; Deepdive does that only on a Mac. localdive runs on your own computer, with no cloud at all. All of them have a freer licence.
 
-**Speed against them** is being measured on the same machine with the same jobs. The numbers will stand here, also where Deepdive is slower.
+**Speed against two of them.** Cua Driver 0.84.1, Stormrider 0.8.0 and Deepdive did the same jobs on the same machines (Windows Server 2025), sent by a script, without an AI. A separate
+program judged the results. Medians of 24 repeats, for each tool the fastest way that gave the right result; **bold** is the fastest:
+
+| Job | Deepdive | Cua Driver | Stormrider |
+| --- | --- | --- | --- |
+| One click, with the picture after it | 0.25 s | 0.22 s | **0.21 s** |
+| 125 × 8, Calculator still closed | 1.69 s | **1.66 s** | 2.28 s |
+| 125 × 8, Calculator already open | 1.32 s | 0.76 s | **0.30 s** |
+| 1,200 characters in Notepad | 0.58 s | 0.55 s | **0.10 s** |
+| A web form with four fields and a button | 1.71 s | **0.20 s** | 1.73 s |
+| The same form, its button says "Submit" | 4.74 s, of which 3 s are the pause to stop it | **0.20 s** | 1.78 s |
+| Calls the AI has to make: sum closed, sum open, form | **1**, **1**, **2** | 3, 4, 6 | **1**, **1**, 3 |
+
+**Deepdive is not the fastest here.** Part of it is on purpose: it goes to every button with a pointer you can see, where the others set a value directly. All of its 360 results were right.
+In a real job each call also costs an answer of the AI, 1 to 3 s, so few calls matter more than tenths of a second. Not everything worked for the others: Cua Driver's general tool
+got the form wrong 72 of 72 times (its page tool, in the table, never) and one of its two ways to write text worked 3 of 24 times. In earlier runs with older versions
+Deepdive got 3 forms wrong, 2 of them when Edge had put a new tab over the page. The logs: [run 1](https://github.com/faysaliteng/deepdive-windows-test/actions/runs/51339174957),
+[run 2](https://github.com/faysaliteng/deepdive-windows-test/actions/runs/51339193874); [the script](https://github.com/faysaliteng/deepdive-windows-test/tree/bench). The other projects were compared by reading, not by running.
 
 ## The app
 
@@ -171,20 +209,44 @@ window in the background, without your mouse. localdive runs on your own compute
 
 - **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
-- **Claude.** One button adds Deepdive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy. No key needed.
+- **Another AI service.** An address, a key and a model name: any service with the OpenAI chat format works when its model calls functions and sees pictures. While a
+  job runs, that service receives the words on your screen, and pictures of it when words are not enough.
+- **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds Deepdive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
+- **Voice.** Click the microphone, hold the keys of the small bar, or turn on "Hey Deepdive" and just say it. When a job is done it keeps listening for a while, so you
+  can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
 - **The small bar.** Command+Shift+Space (Ctrl+Shift+Space on Windows) opens it over any app. You can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
 - **History and settings.** Your last 50 jobs, encrypted, or no history at all; when it asks; pace; opening at sign-in.
 
-**Get it:** the app is at version 0.6.0; "show me how" and Claude without an API key inside the app come with 0.7.0 and work from this folder today. [Releases](https://github.com/faysaliteng/deepdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
+**Get it:** [Releases](https://github.com/faysaliteng/deepdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
 They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
 and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
 
 ```bash
 npm run app
 ```
+
+### Voice
+
+Voice is off until you turn it on. The app then fetches one of two speech models, once:
+
+| Model | Download | Languages | Good for |
+| --- | --- | --- | --- |
+| Quick | 328 MB | 25 European ones | the fastest answer |
+| Precise | 560 MB | 45, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish | single words and names |
+
+- **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
+- **After a job it listens on**, for 45 seconds, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
+  Deepdive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
+- **How well it hears.** With computer voices speaking natural English, "Hey Deepdive" was heard 29 of 32 times with Quick and 32 of 32 with Precise; in 128 other sentences
+  it never thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's
+  microphone: "Hey Deepdive, open Calculator and work out 63 times 27", then "Now divide that by nine", each done about 4 s after it was heard.
+- **Where it is weak.** A single stop word in one of 17 languages was understood 24 of 55 times with Quick and 36 of 55 with Precise. Escape twice always stops.
+  With the model loaded, the app needs about 0.85 GB of memory. With "Hey Deepdive" off, it gives that back after five minutes without use.
+- **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), the ear for
+  speech is Silero VAD (MIT), and all run in sherpa-onnx (Apache 2.0).
 
 ## Install
 
@@ -233,20 +295,35 @@ API key is needed. This is one picture per step, not the live stream described b
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `deepdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac" or "this PC", at the end "Deepdive is done")
-  and Deepdive's own pointer, which makes a wave where it clicks. Neither is in Claude's pictures, and clicks go through both.
+  and Deepdive's own pointer, which goes to every place it clicks or types and makes a wave there. Neither is in Claude's pictures, and clicks go through both.
 - Nothing is written to disk and no port is opened. On macOS the host app needs Accessibility and Screen Recording.
+
+## Its own pointer
+
+| | macOS | Windows |
+| --- | --- | --- |
+| Your mouse | is never moved | is borrowed for about 0.03 s per click, then it is back where you had it |
+| Your keyboard | stays with the window you went to | the keys go to the app in front, which is the one Deepdive works in |
+| The window on top | the app Deepdive works in, so that you can watch. Go to another window and it stays on top while you click or type there; after 10 seconds without that, Deepdive's comes back | the app Deepdive works in |
+| It waits for you | only while you click or type in the very app it works in | while you click or type; moving the mouse is fine |
+
+On a Mac this covers clicks, double clicks, dragging, scrolling, typing, shortcuts, the app's menus, pop-up lists and the dialogs for opening and saving, tried in Calculator, TextEdit, Finder,
+Terminal and Brave. An app that is on another desktop or fills the whole screen is brought to the front first. The menu you see open while Deepdive chooses something is its own drawing of
+the app's menu, so that yours is never touched.
 
 ## How it works on its own
 
 - **With a live model.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
   something changes); its function calls run the moment they arrive. That needs an **OpenAI Realtime** key (`gpt-realtime-2.1`)
   or a **Gemini Live** key.
+- **With any chat model.** The model gets the screen in words: what can be clicked and where, the open menu, the text on the page. With DeepSeek Flash an answer
+  took about 1.1 s that way and 4.2 s with a picture. It gets a picture when the words do not say enough, or when it asks for one. Password fields are left out of both.
 - **With Claude Code, no key.** If it is installed and signed in, it gives the steps through the tools above and nothing else: no shell, no files,
   none of your settings, hooks or other servers. Your task is on no command line.
 - **One command vocabulary** as function calls: click, drag, type, key, scroll, open, look, wait, say, ask, done, and
   `do` for several steps in one answer. Each carries the id of the picture it was based on; a command based on a stale picture is refused.
-- **Pixel clicks.** A click goes to the picture's pixel position as a real mouse event. It is never moved to an
-  accessibility element. With OpenAI, a click first gets an enlarged, gridded cut-out for a second, finer aim.
+- **Pixel clicks.** A click goes to the picture's pixel position as a mouse event: on a Mac to the window that lies there, on Windows to
+  the screen. A click by name goes to the middle of that control. With OpenAI, a click first gets an enlarged, gridded cut-out for a second, finer aim.
 - **Accessibility is evidence, not aim.** It tells the safety gate what lies under the point, protects password
   fields, checks which app and window are in front, and checks numbers in the final answer against the screen.
 - **The prompt is the permission; safety is in code.** A gate decides locally before every click, keystroke and key combo:
@@ -255,7 +332,7 @@ API key is needed. This is one picture per step, not the live stream described b
   fast model, then the main model), it runs alongside, and its refusal stops the run; a step already made stays made.
   `approvals: 'ask'` asks per app and per risky step instead. A fail-closed audit hook refuses the action when the ledger
   cannot be written.
-- **The user owns the input.** Their own mouse or keyboard pauses the agent at once, queued commands are
+- **The user owns the input.** Their click or key [in its way](#its-own-pointer) pauses the agent at once, queued commands are
   dropped, commands based on frames older than that input are refused, and Escape twice stops. Nothing is stored
   except an expiring journal the host may encrypt. Streaming happens only during a task, and the host is told
   when it is on.
@@ -351,7 +428,7 @@ test/               runs with `npm test`; the one test that needs a live server 
 npm test                              # every test, no network, no real home folder touched
 DEEPDIVE_LIVE_BASE_URL=… DEEPDIVE_LIVE_API_KEY=… DEEPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
-node test/windows-live.js pictures    # Windows only: 30 checks in real apps
+node test/windows-live.js pictures    # Windows only: 32 checks in real apps
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
