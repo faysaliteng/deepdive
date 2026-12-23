@@ -58,7 +58,7 @@ function createSign(badge, onEvent = () => {}) {
   const working = () => { badge.show(NOTE); if (badge.pointer) badge.pointer(); };
   return {
     hud: {
-      label: (t) => { badge.show(/approval/i.test(t) ? 'Waiting for your approval' : /^About to /.test(t) ? t.slice(0, 60) : NOTE); if (badge.pointer) badge.pointer(); },
+      label: (t) => { const theirs = /^Your turn: /.test(t); badge.show(/approval/i.test(t) ? 'Waiting for your approval' : theirs || /^About to:? /.test(t) ? t.slice(0, 70) : NOTE); if (theirs && badge.dim) badge.dim(); else if (badge.pointer) badge.pointer(); },
       cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)),
       pulse: () => { if (badge.pulse) badge.pulse(); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),

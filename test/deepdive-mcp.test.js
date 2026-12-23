@@ -256,6 +256,12 @@ test('mcp: the sign stays when a task goes on in a next job, says when it is don
   b.done(30); await wait(80); assert.ok(made[0].dead);
 });
 
+test('mcp: the sign says what is about to happen and when it is the person\'s turn', () => {
+  const { createSign, NOTE } = require('../src/badge'); const said = []; const { hud } = createSign({ show: (t) => said.push(t), pointer: () => said.push('pointer'), dim: () => said.push('pale') });
+  for (const t of ['Your turn: type your password', 'Deepdive is watching your screen', 'About to send (Esc twice to stop)', 'About to: empty the bin', 'Waiting for your approval']) hud.label(t);
+  assert.deepStrictEqual(said, ['Your turn: type your password', 'pale', NOTE, 'pointer', 'About to send (Esc twice to stop)', 'pointer', 'About to: empty the bin', 'pointer', 'Waiting for your approval', 'pointer']);
+});
+
 test('mcp: also a job that is stopped leaves its sign for a moment, saying so', () => {
   const { createSign } = require('../src/badge'); const said = []; const sign = createSign({ show() {}, done: (ms, title) => said.push([ms >= 3000, title]), hide: () => said.push('gone at once') });
   sign.emit({ kind: 'ended', status: 'stopped' }); sign.hud.clear(); sign.emit({ kind: 'ended', status: 'done' }); sign.hud.clear();
