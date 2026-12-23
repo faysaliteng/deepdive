@@ -89,7 +89,7 @@ function target(c) { return c.id ? c.id : (c.label != null ? JSON.stringify(Stri
 function describe(c) {
   if (!c) return '';
   switch (c.cmd) {
-    case 'type': return `type ${c.id ? c.id + ' ' : ''}${JSON.stringify(c.text.length > 40 ? c.text.slice(0, 40) + '…' : c.text)}`;
+    case 'type': return `type ${c.id ? c.id + ' ' : ''}${c.secret ? '(a password or code)' : JSON.stringify(c.text.length > 40 ? c.text.slice(0, 40) + '…' : c.text)}`;
     case 'click': return c.id || c.label != null ? `click ${target(c)}` : `click ${c.x} ${c.y}`;
     case 'key': return `key ${c.combo}`;
     case 'scroll': return `scroll ${c.id ? c.id + ' ' : ''}${c.direction} ${c.amount}`;
@@ -317,6 +317,7 @@ function createLoop(deps = {}) {
     // The gate rules first (and, behind them, the two-tier judge). Nothing below runs without its verdict.
     const input = { command: c, element: el, app, focused, request: run.task, screenText: view.text, elements: snapshot ? snapshot.elements : [], focusKnown: snapshot ? snapshot.focusKnown : null };
     const verdict = judge ? await judge.judge(input) : { ...gate.decide(input), tier: 'rules' };
+    if (c.cmd === 'type' && !verdict.page && /^(secure-field|captcha-or-code)$/.test(verdict.rule)) c.secret = true; // typed, and written down nowhere
     run.timing.judge.push(now() - tj);
     if (verdict.tier && verdict.tier !== 'rules') { log({ kind: 'judged', cmd: safe, tier: verdict.tier, verdict: verdict.verdict, ms: verdict.ms }); emit({ type: 'deepdive', kind: 'judged', runId: run.runId, command: safe, tier: verdict.tier, verdict: verdict.verdict, reason: verdict.reason }); }
     if (verdict.verdict === 'deny') {

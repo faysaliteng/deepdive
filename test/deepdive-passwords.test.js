@@ -88,16 +88,67 @@ test('live: a password field in the same place on the next page is a new one', a
   assert.match((await pc.do('click', { x: 100, y: 100 })).note, /password field/); assert.strictEqual(pc.clicks(), 2); assert.ok(!pc.events.some((e) => e.kind === 'your_turn')); await pc.end();
 });
 
-test('live: in Safari a form is sent only after the list at the field is gone, by itself or put away', async () => {
+test('live: in Safari the list at a field is gone after typing, by itself or put away, before anything else is done', async () => {
   const run = async (o) => { let open = 0; let left = o.stays ? 1e9 : 3; const seen = []; const listAt = async (a) => { open++; seen.push(a); return { ok: true, open: !!o.list && left-- > 0 }; };
-    const pc = form({ native: { listAt } }, { trustGiven: true, platform: 'darwin', listMs: 9000 }); const keys = () => pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo);
-    if (o.stays) { const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') left = 0; return push(c); }; }
+    const pc = form({ native: { listAt }, front: o.front }, { trustGiven: true, platform: 'darwin', listMs: 9000 }); const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') left = 0; return push(c); };
     await pc.begin('sign in'); await pc.do('click', { x: 100, y: 100 }); for (const [n, a] of o.steps) { const r = await pc.do(n, a); assert.strictEqual(r.ok, true, JSON.stringify(r)); } await pc.end();
-    return { keys: keys(), text: typed(pc), open, seen }; };
+    return { did: pc.calls.filter((c) => c[0] === 'key' || c[0] === 'type').map((c) => (c[0] === 'key' ? c[1].combo : 'type')).filter((x, i, l) => x !== l[i - 1]), text: typed(pc), open, seen }; };
   const one = [['type', { text: 'Given-by-the-user-7\n', given: true }]]; const two = [['type', { text: 'Given-by-the-user-7', given: true }], ['key', { combo: 'return' }]];
   for (const steps of [one, two]) {
-    let r = await run({ steps, list: true }); assert.deepStrictEqual([r.keys, r.text], [['return'], 'Given-by-the-user-7'], 'it closed by itself'); assert.strictEqual(r.open, 4); assert.strictEqual(r.seen[0].pid, 7); assert.ok(r.seen[0].w > 0);
-    r = await run({ steps, list: true, stays: true }); assert.deepStrictEqual(r.keys, ['escape', 'return'], 'it was put away'); r = await run({ steps }); assert.deepStrictEqual(r.keys, ['return']);
+    let r = await run({ steps, list: true }); assert.deepStrictEqual([r.did, r.text], [['type', 'return'], 'Given-by-the-user-7'], 'it closed by itself'); assert.strictEqual(r.open, 4); assert.strictEqual(r.seen[0].pid, 7); assert.ok(r.seen[0].w > 0);
+    r = await run({ steps, list: true, stays: true }); assert.deepStrictEqual(r.did, ['type', 'escape', 'return'], 'it was put away'); r = await run({ steps }); assert.deepStrictEqual(r.did, ['type', 'return']);
+    r = await run({ steps, list: true, stays: true, front: { name: 'Google Chrome', bundleId: 'com.google.Chrome', pid: 8 } }); assert.deepStrictEqual([r.did, r.open], [steps === one ? ['type'] : ['type', 'return'], 0], 'only Safari has it');
   }
-  const chosen = await run({ steps: [['type', { text: 'Given-by-the-user-7', given: true }], ['key', { combo: 'tab' }], ['key', { combo: 'return' }]], list: true, stays: true }); assert.deepStrictEqual([chosen.keys, chosen.open], [['tab', 'return'], 0], 'only a Return right after the typing');
+});
+
+test('live: a user name with a dot in a form is no web address: nothing is taken away behind it, and the list at it is put away', async () => {
+  for (const [app, listed] of [[{ name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 }, true], [{ name: 'Google Chrome', bundleId: 'com.google.Chrome', pid: 7 }, false]]) for (const page of [true, false]) {
+    let open = true; const listAt = async () => ({ ok: true, open }); const pc = computer({ front: app, controls: [{ ...button('User name', 100, 100), kind: 'text field', role: 'AXTextField', app }], native: { front: async () => app, listAt }, deps: { platform: 'darwin' } });
+    const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') open = false; return push(c); }; pc.focus = { role: 'AXTextField', label: 'User name', secure: false, page, frame: { x: 90, y: 90, w: 20, h: 20 } };
+    await pc.begin('sign in'); assert.strictEqual((await pc.do('type', { text: 'sam.miller\n' })).ok, true); await pc.end(); const keys = pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo); const text = typed(pc);
+    if (!page) { assert.deepStrictEqual([text, keys], ['sam.miller', ['forwarddelete', 'return']], 'the address bar'); continue; }
+    assert.deepStrictEqual([text, keys], listed ? ['sam.miller', ['escape', 'return']] : ['sam.miller\n', []], app.name);
+  }
+  const raw = { snap: 'x', nodes: [{ i: 1, p: 0, role: 'AXWindow', title: 'W', x: 0, y: 0, w: 800, h: 600 }, { i: 2, p: 1, role: 'AXTextField', title: 'Address', x: 10, y: 10, w: 300, h: 20 }, { i: 3, p: 1, role: 'AXWebArea', x: 0, y: 40, w: 800, h: 560 }, { i: 4, p: 3, role: 'AXTextField', title: 'User name', x: 10, y: 80, w: 200, h: 20 }] };
+  for (const [i, page] of [[1, false], [3, true]]) assert.strictEqual(buildSnapshot({ ...raw, nodes: raw.nodes.map((n, k) => (k === i ? { ...n, focused: true } : n)) }).focus.page, page);
+});
+
+test('live: when Safari asks to keep the password that was just sent, it is answered "not now" before the next picture, and one that comes late before the next step', async () => {
+  const ASK = { words: 'Do you want to save the password for \u201csam\u201d on \u201cshop.example\u201d?', buttons: ['Save Password', 'Not Now'], secure: false, frame: { x: 180, y: 80, w: 60, h: 60 } };
+  const run = async ({ send, next, sheet = ASK, front, takes, late }) => { const pc = form({ native: { listAt: async () => ({ ok: true, open: false }) }, front }, { trustGiven: true, platform: 'darwin', saveMs: 5000, askMs: 1e9 }); const after = pc.after; let sentIt = false;
+    pc.after = (name, a) => { after(name, a); if ((name === 'key' && a.combo === 'return') || (name === 'click' && a.x === 200 && !sentIt)) { sentIt = true; pc.focus = null; if (!late) pc.sheet = sheet; } else if (takes && name === 'click') pc.sheet = null; if (name === 'key' && a.combo === 'escape') pc.sheet = null; };
+    await pc.begin('sign in'); await pc.do('click', { x: 100, y: 100 }); for (const [n, a] of send) assert.strictEqual((await pc.do(n, a)).ok, true); if (late) { assert.strictEqual((await pc.do('key', { combo: 'cmd+l' })).ok, true); pc.sheet = sheet; } const open = !!pc.sheet; const first = pc.calls.filter((c) => c[0] === 'key' && c[1].combo === 'escape').length; const from = pc.calls.length; const res = await pc.do(...next); await pc.end();
+    return { res, open, first, did: pc.calls.slice(from).filter((c) => c[0] !== 'activate').map((c) => (c[0] === 'key' ? c[1].combo : c[0])).filter((x, i, l) => x !== l[i - 1]) }; };
+  const P = ['type', { text: 'Given-by-the-user-7', given: true }]; const ways = [[['type', { text: 'Given-by-the-user-7\n', given: true }]], [P, ['key', { combo: 'return' }]], [P, ['click', { x: 200, y: 100 }]]];
+  for (const send of ways) { const r = await run({ send, next: ['key', { combo: 'cmd+l' }] }); assert.deepStrictEqual([r.res.ok, r.open, r.first, r.did], [true, false, 1, ['cmd+l']], 'closed before the step is back'); }
+  const yes = await run({ send: ways[0], next: ['key', { combo: 'return' }], late: true }); assert.deepStrictEqual([yes.res.ok, yes.res.stale, yes.did], [false, true, ['escape']], 'a Return never says yes'); assert.match(yes.res.reason, /not now/);
+  const own = await run({ send: ways[0], next: ['click', { x: 200, y: 100 }], late: true }); assert.deepStrictEqual([own.did, own.res.ok], [['click'], false], 'a click on the question goes there, and it is told when the browser did not take it'); assert.match(own.res.reason, /only from the user/);
+  const taken = await run({ send: ways[0], next: ['click', { x: 200, y: 100 }], takes: true, late: true }); assert.deepStrictEqual([taken.did, taken.res.ok], [['click'], true]);
+  for (const next of [['key', { combo: 'escape' }], ['click', { target: 'Not Now' }]]) { const r = await run({ send: ways[0], next, late: true }); assert.deepStrictEqual([r.res.ok, r.did], [true, ['escape']], 'the step that says so itself is done with it'); assert.match(r.res.note, /nothing was saved in the browser/); }
+  const late = await run({ send: ways[0], next: ['key', { combo: 'cmd+t' }], late: true }); assert.deepStrictEqual(late.did, ['escape', 'cmd+t'], 'a slow site: the question comes a step later');
+  const other = await run({ send: ways[0], next: ['key', { combo: 'cmd+l' }], sheet: { ...ASK, words: 'Delete this page?' } }); assert.deepStrictEqual(other.did, ['cmd+l'], 'another question is not touched'); assert.deepStrictEqual((await run({ send: ways[0], next: ['key', { combo: 'cmd+l' }], sheet: { ...ASK, secure: true } })).did, ['cmd+l'], 'a sheet that asks for a password is no such question');
+  const chrome = await run({ send: ways[0], next: ['key', { combo: 'cmd+l' }], front: { name: 'Google Chrome', bundleId: 'com.google.Chrome', pid: 7 } }); assert.deepStrictEqual(chrome.did, ['cmd+l']);
+  const raw = { snap: 'q', nodes: [{ i: 1, p: 0, role: 'AXWindow', title: 'W', x: 0, y: 0, w: 800, h: 600 }, { i: 2, p: 1, role: 'AXSheet', x: 200, y: 100, w: 260, h: 240 }, { i: 3, p: 2, role: 'AXGroup', x: 200, y: 100, w: 260, h: 240 }, { i: 4, p: 3, role: 'AXStaticText', value: 'Do you want to save it?', x: 210, y: 110, w: 200, h: 20 }, { i: 5, p: 3, role: 'AXButton', title: 'Not Now', x: 210, y: 200, w: 200, h: 20 }, { i: 6, p: 1, role: 'AXButton', title: 'Reload', x: 10, y: 10, w: 20, h: 20 }] };
+  assert.deepStrictEqual(buildSnapshot(raw).sheet, { words: 'Do you want to save it?', buttons: ['Not Now'], secure: false, frame: { x: 200, y: 100, w: 260, h: 240 } }); const more = (role, subrole) => buildSnapshot({ ...raw, nodes: [...raw.nodes, { i: 7, p: 3, role, subrole, x: 210, y: 140, w: 200, h: 20 }] }).sheet.secure; assert.deepStrictEqual([more('AXTextField'), more('AXTextField', 'AXSecureTextField')], [false, true], 'the user name may stand in it'); assert.strictEqual(buildSnapshot({ ...raw, nodes: raw.nodes.filter((n) => n.i === 1 || n.i === 6) }).sheet, null);
+});
+
+test('live: the field that Safari\'s list had covered in the picture can be clicked in the same answer; in another browser, or when something else comes to light, it cannot', async () => {
+  const run = async (front, after) => { const name = { kind: 'text field', role: 'AXTextField', label: 'User name', x: 100, y: 100 }; const pc = computer({ controls: [name, { kind: 'cell', role: 'AXCell', label: '', x: 100, y: 180 }], front, native: { listAt: async () => ({ ok: true, open: false }) }, deps: { platform: 'darwin' } });
+    pc.after = (n) => { if (n === 'type') pc.controls = [name, after]; }; await pc.begin('sign in as kim'); const r = await pc.do('do', { steps: [{ action: 'click', x: 100, y: 100 }, { action: 'type', text: 'kim' }, { action: 'click', x: 100, y: 180 }] }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
+  const safari = { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 }; const below = { kind: 'text field', role: 'AXTextField', label: 'Your password', x: 100, y: 180 };
+  assert.deepStrictEqual(await run(safari, below), [true, 2]); assert.deepStrictEqual(await run({ name: 'Google Chrome', bundleId: 'com.google.Chrome', pid: 7 }, below), [false, 1]); assert.deepStrictEqual(await run(safari, button('Delete all', 100, 180)), [false, 1]);
+});
+
+test('live: what the model types into a password field itself stands in no log and no event; a page that mentions a check keeps the other rules', async () => {
+  const pc = form(); await pc.begin('open an account'); await pc.do('click', { x: 100, y: 100 }); const r = await pc.do('type', { text: 'Chosen-by-the-model-9' }); assert.strictEqual(r.ok, true); await pc.end();
+  assert.match(typed(pc), /Chosen-by-the-model-9/); assert.ok(!JSON.stringify([pc.events, pc.ledger || [], pc.logs || []]).includes('Chosen-by-the-model-9'), 'written down somewhere');
+  const gate = require('../src/gate'); const app = { name: 'Safari', bundleId: 'com.apple.Safari' }; const at = (command, element, more) => gate.decide({ command, element, app, screenText: 'Lamp shop. This site is protected by reCAPTCHA', ...more }).verdict;
+  assert.strictEqual(at({ cmd: 'click', id: 'e1' }, { kind: 'button', label: 'Next' }), 'allow'); assert.strictEqual(at({ cmd: 'click', id: 'e1' }, { kind: 'button', label: 'Pay now' }), 'confirm'); assert.strictEqual(at({ cmd: 'click', id: 'e1' }, { kind: 'button', label: 'Delete account' }), 'confirm');
+  assert.strictEqual(at({ cmd: 'type', text: 'rm -rf /' }, null, { app: { name: 'Terminal', bundleId: 'com.apple.Terminal' } }), 'deny');
+});
+
+test('live: the temporary mail address: every action goes where it says, also in the words the MCP tools use', async () => {
+  const asked = []; const mail = { create: async () => { asked.push('new'); return { address: 'a@b.example' }; }, address: () => 'a@b.example', inbox: async () => { asked.push('inbox'); return []; }, read: async (id) => { asked.push(`read ${id}`); return { id }; }, wait: async (o) => { asked.push(`wait ${o.timeoutMs}`); return { found: true, code: '123456' }; } };
+  const pc = computer({ controls: [], deps: { mail } }); await pc.begin('open an account'); assert.strictEqual((await pc.do('mail', { action: 'new' })).address, 'a@b.example'); assert.strictEqual((await pc.do('mail', { mail: 'wait', ms: 5000 })).code, '123456'); await pc.do('mail', { mail: 'read', id: '7' }); await pc.end();
+  assert.deepStrictEqual(asked, ['new', 'wait 5000', 'read 7']);
 });

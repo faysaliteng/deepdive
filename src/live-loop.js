@@ -135,7 +135,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 450, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere, mail = null,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
@@ -179,7 +179,7 @@ function createLiveLoop(deps = {}) {
     if (current && current.status === 'running') throw Object.assign(new Error('Deepdive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('Deepdive needs a live-video model (a realtime session)'), { code: 'no_live' });
     const prof = speedProfile(speed);
-    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
+    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
       verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
@@ -284,7 +284,7 @@ function createLiveLoop(deps = {}) {
       // A password field with focus: no picture at all until focus moves (frame hold).
       // One that was filled in when it was first seen is the browser's work: it stays black in the picture, and the job goes on.
       const box = snap && snap.focus && snap.focus.secure ? snap.focus : null; const at = box ? spot(box.frame) : '';
-      if (!box) r.field = null; else if (!r.field || r.field.at !== at) r.field = { at, open: !!box.frame && (box.filled === true || (approvals === 'task' && (trustGiven || vault || speaks(r.given)))) }; // or the user has given the password
+      if (!box) r.field = null; else if (!r.field || r.field.at !== at) r.field = { at, open: !!box.frame && (box.filled === true || approvals === 'task') }; // or Deepdive fills it in: the field itself is black in every picture
       r.held = !!(box && !r.field.open);
       if (r.held) { log({ kind: 'frame_held' }); if (await personDoes('type your password, then I go on')) { r.held = false; return sendOne(true, { respond, region }); } return 0; }
       if (snap && r.scope) { const again = await scopeTo(snap); if (again) st = (await watcher.status()) || st; }
@@ -450,16 +450,38 @@ function createLiveLoop(deps = {}) {
     /** The app that is in front right now, and whether macOS reports secure keyboard entry; null when the layer cannot say. */
     const frontNow = async () => { if (typeof native.front !== 'function') return null; try { const f = await native.front(); return f ? { app: f.front || f, secureInput: !!f.secureInput } : null; } catch (_) { return null; } };
     /** Keystrokes land in whatever is in front: make sure that is the judged app (an approval card or another app may have taken over). */
-    // Safari opens a list of its own at a name or password field, and a Return goes to that list as long as it is there: it would offer
-    // the user's own accounts instead of sending the form. So the list is let go, or put away, before a Return that follows typing.
+    // Safari opens a list of its own at a name or password field. It covers the field below, and a Return goes to it as long as it is there: it
+    // would offer the user's own accounts instead of sending the form. So once something is typed the list is let go, or put away.
     const lists = (appInfo, pid) => platform === 'darwin' && !pid && !!native.listAt && /^com\.apple\.Safari/.test(String((appInfo && appInfo.bundleId) || ''));
-    const listGone = async (at) => {
-      if (!at || !at.frame) return; const open = async () => { try { return !!(await native.listAt({ ...at.frame, pid: at.pid })).open; } catch (_) { return false; } };
-      for (const t1 = now(); await open();) {
-        if (!stillGood() || r.paused) return;
-        if (now() - t1 >= listMs) { await native.key({ combo: 'escape' }); for (const t2 = now(); now() - t2 < listMs && await open();) await sleep(40); return; }
+    const listGone = async (frame, appInfo) => {
+      if (!frame) return; const open = async () => { try { return !!(await native.listAt({ ...frame, pid: appInfo.pid })).open; } catch (_) { return false; } };
+      await sleep(60);
+      for (let from = now(), away = false; stillGood() && !r.paused && await open();) {
+        if (now() - from >= listMs) { if (away) return; away = true; await native.key({ combo: 'escape' }); from = now(); }
         await sleep(40);
       }
+    };
+    // The first address of a job goes into a new tab: the page the user had open, maybe with a form half filled in, stays. Unless the task is about
+    // that very page, or the tab is an empty one.
+    const newTab = async (appInfo) => {
+      if (r.tabs.has(appInfo.pid)) return false; r.tabs.add(appInfo.pid); if (HERE.test(`${r.task} ${r.words}`)) return false;
+      const v = await appSnapshot(); const n = frontWindow(v); const w = ((v && v.windows) || [])[n ? n - 1 : 0]; if (!v || !w || EMPTY_TAB.test(String(w.title || '').trim())) return false;
+      await native.key({ combo: platform === 'darwin' ? 'cmd+t' : 'ctrl+t' }); log({ kind: 'new_tab' });
+      for (const from = now(); stillGood() && !r.paused && now() - from < tabMs;) { await sleep(60); const s = await appSnapshot(); const f = s && s.focus; const k = frontWindow(s); const t = ((s && s.windows) || [])[k ? k - 1 : 0]; if (f && !f.page && /field|text|combo/i.test(`${f.kind || ''} ${f.role || ''}`) && (!t || t.title !== w.title)) break; }
+      return true;
+    };
+    // After a password was sent Safari asks whether to keep it, in a sheet that takes the next keys: a Return would say yes. Nobody gave that order, so
+    // it is answered with "Not Now", unless the step is a click on the question itself. It is there about 0.3 s after the form was sent, on a slow site later.
+    // A sheet with a password field in it is no such question: it asks for a password.
+    // It is answered at once, so that the next picture is the page and not the question; one that comes later is answered before the next step.
+    const sent = async () => { if (r.mayAsk) { r.mayAsk = false; r.sentAt = now(); await notNow({ name: 'sent' }); } };
+    const saveAsked = async () => { const v = await appSnapshot(); const s = v && v.sheet; return s && s.buttons.length >= 2 && !s.secure && speaks(s.words) ? s : null; };
+    const notNow = async (call, name, at) => {
+      if (!r.sentAt) return false; if (now() - r.sentAt > askMs) { r.sentAt = 0; return false; } let s = null; while (stillGood() && !r.paused && !(s = await saveAsked()) && now() - r.sentAt < saveMs) await sleep(60);
+      r.onAsked = false; if (!s || !stillGood() || r.paused) return false; r.sentAt = 0;
+      const f = s.frame; if (call.name === 'click' && !NOT_NOW.test(String(name || '').trim()) && (name ? s.buttons.some((b) => b.toLowerCase() === String(name).trim().toLowerCase()) : at && f && at.x >= f.x && at.x <= f.x + f.w && at.y >= f.y && at.y <= f.y + f.h)) { r.onAsked = true; return false; }
+      await native.key({ combo: 'escape' }); for (let i = 0; i < 25 && stillGood() && !r.paused && await saveAsked(); i++) await sleep(60);
+      log({ kind: 'not_now' }); return true;
     };
     const keepFront = async (appInfo) => {
       if (r.mode === 'background' || !appInfo || !(appInfo.pid > 0)) return true;
@@ -774,7 +796,7 @@ function createLiveLoop(deps = {}) {
           return finish({ ok: stillGood(), waitedMs: now() - t1 });
         }
         case 'mail': {
-          const m = String(a.action || 'new').toLowerCase();
+          const m = String(a.mail || a.action || 'new').toLowerCase();
           try {
             if (m === 'new') return finish({ ok: true, ...(await mailSvc.create()) });
             if (m === 'inbox') return finish({ ok: true, address: mailSvc.address(), messages: await mailSvc.inbox() });
@@ -790,6 +812,10 @@ function createLiveLoop(deps = {}) {
       if (a.proof) await noteExpected(String(a.proof));
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name);
+      if (await notNow(call, byName, aims && !byName && fr ? toPoint(a.x, a.y, fr.meta) : null)) {
+        if (call.name === 'key' ? /^esc(ape)?$/i.test(String(a.combo || '').trim()) : call.name === 'click' && NOT_NOW.test(String(byName || '').trim())) return finish({ ok: true, note: 'The browser had asked whether to save the password; that is closed now, nothing was saved in the browser.' });
+        if (call.name === 'key' && /^(return|enter|space)$/i.test(String(a.combo || '').trim())) return finish({ ok: false, stale: true, reason: 'the browser had asked whether to save the password; that was answered with "not now", so this key was not pressed. Look at the fresh picture' });
+      }
       let named = byName ? await byItsName(byName) : null;
       // An app sets the check marks of a closed menu about a second after a change: until then they tell how it was before.
       if (named && named.menu && typeof a.on === 'boolean' && typeof named.state === 'boolean' && r.changedAt && now() - r.changedAt < 1300) { await sleep(1300 - (now() - r.changedAt)); named = await byItsName(byName); }
@@ -835,7 +861,8 @@ function createLiveLoop(deps = {}) {
       if (pt && a.known && !under) return finish({ ok: false, stale: true, reason: 'no known control under that point; look at the new frame first' });
       const was = pt && a.planned != null && r.plan ? r.plan[a.planned] || { under: '' } : null;
       // A list lay open over that place in the picture, and this group has just chosen from it: what stands there now is what was meant.
-      const uncovered = !!was && a.planned > 0 && !!was.el && /^menu item$/.test(was.el.kind) && !!el && !!el.label && !/menu/.test(el.kind);
+      // So it is with the list Safari opens under a field: it is gone after the typing, and the field below it is what was meant.
+      const uncovered = !!was && a.planned > 0 && !!was.el && !!el && ((/^menu item$/.test(was.el.kind) && !!el.label && !/menu/.test(el.kind)) || (lists(r.appInfo, r.mode === 'background') && /^(cell|row|table|list)$/.test(was.el.kind) && !was.el.label && /field/.test(el.kind)));
       if (was && !placed && !uncovered && was.under !== under && !sameSurface(was.el, el) && !isNamed(el, a.target)) return finish({ ok: false, stale: true, reason: `the control at that point changed (${was.under || 'nothing known'}, now ${under || 'nothing known'})` });
       // A web page's elements belong to the browser's helper process, those of an open or save dialog to macOS's panel
       // service: judge them as the app they are shown in, the one in front.
@@ -891,10 +918,10 @@ function createLiveLoop(deps = {}) {
         cmd.text = p.secret + (/\n$/.test(cmd.text) ? '\n' : ''); a.given = true; r.fromVault = true;
         r.hint = a.password === 'new' ? `A new password for ${p.user} at ${site} was made, saved on this computer and typed. If the form asks for it again, type with password: "new" there too. Tell the user at the end that it is saved in Deepdive.` : `The saved password of ${p.user} was typed.`;
       }
-      // A password or a code that the user gave: theirs to be typed. One that they did not give is never typed.
-      const wants = approvals === 'task' && call.name === 'type' && verdict.verdict === 'handover' && (verdict.rule === 'secure-field' || verdict.rule === 'captcha-or-code');
-      if (wants && (r.fromVault || holds(r.given, cmd.text) || (trustGiven && a.given === true && !covered(cmd.text)))) {
-        safe = verdict.rule === 'secure-field' ? 'type the password' : 'type the code'; const secret = String(cmd.text).replace(/[\r\n]+$/, ''); if (!r.typedSecrets.includes(secret)) r.typedSecrets.push(secret);
+      // Whatever goes into a password or code field is typed, and stands in no log, no history and no answer to the model.
+      const wants = call.name === 'type' && !verdict.page && (verdict.verdict === 'allow' || (approvals === 'task' && verdict.verdict === 'handover')) && (verdict.rule === 'secure-field' || verdict.rule === 'captcha-or-code');
+      if (wants && (r.fromVault || holds(r.given, cmd.text) || (trustGiven && a.given === true && !covered(cmd.text)) || verdict.verdict === 'allow')) {
+        safe = verdict.rule === 'secure-field' ? 'type the password' : 'type the code'; const secret = String(cmd.text).replace(/[\r\n]+$/, ''); if (!r.typedSecrets.includes(secret)) r.typedSecrets.push(secret); if (verdict.rule === 'secure-field' && lists(appInfo, r.mode === 'background')) r.mayAsk = true;
         verdict = { ...verdict, verdict: 'allow', rule: r.fromVault ? 'vault' : 'given' }; r.fromVault = false;
         if (view && view.focus && view.focus.filled && !r.paused && stillGood()) await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a', pid: r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined }); // in place of what stands there
       }
@@ -953,12 +980,14 @@ function createLiveLoop(deps = {}) {
         if (call.name !== 'click') menuOn([]);
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
         const before = r.bar; r.bar = ''; // the address bar: just opened, or just typed in
-        const typedIn = r.typedIn; r.typedIn = null; // the field of the step before, when that was typing
         if (call.name === 'click') {
-          cursor(pt.x, pt.y, safe.slice(0, 40), true);
+          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null;
           const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(named && named.menu ? { menu: true } : {}) });
+          if (!r.onAsked && el && /button/.test(String(el.kind || ''))) await sent();
           // The entries of a menu that is open only for Deepdive are told, no picture shows them; the person sees them on the overlay.
           let entries = ''; if ((named && named.menu && named.more) || (did && did.menu)) { try { const open = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar); menuOn(open); entries = open.filter((m) => m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} } else menuOn([]);
+          // Safari takes a click on this question only from a person's own mouse.
+          if (r.onAsked) { r.onAsked = false; let there = true; for (let i = 0; i < 12 && there; i++) { await sleep(60); there = !!(await saveAsked()); } if (there) { r.sentAt = now(); return finish({ ok: false, under, reason: 'the browser takes that click only from the user themselves. Press escape and go on: it is not needed for the task' }); } }
           return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
         }
         if (call.name === 'drag') {
@@ -976,9 +1005,11 @@ function createLiveLoop(deps = {}) {
           const address = platform === 'darwin' && text.length > 12 && gate.isBrowser(appInfo) && /^https?:\/\/\S+\s?$/.test(text);
           const long = (text.length > 80 || address) && !gate.isTerminal(appInfo);
           // A browser completes an address from its history while it is typed ("site.com/" becomes "site.com/old-page"), and Return would go there.
-          const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || ADDRESS.test(text.trim())); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
+          // "sam.miller" looks like an address, but in a form it is a name.
+          const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signs, pad, text.length));
+          const fresh = bar && await newTab(appInfo); if (!stillGood() || r.paused) return finish({ ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
           await toCaret();
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           for (const part of long ? chunksOf(body, 160) : chunksOf(body)) {
@@ -990,13 +1021,13 @@ function createLiveLoop(deps = {}) {
           }
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
-          if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid) && focused && focused.frame) r.typedIn = { frame: focused.frame, pid: appInfo.pid };
-          if (sends) { await sleep(60); await listGone(r.typedIn); r.typedIn = null; if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); typed++; }
-          return finish({ ok: true, typed }); }
+          if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) await listGone((focused && focused.frame) || r.clicked, appInfo);
+          if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
+          return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : {}) }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
-          await toCaret(); pulse(); if (/^(return|enter)$/i.test(cmd.combo)) { await listGone(typedIn); if (!stillGood() || r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' }); } if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
-          await native.key({ combo: cmd.combo, pid }); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
+          await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
+          await native.key({ combo: cmd.combo, pid }); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
         }
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });
@@ -1234,6 +1265,8 @@ const screenText = (t) => String(t || '').replace(/^\s*\[e\d+\]/gm, ' ').replace
 const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).findIndex((x) => sameRect(x.frame, snap.windowFrame)) + 1 : 0);
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
+/** The button that leaves a browser's question unanswered. */
+const NOT_NOW = /^(not now|never for this website|jetzt nicht|nicht jetzt|pas maintenant|plus tard|ahora no|agora não|non adesso|non ora|niet nu|inte nu|ikke nå|ikke nu|nie teraz|не сейчас|şimdi değil|今はしない|以后|以後再說|나중에)$/i;
 const CANCEL = /^(cancel|abbrechen|annuler|cancelar|annulla|annuleren|avbryt|anuluj|отмена|iptal|キャンセル|取消|취소|বাতিল)$/i;
 /** Whole file paths in the task: quoted ones, or without spaces. */
 function filesNamed(task) {
@@ -1248,6 +1281,9 @@ async function fileThere(p) {
 }
 /** What is typed to go somewhere, and the keys that lead to the address bar. */
 const ADDRESS = /^(?:https?:\/\/\S+|localhost(?::\d+)?(?:\/\S*)?|[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:\/\S*)?)$/i;
+/** The task is about the page that is open; and tabs with nothing in them. */
+const HERE = /\b(?:this|the current|the same|the open|my open) (?:browser )?(?:tab|page|web ?site|site|window)\b|\bin (?:diesem|dem offenen) tab\b|\bcet onglet\b|\besta pesta(?:ñ|n)a\b/i;
+const EMPTY_TAB = /^(?:$|(?:new tab|new private tab|new incognito tab|start page|about:blank|untitled|favou?rites|neuer tab|startseite|nouvel onglet|page de démarrage|nueva pestaña|nova guia|nuova scheda|nieuw tabblad)\b)/i;
 const TO_BAR = /^(?:(?:cmd|command|meta|ctrl|control)\+[lt]|f6|alt\+d)$/i;
 async function stillMissing(files, state) { const out = []; for (const f of files) if ((await state(f)) === false) out.push(f); return out; }
 

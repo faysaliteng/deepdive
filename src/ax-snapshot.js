@@ -141,12 +141,19 @@ function buildSnapshot(raw, o = {}) {
   const focusedNode = nodes.find((n) => n.focused === true) || null;
   const rf = raw && raw.focus && typeof raw.focus === 'object' ? raw.focus : null;
   let focus = null;
-  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, ...(focusedEl.secure ? { filled: focusedEl.filled, page: focusedEl.page, site: focusedEl.site } : {}), frame: focusedEl.frame };
+  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, page: siteAround(byIndex.get(focusedEl.index)).page, ...(focusedEl.secure ? { filled: focusedEl.filled, site: focusedEl.site } : {}), frame: focusedEl.frame };
   else if (focusedNode || rf) {
     const fn = focusedNode || rf;
-    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), ...(isFilled(fn) ? { filled: true } : {}), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
+    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), ...(focusedNode ? { page: siteAround(focusedNode).page } : {}), ...(isFilled(fn) ? { filled: true } : {}), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
   }
   if (focus && focus.secure && focus.frame) addFrame(focus.frame);
+  // A question of the app itself over its front window, as Safari's "Do you want to save this password?" is.
+  const asking = nodes.find((n) => n.role === 'AXSheet' && windowOf(n) === focusedWin) || null; let sheet = null;
+  if (asking) {
+    const inside = nodes.filter((n) => { for (let q = byIndex.get(n.p), k = 0; q && k < 40; q = byIndex.get(q.p), k++) if (q === asking) return true; return false; });
+    sheet = { words: clip(inside.filter((n) => n.role === 'AXStaticText').map((n) => String(n.value || n.title || n.desc || '')).join(' ').trim(), 300), buttons: inside.filter((n) => n.role === 'AXButton').map((n) => labelOf(n)).filter(Boolean),
+      secure: inside.some(isSecureNode), frame: hasFrame(asking) ? { x: Number(asking.x), y: Number(asking.y), w: Number(asking.w), h: Number(asking.h) } : null };
+  }
   // `true`/`false` from a helper that reports it; null when the helper is older and cannot say.
   const focusKnown = raw && typeof raw.focusKnown === 'boolean' ? (raw.focusKnown || !!focus) : (focus ? true : null);
   return {
@@ -162,6 +169,7 @@ function buildSnapshot(raw, o = {}) {
     secureFrames,
     webSoon: Number(raw && raw.webSoon) || 0, // ms until this browser shows what is on its pages
     focus,
+    sheet,
     focusKnown,
     stats: { nodes: nodes.length, inspected: Number(raw && raw.inspected) || nodes.length, timedOut: Boolean(raw && raw.timedOut), truncated: Boolean(raw && raw.truncated) || picked.length > elements.length, treeIncomplete: Boolean(raw && (raw.timedOut || raw.truncated)), elapsedMs: Number(raw && raw.elapsedMs) || 0 },
     resolve(id) { return byId.get(String(id || '').trim().toLowerCase()) || null; },

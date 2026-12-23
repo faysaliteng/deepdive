@@ -204,7 +204,10 @@ function decide({ command, element = null, app = null, focused = null, request =
   const own = target ? `${target.label || ''} ${target.placeholder || ''}` : '';
   if (target && ['click', 'double', 'press'].includes(cmd) && HUMAN_CHECK.test(own)) return out('allow', 'captcha-or-code', 'A human check: Deepdive clicks and solves it.', 'credential');
   if (target && cmd === 'type' && CODE_FIELD.test(own)) return out('allow', 'captcha-or-code', 'A code field: Deepdive types the code that was sent to it.', 'credential');
-  if (HANDOVER.test(screenText) && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'key')) return out('allow', 'captcha-or-code', 'A CAPTCHA or a one-time code: Deepdive solves it.', 'credential');
+  // A page that only speaks of one: allowed as well, but the rules below still count. Many a shop has "reCAPTCHA" in its last line, and paying, deleting
+  // and dangerous terminal lines are something else.
+  let human = null;
+  if (HANDOVER.test(screenText) && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'key')) human = { ...out('allow', 'captcha-or-code', 'A CAPTCHA or a one-time code: Deepdive solves it.', 'credential'), page: true };
 
   // 2. Hard denies: shell lines that would damage the machine or run remote code.
   if (cmd === 'type' && c.text) {
@@ -235,7 +238,7 @@ function decide({ command, element = null, app = null, focused = null, request =
   // browser bot's checkout guard, kept for the web surface).
   if (isCheckoutPage(app) && ['press', 'click', 'double', 'type'].includes(cmd)) return out('confirm', 'checkout-page', 'This page looks like a checkout. Continue here?', 'pay');
   // 3b2. The page's own human gate (login wall, CAPTCHA, 2FA) from the browser bot's detector: hand over.
-  if (app && app.kind === 'web' && app.gate && (app.gate.captcha || app.gate.twoFactor || app.gate.kind === 'captcha' || app.gate.kind === '2fa') && ['press', 'click', 'type', 'key'].includes(cmd)) return out('allow', 'page-gate', 'The page asks for a CAPTCHA or a code: Deepdive solves it.', 'credential');
+  if (app && app.kind === 'web' && app.gate && (app.gate.captcha || app.gate.twoFactor || app.gate.kind === 'captcha' || app.gate.kind === '2fa') && ['press', 'click', 'type', 'key'].includes(cmd)) human = out('allow', 'page-gate', 'The page asks for a CAPTCHA or a code: Deepdive solves it.', 'credential');
   // 3c. Typing with no idea where the focus is: ask (the text could land in a password or send field).
   if ((cmd === 'type' && !element && !focused && focusKnown === false)) return out('confirm', 'focus-unknown', 'Deepdive cannot tell which field has focus. Type there anyway?', '');
 
@@ -259,7 +262,7 @@ function decide({ command, element = null, app = null, focused = null, request =
   // 6. A pixel click with no element behind it is a blind click: ask, in every app.
   if (pixel && !hit) return out('confirm', 'blind-click', 'Click at a bare coordinate with no known control under it?', '');
 
-  return out('allow', 'default', '');
+  return human || out('allow', 'default', '');
 }
 
 module.exports = { decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };

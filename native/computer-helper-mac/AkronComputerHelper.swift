@@ -1561,6 +1561,22 @@ func watchStatus() -> [String: Any] {
 // snapshot so `ax_node` can press it by its own action. The live planner names pixels of a frame; this
 // snaps the pixel to the control under it when there is one (the one place Deepdive can be more exact
 // than a pixel click).
+/// An app asked about its own Open or Save window answers with the outer frame: another process draws what is inside. The system
+/// knows the button; where another window covers it on the person's screen, the way down through the children does.
+func insideFrame(_ el: AXUIElement, _ p: CGPoint, _ pid: pid_t) -> AXUIElement {
+    let frames: Set<String> = ["AXWindow", "AXSheet", "AXSplitGroup"]
+    guard frames.contains(axString(axAttr(el, kAXRoleAttribute))) else { return el }
+    let all = AXUIElementCreateSystemWide(); AXUIElementSetMessagingTimeout(all, 0.5)
+    var hit: AXUIElement? = nil, owner: pid_t = 0
+    if AXUIElementCopyElementAtPosition(all, Float(p.x), Float(p.y), &hit) == .success, let e = hit, AXUIElementGetPid(e, &owner) == .success, owner == pid, !frames.contains(axString(axAttr(e, kAXRoleAttribute))) { return e }
+    var at = el; let from = Date()
+    for _ in 0..<16 where -from.timeIntervalSinceNow < 0.25 {
+        let under = ((axAttr(at, kAXChildrenAttribute) as? [AXUIElement]) ?? []).prefix(80).filter { readNode($0).frame?.contains(p) == true }
+        guard let next = under.last else { break }
+        at = next
+    }
+    return at
+}
 func axHit(_ req: [String: Any]) throws -> [String: Any] {
     try requireTrust()
     let x = Float(num(req["x"])), y = Float(num(req["y"]))
@@ -1569,12 +1585,13 @@ func axHit(_ req: [String: Any]) throws -> [String: Any] {
     AXUIElementSetMessagingTimeout(root, 1.0)
     var hitEl: AXUIElement? = nil
     let err = AXUIElementCopyElementAtPosition(root, x, y, &hitEl)
-    guard err == .success, let el = hitEl else {
+    guard err == .success, let found = hitEl else {
         // Nothing under the point: still say which app is in front, so the caller's grant and gate have a name.
         var miss: [String: Any] = ["ok": true, "hit": false, "code": "\(err.rawValue)"]
         if let fa = frontApp() { miss["app"] = appInfo(fa); miss["pid"] = Int(fa.processIdentifier) }
         return miss
     }
+    let el = pid > 0 ? insideFrame(found, point(req), pid_t(pid)) : found
     let n = readNode(el)
     var owner: pid_t = 0
     AXUIElementGetPid(el, &owner)
