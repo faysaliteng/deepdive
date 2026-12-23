@@ -7,7 +7,7 @@ keystrokes, within one job. It is the engine behind *Deepdive* in [Akron Code](h
 and runs without it.
 
 There are two ways to use it: **from Claude** as an MCP server (no API key), or **on its own** with an OpenAI Realtime or
-Gemini Live key.
+Gemini Live key. Both can be set up in a window: [the Deepdive app](#the-app).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and
 2025 machines, where Claude Opus 5.6 filled in a web form, drew a picture in Paint and wrote, saved and used a small program,
@@ -56,6 +56,25 @@ This one is shown four times faster; its clock is not.
 **A small edit.** Title bold and centred, a line added at the end: 8.1 s, in real time.
 
 ![TextEdit: a title is formatted and a line is added](assets/demo-textedit.webp)
+
+## The app
+
+![The Deepdive app: a job in plain words on the left, a key being added on the right](assets/app.png)
+
+- **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
+  keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
+- **Claude.** One button adds Deepdive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy. No key needed.
+- **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
+- **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
+- **The small bar.** Command+Shift+Space (Ctrl+Shift+Space on Windows) opens it over any app. You can choose other keys.
+- **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
+- **History and settings.** Your last 50 jobs, encrypted, or no history at all; when it asks; pace; opening at sign-in.
+
+Start it from this folder, after [Install](#install):
+
+```bash
+npm run app
+```
 
 ## Install
 
@@ -201,6 +220,7 @@ src/mcp.js          the MCP server for Claude (with caller-session, dialog and b
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
 bin/deepdive.js     the CLI demo
+app/                the window and the small bar (Electron); it only calls the package above
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
 

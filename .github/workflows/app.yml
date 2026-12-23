@@ -22,6 +22,7 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm ci --prefix app --no-audit --no-fund
+      - run: node app/node_modules/electron/install.js
       - if: runner.os == 'macOS'
         run: npm run build:helper && npm test
       - name: A real job from the app's window
