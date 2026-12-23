@@ -16,6 +16,7 @@
   <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
   <button data-page="history">History</button>
   <button data-page="settings">Settings</button>
+  <div id="mic-on" role="status" hidden><span>Microphone on. Say “Hey Deepdive”.</span><button id="mic-off">Turn off</button></div>
   <p id="version"></p>
 </nav>
 <main>
@@ -26,10 +27,12 @@
       <textarea id="task" rows="3" aria-label="The job" placeholder="Open Notes and write a note titled Groceries with milk and eggs"></textarea>
       <div class="row">
         <label class="grow">App <span class="soft">(optional)</span><input id="app" placeholder="Notes"></label>
+        <button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk" title="Click and talk, or hold while you talk" hidden></button>
         <button class="main" id="run">Start</button>
         <button type="button" id="keep">Save job</button>
       </div>
       <p class="soft" id="who"></p>
+      <p class="soft" id="talk-note" role="status" hidden></p>
     </form>
     <div id="live" class="card" hidden>
       <div class="row"><strong id="live-title" class="grow"></strong><button id="resume" hidden>Continue</button><button id="stop" class="stop">Stop</button></div>
@@ -38,14 +41,15 @@
     </div>
     <h2 id="saved-title">Saved jobs</h2>
     <ul id="saved" class="list"></ul>
-    <h2>Works without a key</h2>
-    <p class="soft">Simple commands, one after the other with commas.</p>
+    <h2>Works without an AI</h2>
+    <p class="soft">Simple commands, one after the other with commas. Typed or spoken.</p>
     <div id="examples" class="chips"></div>
   </section>
 
   <section id="ai" hidden>
     <h1>AI and keys</h1>
-    <p>A job in plain words needs an AI that sees the screen live. Use your own key; you pay that company, and it receives pictures of your screen while a job runs.</p>
+    <p>A job in plain words needs an AI that sees the screen. Use the Claude Code of this computer, without a key, or your own key: then you pay that company, and it receives pictures of your screen while a job runs.</p>
+    <div id="claude-code" class="card"></div>
     <form id="key-form" class="card">
       <label>Paste a key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="OpenAI or Google key"></label>
       <p class="soft" id="key-whose">Deepdive sees whose key it is.</p>
@@ -88,11 +92,26 @@
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
       <label>Shortcut for the small bar<input id="shortcut" readonly></label>
       <p class="soft">Click the field and press the keys. Backspace turns the shortcut off.</p>
-      <label class="tick"><input type="checkbox" id="speak"> Read its messages aloud</label>
+      <label class="tick"><input type="checkbox" id="speak"> Read its questions and results aloud</label>
       <label class="tick"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
       <label class="tick"><input type="checkbox" id="keep-history"> Keep a history of jobs on this computer</label>
     </div>
     <p>To stop a job at any time, press Esc twice. Using the mouse or keyboard yourself pauses it.</p>
+    <h2 id="voice-title">Voice</h2>
+    <p>Say what Deepdive should do. Your computer turns the sound into text by itself: the sound is never stored and never sent anywhere.</p>
+    <div class="card form" id="voice-options" hidden>
+      <label class="tick"><input type="checkbox" id="voice"> Voice is on</label>
+      <p id="voice-how"></p>
+      <label>When you stop talking<select id="voiceAuto"><option value="yes">Send at once</option><option value="no">Show the text first</option></select></label>
+      <label id="voice-language">Language you speak<select id="voiceLanguage"></select></label>
+      <label class="tick"><input type="checkbox" id="voiceWhy"> Say aloud why, when it cannot do what I said</label>
+      <label class="tick"><input type="checkbox" id="voiceWake"> Answer when I say “Hey Deepdive”</label>
+      <p class="soft">The microphone then stays on, and a red dot shows it. What is not for Deepdive is forgotten at once.</p>
+    </div>
+    <h3 id="voice-models-title">Speech on this computer</h3>
+    <ul id="voice-models" class="list" aria-labelledby="voice-models-title"></ul>
+    <div id="voice-get" hidden><div class="row"><span id="voice-get-text" class="grow" role="status"></span><button id="voice-get-stop">Stop</button></div><progress id="voice-get-bar" max="1" value="0" aria-label="Download"></progress></div>
+    <p class="soft" id="voice-credit"></p>
   </section>
 </main>
 <div id="note" role="status" hidden></div>

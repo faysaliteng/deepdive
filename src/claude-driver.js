@@ -100,7 +100,7 @@ function createClaudeDriver({ entry, model = 'sonnet', effort = 'low', bin = '',
     warm() { if (!command || ready || live) return; try { const me = start(); ready = me; me.timer = setTimeout(() => { if (ready === me) { ready = null; end(me); } }, warmMs); if (me.timer.unref) me.timer.unref(); } catch (_) {} },
     busy: () => !!live,
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number }>} */
-    run({ task, onEvent = () => {} } = {}) {
+    run({ task, context = '', onEvent = () => {} } = {}) { // context: what helps to understand the job and is no part of it
       const t0 = now(); const text = String(task || '').trim();
       if (!command) return Promise.resolve({ status: 'failed', message: 'Claude Code is not installed on this computer.', actions: 0, ms: 0 });
       if (live) return Promise.resolve({ status: 'failed', message: 'A job is already running.', actions: 0, ms: 0 });
@@ -131,7 +131,7 @@ function createClaudeDriver({ entry, model = 'sonnet', effort = 'low', bin = '',
             const said = (Array.isArray(p.content) ? p.content : [{ type: 'text', text: p.content }]).filter((x) => x && x.type === 'text').map((x) => x.text).join('\n');
             const q = asked.get(p.tool_use_id); asked.delete(p.tool_use_id);
             const failedAt = p.is_error ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
-            for (const [i, s] of ((q && q.list) || []).entries()) { if (i > failedAt) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; onEvent({ kind: 'action', command: describe(s), ms: i === q.list.length - 1 ? now() - q.at : null, ok }); }
+            for (const [i, s] of ((q && q.list) || []).entries()) { if (i > failedAt) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; onEvent({ kind: 'action', command: describe(s), ms: i === q.list.length - 1 ? now() - q.at : null, ok, ...(ok ? {} : { why: said.replace(/\s+/g, ' ').trim().slice(0, 300) }) }); }
             const over = /Job ended \((\w+)\): ([^\n]*)/.exec(said);
             if (over) { open = false; proven = { status: over[1], message: over[2].replace(/ \[\d+ actions?,.*$/, '') }; if (over[1] === 'stopped') return finish('stopped', 'You stopped it.'); if (over[1] === 'done' && q && q.say) return finish('done', q.say); } else if (/^Stopped after/.test(said)) { open = false; proven = { status: 'failed', message: '' }; } else if (/Picture \d+/.test(said)) { open = true; proven = null; }
           }
@@ -144,7 +144,7 @@ function createClaudeDriver({ entry, model = 'sonnet', effort = 'low', bin = '',
         };
         onEvent({ kind: 'started', task: text }); alive();
         for (const l of me.lines.splice(0)) if (me.onLine) me.onLine(l);
-        if (me.gone) return me.onGone('is not there any more'); if (!settled) me.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } })}\n`);
+        if (me.gone) return me.onGone('is not there any more'); if (!settled) me.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: context ? `${text}\n\n(${String(context).trim().slice(0, 2000)})` : text }] } })}\n`);
       });
     },
     /** One more word from the user while it works. */

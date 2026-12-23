@@ -7,8 +7,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, welcomed: false };
-const ALLOWED = { backend: ['openai', 'gemini'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'] };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: false, voiceAuto: true, voiceWhy: true, welcomed: false };
+const KEYED = ['openai', 'gemini']; // the ones that need a key; 'claude' is the Claude Code of this computer
+const ALLOWED = { backend: [...KEYED, 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const HISTORY = 50;
 
 function createStore({ dir, cipher = null }) {
@@ -34,9 +35,9 @@ function createStore({ dir, cipher = null }) {
     set(patch) { settings = clean({ ...settings, ...patch, models: { ...settings.models, ...((patch && patch.models) || {}) } }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`); return this.settings(); },
     /** Only for the engine; the window gets `keyInfo`. */
     key: (backend) => String(keys[backend] || ''),
-    setKey(backend, key) { if (!ALLOWED.backend.includes(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
+    setKey(backend, key) { if (!KEYED.includes(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
     removeKey(backend) { keys = { ...keys }; delete keys[backend]; if (Object.keys(keys).length) writeSealed('keys.bin', keys); else fs.rmSync(at('keys.bin'), { force: true }); },
-    keyInfo: () => Object.fromEntries(ALLOWED.backend.map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
+    keyInfo: () => Object.fromEntries(KEYED.map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
     sealed: !!cipher,
     jobs: () => ({ saved: jobs.saved.slice(), past: jobs.past.slice() }),
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); jobs.saved = [{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100); writeSealed('jobs.bin', jobs); return jobs.saved[0]; },

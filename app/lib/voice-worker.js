@@ -1,0 +1,32 @@
+'use strict';
+/**
+ * The speech engine in a process of its own (Electron's utilityProcess): the app never waits for it, and its memory is
+ * given back when it ends. Samples come in, text goes out; nothing is written to disk and nothing goes to a network.
+ */
+const { createEars, RATE } = require('./ears');
+const port = process.parentPort; const say = (m) => port.postMessage(m);
+const LANG = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', bn: 'Bengali', zh: 'Chinese', ja: 'Japanese', ko: 'Korean', sv: 'Swedish', da: 'Danish', fi: 'Finnish', cs: 'Czech', el: 'Greek', ro: 'Romanian', hu: 'Hungarian', id: 'Indonesian', vi: 'Vietnamese', th: 'Thai', fa: 'Persian' };
+let ears = null; let language = ''; let waiting = []; let early = 0;
+
+async function load({ model, precise, vad, platform, lang }) {
+  const t0 = Date.now(); const engine = require('sherpa-onnx-node'); language = precise ? LANG[lang] || '' : '';
+  const cpus = require('os').cpus().length; const numThreads = Math.max(1, Math.min(4, Math.floor(cpus / 2)));
+  const recogniser = await engine.OfflineRecognizer.createAsync({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { ...model, numThreads, provider: 'cpu', debug: 0 }, decodingMethod: 'greedy_search' });
+  const v = new engine.Vad({ sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.06, windowSize: 512, maxSpeechDuration: 3600 }, sampleRate: RATE, numThreads: 1, provider: 'cpu', debug: 0 }, 5);
+  ears = createEars({
+    platform, emit: say,
+    vad: { accept: (s) => { v.acceptWaveform(s); while (!v.isEmpty()) v.pop(); return v.isDetected(); }, reset: () => v.reset() },
+    write: async (samples) => { const s = recogniser.createStream(); if (language) s.setOption('language', language); s.acceptWaveform({ sampleRate: RATE, samples }); return (await recogniser.decodeAsync(s)).text; },
+  });
+  say({ kind: 'ready', ms: Date.now() - t0 }); const all = waiting; waiting = []; early = 0; all.forEach(on);
+}
+function on(m) {
+  if (m instanceof Float32Array) ears.hear(m); else if (typeof ears[m.op] === 'function') ears[m.op](...(m.args || []));
+}
+port.on('message', ({ data: m }) => {
+  if (m && m.op === 'load') { load(m).catch((e) => { say({ kind: 'broken', text: String((e && e.message) || e).split('\n')[0].slice(0, 200) }); }); return; }
+  if (m && m.op === 'language') { language = m.precise ? LANG[m.lang] || '' : ''; return; }
+  // What is said while the model still loads is kept, a minute of it at most.
+  if (!ears) { if (m instanceof Float32Array) { early += m.length; if (early > 60 * RATE) return; } waiting.push(m); return; }
+  try { on(m); } catch (e) { say({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); }
+});

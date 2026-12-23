@@ -1,13 +1,18 @@
 'use strict';
 /**
- * What the app's window can ask for, without any window in it (so it can be tested). One job at a time, either by the
- * live model or, for simple commands, step by step without one. The window never gets a key back.
+ * What the app's window can ask for, without any window in it (so it can be tested). One job at a time: by a live
+ * model with the user's key, by the Claude Code of this computer without one, or, for simple commands, step by step. The window never gets a key back.
  */
 const quick = require('./quick');
 const keys = require('./keys');
 const claude = require('./claude');
+const { isStop, wantsShown } = require('./words');
+const { isBrowserName, lead } = require('./wording');
+const { createInstalled } = require('./installed');
 
-const QUIET = new Set(['frame', 'model_text', 'warm_closed', 'turn']);
+/** The speed setting, for Claude Code. */
+const CLAUDE = { fast: { model: 'haiku', effort: 'low' }, balanced: { model: 'sonnet', effort: 'low' }, deliberate: { model: 'opus', effort: 'medium' } };
+const QUIET = new Set(['frame', 'model_text', 'warm', 'warm_closed', 'turn']);
 
 /**
  * @param {object} o
@@ -23,12 +28,31 @@ const QUIET = new Set(['frame', 'model_text', 'warm_closed', 'turn']);
  */
 function createService(o) {
   const { core, tools, store, emit = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform } = o;
-  let agent = null; let made = ''; let busy = null; let quickTools = null;
+  let agent = null; let made = ''; let busy = null; let quickTools = null; let hand = null; let last = null; let before = null; let running = Promise.resolve(); let next = 0;
+  let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
   const badge = o.badge || tools.createBadge();
-  const send = (e) => { if (!QUIET.has(e.kind)) emit({ at: Date.now(), ...e }); };
+  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e }); };
+  /** From the live engine: an end that Claude Code can go on from is not shown as one. */
+  const live = (e) => {
+    const why = e.kind === 'ended' && busy && !busy.stopped ? keys.cause(e) : ''; if (why && theClaude()) return;
+    send(why ? { ...e, message: keys.because(why, busy.by) } : e);
+  };
 
+  /** Claude Code, when it is installed: looked for again as long as it is not. */
+  function theClaude() {
+    if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals } = store.settings(); const want = `${speed} ${approvals}`;
+    if (driver && !driver.busy() && (driverFor !== want || !driver.installed())) { driver.close(); driver = null; }
+    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ entry: approvals === 'ask' ? { ...entry, args: [...entry.args, '--ask'] } : entry, ...(CLAUDE[speed] || CLAUDE.balanced) }); } catch (_) { return null; } }
+    return driver.installed() ? driver : null;
+  }
+  /** Who does the jobs: the one chosen; without its key, Claude Code; '' is nobody. */
+  function who() {
+    const s = store.settings(); if (s.backend !== 'claude' && store.key(s.backend)) return s.backend;
+    if (theClaude()) return 'claude';
+    return ['openai', 'gemini'].find((b) => store.key(b)) || '';
+  }
   function realtime() {
-    const s = store.settings(); const key = store.key(s.backend);
+    const s = { ...store.settings(), backend: who() }; const key = store.key(s.backend);
     return key ? core.createRealtime({ backend: s.backend, apiKey: key, model: s.models[s.backend] }) : null;
   }
   /** The engine is built once; it is built anew when the way it asks has changed. */
@@ -39,62 +63,139 @@ function createService(o) {
       made = approvals;
       agent = core.createAgent({
         realtime, approvals, confirm: tools.askWithDialog, journalDir: require('path').join(o.dir, 'journal'), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
-        ...tools.createSign(badge, send), ownPid: process.pid, ...(o.agentOptions || {}),
+        ...tools.createSign(badge, live), ownPid: process.pid, ...(o.agentOptions || {}),
       });
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createDeepdiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge }));
+  const byHand = () => quickTools || (quickTools = tools.createDeepdiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
-  /** Simple commands: the same tools Claude uses, one step after the other. */
+  /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
+  async function inBrowser() {
+    if (!hand || !hand.native || typeof hand.native.front !== 'function' || !core.gate) return true;
+    try { const f = await hand.native.front(); return core.gate.isBrowser((f && f.front) || f); } catch (_) { return false; }
+  }
+  const did = (s) => ({ open: () => `open ${s.app}`, type: () => `type ${s.text.length} characters`, key: () => `press ${s.combo}`, scroll: () => `scroll ${s.dy < 0 ? 'up' : 'down'}`, wait: () => `wait ${s.ms} ms`, click: () => `click ${s.name}` }[s.action]());
+  /** What went wrong, for a person. */
+  function reason(r, s) {
+    const w = words(r).replace(/^Step \d+ of \d+[^:]*: /, '').replace(/^Not done: /, '').replace(/ Picture \d+, .*$/s, '').replace(/^Job ended \(\w+\): /, '').trim();
+    if (s && s.action === 'click' && (!w || /needs x|unknown action/i.test(w))) return `Deepdive could not find “${s.name}” by its name.`;
+    return s && s.action === 'open' && /Unable to find application|Command failed/i.test(w) ? `There is no app named “${s.app}” on this computer.` : w || 'That did not work.';
+  }
+  const soon = async (f, ms = o.browserMs || 5000) => { for (const t0 = Date.now(); ;) { if (await f()) return true; if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 60)); } };
+
+  /** Simple commands: the same tools Claude uses, one step after the other. null: it turned out to need the AI. */
   async function runQuick(task, steps) {
-    const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy;
+    const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
     let r = await t.call('deepdive_start', { task }); const ended = () => /^Job ended|^No job is running/.test(words(r));
     if (r.isError) { const w = words(r); return end(mine.stopped ? 'stopped' : 'failed', mine.stopped ? 'You stopped it.' : w.replace(/^Job ended \(\w+\): /, '')); }
-    for (const s of steps) {
-      if (mine.stopped) break;
+    // A step that waits for the user's yes, or for their hands to be off the mouse, is waited for.
+    const through = async () => { while (r.waiting && !mine.stopped && !ended()) r = await t.call('deepdive_step', { action: 'look' }); };
+    let at = null; let browser = false; await through();
+    for (let i = 0; i < todo.length; i++) {
+      if (mine.stopped || r.isError || ended()) break;
+      const { web, elsewhere, site, ...s } = todo[i];
+      if (site && !(await installed(s.app))) { todo.splice(i--, 1, ...quick.site(site, platform)); continue; }
+      // An address is only typed into a browser. With another app in front, the user's own one is opened, and a new tab in it.
+      if (web && !(await inBrowser())) {
+        if (!browser) { browser = true; todo.splice(i--, 1, { action: 'open', app: 'browser' }, { ...todo[i + 1], combo: s.combo.replace(/l$/, 't') }); continue; }
+        if (!(await soon(async () => mine.stopped || inBrowser()))) { await t.call('deepdive_stop'); return end('failed', 'No browser came to the front, so nothing was typed.'); }
+        if (mine.stopped) break;
+      }
+      if (elsewhere && !(await inBrowser())) s.combo = elsewhere;
+      if (s.action === 'open' && isBrowserName(s.app)) browser = true;
+      at = s;
       const size = /, (\d+)×(\d+) pixels/.exec(words(r)) || [0, 1000, 700];
-      r = await t.call('deepdive_step', s.action === 'scroll' ? { ...s, x: Math.round(size[1] / 2), y: Math.round(size[2] / 2) } : s);
-      if (r.isError || ended()) break;
-      n++; send({ kind: 'action', command: s.action === 'open' ? `open ${s.app}` : s.action === 'type' ? `type ${s.text.length} characters` : s.action === 'key' ? `press ${s.combo}` : s.action === 'scroll' ? `scroll ${s.dy < 0 ? 'up' : 'down'}` : `wait ${s.ms} ms`, ms: null, ok: true });
+      r = s.action === 'click' ? await t.call('deepdive_steps', { steps: [s] }) : await t.call('deepdive_step', s.action === 'scroll' ? { ...s, x: Math.round(size[1] / 2), y: Math.round(size[2] / 2) } : s);
+      await through(); if (r.isError || ended() || mine.stopped) break;
+      n++; send({ kind: 'action', command: did(s), ms: null, ok: true });
     }
     if (mine.stopped) { await t.call('deepdive_stop'); return end('stopped', 'You stopped it.'); }
-    if (r.isError || ended()) { const why = words(r).replace(/^Not done: /, '').replace(/ Picture \d+, .*$/, '').replace(/^Job ended \(\w+\): /, ''); await t.call('deepdive_stop'); return end('failed', why); }
+    if (r.isError || ended()) {
+      const why = reason(r, at); const open = !ended(); await t.call('deepdive_stop');
+      return open && !n && at && ['open', 'click'].includes(at.action) && who() ? null : end('failed', why); // a name that is not there may have been misheard: the AI looks
+    }
     await t.call('deepdive_finish', { result: 'Done.' });
     return end('done', n === 1 ? 'Done.' : `${n} steps done.`);
   }
 
-  async function run({ task, app = '' } = {}) {
-    const text = String(task || '').trim();
+  /** The job by the AI. An account that cannot go on is no end: Claude Code takes the job over, where it is installed. */
+  const LATER = 300000; const HEARD = 'This was spoken and written down by a machine. A name, a web address or a word that makes no sense was misheard: take the well-known one that sounds like it, and when several are possible, the one that fits the job. Letters said one after the other spell a word.';
+  /** What was asked just before, so that "no, dot dev" or "now the same for K2" is understood; and that a sentence was heard, not typed. */
+  function context(spoken) {
+    const b = before && Date.now() - before.at < LATER ? before : null;
+    return [spoken ? HEARD : '', b ? `Just before, the user asked: ${b.tasks.map((x) => `“${x.slice(0, 400)}”`).join(', then: ')}. ${b.status === 'done' ? 'That was done.' : b.status === 'stopped' ? 'The user stopped it.' : 'That did not work.'} If the words now correct, spell out or go on with it, do the whole job as it is meant now. If they are a job of their own, leave the earlier one alone.` : ''].filter(Boolean).join(' ');
+  }
+
+  async function runAI(task, app, spoken) {
+    const more = context(spoken);
+    const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = '';
+    if (by !== 'claude') {
+      let out; try { out = await theAgent().run({ task: more ? `${task}\n\n(${more})` : task, app, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
+      const why = keys.cause(out); if (!why || mine.stopped) return out;
+      if (!theClaude()) return { ...out, message: keys.because(why, by) };
+      note = `${keys.because(why, by)} Claude Code goes on with it.`; lean = true; mine.by = 'claude'; by = 'claude'; send({ kind: 'switched', by, text: note });
+      if (mine.did.length) extra = `\n\nPart of this may be done already (${mine.did.slice(-20).join('; ')}). Look first, and do only what is missing.`;
+    }
+    const out = await theClaude().run({ context: more, task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e) });
+    return out;
+  }
+
+  async function run({ task, app = '', spoken = false } = {}) {
+    let text = String(task || '').trim();
     if (!text) return { ok: false, error: 'Say what Deepdive should do.' };
     if (busy) return { ok: false, error: 'Deepdive is already working. Stop that job first.' };
-    const steps = app ? null : quick.parse(text, platform);
-    if (!steps && !realtime()) return { ok: false, needsKey: true, error: 'This job needs an AI. Add an OpenAI or Google key first, or use Deepdive from Claude. Without a key it can do simple commands such as "open Calculator, type 12*34".' };
+    if (!app && quick.isAgain(text)) { if (last) text = last; else if (!who()) return { ok: false, error: 'There is no simple command to repeat. A job can be started again from History.' }; }
+    const steps = app || wantsShown(lead(text)) ? null : quick.parse(text, platform);
+    if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add an OpenAI or Google key. Simple commands such as "open Calculator, type 12*34" work without.' };
     const missing = access.list().filter((a) => a.needed && !a.on);
     if (missing.length) return { ok: false, needsAccess: true, error: `${missing.map((a) => a.name).join(' and ')} must be turned on first.` };
-    const s = store.settings(); busy = { task: text, at: Date.now(), quick: !!steps, stopped: false };
+    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], shown: false, by: '' };
     const work = async () => {
       let out;
       try {
         await away();
-        out = steps ? await runQuick(text, steps) : await theAgent().run({ task: text, app: String(app).trim(), mode: s.mode, speed: s.speed });
+        out = steps ? await runQuick(text, steps) : null; last = out ? text : null;
+        if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken); before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), text], status: out.status, at: Date.now() }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
-      const past = { at: busy.at, task: text, app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: steps ? 'none' : s.backend };
+      const past = { at: busy.at, task: text, app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by };
       busy = null; store.past(past); back(past); send({ kind: 'idle' });
       return past;
     };
-    const done = work();
+    const done = work(); running = done;
     return { ok: true, quick: !!steps, done };
   }
 
   async function stop() {
     if (!busy) return { ok: false };
     busy.stopped = true;
-    if (busy.quick) await byHand().call('deepdive_stop'); else if (agent) agent.stop('user');
+    if (busy.quick) await byHand().call('deepdive_stop'); else if (busy.by === 'claude') { if (driver) driver.stop(); } else if (agent) agent.stop('user');
     return { ok: true };
+  }
+
+  /** A word to a job that is running. Its loop takes a sentence that begins with "stop" for a stop, so "stop the music" goes in quotes. */
+  function steer(text) {
+    const t = String(text || '').trim(); if (!busy || !t) return { ok: false };
+    if (isStop(t)) return stop();
+    if (busy.by === 'claude') return driver ? driver.steer(t) : { ok: false };
+    return busy.quick || !agent ? { ok: false } : agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t);
+  }
+  /** What was said: a stop word, a word to the running job, or the next job. */
+  async function say(text, { spoken = false } = {}) {
+    const t = String(text || '').trim(); if (!t) return { ok: false, did: 'nothing' };
+    if (busy && isStop(t)) { await stop(); return { ok: true, did: 'stop' }; }
+    if (!busy && isStop(t) && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: 'Nothing is running.' };
+    if (busy && !busy.quick) { const r = steer(t); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
+    if (busy) { const mine = ++next; await running; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
+    const r = await run({ task: t, spoken }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick };
+  }
+  /** While the user is still talking: the helper and the session with the AI come up, so the first step is not a cold start. No picture is sent. */
+  function warm() {
+    if (busy || access.list().some((a) => a.needed && !a.on)) return; const by = who();
+    try { if (by === 'claude' || (by && lean && theClaude())) theClaude().warm(); if (by && by !== 'claude') { const a = theAgent(); if (typeof a.warm === 'function') Promise.resolve(a.warm()).catch(() => {}); } } catch (_) {}
   }
 
   /** Is this computer ready? Each line is tried, not guessed. */
@@ -105,17 +206,18 @@ function createService(o) {
     await tried('The helper answers', async () => { const r = await a.native.ping(); if (!r) throw new Error('No answer.'); return r.version ? `version ${r.version}` : ''; });
     for (const x of access.list()) out.push({ name: x.name, ok: x.on || !x.needed, note: x.on ? '' : x.why });
     await tried('It can read the controls of the app in front', async () => { const v = await a.see(); return `${(v.snapshot.elements || []).length} controls in ${(v.snapshot.app || {}).name || 'the app'}`; });
-    const s = store.settings();
-    if (store.key(s.backend)) await tried(`${keys.NAMES[s.backend]} answers`, async () => { const r = await keys.testKey({ backend: s.backend, key: store.key(s.backend), model: s.models[s.backend], createRealtime: core.createRealtime }); if (!r.ok) throw new Error(r.error); return r.model; });
-    else out.push({ name: 'AI', ok: false, soft: true, note: 'No key saved. Simple commands and Claude work without one.' });
+    const s = { ...store.settings(), backend: who() };
+    if (s.backend === 'claude') await tried('Claude Code answers', async () => { const r = await theClaude().run({ task: 'Answer with the one word: ready' }); if (r.status !== 'done') throw new Error(r.message); return 'no key needed'; });
+    else if (store.key(s.backend)) await tried(`${keys.NAMES[s.backend]} answers`, async () => { const r = await keys.testKey({ backend: s.backend, key: store.key(s.backend), model: s.models[s.backend], createRealtime: core.createRealtime }); if (!r.ok) throw new Error(r.error); return r.model; });
+    else out.push({ name: 'AI', ok: false, soft: true, note: 'No key saved, and Claude Code is not on this computer. Simple commands work without.' });
     return out;
   }
 
   const ops = {
-    state: () => ({ settings: store.settings(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, access: access.list(), claude: { ...claude.status(entry, o.claudeFile), line: claude.commandLine(entry, platform) }, jobs: store.jobs(), busy: busy && { task: busy.task, at: busy.at }, platform, version: o.version || '' }),
+    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, access: access.list(), claude: { ...claude.status(entry, o.claudeFile), line: claude.commandLine(entry, platform) }, jobs: store.jobs(), busy: busy && { task: busy.task, at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
     run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick }; },
     stop,
-    steer: ({ text } = {}) => (busy && !busy.quick && agent && String(text || '').trim() ? agent.steer(String(text).trim()) : { ok: false }),
+    steer: ({ text } = {}) => steer(text),
     resume: () => ({ ok: !!(busy && agent && agent.resume()) }),
     whose: ({ key } = {}) => keys.whose(key),
     /** Try the key; only one that works takes the place of the old one. */
@@ -129,7 +231,7 @@ function createService(o) {
       return { ok: true, backend: b, model: r.model, sealed: store.sealed };
     },
     testKey: ({ backend } = {}) => keys.testKey({ backend, key: store.key(backend), model: store.settings().models[backend] || '', createRealtime: core.createRealtime }),
-    removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved) store.set({ backend: other }); return { ok: true }; },
+    removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
     set: async (patch) => { const before = store.settings(); const s = store.set(patch || {}); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } } return { ok: true }; },
     access: ({ id } = {}) => { access.open(id); return { ok: true }; },
     check,
@@ -145,8 +247,8 @@ function createService(o) {
       if (!Object.prototype.hasOwnProperty.call(ops, op)) return { ok: false, error: 'unknown request' };
       try { return await ops[op](payload || {}); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
     },
-    busy: () => !!busy, stop,
-    async close() { if (busy) await stop(); if (agent) await agent.close(); if (quickTools) await quickTools.close(); badge.hide(); },
+    busy: () => !!busy, stop, say, warm,
+    async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (quickTools) await quickTools.close(); badge.hide(); },
   };
 }
 module.exports = { createService };

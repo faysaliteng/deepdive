@@ -1,0 +1,79 @@
+'use strict';
+/**
+ * The speech models: not part of the app, downloaded once when the user asks for it, from the release page of the
+ * engine's own project. Address, size and SHA-256 stand here; a file that differs is thrown away unread.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { Worker } = require('worker_threads');
+
+const HOST = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/';
+const EU = ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'bg', 'cs', 'da', 'el', 'et', 'fi', 'hr', 'hu', 'lt', 'lv', 'mt', 'ro', 'sk', 'sl', 'sv'];
+const under = (top, files) => Object.fromEntries(Object.entries(files).map(([f, n]) => [`${top}/${f}`, n]));
+const MODELS = {
+  quick: {
+    name: 'Quick', about: '25 European languages. The fastest answer.', languages: EU, credit: 'Parakeet TDT 0.6B v3 by NVIDIA, Redux by Moondream, CC BY 4.0',
+    file: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8.tar.bz2', bytes: 327703955, sha256: '6f76c0ff70de59cc4f23fa046a7449e6d7448ac6473496e923b2a65afe4dba32',
+    files: under('sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8', { 'encoder.int8.onnx': 652282360, 'decoder.int8.onnx': 11845274, 'joiner.int8.onnx': 6355277, 'tokens.txt': 93939 }),
+    config: (d) => ({ transducer: { encoder: path.join(d, 'encoder.int8.onnx'), decoder: path.join(d, 'decoder.int8.onnx'), joiner: path.join(d, 'joiner.int8.onnx') }, tokens: path.join(d, 'tokens.txt'), modelType: 'nemo_transducer' }),
+  },
+  precise: {
+    name: 'Precise', about: '45 languages, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish. Better with single words.', languages: [...EU, 'ar', 'bn', 'hi', 'ja', 'ko', 'tr', 'zh', 'af', 'bs', 'ca', 'ceb', 'eu', 'fa', 'fil', 'id', 'is', 'mk', 'ms', 'nb', 'sq', 'sr', 'th', 'vi', 'yue'], credit: 'Rumble-2-Flash by Reson8, Apache 2.0',
+    file: 'sherpa-onnx-rumble-2-flash-int8-2026-12-04.tar.bz2', bytes: 559668201, sha256: 'c79f486d5a042af4c1ab7b53e481422fa7692a02a5f3bc8985e2c984439d1c41',
+    files: under('sherpa-onnx-rumble-2-flash-int8-2026-12-04', { LICENSE: 11358, 'conv_frontend.onnx': 44147300, 'encoder.int8.onnx': 177181270, 'decoder.int8.onnx': 426401381, 'tokenizer/added_tokens.json': 1639, 'tokenizer/config.json': 2710, 'tokenizer/generation_config.json': 162, 'tokenizer/merges.txt': 1075910, 'tokenizer/special_tokens_map.json': 4264, 'tokenizer/tokenizer.json': 7422837, 'tokenizer/tokenizer_config.json': 13640, 'tokenizer/vocab.json': 1961918 }),
+    config: (d, hotwords) => ({ qwen3Asr: { convFrontend: path.join(d, 'conv_frontend.onnx'), encoder: path.join(d, 'encoder.int8.onnx'), decoder: path.join(d, 'decoder.int8.onnx'), tokenizer: path.join(d, 'tokenizer'), hotwords }, tokens: '' }),
+  },
+};
+/** Hears whether someone speaks (Silero VAD, MIT). Comes with either model. */
+const VAD = { file: 'silero_vad.int8.onnx', bytes: 212860, sha256: 'c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20' };
+const size = (f) => { try { return fs.statSync(f).size; } catch (_) { return -1; } };
+
+/** @param {object} o { dir, fetch, models?, vad?, host? }: the last three only in a test */
+function createModels({ dir, fetch, models = MODELS, vad = VAD, host = HOST }) {
+  const home = (id) => path.join(dir, id); const vadFile = path.join(dir, vad.file); let job = null;
+  const has = (id) => !!models[id] && size(vadFile) === vad.bytes && Object.entries(models[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
+
+  /** One file, checked while it is written; it only gets its name when it is the right one. */
+  async function get(item, to, signal, step) {
+    const part = `${to}.part`;
+    try {
+      const r = await fetch(host + item.file, { signal, redirect: 'follow' }); if (!r.ok || !r.body) throw new Error(`The download page answered ${r.status}.`);
+      if (r.url && !/^https:/.test(r.url)) throw new Error('The download left the secure connection.');
+      const sum = crypto.createHash('sha256'); let n = 0; const out = await fs.promises.open(part, 'w', 0o600);
+      try { for await (const c of r.body) { n += c.length; if (n > item.bytes) throw new Error('The download is not the expected file.'); sum.update(c); await out.write(c); step(n); } } finally { await out.close(); }
+      if (n < item.bytes) throw new Error('The download broke off. Try again.');
+      if (sum.digest('hex') !== item.sha256) throw new Error('The download is not the expected file.');
+      fs.renameSync(part, to);
+    } finally { fs.rmSync(part, { force: true }); }
+  }
+  const unpack = (work, signal, step) => new Promise((res, rej) => {
+    const w = new Worker(path.join(__dirname, 'unpack.js'), { workerData: { deepdiveUnpack: work } }); const off = () => { w.terminate(); rej(new Error('stopped')); };
+    signal.addEventListener('abort', off, { once: true });
+    w.on('message', (m) => { if (m.ok) { signal.removeEventListener('abort', off); res(); } else step(m.done); }); w.on('error', rej); w.on('exit', (c) => { if (c) rej(new Error('The download could not be unpacked.')); });
+  });
+  return {
+    home, vadFile, has,
+    list: () => Object.entries(models).map(([id, m]) => ({ id, name: m.name, about: m.about, languages: m.languages, credit: m.credit, bytes: m.bytes + (size(vadFile) === vad.bytes ? 0 : vad.bytes), disk: Object.values(m.files).reduce((a, b) => a + b, 0), has: has(id) })),
+    busy: () => job && { id: job.id, part: job.part },
+    /** Download, check, unpack. `step` gets a number from 0 to 1. */
+    async get(id, step = () => {}) {
+      const m = models[id]; if (!m) throw new Error('There is no such model.'); if (job) throw new Error('A download is running already.'); if (has(id)) return;
+      const stop = new AbortController(); job = { id, part: 0, stop }; const at = (p) => { if (job) job.part = p; step(p); };
+      const archive = path.join(dir, `${id}.download`); const fresh = `${home(id)}.new`; const total = Object.values(m.files).reduce((a, b) => a + b, 0);
+      try {
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        try { const s = fs.statfsSync(dir); if (s.bavail * s.bsize < m.bytes + total + 2e8) throw Object.assign(new Error(`There is not enough free space: it needs ${((m.bytes + total + 2e8) / 1e9).toFixed(1)} GB while it is set up.`), { full: true }); } catch (e) { if (e.full) throw e; }
+        if (size(vadFile) !== vad.bytes) await get(vad, vadFile, stop.signal, () => {});
+        await get(m, archive, stop.signal, (n) => at((n / m.bytes) * 0.8));
+        fs.rmSync(fresh, { recursive: true, force: true }); fs.mkdirSync(fresh, { recursive: true, mode: 0o700 });
+        await unpack({ archive, dir: fresh, files: m.files }, stop.signal, (n) => at(0.8 + (n / total) * 0.2));
+        fs.rmSync(home(id), { recursive: true, force: true }); fs.renameSync(fresh, home(id)); if (!has(id)) throw new Error('The download is not the expected file.');
+      } catch (e) { throw stop.signal.aborted ? Object.assign(new Error('The download was stopped.'), { stopped: true }) : e; } finally { fs.rmSync(archive, { force: true }); fs.rmSync(fresh, { recursive: true, force: true }); job = null; }
+    },
+    stop: () => { if (job) job.stop.abort(); },
+    drop(id) { if (!models[id]) return; fs.rmSync(home(id), { recursive: true, force: true }); if (!Object.keys(models).some((k) => fs.existsSync(home(k)))) fs.rmSync(vadFile, { force: true }); },
+    config: (id, hotwords) => models[id].config(home(id), hotwords),
+  };
+}
+module.exports = { createModels, MODELS, VAD, HOST };

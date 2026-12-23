@@ -1,0 +1,122 @@
+'use strict';
+/**
+ * When is a spoken sentence over, and what of the sound is written down? Sound comes in as samples, the voice detector
+ * says "someone speaks", the recogniser turns samples into text. Time is counted in samples, not on a clock, so this
+ * runs the same in a test. Sound lives only in memory here, and only while a turn (or "Hey Deepdive") is on.
+ *
+ * A turn is `tap` (ends by itself at the end of speech) or `hold` (ends when the key is let go). The pause that ends a
+ * tap depends on what was said so far: a stop word or a whole simple command needs none to speak of, a sentence more.
+ */
+const { isStop, hasStop, called } = require('./words');
+const { heard } = require('./quick');
+const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
+const LIMITS = { whole: 280, open: 650, more: 1000 }; // ms of silence
+const HANG = 100; // the detector says "silent" this long after the last sound
+const BEFORE = 300; const AFTER = 300; // silence kept or added around speech: the models miss words without it
+const LOOK = 250; // hands-free: the pause after which a sentence is looked at
+const NOTHING = 7000; const LONGEST = 60000; const WINDOW = 12000; // no word at all; one turn; what is kept of a sentence nobody called us in
+
+/**
+ * @param {object} o
+ * @param {object} o.vad        { accept(samples) → is someone speaking, reset() }
+ * @param {function} o.write    async (Float32Array) → text
+ * @param {function} o.emit     (event): speech, partial, final, wake
+ * @param {string} [o.platform]
+ * @param {function} [o.clock]  ms, for the cost of the recogniser
+ */
+function createEars({ vad, write, emit, platform = process.platform, clock = () => Date.now() }) {
+  let turn = null; let wake = false; let speaking = null; let at = 0; // samples since the start
+  let ring = []; let kept = 0; // the last moments, before a turn starts
+  let running = null; let cost = 80; let made = 0;
+
+  const fresh = (mode, id, frames = []) => ({ id, mode, frames, from: at - frames.reduce((n, f) => n + f.length, 0), start: at, first: null, last: null, on: false, text: '', upto: -1, asked: 0, end: 0, own: speaking });
+  const limit = (text) => (isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || LIMITS.more);
+  function sound(t, to) {
+    const a = Math.max(0, (t.first == null ? t.start : t.first) - ms(BEFORE) - t.from); const len = Math.max(0, to - t.from - a); const tail = Math.max(0, ms(AFTER) - Math.max(0, to - (t.last || to)));
+    const head = Math.max(0, ms(BEFORE) - ((t.first == null ? t.start : t.first) - t.from - a)); const out = new Float32Array(head + len + tail);
+    let i = 0; for (const f of t.frames) { const s = Math.max(0, a - i); const e = Math.min(f.length, a + len - i); if (e > s) out.set(f.subarray(s, e), head + i + s - a); i += f.length; }
+    return out;
+  }
+  /** One recognition at a time; the newest wish waits. */
+  async function ask(t) {
+    if (running) { t.again = true; return; }
+    const to = at; t.asked = at; t.again = false; const t0 = clock();
+    running = (async () => { try { return String((await write(sound(t, to))) || '').trim(); } catch (e) { emit({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); return ''; } })();
+    const text = await running; running = null; cost = Math.round(cost * 0.5 + (clock() - t0) * 0.5);
+    if (turn !== t) { if (turn && turn.again) ask(turn); return; }
+    const name = t.mode === 'wake' ? null : called(text); t.text = name == null ? text : name; // the name may be said with the button down too
+    t.upto = to; t.ms = clock() - t0;
+    if (t.mode !== 'wake' && t.text) emit({ kind: 'partial', id: t.id, text: t.text });
+    if (t.again && t.on) ask(t); else settle();
+  }
+  const covers = (t) => t.upto >= 0 && (t.last == null || t.upto >= t.last); // the text has everything that was said
+  function done(t, why) { turn = null; ring = []; kept = 0; vad.reset(); emit({ kind: 'final', id: t.id, text: why === 'nothing' ? '' : t.text, why, quiet: t.last == null ? null : Math.round(((at - t.last) * 1000) / RATE), ms: t.ms || 0 }); }
+  function settle() {
+    const t = turn; if (!t) return;
+    const quiet = t.last == null ? 0 : ((at - t.last) * 1000) / RATE;
+    if (t.mode === 'wake') { overheard(t, quiet); return; }
+    if (t.end && at >= t.end) t.closed = true; // what comes now is no longer part of it
+    if (t.closed) { if (t.first == null) done(t, 'nothing'); else if (covers(t)) done(t, 'released'); else if (!running) ask(t); return; }
+    if (t.first == null) { if (at - t.start > ms(NOTHING) && t.mode === 'tap') done(t, 'nothing'); return; }
+    if (at - t.start > ms(LONGEST)) { t.end = at; settle(); return; }
+    if (t.on || t.mode === 'hold' || t.end) return;
+    if (!covers(t)) { if (!running) ask(t); return; }
+    if (quiet < limit(t.text)) return;
+    if (t.text) { done(t, 'silence'); return; }
+    const n = fresh('tap', t.id); n.start = t.start; n.called = t.called; turn = n; // only a noise: nothing was written down, so go on listening
+  }
+  /** Hands-free: what was said is looked at here and goes nowhere, unless it is for us. */
+  function overheard(t, quiet) {
+    const own = speaking != null ? speaking : t.own;
+    if (own != null) { // our own voice is in the room: only a stop word that is not ours counts, and it need not wait for silence
+      if (t.upto >= 0 && t.text && hasStop(t.text) && !hasStop(own)) { turn = null; emit({ kind: 'stop', text: t.text }); return; }
+      if (!t.on && covers(t)) turn = null; else if (!running && (!t.on || at - Math.max(t.asked, t.first) > ms(800))) ask(t);
+      return;
+    }
+    if (t.on || quiet < LOOK) return;
+    if (!covers(t)) { if (!running) ask(t); return; }
+    const { text } = t; const rest = called(text);
+    if (isStop(text)) { turn = null; emit({ kind: 'stop', text }); return; }
+    if (rest == null) { turn = null; if (text) emit({ kind: 'passed' }); return; } // that someone spoke, never what
+    const id = `w${++made}`; emit({ kind: 'wake', id });
+    // The same sentence goes on as a turn of ours, or, after the name alone, the next one does.
+    if (rest) { t.mode = 'tap'; t.id = id; t.called = true; t.text = rest; emit({ kind: 'partial', id, text: rest }); settle(); } else turn = fresh('tap', id, t.frames.slice(-8));
+  }
+
+  function frame(samples) {
+    at += samples.length; const on = vad.accept(samples); let t = turn;
+    if (t && t.closed) { settle(); return; }
+    if (!t && !(wake && on)) { ring.push(samples); kept += samples.length; while (kept - ring[0].length > ms(BEFORE)) kept -= ring.shift().length; return; }
+    if (!t) { t = turn = fresh('wake', '', ring); t.from -= samples.length; ring = []; kept = 0; }
+    t.frames.push(samples);
+    if (t.mode === 'wake') while (t.first != null && at - t.from > ms(speaking != null ? 4000 : WINDOW)) { t.from += t.frames.shift().length; t.first = Math.max(t.first, t.from); }
+    if (on) { if (t.first == null) { t.first = at - samples.length; if (t.mode !== 'wake') emit({ kind: 'speech', id: t.id }); } t.last = at; t.on = true; }
+    else if (t.on) { t.on = false; t.last = Math.max(t.first, at - ms(HANG)); if (t.mode !== 'wake' && !covers(t) && !(running && t.asked >= t.last)) ask(t); }
+    // Text while speaking, as often as the recogniser can afford.
+    if (t.on && t.mode !== 'wake' && !running && at - Math.max(t.asked, t.first) > ms(Math.max(400, cost * 4))) ask(t);
+    settle();
+  }
+  let rest = new Float32Array(0);
+  return {
+    /** Any number of samples, 16 kHz, mono. */
+    hear(samples) {
+      if (!turn && !wake) return;
+      let all = samples; if (rest.length) { all = new Float32Array(rest.length + samples.length); all.set(rest); all.set(samples, rest.length); }
+      let i = 0; for (; i + 512 <= all.length; i += 512) frame(all.slice(i, i + 512));
+      rest = all.slice(i);
+    },
+    begin(mode, id) { if (!turn && !wake) { vad.reset(); ring = []; kept = 0; } turn = fresh(mode === 'hold' ? 'hold' : 'tap', id, ring); ring = []; kept = 0; },
+    /** The key is still down: pauses no longer end the turn. */
+    hold(id) { if (turn && turn.id === id && turn.mode === 'tap') turn.mode = 'hold'; },
+    /** The key was let go: a moment more for the last sound, then the end. */
+    release(id) { if (turn && turn.id === id && !turn.end) turn.end = at + ms(turn.on ? 120 : 1); },
+    /** No more sound will come: end now. */
+    finish(id) { if (turn && turn.id === id) { turn.end = at; settle(); } },
+    cancel(id) { if (turn && (!id || turn.id === id) && turn.mode !== 'wake') { turn = null; vad.reset(); } },
+    wake(on) { wake = !!on; if (!wake && turn && turn.mode === 'wake') turn = null; ring = []; kept = 0; },
+    /** The app itself is talking (its words), or not (null). */
+    speaking(text) { speaking = text == null ? null : String(text); if (turn && turn.mode === 'wake' && speaking != null) turn.own = speaking; },
+    state: () => ({ turn: turn && { id: turn.id, mode: turn.mode }, wake, sound: (turn ? turn.frames.length : 0) + ring.length }),
+  };
+}
+module.exports = { createEars, RATE, LIMITS };
