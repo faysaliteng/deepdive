@@ -1023,6 +1023,8 @@ function createLiveLoop(deps = {}) {
           const quick = call.args && call.args.quick;
           if (quick && res.ok && !res.check && (res.under || call.name !== 'click') && r.session.looked) {
             if (quick !== 'fast' && call.name !== 'wait') { try { await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: quick === 'read', sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(8);
+            // The expected text stood there from before (the same sum again), and a step has just cleared it: when it comes back, it is new.
+            if (r.already && quick !== 'fast') { try { if ((await notOnScreen('', r.already)).length) r.already = null; } catch (_) {} }
             r.blind = true;
             const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: frameMeta });
             results[results.length - 1].result = { ...res, newest_frame: id, unseen: true };

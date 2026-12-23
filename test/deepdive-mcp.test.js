@@ -129,6 +129,12 @@ test('mcp: planned clicks do not wait in between, and stop when the control unde
   await s.tools.close();
 });
 
+test('mcp: a result that stood there from before is proof only when it went away in between', async () => {
+  const run = async (clears) => { const s = setup({ stepMs: 8000 }); s.shown = 'display 1701'; let n = 0; s.onDid = () => { n++; s.shown = n === 1 && clears ? 'display 0' : 'display 1701'; };
+    const r = text(await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'key', combo: 'escape' }, { action: 'type', text: '63*27' }, { action: 'key', combo: 'return' }], expect: '1701' })); await s.tools.close(); return r; };
+  assert.match(await run(true), /Job ended \(done\): "1701" is on the screen/); assert.match(await run(false), /was on the screen before these steps already/);
+});
+
 test('mcp: words on the screen do not prove a format that a shortcut switches on or off', async () => {
   const s = setup({ stepMs: 8000 });
   s.shown = 'Eiffel Tower'; const bold = await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'key', combo: 'cmd+b' }, { action: 'type', text: 'Eiffel Tower' }], expect: 'Eiffel Tower' });
