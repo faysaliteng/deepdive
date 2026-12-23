@@ -84,6 +84,7 @@ func mouseTypes(_ b: CGMouseButton) -> (down: CGEventType, up: CGEventType, drag
     }
 }
 func postMouse(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: Int64 = 0) {
+    if beside, let w = aimed { postOwn(type, p, b, clicks: clicks, to: w); return }
     if targetPid == nil { lastPostedPoint = p }
     guard let e = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: p, mouseButton: b) else { return }
     e.flags = [] // never inherit a latched Shift/Cmd: that would be a Shift-click
@@ -337,6 +338,7 @@ func runningApp(_ q: String) -> NSRunningApplication? {
 /// blocks on stdin) does not run by itself: without a turn of it here the answer stays the app that was in front
 /// when the helper started. Accessibility's focused app is asked first; it needs no run loop.
 func frontApp() -> NSRunningApplication? {
+    if beside, ownApp > 0, let mine = NSRunningApplication(processIdentifier: ownApp), !mine.isTerminated { return mine }
     turnRunLoop()
     let sys = AXUIElementCreateSystemWide()
     AXUIElementSetMessagingTimeout(sys, 0.3)
@@ -352,11 +354,250 @@ func appInfo(_ ra: NSRunningApplication?) -> [String: Any] {
     return ["name": ra.localizedName ?? "", "bundleId": ra.bundleIdentifier ?? "", "pid": Int(ra.processIdentifier)]
 }
 
+// MARK: - Beside the person
+
+/// Deepdive works with a pointer of its own: its clicks and keys go to the window it works in, wherever that lies on the screen.
+/// The person's mouse, their keyboard and the app they have in front stay theirs. `ownApp` is what "the app in front" means for
+/// Deepdive then, and the picture shows the screen as if that app's window lay on top.
+var beside = false
+var ownApp: pid_t = 0
+var aimed: ScreenWindow? = nil // where the mouse events of this request go
+var signPid: pid_t = 0         // Deepdive's own sign and pointer
+struct ScreenWindow { let id: Int; let pid: pid_t; let layer: Int; let box: CGRect }
+
+func realFront() -> NSRunningApplication? { let b = beside; beside = false; defer { beside = b }; return frontApp() }
+
+/// Every window on the screen, the front one first.
+func windowsNow() -> [ScreenWindow] {
+    let all = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
+    return all.compactMap { w in
+        guard let b = w[kCGWindowBounds as String], let box = CGRect(dictionaryRepresentation: b as! CFDictionary), let id = w[kCGWindowNumber as String] as? Int, let pid = w[kCGWindowOwnerPID as String] as? Int else { return nil }
+        if ((w[kCGWindowAlpha as String] as? Double) ?? 1) < 0.02 || pid_t(pid) == signPid { return nil }
+        return ScreenWindow(id: id, pid: pid_t(pid), layer: (w[kCGWindowLayer as String] as? Int) ?? 0, box: box)
+    }
+}
+/// Has it an icon in the Dock? What has none works for another app, as the service does that draws the dialog for saving.
+var apps: [pid_t: Bool] = [:]
+let appsLock = NSLock()
+func isApp(_ pid: pid_t) -> Bool {
+    appsLock.lock(); defer { appsLock.unlock() }
+    if let known = apps[pid] { return known }
+    let is_ = NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular
+    apps[pid] = is_
+    return is_
+}
+/// The app Deepdive was started from is not in the pictures, so nothing is clicked in it either.
+func isHidden(_ pid: pid_t) -> Bool { !watchBundle.isEmpty && pid != ownApp && NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == watchBundle }
+/// The windows of others that lie over the front window of `ownApp`: left out of the picture, and out of the way of a click.
+/// With them goes what they hide from the person now: no picture shows more of their other windows than they see themselves.
+func covering(_ all: [ScreenWindow]) -> Set<Int> {
+    guard beside, ownApp > 0, let k = all.firstIndex(where: { $0.pid == ownApp && $0.layer == 0 && $0.box.width > 60 && $0.box.height > 60 }) else { return [] }
+    let over = all[..<k].filter { $0.pid != ownApp && $0.layer >= 0 && $0.layer < 20 && $0.box.intersects(all[k].box) && isApp($0.pid) }
+    let under = over.isEmpty ? [] : all[k...].filter { u in u.pid != ownApp && u.layer >= 0 && u.layer < 20 && over.contains { $0.box.intersects(u.box) } }
+    return Set((over + under).map { $0.id })
+}
+/// The window at a point as the picture shows it.
+func windowAt(_ p: CGPoint) -> ScreenWindow? {
+    let all = windowsNow(), over = covering(all), dock = dockPid() // the Dock's window lies clear over the whole screen
+    return all.first { $0.layer < 500 && !over.contains($0.id) && $0.box.contains(p) && $0.pid != dock && !isHidden($0.pid) }
+}
+func dockPid() -> pid_t { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier ?? 0 }
+/// The app whose icon in the Dock is at a point.
+func dockApp(_ p: CGPoint) -> URL? {
+    let dock = AXUIElementCreateApplication(dockPid()); AXUIElementSetMessagingTimeout(dock, 0.3)
+    var hit: AXUIElement? = nil
+    guard AXUIElementCopyElementAtPosition(dock, Float(p.x), Float(p.y), &hit) == .success, let el = hit, axString(axAttr(el, kAXSubroleAttribute)) == "AXApplicationDockItem" else { return nil }
+    return axAttr(el, kAXURLAttribute) as? URL
+}
+
+func openMenuWindows() -> [ScreenWindow] { windowsNow().filter { $0.layer == 101 && $0.box.width > 20 && $0.box.height > 12 } }
+
+let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
+func symbol<T>(_ name: String, _ type: T.Type) -> T? {
+    guard let f = dlsym(skyLight, name) ?? dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
+    return unsafeBitCast(f, to: T.self)
+}
+typealias PostToPid = @convention(c) (pid_t, CGEvent) -> Void
+typealias PlaceInWindow = @convention(c) (CGEvent, CGPoint) -> Void
+typealias PostRecord = @convention(c) (UnsafeMutableRawPointer, UnsafeMutablePointer<UInt8>) -> Int32
+typealias SerialOf = @convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32
+typealias FrontSerial = @convention(c) (UnsafeMutableRawPointer) -> Int32
+typealias Responsible = @convention(c) (pid_t) -> pid_t
+let responsible = symbol("responsibility_get_pid_responsible_for_pid", Responsible.self)
+typealias WindowOfElement = @convention(c) (AXUIElement, UnsafeMutablePointer<UInt32>) -> Int32
+let postToPid = symbol("SLEventPostToPid", PostToPid.self), placeInWindow = symbol("CGEventSetWindowLocation", PlaceInWindow.self)
+let postRecord = symbol("SLPSPostEventRecordTo", PostRecord.self), serialOf = symbol("GetProcessForPID", SerialOf.self)
+let frontSerial = symbol("_SLPSGetFrontProcess", FrontSerial.self), windowOfElement = symbol("_AXUIElementGetWindow", WindowOfElement.self)
+
+func serial(_ pid: pid_t) -> [UInt8] { var n = [UInt8](repeating: 0, count: 8); _ = serialOf?(pid, &n); return n }
+/// Is this app the one the person has in front? Quick, and from any thread.
+func isRealFront(_ pid: pid_t) -> Bool {
+    guard let f = frontSerial else { return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+    var n = [UInt8](repeating: 0, count: 8); _ = f(&n)
+    return n == serial(pid)
+}
+/// Tells an app that one of its windows has the keyboard, without bringing it to the front: only then does it take keys and clicks as usual.
+var awake: (pid: pid_t, win: Int, at: Date)? = nil
+func wake(_ pid: pid_t, _ win: Int) {
+    if isRealFront(pid) { awake = nil; return }
+    if let a = awake, a.pid == pid, a.win == win, -a.at.timeIntervalSinceNow < 20 { return }
+    if let a = awake, a.pid != pid { sleepAgain(a.pid, a.win) }
+    guard let send = postRecord else { return }
+    var n = serial(pid), w = UInt32(win)
+    var b = [UInt8](repeating: 0, count: 0xf8); b[4] = 0xf8; b[8] = 0x0d; b[0x8a] = 1; memcpy(&b[0x3c], &w, 4)
+    _ = send(&n, &b)
+    var k = [UInt8](repeating: 0, count: 0xf8); k[4] = 0xf8; k[0x3a] = 0x10; memcpy(&k[0x3c], &w, 4); for i in 0x20..<0x30 { k[i] = 0xff }
+    k[8] = 1; _ = send(&n, &k); k[8] = 2; _ = send(&n, &k)
+    awake = (pid, win, Date())
+    sleepMs(20)
+}
+func sleepAgain(_ pid: pid_t, _ win: Int) {
+    if isRealFront(pid) { return }
+    var n = serial(pid), w = UInt32(win)
+    var b = [UInt8](repeating: 0, count: 0xf8); b[4] = 0xf8; b[8] = 0x0d; b[0x8a] = 2; memcpy(&b[0x3c], &w, 4)
+    _ = postRecord?(&n, &b)
+}
+/// The window of `ownApp` that has its keyboard: as accessibility says, else its front one.
+func keyWindow() -> Int {
+    let el = AXUIElementCreateApplication(ownApp); AXUIElementSetMessagingTimeout(el, 0.5)
+    if let w = axAttr(el, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID(), let f = windowOfElement { var id: UInt32 = 0; if f(w as! AXUIElement, &id) == 0, id > 0 { return Int(id) } }
+    return windowsNow().first { $0.pid == ownApp && $0.layer == 0 && $0.box.width > 60 }?.id ?? 0
+}
+/// The dialogs for opening and saving are drawn by a service of macOS, which has a window of its own in the very place of the
+/// one that is seen. What is not in front gets its clicks and keys only there.
+func dialogService(_ w: ScreenWindow) -> ScreenWindow? {
+    let all = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.appkit.xpc.openAndSavePanelService").map { $0.processIdentifier }
+    if all.isEmpty { return nil }
+    let mine = all.filter { p in responsible.map { $0(p) == w.pid } ?? true }
+    if mine.isEmpty { return nil }
+    for x in (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]) ?? [] {
+        guard let pid = x[kCGWindowOwnerPID as String] as? Int, mine.contains(pid_t(pid)), let id = x[kCGWindowNumber as String] as? Int, let b = x[kCGWindowBounds as String], let box = CGRect(dictionaryRepresentation: b as! CFDictionary) else { continue }
+        if abs(box.minX - w.box.minX) < 2 && abs(box.minY - w.box.minY) < 2 && abs(box.width - w.box.width) < 2 && abs(box.height - w.box.height) < 2 { return ScreenWindow(id: id, pid: pid_t(pid), layer: w.layer, box: w.box) }
+    }
+    return nil
+}
+/// Who takes the keys of `ownApp`: itself, or the service that draws the dialog in its window.
+func keyPid(_ win: Int) -> pid_t {
+    guard let w = windowsNow().first(where: { $0.id == win }) else { return ownApp }
+    return dialogService(w)?.pid ?? ownApp
+}
+func frontTitle(_ pid: pid_t) -> String {
+    let el = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(el, 0.5)
+    guard let w = axAttr(el, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() else { return "" }
+    return axString(axAttr(w as! AXUIElement, kAXTitleAttribute))
+}
+func focusedRole(_ pid: pid_t) -> String {
+    let el = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(el, 0.5)
+    guard let f = axAttr(el, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else { return "" }
+    return axString(axAttr(f as! AXUIElement, kAXRoleAttribute))
+}
+var ownEvents = 0
+func postOwn(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: Int64, to w: ScreenWindow) {
+    let kinds: [CGEventType: NSEvent.EventType] = [.mouseMoved: .mouseMoved, .leftMouseDown: .leftMouseDown, .leftMouseUp: .leftMouseUp, .leftMouseDragged: .leftMouseDragged, .rightMouseDown: .rightMouseDown, .rightMouseUp: .rightMouseUp, .rightMouseDragged: .rightMouseDragged, .otherMouseDown: .otherMouseDown, .otherMouseUp: .otherMouseUp, .otherMouseDragged: .otherMouseDragged]
+    let down = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(type)
+    if down { ownEvents += 1 }
+    guard let kind = kinds[type], let e = NSEvent.mouseEvent(with: kind, location: NSPoint(x: p.x - w.box.minX, y: w.box.maxY - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.id, context: nil, eventNumber: ownEvents, clickCount: type == .mouseMoved ? 0 : Int(Swift.max(1, clicks)), pressure: down ? 1 : 0)?.cgEvent else { return }
+    e.location = p
+    e.setIntegerValueField(.mouseEventSubtype, value: 3)
+    e.setIntegerValueField(.mouseEventButtonNumber, value: Int64(b.rawValue))
+    e.setIntegerValueField(.eventSourceUserData, value: AKRON_MARK)
+    for f in [UInt32(91), 92] { if let field = CGEventField(rawValue: f) { e.setIntegerValueField(field, value: Int64(w.id)) } }
+    placeInWindow?(e, CGPoint(x: p.x - w.box.minX, y: p.y - w.box.minY))
+    lastPostAt = Date()
+    if let post = postToPid { post(w.pid, e) } else { e.postToPid(w.pid) }
+}
+/// Before a mouse event of Deepdive's own: which window it goes to. That one's app is the one Deepdive works in from here on.
+func aim(_ p: CGPoint) throws {
+    guard let w = windowAt(p) else { throw bad("no_window", "there is no window at that point") }
+    let ra = NSRunningApplication(processIdentifier: w.pid)
+    if w.layer >= 20 && w.layer < 100 && w.pid != ownApp { throw bad("not_ours", "the menu bar belongs to the app the person has in front: use a shortcut, or the controls in the window") }
+    if w.pid != ownApp, ra?.activationPolicy == .regular { ownApp = w.pid }
+    aimed = w
+    if w.layer < 100 { wake(w.pid, w.id); if let s = dialogService(w) { aimed = s } } // an open menu has the keyboard already
+}
+/// Some apps come to the front by themselves when they are worked in, and a new window of theirs opens on top of everything.
+/// The person's app and window go back there at once, unless they changed it themselves.
+func guardFront(_ was: pid_t) {
+    if !beside || was <= 0 || was == ownApp || ownApp <= 0 { return }
+    let mine = ownApp, began = Date(), first = windowsNow().filter { $0.layer == 0 }
+    let theirs = first.first { $0.pid == was && $0.box.width > 60 && $0.box.height > 60 }
+    let above = Set(first.prefix { $0.id != theirs?.id }.map { $0.id }) // what lay over it before is as they left it
+    guards += 1; let round = guards
+    DispatchQueue.global(qos: .userInitiated).async {
+        let el = AXUIElementCreateApplication(was); AXUIElementSetMessagingTimeout(el, 0.5)
+        let theyDid = { () -> Bool in Swift.min(CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .leftMouseDown), CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown)) < -began.timeIntervalSinceNow }
+        while -began.timeIntervalSinceNow < 1.2 && guards == round {
+            usleep(20000)
+            if isRealFront(mine) {
+                if theyDid() { return }
+                if AXUIElementSetAttributeValue(el, kAXFrontmostAttribute as CFString, kCFBooleanTrue) != .success { NSRunningApplication(processIdentifier: was)?.activate(options: []) }
+                usleep(60000)
+            }
+            guard let t = theirs else { continue }
+            let now = windowsNow().filter { $0.layer == 0 }
+            guard let k = now.firstIndex(where: { $0.id == t.id }) else { continue }
+            if !now[..<k].contains(where: { $0.pid == mine && !above.contains($0.id) && $0.box.intersects(t.box) }) || theyDid() { continue }
+            for w in (axAttr(el, kAXWindowsAttribute) as? [AXUIElement]) ?? [] { var id: UInt32 = 0; if windowOfElement?(w, &id) == 0, Int(id) == t.id { AXUIElementPerformAction(w, kAXRaiseAction as CFString); break } }
+        }
+    }
+}
+var guards = 0
+
 // MARK: - Accessibility
+
+/// Chrome, Edge, Brave and the like show what is on a page only after the switch that VoiceOver uses, and about two seconds after it.
+/// It is on only while Deepdive works in that browser. A small process of its own (`--web`) turns it off again, because this one may
+/// be ended at any moment; one that somebody else had turned on stays on.
+var chromium: [pid_t: Bool] = [:]
+var webAsked: [pid_t: Date] = [:]
+let WEB_USED = Notification.Name("com.akronlogic.deepdive.web")
+let WEB_SWITCH = "AXEnhancedUserInterface" as CFString
+func isChromium(_ ra: NSRunningApplication) -> Bool {
+    if let known = chromium[ra.processIdentifier] { return known }
+    var yes = (ra.bundleIdentifier ?? "").hasPrefix("company.thebrowser.")
+    if let dir = ra.bundleURL?.appendingPathComponent("Contents/Frameworks"), let all = try? FileManager.default.contentsOfDirectory(atPath: dir.path) {
+        yes = yes || all.contains { $0.hasSuffix(" Framework.framework") && $0 != "Electron Framework.framework" && FileManager.default.fileExists(atPath: dir.appendingPathComponent($0 + "/Helpers").path) }
+    }
+    chromium[ra.processIdentifier] = yes
+    return yes
+}
+func readsPages(_ ra: NSRunningApplication, _ el: AXUIElement) {
+    guard isChromium(ra) else { return }
+    let pid = ra.processIdentifier
+    var v: CFTypeRef? = nil
+    if AXUIElementCopyAttributeValue(el, WEB_SWITCH, &v) == .success, (v as? Bool) == true {
+        if webAsked[pid].map({ -$0.timeIntervalSinceNow > 5 }) ?? true { webAsked[pid] = Date(); tellWeb(pid) }
+        return
+    }
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+    p.arguments = ["--web", String(pid)]
+    p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { return } // nobody could turn it off again
+    AXUIElementSetAttributeValue(el, WEB_SWITCH, kCFBooleanTrue)
+    webSince[pid] = Date(); webAsked[pid] = Date()
+}
+var webSince: [pid_t: Date] = [:]
+/// How long until this browser shows its pages, in ms; 0 when it does, or is no such browser.
+func webSoon(_ ra: NSRunningApplication) -> Int { webSince[ra.processIdentifier].map { Swift.max(0, Int(2300 + $0.timeIntervalSinceNow * 1000)) } ?? 0 }
+func tellWeb(_ pid: pid_t) { DistributedNotificationCenter.default().postNotificationName(WEB_USED, object: String(pid), userInfo: nil, deliverImmediately: true) }
+/// `--web <pid>`: turns the switch off when Deepdive has not read this browser for a while.
+func runWebGuard(_ pid: pid_t) -> Never {
+    let el = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(el, 1.5)
+    var last = Date()
+    DistributedNotificationCenter.default().addObserver(forName: WEB_USED, object: String(pid), queue: .main) { _ in last = Date() }
+    Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+        if kill(pid, 0) != 0 { exit(0) }
+        if -last.timeIntervalSinceNow > 90 { AXUIElementSetAttributeValue(el, WEB_SWITCH, kCFBooleanFalse); exit(0) }
+    }
+    while true { RunLoop.main.run(mode: .default, before: .distantFuture) }
+}
 
 func axApp(_ ra: NSRunningApplication) -> AXUIElement {
     let el = AXUIElementCreateApplication(ra.processIdentifier)
     AXUIElementSetMessagingTimeout(el, 1.5) // a hung app must not hang the helper
+    readsPages(ra, el)
     // Electron/Chromium only builds the web accessibility tree when asked.
     AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     return el
@@ -633,6 +874,21 @@ func snapNodeDict(_ n: AXNode, index: Int, parent: Int, depth: Int, focused: Boo
     return d
 }
 
+/// The menus an app has open at this moment. A list opened in a web page stands in no window's tree: it is found where it lies.
+func openMenus(_ pid: pid_t, _ app: AXUIElement) -> [AXUIElement] {
+    var out: [AXUIElement] = []
+    for w in openMenuWindows() where w.pid == pid {
+        var hit: AXUIElement? = nil
+        guard AXUIElementCopyElementAtPosition(app, Float(w.box.midX), Float(w.box.midY), &hit) == .success, var el = hit else { continue }
+        for _ in 0..<4 {
+            if axString(axAttr(el, kAXRoleAttribute)) == "AXMenu" { if !out.contains(where: { CFEqual($0, el) }) { out.append(el) }; break }
+            guard let up = axAttr(el, kAXParentAttribute), CFGetTypeID(up) == AXUIElementGetTypeID() else { break }
+            el = up as! AXUIElement
+        }
+    }
+    return out
+}
+
 func axTree(_ req: [String: Any]) throws -> [String: Any] {
     try requireTrust()
     let started = Date()
@@ -656,11 +912,16 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
     if focusedWindowOnly, let w = axAttr(app, kAXFocusedWindowAttribute) { roots.append(w as! AXUIElement) }
     else if let wins = axAttr(app, kAXWindowsAttribute) as? [AXUIElement] { roots.append(contentsOf: wins) }
     if includeMenus, let mb = axAttr(app, kAXMenuBarAttribute) { roots.append(mb as! AXUIElement) }
+    let open = openMenus(ra.processIdentifier, app)
+    roots.insert(contentsOf: open, at: 0)
     if roots.isEmpty { roots.append(contentsOf: (axAttr(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []) }
     var els: [AXUIElement] = []
     var parents: [Int] = []
     var depths: [Int] = []
-    for r in roots { els.append(r); parents.append(-1); depths.append(0) }
+    // A web page is read from what is in view; what is scrolled away comes after it, marked `off`, and only while there is time.
+    var views: [CGRect?] = [], inPage: [Bool] = []
+    var later: [(AXUIElement, Int, Int, CGRect?)] = []
+    for r in roots { els.append(r); parents.append(-1); depths.append(0); views.append(nil); inPage.append(false) }
     var nodes: [[String: Any]] = []
     var head = 0
     var timedOut = false
@@ -669,13 +930,18 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
     // its element list is capped, and the focused control is described even when it lies outside the walk.
     var secureFrames: [[String: Int]] = []
     var focusSeen = false
-    while head < els.count {
+    while true {
+        if head >= els.count {
+            if later.isEmpty || Date().timeIntervalSince(started) > 0.2 { break }
+            for l in later { els.append(l.0); parents.append(l.1); depths.append(l.2); views.append(l.3); inPage.append(true) }
+            later = []
+        }
         if Date() > deadline { timedOut = true; break }
         if head >= maxNodes { truncated = true; break }
         let el = els[head]
         let n = readNode(el)
         let parent = parents[head], depth = depths[head]
-        if !includeMenus && (n.role == "AXMenuBar" || n.role == "AXMenu") { head += 1; continue }
+        if !includeMenus && head >= open.count && (n.role == "AXMenuBar" || n.role == "AXMenu") { head += 1; continue }
         let visible = n.frame.map { $0.width > 0 && $0.height > 0 } ?? false
         let acts = visible ? actionNames(el) : []
         let focused = focusedEl.map { CFEqual($0, el) } ?? false
@@ -683,8 +949,18 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         if (n.role == "AXSecureTextField" || n.subrole == "AXSecureTextField"), let fr = n.frame, fr.width > 0, fr.height > 0 {
             secureFrames.append(["x": Int(fr.minX.rounded()), "y": Int(fr.minY.rounded()), "w": Int(fr.width.rounded()), "h": Int(fr.height.rounded())])
         }
-        nodes.append(snapNodeDict(n, index: head, parent: parent, depth: depth, focused: focused, actions: acts))
-        for c in n.children.prefix(2000) { els.append(c); parents.append(head); depths.append(depth + 1) }
+        var view = views[head]
+        if n.role == "AXWindow" { view = n.frame } else if n.role == "AXWebArea", let f = n.frame, let v = view { view = v.intersection(f) }
+        let page = inPage[head] || n.role == "AXWebArea"
+        var off = false
+        if inPage[head], let f = n.frame, let v = view, f.width > 1, f.height > 1 { off = !f.intersects(v) }
+        var d = snapNodeDict(n, index: head, parent: parent, depth: depth, focused: focused, actions: acts)
+        if off { d["off"] = true }
+        nodes.append(d)
+        for c in n.children.prefix(2000) {
+            if off { later.append((c, head, depth + 1, view)); continue }
+            els.append(c); parents.append(head); depths.append(depth + 1); views.append(view); inPage.append(page)
+        }
         head += 1
     }
     let snap = storeSnapshot(els)
@@ -704,6 +980,7 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         out["focus"] = f
     }
     if let w = axAttr(app, kAXFocusedWindowAttribute) { out["focusedWindow"] = axString(axAttr(w as! AXUIElement, kAXTitleAttribute)) }
+    let soon = webSoon(ra); if soon > 0 { out["webSoon"] = soon }
     return out
 }
 
@@ -899,6 +1176,31 @@ func displayNow(_ c: SCShareableContent, _ req: [String: Any]) -> SCDisplay? {
     guard let p = at else { return main }
     return c.displays.first { $0.frame.contains(p) } ?? main
 }
+/// Beside the person their windows move while Deepdive works: what lies over its own is taken out of the picture again and again.
+var coveredBy: Set<Int> = []
+var watchDisplay: CGDirectDisplayID = 0
+var watchBundle = ""
+let coverLock = NSLock()
+var following = false
+func recover() {
+    guard #available(macOS 12.3, *) else { return }
+    coverLock.lock(); defer { coverLock.unlock() }
+    guard beside, let stream = watchStream as? SCStream else { return }
+    let over = covering(windowsNow()); if over == coveredBy { return }
+    let sem = DispatchSemaphore(value: 0); var content: SCShareableContent? = nil
+    SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { c, _ in content = c; sem.signal() }
+    guard sem.wait(timeout: .now() + 1.5) == .success, let c = content, let d = c.displays.first(where: { $0.displayID == watchDisplay }) else { return }
+    let out = c.windows.filter { w in over.contains(Int(w.windowID)) || (!watchBundle.isEmpty && w.owningApplication?.bundleIdentifier == watchBundle) || (signPid > 0 && w.owningApplication?.processID == signPid) }
+    let done = DispatchSemaphore(value: 0)
+    stream.updateContentFilter(SCContentFilter(display: d, excludingWindows: out)) { _ in done.signal() }
+    _ = done.wait(timeout: .now() + 1)
+    coveredBy = over
+}
+func followWindows() {
+    if following { return }
+    following = true
+    Thread.detachNewThread { while watchStream != nil { usleep(150000); recover() }; following = false }
+}
 var watchRetries = 0 // how often a second start was needed
 func watchStart(_ req: [String: Any]) throws -> [String: Any] {
     guard #available(macOS 12.3, *) else { throw bad("unsupported", "ScreenCaptureKit needs macOS 12.3") }
@@ -922,8 +1224,10 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
         // Never capture Akron's own overlay (the HUD) into the frame the model sees.
         // `excludePid`: the same for Deepdive's own badge (`--badge`), a process without a bundle.
         let excludePid = Int(num(req["excludePid"], 0))
+        signPid = pid_t(excludePid)
+        let over = covering(windowsNow()); coveredBy = over
         let excluded = c.windows.filter { w in
-            (!excludeBundle.isEmpty && w.owningApplication?.bundleIdentifier == excludeBundle) || (excludePid > 0 && Int(w.owningApplication?.processID ?? 0) == excludePid)
+            over.contains(Int(w.windowID)) || (!excludeBundle.isEmpty && w.owningApplication?.bundleIdentifier == excludeBundle) || (excludePid > 0 && Int(w.owningApplication?.processID ?? 0) == excludePid)
         }
         filter = SCContentFilter(display: display, excludingWindows: excluded)
     }
@@ -970,6 +1274,8 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
         if !started { stream.stopCapture { _ in }; watchRetries += 1; continue }
         if let e = startErr { throw bad("sck", "\(e)") }
         watchStream = stream; watchOutput = out
+        watchDisplay = display.displayID; watchBundle = excludeBundle
+        if beside && pid <= 0 { followWindows() }
         loadReader()
         return ["ok": true, "retries": watchRetries, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox != dx || oy != dy || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
     }
@@ -1061,8 +1367,52 @@ func loadReader() {
     }
 }
 /// `menus`: the titles in the menu bar of the app and, when one is open, its items (and those of an open submenu), each with its place.
+/// Beside the person the menu bar on the screen is that of their app. The menus of the one Deepdive works in are opened for
+/// Deepdive alone: each entry has the place where it would be, the pointer goes there, and the choice is made through accessibility.
+struct MenuPlace { let el: AXUIElement; let title: String; let enabled: Bool; let box: CGRect; let bar: Bool; let more: Bool; let mark: Bool }
+var ownMenu: [AXUIElement] = []
+var ownMenuOf: pid_t = 0
+func ownMenuPlaces() -> [MenuPlace] {
+    if ownMenuOf != ownApp { ownMenu = []; ownMenuOf = ownApp }
+    guard let mb = axAttr(axApp(NSRunningApplication(processIdentifier: ownApp) ?? NSRunningApplication.current), kAXMenuBarAttribute) else { return [] }
+    let screen = CGDisplayBounds(CGMainDisplayID()); var out: [MenuPlace] = []; var x = 10.0
+    for el in readNode(mb as! AXUIElement).children.prefix(40) {
+        let n = readNode(el); let w = Double(n.title.count) * 8 + 20
+        let f = n.frame.flatMap { $0.width > 4 && $0.height > 4 ? $0 : nil } ?? CGRect(x: x, y: 0, width: w, height: 24)
+        x = f.maxX
+        if !n.title.isEmpty { out.append(MenuPlace(el: el, title: n.title, enabled: n.enabled, box: f, bar: true, more: true, mark: false)) }
+    }
+    for (k, holder) in ownMenu.enumerated() {
+        guard let from = out.first(where: { CFEqual($0.el, holder) }) else { ownMenu = Array(ownMenu[..<k]); break }
+        var items: [(AXUIElement, AXNode)] = []
+        for menu in readNode(holder).children.prefix(2) { for i in readNode(menu).children.prefix(200) { let n = readNode(i); if !n.title.isEmpty { items.append((i, n)) } } }
+        let top = from.bar ? from.box.maxY : from.box.minY, width = 240.0
+        let left = from.bar ? from.box.minX : from.box.maxX + width > screen.maxX ? from.box.minX - width : from.box.maxX
+        let start = Swift.max(screen.minY + 24, Swift.min(top, screen.maxY - Double(items.count) * 22)), row = Swift.min(22, (screen.maxY - start) / Double(Swift.max(1, items.count)))
+        for (j, (el, n)) in items.enumerated() {
+            out.append(MenuPlace(el: el, title: n.title, enabled: n.enabled, box: CGRect(x: Swift.min(left, screen.maxX - width), y: start + Double(j) * row, width: width, height: row), bar: false, more: !n.children.isEmpty, mark: !axString(axAttr(el, "AXMenuItemMarkChar")).isEmpty))
+        }
+    }
+    return out
+}
+func ownMenuClick(_ p: CGPoint) throws -> [String: Any] {
+    guard let at = ownMenuPlaces().last(where: { $0.box.contains(p) }) else { throw bad("no_menu", "that menu is not open any more") }
+    if !at.enabled { throw bad("disabled", "\"\(at.title)\" cannot be chosen now") }
+    if at.more {
+        if at.bar { ownMenu = [at.el] } else { let k = ownMenu.lastIndex { h in readNode(h).children.contains { m in readNode(m).children.contains { CFEqual($0, at.el) } } } ?? ownMenu.count - 1; ownMenu = Array(ownMenu.prefix(k + 1)) + [at.el] }
+        return ["ok": true, "menu": at.title]
+    }
+    ownMenu = []
+    let err = AXUIElementPerformAction(at.el, kAXPressAction as CFString)
+    if err != .success && err != .cannotComplete { throw bad("ax_error", "could not choose \"\(at.title)\" (AXError \(err.rawValue))") } // cannotComplete: a dialog it opened is still waiting
+    return ["ok": true, "chosen": at.title]
+}
 func menuItems(_ req: [String: Any]) throws -> [String: Any] {
     try requireTrust()
+    if beside, ownApp > 0, !isRealFront(ownApp), text(req["app"]).isEmpty || runningApp(text(req["app"]))?.processIdentifier == ownApp {
+        let places = ownMenuPlaces()
+        return ["ok": true, "own": true, "items": places.map { ["title": String($0.title.prefix(120)), "x": Int($0.box.minX), "y": Int($0.box.minY), "w": Int($0.box.width), "h": Int($0.box.height), "enabled": $0.enabled, "bar": $0.bar, "beside": true, "more": $0.more, "mark": $0.mark] as [String: Any] }, "app": appInfo(NSRunningApplication(processIdentifier: ownApp))]
+    }
     let name = text(req["app"])
     guard let ra = name.isEmpty ? frontApp() : try targetApp(req) else { throw bad("no_front", "no frontmost app") }
     var items: [[String: Any]] = []; let deadline = Date().addingTimeInterval(0.6)
@@ -1131,7 +1481,7 @@ func watchStatus() -> [String: Any] {
 func axHit(_ req: [String: Any]) throws -> [String: Any] {
     try requireTrust()
     let x = Float(num(req["x"])), y = Float(num(req["y"]))
-    let pid = Int(num(req["pid"], 0))
+    let pid = Int(num(req["pid"], 0)) > 0 ? Int(num(req["pid"], 0)) : beside ? Int(dockApp(point(req)) != nil ? dockPid() : windowAt(point(req))?.pid ?? 0) : 0
     let root: AXUIElement = pid > 0 ? AXUIElementCreateApplication(pid_t(pid)) : AXUIElementCreateSystemWide()
     AXUIElementSetMessagingTimeout(root, 1.0)
     var hitEl: AXUIElement? = nil
@@ -1307,7 +1657,21 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     let cmd = text(req["cmd"])
     // Background mode: a request that names a pid has its events delivered to that process only.
     if let n = req["pid"] as? NSNumber, n.intValue > 0 { targetPid = pid_t(n.intValue) } else { targetPid = nil }
+    // `beside`: the app Deepdive worked in, for a helper that has just taken over from another; 0 is the one in front.
+    aimed = nil
+    if let b = req["beside"] as? NSNumber { if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0 }
+    if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
+    if beside, targetPid == nil, ["click", "down", "up", "drag", "scroll", "move", "type", "key"].contains(cmd) {
+        let was = isRealFront(ownApp) ? ownApp : realFront()?.processIdentifier ?? 0
+        if req["menu"] as? Bool == true { guardFront(was); wake(ownApp, keyWindow()) }
+        else if cmd == "type" || cmd == "key" {
+            if !ownMenu.isEmpty { ownMenu = []; if cmd == "key", ["escape", "esc"].contains(text(req["combo"]).lowercased()) { return ["ok": true] } }
+            let w = keyWindow(); targetPid = keyPid(w); wake(ownApp, w) } else if cmd != "click" || dockApp(point(req)) == nil { ownMenu = []; let before = ownApp; try aim(point(req)); targetPid = aimed?.pid; if before != ownApp { recover() } }
+        guardFront(was)
+    }
     switch cmd {
+    case "person": // the app the person has in front, whatever Deepdive works in
+        return ["ok": true, "front": appInfo(realFront())]
     case "activity":
         return activity(req)
     case "ping":
@@ -1322,6 +1686,18 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         return ["ok": true, "front": appInfo(frontApp()), "secureInput": IsSecureEventInputEnabled()]
     case "activate":
         guard let ra = runningApp(text(req["app"])), !text(req["app"]).isEmpty else { throw bad("not_running", "app not running: \(text(req["app"]))") }
+        if beside {
+            let el = AXUIElementCreateApplication(ra.processIdentifier); AXUIElementSetMessagingTimeout(el, 1)
+            if ra.isHidden { AXUIElementSetAttributeValue(el, kAXHiddenAttribute as CFString, kCFBooleanFalse) }
+            let shows = { windowsNow().contains { $0.pid == ra.processIdentifier && $0.layer == 0 && $0.box.width > 60 && $0.box.height > 60 } }
+            if !shows(), let all = axAttr(el, kAXWindowsAttribute) as? [AXUIElement], let w = all.first { AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
+            var waited = 0.0; let limit = Swift.min(8000, num(req["waitMs"], 700))
+            while waited < limit && !shows() { sleepMs(25); waited += 25 }
+            if !shows() { throw bad("no_window", "\(ra.localizedName ?? "The app") has no window on this screen") }
+            let was = ownApp; ownApp = ra.processIdentifier
+            if was != ownApp { recover() }
+            return ["ok": true, "front": appInfo(ra), "beside": true, "was": was == ownApp]
+        }
         if frontApp()?.processIdentifier != ra.processIdentifier {
             ra.unhide()
             ra.activate(options: [.activateAllWindows])
@@ -1337,9 +1713,22 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         glide(req)
         postMouse(.mouseMoved, point(req), .left)
         return ["ok": true]
+    case "click" where beside && req["menu"] as? Bool == true:
+        return try ownMenuClick(point(req))
     case "click":
+        if beside, aimed == nil, let url = dockApp(point(req)) { // an icon in the Dock: that app opens beside the person too
+            let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = false
+            let sem = DispatchSemaphore(value: 0); var ra: NSRunningApplication? = nil
+            NSWorkspace.shared.openApplication(at: url, configuration: cfg) { a, _ in ra = a; sem.signal() }
+            _ = sem.wait(timeout: .now() + 8)
+            if let a = ra { ownApp = a.processIdentifier; recover() }
+            return ["ok": true, "opened": appInfo(ra)]
+        }
         glide(req)
+        let menus = openMenuWindows(), onMenu = menus.contains { $0.box.contains(point(req)) }
         clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)))
+        // A menu blinks and fades after a choice, and until it is gone it swallows the next click. A submenu opening is the end of the wait too.
+        if onMenu { for _ in 0..<35 { let now = openMenuWindows(); if now.isEmpty || now.count > menus.count { break }; sleepMs(16) } }
         return ["ok": true]
     case "down", "up":
         let b = mouseButton(text(req["button"]))
@@ -1367,13 +1756,29 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         guard let e = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2,
                               wheel1: Int32(num(req["dy"])), wheel2: Int32(num(req["dx"])), wheel3: 0) else { throw bad("event", "could not create scroll event") }
         e.flags = []
+        if let w = aimed {
+            e.location = point(req)
+            for f in [UInt32(51), 91, 92] { if let field = CGEventField(rawValue: f) { e.setIntegerValueField(field, value: Int64(w.id)) } }
+            placeInWindow?(e, CGPoint(x: e.location.x - w.box.minX, y: e.location.y - w.box.minY))
+        }
         postEvent(e)
         return ["ok": true]
     case "type":
         if (req["chunks"] as? Bool) == true { return typeChunks(text(req["text"])) }
         return typeText(text(req["text"]), keyDelay: min(200, Swift.max(0, num(req["keyDelayMs"], 30))))
     case "key":
-        return try pressCombo(text(req["combo"]), holdMs: num(req["holdMs"], 0))
+        let tab = beside && targetPid == ownApp && !isRealFront(ownApp) && text(req["combo"]).lowercased().range(of: "^(cmd|command|meta)\\+[tn]$", options: .regularExpression) != nil && NSRunningApplication(processIdentifier: ownApp).map(isChromium) == true
+        let title = tab ? frontTitle(ownApp) : ""
+        let done = try pressCombo(text(req["combo"]), holdMs: num(req["holdMs"], 0))
+        // A new tab of a browser that is not in front does not give its address bar the keyboard by itself.
+        if tab {
+            for _ in 0..<12 where frontTitle(ownApp) == title { sleepMs(50) }
+            for _ in 0..<6 {
+                sleepMs(80); awake = nil; wake(ownApp, keyWindow()); _ = try pressCombo("cmd+l", holdMs: 0); sleepMs(80)
+                if ["AXTextField", "AXComboBox"].contains(focusedRole(ownApp)) { break }
+            }
+        }
+        return done
     case "keymap":
         // Read-only: which key (and modifiers) types each character. `layout` reads a
         // named installed layout without switching the user's input source.
@@ -1495,6 +1900,7 @@ final class DivePointer {
     let arrow = CALayer()
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     var shown = false
+    var beside = false // the person keeps their own arrow, this one works beside it
     var arrives = 0.0 // when the pointer is where it is going
     init() {
         let screen = NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: side, height: side)
@@ -1540,7 +1946,8 @@ final class DivePointer {
         if shown { return }
         guard let main = NSScreen.screens.first else { return }
         let m = NSEvent.mouseLocation
-        go(Double(m.x), Double(main.frame.maxY - m.y), wave: false)
+        let aside = beside ? 26.0 : 0 // next to the person's arrow, not on it
+        go(Double(m.x) + aside, Double(main.frame.maxY - m.y) + aside, wave: false)
     }
     /// Moves to a point (with a wave where it clicks); `over`: how long the way takes.
     func go(_ x: Double, _ y: Double, wave: Bool, over: Double = 0) {
@@ -1566,7 +1973,7 @@ final class DivePointer {
         }
         arrow.position = to; arrow.opacity = 1
         CATransaction.commit()
-        system.hide(true)
+        if !beside { system.hide(true) }
         shown = true
         if wave { ripple(to, after: glide) }
     }
@@ -1630,6 +2037,7 @@ func runBadge() -> Never {
                 if let c = o["move"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: false, over: Swift.min(1, num(o["ms"], 0) / 1000)) }
                 if o["pulse"] as? Bool == true { pointer.pulse() }
                 if o["dim"] as? Bool == true { pointer.dim() }
+                if let own = o["beside"] as? Bool { pointer.beside = own; if own { pointer.system.hide(false) } }
                 if o["cursor"] as? Bool == true { pointer.rest() }
                 if o["cursor"] as? Bool == false { pointer.hide() }
             }
@@ -1650,6 +2058,7 @@ func runBadge() -> Never {
 if CommandLine.arguments.contains("--version") { print(HELPER_VERSION); exit(0) }
 if CommandLine.arguments.contains("--monitor") { runMonitor() }
 if CommandLine.arguments.contains("--badge") { runBadge() }
+if let i = CommandLine.arguments.firstIndex(of: "--web") { if i + 1 < CommandLine.arguments.count, let pid = pid_t(CommandLine.arguments[i + 1]) { runWebGuard(pid) }; exit(2) }
 setvbuf(stdout, nil, _IOLBF, 0)
 while let line = readLine(strippingNewline: true) {
     if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
@@ -1667,6 +2076,7 @@ while let line = readLine(strippingNewline: true) {
         res = ["ok": false, "code": "error", "error": "\(error)"]
     }
     res["id"] = req["id"] ?? NSNull()
+    if beside { res["own"] = Int(ownApp) }
     send(res)
 }
 exit(0)

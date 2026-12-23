@@ -92,7 +92,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     if (!t) return { ...say('Still going: an approval dialog is waiting for the user, or they are using the mouse or keyboard. Call deepdive_step with "look" to wait on.'), waiting: true };
     const r = t.results.length ? t.results[t.results.length - 1].result : null;
     const f = t.frame;
-    const words = [r ? (r.theirs ? 'The user did that part themselves. Go on from this picture.' : r.ok === false ? `Not done: ${r.reason || 'refused'}.` : r.check || r.zoom ? r.reason : r.already ? `Done. It was ${r.already} already.` : r.note ? `${r.note}${r.under ? ` Pointed at: ${r.under}.` : ''}` : `Done.${r.under ? ` Under the point: ${r.under}.` : ''}${r.unchanged ? ' Nothing visible changed on the screen after that.' : ''}`) : 'Started.', ...t.notes, f ? `Picture ${f.frameId}, ${Math.round(f.width)}×${Math.round(f.height)} pixels.` : 'No picture.'];
+    const words = [r ? (r.theirs ? 'The user did that part themselves. Go on from this picture.' : r.ok === false ? `Not done: ${r.reason || 'refused'}.` : r.check || r.zoom ? r.reason : r.already ? `Done. It was ${r.already} already.` : r.note ? `${r.note}${r.under ? ` Pointed at: ${r.under}.` : ''}` : `Done.${r.under ? ` Under the point: ${r.under}.` : ''}${r.entries ? ` In this menu: ${r.entries}.` : ''}${r.unchanged ? ' Nothing visible changed on the screen after that.' : ''}`) : 'Started.', ...t.notes, f ? `Picture ${f.frameId}, ${Math.round(f.width)}×${Math.round(f.height)} pixels.` : 'No picture.'];
     return say(words.join(' '), !!(r && r.ok === false && !r.theirs), f);
   }
   async function send(name, args, o = {}) {

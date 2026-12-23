@@ -36,6 +36,13 @@ test('app: keys and jobs rest encrypted, the window sees four characters, and wi
   o.set({ backend: 'nobody', approvals: 'never', speed: 'fast', more: 1 }); assert.deepStrictEqual([o.settings().backend, o.settings().approvals, o.settings().speed, o.settings().more], ['openai', 'task', 'fast', undefined]);
 });
 
+test('app: the Keychain is asked only when there is something to read or to save; a no loses nothing', () => {
+  const asked = []; let no = false; const c = { encrypt: (s) => { asked.push('save'); if (no) throw new Error('denied'); return cipher.encrypt(s); }, decrypt: (b) => { asked.push('read'); if (no) throw new Error('denied'); return cipher.decrypt(b); } };
+  const dir = temp(); const s = createStore({ dir, cipher: c }); s.keyInfo(); s.jobs(); s.set({ speed: 'fast' }); assert.deepStrictEqual(asked, []); s.setKey('openai', KEY); s.save({ task: 'my job' }); assert.deepStrictEqual(asked, ['save', 'save']);
+  no = true; const t = createStore({ dir, cipher: c }); assert.strictEqual(t.key('openai'), ''); t.setKey('gemini', 'AIza1'); assert.deepStrictEqual([t.key('gemini'), t.sealed], ['AIza1', false], 'kept until the app quits'); const again = createStore({ dir, cipher }); assert.deepStrictEqual([again.key('openai'), again.jobs().saved[0].task], [KEY, 'my job'], 'nothing was written over');
+  no = false; t.save({ task: 'new job' }); assert.strictEqual(t.sealed, true); assert.strictEqual(createStore({ dir, cipher }).jobs().saved[0].task, 'new job'); assert.ok(fs.existsSync(path.join(dir, 'jobs.bin.unread')), 'the old one is still there');
+});
+
 test('app: Claude gets one more tool, keeps its other settings and a copy of the old file; a broken file is left alone', () => {
   const file = path.join(temp(), 'claude.json'); const entry = { command: '/a b/Deepdive', args: ['/x/deepdive.js', 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } };
   fs.writeFileSync(file, JSON.stringify({ theme: 'dark', mcpServers: { other: { command: 'x' } } }));

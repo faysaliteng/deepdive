@@ -46,8 +46,17 @@ function defaultOpenApp(platform, native) {
     if (!gate.isSafeAppTarget(n)) throw Object.assign(new Error('apps are opened by name only'), { code: 'bad_target' });
     if (platform === 'win32' && native && native.open) return native.open(n); // { front, was, app }
     const { execFile } = require('child_process');
-    const args = platform === 'darwin' ? ['/usr/bin/open', /^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/i.test(n) ? ['-b', n] : ['-a', n]] : ['xdg-open', [n]];
+    // Beside the person: a window that is there already is worked in where it lies; what has to start does so behind theirs.
+    const beside = !!(native && native.isBeside && native.isBeside()); let there = null;
+    if (beside) { try { there = await native.activate(n, { waitMs: 60 }); } catch (_) {} if (there && there.ok !== false) return { front: true, was: true }; }
+    const args = platform === 'darwin' ? ['/usr/bin/open', [...(beside ? ['-g'] : []), ...(/^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/i.test(n) ? ['-b', n] : ['-a', n])]] : ['xdg-open', [n]];
     await new Promise((res, rej) => execFile(args[0], args[1], { timeout: 8000 }, (e) => (e ? rej(e) : res())));
+    if (beside) for (let t0 = Date.now(), plain = false; Date.now() - t0 < 9000;) {
+      try { await native.activate(n, { waitMs: 1000 }); return { front: true, was: false }; } catch (_) { await new Promise((r) => setTimeout(r, 60)); }
+      // Its only window may be on another desktop or fill a screen of its own: then there is no way but going there.
+      if (!plain && Date.now() - t0 > 4000) { plain = true; await new Promise((res) => execFile(args[0], args[1].slice(1), { timeout: 8000 }, () => res())); }
+    }
+    return null;
   };
 }
 /** Terminal work happens in a window of Deepdive's own, never in the user's tabs (macOS: opening a folder with Terminal makes a new window in front, with no Automation permission; Windows: a console window beside the user's own). */
@@ -56,7 +65,9 @@ function defaultOpenTerminal(platform, native) {
   if (platform !== 'darwin') return null;
   return async () => {
     const { execFile } = require('child_process');
-    await new Promise((res, rej) => execFile('/usr/bin/open', ['-a', 'Terminal', require('os').homedir()], { timeout: 8000 }, (e) => (e ? rej(e) : res())));
+    const beside = !!(native && native.isBeside && native.isBeside());
+    await new Promise((res, rej) => execFile('/usr/bin/open', [...(beside ? ['-g'] : []), '-a', 'Terminal', require('os').homedir()], { timeout: 8000 }, (e) => (e ? rej(e) : res())));
+    if (beside) { try { await native.activate('Terminal', { waitMs: 5000 }); } catch (_) {} }
   };
 }
 
@@ -113,7 +124,7 @@ function createAgent(o = {}) {
   });
   const common = { engine, native, gate, grants, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher };
   // The live loop is Deepdive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
-  const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}) }) : null;
+  const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}) }) : null;
 
   let warmed = null;      // { at, view, ms }
   let liveSession = null; // a pre-opened realtime session, kept warm for the next run (no picture goes through it until a run starts)
@@ -224,7 +235,7 @@ function createAgent(o = {}) {
 module.exports = {
   ...require('./src/chat-driver'), // createChatDriver, listModels, baseOf: jobs by any AI service with the OpenAI chat format
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
-  createAgent, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
+  createAgent, defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
   createDeepdive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
 };

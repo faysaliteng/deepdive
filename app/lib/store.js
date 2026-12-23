@@ -2,7 +2,8 @@
 /**
  * Settings, keys, saved jobs and history of the app, in one folder that only the user can read.
  * settings.json holds nothing private. keys.bin and jobs.bin are written only through the cipher (the Keychain on
- * macOS, DPAPI on Windows); without one they stay in memory and are gone when the app quits.
+ * macOS, DPAPI on Windows); without one they stay in memory and are gone when the app quits. The cipher is not asked
+ * for anything before there is something to read or to save, and what it could not read is never written over.
  */
 const fs = require('fs');
 const path = require('path');
@@ -15,8 +16,17 @@ const HISTORY = 50;
 function createStore({ dir, cipher = null }) {
   const at = (f) => path.join(dir, f);
   const write = (f, data) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${at(f)}.new`; fs.writeFileSync(tmp, data, { mode: 0o600 }); fs.renameSync(tmp, at(f)); };
-  const readSealed = (f, none) => { try { return cipher ? JSON.parse(cipher.decrypt(fs.readFileSync(at(f), 'utf8'))) || none : none; } catch (_) { return none; } };
-  const writeSealed = (f, v) => { if (cipher) write(f, cipher.encrypt(JSON.stringify(v))); };
+  let refused = false; const unread = new Set();
+  const readSealed = (f, none) => {
+    if (!cipher || !fs.existsSync(at(f))) return none;
+    try { return JSON.parse(cipher.decrypt(fs.readFileSync(at(f), 'utf8'))) || none; } catch (_) { unread.add(f); return none; }
+  };
+  const writeSealed = (f, v) => {
+    if (!cipher) return;
+    let data; try { data = cipher.encrypt(JSON.stringify(v)); refused = false; } catch (_) { refused = true; return; } // the user said no: it stays in memory
+    if (unread.delete(f)) { try { fs.renameSync(at(f), `${at(f)}.unread`); } catch (_) {} }
+    write(f, data);
+  };
   let settings = { ...DEFAULTS };
   try { settings = clean({ ...DEFAULTS, ...JSON.parse(fs.readFileSync(at('settings.json'), 'utf8')) }); } catch (_) {}
   let keys = readSealed('keys.bin', {}); let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) };
@@ -38,7 +48,7 @@ function createStore({ dir, cipher = null }) {
     setKey(backend, key) { if (!KEYED.includes(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
     removeKey(backend) { keys = { ...keys }; delete keys[backend]; if (Object.keys(keys).length) writeSealed('keys.bin', keys); else fs.rmSync(at('keys.bin'), { force: true }); },
     keyInfo: () => Object.fromEntries(KEYED.map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
-    sealed: !!cipher,
+    get sealed() { return !!cipher && !refused; },
     jobs: () => ({ saved: jobs.saved.slice(), past: jobs.past.slice() }),
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); jobs.saved = [{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100); writeSealed('jobs.bin', jobs); return jobs.saved[0]; },
     unsave(id) { jobs.saved = jobs.saved.filter((j) => j.id !== id); writeSealed('jobs.bin', jobs); },

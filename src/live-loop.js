@@ -127,7 +127,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, platform = process.platform, fileState = fileThere,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
@@ -175,6 +175,9 @@ function createLiveLoop(deps = {}) {
       emit({ type: 'deepdive', kind: 'ended', ...summary });
       return summary;
     }
+    // A pointer of its own beside the person, who goes on with theirs, wherever the computer can do that.
+    r.beside = r.mode === 'drive' && ownPointer !== false && typeof native.beside === 'function';
+    if (r.beside) native.beside(true); if (hud.beside) hud.beside(r.beside);
     r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0;
     log({ kind: 'run_start', runId: r.runId, task: r.task.slice(0, 200), app, mode: 'live', speed: prof.name });
     emit({ type: 'deepdive', kind: 'started', runId: r.runId, task: r.task, app, mode: 'live', background: r.mode === 'background', ...(r.mode === 'show' ? { show: true } : {}), speed: prof.name, surface: 'native', live: true });
@@ -503,7 +506,7 @@ function createLiveLoop(deps = {}) {
       let items; try { items = (await native.menus({ app: r.app || undefined })).items || []; } catch (_) { return null; }
       const as = (m) => ({ id: 'under', role: m.bar ? 'AXMenuBarItem' : 'AXMenuItem', kind: m.bar ? 'menu bar item' : 'menu item', label: m.title, value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: { x: m.x, y: m.y, w: m.w, h: m.h } });
       const own = items.filter((m) => m.enabled !== false && (open ? !m.bar : m.bar) && (bears(as(m), name) || isNamed(as(m), name)));
-      return own.length === 1 ? { pt: { x: Math.round(own[0].x + own[0].w / 2), y: Math.round(own[0].y + own[0].h / 2) }, el: as(own[0]) } : null;
+      return own.length === 1 ? { pt: { x: Math.round(own[0].x + own[0].w / 2), y: Math.round(own[0].y + own[0].h / 2) }, el: as(own[0]), menu: own[0].beside === true, more: own[0].more === true, state: own[0].bar || own[0].more || own[0].mark === undefined ? null : own[0].mark } : null;
     };
     /** The same name as words in the picture: for a page or an app that tells nothing about its controls. What stands alone comes before a part of a sentence, the front window before the rest. */
     const onSight = async (name, snap) => {
@@ -733,8 +736,9 @@ function createLiveLoop(deps = {}) {
         return finish({ ok: true, closer: closerRegion(pt, fr.meta), reason: `Not clicked yet. ${r.session.pictureFirst ? 'The newest frame' : 'The next frame'} is the enlarged part around that point: click the middle of the same target there, with that frame's id.` });
       }
       r.closerInARow = 0; r.closerUntil = 0;
-      const hit = pt ? await elementAt(pt) : null;
-      let el = elFromHit(hit); // what was read in the picture is the name of a control that has none of its own
+      // A menu of an app that is not in front lies nowhere on the screen: what it says of itself is all there is under the point.
+      const hit = named && named.menu ? { hit: true, app: r.appInfo, node: { role: named.el.role, title: named.el.label } } : pt ? await elementAt(pt) : null;
+      let el = named && named.menu ? named.el : elFromHit(hit); // what was read in the picture is the name of a control that has none of its own
       if (named && named.read && !(el && el.label && !/area|group|image|web/.test(el.kind))) el = { id: 'under', role: '', kind: 'button', value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: null, ...(el || {}), label: named.read };
       const under = el ? `${el.kind} "${el.label}"` : '';
       // After other steps nobody has looked again: a point with nothing known under it is not clicked blind.
@@ -756,7 +760,7 @@ function createLiveLoop(deps = {}) {
       // Unknown app: no grant, no Terminal or browser rule could apply, so nothing is clicked or typed.
       if (call.name !== 'open' && !appInfo && (engine || typeof native.front === 'function')) { log({ kind: 'deny', cmd: safe, rule: 'unknown-app' }); auditSoft({ actor: 'deepdive', runId: r.runId, action: safe, decision: 'denied', detail: { rule: 'unknown-app' } }); return finish({ ok: false, reason: 'Deepdive cannot tell which app is in front; open the target app first' }); }
       const own = (x) => !!x && ((ownPid && x.pid === ownPid) || (excludeBundle && x.bundleId === excludeBundle));
-      if (call.name !== 'open' && own(appInfo)) return finish({ ok: false, reason: pt ? 'Akron\'s own window covers that point; use the keyboard or another place' : 'Akron itself is in front; open the target app first' });
+      if (call.name !== 'open' && own(appInfo)) return finish({ ok: false, reason: pt ? `${ownName}'s own window covers that point; use the keyboard or another place` : `${ownName} itself is in front; open the target app first` });
       if (pt && hit && hit.hit && !wide && r.app && r.pid && !inPage && appInfo && appInfo.pid > 0 && appInfo.pid !== r.pid) return finish({ ok: false, reason: `${appInfo.name} covers that point; open the target app first` });
       const cmd = call.name === 'click' ? { cmd: a.clicks === 2 ? 'double' : a.button === 'right' ? 'right' : 'click', x: pt.x, y: pt.y, id: el ? 'under' : undefined }
         : call.name === 'drag' ? { cmd: 'click', x: pt.x, y: pt.y, id: el ? 'under' : undefined } // judged as a press where it starts, and where it ends below
@@ -837,8 +841,10 @@ function createLiveLoop(deps = {}) {
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
-          await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid });
-          return finish({ ok: true, via: 'click', under });
+          await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(named && named.menu ? { menu: true } : {}) });
+          // The entries of a menu that is open only for Deepdive are told, no picture shows them.
+          let entries = ''; if (named && named.menu && named.more) { try { entries = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar && m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} }
+          return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
         }
         if (call.name === 'drag') {
           if (!native.drag) return finish({ ok: false, reason: 'dragging is not possible here' });
@@ -862,7 +868,7 @@ function createLiveLoop(deps = {}) {
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           return finish({ ok: true, typed }); }
         if (call.name === 'key') { pulse(); await native.key({ combo: cmd.combo, pid }); return finish({ ok: true }); }
-        if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid }); return finish({ ok: true, under }); }
+        if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });
       } catch (e) {
         log({ kind: 'action_error', cmd: safe, code: (e && e.code) || 'error', error: String(e && e.message || e).slice(0, 200) });
@@ -938,18 +944,26 @@ function createLiveLoop(deps = {}) {
       emit({ type: 'deepdive', kind: 'live', runId: r.runId, ok: true, backend: r.backend, streaming: true, scope: w.scope || 'display' });
       if (monitor) {
         try { monitor.start(); } catch (_) {}
-        unsub = monitor.on((e) => {
+        const hand = (e) => {
           if (r.status !== 'running') return;
           if (e.type === 'stop') { stop('esc2'); return; }
           // The hand that just pressed Allow is still moving, and that click itself may be reported late: neither is a takeover (a key is).
           const fromCard = now() < r.graceUntil && (e.kind === 'mouse' || (e.kind === 'click' && (e.at || now()) < r.graceUntil - graceMs + 200));
+          // Beside the person only one thing is in the way: their hand in the very app Deepdive works in.
+          if (e.type === 'input' && r.beside && !e.same) {
+            if (e.kind === 'mouse' || r.asking || r.paused || r.asksWho) return;
+            r.asksWho = true; const mine = r.appInfo && r.appInfo.pid;
+            Promise.resolve(native.person()).then((p) => { r.asksWho = false; if (p && p.front && mine && p.front.pid === mine) hand({ ...e, same: true }); }).catch(() => { r.asksWho = false; });
+            return;
+          }
           if (e.type === 'input') { r.handAt = now(); if (r.mode === 'show') { if (e.kind !== 'mouse') r.didAt = now(); return; } } // being shown something, it is their hand that works
           if (e.type === 'input' && !r.asking && !fromCard) {
             r.lastUserInputAt = e.at || now();
             // Yield: what is queued was planned on frames older than this input; drop it (the nack path answers each).
             if (!r.paused) { r.paused = true; emit({ type: 'deepdive', kind: 'paused', runId: r.runId, reason: e.kind === 'key' ? 'you typed' : e.kind === 'scroll' ? 'you scrolled' : e.kind === 'click' ? 'you clicked' : 'you moved the mouse' }); log({ kind: 'pause', reason: e.kind }); for (const c of queue.splice(0, queue.length)) refuse(c); r.wakeUp(); }
           }
-        });
+        };
+        unsub = monitor.on(hand);
       }
       await sendFrame(true);
       r.session.sendText(startText({ frameId: lastSentFrame, task: r.task, app: (r.appInfo && r.appInfo.name) || app, width: frameMeta.width, height: frameMeta.height, coords }));
@@ -1046,6 +1060,7 @@ function createLiveLoop(deps = {}) {
     // A pre-opened session belongs to its owner (it is kept warm for the next run); one opened here is closed.
     try { if (r.session && r.session !== given) r.session.close(); else if (given && given.setHandler) given.setHandler(null); } catch (_) {}
     try { await watcher.stop(); } catch (_) {}
+    if (r.beside) { try { await native.beside(false); } catch (_) {} }
     if (!result) result = r.sessionError ? { status: 'failed', message: `The live session failed: ${String(r.sessionError).slice(0, 200)}` } : { status: 'stopped', message: `Stopped (${r.stopReason || 'user'}).` };
     r.status = result.status;
     const summary = { ...result, runId: r.runId, actions: r.actions, frames: r.framesSent, ms: now() - r.startedAt, live: true, backend: r.backend, mode: r.mode, timing: summarize({ ...r.timing, askedMs: r.askedMs }), evidence };

@@ -11,19 +11,27 @@ function compact(o) { const out = {}; for (const k of Object.keys(o || {})) if (
 
 function createMacNative({ helper, helperDir = '' } = {}) {
   const hc = require('./helper-client');
-  const h = helper || (helperDir ? hc.createHelperClient({ platform: 'darwin', binPath: hc.locateHelper({ helperDir }) }) : hc.getHelper());
+  const base = helper || (helperDir ? hc.createHelperClient({ platform: 'darwin', binPath: hc.locateHelper({ helperDir }) }) : hc.getHelper());
+  // Beside the person: every request says so, and which app Deepdive works in (a fresh helper has to be told); every answer says which it is now.
+  let own = null;
+  const h = Object.create(base, { call: { value: (cmd, args = {}, o) => (own == null ? base.call(cmd, args, o) : base.call(cmd, { ...args, beside: own }, o).then((r) => { if (own != null && r && r.own > 0) own = r.own; return r; })) } });
   return {
     platform: 'darwin',
+    /** Work with a pointer of its own beside the person (`on`), or with theirs. */
+    beside: (on) => { const was = own != null; own = on ? (was ? own : 0) : null; if (was && !on) return base.call('person', {}).catch(() => null); return null; },
+    isBeside: () => own != null,
+    /** The app the person has in front. */
+    person: () => h.call('person', {}),
     available: () => h.available(),
     status: () => h.status(),
     ping: () => h.ping(),
     tree: (args) => h.call('ax_tree', compact(args)),
     node: (args) => h.call('ax_node', compact(args)),
-    clickAt: ({ x, y, button = 'left', clicks = 1, pid }) => h.call('click', compact({ x, y, button, clicks, pid, noGlide: pid ? true : undefined })),
+    clickAt: ({ x, y, button = 'left', clicks = 1, pid, menu }) => h.call('click', compact({ x, y, button, clicks, pid, menu: menu || undefined, noGlide: pid ? true : undefined })),
     drag: ({ x, y, x2, y2, button = 'left', pid }) => h.call('drag', compact({ x, y, x2, y2, button, pid })),
     type: ({ text, pid, keyDelayMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, chunks: chunks && !pid ? true : undefined })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
-    scroll: ({ dx = 0, dy = 0, pid }) => h.call('scroll', compact({ dx, dy, pid })),
+    scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),
     move: ({ x, y }) => h.call('move', { x, y, noGlide: true }),
     // `windowMs`: how far back user input still counts (the loop passes the time since its last check);
     // `rebaseline`: forget where an earlier run or Computer Use left the pointer.
@@ -34,7 +42,7 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     front: () => h.call('front', {}),
     // Helper 1.4.0: the accessibility element under a screen point (the live mode snaps a pixel to the control there).
     hit: ({ x, y, pid }) => h.call('hit', compact({ x, y, pid })),
-    activate: (app) => h.call('activate', { app: String(app || '') }),
+    activate: (app, { waitMs } = {}) => h.call('activate', compact({ app: String(app || ''), waitMs })),
     signal: () => h.call('signal', {}),
     // Live perception (helper 1.3.0+): a ScreenCaptureKit stream with a change clock and masked frames; 1.4.0 stamps
     // each frame with its id and capture time.

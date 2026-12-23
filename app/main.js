@@ -136,7 +136,8 @@ function menus() {
 }
 function cipher() {
   try {
-    if (!safeStorage.isEncryptionAvailable()) return null;
+    // macOS asks for the password when another copy of the app wants the key it made: so it is not touched before there is something to read or to save.
+    if (!mac && !safeStorage.isEncryptionAvailable()) return null;
     return { encrypt: (s) => safeStorage.encryptString(String(s)).toString('base64'), decrypt: (b) => safeStorage.decryptString(Buffer.from(String(b), 'base64')) };
   } catch (_) { return null; }
 }
@@ -180,6 +181,7 @@ else {
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       return service.call(op, payload);
     });
+    if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's
     makeWindow(); makeBar();
     const icon = nativeImage.createFromPath(path.join(__dirname, 'ui', mac ? 'trayTemplate.png' : 'tray.png'));
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', showWindow); }

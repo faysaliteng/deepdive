@@ -61,7 +61,9 @@ function screenWords({ snapshot = null, lines = null, menus = null, frame, brows
 async function readScreen({ agent, frame, before, isBrowser = () => false, budgetMs = 1200, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const native = agent.native || {}; const quiet = (p) => Promise.resolve(p).catch(() => null);
   const words = async () => { if (typeof native.ocr !== 'function') return null; const t0 = Date.now(); for (let fresh = true; Date.now() - t0 < budgetMs; fresh = false) { const r = await native.ocr({ fresh }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(20); } return null; };
-  const [v, lines, m] = await Promise.all([quiet(agent.see({ budgetMs: 500 })), quiet(words()), quiet(typeof native.menus === 'function' ? native.menus({}) : null)]);
+  let [v, lines, m] = await Promise.all([quiet(agent.see({ budgetMs: 500 })), quiet(words()), quiet(typeof native.menus === 'function' ? native.menus({}) : null)]);
+  // A browser that Deepdive has just begun to read says what is on its page in a moment: that is worth more than a picture, and faster.
+  const soon = v && v.snapshot && v.snapshot.webSoon; if (soon > 0) { await sleep(Math.min(2500, soon)); [v, lines] = await Promise.all([quiet(agent.see({ budgetMs: 500 })), quiet(words())]); }
   const snapshot = (v && v.snapshot) || null; const hidden = (snapshot && snapshot.secureFrames) || []; // password fields stay out of it, as they stay out of the pictures
   return screenWords({ snapshot, lines: lines && lines.filter((l) => !hidden.some((f) => l.x < f.x + f.w && l.x + l.w > f.x && l.y < f.y + f.h && l.y + l.h > f.y)), menus: (m && m.items) || null, frame, before, browser: isBrowser((snapshot && snapshot.app) || {}) });
 }

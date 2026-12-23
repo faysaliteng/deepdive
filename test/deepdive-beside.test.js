@@ -1,0 +1,71 @@
+'use strict';
+require('./helpers/seal');
+/** A pointer of its own beside the person: they go on with their mouse, their keyboard and the app they have in front. */
+const test = require('node:test');
+const assert = require('node:assert');
+const { EventEmitter } = require('events'); const { PassThrough } = require('stream');
+const { computer, button, APP } = require('./helpers/computer');
+const { createMacNative } = require('../src/native-mac');
+const gate = require('../src/gate');
+
+const beside = (more = {}) => { const on = []; return { on, native: { beside: (x) => { on.push(x); return null; }, person: async () => ({ ok: true, front: { name: 'Mail', bundleId: 'com.mail', pid: 99 } }), ...more } }; };
+
+test('mac: every request says that Deepdive works beside the person, and in which app; a fresh helper is told the same', async () => {
+  const log = []; let answers = 0; const helper = { available: () => true, stop: () => log.push('new process'), call: async (cmd, a = {}) => { log.push([cmd, a.beside]); return { ok: true, ...(a.beside == null ? {} : { own: ++answers === 1 ? 55 : 77 }) }; } };
+  const n = createMacNative({ helper }); await n.front(); assert.strictEqual(n.isBeside(), false); n.beside(true); assert.strictEqual(n.isBeside(), true);
+  await n.front(); await n.clickAt({ x: 1, y: 2 }); await n.key({ combo: 'cmd+l' }); n.beside(true); await n.type({ text: 'a' }); await n.beside(false); await n.front();
+  assert.deepStrictEqual(log, [['front', undefined], ['front', 0], ['click', 55], ['key', 77], ['type', 77], ['person', undefined], ['front', undefined]], 'the last one tells the helper that it is over');
+});
+
+test('live: beside the person from the start to the end; in the older way when that is asked for or not possible', async () => {
+  const b = beside(); const told = []; const hud = { label() {}, cursor() {}, clear() {}, beside: (x) => told.push(x) };
+  const pc = computer({ controls: [button('Go', 100, 100)], native: b.native, deps: { hud } }); await pc.begin('press go'); assert.deepStrictEqual(b.on, [true]); await pc.do('click', { name: 'Go' }); await pc.end(); assert.deepStrictEqual([b.on, told], [[true, false], [true]]);
+  const c = beside(); const old = computer({ controls: [], native: c.native, deps: { ownPointer: false, hud } }); await old.begin('x'); await old.end(); assert.deepStrictEqual([c.on, told[1]], [[], false]);
+});
+
+test('live: what the person does elsewhere holds nothing up; their click or key in the very app does, their mere mouse never', async () => {
+  let cb = null; const monitor = { start() {}, stop() {}, on: (f) => { cb = f; return () => {}; } }; let at = { name: 'Mail', pid: 99 }; let asked = 0;
+  const b = beside({ person: async () => { asked++; return { ok: true, front: at }; } }); const pc = computer({ controls: [button('Go', 100, 100), button('Next', 200, 100)], native: b.native, deps: { monitor } }); await pc.begin('press go');
+  const input = async (kind) => { cb({ type: 'input', kind, at: pc.now() }); for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); }; const paused = () => pc.events.some((e) => e.kind === 'paused');
+  await pc.do('click', { name: 'Go' }); await input('mouse'); assert.strictEqual(asked, 0, 'a mouse that moves is not even looked at'); await input('key'); await input('click'); assert.deepStrictEqual([asked, paused()], [2, false]);
+  assert.strictEqual((await pc.do('click', { name: 'Next' })).ok, true); at = APP; await input('click'); assert.strictEqual(paused(), true, JSON.stringify(pc.events.map((e) => e.kind))); await pc.end();
+});
+
+test('live: menus of an app that is not in front are opened for Deepdive alone, and their entries are told', async () => {
+  const at = (title, y, o = {}) => ({ title, x: 60, y, w: 240, h: 22, enabled: true, bar: false, beside: true, more: false, mark: false, ...o }); const bar = at('Format', 0, { bar: true, w: 50, h: 24, more: true }); let items = [bar]; let looked = 0;
+  const b = beside({ menus: async () => ({ ok: true, own: true, items }), hit: async () => { looked++; return { ok: true, hit: true, pid: 5, app: { name: 'Somebody else', pid: 5 }, node: { role: 'AXButton', title: 'Pay now' } }; } });
+  const pc = computer({ controls: [], native: b.native }); pc.after = (n, o) => { if (o.menu && o.y < 24) items = [bar, at('Font', 24, { more: true }), at('Bold', 46, { mark: true }), at('Table…', 68), at('Copy style', 90, { enabled: false })]; }; await pc.begin('make it bold');
+  const r = await pc.do('click', { name: 'Format' }); assert.deepStrictEqual([r.ok, r.entries, r.under], [true, 'Font | Bold | Table…', 'menu bar item "Format"']); const t = await pc.do('click', { name: 'Table…' }); assert.deepStrictEqual([t.ok, t.entries], [true, undefined]);
+  assert.deepStrictEqual(pc.calls.filter((c) => c[0] === 'click').map((c) => [c[1].x, c[1].y, c[1].menu]), [[85, 12, true], [180, 79, true]]); assert.strictEqual(looked, 0, 'what the person has at that place is not what is clicked');
+  assert.strictEqual((await pc.do('click', { name: 'Bold', on: true })).already, 'on'); await pc.end();
+});
+
+test('live: a wheel turns over its place, since there is no mouse lying there', async () => {
+  const b = beside(); const pc = computer({ controls: [], native: b.native }); await pc.begin('scroll down'); await pc.do('scroll', { x: 300, y: 200, dy: 5 }); const s = pc.calls.find((c) => c[0] === 'scroll')[1]; assert.deepStrictEqual([s.x, s.y, s.dy], [300, 200, -5]); await pc.end();
+});
+
+test('the pointer: it is told that it works beside the person, also a new one, and it goes along with every move', async () => {
+  const { createBadge, withPointer } = require('../src/badge'); const made = []; const spawnFn = () => { const c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => c.emit('exit', 0); made.push(c); setTimeout(() => c.stdout.write('{"evt":"ready","pid":5}\n'), 5); return c; };
+  const b = createBadge({ binPath: '/x', spawnFn, platform: 'darwin' }); b.show('n'); await b.ready(); b.beside(true); assert.match(String(made[0].stdin.read()), /\{"beside":true\}/); made[0].emit('exit', 1); await b.ready(); await new Promise((r) => setTimeout(r, 5)); assert.match(String(made[1].stdin.read()), /\{"beside":true\}/, 'a new one too'); b.close && b.close();
+  const log = []; const w = withPointer({ move: async (a) => { log.push(['moved', a.x]); } }, { cursor: (c) => log.push(['shown', c.x]), ready: async () => true }); await w.native.move({ x: 5, y: 6 }); assert.deepStrictEqual(log, [['shown', 5], ['moved', 5]]);
+});
+
+test('open: a window that is there is worked in where it lies, another app starts behind the person\'s', async () => {
+  const dd = require('..'); const log = []; let there = true; const native = { isBeside: () => true, activate: async (n, o) => { log.push([n, o.waitMs]); if (!there) { there = true; throw new Error('no window'); } return { ok: true }; } };
+  const run = []; const cp = require('child_process'); const real = cp.execFile; cp.execFile = (bin, args, o, done) => { run.push([bin, ...args]); done(null); };
+  try { const open = dd.defaultOpenApp('darwin', native); assert.strictEqual((await open('Notes')).front, true); assert.deepStrictEqual(run, []); there = false; assert.strictEqual((await open('Notes')).front, true); assert.deepStrictEqual(run, [['/usr/bin/open', '-g', '-a', 'Notes']]); } finally { cp.execFile = real; }
+});
+
+test('rules: the Format menu is about text; on a disk it still asks', () => {
+  const go = (label, role, kind, app) => gate.decide({ command: { cmd: 'click', x: 1, y: 1, id: 'under' }, element: { id: 'under', role, kind, label, value: '', enabled: true, actions: [] }, app }).verdict; const edit = { name: 'TextEdit', bundleId: 'com.apple.TextEdit' }; const disk = { name: 'Disk Utility', bundleId: 'com.apple.DiskUtility' };
+  assert.deepStrictEqual([go('Format', 'AXMenuBarItem', 'menu bar item', edit), go('Format', 'AXButton', 'button', edit), go('Format…', 'AXMenuItem', 'menu item', edit)], ['allow', 'allow', 'allow']);
+  assert.deepStrictEqual([go('Format…', 'AXMenuItem', 'menu item', { name: 'Windows Explorer', bundleId: 'explorer.exe' }), go('Format', 'AXButton', 'button', disk), go('Format', 'AXButton', 'button', null), go('Format disk', 'AXButton', 'button', edit), go('Delete', 'AXButton', 'button', edit)], ['confirm', 'confirm', 'confirm', 'confirm', 'confirm']);
+});
+
+test('pages: a browser that Deepdive has just begun to read is waited for once; what is scrolled away comes last', async () => {
+  const { readScreen } = require('../src/screen-words'); const { buildSnapshot } = require('../src/ax-snapshot'); let n = 0; const waits = [];
+  const snap = (soon, list) => ({ snap: 's', app: { name: 'Brave Browser', bundleId: 'com.brave.Browser', pid: 3 }, webSoon: soon, windowFrame: { x: 0, y: 0, w: 1200, h: 800 }, windows: [], secureFrames: [], elements: list.map((l, i) => ({ index: i, kind: 'button', label: l, value: '', enabled: true, windowIndex: 1, frame: { x: 50, y: 60 + 40 * i, w: 60, h: 20 }, center: { x: 80, y: 70 + 40 * i } })) });
+  const v = await readScreen({ agent: { see: async () => ({ snapshot: n++ ? snap(0, ['Back', 'Order']) : snap(700, ['Back']) }), native: {} }, frame: { width: 1200, height: 800, scale: 1, pointsWidth: 1200, pointsHeight: 800, originX: 0, originY: 0 }, before: new Set(), sleep: async (ms) => { waits.push(ms); } }); assert.deepStrictEqual([n, waits], [2, [700]]); assert.match(v.text, /"Order"/);
+  const node = (i, p, title, y, o = {}) => ({ i, p, d: 2, role: 'AXButton', title, x: 20, y, w: 80, h: 20, actions: ['Press'], ...o }); const s = buildSnapshot({ snap: 's', app: { name: 'Brave Browser', pid: 3 }, webSoon: 12, nodes: [{ i: 0, p: -1, d: 0, role: 'AXWindow', title: 'W', x: 0, y: 0, w: 900, h: 700 }, node(1, 0, 'Far down', 30, { off: true }), node(2, 0, 'In view', 400)] });
+  assert.strictEqual(s.webSoon, 12); assert.deepStrictEqual(s.elements.filter((e) => /Far|view/.test(e.label)).map((e) => e.label), ['In view', 'Far down']);
+});

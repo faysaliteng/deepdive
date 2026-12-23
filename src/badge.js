@@ -7,7 +7,7 @@ const { spawn } = require('child_process');
 
 function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform = process.platform } = {}) {
   const win = platform === 'win32';
-  let child = null; let ready = null; let up = null; let text = ''; let last = null; let ending = null; let idle = null; const seen = [];
+  let child = null; let ready = null; let up = null; let text = ''; let last = null; let ending = null; let idle = null; let side = false; const seen = [];
   function start() {
     // Unit tests never put anything on the real screen.
     if (spawnFn === spawn && process.env.NODE_TEST_CONTEXT) return false;
@@ -17,7 +17,7 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     if (!bin) return false;
     const io = { stdio: ['pipe', 'pipe', 'ignore'] };
     let c; try { c = win && spawnFn === spawn ? w.spawnWin(bin, ['--badge'], io) : spawnFn(bin, ['--badge'], io); } catch (_) { return null; }
-    child = c; text = '';
+    child = c; text = ''; if (side) setImmediate(() => { if (child === c) tell({ beside: true }); });
     up = new Promise((res) => {
       let buf = '';
       c.stdout.on('data', (d) => {
@@ -57,6 +57,8 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     pointer() { tell({ cursor: true }); },
     /** Something is typed: a small wave where the pointer stands. */
     pulse() { tell({ pulse: true }); },
+    /** The person keeps their own arrow: Deepdive's works beside it. */
+    beside(on) { side = !!on; tell({ beside: side }); },
     /** The user has the mouse: the pointer stays, pale, where it was. */
     dim() { tell({ dim: true }); },
     /** The job is over: the sign says so for a moment, so that also after a job of a second it is clear who it was. A task that goes on in a next job keeps the same sign. */
@@ -72,13 +74,14 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
 /** The sign and the pointer as an agent's `hud` and `emit`: up for the whole job, saying what it waits for, "done" only when it is. */
 const NOTE = 'Press Esc twice to stop';
 function createSign(badge, onEvent = () => {}) {
-  let endedWell = false; let title = '';
+  let endedWell = false; let title = ''; let beside = false;
   const working = () => { badge.show(NOTE, title); if (badge.pointer) badge.pointer(); };
   return {
     hud: {
       label: (t) => { const theirs = /^Your turn: /.test(t); badge.show(/approval/i.test(t) ? 'Waiting for your approval' : theirs || /^About to:? /.test(t) ? t.slice(0, 70) : /^Here: /.test(t) ? t.slice(6, 76) : NOTE, title); if (theirs && badge.dim) badge.dim(); else if (badge.pointer) badge.pointer(); },
       cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)),
       pulse: () => { if (badge.pulse) badge.pulse(); },
+      beside: (on) => { beside = !!on; if (badge.beside) badge.beside(on); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),
       pid: () => badge.pid(),
       ...(badge.ready ? { ready: () => badge.ready() } : {}),
@@ -86,7 +89,7 @@ function createSign(badge, onEvent = () => {}) {
     emit: (e) => {
       if (e.kind === 'started') title = e.show ? 'Deepdive is showing you how' : '';
       if (e.kind === 'ended') endedWell = e.status === 'done';
-      else if (e.kind === 'paused') { badge.show('Paused while you use the mouse or keyboard', title); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') working();
+      else if (e.kind === 'paused') { badge.show(beside ? 'Paused while you work in the same app' : 'Paused while you use the mouse or keyboard', title); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') working();
       onEvent(e);
     },
   };
@@ -106,7 +109,7 @@ function withPointer(native, hud) {
   };
   return {
     hud: { ...hud, cursor },
-    native: new Proxy(native, { get: (o, k) => ((k === 'clickAt' || k === 'drag') && typeof o[k] === 'function' ? async (a) => { await show(a); return o[k](a); } : o[k]) }),
+    native: new Proxy(native, { get: (o, k) => ((k === 'clickAt' || k === 'drag') && typeof o[k] === 'function' ? async (a) => { await show(a); return o[k](a); } : k === 'move' && typeof o[k] === 'function' ? (a) => { if (a && Number.isFinite(a.x)) cursor({ x: a.x, y: a.y, label: '', ripple: false }); return o[k](a); } : o[k]) }),
   };
 }
 module.exports = { createBadge, createSign, withPointer, NOTE };

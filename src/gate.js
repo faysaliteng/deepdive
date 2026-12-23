@@ -172,7 +172,10 @@ function decide({ command, element = null, app = null, focused = null, request =
   // A bare coordinate is judged by the control under it, like an id is.
   const hit = pixel ? elementAt(elements, c.x, c.y) : null;
   const target = element || hit || (cmd === 'type' || cmd === 'key' ? focused : null);
-  const words = wordsOf(target);
+  // A title in the menu bar only opens its menu. "Format" alone is about text and cells, except where disks are.
+  const opens = !!target && (target.role === 'AXMenuBarItem' || target.kind === 'menu bar item');
+  const looks = !!target && /^\s*format\s*(?:…|\.{3})?\s*$/i.test(String(target.label || '')) && !!(app && (app.name || app.bundleId)) && !/disk|explorer|mmc|finder|festplatten|drive/i.test(`${app.name || ''} ${app.bundleId || ''}`);
+  const words = opens || looks ? '' : wordsOf(target);
   const out = (verdict, rule, reason, category) => ({ verdict, rule, reason, category: category || floorCategory(words) || '' });
 
   if (['see', 'wait', 'say', 'done', 'ask', 'scroll', 'move'].includes(cmd)) return out('allow', 'read-only', 'looks, waits and words never ask');
