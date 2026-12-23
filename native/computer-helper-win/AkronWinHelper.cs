@@ -457,7 +457,9 @@ public static class Helper {
     try { fe = AutomationElement.FocusedElement; if (fe != null) { fe = fe.GetUpdatedCache(one); fid = Cached(fe, AutomationElement.RuntimeIdProperty) as int[]; } } catch (Exception) { fe = null; }
     List<AutomationElement> els = new List<AutomationElement>(); List<int> parents = new List<int>(), depths = new List<int>();
     List<bool> whole = new List<bool>(); List<int> roots = new List<int>(); bool plain = Yes(r, "plain"); if (sizes.Count > 200) sizes.Clear();
-    foreach (IntPtr h in wins) { try { els.Add(AutomationElement.FromHandle(h)); parents.Add(-1); depths.Add(0); whole.Add(false); roots.Add(els.Count - 1); } catch (Exception) { } }
+    List<IntPtr> there = new List<IntPtr>(); // a window that closed in between is left out, so the lists stay in step
+    foreach (IntPtr h in wins) { try { els.Add(AutomationElement.FromHandle(h)); parents.Add(-1); depths.Add(0); whole.Add(false); roots.Add(els.Count - 1); there.Add(h); } catch (Exception) { } }
+    if (there.Count > 0) wins = there;
     int[] count = new int[els.Count];
     List<object> nodes = new List<object>(), secure = new List<object>();
     int head = 0; bool timedOut = false, truncated = false, inTree = false; string focusedWindow = TextOf(wins[0]);
