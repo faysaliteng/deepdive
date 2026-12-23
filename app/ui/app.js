@@ -1,5 +1,5 @@
 'use strict';
-const $ = (id) => document.getElementById(id); const api = window.deepdive;
+const $ = (id) => document.getElementById(id); const api = window.swoopdive;
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null && k !== '')); return n; };
 const NAMES = { openai: 'OpenAI', gemini: 'Google Gemini' }; const CLAUDE = 'Claude Code (no key)';
 const EXAMPLES = ['open Calculator, type 12*34, press return', 'scroll down', 'press page down', 'open Notes, wait 1 s, type "Hello"'];
@@ -54,7 +54,7 @@ function draw() {
   $('saved-title').hidden = !S.jobs.saved.length;
   $('saved').replaceChildren(...S.jobs.saved.map((j) => el('li', {}, el('div', {}, j.name, j.app ? el('small', { textContent: `in ${j.app}` }) : ''), button('Start', () => start(j.task, j.app)), button('Edit', () => fill(j)), button('Remove', () => act('unsave', { id: j.id })))));
 
-  $('key-safe').textContent = S.sealed ? 'A key is kept encrypted on this computer and sent only to its own service.' : 'This copy of Deepdive cannot keep a key encrypted, so it forgets it when it quits.';
+  $('key-safe').textContent = S.sealed ? 'A key is kept encrypted on this computer and sent only to its own service.' : 'This copy of SwoopDive cannot keep a key encrypted, so it forgets it when it quits.';
   $('claude-code').replaceChildren(el('div', { className: 'row' }, el('strong', { textContent: CLAUDE }), el('span', { className: 'grow' }), S.who === 'claude' ? el('span', { className: 'good', textContent: 'In use' }) : S.claudeCode ? button('Use this one', () => act('set', { backend: 'claude' }), 'main') : ''),
     el('p', { className: 'soft', textContent: S.claudeCode ? 'It is on this computer. Jobs run on your Claude plan; pictures of your screen go to Anthropic while a job runs. When an OpenAI or Google account has no credit left, it takes the job over.' : 'It is not on this computer. Install Claude Code and sign in once; then jobs run on your Claude plan, without a key.' }));
   const live = Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => {
@@ -75,18 +75,18 @@ function draw() {
   }
 
   const c = S.claude;
-  $('claude-state').textContent = c.broken ? 'Claude’s settings file cannot be read, so Deepdive leaves it alone.' : !c.installed ? 'Claude Desktop is not on this computer.' : c.connected && c.current ? 'Connected. Ask Claude: “Use Deepdive to open Calculator and add 2 and 3.”' : c.connected ? 'Claude has a different Deepdive. Connect again to use this one.' : 'Adds Deepdive to Claude’s tools. Then quit Claude and open it again.';
+  $('claude-state').textContent = c.broken ? 'Claude’s settings file cannot be read, so SwoopDive leaves it alone.' : !c.installed ? 'Claude Desktop is not on this computer.' : c.connected && c.current ? 'Connected. Ask Claude: “Use SwoopDive to open Calculator and add 2 and 3.”' : c.connected ? 'Claude has a different SwoopDive. Connect again to use this one.' : 'Adds SwoopDive to Claude’s tools. Then quit Claude and open it again.';
   $('connect').disabled = !c.installed || !!c.broken || !!c.current; $('disconnect').hidden = !c.connected; $('claude-line').textContent = c.line; $('claude-mac').hidden = S.platform !== 'darwin';
 
   $('access-list').replaceChildren(...S.access.map((a) => el('li', {}, el('div', {}, a.name, el('small', { textContent: a.why })), a.on ? el('span', { className: 'good', textContent: a.needed ? 'On' : 'Ready' }) : button('Turn on', () => act('access', { id: a.id }), 'main'))));
 
-  $('history-note').textContent = !s.history ? 'History is off in Settings.' : S.sealed ? 'Your last 50 jobs, kept encrypted on this computer.' : 'Your jobs until Deepdive quits.';
+  $('history-note').textContent = !s.history ? 'History is off in Settings.' : S.sealed ? 'Your last 50 jobs, kept encrypted on this computer.' : 'Your jobs until SwoopDive quits.';
   $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, j.task, el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)} · ${j.message}`)), button('Again', () => start(j.task, j.app)), button('Save', () => act('save', j, 'Saved under Job.')))));
   $('forget').hidden = !S.jobs.past.length;
 
   for (const k of ['approvals', 'mode', 'speed']) $(k).value = s[k];
   $('shortcut').value = pretty(s.shortcut); $('show-box').checked = s.box; $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('keep-history').checked = s.history;
-  $('logins-note').textContent = `When you have it open an account, Deepdive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
+  $('logins-note').textContent = `When you have it open an account, SwoopDive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
   $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, l.site.replace(/^app /, ''), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.')))));
   drawVoice(s, S.voice);
 }
@@ -148,7 +148,7 @@ async function mic(on) {
     got.getAudioTracks()[0].addEventListener('ended', () => { if (mine === wanted) api.call('micFailed', { error: 'The microphone was unplugged.' }); });
   } catch (e) {
     if (mine !== wanted) return;
-    const why = e.name === 'NotAllowedError' ? 'Deepdive may not use the microphone. Turn it on under Access.' : e.name === 'NotFoundError' ? 'This computer has no microphone.' : 'The microphone cannot be opened.';
+    const why = e.name === 'NotAllowedError' ? 'SwoopDive may not use the microphone. Turn it on under Access.' : e.name === 'NotFoundError' ? 'This computer has no microphone.' : 'The microphone cannot be opened.';
     if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } api.call('micFailed', { error: why });
   }
 }
@@ -200,7 +200,7 @@ const inCatalogUrl = (u) => S.catalog.some((x) => x.url && x.url === u);
 $('ai-service').addEventListener('change', () => { picked = true; choose($('ai-service').value); });
 $('ai-key').addEventListener('input', async () => {
   const v = $('ai-key').value.trim(); const w = v ? await api.call('whose', { key: v }) : {}; if (v !== $('ai-key').value.trim()) return;
-  $('ai-whose').textContent = !v ? 'Deepdive sees whose key it is.' : !w.id ? 'Deepdive does not know this kind of key. Choose its service, or type the address.' : w.sure ? `This is a key of ${w.name}.` : `This looks like a key of ${w.name}, but other services make the same kind. Choose the right one.`;
+  $('ai-whose').textContent = !v ? 'SwoopDive sees whose key it is.' : !w.id ? 'SwoopDive does not know this kind of key. Choose its service, or type the address.' : w.sure ? `This is a key of ${w.name}.` : `This looks like a key of ${w.name}, but other services make the same kind. Choose the right one.`;
   if (w.id && (w.sure || !picked) && $('ai-service').value !== w.id && !(w.live && $('ai-service').value === `${w.id}-chat`)) choose(w.id);
 });
 const typed = () => ({ url: $('ai-url').value.trim(), key: $('ai-key').value.trim(), model: newModel.value() });
@@ -208,7 +208,7 @@ $('ai-form').addEventListener('submit', async (e) => {
   e.preventDefault(); const id = $('ai-service').value; const x = inCatalog(id); if (!id) { note($('ai-key').value ? 'Choose the service this key is for.' : 'Paste a key, or choose a service.', true); $('ai-service').focus(); return; }
   if (!(x && x.live) && !newModel.value()) { newModel.open(); return; }
   const b = $('ai-save'); b.disabled = true; b.textContent = 'Testing…'; const r = x && x.live ? await api.call('saveKey', { key: $('ai-key').value, backend: id }) : await api.call('saveService', typed()); b.disabled = false; b.textContent = 'Test and save';
-  if (r.ok) { $('ai-key').value = ''; $('ai-whose').textContent = 'Deepdive sees whose key it is.'; $('found').replaceChildren(); picked = false; choose(''); note(`${r.name || NAMES[r.backend]} answered${r.ms ? ` in ${took(r.ms)}` : ''}. It is saved and in use.${r.sees === false ? ' This model does not see pictures: it works from the words on the screen.' : ''}`); } else note(r.error, true);
+  if (r.ok) { $('ai-key').value = ''; $('ai-whose').textContent = 'SwoopDive sees whose key it is.'; $('found').replaceChildren(); picked = false; choose(''); note(`${r.name || NAMES[r.backend]} answered${r.ms ? ` in ${took(r.ms)}` : ''}. It is saved and in use.${r.sees === false ? ' This model does not see pictures: it works from the words on the screen.' : ''}`); } else note(r.error, true);
   await refresh(); if (r.ok) document.querySelector('main').scrollTop = 0;
 });
 $('find-local').addEventListener('click', async () => {
@@ -218,7 +218,7 @@ $('find-local').addEventListener('click', async () => {
     x.models.length ? button('Choose', () => { picked = true; choose(x.id, { url: x.url, model: x.models[0] }); $('ai-model').scrollIntoView({ block: 'center' }); }, 'main') : '')));
 });
 
-$('connect').addEventListener('click', () => act('connect', {}, 'Connected. Quit Claude and open it again.')); $('disconnect').addEventListener('click', () => act('disconnect', {}, 'Deepdive is removed from Claude.'));
+$('connect').addEventListener('click', () => act('connect', {}, 'Connected. Quit Claude and open it again.')); $('disconnect').addEventListener('click', () => act('disconnect', {}, 'SwoopDive is removed from Claude.'));
 $('copy').addEventListener('click', () => { const r = document.createRange(); r.selectNodeContents($('claude-line')); const x = getSelection(); x.removeAllRanges(); x.addRange(r); document.execCommand('copy'); note('Copied.'); });
 $('check').addEventListener('click', async () => { $('check').disabled = true; $('check').textContent = 'Checking…'; const list = await api.call('check'); $('check').disabled = false; $('check').textContent = 'Check my computer'; $('check-list').replaceChildren(...(Array.isArray(list) ? list : [{ name: 'Check', ok: false, note: list.error }]).map((c) => el('li', {}, el('div', {}, c.name, el('small', { textContent: [c.note, c.ms != null ? took(c.ms) : ''].filter(Boolean).join(' · ') })), el('span', { className: c.ok ? 'good' : c.soft ? 'soft' : 'bad', textContent: c.ok ? 'Works' : c.soft ? 'Not set' : 'Does not work' })))); refresh(); });
 $('forget').addEventListener('click', () => act('forget', {}, 'History cleared.'));

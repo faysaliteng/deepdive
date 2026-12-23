@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Client for the native macOS helper (native/computer-helper/AkronComputerHelper.swift), shared by Akron's
- * Computer Use and Deepdive. Part of the Deepdive package: no Akron import here.
+ * Computer Use and SwoopDive. Part of the SwoopDive package: no Akron import here.
  *
  * One long-lived child process, JSON lines over stdin/stdout, one request in
  * flight at a time (the helper is single-threaded; input must stay ordered), and
@@ -44,7 +44,7 @@ function timeoutFor(cmd, args = {}) {
   if (cmd === 'type') return 4000 + String(args.text || '').length * (Number(args.keyDelayMs) || 30) * 1.6 + String(args.text || '').length * 15;
   if (cmd === 'key') return 4000 + Math.min(10000, Number(args.holdMs) || 0);
   if (cmd === 'ax_find' || cmd === 'ax_press') return 5000 + Math.min(15000, Number(args.budgetMs) || 4000);
-  if (cmd === 'ax_tree') return 5000 + Math.min(15000, Number(args.budgetMs) || 2500); // Deepdive: a whole-tree read
+  if (cmd === 'ax_tree') return 5000 + Math.min(15000, Number(args.budgetMs) || 2500); // SwoopDive: a whole-tree read
   if (cmd === 'ax_node' || cmd === 'hit') return 6000;
   if (cmd === 'drag') return 10000;
   if (cmd === 'click' || cmd === 'move') return 6000;
@@ -62,7 +62,7 @@ function timeoutFor(cmd, args = {}) {
  */
 function createHelperClient(o = {}) {
   const platform = o.platform || process.platform;
-  // The macOS binary by default; Deepdive's Windows (UIA) and Linux (AT-SPI) helpers speak the same
+  // The macOS binary by default; SwoopDive's Windows (UIA) and Linux (AT-SPI) helpers speak the same
   // protocol and pass their own `platforms` plus a `spawnFn` that starts the interpreter.
   const platforms = Array.isArray(o.platforms) && o.platforms.length ? o.platforms : ['darwin'];
   const spawnFn = o.spawnFn || spawn;

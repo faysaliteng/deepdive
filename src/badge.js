@@ -1,7 +1,7 @@
 'use strict';
 /**
- * What the user sees while Claude works through Deepdive: a small sign at the top of the screen and a pointer that makes
- * waves where Deepdive clicks (the helper's `--badge` process, on macOS and Windows). Clicks go through both, and they are left out of the pictures. Without a helper there is no sign, and the job goes on.
+ * What the user sees while Claude works through SwoopDive: a small sign at the top of the screen and a pointer that makes
+ * waves where SwoopDive clicks (the helper's `--badge` process, on macOS and Windows). Clicks go through both, and they are left out of the pictures. Without a helper there is no sign, and the job goes on.
  */
 const { spawn } = require('child_process');
 
@@ -38,7 +38,7 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     show(note = '', title = '') { clearTimeout(idle); if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; last = { text: note, ...(title ? { title } : {}) }; tell(last); },
     /**
      * Is the pointer on the screen? Waits for it, and starts one that is gone again, once. False: it cannot be shown, and then
-     * Deepdive does not click. True also where there is none to show (unit tests, another platform).
+     * SwoopDive does not click. True also where there is none to show (unit tests, another platform).
      */
     async ready(ms = 15000) {
       for (let k = 0; k < 2; k++) {
@@ -53,18 +53,18 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     click(x, y) { tell(Number.isFinite(x) && Number.isFinite(y) ? { click: [x, y] } : { cursor: false }); },
     /** The pointer moves there without a click, in `ms` (0: longer for a longer way). */
     move(x, y, ms = 0) { if (Number.isFinite(x) && Number.isFinite(y)) tell({ move: [x, y], ms }); },
-    /** The entries of the menu that is open for Deepdive, each with its place; none: it goes. */
+    /** The entries of the menu that is open for SwoopDive, each with its place; none: it goes. */
     menu(items) { tell({ menu: (items || []).slice(0, 300).map((m) => ({ title: m.title, x: m.x, y: m.y, w: m.w, h: m.h, enabled: m.enabled !== false, mark: m.mark === true, more: m.more === true })) }); },
     /** The pointer is on the screen, where the mouse is, also before the first click. */
     pointer() { tell({ cursor: true }); },
     /** Something is typed: a small wave where the pointer stands. */
     pulse() { tell({ pulse: true }); },
-    /** The person keeps their own arrow: Deepdive's works beside it. */
+    /** The person keeps their own arrow: SwoopDive's works beside it. */
     beside(on) { side = !!on; tell({ beside: side }); },
     /** The user has the mouse: the pointer stays, pale, where it was. */
     dim() { tell({ dim: true }); },
     /** The job is over: the sign says so for a moment, so that also after a job of a second it is clear who it was. A task that goes on in a next job keeps the same sign. */
-    done(ms = 4000, title = 'Deepdive is done') { if (!child || ending) return; tell({ text: '', title }); tell({ cursor: false }); ending = setTimeout(() => (win ? this.rest() : this.hide()), ms); if (ending.unref) ending.unref(); },
+    done(ms = 4000, title = 'SwoopDive is done') { if (!child || ending) return; tell({ text: '', title }); tell({ cursor: false }); ending = setTimeout(() => (win ? this.rest() : this.hide()), ms); if (ending.unref) ending.unref(); },
     /** Nothing on the screen, but ready: on Windows a new one takes seconds to start. Ten minutes later it ends. */
     rest() { clearTimeout(ending); ending = null; text = null; if (!child) return; tell({ hide: true }); clearTimeout(idle); idle = setTimeout(() => this.hide(), 600000); if (idle.unref) idle.unref(); },
     hide() { clearTimeout(ending); clearTimeout(idle); ending = null; const c = child; child = null; ready = null; if (c) { try { c.stdin.end(); } catch (_) {} const kill = () => { try { c.kill('SIGTERM'); } catch (_) {} }; if (win) { const t = setTimeout(kill, 3000); if (t.unref) t.unref(); } else kill(); } }, // on Windows it first gives the user their own pointer back
@@ -85,12 +85,12 @@ function createSign(badge, onEvent = () => {}) {
       pulse: () => { if (badge.pulse) badge.pulse(); },
       menu: (items) => { if (badge.menu) badge.menu(items); },
       beside: (on, inFront = false) => { beside = on ? (inFront ? 'mouse' : 'app') : false; if (badge.beside) badge.beside(on); },
-      clear: () => (badge.done ? badge.done(4000, endedWell ? 'Deepdive is done' : 'Deepdive has stopped') : badge.hide()),
+      clear: () => (badge.done ? badge.done(4000, endedWell ? 'SwoopDive is done' : 'SwoopDive has stopped') : badge.hide()),
       pid: () => badge.pid(),
       ...(badge.ready ? { ready: () => badge.ready() } : {}),
     },
     emit: (e) => {
-      if (e.kind === 'started') title = e.show ? 'Deepdive is showing you how' : '';
+      if (e.kind === 'started') title = e.show ? 'SwoopDive is showing you how' : '';
       if (e.kind === 'ended') endedWell = e.status === 'done';
       else if (e.kind === 'paused') { badge.show(beside === 'app' ? 'Paused while you work in the same app' : beside ? 'Paused while you click or type' : 'Paused while you use the mouse or keyboard', title); if (badge.dim) badge.dim(); else badge.click(); } else if (e.kind === 'resumed') working();
       onEvent(e);
@@ -98,7 +98,7 @@ function createSign(badge, onEvent = () => {}) {
   };
 }
 /**
- * The first rule of Deepdive: no click without its pointer. Every click and drag of an agent goes through here, whatever asked for it:
+ * The first rule of SwoopDive: no click without its pointer. Every click and drag of an agent goes through here, whatever asked for it:
  * the pointer is on the screen, and at that point, or the click is not made. `hud.ready` may be missing (a host with its own overlay).
  */
 function withPointer(native, hud) {
@@ -107,7 +107,7 @@ function withPointer(native, hud) {
   const show = async (a) => {
     if (a && a.pid == null && !Number.isFinite(a.x)) return;
     if (hud.makeWay) { try { await hud.makeWay([a, ...(Number.isFinite(a.x2) ? [{ x: a.x2, y: a.y2 }] : [])]); } catch (_) {} }
-    const t = now(); if (hud.ready && !(await hud.ready())) throw Object.assign(new Error("Deepdive's pointer cannot be shown on this screen, so it did not click"), { code: 'no_pointer' });
+    const t = now(); if (hud.ready && !(await hud.ready())) throw Object.assign(new Error("SwoopDive's pointer cannot be shown on this screen, so it did not click"), { code: 'no_pointer' });
     if (!last || last.x !== a.x || last.y !== a.y || now() - last.at > 1000 || now() - t > 60) { try { cursor({ x: a.x, y: a.y, label: '', ripple: true }); } catch (_) {} }
     last = null;
   };

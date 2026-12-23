@@ -1,10 +1,10 @@
 'use strict';
 /**
- * akron-deepdive — a computer-use agent that works the way a person at the screen does: it watches the
+ * swoopdive — a computer-use agent that works the way a person at the screen does: it watches the
  * screen as a stream of pictures and acts on what it sees, with real clicks and keystrokes, as the model's
  * commands arrive. It needs a model with a realtime (live video) session; there is no text-planner mode.
  *
- *   const { createAgent, createRealtime } = require('akron-deepdive');
+ *   const { createAgent, createRealtime } = require('swoopdive');
  *   const realtime = createRealtime({ backend: 'openai', apiKey, model: 'gpt-realtime-2.1' });
  *   const agent = createAgent({ realtime, confirm: async ({ lines }) => askTheUser(lines) });
  *   await agent.warm({ app: 'Calculator' });               // helper up, first look, live session open: no picture sent yet
@@ -18,7 +18,7 @@
  * except the journal (expiring, optionally encrypted by the host); no listening socket is ever opened.
  */
 const providers = require('./providers');
-const { createDeepdive } = require('./src/grounding');
+const { createSwoopDive } = require('./src/grounding');
 const { takeTurn } = require('./src/one-at-a-time');
 const { createJournal } = require('./src/journal');
 const { createGrants } = require('./src/grants');
@@ -38,7 +38,7 @@ const speed = require('./src/speed');
 const planner = require('./src/planner');
 const helperClient = require('./src/helper-client');
 
-const NO_LIVE = 'Deepdive needs a live-video model: give it an OpenAI Realtime or Gemini Live key (a provider with a realtime session).';
+const NO_LIVE = 'SwoopDive needs a live-video model: give it an OpenAI Realtime or Gemini Live key (a provider with a realtime session).';
 
 /** The default app opener: by name or bundle id only (the gate checks the name), through the OS (Windows: the helper looks the name up in the Start menu). */
 function defaultOpenApp(platform, native) {
@@ -60,7 +60,7 @@ function defaultOpenApp(platform, native) {
     return null;
   };
 }
-/** Terminal work happens in a window of Deepdive's own, never in the user's tabs (macOS: opening a folder with Terminal makes a new window in front, with no Automation permission; Windows: a console window beside the user's own). */
+/** Terminal work happens in a window of SwoopDive's own, never in the user's tabs (macOS: opening a folder with Terminal makes a new window in front, with no Automation permission; Windows: a console window beside the user's own). */
 function defaultOpenTerminal(platform, native) {
   if (platform === 'win32' && native && native.open) return async (name) => { await native.open(name || 'Terminal', { fresh: true }); };
   if (platform !== 'darwin') return null;
@@ -86,33 +86,33 @@ function defaultOpenTerminal(platform, native) {
  * @param {function} [o.confirm]       async ({ title, lines, category, runId, signal }) → bool (the approval card). Default: refuse.
  * @param {function} [o.requestGrant]  async ({ app, tier, runId, signal }) → bool (the per-app grant card). Default: confirm.
  * @param {function} [o.audit]         (event) → void; throws to refuse (fail closed). Default: the journal.
- * @param {object}   [o.hud]           { label, marks, cursor, guide, clear, ready }; left out: Deepdive's own sign and pointer
- * @param {function} [o.emit]          (event) → void: every run event ({ type: 'deepdive', kind, … })
+ * @param {object}   [o.hud]           { label, marks, cursor, guide, clear, ready }; left out: SwoopDive's own sign and pointer
+ * @param {function} [o.emit]          (event) → void: every run event ({ type: 'swoopdive', kind, … })
  * @param {function} [o.openApp] [o.openTerminal] [o.speak] [o.enabled]
  * @param {string}   [o.excludeBundle] the host's own bundle id, kept out of the capture
  * @param {number}   [o.ownPid]        the host app's process id: its windows are never clicked or typed into
- * @param {object}   [o.vault]         where passwords are kept that Deepdive makes (default: the Keychain, on Windows sealed for the user); null: none
+ * @param {object}   [o.vault]         where passwords are kept that SwoopDive makes (default: the Keychain, on Windows sealed for the user); null: none
  * @param {number}   [o.keyDelayMs]    pause between typed characters (default 60 ms)
  * @param {number}   [o.warmTtlMs]     how long a pre-opened live session is kept for the next run (default 5 min)
  */
 function createAgent(o = {}) {
   const platform = o.platform || process.platform;
-  if (!SUPPORTED.includes(platform)) throw Object.assign(new Error(`Deepdive has no native layer for ${platform}`), { code: 'platform' });
+  if (!SUPPORTED.includes(platform)) throw Object.assign(new Error(`SwoopDive has no native layer for ${platform}`), { code: 'platform' });
   const model = o.model || (o.provider ? createModel({ provider: o.provider, fastProvider: o.fastProvider || null }) : null);
   const journal = o.journal || createJournal({ dir: o.journalDir, cipher: o.cipher || null, ttlDays: o.journalTtlDays == null ? 7 : o.journalTtlDays });
   const grants = o.grants || createGrants(o.grantsFile ? { file: o.grantsFile } : {});
   const audit = o.audit || ((event) => journal.append({ at: Date.now(), kind: 'audit', ...event }));
   const confirm = o.confirm || (async () => false);
-  const requestGrant = o.requestGrant || (async ({ app, tier }) => confirm({ title: 'Deepdive', lines: [`Let Deepdive work in ${(app && app.name) || 'this app'}?`, `Tier: ${tier}`] }));
+  const requestGrant = o.requestGrant || (async ({ app, tier }) => confirm({ title: 'SwoopDive', lines: [`Let SwoopDive work in ${(app && app.name) || 'this app'}?`, `Tier: ${tier}`] }));
   const bare = o.native || createNativeFor({ platform, helperDir: o.helperDir });
   if (!bare) throw Object.assign(new Error('no native layer'), { code: 'platform' });
-  // Whoever starts an agent without a sign of their own gets Deepdive's: no click without its pointer.
+  // Whoever starts an agent without a sign of their own gets SwoopDive's: no click without its pointer.
   const badge = o.hud === undefined ? createBadge({ platform }) : null; const sign = badge && createSign(badge, o.emit);
   const emit = (sign && sign.emit) || o.emit || (() => {});
   const { native, hud } = withPointer(bare, (sign && sign.hud) || o.hud || {});
   const openApp = o.openApp === null ? null : (o.openApp || defaultOpenApp(platform, native));
   const openTerminal = o.openTerminal === null ? null : (o.openTerminal || defaultOpenTerminal(platform, native));
-  const engine = o.engine || createDeepdive({ native, journal });
+  const engine = o.engine || createSwoopDive({ native, journal });
   const watcher = o.watcher !== undefined ? o.watcher : (typeof native.watchStart === 'function' ? createWatcher({ native }) : null);
   const monitor = o.monitor !== undefined ? o.monitor : (typeof native.monitorBin === 'function' ? createMonitor({ binPath: native.monitorBin(), ...(native.monitorSpawn ? { spawnFn: native.monitorSpawn } : {}) }) : null);
   const web = o.web !== undefined ? o.web : (o.browser ? createWebSurface({ browser: o.browser }) : null);
@@ -125,7 +125,7 @@ function createAgent(o = {}) {
     reason: canDecide ? (q) => model.decide({ ...q, maxTokens: 160, tier: 'main' }) : null,
   });
   const common = { engine, native, gate, grants, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher };
-  // The live loop is Deepdive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
+  // The live loop is SwoopDive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
   const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault }) : null;
 
   let warmed = null;      // { at, view, ms }
@@ -146,7 +146,7 @@ function createAgent(o = {}) {
   function dropSession(why) {
     if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
     const s = liveSession; liveSession = null;
-    if (s) { try { s.close(); } catch (_) {} emit({ type: 'deepdive', kind: 'warm_closed', why }); }
+    if (s) { try { s.close(); } catch (_) {} emit({ type: 'swoopdive', kind: 'warm_closed', why }); }
   }
   /** The waiting session, if it is still open and of the model that is chosen now (the user may have switched since). */
   function waiting(rt) {
@@ -184,21 +184,21 @@ function createAgent(o = {}) {
     const [helper, view, session] = await Promise.all(jobs);
     warmed = { at: Date.now(), view, ms: Date.now() - t0 };
     const out = { ms: warmed.ms, helper: !!helper, view: !!view, live: !!(session && session.session), liveMs: session && session.ms != null ? session.ms : null, liveError: session && session.error ? session.error : undefined };
-    emit({ type: 'deepdive', kind: 'warm', ...out });
+    emit({ type: 'swoopdive', kind: 'warm', ...out });
     return out;
   }
 
   /** Run a task on the live screen. Options: task, app, mode ('drive' | 'background'), speed, maxMs. */
   async function run(opts = {}) {
     const { live: _ignored, surface: _s, maxTurns, withImage: _w, ...rest } = opts;
-    if (!live) { const out = { status: 'failed', code: 'no_stream', message: 'Deepdive needs its macOS or Windows helper for the screen stream.', live: true }; emit({ type: 'deepdive', kind: 'ended', ...out }); return out; }
+    if (!live) { const out = { status: 'failed', code: 'no_stream', message: 'SwoopDive needs its macOS or Windows helper for the screen stream.', live: true }; emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; }
     const rt = realtime();
-    if (!rt) { const out = { status: 'failed', code: 'no_live', message: NO_LIVE, live: true }; emit({ type: 'deepdive', kind: 'live', ok: false, error: NO_LIVE }); emit({ type: 'deepdive', kind: 'ended', ...out }); return out; }
-    if (live.status().running) throw Object.assign(new Error('Deepdive is already running'), { code: 'busy' });
+    if (!rt) { const out = { status: 'failed', code: 'no_live', message: NO_LIVE, live: true }; emit({ type: 'swoopdive', kind: 'live', ok: false, error: NO_LIVE }); emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; }
+    if (live.status().running) throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
     active = true;
-    // One mouse, one job: also when the other Deepdive is another program.
+    // One mouse, one job: also when the other SwoopDive is another program.
     const giveBack = turn ? await turn({ holdMs: (Number(rest.maxMs) || 900000) + 60000 }) : () => {};
-    if (!giveBack) { active = false; const out = { status: 'failed', code: 'taken', message: 'Another Deepdive is working on this computer right now. Wait until it is done, or press Esc twice to stop it.', actions: 0, ms: 0, live: true }; emit({ type: 'deepdive', kind: 'ended', ...out }); return out; }
+    if (!giveBack) { active = false; const out = { status: 'failed', code: 'taken', message: 'Another SwoopDive is working on this computer right now. Wait until it is done, or press Esc twice to stop it.', actions: 0, ms: 0, live: true }; emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; }
     if (opening) { try { await opening; } catch (_) {} }
     const pre = waiting(rt);
     if (!pre) dropSession('switched');
@@ -240,5 +240,5 @@ module.exports = {
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
   createAgent, defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
-  secrets: require('./src/secrets'), createVault, createDeepdive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
+  secrets: require('./src/secrets'), createVault, createSwoopDive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
 };

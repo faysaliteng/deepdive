@@ -45,14 +45,14 @@ test('app: the Keychain is asked only when there is something to read or to save
 });
 
 test('app: Claude gets one more tool, keeps its other settings and a copy of the old file; a broken file is left alone', () => {
-  const file = path.join(temp(), 'claude.json'); const entry = { command: '/a b/Deepdive', args: ['/x/deepdive.js', 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } };
+  const file = path.join(temp(), 'claude.json'); const entry = { command: '/a b/SwoopDive', args: ['/x/swoopdive.js', 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } };
   fs.writeFileSync(file, JSON.stringify({ theme: 'dark', mcpServers: { other: { command: 'x' } } }));
   claude.connect(entry, file); let c = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepStrictEqual(c, { theme: 'dark', mcpServers: { other: { command: 'x' }, deepdive: entry } }); assert.ok(!fs.readFileSync(`${file}.before-deepdive`, 'utf8').includes('deepdive'));
+  assert.deepStrictEqual(c, { theme: 'dark', mcpServers: { other: { command: 'x' }, swoopdive: entry } }); assert.ok(!fs.readFileSync(`${file}.before-swoopdive`, 'utf8').includes('swoopdive'));
   assert.strictEqual(claude.status(entry, file).current, true); assert.strictEqual(claude.status({ ...entry, command: '/new' }, file).current, false);
   claude.disconnect(file); c = JSON.parse(fs.readFileSync(file, 'utf8')); assert.deepStrictEqual(c, { theme: 'dark', mcpServers: { other: { command: 'x' } } });
   fs.writeFileSync(file, '{ broken'); assert.throws(() => claude.connect(entry, file), /left as it is/); assert.strictEqual(fs.readFileSync(file, 'utf8'), '{ broken'); assert.strictEqual(claude.status(entry, file).broken, true);
-  assert.strictEqual(claude.commandLine(entry, 'darwin'), "claude mcp add --scope user deepdive --env ELECTRON_RUN_AS_NODE=1 -- '/a b/Deepdive' '/x/deepdive.js' 'mcp'");
+  assert.strictEqual(claude.commandLine(entry, 'darwin'), "claude mcp add --scope user swoopdive --env ELECTRON_RUN_AS_NODE=1 -- '/a b/SwoopDive' '/x/swoopdive.js' 'mcp'");
 });
 
 function setup({ on = true, answer = null, chat = null, local = null } = {}) {
@@ -65,7 +65,7 @@ function setup({ on = true, answer = null, chat = null, local = null } = {}) {
   };
   if (chat) Object.assign(core, { baseOf, listModels: async (o) => { x.asked = o; return ['b', 'a']; }, findDoor: async (o) => ({ base: baseOf(o.baseUrl), format: /claude|anthropic/.test(o.baseUrl) ? 'anthropic' : 'openai', sees: !/words/.test(o.model), model: o.model, ms: 5, ok: true, ...(await chat(o)) }), createChatDriver: (o) => { baseOf(o.baseUrl); const d = { o, name: services.nameOf(o.baseUrl), model: o.model, busy: () => !!d.end, warm() {}, close() {}, stop: () => { d.end({ status: 'stopped', message: 'You stopped it.' }); }, steer: (t) => { x.word = t; return { ok: true }; }, test: async () => chat(o), run: ({ task, onEvent }) => new Promise((res) => { x.chat = d; onEvent({ kind: 'started', task }); d.end = (e) => { d.end = null; onEvent({ kind: 'ended', ...e }); res(e); }; }) }; x.chat = x.chat || d; return d; } });
   const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => ({ hud: {}, emit: f }), askWithDialog: async () => false,
-    createDeepdiveTools: () => ({ call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
+    createSwoopDiveTools: () => ({ call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
   x.service = createService({ vault: x.vault, copy: (t) => x.copied.push(t), core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
   return x;
 }
@@ -87,7 +87,7 @@ test('app: a job needs a key and access; the engine runs it, the windows step as
 
 test('app: simple commands run without a key through the tools Claude uses; a refusal ends them', async () => {
   const x = setup(); assert.strictEqual((await x.service.call('run', { task: 'open Calculator, scroll down, press return' })).quick, true); await until(() => !x.service.busy());
-  assert.deepStrictEqual(x.calls.map((c) => [c[0].slice(9), c[1] && c[1].action]), [['start', undefined], ['step', 'open'], ['step', 'scroll'], ['step', 'key'], ['finish', undefined]]);
+  assert.deepStrictEqual(x.calls.map((c) => [c[0].replace(/^swoopdive_/, ''), c[1] && c[1].action]), [['start', undefined], ['step', 'open'], ['step', 'scroll'], ['step', 'key'], ['finish', undefined]]);
   assert.deepStrictEqual([x.calls[2][1].x, x.calls[2][1].y], [500, 300]); assert.strictEqual(x.store.jobs().past[0].status, 'done'); assert.strictEqual(x.runs.length, 0);
   const y = setup({ answer: (n, a) => (a && a.action === 'open' ? { isError: true, content: [{ type: 'text', text: 'Not done: no app named "Nope". Picture 2, 10×10 pixels.' }] } : null) });
   await y.service.call('run', { task: 'open Nope, press return' }); await until(() => !y.service.busy());
@@ -151,7 +151,7 @@ test('app: the bar grows with a long answer, so that the question at its end is 
   assert.match(read('ui/bar.js'), /ResizeObserver\(\(\) => api\.call\('fit'/); assert.match(read('main.js'), /op === 'fit'.*e\.sender === box\.webContents \? box : bar.*payload && payload\.height.*w\.setBounds/); assert.match(read('ui/style.css'), /#bar p \{[^}]*overflow: auto/);
 });
 
-test('app: a password in a job goes to the job only; the ones Deepdive made are copied, never shown', async () => {
+test('app: a password in a job goes to the job only; the ones SwoopDive made are copied, never shown', async () => {
   const x = setup(); const c = (op, p) => x.service.call(op, p); x.store.setKey('openai', KEY); const task = 'Sign in to the shop as sam, the password is Tr0ub4dor&3'; await c('run', { task }); await until(() => x.runs.length);
   assert.strictEqual(x.runs[0].task, task, 'the job has it'); assert.match((await c('state')).busy.task, /password is ••••/); await c('save', { task }); await c('stop'); await until(() => x.store.jobs().past.length);
   const s = JSON.stringify([await c('state'), x.events, x.store.jobs()]); assert.ok(!s.includes('Tr0ub4dor')); assert.match(x.store.jobs().past[0].task, /password is ••••/);

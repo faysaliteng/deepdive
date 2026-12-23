@@ -1,6 +1,6 @@
 'use strict';
 require('./helpers/seal');
-// Deepdive's pure modules: the safety gate (code-level rules the model cannot talk past), the
+// SwoopDive's pure modules: the safety gate (code-level rules the model cannot talk past), the
 // one-command-per-line planner protocol, and per-app grants. No screen, no model, no Electron.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -29,7 +29,7 @@ test('gate: the lexical floor asks on send / pay / delete / credential / quit co
   assert.strictEqual(gate.decide({ command: { cmd: 'press', id: 'e1' }, element: btn('Save') }).verdict, 'allow');
 });
 
-test('gate: password fields, CAPTCHA and code screens are allowed for Deepdive to fill', () => {
+test('gate: password fields, CAPTCHA and code screens are allowed for SwoopDive to fill', () => {
   const v = gate.decide({ command: { cmd: 'type', id: 'e1', text: 'hunter2' }, element: { id: 'e1', kind: 'secure field', label: 'Password', secure: true } });
   assert.strictEqual(v.verdict, 'allow');
   assert.strictEqual(v.rule, 'secure-field');

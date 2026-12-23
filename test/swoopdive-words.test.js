@@ -1,10 +1,10 @@
 'use strict';
 require('./helpers/seal');
-/** The screen in words, clicks by words that are only in the picture, ways through menus, and one Deepdive at a time. */
+/** The screen in words, clicks by words that are only in the picture, ways through menus, and one SwoopDive at a time. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
-const { screenWords, readScreen } = require('../src/screen-words'); const { takeTurn } = require('../src/one-at-a-time'); const { createDeepdiveTools } = require('../src/mcp');
+const { screenWords, readScreen } = require('../src/screen-words'); const { takeTurn } = require('../src/one-at-a-time'); const { createSwoopDiveTools } = require('../src/mcp');
 const FRAME = { originX: 0, originY: 0, scale: 0.5, width: 640, height: 416 };
 const el = (kind, label, x, y, more = {}) => ({ kind, label, value: '', center: { x, y }, windowIndex: 1, enabled: true, ...more });
 const snap = (elements, more = {}) => ({ app: { name: 'TextEdit' }, focusedWindow: 'Letter', windowFrame: { x: 100, y: 100, w: 800, h: 500 }, secureFrames: [], elements, ...more });
@@ -31,5 +31,5 @@ test('words: they are read together; what lies under a password field is left ou
 test('one at a time: the second one waits, then is refused; a turn left behind by a dead process counts for nothing', async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dd-turn-')), 'turn'); const back = await takeTurn({ file }); assert.ok(back); assert.strictEqual(await takeTurn({ file, waitMs: 20 }), null); const next = takeTurn({ file, waitMs: 2000 }); back(); const b2 = await next; assert.ok(b2); back(); assert.ok(fs.existsSync(file), 'only the one who has it gives it back'); b2(); assert.ok(!fs.existsSync(file));
   fs.writeFileSync(file, JSON.stringify({ pid: 2 ** 30, id: 'x', until: Date.now() + 1e6 })); const c = await takeTurn({ file, waitMs: 50 }); assert.ok(c); c(); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, id: 'x', until: Date.now() - 1 })); const d = await takeTurn({ file, waitMs: 50 }); assert.ok(d); d();
-  const dd = require('..'); const ended = []; const agent = dd.createAgent({ native: { platform: 'darwin', tree: async () => ({}), node: async () => ({}), clickAt: async () => ({}), watchStart: async () => ({ ok: false }) }, platform: 'darwin', turn: async () => null, realtime: { available: () => true, open: async () => { throw new Error('not opened'); } }, emit: (e) => ended.push(e) }); const r = await agent.run({ task: 'x' }); assert.deepStrictEqual([r.status, r.code], ['failed', 'taken']); assert.match(r.message, /Another Deepdive/); await agent.close();
+  const dd = require('..'); const ended = []; const agent = dd.createAgent({ native: { platform: 'darwin', tree: async () => ({}), node: async () => ({}), clickAt: async () => ({}), watchStart: async () => ({ ok: false }) }, platform: 'darwin', turn: async () => null, realtime: { available: () => true, open: async () => { throw new Error('not opened'); } }, emit: (e) => ended.push(e) }); const r = await agent.run({ task: 'x' }); assert.deepStrictEqual([r.status, r.code], ['failed', 'taken']); assert.match(r.message, /Another SwoopDive/); await agent.close();
 });

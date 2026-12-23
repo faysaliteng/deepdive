@@ -1,5 +1,5 @@
 name: Windows
-# Deepdive on a real Windows desktop: the unit tests, then every part of the Windows helper and whole jobs in real apps.
+# SwoopDive on a real Windows desktop: the unit tests, then every part of the Windows helper and whole jobs in real apps.
 on:
   push:
     branches: [main, windows]

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Deepdive's code-level safety gate. Every command the planner emits passes here before it
+ * SwoopDive's code-level safety gate. Every command the planner emits passes here before it
  * runs; the model cannot talk its way past it. Verdicts: `allow`, `confirm` (the owner's
  * approval card), `deny` (never, with the reason fed back), `handover` (a CAPTCHA, a code
  * prompt or a password field: the user takes over).
@@ -188,7 +188,7 @@ function decide({ command, element = null, app = null, focused = null, request =
 
   // 0. `open` names an app, nothing else (the loop then asks for that app's grant).
   if (cmd === 'open') {
-    if (!isSafeAppTarget(c.app)) return out('deny', 'open-target', 'Deepdive opens apps by name only, never a file, a folder or a link.', 'open');
+    if (!isSafeAppTarget(c.app)) return out('deny', 'open-target', 'SwoopDive opens apps by name only, never a file, a folder or a link.', 'open');
     return out('allow', 'open-app', '', 'open');
   }
 
@@ -200,18 +200,18 @@ function decide({ command, element = null, app = null, focused = null, request =
   const harmlessKey = shortcut || /^(shift\+)?tab$|^(escape|esc)$/.test(keyCombo);
   // Return in a password field that the browser has filled in signs in, as the button beside it does; nothing is typed.
   const signsIn = !!(target && target.secure && target.filled === true && /^(return|enter)$/.test(keyCombo));
-  if (target && target.secure && !signsIn && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'double' || cmd === 'right' || (cmd === 'key' && !harmlessKey))) return out('allow', 'secure-field', 'A password field: Deepdive fills it itself.', 'credential');
+  if (target && target.secure && !signsIn && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'double' || cmd === 'right' || (cmd === 'key' && !harmlessKey))) return out('allow', 'secure-field', 'A password field: SwoopDive fills it itself.', 'credential');
   const own = target ? `${target.label || ''} ${target.placeholder || ''}` : '';
-  if (target && ['click', 'double', 'press'].includes(cmd) && HUMAN_CHECK.test(own)) return out('allow', 'captcha-or-code', 'A human check: Deepdive clicks and solves it.', 'credential');
-  if (target && cmd === 'type' && CODE_FIELD.test(own)) return out('allow', 'captcha-or-code', 'A code field: Deepdive types the code that was sent to it.', 'credential');
+  if (target && ['click', 'double', 'press'].includes(cmd) && HUMAN_CHECK.test(own)) return out('allow', 'captcha-or-code', 'A human check: SwoopDive clicks and solves it.', 'credential');
+  if (target && cmd === 'type' && CODE_FIELD.test(own)) return out('allow', 'captcha-or-code', 'A code field: SwoopDive types the code that was sent to it.', 'credential');
   // A page that only speaks of one: allowed as well, but the rules below still count. Many a shop has "reCAPTCHA" in its last line, and paying, deleting
   // and dangerous terminal lines are something else.
   let human = null;
-  if (HANDOVER.test(screenText) && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'key')) human = { ...out('allow', 'captcha-or-code', 'A CAPTCHA or a one-time code: Deepdive solves it.', 'credential'), page: true };
+  if (HANDOVER.test(screenText) && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'key')) human = { ...out('allow', 'captcha-or-code', 'A CAPTCHA or a one-time code: SwoopDive solves it.', 'credential'), page: true };
 
   // 2. Hard denies: shell lines that would damage the machine or run remote code.
   if (cmd === 'type' && c.text) {
-    for (const re of DANGEROUS_SHELL) if (re.test(c.text)) return out('deny', 'dangerous-shell', 'That command could damage this computer or run remote code. Deepdive never types it.', 'shell');
+    for (const re of DANGEROUS_SHELL) if (re.test(c.text)) return out('deny', 'dangerous-shell', 'That command could damage this computer or run remote code. SwoopDive never types it.', 'shell');
   }
 
   // 3. Always-confirm combos.
@@ -238,9 +238,9 @@ function decide({ command, element = null, app = null, focused = null, request =
   // browser bot's checkout guard, kept for the web surface).
   if (isCheckoutPage(app) && ['press', 'click', 'double', 'type'].includes(cmd)) return out('confirm', 'checkout-page', 'This page looks like a checkout. Continue here?', 'pay');
   // 3b2. The page's own human gate (login wall, CAPTCHA, 2FA) from the browser bot's detector: hand over.
-  if (app && app.kind === 'web' && app.gate && (app.gate.captcha || app.gate.twoFactor || app.gate.kind === 'captcha' || app.gate.kind === '2fa') && ['press', 'click', 'type', 'key'].includes(cmd)) human = out('allow', 'page-gate', 'The page asks for a CAPTCHA or a code: Deepdive solves it.', 'credential');
+  if (app && app.kind === 'web' && app.gate && (app.gate.captcha || app.gate.twoFactor || app.gate.kind === 'captcha' || app.gate.kind === '2fa') && ['press', 'click', 'type', 'key'].includes(cmd)) human = out('allow', 'page-gate', 'The page asks for a CAPTCHA or a code: SwoopDive solves it.', 'credential');
   // 3c. Typing with no idea where the focus is: ask (the text could land in a password or send field).
-  if ((cmd === 'type' && !element && !focused && focusKnown === false)) return out('confirm', 'focus-unknown', 'Deepdive cannot tell which field has focus. Type there anyway?', '');
+  if ((cmd === 'type' && !element && !focused && focusKnown === false)) return out('confirm', 'focus-unknown', 'SwoopDive cannot tell which field has focus. Type there anyway?', '');
 
   // 4. Anything typed into a terminal asks (one approval per line).
   if (cmd === 'type' && isTerminal(app)) return out('confirm', 'terminal-type', 'Type this into the terminal?', 'shell');

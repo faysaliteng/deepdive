@@ -1,11 +1,11 @@
 'use strict';
 /**
- * Deepdive voice (main-process half). Listening itself happens in Akron's renderer with the
+ * SwoopDive voice (main-process half). Listening itself happens in Akron's renderer with the
  * same path as voice typing and the voice conversation (src/voice.js: provider endpoint →
- * local whisper.cpp → the built-in ONNX Whisper), so Deepdive adds no second speech stack.
+ * local whisper.cpp → the built-in ONNX Whisper), so SwoopDive adds no second speech stack.
  * This module owns what only the main process can do:
  *   - the push-to-talk hotkey (globalShortcut; a global shortcut has no key-up, so it
- *     toggles: press to start listening, press again to stop) → `deepdive-ptt` events;
+ *     toggles: press to start listening, press again to stop) → `swoopdive-ptt` events;
  *   - the spoken reply (`say "…"` lines) through Akron's speaker when the user wants it.
  */
 const DEFAULT_PTT = 'Control+Space';
@@ -44,7 +44,7 @@ function createVoice({ globalShortcut = null, broadcast = () => {}, speaker = nu
     try {
       ok = globalShortcut.register(accelerator, () => {
         listening = !listening;
-        broadcast({ type: 'deepdive-ptt', listening, accelerator });
+        broadcast({ type: 'swoopdive-ptt', listening, accelerator });
       });
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     registered = !!ok;

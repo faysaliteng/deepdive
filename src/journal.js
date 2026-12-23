@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Deepdive audit journal: one JSON line per look or action, under the host's data folder
- * (AUTOBOT_HOME, default ~/.autobot/deepdive). It records what was seen (app, element count) and
+ * SwoopDive audit journal: one JSON line per look or action, under the host's data folder
+ * (AUTOBOT_HOME, default ~/.autobot/swoopdive). It records what was seen (app, element count) and
  * what was done (element, how, where), never typed text or screen pixels. 0700 folder, 0600 file,
  * rotated once at `maxBytes`.
  *
@@ -14,7 +14,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-function defaultDir() { return path.join(process.env.AUTOBOT_HOME || path.join(os.homedir(), '.autobot'), 'deepdive'); }
+function defaultDir() { return require('./home').folder(); }
 
 function createJournal({ dir, maxBytes = 5 * 1024 * 1024, ttlDays = 7, cipher = null, now = Date.now } = {}) {
   const folder = dir || defaultDir();

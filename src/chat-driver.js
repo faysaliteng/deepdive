@@ -2,7 +2,7 @@
 /**
  * Jobs by any AI service, in the cloud or on this computer: an address, a key where one is needed, and a model that calls
  * functions. It may speak the OpenAI chat format or the Anthropic one. It looks and acts through the same tools as every
- * other client of Deepdive, in this process: no port, no server. The key goes to that address only, and never into an error text.
+ * other client of SwoopDive, in this process: no port, no server. The key goes to that address only, and never into an error text.
  */
 const { RULES, lastWord, describe, outcome } = require('./claude-driver');
 const { TOOLS, withSay } = require('./mcp');
@@ -19,7 +19,7 @@ const RED = (() => {
 })();
 const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 const READING = `
-- After every call you get the screen in words: the controls of the window in front and the text on the screen, each with the x,y of its middle. That is what is there now; read answers from it. Click by name; when a name is there more than once, or a thing has none, click at its x,y. When you must see something itself (a photo, a drawing, a colour, an icon without a name, how things are placed), call deepdive_step with look: then the picture comes too.
+- After every call you get the screen in words: the controls of the window in front and the text on the screen, each with the x,y of its middle. That is what is there now; read answers from it. Click by name; when a name is there more than once, or a thing has none, click at its x,y. When you must see something itself (a photo, a drawing, a colour, an icon without a name, how things are placed), call swoopdive_step with look: then the picture comes too.
 - Formatting is done while you write, never by selecting afterwards, and all in one call. Buttons that are (on) or (off) are clicked by name with on: true or on: false. The line itself ends inside the format: its text ends with \\n. A heading and text, with the names this app shows: {"action":"key","combo":"${MOD}+n"}, {"action":"click","name":"bold","on":true}, {"action":"click","name":"align center","on":true}, {"action":"type","text":"The heading\\n"}, {"action":"click","name":"bold","on":false}, {"action":"click","name":"align left","on":true}, {"action":"type","text":"The first line\\nThe second line"}. Shortcuts that switch back and forth (${MOD}+b, ${MOD}+shift+t) are not for this: nobody knows which way they go. What has no button is in the menus, by name. If it went wrong, do not repair it piece by piece: select all, delete, and write it again this way.
 - A form is filled in one call, from the first field to its button: click a field by name and type; a list: click it by name, then its entry by name, {"action":"click","name":"Size"}, {"action":"click","name":"L"}; a number that is there already: click, ${MOD}+a, type. A row of things to click in order goes into one call too.
 - expect is the end of the last thing you wrote, or what only stands there when all is done.
@@ -33,7 +33,7 @@ function unpacked(a) {
 }
 /** For a model without eyes. */
 const BLIND = `
-- You get no pictures in this job, only the screen in words. When something can only be seen (a photo, a drawing, an icon without a name) and words and names do not get you there, end with deepdive_finish and say plainly what is missing. Never guess what a picture shows.`;
+- You get no pictures in this job, only the screen in words. When something can only be seen (a photo, a drawing, an icon without a name) and words and names do not get you there, end with swoopdive_finish and say plainly what is missing. Never guess what a picture shows.`;
 /** An error of the service keeps what is known about it: the wrong place at this address, or a reason that no other place would change. */
 const failure = (message, o) => Object.assign(new Error(message), o);
 
@@ -42,7 +42,7 @@ const failure = (message, o) => Object.assign(new Error(message), o);
  * @param {string} o.baseUrl @param {string} o.apiKey @param {string} o.model
  * @param {string} [o.format]   'openai' (chat completions) or 'anthropic' (messages)
  * @param {boolean} [o.sees]    false: the model takes no pictures and works from the screen in words
- * @param {function} o.tools    () → createDeepdiveTools(): call(name, args)
+ * @param {function} o.tools    () → createSwoopDiveTools(): call(name, args)
  * @param {string} [o.name]     how the service is called in an error
  */
 function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, tools, name = '', fetchFn = (...a) => fetch(...a), maxMs = 900000, silentMs = 0, maxRounds = 120, now = Date.now, retryMs = 800 }) {
@@ -97,7 +97,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
     busy: () => !!live,
     /**
      * Does it answer, does it call functions, does it take pictures? One tiny question about a red square; nothing of the
-     * user's screen. A model of the user's own is also asked whether it can keep all of Deepdive's rules in mind.
+     * user's screen. A model of the user's own is also asked whether it can keep all of SwoopDive's rules in mind.
      */
     async test(picture = RED) {
       const t0 = now(); const wait = () => AbortSignal.timeout(own ? 300000 : 45000);
@@ -115,10 +115,10 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number, code?: string }>} */
     async run({ task, context = '', onEvent = () => {} } = {}) {
       const t0 = now(); const text = String(task || '').trim(); let actions = 0; let open = false; let proven = null; let nudged = 0; let misses = 0;
-      const none = (message) => ({ status: 'failed', message, actions: 0, ms: 0 }); if (live) return none('A job is already running.'); if (!text) return none('Say what Deepdive should do.');
+      const none = (message) => ({ status: 'failed', message, actions: 0, ms: 0 }); if (live) return none('A job is already running.'); if (!text) return none('Say what SwoopDive should do.');
       const mine = { stop: new AbortController(), words: [], stopped: false }; live = mine; const t = tools(); const long = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs);
       const end = async (status, message, code) => {
-        clearTimeout(long); if (open) { try { await t.call('deepdive_stop', {}); } catch (_) {} } live = null;
+        clearTimeout(long); if (open) { try { await t.call('swoopdive_stop', {}); } catch (_) {} } live = null;
         const out = { status, message: String(message || '').trim().slice(0, 600), actions, ms: now() - t0, ...(code ? { code } : {}) }; onEvent({ kind: 'ended', ...out }); return out;
       };
       const talk = f.talk({ system: RULES + READING + (sees ? '' : BLIND), text: context ? `${text}\n\n(${String(context).trim().slice(0, 2000)})` : text }); onEvent({ kind: 'started', task: text });
@@ -128,17 +128,17 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
           talk.answer(m); if (m.stop === 'refusal' || m.stop === 'content_filter') return await end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`);
           if (!m.calls.length) {
             if (mine.words.length) { talk.user(mine.words.splice(0)); continue; }
-            if (open && nudged++ < 2) { talk.user(['(The job is still open. When it is finished, call deepdive_finish with the words on the screen that prove it; if not, go on with the next step.)']); continue; }
+            if (open && nudged++ < 2) { talk.user(['(The job is still open. When it is finished, call swoopdive_finish with the words on the screen that prove it; if not, go on with the next step.)']); continue; }
             const done = proven ? proven.status === 'done' : !open; return await end(done ? 'done' : 'failed', m.text || (proven && proven.message) || (done ? 'Done.' : 'The job was not finished.'));
           }
           let picture = null; let wanted = false; const results = [];
           for (const c of m.calls) {
             let a = null; try { a = unpacked(JSON.parse(c.args || '{}')); } catch (_) {} const known = list.some((x) => x.name === c.name); const t1 = now(); let r;
             // The job is over and proven already, and this is only the closing sentence.
-            if (c.name === 'deepdive_finish' && !open && proven && proven.status === 'done' && a && String(a.say || '').trim()) return await end('done', a.say);
-            if (a && !Array.isArray(a) && c.name === 'deepdive_start' && !String(a.task || '').trim()) a.task = text; // some models leave it out: it is known here
+            if (c.name === 'swoopdive_finish' && !open && proven && proven.status === 'done' && a && String(a.say || '').trim()) return await end('done', a.say);
+            if (a && !Array.isArray(a) && c.name === 'swoopdive_start' && !String(a.task || '').trim()) a.task = text; // some models leave it out: it is known here
             // Another start in the middle of the job is its next part.
-            if (a && open && c.name === 'deepdive_start' && (a.app || Array.isArray(a.steps))) { c.name = 'deepdive_steps'; a = { ...a, steps: [...(a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : [])].slice(0, 20) }; delete a.app; delete a.task; }
+            if (a && open && c.name === 'swoopdive_start' && (a.app || Array.isArray(a.steps))) { c.name = 'swoopdive_steps'; a = { ...a, steps: [...(a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : [])].slice(0, 20) }; delete a.app; delete a.task; }
             if (!a || typeof a !== 'object' || Array.isArray(a) || !known) r = { isError: true, content: [{ type: 'text', text: known ? 'The arguments were no valid JSON object. Send the call again.' : `There is no function ${c.name}.` }] };
             else r = await t.call(c.name, a) || { isError: true, content: [{ type: 'text', text: 'Not done.' }] };
             if (mine.stopped) return await end('stopped', 'You stopped it.');
@@ -161,7 +161,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
       }
     },
     steer(text) { const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.words.push(t); return { ok: true }; },
-    stop() { if (!live) return false; const mine = live; mine.stopped = true; mine.stop.abort(); Promise.resolve(tools().call('deepdive_stop', {})).catch(() => {}); return true; },
+    stop() { if (!live) return false; const mine = live; mine.stopped = true; mine.stop.abort(); Promise.resolve(tools().call('swoopdive_stop', {})).catch(() => {}); return true; },
     close() { if (live) this.stop(); },
   };
 }

@@ -1,9 +1,9 @@
 'use strict';
 /**
- * The provider interface and the adapters that implement it. Deepdive is model-agnostic: the host
+ * The provider interface and the adapters that implement it. SwoopDive is model-agnostic: the host
  * (Akron, the CLI, any app) builds a provider from a key and a model id and hands it over.
  *
- *   const { createProvider } = require('akron-deepdive/providers');
+ *   const { createProvider } = require('swoopdive/providers');
  *   const provider = createProvider({ kind: 'openai-compatible', baseUrl: 'https://…/v1', apiKey, model: 'glm-5.3-flash' });
  *
  *   provider.complete({ messages, tools?, maxTokens?, temperature?, signal?, onDelta? })
@@ -43,16 +43,16 @@ function isProvider(p) { return !!(p && typeof p.complete === 'function'); }
 
 /**
  * A provider from the environment, for the CLI and scripts:
- *   DEEPDIVE_PROVIDER  kind (default openai-compatible when a base URL is set, else anthropic/openai/gemini by which key exists)
- *   DEEPDIVE_API_KEY | ANTHROPIC_API_KEY | OPENAI_API_KEY | GEMINI_API_KEY
- *   DEEPDIVE_BASE_URL, DEEPDIVE_MODEL
+ *   SWOOPDIVE_PROVIDER  kind (default openai-compatible when a base URL is set, else anthropic/openai/gemini by which key exists)
+ *   SWOOPDIVE_API_KEY | ANTHROPIC_API_KEY | OPENAI_API_KEY | GEMINI_API_KEY
+ *   SWOOPDIVE_BASE_URL, SWOOPDIVE_MODEL
  * Returns null when nothing is configured. The key is read, used, and not kept anywhere else.
  */
 function providerFromEnv(env = process.env) {
-  const kind = String(env.DEEPDIVE_PROVIDER || '').toLowerCase();
-  const key = env.DEEPDIVE_API_KEY || '';
-  const model = env.DEEPDIVE_MODEL || '';
-  const baseUrl = env.DEEPDIVE_BASE_URL || '';
+  const kind = String(env.SWOOPDIVE_PROVIDER || '').toLowerCase();
+  const key = env.SWOOPDIVE_API_KEY || '';
+  const model = env.SWOOPDIVE_MODEL || '';
+  const baseUrl = env.SWOOPDIVE_BASE_URL || '';
   if (kind) return createProvider({ kind, apiKey: key || env.ANTHROPIC_API_KEY || env.OPENAI_API_KEY || env.GEMINI_API_KEY || '', model: model || undefined, baseUrl: baseUrl || undefined });
   if (baseUrl) return createProvider({ kind: 'openai-compatible', apiKey: key, baseUrl, model: model || 'default' });
   if (env.ANTHROPIC_API_KEY || (key && /^sk-ant-/.test(key))) return createProvider({ kind: 'anthropic', apiKey: env.ANTHROPIC_API_KEY || key, model: model || undefined });

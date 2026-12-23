@@ -64,7 +64,7 @@ async function readScreen({ agent, frame, before, isBrowser = () => false, budge
   const native = agent.native || {}; const quiet = (p) => Promise.resolve(p).catch(() => null);
   const words = async () => { if (typeof native.ocr !== 'function') return null; const t0 = Date.now(); for (let fresh = true; Date.now() - t0 < budgetMs; fresh = false) { const r = await native.ocr({ fresh }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(20); } return null; };
   let [v, lines, m] = await Promise.all([quiet(agent.see({ budgetMs: 500 })), quiet(words()), quiet(typeof native.menus === 'function' ? native.menus({}) : null)]);
-  // A browser that Deepdive has just begun to read says what is on its page in a moment: that is worth more than a picture, and faster.
+  // A browser that SwoopDive has just begun to read says what is on its page in a moment: that is worth more than a picture, and faster.
   const soon = v && v.snapshot && v.snapshot.webSoon; if (soon > 0) { await sleep(Math.min(2500, soon)); [v, lines] = await Promise.all([quiet(agent.see({ budgetMs: 500 })), quiet(words())]); }
   // A page that has just been opened is on the picture a moment before its links and buttons have names.
   let at = pageOf(v);

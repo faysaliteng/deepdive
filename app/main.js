@@ -1,7 +1,7 @@
 'use strict';
 /**
- * The Deepdive app: a window for keys, permissions, jobs and settings, a small bar on a shortcut, and a box at the right
- * edge that tells what Deepdive is doing. The engine is the
+ * The SwoopDive app: a window for keys, permissions, jobs and settings, a small bar on a shortcut, and a box at the right
+ * edge that tells what SwoopDive is doing. The engine is the
  * package itself (`core/` in a built app, the folder above in the repository). The windows load only local files, get
  * no Node, and talk to this process through one channel; no port is opened. Sound comes from the main window only, goes to
  * the speech engine in a process of its own, and stays on this computer.
@@ -13,10 +13,11 @@ const { freeSpot } = require('./lib/steps');
 
 const CORE = fs.existsSync(path.join(__dirname, 'core', 'index.js')) ? path.join(__dirname, 'core') : path.join(__dirname, '..');
 const mac = process.platform === 'darwin';
-const testFile = !app.isPackaged && process.env.DEEPDIVE_APP_TEST; // drives the windows in the automated test; never in a built app
-if (!app.isPackaged && process.env.DEEPDIVE_APP_DATA) app.setPath('userData', process.env.DEEPDIVE_APP_DATA);
-app.setName('Deepdive');
-if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.deepdive');
+const testFile = !app.isPackaged && process.env.SWOOPDIVE_APP_TEST; // drives the windows in the automated test; never in a built app
+if (!app.isPackaged && process.env.SWOOPDIVE_APP_DATA) app.setPath('userData', process.env.SWOOPDIVE_APP_DATA);
+const sealedAs = testFile ? '' : require('./lib/moved').takeAlong(app.getPath('userData'));
+app.setName(sealedAs || 'SwoopDive'); // the Keychain looks for the key under the name the app has before it is ready
+if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdive');
 
 let win = null; let bar = null; let box = null; let boxAt = null; let boxing = 0; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let fromBar = false; let voice = null; let icons = {}; let hiding = null;
 
@@ -26,21 +27,21 @@ function secure(w) {
 }
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false };
 function makeWindow() {
-  win = new BrowserWindow({ width: 960, height: 680, minWidth: 720, minHeight: 520, show: false, title: 'Deepdive', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b1626' : '#f3f8f9', titleBarStyle: mac ? 'hiddenInset' : 'default', autoHideMenuBar: true, icon: path.join(CORE, 'assets', 'logo.png'), webPreferences: { ...prefs, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }); // it holds the microphone, also while it is hidden
+  win = new BrowserWindow({ width: 960, height: 680, minWidth: 720, minHeight: 520, show: false, title: 'SwoopDive', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b1626' : '#f3f8f9', titleBarStyle: mac ? 'hiddenInset' : 'default', autoHideMenuBar: true, icon: path.join(CORE, 'assets', 'logo.png'), webPreferences: { ...prefs, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }); // it holds the microphone, also while it is hidden
   secure(win); win.loadFile(path.join(__dirname, 'ui', 'index.html'));
-  if (testFile) { win.on('page-title-updated', (e) => e.preventDefault()); win.setTitle('Deepdive (test build, hears recordings only)'); }
+  if (testFile) { win.on('page-title-updated', (e) => e.preventDefault()); win.setTitle('SwoopDive (test build, hears recordings only)'); }
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
 }
 function makeBar() {
-  bar = new BrowserWindow({ width: 640, height: 150, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Deepdive bar', webPreferences: prefs });
+  bar = new BrowserWindow({ width: 640, height: 150, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', webPreferences: prefs });
   bar.setAlwaysOnTop(true, 'floating'); if (mac) bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   secure(bar); bar.loadFile(path.join(__dirname, 'ui', 'bar.html'));
   bar.on('close', (e) => { if (!quitting) { e.preventDefault(); bar.hide(); } });
   bar.on('blur', () => { if (!testFile) hideBar(); });
 }
-/** The box beside the work. It never takes the keyboard, and it is not in Deepdive's own pictures (on a Mac by the app's name, on Windows by the window itself). */
+/** The box beside the work. It never takes the keyboard, and it is not in SwoopDive's own pictures (on a Mac by the app's name, on Windows by the window itself). */
 function makeBox() {
-  box = new BrowserWindow({ width: BOX, height: 200, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Deepdive at work', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
+  box = new BrowserWindow({ width: BOX, height: 200, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive at work', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
   box.setAlwaysOnTop(true, 'floating'); if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else box.setContentProtection(true);
   secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'));
   box.on('close', (e) => { if (!quitting) { e.preventDefault(); box.hide(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) boxAt = box.getPosition(); }); // where the user put it, it stays
@@ -56,7 +57,7 @@ function toBox(e) {
   if (e.kind === 'started') showBox(); if (!box.isDestroyed()) box.webContents.send('event', e);
   if (e.kind === 'ended') { clearTimeout(boxing); if (e.passed) box.hide(); else boxing = setTimeout(() => box.hide(), e.status === 'done' ? 8000 : 15000); }
 }
-/** What floats over the screen goes aside before Deepdive clicks there: it would catch the click, and hide it from the user. */
+/** What floats over the screen goes aside before SwoopDive clicks there: it would catch the click, and hide it from the user. */
 async function makeWay(points) {
   const at = mac ? points : points.map((p) => screen.screenToDipPoint({ x: Math.round(p.x), y: Math.round(p.y) })); let moved = false;
   for (const w of [box, bar]) {
@@ -90,10 +91,10 @@ function shortcut() {
   showBar(service.busy()); voice.begin({ from: 'bar' });
 }
 /** For a run from source only, when asked for: what was heard and done, one line each. A built app never writes it. */
-const log = !app.isPackaged && process.env.DEEPDIVE_APP_LOG ? (t) => console.log(`${new Date().toTimeString().slice(0, 8)} ${t}`) : () => {};
+const log = !app.isPackaged && process.env.SWOOPDIVE_APP_LOG ? (t) => console.log(`${new Date().toTimeString().slice(0, 8)} ${t}`) : () => {};
 const told = (e) => {
   const q = (t) => `“${String(t || '').slice(0, 300)}”`;
-  if (e.kind === 'voice' && e.final) log(e.text ? `HEARD ${q(e.text)}` : 'HEARD nothing that was a word'); else if (e.kind === 'voice' && e.error) log(`voice: ${e.error}`); else if (e.kind === 'voice' && e.next) log('listening for what comes next'); else if (e.kind === 'voice_passed') log('(somebody spoke, without “Hey Deepdive”: not kept)');
+  if (e.kind === 'voice' && e.final) log(e.text ? `HEARD ${q(e.text)}` : 'HEARD nothing that was a word'); else if (e.kind === 'voice' && e.error) log(`voice: ${e.error}`); else if (e.kind === 'voice' && e.next) log('listening for what comes next'); else if (e.kind === 'voice_passed') log('(somebody spoke, without “Hey SwoopDive”: not kept)');
   else if (e.kind === 'voice_did') log(`  → ${e.error || e.why || { run: e.quick ? 'a simple command' : 'a job for the AI', steer: 'told to the running job', stop: 'stop', bye: 'the talk is over', nothing: 'nothing is running' }[e.did] || e.did}`);
   else if (e.kind === 'action') log(`  step: ${e.command}${e.ok === false ? ` (failed)${e.why ? `: ${e.why}` : ''}` : ''}`); else if (e.kind === 'switched') log(`  ${e.text}`); else if (e.kind === 'ended') log(`  ${e.status}: ${e.message}`);
 };
@@ -121,15 +122,15 @@ function micSwitch() {
     want = on; if (!on || !mac) return send(on);
     let s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') { log('microphone: macOS asks the user now'); s = (await systemPreferences.askForMediaAccess('microphone').catch(() => false)) ? 'granted' : 'denied'; } else await null;
     log(`microphone: ${s}`); if (!want) return null;
-    return s === 'granted' ? send(true) : voice.micFailed('macOS does not let Deepdive use the microphone. Turn it on in System Settings, Privacy & Security, Microphone.');
+    return s === 'granted' ? send(true) : voice.micFailed('macOS does not let SwoopDive use the microphone. Turn it on in System Settings, Privacy & Security, Microphone.');
   };
 }
-const micLine = () => (voice && voice.on() ? [{ id: 'mic', name: 'Microphone', needed: false, on: systemPreferences.getMediaAccessStatus('microphone') === 'granted', why: 'Lets Deepdive hear you while you talk to it. The sound stays on this computer.' }] : []);
+const micLine = () => (voice && voice.on() ? [{ id: 'mic', name: 'Microphone', needed: false, on: systemPreferences.getMediaAccessStatus('microphone') === 'granted', why: 'Lets SwoopDive hear you while you talk to it. The sound stays on this computer.' }] : []);
 const access = {
   list: () => [...(mac ? [
-    { id: 'control', name: 'Accessibility', needed: true, on: systemPreferences.isTrustedAccessibilityClient(false), why: 'Lets Deepdive use the mouse and keyboard.' },
-    { id: 'screen', name: 'Screen Recording', needed: true, on: systemPreferences.getMediaAccessStatus('screen') === 'granted', why: 'Lets Deepdive see the screen while a job runs. macOS may ask you to quit and reopen the app.' },
-  ] : [{ id: 'none', name: 'Windows', needed: false, on: true, why: 'Windows needs no permission. Programs that run as administrator do not take clicks from Deepdive.' }]), ...micLine()],
+    { id: 'control', name: 'Accessibility', needed: true, on: systemPreferences.isTrustedAccessibilityClient(false), why: 'Lets SwoopDive use the mouse and keyboard.' },
+    { id: 'screen', name: 'Screen Recording', needed: true, on: systemPreferences.getMediaAccessStatus('screen') === 'granted', why: 'Lets SwoopDive see the screen while a job runs. macOS may ask you to quit and reopen the app.' },
+  ] : [{ id: 'none', name: 'Windows', needed: false, on: true, why: 'Windows needs no permission. Programs that run as administrator do not take clicks from SwoopDive.' }]), ...micLine()],
   open: (id) => {
     if (!PANES[id] || (!mac && id !== 'mic')) return;
     if (id === 'mic') { if (mac && systemPreferences.getMediaAccessStatus('microphone') === 'not-determined') systemPreferences.askForMediaAccess('microphone').catch(() => {}); else shell.openExternal(PANES.mic); return; }
@@ -157,12 +158,12 @@ function dotted(icon) {
 }
 function menus() {
   const busy = !!(service && service.busy()); const ears = !!(voice && voice.handsFree());
-  const common = [{ label: 'Open Deepdive', click: showWindow }, { label: 'New job…', accelerator: store.settings().shortcut || undefined, registerAccelerator: false, click: shortcut }, { label: 'Stop the job', enabled: busy, click: () => service.stop() }, { type: 'separator' }, { label: 'Quit Deepdive', accelerator: mac ? 'Cmd+Q' : undefined, click: () => app.quit() }];
+  const common = [{ label: 'Open SwoopDive', click: showWindow }, { label: 'New job…', accelerator: store.settings().shortcut || undefined, registerAccelerator: false, click: shortcut }, { label: 'Stop the job', enabled: busy, click: () => service.stop() }, { type: 'separator' }, { label: 'Quit SwoopDive', accelerator: mac ? 'Cmd+Q' : undefined, click: () => app.quit() }];
   if (tray) {
-    tray.setContextMenu(Menu.buildFromTemplate([...(ears ? [{ label: 'The microphone is on: say “Hey Deepdive”', enabled: false }, { label: 'Turn the microphone off', click: () => { service.call('set', { voiceWake: false }).then(() => tell({ kind: 'idle' })); } }, { type: 'separator' }] : []), ...common]));
-    tray.setToolTip(`${busy ? 'Deepdive is working' : 'Deepdive'}${ears ? ' (microphone on)' : ''}`); if (mac) tray.setTitle(ears ? '●' : ''); else tray.setImage(ears ? icons.dot : icons.plain);
+    tray.setContextMenu(Menu.buildFromTemplate([...(ears ? [{ label: 'The microphone is on: say “Hey SwoopDive”', enabled: false }, { label: 'Turn the microphone off', click: () => { service.call('set', { voiceWake: false }).then(() => tell({ kind: 'idle' })); } }, { type: 'separator' }] : []), ...common]));
+    tray.setToolTip(`${busy ? 'SwoopDive is working' : 'SwoopDive'}${ears ? ' (microphone on)' : ''}`); if (mac) tray.setTitle(ears ? '●' : ''); else tray.setImage(ears ? icons.dot : icons.plain);
   }
-  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ label: 'Deepdive', submenu: [{ role: 'about' }, { type: 'separator' }, ...common.slice(0, 3), { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, common[4]] }, { role: 'editMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] }]) : null);
+  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ label: 'SwoopDive', submenu: [{ role: 'about' }, { type: 'separator' }, ...common.slice(0, 3), { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, common[4]] }, { role: 'editMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] }]) : null);
 }
 function cipher() {
   try {
@@ -180,6 +181,7 @@ else {
   let closed = false;
   app.on('will-quit', (e) => { globalShortcut.unregisterAll(); if (voice) voice.close(); if (closed || !service) return; e.preventDefault(); closed = true; Promise.race([service.close(), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).finally(() => app.exit(0)); }); // a second quit() does not end the app once this one was held up
   app.whenReady().then(async () => {
+    app.setName('SwoopDive');
     // The windows get nothing from the system but sound, and that only while voice is on.
     const { createVoice, mayListen } = require('./lib/voice');
     const allowed = (w, permission, details) => mayListen({ permission, details, ours: !!w && !!win && !win.isDestroyed() && w === win.webContents, on: !!(voice && voice.status().mic) });
@@ -188,23 +190,23 @@ else {
     const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
     store = require('./lib/store').createStore({ dir, cipher: seal });
     service = require('./lib/service').createService({
-      core: require(CORE), store, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.deepdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
+      core: require(CORE), store, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
-      entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'deepdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
+      entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
     });
     const models = require('./lib/models').createModels({ dir: path.join(dir, 'voice'), fetch: (url, o) => net.fetch(url, o) });
     voice = createVoice({
       store, service, models, emit: tell, changed: menus, warm: () => service.warm(), show: () => showBar(true),
       mic: (fake && fake.mic) || micSwitch(),
-      spawn: () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'Deepdive voice', stdio: 'ignore' }),
+      spawn: () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' }),
     });
     const talk = {
       listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), speaking: (p) => voice.spoken(p.text || ''),
       getModel: (p) => voice.get(String(p.id)), stopGet: () => voice.stopGet(), dropModel: (p) => voice.drop(String(p.id)),
     };
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
-    ipcMain.handle('deepdive', (e, op, payload) => {
+    ipcMain.handle('swoopdive', (e, op, payload) => {
       if (![win, bar, box].some((w) => w && !w.isDestroyed() && w.webContents === e.sender)) return { ok: false, error: 'not allowed' };
       if (/Login$/.test(op) && op !== 'openAtLogin' && !(win && !win.isDestroyed() && e.sender === win.webContents)) return { ok: false, error: 'not allowed' };
       if (op === 'window') { showWindow(); hideBar(); return { ok: true }; }
@@ -225,5 +227,5 @@ else {
     voice.apply();
     if (error) tell({ kind: 'note', text: `${error} (${store.settings().shortcut})` });
     if (fake && fake.start) fake.start({ app, win, bar, box, service, store, toggleBar, shortcut, voice, models });
-  }).catch((e) => { dialog.showErrorBox('Deepdive could not start', String((e && e.message) || e)); app.exit(1); });
+  }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });
 }

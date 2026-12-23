@@ -10,7 +10,7 @@ OUT_DIR="$ROOT/build/computer-helper"
 OUT="$OUT_DIR/akron-computer-helper"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-  echo "[computer-helper] not macOS: Deepdive runs on macOS only for now"
+  echo "[computer-helper] not macOS: SwoopDive runs on macOS only for now"
   exit 1
 fi
 if ! command -v swiftc >/dev/null 2>&1; then

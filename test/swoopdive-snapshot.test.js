@@ -1,6 +1,6 @@
 'use strict';
 require('./helpers/seal');
-// Deepdive phase 1: the accessibility snapshot (deepdive/src/ax-snapshot.js) is pure
+// SwoopDive phase 1: the accessibility snapshot (swoopdive/src/ax-snapshot.js) is pure
 // JavaScript over a fixture tree; nothing here touches the screen or the native helper.
 const test = require('node:test');
 const assert = require('node:assert');

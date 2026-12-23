@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
 <meta name="viewport" content="width=device-width">
-<title>Deepdive</title>
+<title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <nav aria-label="Pages">
-  <div class="brand"><img src="logo.svg" alt="" width="30" height="30"><span>Deepdive</span></div>
+  <div class="brand"><img src="logo.svg" alt="" width="30" height="30"><span>SwoopDive</span></div>
   <button data-page="job">Job</button>
   <button data-page="ai">AI and keys</button>
   <button data-page="claude">Claude</button>
   <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
   <button data-page="history">History</button>
   <button data-page="settings">Settings</button>
-  <div id="mic-on" role="status" hidden><span>Microphone on. Say “Hey Deepdive”.</span><button id="mic-off">Turn off</button></div>
+  <div id="mic-on" role="status" hidden><span>Microphone on. Say “Hey SwoopDive”.</span><button id="mic-off">Turn off</button></div>
   <p id="version"></p>
 </nav>
 <main>
   <section id="job">
-    <h1>What should Deepdive do?</h1>
+    <h1>What should SwoopDive do?</h1>
     <div id="first" class="card steps" hidden></div>
     <form id="job-form">
       <textarea id="task" rows="3" aria-label="The job" placeholder="Open Notes and write a note titled Groceries with milk and eggs"></textarea>
@@ -56,7 +56,7 @@
       <div class="row"><strong class="grow" id="ai-title">Add an AI</strong><button type="button" id="find-local">Find AI on this computer</button></div>
       <ul id="found" class="list" aria-label="AI on this computer"></ul>
       <label>Key<input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a key of any AI service"></label>
-      <p class="soft" id="ai-whose">Deepdive sees whose key it is.</p>
+      <p class="soft" id="ai-whose">SwoopDive sees whose key it is.</p>
       <label>Service<select id="ai-service"></select></label>
       <div id="ai-more" hidden>
         <label id="ai-url-row">Address<input id="ai-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1"></label>
@@ -66,7 +66,7 @@
       <p class="soft" id="ai-note"></p>
       <p class="soft" id="key-safe"></p>
     </form>
-    <p class="soft">No key? <a href="#claude" data-go="claude">Use Deepdive from Claude</a>.</p>
+    <p class="soft">No key? <a href="#claude" data-go="claude">Use SwoopDive from Claude</a>.</p>
   </section>
 
   <section id="claude" hidden>
@@ -79,7 +79,7 @@
 
   <section id="access" hidden>
     <h1>Access</h1>
-    <p>What this computer lets Deepdive do. It looks at the screen only while a job runs.</p>
+    <p>What this computer lets SwoopDive do. It looks at the screen only while a job runs.</p>
     <ul id="access-list" class="list"></ul>
     <div class="row"><button id="check" class="main">Check my computer</button></div>
     <ul id="check-list" class="list"></ul>
@@ -100,17 +100,17 @@
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
       <label>Shortcut for the small bar<input id="shortcut" readonly></label>
       <p class="soft">Click the field and press the keys. Backspace turns the shortcut off.</p>
-      <label class="tick"><input type="checkbox" id="show-box"> Show a box at the right edge with what Deepdive does and has done</label>
+      <label class="tick"><input type="checkbox" id="show-box"> Show a box at the right edge with what SwoopDive does and has done</label>
       <label class="tick"><input type="checkbox" id="speak"> Read its questions and results aloud</label>
       <label class="tick"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
       <label class="tick"><input type="checkbox" id="keep-history"> Keep a history of jobs on this computer</label>
     </div>
     <p>To stop a job at any time, press Esc twice. Using the mouse or keyboard yourself pauses it.</p>
-    <h2 id="logins-title">Passwords Deepdive made</h2>
+    <h2 id="logins-title">Passwords SwoopDive made</h2>
     <p class="soft" id="logins-note"></p>
     <ul id="logins" class="list" aria-labelledby="logins-title"></ul>
     <h2 id="voice-title">Voice</h2>
-    <p>Say what Deepdive should do. Your computer turns the sound into text by itself: the sound is never stored and never sent anywhere.</p>
+    <p>Say what SwoopDive should do. Your computer turns the sound into text by itself: the sound is never stored and never sent anywhere.</p>
     <div class="card form" id="voice-options" hidden>
       <label class="tick"><input type="checkbox" id="voice"> Voice is on</label>
       <p id="voice-how"></p>
@@ -118,8 +118,8 @@
       <label id="voice-language">Language you speak<select id="voiceLanguage"></select></label>
       <label class="tick"><input type="checkbox" id="voiceWhy"> Answer me aloud when I talk to it</label>
       <label class="tick"><input type="checkbox" id="voiceStay"> After a job, stay open and listen for what I want next</label>
-      <label class="tick"><input type="checkbox" id="voiceWake"> Answer when I say “Hey Deepdive”</label>
-      <p class="soft">The microphone then stays on, and a red dot shows it. What is not for Deepdive is forgotten at once.</p>
+      <label class="tick"><input type="checkbox" id="voiceWake"> Answer when I say “Hey SwoopDive”</label>
+      <p class="soft">The microphone then stays on, and a red dot shows it. What is not for SwoopDive is forgotten at once.</p>
     </div>
     <h3 id="voice-models-title">Speech on this computer</h3>
     <ul id="voice-models" class="list" aria-labelledby="voice-models-title"></ul>

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Shared pieces of the provider adapters. A provider is the one thing Deepdive needs from a host to
+ * Shared pieces of the provider adapters. A provider is the one thing SwoopDive needs from a host to
  * think; everything here is plain Node (global fetch), no Akron import, no key ever logged.
  *
  *   provider = {

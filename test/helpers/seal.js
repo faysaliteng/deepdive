@@ -19,12 +19,12 @@ function alreadySealed(env = process.env) {
 
 function seal() {
   if (alreadySealed()) return '';
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'deepdive-test-')));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-test-')));
   const home = path.join(root, 'home');
   const sub = (...p) => { const d = path.join(home, ...p); fs.mkdirSync(d, { recursive: true }); return d; };
   Object.assign(process.env, {
     HOME: home, USERPROFILE: home, AUTOBOT_HOME: sub('.autobot'), XDG_CONFIG_HOME: sub('.config'), XDG_DATA_HOME: sub('.local', 'share'),
-    XDG_STATE_HOME: sub('.local', 'state'), XDG_CACHE_HOME: sub('.cache'), DEEPDIVE_TEST: '1',
+    XDG_STATE_HOME: sub('.local', 'state'), XDG_CACHE_HOME: sub('.cache'), SWOOPDIVE_TEST: '1',
   });
   for (const k of Object.keys(process.env)) if (/(_API_KEY|_TOKEN|_SECRET|_PASSWORD)$/i.test(k)) delete process.env[k];
   process.on('exit', () => { try { fs.rmSync(root, { recursive: true, force: true }); } catch (_) {} });

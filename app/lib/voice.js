@@ -153,5 +153,5 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   };
 }
 /** What the precise model may expect to hear. A few words only: a long list makes it hear them everywhere. */
-const HOTWORDS = 'Deepdive, tab, Tab, Safari, Chrome';
+const HOTWORDS = 'SwoopDive, tab, Tab, Safari, Chrome';
 module.exports = { createVoice, mayListen, LANGUAGES };

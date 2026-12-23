@@ -1,4 +1,4 @@
-// Akron Deepdive: the Windows native helper. The same JSON-lines protocol as the macOS helper
+// SwoopDive: the Windows native helper. The same JSON-lines protocol as the macOS helper
 // (native/computer-helper/AkronComputerHelper.swift): one request per line on stdin, one answer per line on stdout.
 //
 //   ping, front, activate, open            which app is in front, bring one there, start one by its Start-menu name
@@ -6,8 +6,8 @@
 //   click, drag, move, scroll, type, key   SendInput; with a `pid` posted to that process's window (the pointer stays)
 //   watch_start/_stop/_status, frame       the screen as a stream of pictures, with a clock of its changes
 //   activity, signal
-//   --monitor   the user's own keyboard and mouse, as it happens (what Deepdive sends carries a mark and is left out)
-//   --badge     the sign at the top of the screen and Deepdive's pointer; both stay out of every screen capture
+//   --monitor   the user's own keyboard and mouse, as it happens (what SwoopDive sends carries a mark and is left out)
+//   --badge     the sign at the top of the screen and SwoopDive's pointer; both stay out of every screen capture
 //   --ask       an approval window: No unless the user presses Allow
 //
 // Started by AkronUiaHelper.ps1, which compiles this file with the compiler that is part of Windows (C# 5, .NET 4).
@@ -28,7 +28,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Automation;
 using System.Windows.Forms;
 
-namespace AkronDeepdive {
+namespace AkronSwoopDive {
 
 public class HelperError : Exception { public string Code; public HelperError(string code, string message) : base(message) { Code = code; } }
 
@@ -130,7 +130,7 @@ public static class Native {
 
 public static class Helper {
   public const string VERSION = "2.0.0";
-  // Every event Deepdive sends carries this mark, so that its own monitor never takes it for the user.
+  // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
   static Stream stdout;
@@ -351,7 +351,7 @@ public static class Helper {
     long began = clock.ElapsedMilliseconds; HashSet<IntPtr> before = new HashSet<IntPtr>(AppWindows());
     string via;
     if (fresh && Array.IndexOf(SHELLS, low) >= 0) {
-      // A console window of Deepdive's own, never a tab in the user's terminal. Through the shell: it must not inherit this
+      // A console window of SwoopDive's own, never a tab in the user's terminal. Through the shell: it must not inherit this
       // process's pipes, a console host that finds pipes serves those instead of a window.
       ProcessStartInfo s = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "conhost.exe"), low == "cmd" || low == "command prompt" ? "cmd.exe" : "powershell.exe -NoLogo");
       s.UseShellExecute = true; s.WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -1191,7 +1191,7 @@ public static class Helper {
       g.DrawBeziers(crest, w.ToArray()); g.ResetClip();
     }
   }
-  /// While Deepdive works, the system's own arrow is Deepdive's: there is one pointer on the screen, at the real place.
+  /// While SwoopDive works, the system's own arrow is SwoopDive's: there is one pointer on the screen, at the real place.
   static bool arrowIsOurs = false;
   /// Every pointer the system has: arrow, text, busy, cross, up, the five for sizes, no, hand, starting, help.
   static readonly uint[] SHAPES = { 32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651 };
@@ -1225,7 +1225,7 @@ public static class Helper {
     for (int i = 0; i < rings.Length; i++) { rings[i] = new Overlay(); ringAt[i] = -1; ringTo[i] = to; }
     Dictionary<IntPtr, bool> known = new Dictionary<IntPtr, bool>(); foreach (uint id in SHAPES) { IntPtr h = Native.LoadCursor(IntPtr.Zero, new IntPtr((int)id)); if (h != IntPtr.Zero) known[h] = true; }
     int[] drawn = null; // where the arrow stands now, and how strong
-    bool two = false; long hereSince = -1; // two pointers: the person's own arrow, and this one, which stays where Deepdive works
+    bool two = false; long hereSince = -1; // two pointers: the person's own arrow, and this one, which stays where SwoopDive works
     Action<Overlay> clear = delegate (Overlay o) { using (Bitmap e = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) o.Paint(e, 0, 0, 0); };
     System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); tick.Interval = 15; int beat = 0;
     Action draw = delegate {
@@ -1275,9 +1275,9 @@ public static class Helper {
     };
     Action rest = delegate { OurArrow(false); placed = false; resting = true; tick.Stop(); title = ""; note = null; clear(sign); clear(wave); drawn = null; for (int r = 0; r < rings.Length; r++) { ringAt[r] = -1; clear(rings[r]); } };
     Action wake = delegate { if (!resting) return; resting = false; tick.Interval = 15; tick.Start(); };
-    bool visible = Environment.GetEnvironmentVariable("DEEPDIVE_SHOW_IN_CAPTURE") == "1";
-    sign.Show(); wave.Show(); foreach (Overlay o in rings) o.Show(); show("Deepdive is using this PC", ""); sign.KeepOut(visible); wave.KeepOut(visible); foreach (Overlay o in rings) o.KeepOut(visible);
-    title = ""; show("Deepdive is using this PC", ""); clear(wave); foreach (Overlay o in rings) clear(o); draw(); tick.Start();
+    bool visible = Environment.GetEnvironmentVariable("SWOOPDIVE_SHOW_IN_CAPTURE") == "1";
+    sign.Show(); wave.Show(); foreach (Overlay o in rings) o.Show(); show("SwoopDive is using this PC", ""); sign.KeepOut(visible); wave.KeepOut(visible); foreach (Overlay o in rings) o.KeepOut(visible);
+    title = ""; show("SwoopDive is using this PC", ""); clear(wave); foreach (Overlay o in rings) clear(o); draw(); tick.Start();
     IntPtr hwnd = sign.Handle; Action close = delegate { OurArrow(false); };
     Thread reader = new Thread(delegate () {
       StreamReader i = Input(); string l; JavaScriptSerializer j = Json();
@@ -1286,7 +1286,7 @@ public static class Helper {
           Dictionary<string, object> o; try { o = j.DeserializeObject(l) as Dictionary<string, object>; } catch (Exception) { continue; } if (o == null) continue;
           sign.BeginInvoke((Action)delegate {
             if (Yes(o, "hide")) { rest(); return; } if (!Yes(o, "dim") && !(Get(o, "cursor") is bool && !(bool)Get(o, "cursor"))) wake();
-            if (Get(o, "text") is string) show(o.ContainsKey("title") ? Clip(Str(o, "title"), 40) : "Deepdive is using this PC", Clip(Str(o, "text"), 60));
+            if (Get(o, "text") is string) show(o.ContainsKey("title") ? Clip(Str(o, "title"), 40) : "SwoopDive is using this PC", Clip(Str(o, "text"), 60));
             object[] c = Get(o, "click") as object[]; if (c != null && c.Length == 2) go(Num(c[0], 0), Num(c[1], 0), true, 0);
             c = Get(o, "move") as object[]; if (c != null && c.Length == 2) go(Num(c[0], 0), Num(c[1], 0), false, Math.Min(1000, Num(o, "ms", 0)));
             if (Yes(o, "pulse") && !calm) { Native.POINT p; Native.GetCursorPos(out p); ripples(placed ? new double[] { to[0], to[1] } : new double[] { p.X, p.Y }, clock.ElapsedMilliseconds); tick.Interval = 15; }

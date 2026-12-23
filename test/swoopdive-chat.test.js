@@ -22,36 +22,36 @@ function service(answers) {
 }
 function made(answers, says, o = {}) {
   const x = service(answers); x.calls = []; x.events = []; const list = [...says];
-  x.tools = { call: async (name, a) => { x.calls.push([name, a]); if (name === 'deepdive_stop') return { content: [{ type: 'text', text: x.over ? 'No job is running.' : 'Stopped after 1 actions.' }] }; const s = list.shift(); if (typeof s === 'function') return s(); return Array.isArray(s) ? { isError: true, content: [{ type: 'text', text: s[0] }, PIC] } : { content: [{ type: 'text', text: s }, ...(/Picture/.test(s) ? [PIC] : [])] }; } };
+  x.tools = { call: async (name, a) => { x.calls.push([name, a]); if (name === 'swoopdive_stop') return { content: [{ type: 'text', text: x.over ? 'No job is running.' : 'Stopped after 1 actions.' }] }; const s = list.shift(); if (typeof s === 'function') return s(); return Array.isArray(s) ? { isError: true, content: [{ type: 'text', text: s[0] }, PIC] } : { content: [{ type: 'text', text: s }, ...(/Picture/.test(s) ? [PIC] : [])] }; } };
   x.driver = createChatDriver({ baseUrl: 'https://ai.example/v1', apiKey: KEY, model: 'seeing-1', tools: () => x.tools, fetchFn: x.fetch, retryMs: 1, ...o }); x.run = (task, more) => x.driver.run({ task, onEvent: (e) => x.events.push(e), ...more }); return x;
 }
 
 test('chat: a job in one call: the steps come out as events, and the sentence that came with the proof is the last word', async () => {
-  const x = made([{ calls: [['deepdive_start', { task: 't', app: 'Calculator', steps: [{ action: 'type', text: '2+3\n' }], expect: '5', say: 'It is 5.' }]] }], ['1 step done. Job ended (done): "5" is on the screen. [1 actions, 1.0 s]']);
+  const x = made([{ calls: [['swoopdive_start', { task: 't', app: 'Calculator', steps: [{ action: 'type', text: '2+3\n' }], expect: '5', say: 'It is 5.' }]] }], ['1 step done. Job ended (done): "5" is on the screen. [1 actions, 1.0 s]']);
   const r = await x.run('what is 2 plus 3', { context: 'This was spoken.' }); assert.deepStrictEqual([r.status, r.message, r.actions, x.asked.length], ['done', 'It is 5.', 2, 1]);
   assert.deepStrictEqual(x.events.map((e) => e.command || e.kind), ['started', 'open Calculator', 'type 4 characters', 'ended']); assert.strictEqual(x.urls[0], 'https://ai.example/v1/chat/completions'); assert.strictEqual(x.headers[0].authorization, `Bearer ${KEY}`);
-  const q = x.asked[0]; assert.strictEqual(q.model, 'seeing-1'); assert.strictEqual(q.messages[1].content, 'what is 2 plus 3\n\n(This was spoken.)'); assert.deepStrictEqual(q.tools.map((t) => t.function.name), ['deepdive_start', 'deepdive_step', 'deepdive_steps', 'deepdive_finish', 'deepdive_stop']); assert.ok(q.tools[3].function.parameters.properties.say); assert.ok(!('thinking' in q), 'only services known for it get that wish'); assert.ok(!x.calls.some((c) => c[0] === 'deepdive_stop'));
+  const q = x.asked[0]; assert.strictEqual(q.model, 'seeing-1'); assert.strictEqual(q.messages[1].content, 'what is 2 plus 3\n\n(This was spoken.)'); assert.deepStrictEqual(q.tools.map((t) => t.function.name), ['swoopdive_start', 'swoopdive_step', 'swoopdive_steps', 'swoopdive_finish', 'swoopdive_stop']); assert.ok(q.tools[3].function.parameters.properties.say); assert.ok(!('thinking' in q), 'only services known for it get that wish'); assert.ok(!x.calls.some((c) => c[0] === 'swoopdive_stop'));
 });
 
 test('chat: it goes on from the newest pictures, and older ones are not sent again and again', async () => {
-  const step = { calls: [['deepdive_step', { action: 'click', name: 'Next' }]] }; const x = made([{ calls: [['deepdive_start', { task: 't' }]] }, step, step, step, { calls: [['deepdive_finish', { result: 'Ready', say: 'It is ready.' }]] }], ['Started. Picture 1, 8×5 pixels.', 'Done. Picture 2, 8×5 pixels.', 'Done. Picture 3, 8×5 pixels.', ['Not done: no control named “Next”. Picture 4, 8×5 pixels.'], 'Job ended (done): Ready [2 actions, 1.0 s]']);
+  const step = { calls: [['swoopdive_step', { action: 'click', name: 'Next' }]] }; const x = made([{ calls: [['swoopdive_start', { task: 't' }]] }, step, step, step, { calls: [['swoopdive_finish', { result: 'Ready', say: 'It is ready.' }]] }], ['Started. Picture 1, 8×5 pixels.', 'Done. Picture 2, 8×5 pixels.', 'Done. Picture 3, 8×5 pixels.', ['Not done: no control named “Next”. Picture 4, 8×5 pixels.'], 'Job ended (done): Ready [2 actions, 1.0 s]']);
   const r = await x.run('go to the end'); assert.deepStrictEqual([r.status, r.message, r.actions], ['done', 'It is ready.', 2]); const last = x.asked[4].messages; const pics = last.filter((m) => Array.isArray(m.content)); assert.strictEqual(pics.length, 2); assert.strictEqual(pics[1].content[1].image_url.url, 'data:image/jpeg;base64,AAAA');
   assert.strictEqual(last.filter((m) => /older picture/.test(m.content)).length, 2); for (const m of last.filter((y) => y.tool_calls)) for (const c of m.tool_calls) assert.ok(last.some((y) => y.role === 'tool' && y.tool_call_id === c.id), 'every call has its answer'); assert.match(x.events.filter((e) => e.kind === 'action').pop().why, /no control named/);
 });
 
 test('chat: words alone do not make a job done; a question needs no computer', async () => {
   const q = made([{ text: 'Paris.' }], []); assert.deepStrictEqual((({ status, message, actions }) => [status, message, actions])(await q.run('capital of France?')), ['done', 'Paris.', 0]); const w = made([{ whole: 'Paris.' }], []); assert.strictEqual((await w.run('capital of France?')).message, 'Paris.');
-  const x = made([{ calls: [['deepdive_start', { task: 't' }]] }, { text: 'All done!' }], ['Started. Picture 1, 8×5 pixels.']); const r = await x.run('tidy up'); assert.strictEqual(r.status, 'failed'); assert.strictEqual(x.asked.length, 4, 'it is reminded twice'); assert.match(x.asked[2].messages.pop().content, /still open/); assert.strictEqual(x.calls.pop()[0], 'deepdive_stop', 'and the job is closed');
+  const x = made([{ calls: [['swoopdive_start', { task: 't' }]] }, { text: 'All done!' }], ['Started. Picture 1, 8×5 pixels.']); const r = await x.run('tidy up'); assert.strictEqual(r.status, 'failed'); assert.strictEqual(x.asked.length, 4, 'it is reminded twice'); assert.match(x.asked[2].messages.pop().content, /still open/); assert.strictEqual(x.calls.pop()[0], 'swoopdive_stop', 'and the job is closed');
 });
 
 test('chat: a call that makes no sense is answered, not done', async () => {
-  const x = made([{ calls: [['deepdive_step', '{"action": "cli'], ['format_disk', {}], ['deepdive_step', '[1]']] }, { text: 'Sorry.' }], []); await x.run('do it'); assert.deepStrictEqual(x.calls, []); assert.deepStrictEqual(x.asked[1].messages.filter((m) => m.role === 'tool').map((m) => m.content), ['The arguments were no valid JSON object. Send the call again.', 'There is no function format_disk.', 'The arguments were no valid JSON object. Send the call again.']);
+  const x = made([{ calls: [['swoopdive_step', '{"action": "cli'], ['format_disk', {}], ['swoopdive_step', '[1]']] }, { text: 'Sorry.' }], []); await x.run('do it'); assert.deepStrictEqual(x.calls, []); assert.deepStrictEqual(x.asked[1].messages.filter((m) => m.role === 'tool').map((m) => m.content), ['The arguments were no valid JSON object. Send the call again.', 'There is no function format_disk.', 'The arguments were no valid JSON object. Send the call again.']);
 });
 
 test('chat: Stop and Esc end it at once, a word goes in while it works, a second job is refused', async () => {
   const h = made([{ hang: true }], []); const job = h.run('long'); assert.ok(h.driver.busy()); assert.strictEqual((await h.driver.run({ task: 'other' })).status, 'failed'); assert.ok(h.driver.stop()); assert.strictEqual((await job).status, 'stopped'); assert.ok(!h.driver.busy() && !h.driver.stop() && !h.driver.steer('x').ok);
-  const e = made([{ calls: [['deepdive_start', { task: 't' }]] }], ['Job ended (stopped): Stopped by you. [1 actions, 1.0 s]']); assert.strictEqual((await e.run('x')).status, 'stopped'); assert.strictEqual(e.asked.length, 1);
-  const s = made([{ calls: [['deepdive_start', { task: 't' }]] }, { text: 'Fine.' }], [() => { s.driver.steer('the blue one'); return { content: [{ type: 'text', text: 'Started. Picture 1, 8×5 pixels.' }, PIC] }; }]); await s.run('pick one'); assert.ok(s.asked[1].messages.some((m) => m.content === 'the blue one'));
+  const e = made([{ calls: [['swoopdive_start', { task: 't' }]] }], ['Job ended (stopped): Stopped by you. [1 actions, 1.0 s]']); assert.strictEqual((await e.run('x')).status, 'stopped'); assert.strictEqual(e.asked.length, 1);
+  const s = made([{ calls: [['swoopdive_start', { task: 't' }]] }, { text: 'Fine.' }], [() => { s.driver.steer('the blue one'); return { content: [{ type: 'text', text: 'Started. Picture 1, 8×5 pixels.' }, PIC] }; }]); await s.run('pick one'); assert.ok(s.asked[1].messages.some((m) => m.content === 'the blue one'));
 });
 
 test('chat: a busy service is asked again, one that does not know a wish is asked without it, and the key is in no error', async () => {
@@ -69,8 +69,8 @@ test('chat: the address is encrypted or on this computer; its test needs eyes an
 });
 
 test('chat: a screen that came in words goes without its picture until a look is asked for or steps fail twice; steps sent as text are understood', async () => {
-  const view = (n, more = {}) => () => ({ content: [{ type: 'text', text: `Done. Picture ${n}, 8×5 pixels.` }, PIC], screen: `In front: App ${n}.`, rich: true, ...more }); const step = (o) => ({ calls: [['deepdive_step', o]] }); const click = step({ action: 'click', name: 'Next' });
-  const x = made([{ calls: [['deepdive_start', { task: 't', steps: '[{"action":"type","text":"a"}]' }]] }, click, click, step({ action: 'look' }), click, click, click, { calls: [['deepdive_finish', { result: 'Ready', say: 'It is ready.' }]] }],
+  const view = (n, more = {}) => () => ({ content: [{ type: 'text', text: `Done. Picture ${n}, 8×5 pixels.` }, PIC], screen: `In front: App ${n}.`, rich: true, ...more }); const step = (o) => ({ calls: [['swoopdive_step', o]] }); const click = step({ action: 'click', name: 'Next' });
+  const x = made([{ calls: [['swoopdive_start', { task: 't', steps: '[{"action":"type","text":"a"}]' }]] }, click, click, step({ action: 'look' }), click, click, click, { calls: [['swoopdive_finish', { result: 'Ready', say: 'It is ready.' }]] }],
     [view(1), view(2), view(3), view(4), view(5, { isError: true }), view(6, { isError: true }), view(7, { rich: false }), 'Job ended (done): Ready [9 actions, 1.0 s]']);
   const r = await x.run('go on'); assert.deepStrictEqual([r.status, r.message], ['done', 'It is ready.']); assert.deepStrictEqual(x.calls[0][1].steps, [{ action: 'type', text: 'a' }]);
   const pics = (i) => x.asked[i].messages.filter((m) => Array.isArray(m.content)).length; assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7].map(pics), [0, 0, 0, 1, 1, 2, 2]);
@@ -78,12 +78,12 @@ test('chat: a screen that came in words goes without its picture until a look is
 });
 
 test('chat: a forgotten task is filled in, and another start in the middle of the job is its next part', async () => {
-  const x = made([{ calls: [['deepdive_start', { app: 'Notes' }]] }, { calls: [['deepdive_start', { task: 'the sum', app: 'Calculator', steps: [{ action: 'type', text: '1+1\n' }] }]] }, { calls: [['deepdive_finish', { result: '2', say: 'It is 2.' }]] }], ['Started. Picture 1, 8×5 pixels.', '2 steps done. Done. Picture 3, 8×5 pixels.', 'Job ended (done): 2 [3 actions, 1.0 s]']);
-  const r = await x.run('work it out'); assert.strictEqual(r.status, 'done'); const calls = x.calls || x.done; assert.deepStrictEqual(calls.map((c) => c[0]), ['deepdive_start', 'deepdive_steps', 'deepdive_finish']); assert.strictEqual(calls[0][1].task, 'work it out'); assert.deepStrictEqual(calls[1][1], { steps: [{ action: 'open', app: 'Calculator' }, { action: 'type', text: '1+1\n' }] });
+  const x = made([{ calls: [['swoopdive_start', { app: 'Notes' }]] }, { calls: [['swoopdive_start', { task: 'the sum', app: 'Calculator', steps: [{ action: 'type', text: '1+1\n' }] }]] }, { calls: [['swoopdive_finish', { result: '2', say: 'It is 2.' }]] }], ['Started. Picture 1, 8×5 pixels.', '2 steps done. Done. Picture 3, 8×5 pixels.', 'Job ended (done): 2 [3 actions, 1.0 s]']);
+  const r = await x.run('work it out'); assert.strictEqual(r.status, 'done'); const calls = x.calls || x.done; assert.deepStrictEqual(calls.map((c) => c[0]), ['swoopdive_start', 'swoopdive_steps', 'swoopdive_finish']); assert.strictEqual(calls[0][1].task, 'work it out'); assert.deepStrictEqual(calls[1][1], { steps: [{ action: 'open', app: 'Calculator' }, { action: 'type', text: '1+1\n' }] });
 });
 
 test('chat: "tell me when it is there" is no question, and the closing sentence of a job that is over costs no further round', async () => {
-  const over = 'Job ended (done): "Trips" is on the screen. [3 actions, 2.0 s]'; const start = { calls: [['deepdive_start', { task: 't', app: 'Finder', steps: [{ action: 'type', text: 'Trips' }], expect: 'Trips', say: 'The folder is there.' }]] };
+  const over = 'Job ended (done): "Trips" is on the screen. [3 actions, 2.0 s]'; const start = { calls: [['swoopdive_start', { task: 't', app: 'Finder', steps: [{ action: 'type', text: 'Trips' }], expect: 'Trips', say: 'The folder is there.' }]] };
   const x = made([start], [over]); const r = await x.run('Make a folder called Trips and tell me when it is there'); assert.deepStrictEqual([r.status, r.message, x.asked.length], ['done', 'The folder is there.', 1]);
-  const y = made([start, { calls: [['deepdive_finish', { result: 'Trips', say: 'It landed on July 20.' }]] }], [over]); const q = await y.run('Tell me when Apollo 11 landed'); assert.deepStrictEqual([q.status, q.message, y.asked.length, y.calls.length], ['done', 'It landed on July 20.', 2, 1], 'a real question is still answered from the screen');
+  const y = made([start, { calls: [['swoopdive_finish', { result: 'Trips', say: 'It landed on July 20.' }]] }], [over]); const q = await y.run('Tell me when Apollo 11 landed'); assert.deepStrictEqual([q.status, q.message, y.asked.length, y.calls.length], ['done', 'It landed on July 20.', 2, 1], 'a real question is still answered from the screen');
 });

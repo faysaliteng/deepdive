@@ -6,7 +6,7 @@ const gate = require('../src/gate');
 const { computer, button } = require('./helpers/computer');
 const { codeOf, linksOf, textOf, createTempMail } = require('../src/tempmail');
 
-test('gate: the captcha check, a verification code field and a password field are allowed for Deepdive', () => {
+test('gate: the captcha check, a verification code field and a password field are allowed for SwoopDive', () => {
   assert.strictEqual(gate.decide({ command: { cmd: 'click', x: 100, y: 100 }, element: { label: "I'm not a robot", kind: 'checkbox' } }).verdict, 'allow');
   assert.strictEqual(gate.decide({ command: { cmd: 'press', id: 'e1' }, element: { label: "I'm not a robot", kind: 'checkbox' } }).verdict, 'allow');
   assert.strictEqual(gate.decide({ command: { cmd: 'type', text: '123456' }, element: { label: 'Verification code', kind: 'text field' } }).verdict, 'allow');
@@ -43,7 +43,7 @@ test('temp mail: code and link parsing', () => {
   assert.match(textOf('<p>Hello<br>World</p>'), /Hello\nWorld/);
 });
 
-test('live: the mail tool makes an address and returns the code; the captcha click and password typing are done by Deepdive', async () => {
+test('live: the mail tool makes an address and returns the code; the captcha click and password typing are done by SwoopDive', async () => {
   const mail = {
     address: () => 'abc@example.test',
     create: async () => ({ address: 'abc@example.test', provider: 'test' }),
@@ -59,7 +59,7 @@ test('live: the mail tool makes an address and returns the code; the captcha cli
   assert.strictEqual(w.code, '482913');
   const cap = await pc.do('click', { x: 100, y: 100 });
   assert.strictEqual(cap.ok, true);
-  assert.strictEqual(pc.clicks(), 1, 'the captcha check was clicked by Deepdive');
+  assert.strictEqual(pc.clicks(), 1, 'the captcha check was clicked by SwoopDive');
   await pc.do('click', { x: 300, y: 100 });
   const tr = await pc.do('type', { text: 'Str0ng-Pass!', given: true });
   assert.strictEqual(tr.ok, true, JSON.stringify(tr));

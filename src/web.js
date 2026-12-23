@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Deepdive's web surface: a web page in Akron's own Browser pane is one more thing the agent can
+ * SwoopDive's web surface: a web page in Akron's own Browser pane is one more thing the agent can
  * see and act on, in the same plan and the same run as native apps. The page is read as a DOM
  * accessibility snapshot (electron/browser.js snapshotAx → browser-bot-v2 buildCompactAxSnapshot:
  * refs @e1…, roles, names, values, boxes), never as a screenshot, and actions go to the DOM
@@ -25,7 +25,7 @@ function kindOf(fp) {
 }
 function fpKey(fp) { return `${String(fp.role || fp.tag || '').toLowerCase()}|${String(fp.name || '').toLowerCase().slice(0, 80)}|${fp.type || ''}|${fp.nameAttr || fp.id || fp.testId || ''}`; }
 
-/** The compact snapshot → Deepdive's snapshot shape. Pure; exported for tests. */
+/** The compact snapshot → SwoopDive's snapshot shape. Pure; exported for tests. */
 function buildWebSnapshot(compact, { now = Date.now, maxElements = 150 } = {}) {
   const refs = Array.isArray(compact && compact.refs) ? compact.refs : [];
   const elements = [];
@@ -56,7 +56,7 @@ function buildWebSnapshot(compact, { now = Date.now, maxElements = 150 } = {}) {
     marks() { return []; }, // the page is inside Akron's own window: no screen overlay for its elements
     render() {
       const head = `Web page: ${JSON.stringify(title || '(untitled)')} ${url}`;
-      const lines = elements.map((e) => `[${e.id}] ${e.kind}${e.label ? ' ' + JSON.stringify(e.label) : ''}${e.value ? ' val=' + JSON.stringify(e.value) : ''}${e.secure ? ' (password: never typed by Deepdive)' : ''}${typeof e.checked === 'boolean' ? (e.checked ? ' checked' : ' unchecked') : ''}${!e.enabled ? ' disabled' : ''}${e.href ? ' → ' + e.href.slice(0, 60) : ''}`);
+      const lines = elements.map((e) => `[${e.id}] ${e.kind}${e.label ? ' ' + JSON.stringify(e.label) : ''}${e.value ? ' val=' + JSON.stringify(e.value) : ''}${e.secure ? ' (password: never typed by SwoopDive)' : ''}${typeof e.checked === 'boolean' ? (e.checked ? ' checked' : ' unchecked') : ''}${!e.enabled ? ' disabled' : ''}${e.href ? ' → ' + e.href.slice(0, 60) : ''}`);
       return [head, ...lines, ...(pageText ? [`Page text: ${pageText}`] : [])].join('\n');
     },
   };

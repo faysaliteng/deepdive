@@ -1,9 +1,9 @@
 'use strict';
 /**
- * Deepdive phase 1: grounding. The model names an element id from the last view
+ * SwoopDive phase 1: grounding. The model names an element id from the last view
  * (`e12`); this module turns it into an action on that very control.
  *
- * Order of preference, as in docs/DEEPDIVE.md:
+ * Order of preference, as in docs/SWOOPDIVE.md:
  *   1. the accessibility action on the element itself (AXPress / AXConfirm / AXPick,
  *      focus, set value): no pixel maths, works on a window that is not in front;
  *   2. a pixel click at the element's centre when it offers no such action (or for
@@ -31,8 +31,8 @@ function fail(code, message) { const e = new Error(message); e.code = code; retu
  * @param {object} [o.journal]   `{ append(entry) }`: every see/act is recorded (never typed text)
  * @param {number} [o.maxElements]
  */
-function createDeepdive({ native, now = Date.now, staleMs = 1500, journal = null, maxElements = 150 } = {}) {
-  if (!native || typeof native.tree !== 'function') throw new Error('createDeepdive needs a native adapter with tree(), node() and clickAt()');
+function createSwoopDive({ native, now = Date.now, staleMs = 1500, journal = null, maxElements = 150 } = {}) {
+  if (!native || typeof native.tree !== 'function') throw new Error('createSwoopDive needs a native adapter with tree(), node() and clickAt()');
   let current = null;
 
   function record(entry) { if (journal && typeof journal.append === 'function') { try { journal.append({ t: now(), ...entry }); } catch (_) {} } }
@@ -100,7 +100,7 @@ function createDeepdive({ native, now = Date.now, staleMs = 1500, journal = null
     const allowPixel = opts.allowPixel !== false;
     const { el, snapshot, refreshed, rematched } = await freshen(el0);
     if (!el.enabled && action !== 'focus') throw fail('disabled', `${el.id} (${el.kind} "${el.label}") is disabled.`);
-    if (el.secure && action === 'setValue') throw fail('secure_field', `${el.id} is a password field: Deepdive never fills secrets. Hand the keyboard to the user.`);
+    if (el.secure && action === 'setValue') throw fail('secure_field', `${el.id} is a password field: SwoopDive never fills secrets. Hand the keyboard to the user.`);
 
     let result = null;
     if (!wantDouble && AX_ACTIONS.has(action)) {
@@ -136,4 +136,4 @@ function createDeepdive({ native, now = Date.now, staleMs = 1500, journal = null
   return { see, act, status, last: () => current, _reset: () => { current = null; } };
 }
 
-module.exports = { createDeepdive, AX_ACTIONS };
+module.exports = { createSwoopDive, AX_ACTIONS };

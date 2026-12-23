@@ -1,6 +1,6 @@
 'use strict';
 /**
- * How people ask for a thing to be opened: "Hey Deepdive, could you please open the browser for me?", "ব্রাউজার খোলো",
+ * How people ask for a thing to be opened: "Hey SwoopDive, could you please open the browser for me?", "ব্রাউজার খোলো",
  * "ブラウザを開いて". The polite words around a command are taken off, and the thing is looked up: the person's own
  * browser, an app known by what it is, or a web site. What is not known for sure is left to the caller.
  */

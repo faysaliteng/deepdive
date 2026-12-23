@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Deepdive's two-tier safety judge, run synchronously before every action.
+ * SwoopDive's two-tier safety judge, run synchronously before every action.
  *
  *   tier 0  rules (gate.js): deny / handover / confirm by code. Final when they speak: a rule's
  *           verdict is never softened by a model.
@@ -54,7 +54,7 @@ function greyZone(gate, c, el, app) {
 
 /**
  * @param {object} o
- * @param {object} o.gate       deepdive/src/gate (decide)
+ * @param {object} o.gate       swoopdive/src/gate (decide)
  * @param {function} [o.fast]   async ({ system, user, schema }) → object (Tiny; null = tier 1 off)
  * @param {function} [o.reason] async ({ system, user, schema }) → object (main model; null = tier 2 off)
  * @param {object} [o.enabled]  `{ tier1: true, tier2: true }`

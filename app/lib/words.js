@@ -22,7 +22,7 @@ const STOP = [
   'ストップ', '止まれ', '止まって', '止めて', '止めろ', 'とめて', 'とまれ', 'やめて', 'やめろ', '中止', 'キャンセル', // ja
   '멈춰', '멈춰요', '멈추세요', '그만', '그만해', '정지', '중지', '취소', '스톱', // ko
 ];
-const PLEASE = ['please', 'bitte', "s'il te plaît", "s'il vous plaît", 'por favor', 'per favore', 'alsjeblieft', 'proszę', 'пожалуйста', 'будь ласка', 'lütfen', 'من فضلك', 'कृपया', 'প্লিজ', '请', 'ください', '주세요', 'now', 'jetzt', 'ok', 'okay', 'no', 'hey deepdive'];
+const PLEASE = ['please', 'bitte', "s'il te plaît", "s'il vous plaît", 'por favor', 'per favore', 'alsjeblieft', 'proszę', 'пожалуйста', 'будь ласка', 'lütfen', 'من فضلك', 'कृपया', 'প্লিজ', '请', 'ください', '주세요', 'now', 'jetzt', 'ok', 'okay', 'no', 'hey swoopdive'];
 /** Small letters, no marks, no accents where they are only writing (Latin, Greek, Cyrillic й stays й; Arabic without vowel signs). */
 const flat = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[’`´]/g, "'").replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').normalize('NFD').replace(/([a-z])\p{M}+/gu, '$1').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}']+/gu, ' ').trim();
 const STOPS = new Set(STOP.map(flat)); const POLITE = PLEASE.map(flat).sort((a, b) => b.length - a.length);
@@ -42,23 +42,30 @@ function isStop(text) {
 /** A stop word anywhere: only for what is heard while the app itself is talking. */
 function hasStop(text) { const t = ` ${flat(text)} `; for (const s of STOPS) if (NO_SPACES.test(s) ? t.includes(s) : t.includes(` ${s} `)) return true; return false; }
 
-/** "Hey Deepdive" the way the models write it ("hey, deep dive", "Hey Deek Dive"). It needs the greeting: the bare name is a topic, not a call. */
-const WAKE = /(?:^|[\s,.!?…"“¡¿-])(?:hey|hei|hay|hi|ey|he|ok|okay|hé|эй|хей|هاي|हे|হে|嘿|ヘイ|ねえ|헤이)[\s,.!-]*(?:dee?[pbk]|die?p|dip|дип|ديب|डीप|ডিপ|ディープ|딥)[\s,.-]*(?:the$|d(?:ive|ives|ived|iver|ife|yve|aive|ay|rive)|t(?:ive|ife)|five|дайв|دايف|डाइव|ডাইভ|ダイブ|다이브)(?=$|[\s,.!?…:;"”-])[\s,.!?…:;"”-]*/iu;
-/** The models do not know the word, so they often write what it sounds like: "Hey Deepthive", "Hey, the dive", "Hey deep. They've opened…". That counts only at the very start, and when the name, a command or nothing follows: "hey, deep down I knew it" is no call. */
-const NEAR = /^[\s.…-]*(?:(?:hey|hei|hay|hi|ey|he|okay|ok)[\s,.!-]*dee?[pbktfv](?:ly)?[\s,.-]*(?:(?:dee?p|dea?ve|dine|dye|die|day|time|type|thive|thife|tive|tife|nive|nife|nine|neep|nif|knife|five|life|live|di|ne|they'?ve|they|the|i've|and i)(?=$|[\s,.!?…]))?|(?:hey|hei|hay|hi)[\s,.!-]*(?:(?:the|did|d\.?|dee|t|tea)[\s,.-]+dive|di[pbd]?[\s-]?dive)|(?:heidi|hey?di|he did)[\s,.-]*dive)(?=$|[\s,.!?…])[\s,.!?…-]*(.*)$/isu;
-/** How a real voice with an accent came out: "Head deep dive", "Headive dive". The first word is no greeting any more, so the rest has to be the name and nothing but a command may follow. */
-const RUN_ON = /^[\s.…-]*(?:(?:h[ae]a?[dt]|hello|hallo|aye|hey|hay|hi|heyy?a)[\s,.!-]*dee?[pbktd]e?[\s,.-]*|(?:head|had|hat|hey|hay|hei|he)[\s,.-]*(?:d?[ie]+(?:ve|p|f)|deep)[\s,.-]*)d(?:ive|ives|ived|iver|ife|yve|aive|rive)(?=$|[\s,.!?…])[\s,.!?…-]*(.*)$/isu;
-/** The name alone, right before a plain command: "Deepdive, open the browser". */
-const BARE = /^[\s.…-]*dee?[pbk][\s-]?dive[\s,.!?…-]+((?:please |now )*(?:open|close|start|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\b(?! (?:to|of|in|into|on|and|is|was|for)\b).*)$/isu;
+/**
+ * "Hey SwoopDive" the way the speech models write it, collected from twenty voices with their accents: "hey, swoop dive", "Hey Soup Dive",
+ * "Hey sweep die". It needs the greeting: the bare name is a topic, not a call.
+ */
+const SWOOP = "(?:k?s[wvu]?(?:oo|o|u|ou|uo|ee|eo|a|i)(?:p+|b)e?d?|s[lchtn]+oo?[pt]|s[lh]?oo[pt]|sloop|slope|wh?oops?|super|suop|swim|smooth|свуп|суп|суип|сўп|сув|سووب|سوب|سوووب|स्वूप|सूप|स्वुप|সুপ|সোয়ুপ|স্যুপ|সোয়াপ|スウープ|スープ|スワップ|스웁|스우프|수프|스쿱)";
+const DIVE = "(?:d(?:ive|ives|ived|iver|ife|yve|aive|ay|rive|ie|ied|ies|ime|eif|ave)|дайв|даив|даиф|дайф|دايف|डाइव|ডাইভ|ダイブ|다이브)";
+const END = '(?=$|[\\s,.!?…:;"”-])';
+const HEY = '(?:hey|hei|hay|hi|ey|he|ok|okay|hé|hello|hallo|эй|хей|окей|هاي|हे|হে|嘿|ヘイ|ねえ|헤이|オーケー)';
+const WAKE = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])${HEY}[\\s,.!-]*${SWOOP}[\\s,.-]*${DIVE}${END}[\\s,.!?…:;"”-]*`, 'iu');
+/** What else the name turns into: "Okay, so up dive", "Hey, who died? Open…", "Hey swoop. I've opened…". That counts only at the very start, and when a command follows; after what is clearly the name, nothing may follow as well. */
+const NEAR = new RegExp(`^[\\s.…-]*(?:hey|hei|hay|hi|ey|he|okay|ok|oh)[\\s,.!-]*(?:(${SWOOP}[\\s,.-]*(?:time|type|live|life|five|nine|knife|guy|i've|they've|the|they|da|di)|so,? ?(?:up|op|auf|ob) ?${DIVE}|so ?(?:updive|optive|opdive)|we ?dive)|s[wlh]?oop|who(?:'s)?[\\s,.-]+(?:died|dive|time|dived)|(?:so |we |she's )?(?:blue|book|root|mood|moon|woo|wood|good|you|whoo|we|so|or)[\\s,.-]*(?:${DIVE}|time|live|five))(?=$|[\\s,.!?…])[\\s,.!?…-]*(.*)$`, 'isu');
+/** How the greeting runs into the name with an accent: "His whoop dive", "Kswoop dive", "Face with dive", "Facebook Dive". No greeting stands there any more, so a command has to follow. */
+const RUN_ON = new RegExp(`^[\\s.…-]*(?:(?:his|he's|he'll|has|hace|haze|hase|hells|helfs|face|ace|case|gays|gee|a|and|k|oh|ha[iy]?|days)[\\s,.'-]*(?:${SWOOP}|e?w?(?:oo|o)(?:p|b)s?|root|mood|moon|who|will|with|blue)|facebook|hasewoop|hayswoop|heyswoop|ai?swoo?p|face ?woo|helfs ?wo,?(?: ?(?:auf|ob|ab|auch))?|sha?zoo)[\\s,.-]*(?:${DIVE}|live)(?=$|[\\s,.!?…])[\\s,.!?…-]*(.*)$`, 'isu');
+const CLEAR = /^\W*(?:face|ace|case|hace|haze|hase|has|k|hay|a)\W*(?:s?wh?oo[pb]s?|s[lw]oop|woo)\W*(?:dive|died?)\W*$/i; // with nothing behind it only what nobody says otherwise
+/** The name alone, right before a plain command: "SwoopDive, open the browser". */
+const BARE = new RegExp(`^[\\s.…-]*${SWOOP}[\\s-]?(?:${DIVE}|live|time|five|5|guy|i've)[\\s,.!?…-]+((?:please |now )*(?:open|opened|close|closed|start|started|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\\b(?! (?:to|of|in|into|on|and|is|was|for)\\b).*)$`, 'isu');
 const NEXT = /^(?:$|(?:please |can you |could you |now )*(?:open|opened|close|closed|start|started|launch|stop|stopped|cancel|new|go|going|search|find|type|press|click|scroll|play|show|write|send|take|make|switch|turn|zoom|copy|paste|undo|redo|save|minimi[sz]e|again|repeat|what|how|tell|read|call|set|add|create|book|look)\b)/i;
 const hears = (s) => s.trim().replace(/^opened\b(?= (?:the|a|an|my|your)\b)/i, 'open').replace(/^(clos|start|stopp)ed\b/i, (x) => ({ closed: 'close', started: 'start', stopped: 'stop' })[x.toLowerCase()]);
 /** What follows the name, or null when it was not called. */
 function called(text) {
-  const t = String(text || ''); const m = WAKE.exec(t); if (m) return t.slice(m.index + m[0].length).trim();
-  const s = t.replace(/[’`´]/g, "'"); const far = RUN_ON.exec(s); if (far && NEXT.test(far[1].trim())) return hears(far[1]); const bare = BARE.exec(s); if (bare) return hears(bare[1]);
-  const n = NEAR.exec(s); if (!n || !NEXT.test(n[1].trim()) || (!n[1].trim() && /^\W*he\b/i.test(t) && !/^\W*he\W+dee/i.test(t))) return null;
-  if (/^\W*\w+\W+dee?p\W+(?:how|what|can|could|call|look|tell|read|now|please)\b/i.test(t)) return null; // someone called Deep
-  return hears(n[1]);
+  const t = String(text || ''); if (/^\W*swoop ?dive\W*$/i.test(t)) return ''; const m = WAKE.exec(t); if (m) { const rest = t.slice(m.index + m[0].length).trim(); return /^hi\b|^he\b/i.test(m[0].trim()) && rest && !NEXT.test(rest) ? null : rest; }
+  const s = t.replace(/[’`´]/g, "'"); const far = RUN_ON.exec(s); if (far && (far[1].trim() ? NEXT.test(far[1].trim()) : CLEAR.test(s))) return hears(far[1]); const bare = BARE.exec(s); if (bare) return hears(bare[1]);
+  const n = NEAR.exec(s); if (!n) return null; const rest = n[2].trim(); if (rest && !n[1] && /^(?:how|what|can|could|call|look|tell|read|now|please)\b/i.test(rest)) return null; // someone of a name like it
+  return rest ? (NEXT.test(rest) ? hears(rest) : null) : n[1] ? '' : null;
 }
 
 /** "Show me how to …": the user wants to do it, and be shown where. */
@@ -82,5 +89,5 @@ const NEARLY = new Set(['stuck', 'stock', 'stock it', 'stob', 'stub', 'stopped',
 const nearlyStop = (text) => isStop(text) || NEARLY.has(flat(text));
 /** "What next?" – "nothing": the talk is over. */
 const BYES = new Set(['no', 'nope', 'no thanks', 'no thank you', 'nothing', 'nothing else', 'nothing more', 'thats all', "that's all", 'that is all', 'that was all', 'thats it', "that's it", 'thanks', 'thank you', 'thank you very much', 'ok thanks', 'okay thanks', 'ok thank you', 'okay thank you', 'bye', 'bye bye', 'goodbye', 'im done', "i'm done", 'we are done', 'nein', 'nein danke', 'danke', 'das wars', "das war's", 'das war alles', 'nichts', 'nichts mehr', 'tschüss', 'non', 'non merci', 'merci', "c'est tout", 'cest tout', 'rien', 'no gracias', 'gracias', 'eso es todo', 'nada', 'nada más', 'no grazie', 'grazie', 'è tutto', 'basta così', 'não', 'não obrigado', 'obrigado', 'obrigada', 'é tudo', 'nee', 'nee dank je', 'dank je', 'dat is alles', 'nie dziękuję', 'dziękuję', 'to wszystko', 'нет', 'нет спасибо', 'спасибо', 'это всё', 'это все', 'дякую', 'це все', 'hayır', 'teşekkürler', 'teşekkür ederim', 'hepsi bu', 'لا', 'شكرا', 'لا شكرا', 'नहीं', 'धन्यवाद', 'शुक्रिया', 'बस', 'না', 'ধন্যবাদ', 'আর কিছু না', '不用了', '没有了', '谢谢', 'いいえ', 'ありがとう', '以上です', '아니요', '감사합니다', '됐어요']);
-const isBye = (text) => { const t = flat(text).replace(/^(?:oh|ah|okay|ok|alright|all right|great|perfect|good|well|super|gut) (?=.)/, '').replace(/ deep ?dive$/, ''); return BYES.has(flat(text)) || BYES.has(t); };
+const isBye = (text) => { const t = flat(text).replace(/^(?:oh|ah|okay|ok|alright|all right|great|perfect|good|well|super|gut) (?=.)/, '').replace(/ s[wv]?(?:oo|ou|u|ee)p ?div?e$/, ''); return BYES.has(flat(text)) || BYES.has(t); };
 module.exports = { isBye, nearlyStop, isStop, hasStop, called, flat, langOf, wantsShown, STOP };

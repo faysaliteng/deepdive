@@ -48,7 +48,7 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, host = HOST }) {
     } finally { fs.rmSync(part, { force: true }); }
   }
   const unpack = (work, signal, step) => new Promise((res, rej) => {
-    const w = new Worker(path.join(__dirname, 'unpack.js'), { workerData: { deepdiveUnpack: work } }); const off = () => { w.terminate(); rej(new Error('stopped')); };
+    const w = new Worker(path.join(__dirname, 'unpack.js'), { workerData: { swoopdiveUnpack: work } }); const off = () => { w.terminate(); rej(new Error('stopped')); };
     signal.addEventListener('abort', off, { once: true });
     w.on('message', (m) => { if (m.ok) { signal.removeEventListener('abort', off); res(); } else step(m.done); }); w.on('error', rej); w.on('exit', (c) => { if (c) rej(new Error('The download could not be unpacked.')); });
   });

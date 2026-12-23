@@ -1,13 +1,14 @@
 'use strict';
 /**
- * Passwords that Deepdive makes when the user has it open an account. Each is kept in the login Keychain of the Mac, or sealed
+ * Passwords that SwoopDive makes when the user has it open an account. Each is kept in the login Keychain of the Mac, or sealed
  * for this Windows user (DPAPI), under the site or app it was made for, and is typed only there. The AI asks for "new" or
  * "saved"; it never gets to see one. The list beside them names sites and accounts, nothing secret.
  */
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const { execFile } = require('child_process'); const { randomInt } = require('crypto');
 
-const SERVICE = 'Deepdive'; const SAFE = /^[^\s"'\\\p{C}]{1,120}$/u;
+const SERVICE = 'SwoopDive'; const OLD_NAME = 'Deepdive'; // under which it was kept up to version 0.7
+const SAFE = /^[^\s"'\\\p{C}]{1,120}$/u;
 const SETS = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '-_!'];
 
 /** 20 characters with a small and a large letter, a digit and a sign, none that look alike. */
@@ -32,7 +33,10 @@ const pipe = (file, args, input) => new Promise((res, rej) => {
 /** The Mac's login Keychain, by the tool that macOS brings. */
 const keychain = (run) => ({
   put: async (e, secret) => { await run('/usr/bin/security', ['-i'], `add-generic-password -U -s "${SERVICE}: ${e.site}" -a "${e.user}" -w "${secret}"\n`); },
-  get: async (e) => (await run('/usr/bin/security', ['find-generic-password', '-s', `${SERVICE}: ${e.site}`, '-a', e.user, '-w'], '')).replace(/\r?\n$/, ''),
+  get: async (e) => {
+    const of = async (name) => (await run('/usr/bin/security', ['find-generic-password', '-s', `${name}: ${e.site}`, '-a', e.user, '-w'], '')).replace(/\r?\n$/, '');
+    try { return await of(SERVICE); } catch (err) { try { return await of(OLD_NAME); } catch (_) { throw err; } }
+  },
   drop: async (e) => { await run('/usr/bin/security', ['delete-generic-password', '-s', `${SERVICE}: ${e.site}`, '-a', e.user], ''); },
 });
 /** Windows: sealed for this user by the system; what is kept is of no use to anybody else. */
@@ -47,7 +51,7 @@ const sealed = (run) => {
 };
 
 /** @param {object} o `{ dir?, platform?, run?, now? }`: `run(file, args, input)` → what it printed */
-function createVault({ dir = path.join(process.env.AUTOBOT_HOME || path.join(os.homedir(), '.autobot'), 'deepdive'), platform = process.platform, run = pipe, now = Date.now } = {}) {
+function createVault({ dir = require('./home').folder(), platform = process.platform, run = pipe, now = Date.now } = {}) {
   const file = path.join(dir, 'logins.json'); const store = platform === 'win32' ? sealed(run) : keychain(run); const fresh = new Map();
   const read = () => { try { const l = JSON.parse(fs.readFileSync(file, 'utf8')); return Array.isArray(l) ? l.filter((e) => e && e.site && e.user) : []; } catch (_) { return []; } };
   const write = (list) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${file}.${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(list, null, 1), { mode: 0o600 }); fs.renameSync(tmp, file); };

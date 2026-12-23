@@ -1,11 +1,11 @@
 'use strict';
 /**
- * Deepdive's native layer, one per platform, all speaking the macOS helper's JSON-lines protocol:
+ * SwoopDive's native layer, one per platform, all speaking the macOS helper's JSON-lines protocol:
  *   darwin  native/computer-helper (Swift: AX + CGEvent, ScreenCaptureKit, the input monitor)
- *   win32   deepdive/native/computer-helper-win (C#: UI Automation, SendInput / PostMessage, the screen stream, the input monitor)
- *   linux   deepdive/native/computer-helper-linux/akron_atspi.py (AT-SPI2; input through AT-SPI's device events)
+ *   win32   swoopdive/native/computer-helper-win (C#: UI Automation, SendInput / PostMessage, the screen stream, the input monitor)
+ *   linux   swoopdive/native/computer-helper-linux/akron_atspi.py (AT-SPI2; input through AT-SPI's device events)
  * The Windows and Linux trees are normalised here to the AX role names the snapshot builder knows
- * (deepdive/src/ax-snapshot.js), so everything above the native layer is the same on all three.
+ * (swoopdive/src/ax-snapshot.js), so everything above the native layer is the same on all three.
  */
 const path = require('path');
 
@@ -92,7 +92,7 @@ function createWinNative({ helper, spawnFn, scriptPath: sp } = {}) {
   let last = null; let ahead = null;
   return {
     ...base,
-    /** The mouse stays the person's: Deepdive borrows it for the moment of a click and has a pointer of its own. The app it works in is in front, so their keys and clicks do pause it. */
+    /** The mouse stays the person's: SwoopDive borrows it for the moment of a click and has a pointer of its own. The app it works in is in front, so their keys and clicks do pause it. */
     beside: (on) => h.call('beside', { on: !!on }).catch(() => null),
     caret: () => h.call('caret', {}),
     tree: async (args) => { const key = JSON.stringify(compact(args)); const a = ahead; ahead = null; last = { key, args: compact(args) }; return a && a.key === key && Date.now() - a.at < 80 ? a.tree : base.tree(args); },
@@ -121,7 +121,7 @@ function createLinuxNative({ helper, spawnFn, scriptPath: sp } = {}) {
   return adapter(h, { platform: 'linux', mapRole: atspiRole, backgroundPosting: false });
 }
 
-/** The native layer for this platform, or null where Deepdive has none. */
+/** The native layer for this platform, or null where SwoopDive has none. */
 function createNativeFor({ platform = process.platform, helperDir = '' } = {}) {
   if (platform === 'darwin') return require('./native-mac').createMacNative({ helperDir });
   if (platform === 'win32') return createWinNative();

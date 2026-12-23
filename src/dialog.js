@@ -9,7 +9,7 @@ const SCRIPT = ['on run argv',
   'set r to display dialog (item 2 of argv) with title (item 1 of argv) buttons {"No", "Allow"} default button "No" cancel button "No" with icon caution giving up after 115',
   'if gave up of r then return "No"', 'return button returned of r', 'end run'];
 
-function askWithDialog({ title = 'Deepdive', lines = [], signal } = {}, { platform = process.platform, run = spawn } = {}) {
+function askWithDialog({ title = 'SwoopDive', lines = [], signal } = {}, { platform = process.platform, run = spawn } = {}) {
   if (!['darwin', 'win32'].includes(platform) || (signal && signal.aborted)) return Promise.resolve(false);
   return new Promise((res) => {
     let out = ''; let p;

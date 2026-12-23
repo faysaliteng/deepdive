@@ -297,7 +297,7 @@ test('live: keys go only into the judged app: another app in front is brought ba
   await run;
 });
 
-test('live: typing stops between parts when the user takes over; Terminal is typed into only in the window Deepdive opened', async () => {
+test('live: typing stops between parts when the user takes over; Terminal is typed into only in the window SwoopDive opened', async () => {
   const sub = [];
   const monitor = { start: () => {}, stop: () => {}, on: (fn) => { sub.push(fn); return () => {}; } };
   const typed = [];

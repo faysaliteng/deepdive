@@ -18,15 +18,15 @@ const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
 
 /**
  * @param {object} o
- * @param {object} o.core      the deepdive package
- * @param {object} o.tools     { createDeepdiveTools, createSign, createBadge, askWithDialog }
+ * @param {object} o.core      the swoopdive package
+ * @param {object} o.tools     { createSwoopDiveTools, createSign, createBadge, askWithDialog }
  * @param {object} o.store     createStore()
  * @param {object} o.cipher    for the journal
  * @param {string} o.dir       the app's data folder
  * @param {function} o.emit    (event) → the windows
  * @param {function} o.away / o.back   put the app's own windows out of the way for a job, and bring them back
  * @param {object} o.access    { list(), open(id) } what the system lets the app do
- * @param {object} o.entry     how Claude starts Deepdive: { command, args, env }
+ * @param {object} o.entry     how Claude starts SwoopDive: { command, args, env }
  */
 function createService(o) {
   const { core, tools, store, emit = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform } = o;
@@ -61,7 +61,7 @@ function createService(o) {
   /** Any other AI service: the one that is chosen. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
   const chosen = () => { const s = store.settings(); return s.services.find((x) => x.id === s.service) || null; };
   let chat = null; let chatFor = ''; let seeing = null; let seeingFor = '';
-  const toolsFor = () => { const approvals = store.settings().approvals; if (seeing && seeingFor !== approvals) { seeing.close(); seeing = null; } seeingFor = approvals; return seeing || (seeing = tools.createDeepdiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, inWords: true, ...watched })); };
+  const toolsFor = () => { const approvals = store.settings().approvals; if (seeing && seeingFor !== approvals) { seeing.close(); seeing = null; } seeingFor = approvals; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, inWords: true, ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const want = JSON.stringify([s, key]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -94,7 +94,7 @@ function createService(o) {
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createDeepdiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, ...watched }));
+  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -106,7 +106,7 @@ function createService(o) {
   /** What went wrong, for a person. */
   function reason(r, s) {
     const w = words(r).replace(/^Step \d+ of \d+[^:]*: /, '').replace(/^Not done: /, '').replace(/ Picture \d+, .*$/s, '').replace(/^Job ended \(\w+\): /, '').trim();
-    if (s && s.action === 'click' && (!w || /needs x|unknown action/i.test(w))) return `Deepdive could not find “${s.name}” by its name.`;
+    if (s && s.action === 'click' && (!w || /needs x|unknown action/i.test(w))) return `SwoopDive could not find “${s.name}” by its name.`;
     return s && s.action === 'open' && /Unable to find application|Command failed/i.test(w) ? `There is no app named “${s.app}” on this computer.` : w || 'That did not work.';
   }
   const soon = async (f, ms = o.browserMs || 5000) => { for (const t0 = Date.now(); ;) { if (await f()) return true; if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 60)); } };
@@ -116,10 +116,10 @@ function createService(o) {
     const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
-    let r = await t.call('deepdive_start', { task }); const ended = () => /^Job ended|^No job is running/.test(words(r));
+    let r = await t.call('swoopdive_start', { task }); const ended = () => /^Job ended|^No job is running/.test(words(r));
     if (r.isError) { const w = words(r); return end(mine.stopped ? 'stopped' : 'failed', mine.stopped ? 'You stopped it.' : w.replace(/^Job ended \(\w+\): /, '')); }
     // A step that waits for the user's yes, or for their hands to be off the mouse, is waited for.
-    const through = async () => { while (r.waiting && !mine.stopped && !ended()) r = await t.call('deepdive_step', { action: 'look' }); };
+    const through = async () => { while (r.waiting && !mine.stopped && !ended()) r = await t.call('swoopdive_step', { action: 'look' }); };
     let at = null; let browser = false; await through();
     for (let i = 0; i < todo.length; i++) {
       if (mine.stopped || r.isError || ended()) break;
@@ -128,23 +128,23 @@ function createService(o) {
       // An address is only typed into a browser. With another app in front, the user's own one is opened, and a new tab in it.
       if (web && !(await inBrowser())) {
         if (!browser) { browser = true; todo.splice(i--, 1, { action: 'open', app: 'browser' }, { ...todo[i + 1], combo: s.combo.replace(/l$/, 't') }); continue; }
-        if (!(await soon(async () => mine.stopped || inBrowser()))) { await t.call('deepdive_stop'); return end('failed', 'No browser came to the front, so nothing was typed.'); }
+        if (!(await soon(async () => mine.stopped || inBrowser()))) { await t.call('swoopdive_stop'); return end('failed', 'No browser came to the front, so nothing was typed.'); }
         if (mine.stopped) break;
       }
       if (elsewhere && !(await inBrowser())) s.combo = elsewhere;
       if (s.action === 'open' && isBrowserName(s.app)) browser = true;
       at = s;
       const size = /, (\d+)×(\d+) pixels/.exec(words(r)) || [0, 1000, 700];
-      r = s.action === 'click' ? await t.call('deepdive_steps', { steps: [s] }) : await t.call('deepdive_step', s.action === 'scroll' ? { ...s, x: Math.round(size[1] / 2), y: Math.round(size[2] / 2) } : s);
+      r = s.action === 'click' ? await t.call('swoopdive_steps', { steps: [s] }) : await t.call('swoopdive_step', s.action === 'scroll' ? { ...s, x: Math.round(size[1] / 2), y: Math.round(size[2] / 2) } : s);
       await through(); if (r.isError || ended() || mine.stopped) break;
       n++; send({ kind: 'action', command: did(s), ms: null, ok: true });
     }
-    if (mine.stopped) { await t.call('deepdive_stop'); return end('stopped', 'You stopped it.'); }
+    if (mine.stopped) { await t.call('swoopdive_stop'); return end('stopped', 'You stopped it.'); }
     if (r.isError || ended()) {
-      const why = reason(r, at); const open = !ended(); await t.call('deepdive_stop');
+      const why = reason(r, at); const open = !ended(); await t.call('swoopdive_stop');
       return open && !n && at && ['open', 'click'].includes(at.action) && who() ? null : end('failed', why); // a name that is not there may have been misheard: the AI looks
     }
-    await t.call('deepdive_finish', { result: 'Done.' });
+    await t.call('swoopdive_finish', { result: 'Done.' });
     return end('done', n === 1 ? 'Done.' : `${n} steps done.`);
   }
 
@@ -177,8 +177,8 @@ function createService(o) {
 
   async function run({ task, app = '', spoken = false, open = false } = {}) {
     let text = String(task || '').trim();
-    if (!text) return { ok: false, error: 'Say what Deepdive should do.' };
-    if (busy) return { ok: false, error: 'Deepdive is already working. Stop that job first.' };
+    if (!text) return { ok: false, error: 'Say what SwoopDive should do.' };
+    if (busy) return { ok: false, error: 'SwoopDive is already working. Stop that job first.' };
     if (!app && quick.isAgain(text)) { if (last) text = last; else if (!who()) return { ok: false, error: 'There is no simple command to repeat. A job can be started again from History.' }; }
     const steps = app || wantsShown(lead(text)) ? null : quick.parse(text, platform);
     if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add a key under AI and keys. Simple commands such as "open Calculator, type 12*34" work without.' };
@@ -203,7 +203,7 @@ function createService(o) {
   async function stop() {
     if (!busy) return { ok: false };
     busy.stopped = true;
-    if (busy.quick) await byHand().call('deepdive_stop'); else if (busy.by === 'claude') { if (driver) driver.stop(); } else if (busy.by === 'service') { if (chat) chat.stop(); } else if (agent) agent.stop('user');
+    if (busy.quick) await byHand().call('swoopdive_stop'); else if (busy.by === 'claude') { if (driver) driver.stop(); } else if (busy.by === 'service') { if (chat) chat.stop(); } else if (agent) agent.stop('user');
     return { ok: true };
   }
 
@@ -237,7 +237,7 @@ function createService(o) {
 
   /** Is this computer ready? Each line is tried, not guessed. */
   async function check() {
-    if (busy) return [{ name: 'Check', ok: false, note: 'Deepdive is working. Check again when it is done.' }];
+    if (busy) return [{ name: 'Check', ok: false, note: 'SwoopDive is working. Check again when it is done.' }];
     const out = []; const a = theAgent();
     const tried = async (name, f) => { const t0 = Date.now(); try { const note = await f(); out.push({ name, ok: true, ms: Date.now() - t0, note: note || '' }); } catch (e) { out.push({ name, ok: false, ms: Date.now() - t0, note: String((e && e.message) || e).slice(0, 240) }); } };
     await tried('The helper answers', async () => { const r = await a.native.ping(); if (!r) throw new Error('No answer.'); return r.version ? `version ${r.version}` : ''; });
@@ -295,7 +295,7 @@ function createService(o) {
     save: (job) => { if (!String((job || {}).task || '').trim()) return { ok: false, error: 'There is no job to save.' }; return { ok: true, job: store.save({ ...job, task: hide(job.task), ...(job.name ? { name: hide(job.name) } : {}) }) }; },
     unsave: ({ id } = {}) => { store.unsave(id); return { ok: true }; },
     forget: () => { store.forget(); return { ok: true }; },
-    /** A password that Deepdive made, for its owner: into the clipboard, never into the window. */
+    /** A password that SwoopDive made, for its owner: into the clipboard, never into the window. */
     copyLogin: async ({ site, user } = {}) => { try { const p = vault && await vault.reveal(String(site), String(user)); if (!p || !o.copy) return { ok: false, error: 'This password is not there any more.' }; o.copy(p); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     dropLogin: async ({ site, user } = {}) => ({ ok: !!(vault && await vault.remove(String(site), String(user))) }),
   };

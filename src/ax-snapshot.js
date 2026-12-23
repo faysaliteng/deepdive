@@ -1,7 +1,7 @@
 'use strict';
 const { siteOf } = require('./vault');
 /**
- * Deepdive phase 1: a snapshot of one app's accessibility tree with short element ids.
+ * SwoopDive phase 1: a snapshot of one app's accessibility tree with short element ids.
  *
  * The native layer (macOS: the Swift helper's `ax_tree`; later Windows UIA and Linux
  * AT-SPI) answers a flat list of nodes `{i, p, d, role, title, desc, value, ident,

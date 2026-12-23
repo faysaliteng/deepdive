@@ -1,6 +1,6 @@
 'use strict';
 require('./helpers/seal');
-/** Signing in: a password the user gave, one the browser filled in, one Deepdive made; never one from nowhere, never on another site, never written down. */
+/** Signing in: a password the user gave, one the browser filled in, one SwoopDive made; never one from nowhere, never on another site, never written down. */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
 const { computer, button } = require('./helpers/computer');
 const { speaks, holds, hide } = require('../src/secrets'); const { createVault, makePassword, siteOf } = require('../src/vault'); const { buildSnapshot, renderSnapshot } = require('../src/ax-snapshot');
@@ -77,7 +77,7 @@ test('snapshot: a password field tells whether it is filled and which page it is
   const win = { snap: 'w', nodes: [raw.nodes[0], { ...raw.nodes[2], role: 'AXTextArea', nativeRole: 'Document' }, { ...raw.nodes[4], value: undefined, filled: true }] }; const w = buildSnapshot(win).elements.find((e) => e.secure); assert.deepStrictEqual([w.filled, w.page, w.site], [true, true, 'evil.example'], 'as Windows tells it'); assert.deepStrictEqual([s.focus.secure, s.focus.filled, s.focus.site], [true, true, 'evil.example']); assert.match(renderSnapshot(s), /secure, filled in/); assert.ok(!/•/.test(renderSnapshot(s)));
 });
 
-test('gate: with the keyboard in a password field shortcuts, keys and pastes all go through for Deepdive', () => {
+test('gate: with the keyboard in a password field shortcuts, keys and pastes all go through for SwoopDive', () => {
   const { decide } = require('../src/gate'); const element = { role: 'AXSecureTextField', label: 'Password', secure: true }; const app = { name: 'Google Chrome' }; const of = (combo) => decide({ command: { cmd: 'key', combo }, element, app, focused: element }).verdict;
   for (const k of ['cmd+n', 'ctrl+l', 'cmd+shift+t', 'ctrl+tab', 'cmd+1', 'alt+tab', 'f5', 'tab', 'escape']) assert.strictEqual(of(k), 'allow', k);
   for (const k of ['a', 'shift+a', '7', 'cmd+v', 'ctrl+v', 'ctrl+alt+q', 'alt+q', 'shift+insert', 'backspace', 'return', 'space']) assert.strictEqual(of(k), 'allow', k);

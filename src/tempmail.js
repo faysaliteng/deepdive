@@ -9,7 +9,7 @@ const path = require('path');
 
 const BASE = 'https://api.guerrillamail.com/ajax.php';
 const SITE = 'guerrillamail.com';
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X) Deepdive';
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X) SwoopDive';
 
 function decodeEntities(s) {
   return String(s || '')

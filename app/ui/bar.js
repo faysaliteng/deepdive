@@ -1,8 +1,8 @@
 'use strict';
-const $ = (id) => document.getElementById(id); const api = window.deepdive;
+const $ = (id) => document.getElementById(id); const api = window.swoopdive;
 const IDLE = 'Enter starts. Esc closes.'; let working = ''; let steers = false; let talking = false; let typed = false; let heard = ''; let last = '';
 const say = (t, bad) => { $('s').textContent = t; $('s').className = bad ? 'bad' : 'soft'; };
-const busy = (on) => { $('stop').hidden = !on; $('t').disabled = on && !steers; $('t').placeholder = on && steers ? 'Tell it something while it works' : 'What should Deepdive do?'; };
+const busy = (on) => { $('stop').hidden = !on; $('t').disabled = on && !steers; $('t').placeholder = on && steers ? 'Tell it something while it works' : 'What should SwoopDive do?'; };
 async function send() {
   const text = $('t').value.trim(); if (!text) return; typed = false;
   if (working && steers) { const r = await api.call('steer', { text }); if (r && r.ok) { $('t').value = ''; say('Told.'); } return; }
@@ -24,7 +24,7 @@ function voice(e) {
   const on = e.listening && e.from !== 'win'; const was = talking; talking = on; if (on && !was) typed = false;
   $('talk').setAttribute('aria-pressed', String(on)); $('talk').setAttribute('aria-label', on ? 'Done talking' : 'Talk'); $('talk').classList.toggle('hears', on && e.hearing);
   if ((on || was) && e.text !== undefined && !typed) $('t').value = e.text;
-  if (e.error) say(e.error, true); else if (e.next) say(`${last ? `${last} ` : ''}I am listening: what next?`); else if (e.rest) say(`${last ? `${last} ` : ''}${e.handsFree ? 'Say “Hey Deepdive” to go on.' : 'Click the microphone to go on.'}`); else if (on && last && !e.hearing && !e.ending) { /* the result stays readable until the user speaks */ } else if (on) say(e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'Opening the microphone…'); else if (was && e.nothing) say('I did not hear any words. Try again.'); else if (was && e.final) say(told(e.text)); else if (was && !e.final) say(working ? `Working: ${working}` : IDLE);
+  if (e.error) say(e.error, true); else if (e.next) say(`${last ? `${last} ` : ''}I am listening: what next?`); else if (e.rest) say(`${last ? `${last} ` : ''}${e.handsFree ? 'Say “Hey SwoopDive” to go on.' : 'Click the microphone to go on.'}`); else if (on && last && !e.hearing && !e.ending) { /* the result stays readable until the user speaks */ } else if (on) say(e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'Opening the microphone…'); else if (was && e.nothing) say('I did not hear any words. Try again.'); else if (was && e.final) say(told(e.text)); else if (was && !e.final) say(working ? `Working: ${working}` : IDLE);
 }
 api.on(async (e) => {
   if (e.kind === 'bar') {

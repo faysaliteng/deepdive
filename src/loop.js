@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Deepdive's agent loop: see → plan → act → settle → check, until the planner says done,
+ * SwoopDive's agent loop: see → plan → act → settle → check, until the planner says done,
  * asks the user, hits the turn budget, or the user takes over.
  *
  * Everything with a side effect is injected, so the loop is unit-tested with a fake model, a
@@ -19,7 +19,7 @@
  * (the input monitor pushes it; the helper's `activity` probe is the fallback); background mode
  * resumes by itself once they have been idle for `resumeAfterMs`, drive mode waits for an explicit resume.
  *
- * Phase 4 (docs/DEEPDIVE.md §12): one run can act on native apps (AX) and on web pages in Akron's
+ * Phase 4 (docs/SWOOPDIVE.md §12): one run can act on native apps (AX) and on web pages in Akron's
  * Browser pane (DOM) in the same plan; speed profiles decide the batch size, the settle budget and
  * the model tier; a settled view is reused as the next turn's view and an unchanged view is not
  * resent; the two-tier judge sits behind the gate; the user can talk to the run (`steer`) and barge
@@ -161,12 +161,12 @@ function createLoop(deps = {}) {
     if (!current || current.status !== 'running' || !t) return { ok: false, reason: 'no run' };
     current.steerCount = (current.steerCount || 0) + 1;
     log({ kind: 'steer', chars: t.length });
-    if (STOP_WORDS.test(t)) { stop('voice'); emit({ type: 'deepdive', kind: 'steer', runId: current.runId, action: 'stop' }); return { ok: true, action: 'stop' }; }
+    if (STOP_WORDS.test(t)) { stop('voice'); emit({ type: 'swoopdive', kind: 'steer', runId: current.runId, action: 'stop' }); return { ok: true, action: 'stop' }; }
     current.steer.push(t);
-    if (HOLD_WORDS.test(t)) { current.holdRequested = 'you asked me to wait'; emit({ type: 'deepdive', kind: 'steer', runId: current.runId, action: 'hold' }); return { ok: true, action: 'hold' }; }
+    if (HOLD_WORDS.test(t)) { current.holdRequested = 'you asked me to wait'; emit({ type: 'swoopdive', kind: 'steer', runId: current.runId, action: 'hold' }); return { ok: true, action: 'hold' }; }
     // Anything else said during a hold ("go on", or the next instruction) lets the run continue with it.
-    if (current.paused && current.holdSticky) { current.resumeRequested = true; emit({ type: 'deepdive', kind: 'steer', runId: current.runId, action: 'resume' }); return { ok: true, action: 'resume' }; }
-    emit({ type: 'deepdive', kind: 'steer', runId: current.runId, action: 'note' });
+    if (current.paused && current.holdSticky) { current.resumeRequested = true; emit({ type: 'swoopdive', kind: 'steer', runId: current.runId, action: 'resume' }); return { ok: true, action: 'resume' }; }
+    emit({ type: 'swoopdive', kind: 'steer', runId: current.runId, action: 'note' });
     return { ok: true, action: 'note' };
   }
   /** Barge-in from the renderer (the user started speaking) or any caller: pause before the next action. */
@@ -229,8 +229,8 @@ function createLoop(deps = {}) {
     run.holdSticky = !!sticky;
     run.interrupts++;
     label(`Paused: ${why}`);
-    emit({ type: 'deepdive', kind: 'paused', runId: run.runId, reason: why });
-    auditSoft({ actor: 'deepdive', runId: run.runId, action: 'pause', decision: 'paused', detail: { reason: why, mode: run.mode } });
+    emit({ type: 'swoopdive', kind: 'paused', runId: run.runId, reason: why });
+    auditSoft({ actor: 'swoopdive', runId: run.runId, action: 'pause', decision: 'paused', detail: { reason: why, mode: run.mode } });
     log({ kind: 'pause', reason: why });
     const t0 = now();
     while (!stopping(run)) {
@@ -255,8 +255,8 @@ function createLoop(deps = {}) {
     run.paused = false;
     run.holdSticky = false;
     run.resumeRequested = false;
-    label('Deepdive');
-    emit({ type: 'deepdive', kind: 'resumed', runId: run.runId, afterMs: now() - t0 });
+    label('SwoopDive');
+    emit({ type: 'swoopdive', kind: 'resumed', runId: run.runId, afterMs: now() - t0 });
     log({ kind: 'resume', afterMs: now() - t0 });
     return true;
   }
@@ -264,13 +264,13 @@ function createLoop(deps = {}) {
   async function ensureGrant(run, app) {
     if (!app || grants.allows(app, 'full')) return true;
     if (!requestGrant) return false;
-    label(`May Deepdive work in ${app.name || 'this app'}?`);
+    label(`May SwoopDive work in ${app.name || 'this app'}?`);
     const ok = !!(await requestGrant({ app, tier: 'full', runId: run.runId, signal: run.abort.signal }));
     run.lastCheckAt = now(); // the click on the card is not the user taking over
     if (stopping(run)) return false;
-    if (!ok) { auditSoft({ actor: 'deepdive', runId: run.runId, action: 'grant', decision: 'denied', detail: { app: app.name || '', bundleId: app.bundleId || '' } }); return false; }
+    if (!ok) { auditSoft({ actor: 'swoopdive', runId: run.runId, action: 'grant', decision: 'denied', detail: { app: app.name || '', bundleId: app.bundleId || '' } }); return false; }
     // A grant is recorded before it takes effect; no ledger, no grant.
-    try { audit({ actor: 'deepdive', runId: run.runId, action: 'grant', decision: 'granted', detail: { app: app.name || '', bundleId: app.bundleId || '' } }); } catch (_) { return false; }
+    try { audit({ actor: 'swoopdive', runId: run.runId, action: 'grant', decision: 'granted', detail: { app: app.name || '', bundleId: app.bundleId || '' } }); } catch (_) { return false; }
     grants.grant(app, 'full', { remember: false });
     return true;
   }
@@ -319,14 +319,14 @@ function createLoop(deps = {}) {
     const verdict = judge ? await judge.judge(input) : { ...gate.decide(input), tier: 'rules' };
     if (c.cmd === 'type' && !verdict.page && /^(secure-field|captcha-or-code)$/.test(verdict.rule)) c.secret = true; // typed, and written down nowhere
     run.timing.judge.push(now() - tj);
-    if (verdict.tier && verdict.tier !== 'rules') { log({ kind: 'judged', cmd: safe, tier: verdict.tier, verdict: verdict.verdict, ms: verdict.ms }); emit({ type: 'deepdive', kind: 'judged', runId: run.runId, command: safe, tier: verdict.tier, verdict: verdict.verdict, reason: verdict.reason }); }
+    if (verdict.tier && verdict.tier !== 'rules') { log({ kind: 'judged', cmd: safe, tier: verdict.tier, verdict: verdict.verdict, ms: verdict.ms }); emit({ type: 'swoopdive', kind: 'judged', runId: run.runId, command: safe, tier: verdict.tier, verdict: verdict.verdict, reason: verdict.reason }); }
     if (verdict.verdict === 'deny') {
-      auditSoft({ actor: 'deepdive', runId: run.runId, action: safe, decision: 'denied', detail: { rule: verdict.rule, category: verdict.category } });
+      auditSoft({ actor: 'swoopdive', runId: run.runId, action: safe, decision: 'denied', detail: { rule: verdict.rule, category: verdict.category } });
       log({ kind: 'deny', cmd: safe, rule: verdict.rule });
       return `${describe(c)}: refused (${verdict.reason})`;
     }
     if (verdict.verdict === 'handover') {
-      auditSoft({ actor: 'deepdive', runId: run.runId, action: safe, decision: 'handover', detail: { rule: verdict.rule } });
+      auditSoft({ actor: 'swoopdive', runId: run.runId, action: safe, decision: 'handover', detail: { rule: verdict.rule } });
       log({ kind: 'handover', cmd: safe, rule: verdict.rule });
       run.endWith = { status: 'handover', message: verdict.reason };
       return `${describe(c)}: handed over to the user (${verdict.rule})`;
@@ -347,15 +347,15 @@ function createLoop(deps = {}) {
     if (verdict.verdict === 'confirm') {
       label('Waiting for your approval');
       marks(view.marks, c.id || null);
-      emit({ type: 'deepdive', kind: 'confirm', runId: run.runId, command: safe, reason: verdict.reason, category: verdict.category });
-      const lines = [`Deepdive wants to: ${describeCard(c)}`, verdict.reason, app && app.name ? `App: ${app.name}` : '', `Task: ${String(run.task).slice(0, 120)}`].filter(Boolean);
+      emit({ type: 'swoopdive', kind: 'confirm', runId: run.runId, command: safe, reason: verdict.reason, category: verdict.category });
+      const lines = [`SwoopDive wants to: ${describeCard(c)}`, verdict.reason, app && app.name ? `App: ${app.name}` : '', `Task: ${String(run.task).slice(0, 120)}`].filter(Boolean);
       // Stop closes the card (the signal) and a late answer from a stopped run is ignored.
-      const ok = !!(await confirm({ title: 'Deepdive asks', lines, category: verdict.category, runId: run.runId, signal: run.abort.signal }));
+      const ok = !!(await confirm({ title: 'SwoopDive asks', lines, category: verdict.category, runId: run.runId, signal: run.abort.signal }));
       run.lastCheckAt = now();
       log({ kind: 'confirm', cmd: safe, rule: verdict.rule, ok });
       if (stopping(run)) return `${describe(c)}: stopped`;
-      if (!ok) { auditSoft({ actor: 'deepdive', runId: run.runId, action: safe, decision: 'declined', detail: { rule: verdict.rule, category: verdict.category, app: app && app.name } }); return `${describe(c)}: the user declined`; }
-      label('Deepdive');
+      if (!ok) { auditSoft({ actor: 'swoopdive', runId: run.runId, action: safe, decision: 'declined', detail: { rule: verdict.rule, category: verdict.category, app: app && app.name } }); return `${describe(c)}: the user declined`; }
+      label('SwoopDive');
     }
 
     if (!(await checkUser(run))) return `${describe(c)}: stopped`;
@@ -371,10 +371,10 @@ function createLoop(deps = {}) {
 
     // Every action is in the ledger before it runs, with the verdict that let it through.
     try {
-      audit({ actor: 'deepdive', runId: run.runId, action: safe, decision: 'allowed', detail: { rule: verdict.rule, category: verdict.category, app: app && app.name, mode: run.mode, approved: verdict.verdict === 'confirm' } });
+      audit({ actor: 'swoopdive', runId: run.runId, action: safe, decision: 'allowed', detail: { rule: verdict.rule, category: verdict.category, app: app && app.name, mode: run.mode, approved: verdict.verdict === 'confirm' } });
     } catch (e) {
       log({ kind: 'audit_failed', cmd: safe });
-      run.endWith = { status: 'failed', message: 'The audit ledger could not be written, so Deepdive stopped before acting.' };
+      run.endWith = { status: 'failed', message: 'The audit ledger could not be written, so SwoopDive stopped before acting.' };
       return `${describe(c)}: not run (the audit ledger could not be written)`;
     }
 
@@ -468,19 +468,19 @@ function createLoop(deps = {}) {
       run.actions++;
       run.timing.action.push(now() - t0);
       log({ kind: 'action', cmd: safe, ms: now() - t0, obsToCmdMs, queueMs, surface: onWeb ? 'web' : 'native' });
-      emit({ type: 'deepdive', kind: 'action', runId: run.runId, command: safe, ms: now() - t0, obsToCmdMs, queueMs, surface: onWeb ? 'web' : 'native' });
+      emit({ type: 'swoopdive', kind: 'action', runId: run.runId, command: safe, ms: now() - t0, obsToCmdMs, queueMs, surface: onWeb ? 'web' : 'native' });
     }
   }
 
   /**
    * @param {object} o `{ task, app='', mode='background', maxTurns=20, withImage=false, seeOpts={}, speed='balanced', surface='native' }`
-   *   `speed`: deliberate | balanced | fast (deepdive/src/speed.js); `surface: 'web'` starts on the Browser pane;
+   *   `speed`: deliberate | balanced | fast (swoopdive/src/speed.js); `surface: 'web'` starts on the Browser pane;
    *   `warmView`: a view taken while the user was still typing (pre-warm), used for the first turn when fresh.
    */
   async function run({ task, app = '', mode = 'background', maxTurns = 20, withImage = null, seeOpts = {}, speed = defaultSpeed, surface = 'native', plan: planOverride = null, warmView = null } = {}) {
     const planFn = typeof planOverride === 'function' ? planOverride : plan;
-    if (!task || !String(task).trim()) throw Object.assign(new Error('Deepdive needs a task'), { code: 'no_task' });
-    if (current && (current.status === 'running' || current.status === 'stopping')) throw Object.assign(new Error('Deepdive is already running'), { code: 'busy' });
+    if (!task || !String(task).trim()) throw Object.assign(new Error('SwoopDive needs a task'), { code: 'no_task' });
+    if (current && (current.status === 'running' || current.status === 'stopping')) throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
     const prof = speedProfile(speed);
     // Pixels: the profile decides unless the caller said; "auto" sends them only when the tree is thin.
     const wantImage = withImage === true || withImage === false ? withImage : (prof.withImage === true);
@@ -490,14 +490,14 @@ function createLoop(deps = {}) {
       timing: { look: [], plan: [], firstLine: [], action: [], settle: [], judge: [], obsToCmd: [], queue: [], fastTurns: 0, escalations: 0, unchanged: 0, reused: 0 } };
     current = r;
     // No ledger, no run.
-    try { audit({ actor: 'deepdive', runId: r.runId, action: 'run', decision: 'started', detail: { task: r.task.slice(0, 200), app, mode: r.mode } }); } catch (e) {
+    try { audit({ actor: 'swoopdive', runId: r.runId, action: 'run', decision: 'started', detail: { task: r.task.slice(0, 200), app, mode: r.mode } }); } catch (e) {
       r.status = 'failed';
-      const summary = { status: 'failed', message: 'The audit ledger could not be written, so Deepdive did not start.', runId: r.runId, turns: 0, actions: 0, interrupts: 0, ms: 0 };
-      emit({ type: 'deepdive', kind: 'ended', ...summary });
+      const summary = { status: 'failed', message: 'The audit ledger could not be written, so SwoopDive did not start.', runId: r.runId, turns: 0, actions: 0, interrupts: 0, ms: 0 };
+      emit({ type: 'swoopdive', kind: 'ended', ...summary });
       return summary;
     }
     log({ kind: 'run_start', runId: r.runId, task: r.task.slice(0, 200), app, mode: r.mode, speed: r.speed, surface: r.surface });
-    emit({ type: 'deepdive', kind: 'started', runId: r.runId, task: r.task, app, mode: r.mode, speed: r.speed, surface: r.surface });
+    emit({ type: 'swoopdive', kind: 'started', runId: r.runId, task: r.task, app, mode: r.mode, speed: r.speed, surface: r.surface });
     perceiver.reset && perceiver.reset();
     // The pointer baseline starts now: where an earlier run or Computer Use left it is not the user moving it.
     try { await native.activity({ windowMs: 1200, rebaseline: true }); } catch (_) {}
@@ -530,7 +530,7 @@ function createLoop(deps = {}) {
       }
       const maxCommands = Math.max(1, Math.min(20, Number(prof.maxCommands) || MAX_COMMANDS_PER_TURN));
       while (r.status === 'running') {
-        // Deepdive switched off in Settings while running: stop here.
+        // SwoopDive switched off in Settings while running: stop here.
         if (typeof enabled === 'function' && !enabled()) { r.stopReason = r.stopReason || 'switched off'; r.status = 'stopping'; break; }
         if (r.turns >= maxTurns) { result = { status: 'max_turns', message: `Stopped after ${maxTurns} turns without finishing.` }; break; }
         r.turns++;
@@ -550,7 +550,7 @@ function createLoop(deps = {}) {
         carried = null;
         pinApp(r, view.snapshot);
         marks(view.marks, null);
-        emit({ type: 'deepdive', kind: 'turn', runId: r.runId, turn: r.turns, app: view.snapshot.app, elements: view.snapshot.elements.length, imageHeld: view.imageHeld, surface: view.surface || r.surface });
+        emit({ type: 'swoopdive', kind: 'turn', runId: r.runId, turn: r.turns, app: view.snapshot.app, elements: view.snapshot.elements.length, imageHeld: view.imageHeld, surface: view.surface || r.surface });
         if (!(await checkUser(r))) break;
         label('Thinking');
         // The cached view: identical text in the same app means the ids still hold, so the lines are not resent.
@@ -634,8 +634,8 @@ function createLoop(deps = {}) {
                 fence = 'result before view'; turnAbort.abort(); continue;
               }
               if (c.cmd === 'done') { result = { status: 'done', message: c.text || 'Done.' }; fence = 'done'; turnAbort.abort(); continue; }
-              if (c.cmd === 'ask') { result = { status: 'asked', message: c.text || 'Deepdive has a question.' }; fence = 'ask'; turnAbort.abort(); continue; }
-              emit({ type: 'deepdive', kind: 'say', runId: r.runId, text: c.text }); label(String(c.text || '').slice(0, 48)); if (speak) { try { speak(String(c.text || '')); } catch (_) {} } feedback.push('say: shown');
+              if (c.cmd === 'ask') { result = { status: 'asked', message: c.text || 'SwoopDive has a question.' }; fence = 'ask'; turnAbort.abort(); continue; }
+              emit({ type: 'swoopdive', kind: 'say', runId: r.runId, text: c.text }); label(String(c.text || '').slice(0, 48)); if (speak) { try { speak(String(c.text || '')); } catch (_) {} } feedback.push('say: shown');
               continue;
             }
             if (c.cmd === 'see') { feedback.push('see: here is a fresh view'); carried = null; fence = 'see'; turnAbort.abort(); continue; }
@@ -720,9 +720,9 @@ function createLoop(deps = {}) {
     if (!result) result = r.status === 'stopping' || r.stopReason ? { status: 'stopped', message: `Stopped (${r.stopReason || 'user'}).` } : { status: 'stopped', message: 'Stopped.' };
     r.status = result.status;
     const summary = { ...result, runId: r.runId, turns: r.turns, actions: r.actions, interrupts: r.interrupts, ms: now() - r.startedAt, speed: r.speed, surface: r.surface, timing: summarizeTiming(r.timing) };
-    auditSoft({ actor: 'deepdive', runId: r.runId, action: 'run', decision: result.status, detail: { message: String(result.message || '').slice(0, 200), turns: r.turns, actions: r.actions, interrupts: r.interrupts } });
+    auditSoft({ actor: 'swoopdive', runId: r.runId, action: 'run', decision: result.status, detail: { message: String(result.message || '').slice(0, 200), turns: r.turns, actions: r.actions, interrupts: r.interrupts } });
     log({ kind: 'run_end', ...summary });
-    emit({ type: 'deepdive', kind: 'ended', ...summary });
+    emit({ type: 'swoopdive', kind: 'ended', ...summary });
     try { hud.clear && hud.clear(); } catch (_) {}
     return summary;
   }

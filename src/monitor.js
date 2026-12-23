@@ -1,13 +1,13 @@
 'use strict';
 /**
- * Deepdive's input monitor: a second, separate helper process (`akron-computer-helper --monitor`)
+ * SwoopDive's input monitor: a second, separate helper process (`akron-computer-helper --monitor`)
  * that watches the user's own keyboard and mouse through a listen-only event tap and reports every
  * event the moment it happens. The loop no longer has to poll `activity` to learn that the user
  * moved the mouse: the event arrives on its own, a `type` in flight stops between two chunks, and
  * Escape pressed twice within a second stops the run outright.
  *
  * Events the helper posts itself carry a mark on their event source and are filtered out in the
- * helper, so Deepdive's own clicks never count as a takeover. Background-mode events go straight to
+ * helper, so SwoopDive's own clicks never count as a takeover. Background-mode events go straight to
  * the target process and never reach the session tap at all.
  *
  * Nothing here needs Electron: `spawnFn` and `binPath` are injectable for tests.

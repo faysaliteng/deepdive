@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Deepdive's model layer: the planner's `plan` and the judge's `decide` over the provider interface
- * (deepdive/providers). Two providers at most: `provider` (the main model) and `fastProvider` (a small,
+ * SwoopDive's model layer: the planner's `plan` and the judge's `decide` over the provider interface
+ * (swoopdive/providers). Two providers at most: `provider` (the main model) and `fastProvider` (a small,
  * quick one for routine steps and the judge's fast tier). Nothing here knows about the screen.
  */
 const { isProvider } = require('../providers');

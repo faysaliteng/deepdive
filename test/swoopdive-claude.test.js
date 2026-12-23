@@ -19,25 +19,25 @@ function fake(play) {
   };
   return { made, spawnFn };
 }
-const use = (c, id, name, input) => c.say({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: `mcp__deepdive__${name}`, input }] } });
+const use = (c, id, name, input) => c.say({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: `mcp__swoopdive__${name}`, input }] } });
 const got = (c, id, text, bad) => c.say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, ...(bad ? { is_error: true } : {}), content: [{ type: 'text', text }, { type: 'image' }] }] } });
 const over = (c, result, more = {}) => c.say({ type: 'result', subtype: 'success', result, ...more });
-const entry = { command: '/x/deepdive', args: ['mcp'], env: { A: '1' } };
+const entry = { command: '/x/swoopdive', args: ['mcp'], env: { A: '1' } };
 const driver = (f, o = {}) => createClaudeDriver({ entry, bin: '/x/bin/claude', spawnFn: f.spawnFn, ...o });
 
 test('claude: a job goes in over stdin, its steps come out as events, and done is what the screen has proven', async () => {
   const f = fake((c) => {
-    c.say({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'deepdive', status: 'connected' }] });
-    use(c, '1', 'deepdive_start', { task: 'x', app: 'browser', steps: [{ action: 'key', combo: 'cmd+t' }, { action: 'type', text: 'example.com\n' }], expect: 'Example' });
+    c.say({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'swoopdive', status: 'connected' }] });
+    use(c, '1', 'swoopdive_start', { task: 'x', app: 'browser', steps: [{ action: 'key', combo: 'cmd+t' }, { action: 'type', text: 'example.com\n' }], expect: 'Example' });
     got(c, '1', '2 steps done. Job ended (done): "Example" is on the screen. [2 actions, 2.0 s]'); over(c, 'It is open.');
   });
   const seen = []; const r = await driver(f).run({ task: 'open "example.com"; rm -rf /', onEvent: (e) => seen.push(e) });
   assert.deepStrictEqual([r.status, r.message, r.actions], ['done', 'It is open.', 3]);
   assert.deepStrictEqual(seen.filter((e) => e.kind !== 'doing').map((e) => e.command || e.kind), ['started', 'open browser', 'press cmd+t', 'type 12 characters', 'ended']); assert.deepStrictEqual([seen[1].kind, seen[1].commands], ['doing', ['open browser', 'press cmd+t', 'type 12 characters']], 'told when they begin, not only when they are done');
   const c = f.made[0]; assert.strictEqual(c.heard[0].message.content[0].text, 'open "example.com"; rm -rf /'); assert.ok(!c.args.join(' ').includes('example.com'), 'the task is on no command line');
-  assert.deepStrictEqual(c.config, { mcpServers: { deepdive: { type: 'stdio', command: '/x/deepdive', args: ['mcp'], env: { A: '1', DEEPDIVE_SAY: '1' } } } }); assert.strictEqual(c.rules, RULES);
+  assert.deepStrictEqual(c.config, { mcpServers: { swoopdive: { type: 'stdio', command: '/x/swoopdive', args: ['mcp'], env: { A: '1', SWOOPDIVE_SAY: '1' } } } }); assert.strictEqual(c.rules, RULES);
   const after = (n) => c.args[c.args.indexOf(n) + 1];
-  assert.deepStrictEqual([after('--tools'), after('--allowedTools'), after('--setting-sources')], ['', 'mcp__deepdive', ''], 'no shell, no files, no settings or hooks of the user'); assert.ok(c.args.includes('--strict-mcp-config') && !c.args.some((a) => /dangerously|bypass/i.test(a)));
+  assert.deepStrictEqual([after('--tools'), after('--allowedTools'), after('--setting-sources')], ['', 'mcp__swoopdive', ''], 'no shell, no files, no settings or hooks of the user'); assert.ok(c.args.includes('--strict-mcp-config') && !c.args.some((a) => /dangerously|bypass/i.test(a)));
   await new Promise((x) => setTimeout(x, 20)); assert.ok(c.ended && !fs.existsSync(c.opt.cwd), 'it is closed and its folder is gone');
 });
 
@@ -48,15 +48,15 @@ test('claude: started ahead it takes the next job, and a question needs no compu
 });
 
 test('claude: a job it leaves open or gives up is not done, and a step that failed is not counted', async () => {
-  const open = fake((c) => { use(c, '1', 'deepdive_start', { task: 'x' }); got(c, '1', 'Ready. Picture 1, 800×500 pixels.'); over(c, 'All done!'); });
+  const open = fake((c) => { use(c, '1', 'swoopdive_start', { task: 'x' }); got(c, '1', 'Ready. Picture 1, 800×500 pixels.'); over(c, 'All done!'); });
   assert.strictEqual((await driver(open).run({ task: 'x' })).status, 'failed', 'its word alone is no proof');
-  const seen = []; const bad = fake((c) => { use(c, '1', 'deepdive_steps', { steps: [{ action: 'key', combo: 'a' }, { action: 'click', name: 'Save' }, { action: 'key', combo: 'b' }] }); got(c, '1', 'Step 2 of 3 (later ones were not done): Not done: no control named “Save”. Picture 2, 8×5 pixels.', true); use(c, '2', 'deepdive_stop', {}); got(c, '2', 'Stopped after 1 actions.'); over(c, 'There is no Save button.'); });
+  const seen = []; const bad = fake((c) => { use(c, '1', 'swoopdive_steps', { steps: [{ action: 'key', combo: 'a' }, { action: 'click', name: 'Save' }, { action: 'key', combo: 'b' }] }); got(c, '1', 'Step 2 of 3 (later ones were not done): Not done: no control named “Save”. Picture 2, 8×5 pixels.', true); use(c, '2', 'swoopdive_stop', {}); got(c, '2', 'Stopped after 1 actions.'); over(c, 'There is no Save button.'); });
   const r = await driver(bad).run({ task: 'x', onEvent: (e) => e.kind === 'action' && seen.push([e.command, e.ok]) });
   assert.deepStrictEqual([r.status, r.message, r.actions, seen], ['failed', 'There is no Save button.', 1, [['press a', true], ['click Save', false]]]);
 });
 
 test('claude: Esc twice and the Stop button end it, a word goes in while it works, a second job is refused', async () => {
-  const esc = fake((c) => { use(c, '1', 'deepdive_start', { task: 'x' }); got(c, '1', 'Job ended (stopped): Stopped by you. [1 action, 1.0 s]', true); });
+  const esc = fake((c) => { use(c, '1', 'swoopdive_start', { task: 'x' }); got(c, '1', 'Job ended (stopped): Stopped by you. [1 action, 1.0 s]', true); });
   assert.deepStrictEqual((await driver(esc).run({ task: 'x' })).status, 'stopped');
   const f = fake(() => {}); const d = driver(f); const job = d.run({ task: 'long' }); assert.ok(d.busy()); assert.strictEqual((await d.run({ task: 'other' })).status, 'failed');
   assert.ok(d.steer('the blue one').ok); assert.strictEqual(f.made[0].heard[1].message.content[0].text, 'the blue one'); assert.ok(d.stop()); assert.strictEqual((await job).status, 'stopped'); assert.ok(f.made[0].ended); assert.ok(!d.stop() && !d.steer('x').ok);
@@ -65,7 +65,7 @@ test('claude: Esc twice and the Stop button end it, a word goes in while it work
 test('claude: what is wrong is said in plain words', async () => {
   for (const [text, want] of [['Invalid API key · Please run /login', /not signed in/], ['Claude AI usage limit reached|1766500000', /reached its limit/], ['Credit balance is too low', /no credit/]]) assert.match((await driver(fake((c) => over(c, text, { is_error: true }))).run({ task: 'x' })).message, want);
   assert.match((await driver(fake((c) => { c.stderr.emit('data', 'boom'); c.kill(); })).run({ task: 'x' })).message, /boom/);
-  assert.match((await driver(fake((c) => c.say({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'deepdive', status: 'failed' }] }))).run({ task: 'x' })).message, /own tools/);
+  assert.match((await driver(fake((c) => c.say({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'swoopdive', status: 'failed' }] }))).run({ task: 'x' })).message, /own tools/);
   assert.match((await driver(fake(() => {}), { silentMs: 20 }).run({ task: 'x' })).message, /did not answer/);
 });
 
@@ -83,16 +83,16 @@ test('claude: a .cmd on Windows goes through the shell, with every part in quote
 });
 
 test('claude: a sentence that came with the proof ends the job at once; without the proof it counts for nothing', async () => {
-  const f = fake((c) => { use(c, '1', 'deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'type', text: '63*27=' }], expect: '1701', say: '63 mal 27 ist 1701.' }); got(c, '1', '1 step done. Job ended (done): "1701" is on the screen. [2 actions, 0.6 s]'); });
+  const f = fake((c) => { use(c, '1', 'swoopdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'type', text: '63*27=' }], expect: '1701', say: '63 mal 27 ist 1701.' }); got(c, '1', '1 step done. Job ended (done): "1701" is on the screen. [2 actions, 0.6 s]'); });
   const r = await driver(f).run({ task: 'x' }); assert.deepStrictEqual([r.status, r.message, r.actions], ['done', '63 mal 27 ist 1701.', 2], 'no further word from the model is waited for');
-  const g = fake((c) => { use(c, '1', 'deepdive_start', { task: 'x', steps: [{ action: 'type', text: '63*27=' }], expect: '1701', say: 'It is 1701.' }); got(c, '1', '1 step done. "1701" is not on the screen. Picture 2, 800×500 pixels.'); over(c, 'It did not work.'); });
+  const g = fake((c) => { use(c, '1', 'swoopdive_start', { task: 'x', steps: [{ action: 'type', text: '63*27=' }], expect: '1701', say: 'It is 1701.' }); got(c, '1', '1 step done. "1701" is not on the screen. Picture 2, 800×500 pixels.'); over(c, 'It did not work.'); });
   const no = await driver(g).run({ task: 'x' }); assert.deepStrictEqual([no.status, no.message], ['failed', 'It did not work.']);
 });
 
 test('mcp: the sentence is offered only to a driver that reads it out', async () => {
   const { PassThrough } = require('stream'); const { serve } = require('../src/mcp');
   const list = async () => { const input = new PassThrough(); const output = new PassThrough(); let got = ''; output.on('data', (d) => { got += d; }); const over = serve({ tools: { close: async () => {} }, input, output }); input.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'); input.end(); await over; return JSON.parse(got).result.tools.filter((t) => t.inputSchema.properties.say).map((t) => t.name); };
-  assert.deepStrictEqual(await list(), []); process.env.DEEPDIVE_SAY = '1'; try { assert.deepStrictEqual(await list(), ['deepdive_start', 'deepdive_steps', 'deepdive_finish']); } finally { delete process.env.DEEPDIVE_SAY; }
+  assert.deepStrictEqual(await list(), []); process.env.SWOOPDIVE_SAY = '1'; try { assert.deepStrictEqual(await list(), ['swoopdive_start', 'swoopdive_steps', 'swoopdive_finish']); } finally { delete process.env.SWOOPDIVE_SAY; }
 });
 
 test('claude: a planned last word counts as the answer only when it is one', () => {

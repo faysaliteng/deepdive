@@ -101,10 +101,10 @@ test('live: nobody is asked: sending pauses for a moment, OK in a window about d
   await fine.do('click', { x: 100, y: 100 }); assert.ok(!fine.events.some((e) => e.kind === 'confirm_pill')); assert.strictEqual(fine.clicks(), 1); await fine.end();
 });
 
-test('live: Deepdive clicks the "not a robot" check itself and goes on', async () => {
+test('live: SwoopDive clicks the "not a robot" check itself and goes on', async () => {
   const pc = computer({ controls: [{ kind: 'checkbox', role: 'AXCheckBox', label: "I'm not a robot", x: 100, y: 100 }, button('Next', 200, 100)], deps: { handoverMs: 30000 } });
   await pc.begin('fill in the form'); const r = await pc.do('click', { x: 100, y: 100 });
-  assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.strictEqual(pc.clicks(), 1, 'clicked by Deepdive');
+  assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.strictEqual(pc.clicks(), 1, 'clicked by SwoopDive');
   assert.ok(!pc.events.some((e) => e.kind === 'your_turn'));
   assert.strictEqual((await pc.do('click', { x: 200, y: 100 })).ok, true); await pc.end();
 });
@@ -151,7 +151,7 @@ test('live: "browser" opens the person\'s default browser, an app\'s own name st
   const old = []; const without = computer({ controls: [], deps: { openApp: async (n) => { old.push(n); } } }); await without.begin('x'); await without.do('open', { app: 'browser' }); await without.end(); assert.deepStrictEqual(old, ['browser'], 'a helper that cannot say leaves the name');
 });
 
-test('live: showing how: Deepdive points and waits for the user\'s hand, and touches nothing itself', async () => {
+test('live: showing how: SwoopDive points and waits for the user\'s hand, and touches nothing itself', async () => {
   let tell = null; const marks = []; const said = [];
   const monitor = { start() {}, stop() {}, on: (f) => { tell = f; return () => {}; } };
   const pc = computer({ controls: [button('Export', 100, 100)], session: {}, deps: { monitor, hud: { label: (t) => said.push(t), cursor: (c) => marks.push(c), clear() {} } }, onSleep: (me, t) => { if (me.acts && t > me.acts) { me.acts = 0; tell({ type: 'input', kind: 'mouse', at: t }); tell({ type: 'input', kind: 'click', at: t }); } } });

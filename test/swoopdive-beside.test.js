@@ -10,7 +10,7 @@ const gate = require('../src/gate');
 
 const beside = (more = {}) => { const on = []; return { on, native: { beside: (x) => { on.push(x); return null; }, person: async () => ({ ok: true, front: { name: 'Mail', bundleId: 'com.mail', pid: 99 } }), ...more } }; };
 
-test('mac: every request says that Deepdive works beside the person, and in which app; a fresh helper is told the same', async () => {
+test('mac: every request says that SwoopDive works beside the person, and in which app; a fresh helper is told the same', async () => {
   const log = []; let answers = 0; const helper = { available: () => true, stop: () => log.push('new process'), call: async (cmd, a = {}) => { log.push([cmd, a.beside]); return { ok: true, ...(a.beside == null ? {} : { own: ++answers === 1 ? 55 : 77 }) }; } };
   const n = createMacNative({ helper }); await n.front(); assert.strictEqual(n.isBeside(), false); n.beside(true); assert.strictEqual(n.isBeside(), true);
   await n.front(); await n.clickAt({ x: 1, y: 2 }); await n.key({ combo: 'cmd+l' }); n.beside(true); await n.type({ text: 'a' }); await n.beside(false); await n.front();
@@ -31,7 +31,7 @@ test('live: what the person does elsewhere holds nothing up; their click or key 
   assert.strictEqual((await pc.do('click', { name: 'Next' })).ok, true); at = APP; await input('click'); assert.strictEqual(paused(), true, JSON.stringify(pc.events.map((e) => e.kind))); await pc.end();
 });
 
-test('live: menus of an app that is not in front are opened for Deepdive alone, and their entries are told', async () => {
+test('live: menus of an app that is not in front are opened for SwoopDive alone, and their entries are told', async () => {
   const at = (title, y, o = {}) => ({ title, x: 60, y, w: 240, h: 22, enabled: true, bar: false, beside: true, more: false, mark: false, ...o }); const bar = at('Format', 0, { bar: true, w: 50, h: 24, more: true }); let items = [bar]; let looked = 0;
   const b = beside({ menus: async () => ({ ok: true, own: true, items }), hit: async () => { looked++; return { ok: true, hit: true, pid: 5, app: { name: 'Somebody else', pid: 5 }, node: { role: 'AXButton', title: 'Pay now' } }; } });
   const pc = computer({ controls: [], native: b.native }); pc.after = (n, o) => { if (o.menu && o.y < 24) items = [bar, at('Font', 24, { more: true }), at('Bold', 46, { mark: true }), at('Table…', 68), at('Copy style', 90, { enabled: false })]; }; await pc.begin('make it bold');
@@ -42,7 +42,7 @@ test('live: menus of an app that is not in front are opened for Deepdive alone, 
   items = [bar, at('Delete Page', 24)]; const d = computer({ controls: [], native: b.native, deps: { confirm: async () => true } }); await d.begin('delete the page'); assert.strictEqual((await d.do('click', { name: 'Delete Page' })).ok, true); await d.end();
 });
 
-test('live: the menu that is open for Deepdive is seen on the screen, until something is chosen or done elsewhere', async () => {
+test('live: the menu that is open for SwoopDive is seen on the screen, until something is chosen or done elsewhere', async () => {
   const at = (title, y, o = {}) => ({ title, x: 60, y, w: 240, h: 22, enabled: true, bar: false, beside: true, more: false, mark: false, ...o }); const bar = at('View', 0, { bar: true, w: 50, h: 24, more: true }); let items = [bar]; const seen = []; let told = null;
   const b = beside({ menus: async () => ({ ok: true, own: true, items }), clickAt: async (o) => { const opens = o.y < 24; items = opens ? [bar, at('Basic', 24, { mark: true }), at('Scientific', 46), at('Convert', 68, { enabled: false })] : [bar]; return told && opens ? { ok: true, menu: told } : { ok: true }; } });
   const pc = computer({ controls: [button('7', 300, 300)], native: b.native, deps: { hud: { menu: (l) => seen.push(l.map((m) => m.title).join()) } } }); await pc.begin('scientific mode');
@@ -87,7 +87,7 @@ test('rules: the Format menu is about text; on a disk it still asks', () => {
   assert.deepStrictEqual([go('Format…', 'AXMenuItem', 'menu item', { name: 'Windows Explorer', bundleId: 'explorer.exe' }), go('Format', 'AXButton', 'button', disk), go('Format', 'AXButton', 'button', null), go('Format disk', 'AXButton', 'button', edit), go('Delete', 'AXButton', 'button', edit)], ['confirm', 'confirm', 'confirm', 'confirm', 'confirm']);
 });
 
-test('pages: a browser that Deepdive has just begun to read is waited for once; what is scrolled away comes last', async () => {
+test('pages: a browser that SwoopDive has just begun to read is waited for once; what is scrolled away comes last', async () => {
   const { readScreen } = require('../src/screen-words'); const { buildSnapshot } = require('../src/ax-snapshot'); let n = 0; const waits = [];
   const snap = (soon, list) => ({ snap: 's', app: { name: 'Brave Browser', bundleId: 'com.brave.Browser', pid: 3 }, webSoon: soon, windowFrame: { x: 0, y: 0, w: 1200, h: 800 }, windows: [], secureFrames: [], elements: list.map((l, i) => ({ index: i, kind: 'button', label: l, value: '', enabled: true, windowIndex: 1, frame: { x: 50, y: 60 + 40 * i, w: 60, h: 20 }, center: { x: 80, y: 70 + 40 * i } })) });
   const v = await readScreen({ agent: { see: async () => ({ snapshot: n++ ? snap(0, ['Back', 'Order']) : snap(700, ['Back']) }), native: {} }, frame: { width: 1200, height: 800, scale: 1, pointsWidth: 1200, pointsHeight: 800, originX: 0, originY: 0 }, before: new Set(), sleep: async (ms) => { waits.push(ms); } }); assert.deepStrictEqual([n, waits], [2, [700]]); assert.match(v.text, /"Order"/);

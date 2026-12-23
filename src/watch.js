@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Deepdive's frame watcher: the helper's ScreenCaptureKit stream (`watch_start` / `watch_status` /
+ * SwoopDive's frame watcher: the helper's ScreenCaptureKit stream (`watch_start` / `watch_status` /
  * `frame` / `watch_stop`). Perception no longer spawns `screencapture` per look: the helper keeps a
  * few downscaled frames per second, reduces each to a luma grid, and reports how long the screen
  * has been still (`stillMs`) and how many cells moved. The loop's settle waits on that clock, and a

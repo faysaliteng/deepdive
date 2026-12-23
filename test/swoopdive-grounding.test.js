@@ -1,6 +1,6 @@
 'use strict';
 require('./helpers/seal');
-// Deepdive phase 1: grounding (deepdive/src/grounding.js) against a fake native layer.
+// SwoopDive phase 1: grounding (swoopdive/src/grounding.js) against a fake native layer.
 // Stale ids are re-checked, rebuilt controls re-matched by fingerprint, and a control
 // with no accessibility action gets a pixel click at its centre. No real screen here.
 const test = require('node:test');
@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createDeepdive } = require('../src/grounding');
+const { createSwoopDive } = require('../src/grounding');
 const { createJournal } = require('../src/journal');
 
 function nodes(over = {}) {
@@ -39,7 +39,7 @@ function fakeNative(script = {}) {
 test('see returns the rendered view, marks and ids; act presses through accessibility', async () => {
   const native = fakeNative();
   let t = 1000;
-  const dd = createDeepdive({ native, now: () => t });
+  const dd = createSwoopDive({ native, now: () => t });
   assert.strictEqual(dd.status().hasSnapshot, false);
   const v = await dd.see({ app: 'TextEdit' });
   assert.match(v.text, /^TextEdit · window "Untitled"\n\[e1\] field "Name"/);
@@ -56,7 +56,7 @@ test('see returns the rendered view, marks and ids; act presses through accessib
 
 test('a control with no press action is clicked at its centre; double-click is always pixels; allowPixel false refuses', async () => {
   const native = fakeNative({ node: (a) => { if (a.index === 6) { const e = new Error('no press'); e.code = 'no_action'; throw e; } return { ok: true, via: 'ax-action', action: 'AXPress', node: nodes()[a.index] }; } });
-  const dd = createDeepdive({ native, now: () => 1 });
+  const dd = createSwoopDive({ native, now: () => 1 });
   const v = await dd.see();
   const row = v.snapshot.elements.find((e) => e.label === 'Row A');
   const r = await dd.act(row.id);
@@ -89,7 +89,7 @@ test('a stale id is re-read first: same control → act with its new frame; rebu
     },
   });
   let t = 0;
-  const dd = createDeepdive({ native, now: () => t, staleMs: 1000 });
+  const dd = createSwoopDive({ native, now: () => t, staleMs: 1000 });
   const v = await dd.see();
   const save = v.snapshot.elements.find((e) => e.label === 'Save');
   t = 5000;
@@ -113,7 +113,7 @@ test('a stale id is re-read first: same control → act with its new frame; rebu
 
 test('guards: unknown id, nothing seen, disabled control, secret field', async () => {
   const native = fakeNative();
-  const dd = createDeepdive({ native, now: () => 1 });
+  const dd = createSwoopDive({ native, now: () => 1 });
   await assert.rejects(dd.act('e1'), (e) => e.code === 'no_snapshot');
   const v = await dd.see();
   await assert.rejects(dd.act('e99'), (e) => e.code === 'unknown_id' && /e1…e6/.test(e.message));
@@ -127,10 +127,10 @@ test('guards: unknown id, nothing seen, disabled control, secret field', async (
 });
 
 test('the journal records looks and actions under AUTOBOT_HOME, never typed text', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deepdive-journal-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-journal-'));
   const journal = createJournal({ dir });
   const native = fakeNative();
-  const dd = createDeepdive({ native, now: () => 42, journal });
+  const dd = createSwoopDive({ native, now: () => 42, journal });
   const v = await dd.see({ app: 'TextEdit' });
   const name = v.snapshot.elements.find((e) => e.label === 'Name');
   await dd.act(name.id, { action: 'setValue', value: 'Quarterly report' });

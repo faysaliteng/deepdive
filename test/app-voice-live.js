@@ -2,7 +2,7 @@
 /**
  * Voice on a real Windows desktop, from sound to the finished job: the app fetches its speech model as a user would, the
  * computer's own voice speaks into it (there is no microphone on a build machine), and the real engine does what it heard.
- * Run: DEEPDIVE_APP_TEST=test/app-voice-live.js SHOTS=<folder> electron app
+ * Run: SWOOPDIVE_APP_TEST=test/app-voice-live.js SHOTS=<folder> electron app
  */
 const fs = require('fs'); const path = require('path'); const { execFileSync } = require('child_process');
 const out = process.env.SHOTS || '.'; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const RATE = 16000; const PIECE = 1600;
@@ -29,7 +29,7 @@ exports.start = async ({ app, win, service, store, voice }) => {
     fs.mkdirSync(out, { recursive: true }); store.set({ voiceAuto: true, voiceStay: true, voiceWhy: false, speak: false, voiceWake: true });
     const got = await voice.get('quick'); say(`the model is there after ${Math.round((Date.now() - t0) / 1000)} s: ${JSON.stringify(got)}`); if (!got.ok) throw new Error('no model');
     if (!voice.handsFree()) { store.set({ voiceWake: true }); voice.apply(); }
-    const order = speech('Hey Deepdive. Open Calculator.', 1); const second = speech('Open Notepad.', 2); const bye = speech('Stop.', 3); await sleep(8000); // the engine loads
+    const order = speech('Hey SwoopDive. Open Calculator.', 1); const second = speech('Open Notepad.', 2); const bye = speech('Stop.', 3); await sleep(8000); // the engine loads
 
     let from = log.length; let end = await speak(order); const heard = await since(from, (e) => e.kind === 'voice_did', 20000); const first = await since(from, (e) => e.kind === 'started', 5000); const ended = await since(from, (e) => e.kind === 'ended', 30000);
     say(`heard: "${heard && heard.text}" (${heard && heard.did}); the job started ${first && first.at - end} ms after the last word; ${ended && ended.status}: ${ended && ended.message}`);

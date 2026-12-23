@@ -119,13 +119,13 @@ test('gemini: systemInstruction, inlineData, functionDeclarations; streamed part
 
 test('providerFromEnv picks by kind, by base URL, by key prefix; ollama is an OpenAI-compatible local server; akron-tiny wraps a host client', async () => {
   assert.strictEqual(P.providerFromEnv({}), null);
-  const a = P.providerFromEnv({ DEEPDIVE_PROVIDER: 'anthropic', DEEPDIVE_API_KEY: 'k' });
+  const a = P.providerFromEnv({ SWOOPDIVE_PROVIDER: 'anthropic', SWOOPDIVE_API_KEY: 'k' });
   assert.deepStrictEqual([a.kind, a.model], ['anthropic', 'claude-sonnet-5-6']);
-  const o = P.providerFromEnv({ DEEPDIVE_BASE_URL: 'https://example.test/v1', DEEPDIVE_API_KEY: 'k', DEEPDIVE_MODEL: 'm' });
+  const o = P.providerFromEnv({ SWOOPDIVE_BASE_URL: 'https://example.test/v1', SWOOPDIVE_API_KEY: 'k', SWOOPDIVE_MODEL: 'm' });
   assert.deepStrictEqual([o.kind, o.model, o.baseUrl], ['openai-compatible', 'm', 'https://example.test/v1/']);
-  const s = P.providerFromEnv({ DEEPDIVE_API_KEY: 'sk-ant-abc' });
+  const s = P.providerFromEnv({ SWOOPDIVE_API_KEY: 'sk-ant-abc' });
   assert.strictEqual(s.kind, 'anthropic');
-  const g = P.providerFromEnv({ GEMINI_API_KEY: 'g', DEEPDIVE_MODEL: 'gemini-y' });
+  const g = P.providerFromEnv({ GEMINI_API_KEY: 'g', SWOOPDIVE_MODEL: 'gemini-y' });
   assert.deepStrictEqual([g.kind, g.model], ['gemini', 'gemini-y']);
   const oa = P.providerFromEnv({ OPENAI_API_KEY: 'o' });
   assert.deepStrictEqual([oa.kind, !!oa.realtime], ['openai', true]);

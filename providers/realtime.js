@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The realtime transport behind Deepdive's live mode: one websocket session per run (or pre-opened and
+ * The realtime transport behind SwoopDive's live mode: one websocket session per run (or pre-opened and
  * kept warm), pictures of the screen and microphone audio in, function calls out, as they arrive. Two
  * backends speak through one interface:
  *

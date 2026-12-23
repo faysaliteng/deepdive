@@ -1,13 +1,13 @@
 'use strict';
 require('./helpers/seal');
-// Deepdive perception (change gating, password masking and frame hold) and the agent loop
+// SwoopDive perception (change gating, password masking and frame hold) and the agent loop
 // (see → plan → act → settle, the approval card, per-app grants, the user-priority interrupt,
 // Background mode's per-process posting and the audit trail). Everything native is a fake.
 const test = require('node:test');
 const assert = require('node:assert');
 const { PNG } = require('pngjs');
 const { createPerceiver, lumaGrid, gridDelta, maskPng } = require('../src/perceive');
-const { createDeepdive } = require('../src/grounding');
+const { createSwoopDive } = require('../src/grounding');
 const { createLoop } = require('../src/loop');
 const gate = require('../src/gate');
 const { createGrants } = require('../src/grants');
@@ -58,7 +58,7 @@ function fakeNative(state) {
 function harness({ nodes, app, replies, activity = () => ({ userInput: false, mouseIdleMs: 9999, keyIdleMs: 9999, clickIdleMs: 9999 }), confirm = async () => true, requestGrant = async () => true, capture = null }) {
   const state = { nodes: typeof nodes === 'function' ? nodes : () => nodes, app, activity };
   const native = fakeNative(state);
-  const engine = createDeepdive({ native, staleMs: 0 });
+  const engine = createSwoopDive({ native, staleMs: 0 });
   const perceiver = createPerceiver({ engine, capture, sleep: async () => {} });
   const audit = [];
   const events = [];
@@ -151,7 +151,7 @@ test('loop: stop() ends a run that is waiting on the model; ids from a stale vie
   // And a plain stop.
   let release;
   const h2 = harness({ nodes: [{ role: 'AXButton', title: 'A', x: 10, y: 10, w: 60, h: 24 }], replies: ['press e1\n'] });
-  const slow = createLoop({ engine: createDeepdive({ native: h2.native, staleMs: 0 }), perceiver: createPerceiver({ engine: createDeepdive({ native: h2.native, staleMs: 0 }), sleep: async () => {} }), native: h2.native,
+  const slow = createLoop({ engine: createSwoopDive({ native: h2.native, staleMs: 0 }), perceiver: createPerceiver({ engine: createSwoopDive({ native: h2.native, staleMs: 0 }), sleep: async () => {} }), native: h2.native,
     plan: ({ signal }) => new Promise((res, rej) => { release = () => res(''); signal.addEventListener('abort', () => rej(new Error('aborted'))); }), gate, grants: createGrants({ file: require('path').join(require('os').tmpdir(), 'dd-x' + Math.random() + '.json') }), confirm: async () => true, requestGrant: async () => true, sleep: async () => {}, pollMs: 1 });
   const run = slow.run({ task: 't' });
   await new Promise((r) => setTimeout(r, 20));
@@ -192,7 +192,7 @@ test('voice: the push-to-talk hotkey toggles listening and broadcasts; a taken k
   assert.strictEqual(v.enablePtt('Escape').ok, false);
   assert.deepStrictEqual(v.enablePtt(), { ok: true, accelerator: 'Control+Space' });
   reg.get('Control+Space')();
-  assert.deepStrictEqual(sent[0], { type: 'deepdive-ptt', listening: true, accelerator: 'Control+Space' });
+  assert.deepStrictEqual(sent[0], { type: 'swoopdive-ptt', listening: true, accelerator: 'Control+Space' });
   reg.get('Control+Space')();
   assert.strictEqual(sent[1].listening, false);
   assert.strictEqual(v.status().ptt, true);
@@ -222,7 +222,7 @@ test('loop: the target app is pinned, so a card or another window in front never
 
 test('labels: press "Label" resolves to the element and goes through the gate; twins are reported back; an unknown label is feedback', async () => {
   const { createLoop } = require('../src/loop');
-  const { createDeepdive } = require('../src/grounding');
+  const { createSwoopDive } = require('../src/grounding');
   const { createPerceiver } = require('../src/perceive');
   const gate = require('../src/gate');
   const { createGrants } = require('../src/grants');
@@ -234,7 +234,7 @@ test('labels: press "Label" resolves to the element and goes through the gate; t
     { i: 4, p: 0, d: 1, role: 'AXButton', title: 'Twin', x: 100, y: 10, w: 20, h: 20, actions: ['AXPress'] }];
   const pressed = [];
   const native = { tree: async () => ({ ok: true, snap: 's1', app: { name: 'Calc', bundleId: 'com.calc', pid: 5 }, focusedWindow: 'W', nodes }), node: async (o) => { if (o.action === 'press') pressed.push(o.index); return { ok: true, via: 'ax-action' }; }, clickAt: async () => ({ ok: true }), activity: async () => ({ userInput: false, mouseIdleMs: 9999, keyIdleMs: 9999, clickIdleMs: 9999 }) };
-  const engine = createDeepdive({ native, staleMs: 0 });
+  const engine = createSwoopDive({ native, staleMs: 0 });
   // Turn 1: the digit by label, then twins (feedback ends the chain, so "Nope" waits for turn 2's feedback test below).
   const replies = ['press "9"\npress "Twin"\npress "Nope"\n', 'press "Nope"\npress "Delete"\n', 'done "x"\n'];
   let t = 0; const cards = []; const feedback = [];

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Akron Deepdive: Linux native helper (AT-SPI2 over GObject introspection).
+"""SwoopDive: Linux native helper (AT-SPI2 over GObject introspection).
 
 The same JSON-lines protocol as the macOS helper (native/computer-helper): one request per line on
 stdin, one answer per line on stdout. Commands: ping, front, ax_tree, ax_node, click, move, type, key,

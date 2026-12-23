@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Accounts on a real computer: a small site of our own on this machine, a real browser, the real password store. Deepdive opens
+ * Accounts on a real computer: a small site of our own on this machine, a real browser, the real password store. SwoopDive opens
  * an account with a password it makes, signs in with it later, and must not type it on another site.
  * Run on a Mac: node test/passwords-live.js "Google Chrome"
  */
@@ -25,22 +25,22 @@ async function check({ tools, app, vault, pic = () => {}, first = [] }) {
   const call = async (name, args, note) => { const r = await tools.call(name, args); pic(`job-login-${note}`, r); all.push(say(r)); return r; }; const must = (x, why) => { if (!x) throw new Error(why); };
   const go = (url, wait) => [{ action: 'key', combo: 'cmd+l' }, { action: 'type', text: `${url}\n` }, { action: 'wait', text: wait, ms: 8000 }]; const user = 'sam.tester';
   try {
-    let r = await call('deepdive_start', { task: `Open an account for ${user} on the test site`, app, steps: [...first, ...go(`http://${a.at}/new`, 'Repeat it')] }, 'page'); must(!r.isError, say(r));
-    r = await call('deepdive_steps', { steps: [{ action: 'click', name: 'User name' }, { action: 'type', text: user }, { action: 'click', name: 'Choose a password' }] }, 'field'); must(!r.isError && /password: "new"/.test(say(r)), `the field was not known as one: ${say(r)}`);
-    r = await call('deepdive_steps', { steps: [{ action: 'type', text: '', password: 'new', user }, { action: 'click', name: 'Repeat it' }, { action: 'type', text: '\n', password: 'new', user }, { action: 'wait', text: `Welcome ${user}`, ms: 5000 }] }, 'made'); must(!r.isError, `${say(r)}; the site saw ${a.seen.map((p) => String(p).length).join(' and ')} characters`);
+    let r = await call('swoopdive_start', { task: `Open an account for ${user} on the test site`, app, steps: [...first, ...go(`http://${a.at}/new`, 'Repeat it')] }, 'page'); must(!r.isError, say(r));
+    r = await call('swoopdive_steps', { steps: [{ action: 'click', name: 'User name' }, { action: 'type', text: user }, { action: 'click', name: 'Choose a password' }] }, 'field'); must(!r.isError && /password: "new"/.test(say(r)), `the field was not known as one: ${say(r)}`);
+    r = await call('swoopdive_steps', { steps: [{ action: 'type', text: '', password: 'new', user }, { action: 'click', name: 'Repeat it' }, { action: 'type', text: '\n', password: 'new', user }, { action: 'wait', text: `Welcome ${user}`, ms: 5000 }] }, 'made'); must(!r.isError, `${say(r)}; the site saw ${a.seen.map((p) => String(p).length).join(' and ')} characters`);
     const p = a.accounts.get(user); must(p && p.length === 20 && (await vault.get(a.at, user)).secret === p, 'the site and the password store have the same one');
-    r = await call('deepdive_steps', { steps: [...go(`http://${a.at}/`, 'Your password'), { action: 'click', name: 'User name' }, { action: 'type', text: user }, { action: 'click', name: 'Your password' }] }, 'later'); must(!r.isError && say(r).includes(`keeps a password here for ${user}`), say(r));
-    r = await call('deepdive_steps', { steps: [{ action: 'type', text: '\n', password: 'saved' }, { action: 'wait', text: `Signed in as ${user}`, ms: 5000 }] }, 'in'); must(!r.isError, say(r));
-    r = await call('deepdive_steps', { steps: [...go(`http://${b.at}/`, 'Your password'), { action: 'click', name: 'Your password' }, { action: 'type', text: '', password: 'saved', user }] }, 'elsewhere'); must(r.isError && /keeps no password for/.test(say(r)) && !b.seen.length, `typed on another site: ${say(r)}`);
-    r = await call('deepdive_steps', { steps: [{ action: 'type', text: 'Given-by-the-user-7', given: true }, { action: 'key', combo: 'return' }, { action: 'wait', text: 'Wrong password', ms: 5000 }] }, 'given'); must(!r.isError && b.seen[0] === 'Given-by-the-user-7', `${say(r)}; the site saw ${JSON.stringify(b.seen)}`);
+    r = await call('swoopdive_steps', { steps: [...go(`http://${a.at}/`, 'Your password'), { action: 'click', name: 'User name' }, { action: 'type', text: user }, { action: 'click', name: 'Your password' }] }, 'later'); must(!r.isError && say(r).includes(`keeps a password here for ${user}`), say(r));
+    r = await call('swoopdive_steps', { steps: [{ action: 'type', text: '\n', password: 'saved' }, { action: 'wait', text: `Signed in as ${user}`, ms: 5000 }] }, 'in'); must(!r.isError, say(r));
+    r = await call('swoopdive_steps', { steps: [...go(`http://${b.at}/`, 'Your password'), { action: 'click', name: 'Your password' }, { action: 'type', text: '', password: 'saved', user }] }, 'elsewhere'); must(r.isError && /keeps no password for/.test(say(r)) && !b.seen.length, `typed on another site: ${say(r)}`);
+    r = await call('swoopdive_steps', { steps: [{ action: 'type', text: 'Given-by-the-user-7', given: true }, { action: 'key', combo: 'return' }, { action: 'wait', text: 'Wrong password', ms: 5000 }] }, 'given'); must(!r.isError && b.seen[0] === 'Given-by-the-user-7', `${say(r)}; the site saw ${JSON.stringify(b.seen)}`);
     must(!all.join(' ').includes(p), 'the AI was told a password'); return 'an account opened with a password it made, signed in with it later, refused on another site, typed one it was given; the AI never saw the made one';
-  } finally { await tools.call('deepdive_stop', {}); await vault.remove(a.at, user); a.close(); b.close(); }
+  } finally { await tools.call('swoopdive_stop', {}); await vault.remove(a.at, user); a.close(); b.close(); }
 }
 module.exports = { check };
 
 if (require.main === module) (async () => {
-  process.env.AUTOBOT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'deepdive-logins-')); const out = process.env.PICTURES || ''; if (out) fs.mkdirSync(out, { recursive: true });
-  const dd = require('..'); const vault = dd.createVault(); const tools = require('../src/mcp').createDeepdiveTools({ createAgent: dd.createAgent }); let ok = false;
+  process.env.AUTOBOT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-logins-')); const out = process.env.PICTURES || ''; if (out) fs.mkdirSync(out, { recursive: true });
+  const dd = require('..'); const vault = dd.createVault(); const tools = require('../src/mcp').createSwoopDiveTools({ createAgent: dd.createAgent }); let ok = false;
   const pic = (n, r) => { const i = r.content.find((c) => c.type === 'image'); if (out && i) fs.writeFileSync(path.join(out, `${n}.jpg`), Buffer.from(i.data, 'base64')); };
   try { console.log('PASS', await check({ tools, vault, pic, app: process.argv[2] || 'Google Chrome', first: [{ action: 'key', combo: 'cmd+n' }, { action: 'wait', ms: 700 }] })); ok = true; } catch (e) { console.log('FAIL', e.message); } finally { await tools.close(); process.exit(ok ? 0 : 1); } // its window stays: a look at it tells what went wrong
 })();

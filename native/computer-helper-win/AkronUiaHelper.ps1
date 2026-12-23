@@ -1,4 +1,4 @@
-# Akron Deepdive: starts the Windows helper (AkronWinHelper.cs, next to this file). Windows brings the compiler for it
+# SwoopDive: starts the Windows helper (AkronWinHelper.cs, next to this file). Windows brings the compiler for it
 # along, so nothing is installed and no program file is needed. Windows PowerShell 5.1, no admin rights.
 # Arguments: none (answers requests on stdin), --monitor, --badge, --ask, --version. See AkronWinHelper.cs.
 $ErrorActionPreference = 'Stop'
@@ -15,4 +15,4 @@ try {
   [Console]::Out.WriteLine('{"evt":"error","code":"no_start","error":"the Windows helper did not start: ' + $why + '"}')
   exit 3
 }
-exit [AkronDeepdive.Helper]::Run([string[]]$args)
+exit [AkronSwoopDive.Helper]::Run([string[]]$args)

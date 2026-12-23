@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Passwords and one-time codes that the user gives in their own words. Deepdive types them where they belong, and keeps them
+ * Passwords and one-time codes that the user gives in their own words. SwoopDive types them where they belong, and keeps them
  * out of everything it writes down: the run log, the history, the box and its last message.
  */
 const KINDS = ['password', 'passwort', 'kennwort', 'passcode', 'passphrase', 'passwd', 'pwd', 'mot de passe', 'contraseña', 'senha', 'palavra-passe', 'wachtwoord', 'hasło', 'şifre', 'parola', 'пароль', '密码', '密碼', 'パスワード', '비밀번호', 'كلمة المرور', 'كلمة السر', 'পাসওয়ার্ড', 'पासवर्ड',

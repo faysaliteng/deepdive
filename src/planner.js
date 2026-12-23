@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Deepdive planner: the model-facing contract. One command per line, so the loop can run a
+ * SwoopDive planner: the model-facing contract. One command per line, so the loop can run a
  * line the moment it is complete while the model is still writing the next. No JSON tool
  * calls: every provider in Akron's layer streams plain text, including local models.
  *
@@ -115,7 +115,7 @@ function createLineReader() {
 
 /** The planner's contract. `chain` (Balanced / Fast) lets the model queue several steps whose targets are already on screen. */
 function systemPrompt({ maxCommands = MAX_COMMANDS_PER_TURN, chain = false } = {}) {
-  return `You are Deepdive, the desktop agent inside Akron Code. You see one app's controls, or one web page's, as numbered elements and act on them.
+  return `You are SwoopDive, the desktop agent inside Akron Code. You see one app's controls, or one web page's, as numbered elements and act on them.
 Rules:
 - Answer with commands only, one per line, at most ${maxCommands} per turn, no prose, no markdown.
 - Name controls by id (press e12, type e7 "text") or by their exact label (press "Save"). Prefer labels for keypads and lists of similar buttons; use ids when labels repeat. Use coordinates only for canvases with no elements.

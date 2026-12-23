@@ -1,9 +1,9 @@
 'use strict';
 /**
- * Deepdive per-app grants. Computer Use's tiers are global ("may Akron use the screen?");
- * Deepdive adds "which app?": every app the agent wants to work in needs its own grant,
+ * SwoopDive per-app grants. Computer Use's tiers are global ("may Akron use the screen?");
+ * SwoopDive adds "which app?": every app the agent wants to work in needs its own grant,
  * `full` (click, type, keys) or `read` (look only). Session grants live in memory; a
- * remembered grant is written to <AUTOBOT_HOME>/deepdive/grants.json (0600). An app is
+ * remembered grant is written to <AUTOBOT_HOME>/swoopdive/grants.json (0600). An app is
  * keyed by bundle id when known, else by its name, case-insensitively.
  */
 const fs = require('fs');
@@ -12,7 +12,7 @@ const path = require('path');
 
 const TIERS = ['read', 'full'];
 
-function defaultFile() { return path.join(process.env.AUTOBOT_HOME || path.join(os.homedir(), '.autobot'), 'deepdive', 'grants.json'); }
+function defaultFile() { return path.join(require('./home').folder(), 'grants.json'); }
 function keyOf(app) {
   if (!app) return '';
   if (typeof app === 'string') return app.trim().toLowerCase();

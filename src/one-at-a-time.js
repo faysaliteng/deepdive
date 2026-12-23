@@ -1,6 +1,6 @@
 'use strict';
 /**
- * One computer has one mouse. Whoever starts Deepdive (its app, Claude, a script), only one job works at a time: the
+ * One computer has one mouse. Whoever starts SwoopDive (its app, Claude, a script), only one job works at a time: the
  * second one waits a moment and is then told so, instead of typing into the first one's window. A small file in the
  * user's own temporary folder says who has the turn; one left behind by a process that is gone counts for nothing.
  */
@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const FILE = () => path.join(os.tmpdir(), `deepdive-${typeof process.getuid === 'function' ? process.getuid() : 'user'}.turn`);
+const FILE = () => path.join(os.tmpdir(), `swoopdive-${typeof process.getuid === 'function' ? process.getuid() : 'user'}.turn`);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const read = (file) => { try { const t = JSON.parse(fs.readFileSync(file, 'utf8')); return t && Number(t.pid) > 0 ? t : null; } catch (_) { return null; } };
 

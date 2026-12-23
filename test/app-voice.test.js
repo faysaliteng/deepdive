@@ -8,14 +8,14 @@ const { langOf, wantsShown } = require('../app/lib/words'); const { createVoice,
 const temp = () => fs.mkdtempSync(path.join(os.homedir(), 'voice-')); const rest = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 test('voice: a stop word alone is a stop in every language of the models; inside a sentence it is not', () => {
-  for (const t of ['Stop.', 'stop!', 'STOP', 'Stop, please.', 'please stop', 'stop stop stop', 'Stop it.', 'Cancel that.', 'halt', 'Stopp.', 'Abbrechen', 'Hör auf!', 'Arrête.', 'Arrête-toi', 'Annuler', 'Para.', 'Detente', '¡Alto!', 'Fermati.', 'Basta', 'Pare.', 'Chega', 'Hou op', 'Annuleren', 'Zatrzymaj się', 'Przestań', 'Стоп!', 'Остановись', 'Отмена', 'Зупинись', 'Досить', 'Dur.', 'İptal', 'توقف', 'قِف', 'إلغاء', 'रुको।', 'रुक जाओ', 'থামো', 'থামুন।', '停止。', '停下来', '取消', 'ストップ', '止めて', 'やめてください', '멈춰', '그만', 'Hey Deepdive, stop']) assert.ok(isStop(t), t);
+  for (const t of ['Stop.', 'stop!', 'STOP', 'Stop, please.', 'please stop', 'stop stop stop', 'Stop it.', 'Cancel that.', 'halt', 'Stopp.', 'Abbrechen', 'Hör auf!', 'Arrête.', 'Arrête-toi', 'Annuler', 'Para.', 'Detente', '¡Alto!', 'Fermati.', 'Basta', 'Pare.', 'Chega', 'Hou op', 'Annuleren', 'Zatrzymaj się', 'Przestań', 'Стоп!', 'Остановись', 'Отмена', 'Зупинись', 'Досить', 'Dur.', 'İptal', 'توقف', 'قِف', 'إلغاء', 'रुको।', 'रुक जाओ', 'থামো', 'থামুন।', '停止。', '停下来', '取消', 'ストップ', '止めて', 'やめてください', '멈춰', '그만', 'Hey SwoopDive, stop']) assert.ok(isStop(t), t);
   for (const t of ['stop the music', 'Stop the timer.', 'cancel my subscription', 'do not stop', 'never stop', 'the bus stop', 'stoppe die Musik', 'arrête la musique', 'para la música', 'ferma la musica', 'para mañana', 'останови музыку', 'müziği durdur', 'أوقف الموسيقى', 'संगीत रोको', 'গান বন্ধ করো', '停止播放音乐', '音楽を止めて', '음악 멈춰', 'open Safari', '', '...']) assert.ok(!isStop(t), t);
   assert.ok(hasStop('and then it stop stop')); assert.ok(hasStop('请停止吧')); assert.ok(!hasStop('it stopped by the shop'));
 });
 
-test('voice: "Hey Deepdive" as the models write it; the bare name or another name is no call', () => {
-  for (const [t, rest] of [['Hey Deepdive, open Calculator.', 'open Calculator.'], ['Hey deep dive, open calculator', 'open calculator'], ['Hey Deek Dive, Open Calculator', 'Open Calculator'], ['Hey Deep Dive.', ''], ['Hey, deep the', ''], ['OK Deepdive new tab', 'new tab'], ['So, hey Deep-Dive: stop', 'stop'], ['Эй, дип дайв, стоп', 'стоп'], ['Hey Deepthive', ''], ['Hey the dive', ''], ['Hey, deep type', ''], ['Hey deep dive open the browser', 'open the browser'], ['Hey Deepthive, open browser', 'open browser'], ['Hey, the dive, stop', 'stop'], ["Hey, deep they've opened a browser", 'open a browser']]) assert.strictEqual(called(t), rest, t);
-  for (const t of ['Deepdive is a nice app', 'we did a deep dive into it', 'hey Deborah', 'Hey, deep the sea is', 'they deepened it', 'hey diver', 'Hey, the dive bar on the corner is closed', 'Hey, deep down I knew it', 'Hey, deep fried chicken is on the menu', 'He did dive into the lake', 'He did dive', 'Hey, the type is too small', 'Hey Dave, type this for me', 'Hey, the drive is open again', 'Hey Deep, how was your weekend', 'Hey Deepak, how are you']) assert.strictEqual(called(t), null, t);
+test('voice: "Hey SwoopDive" as the models write it; the bare name or another name is no call', () => {
+  for (const [t, rest] of [['Hey SwoopDive, open Calculator.', 'open Calculator.'], ['Hey swoop dive, open calculator', 'open calculator'], ['Hey Sweep Dive, Open Calculator', 'Open Calculator'], ['Hey Swoop Dive.', ''], ['Hey, soup dive.', ''], ['Hey swoop die', ''], ['SwoopDive.', ''], ['OK SwoopDive new tab', 'new tab'], ['So, hey Swoop-Dive: stop', 'stop'], ['Okay soop die, what is on my screen?', 'what is on my screen?'], ['Окей, супдайв, стоп', 'стоп'], ['Hey, SwapDive', ''], ['Hey Shoop Dive, Open Calculator', 'Open Calculator'], ['Hey, swoop, dive, scroll down.', 'scroll down.'], ['Hey, swim dive.', ''], ['Hey, swoop time.', ''], ['Hey, who died? Open calculator.', 'Open calculator.'], ["Hey swoop they've opened a browser", 'open a browser']]) assert.strictEqual(called(t), rest, t);
+  for (const t of ['SwoopDive is a nice app', 'we did a swoop dive into it', 'Hey Sophie', 'Hey, soup is ready', 'Hey, who died?', 'they swooped in', 'hey diver', 'Hey, the dive bar on the corner is closed', 'Hey, super idea', 'Hey super, how was your day', 'Hey, sweep the floor', 'He swooped in to help', 'He did dive into the lake', 'He dives into the soup', 'Hey, the type is too small', 'Hey Dave, type this for me', 'Hey, the drive is open again', 'Hey Sue, how was your weekend', "Hey, I've opened the window", 'Hey, good time to stop', 'Facebook Live is on', 'Okay, so what time is it']) assert.strictEqual(called(t), null, t);
 });
 
 /** Made-up sound: a sample is 1 while someone speaks. The "recogniser" writes the words whose end lies in the sound it got. */
@@ -36,7 +36,7 @@ test('voice: a tap ends soon after a whole command, later after a sentence, and 
   const b = room(); b.ears.begin('tap', 1); await b.play(500, 'write', 'an', 'email', 700, 'to', 'Anna', 2000);
   f = b.of('final')[0]; assert.strictEqual(f.text, 'write an email to Anna'); assert.ok(f.quiet >= 1000 && f.quiet <= 1100, `${f.quiet} ms`); assert.strictEqual(b.of('final').length, 1);
   const c = room(); c.ears.begin('tap', 1); await c.play(300, 'open', 'Visual', 400, 'Studio', 1500); f = c.of('final')[0]; assert.strictEqual(f.text, 'open Visual Studio'); assert.ok(f.quiet >= 650 && f.quiet <= 740, `${f.quiet} ms`);
-  const g = room(); g.ears.begin('tap', 1); await g.play(300, 'Hey', 'Deepdive,', 'new', 'tab', 1500); assert.strictEqual(g.of('final')[0].text, 'new tab', 'the name is no part of it');
+  const g = room(); g.ears.begin('tap', 1); await g.play(300, 'Hey', 'SwoopDive,', 'new', 'tab', 1500); assert.strictEqual(g.of('final')[0].text, 'new tab', 'the name is no part of it');
   const d = room({ slow: 200 }); d.ears.begin('tap', 1); await d.play(300, 'stop', 1500); f = d.of('final')[0]; assert.strictEqual(f.text, 'stop'); assert.ok(f.quiet <= 420, `the text is made during the pause: ${f.quiet} ms`);
   const e = room(); e.ears.begin('tap', 1); await e.play(8000); assert.deepStrictEqual([e.of('final')[0].why, e.of('final')[0].text, e.calls], ['nothing', '', 0]);
 });
@@ -52,14 +52,14 @@ test('voice: a held key ends the turn when it is let go, whatever the pauses; th
 test('voice: hands-free hears only its name and a stop word; nothing else leaves it or stays in it', async () => {
   const a = room(); a.ears.wake(true); await a.play(500, 'my', 'password', 'is', 'secret', 1500, 'deep', 'dive', 'was', 'great', 1500);
   assert.deepStrictEqual(a.events.map((e) => Object.keys(e).filter((k) => k !== 't').map((k) => e[k]).join()), ['passed', 'passed'], 'that someone spoke is told, never what'); assert.ok(a.calls >= 2); assert.ok(a.ears.state().sound < 60, 'only the last moments are kept');
-  await a.play('Hey', 'Deepdive,', 'new', 'tab', 1500); assert.strictEqual(a.of('wake').length, 1); assert.strictEqual(a.of('final')[0].text, 'new tab'); assert.strictEqual(a.of('final')[0].id, a.of('wake')[0].id);
-  const b = room(); b.ears.wake(true); await b.play(300, 'Hey', 'Deepdive', 1200, 'open', 'Notes', 1500); assert.strictEqual(b.of('final')[0].text, 'open Notes');
+  await a.play('Hey', 'SwoopDive,', 'new', 'tab', 1500); assert.strictEqual(a.of('wake').length, 1); assert.strictEqual(a.of('final')[0].text, 'new tab'); assert.strictEqual(a.of('final')[0].id, a.of('wake')[0].id);
+  const b = room(); b.ears.wake(true); await b.play(300, 'Hey', 'SwoopDive', 1200, 'open', 'Notes', 1500); assert.strictEqual(b.of('final')[0].text, 'open Notes');
   const c = room(); c.ears.wake(true); await c.play(300, 'stop', 800, 'stop', 'the', 'music', 1500); assert.deepStrictEqual(c.events.map((e) => [e.kind, e.text]), [['stop', 'stop'], ['passed', undefined]]);
-  const d = room(); d.ears.wake(true); await d.play('Hey', 'Deepdive', 9000); assert.strictEqual(d.of('final')[0].why, 'nothing'); d.ears.wake(false); await d.play('Hey', 'Deepdive', 1000); assert.strictEqual(d.of('wake').length, 1);
+  const d = room(); d.ears.wake(true); await d.play('Hey', 'SwoopDive', 9000); assert.strictEqual(d.of('final')[0].why, 'nothing'); d.ears.wake(false); await d.play('Hey', 'SwoopDive', 1000); assert.strictEqual(d.of('wake').length, 1);
 });
 
 test('voice: the app’s own voice is no command; a stop word cuts in while it talks', async () => {
-  const a = room(); a.ears.wake(true); a.ears.speaking('Hey Deepdive opened a new tab'); await a.play('Hey', 'Deepdive', 'opened', 'a', 'new', 'tab', 900); a.ears.speaking(null); await a.play(800); assert.deepStrictEqual(a.events, []);
+  const a = room(); a.ears.wake(true); a.ears.speaking('Hey SwoopDive opened a new tab'); await a.play('Hey', 'SwoopDive', 'opened', 'a', 'new', 'tab', 900); a.ears.speaking(null); await a.play(800); assert.deepStrictEqual(a.events, []);
   a.ears.speaking('The report is on your desktop and has nine pages in all'); await a.play('The', 'report', 'is', 'stop', 'on', 'your', 'desktop', 'and', 'has'); assert.strictEqual(a.of('stop').length, 1);
   const b = room(); b.ears.wake(true); b.ears.speaking('Say stop when you like'); await b.play('Say', 'stop', 'when', 'you', 'like', 1000); assert.deepStrictEqual(b.events, [], 'our own "stop" is not the user’s');
 });
@@ -150,7 +150,7 @@ function jobs({ key = false, front = 'Notes', answer = null, slow = 0, claude = 
       run: ({ task, context, onEvent }) => { d.tasks.push(task); d.contexts = [...(d.contexts || []), context || '']; on = onEvent; on({ kind: 'started', task }); on({ kind: 'action', command: 'open browser', ms: 5, ok: true }); on({ kind: 'model_text', text: 'thinking' }); return new Promise((res) => { end = res; }); }, finish: (e) => { const f = end; end = null; const r = { actions: 1, ms: 9, ...e }; on({ kind: 'ended', ...r }); f(r); }, stop: () => { if (end) d.finish({ status: 'stopped', message: 'You stopped it.' }); return true; } };
     x.drivers.push(d); return d;
   };
-  const tools = { createBadge: () => ({}), createSign: (_b, f) => { x.signs = (x.signs || 0) + 1; return { hud: {}, emit: f }; }, askWithDialog: async () => false, createDeepdiveTools: ({ createAgent }) => { createAgent({}); return { call: async (name, a) => { if (slow) await rest(slow); x.calls.push([name.slice(9), a]); if (opens && a && a.action === 'open') x.front = a.app === 'browser' ? 'Safari' : a.app; return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 1, 100×100 pixels.' }] }; }, close: async () => {} }; } };
+  const tools = { createBadge: () => ({}), createSign: (_b, f) => { x.signs = (x.signs || 0) + 1; return { hud: {}, emit: f }; }, askWithDialog: async () => false, createSwoopDiveTools: ({ createAgent }) => { createAgent({}); return { call: async (name, a) => { if (slow) await rest(slow); x.calls.push([name.replace(/^swoopdive_/, ''), a]); if (opens && a && a.action === 'open') x.front = a.app === 'browser' ? 'Safari' : a.app; return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 1, 100×100 pixels.' }] }; }, close: async () => {} }; } };
   x.service = createService({ core, tools, store, cipher: null, dir: temp(), platform: 'darwin', browserMs: 40, installed: async (n) => apps.includes(n), emit: (e) => x.events.push(e), away: async () => { x.away = (x.away || 0) + 1; }, back() {}, access: { list: () => [], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') }); x.store = store;
   x.keys = () => x.calls.filter((c) => c[1] && c[1].action === 'key').map((c) => c[1].combo); x.idle = async () => { for (let i = 0; i < 400 && x.service.busy(); i++) await rest(5); assert.ok(!x.service.busy()); }; return x;
 }
@@ -170,8 +170,8 @@ test('voice: an address is typed only into a browser; a button is clicked by nam
   const k = jobs({ opens: false }); await k.service.say('go to example.com'); await k.idle(); assert.match(k.store.jobs().past[0].message, /No browser came to the front/); assert.deepStrictEqual(k.keys(), []); assert.ok(!k.calls.some((c) => c[1] && c[1].action === 'type'), 'nothing is typed into the user’s text');
   const w = jobs(); await w.service.say('open YouTube'); await w.idle(); assert.deepStrictEqual(w.calls.map((c) => (c[1] || {}).app || (c[1] || {}).combo || (c[1] || {}).text).filter(Boolean), ['browser', 'cmd+t', 'youtube.com', 'return'], 'no such app: the web site');
   const i = jobs({ apps: ['YouTube'] }); await i.service.say('open YouTube'); await i.idle(); assert.deepStrictEqual(i.calls.map((c) => c[1]).filter((c) => c && c.action), [{ action: 'open', app: 'YouTube' }]);
-  const c = jobs({ answer: (n) => (n === 'deepdive_steps' ? { isError: true, content: [{ type: 'text', text: 'Step 1 of 1 (click): Not done: unknown action. Picture 1, 10×10 pixels.' }] } : null) }); await c.service.say('click Save'); await c.idle();
-  assert.deepStrictEqual(c.calls[1], ['steps', { steps: [{ action: 'click', name: 'Save' }] }]); assert.strictEqual(c.store.jobs().past[0].message, 'Deepdive could not find “Save” by its name.');
+  const c = jobs({ answer: (n) => (n === 'swoopdive_steps' ? { isError: true, content: [{ type: 'text', text: 'Step 1 of 1 (click): Not done: unknown action. Picture 1, 10×10 pixels.' }] } : null) }); await c.service.say('click Save'); await c.idle();
+  assert.deepStrictEqual(c.calls[1], ['steps', { steps: [{ action: 'click', name: 'Save' }] }]); assert.strictEqual(c.store.jobs().past[0].message, 'SwoopDive could not find “Save” by its name.');
 });
 
 test('claude: without a key the Claude Code of this computer does the jobs; a saved key keeps its place', async () => {
@@ -231,8 +231,8 @@ test('voice: the build puts the right engine in, checks it, and refuses the wron
 
 test('voice: the name as it came from a real voice with an accent, and the bare name before a command', () => {
   const { called } = require('../app/lib/words');
-  for (const [t, rest] of [['Head deep dive.', ''], ['Headive dive.', ''], ['Head deep dive, open browser.', 'open browser.'], ['Had deep dive open the browser', 'open the browser'], ['Hello deep dive, new tab', 'new tab'], ['Deep dive, open YouTube.', 'open YouTube.'], ['Deepdive scroll down', 'scroll down']]) assert.strictEqual(called(t), rest, t);
-  for (const t of ['A deep dive into the topic', 'Here deep divers are welcome', 'He had a deep dive session', 'Deep dive is a nice word', 'Deep dive start of the season', 'He dived in', "He'd dive into it", 'Oh, do we have it', 'Sign up our account in', 'Head down the road', 'The deep dive starts at nine', 'Our deep dive call is at ten']) assert.strictEqual(called(t), null, t);
+  for (const [t, rest] of [['His whoop died, open calculator.', 'open calculator.'], ['Kswoop Dive, open calculator', 'open calculator'], ['Face Woop Dive, Scroll Down', 'Scroll Down'], ['FaceWooDive.', ''], ['Facebook Dive, open browser.', 'open browser.'], ['Aiswop Dive, Open Calculator.', 'Open Calculator.'], ['Hello swoop dive, new tab', 'new tab'], ['Swoop dive, open YouTube.', 'open YouTube.'], ['Soup Dive, open the browser.', 'open the browser.'], ["Swoop I've opened the browser", 'open the browser'], ['SwoopDive scroll down', 'scroll down']]) assert.strictEqual(called(t), rest, t);
+  for (const t of ['A swoop dive into the topic', 'Here skydivers are welcome', 'He had a swoop session', 'Swoop dive is a nice word', 'Swoop dive start of the season', 'He dived in', "He'd dive into it", 'Oh, do we have it', 'His food died', 'Face the wall', 'Head down the road', 'The swoop dive starts at nine', 'Our soup is at ten', 'Soup, open the lid', 'Has who died been found']) assert.strictEqual(called(t), null, t);
 });
 
 test('claude: a job knows that it was spoken, and what was asked just before it', async () => {
@@ -265,6 +265,6 @@ test('voice: talk in the room after a job is no order: nothing is done, said or 
 
 test('voice: a goodbye as it is really said or heard', () => {
   const { isBye } = require('../app/lib/words');
-  for (const t of ['Oh, thank you.', 'Great, thanks!', 'No, thank you.', 'Okay, bye.', "Alright, that's all.", 'Thank you, Deepdive.']) assert.ok(isBye(t), t);
+  for (const t of ['Oh, thank you.', 'Great, thanks!', 'No, thank you.', 'Okay, bye.', "Alright, that's all.", 'Thank you, SwoopDive.']) assert.ok(isBye(t), t);
   for (const t of ['Good', 'Oh, open the second one.', 'Okay, no, the other tab.', 'Great, now send it.']) assert.ok(!isBye(t), t);
 });

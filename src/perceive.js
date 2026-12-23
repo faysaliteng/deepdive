@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Deepdive perception: what the planner sees each turn and when the screen has settled.
+ * SwoopDive perception: what the planner sees each turn and when the screen has settled.
  *
  * Two sources, cheapest first:
  *   1. the Accessibility snapshot (grounding.see) — ids, labels, frames, focus; a diff of two
@@ -118,9 +118,9 @@ function keepRects(snapshot) {
  * @param {function} [o.now]
  */
 /**
- * @param {object} [o.watcher] deepdive/src/watch.js: when it is on, settle waits on the stream's change clock
+ * @param {object} [o.watcher] swoopdive/src/watch.js: when it is on, settle waits on the stream's change clock
  *   and the image is the stream's latest frame (masked in the helper), with no `screencapture` spawn
- * @param {object} [o.web]     deepdive/src/web.js: the Browser pane as a surface (`see` with `surface: 'web'`)
+ * @param {object} [o.web]     swoopdive/src/web.js: the Browser pane as a surface (`see` with `surface: 'web'`)
  */
 function createPerceiver({ engine, capture = null, watcher = null, web = null, changeCells = 6, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   if (!engine) throw new Error('createPerceiver needs the grounding engine');

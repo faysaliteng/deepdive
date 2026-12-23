@@ -83,6 +83,6 @@ function untar({ archive, dir, files, step = () => {} }) {
 module.exports = { untar, bunzip };
 
 const { isMainThread, parentPort, workerData } = require('worker_threads');
-if (!isMainThread && parentPort && workerData && workerData.deepdiveUnpack) {
-  let told = 0; untar({ ...workerData.deepdiveUnpack, step: (n) => { if (Date.now() - told > 200) { told = Date.now(); parentPort.postMessage({ done: n }); } } }); parentPort.postMessage({ ok: true });
+if (!isMainThread && parentPort && workerData && workerData.swoopdiveUnpack) {
+  let told = 0; untar({ ...workerData.swoopdiveUnpack, step: (n) => { if (Date.now() - told > 200) { told = Date.now(); parentPort.postMessage({ done: n }); } } }); parentPort.postMessage({ ok: true });
 }

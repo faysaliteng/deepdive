@@ -1,6 +1,6 @@
 'use strict';
 require('./helpers/seal');
-// Deepdive phase 4 (docs/DEEPDIVE.md §12): one agent for apps and web pages, speed profiles and the fast
+// SwoopDive phase 4 (docs/SWOOPDIVE.md §12): one agent for apps and web pages, speed profiles and the fast
 // tier, live perception, full-duplex steering and barge-in, the push input monitor with Escape twice,
 // the two-tier judge, the overlay guide, Windows / Linux native layers and the chat entry. Everything
 // native, every model and every socket is a fake: no screen, keyboard, mouse, microphone or network.
@@ -26,7 +26,7 @@ const planner = require('../src/planner');
 const { createModel } = require('../src/model');
 const gate = require('../src/gate');
 const { createPerceiver } = require('../src/perceive');
-const { createDeepdive } = require('../src/grounding');
+const { createSwoopDive } = require('../src/grounding');
 const { createLoop } = require('../src/loop');
 const { createGrants } = require('../src/grants');
 const S = require('../src/ax-snapshot');
@@ -100,7 +100,7 @@ const PAGE2 = { ok: true, url: 'https://shop.example/checkout', title: 'Checkout
 function harness({ nodes, app, replies, confirm = async () => true, requestGrant = async () => true, state: extraState = {}, plan = null, speedName = 'balanced', monitor = null, browser = null, watcher = null, judge = null, now = undefined, emitTo = null }) {
   const state = { nodes: typeof nodes === 'function' ? nodes : () => nodes, app, ...extraState };
   const native = fakeNative(state);
-  const engine = createDeepdive({ native, staleMs: 0 });
+  const engine = createSwoopDive({ native, staleMs: 0 });
   const webSurface = browser ? web.createWebSurface({ browser }) : null;
   const theWatcher = watcher === undefined ? null : watcher;
   const perceiver = createPerceiver({ engine, sleep: async () => {}, web: webSurface, watcher: theWatcher });
@@ -465,7 +465,7 @@ test('loop: with the watcher on, images are stream frames masked in the helper a
   const plan = async ({ messages, onDelta }) => { planned++; const u = messages[messages.length - 1].content; if (Array.isArray(u)) sent.push(u.find((p) => p.type === 'image_url').image_url.url); const r = planned > 1 ? 'done "x"\n' : 'press e1\n'; onDelta(r); return r; };
   const nodes = [{ role: 'AXButton', title: 'A', x: 100, y: 100, w: 40, h: 20 }, { role: 'AXSecureTextField', title: 'Password', x: 10, y: 200, w: 100, h: 20, actions: [] }];
   const native = fakeNative({ nodes: () => nodes, ...state });
-  const engine = createDeepdive({ native, staleMs: 0 });
+  const engine = createSwoopDive({ native, staleMs: 0 });
   const watcher = createWatcher({ native });
   const perceiver = createPerceiver({ engine, sleep: async () => {}, watcher });
   const judged = [];
@@ -491,7 +491,7 @@ test('loop: with the watcher on, images are stream frames masked in the helper a
 // ---- 14. the perceiver without a watcher still works (fallback path unchanged)
 test('perceive: without a watcher settle polls the tree; the web surface look needs no engine read', async () => {
   const native = fakeNative({ nodes: () => [{ role: 'AXButton', title: 'A', x: 1, y: 1, w: 9, h: 9 }] });
-  const engine = createDeepdive({ native, staleMs: 0 });
+  const engine = createSwoopDive({ native, staleMs: 0 });
   const b = fakeBrowser([PAGE1]);
   const p = createPerceiver({ engine, sleep: async () => {}, web: web.createWebSurface({ browser: b }) });
   const s = await p.settle({ budgetMs: 50, intervalMs: 1, minWaitMs: 0 });

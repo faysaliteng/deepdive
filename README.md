@@ -1,11 +1,11 @@
-![Deepdive: lets Claude use the mouse and keyboard of your computer, macOS or Windows](assets/banner.png)
+![SwoopDive: lets Claude use the mouse and keyboard of your computer, macOS or Windows](assets/banner.png)
 
-# Deepdive
+# SwoopDive
 
-**The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and Deepdive does it: in your apps and
+**The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go and without questions, with a pointer of its own beside yours. And you choose the AI.
 
-- **Talk to it.** "Hey Deepdive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
+- **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
   is turned into text on your own computer.
 - **Your AI.** Claude Code or Claude Desktop, without an API key. A key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek or any other service that speaks the OpenAI
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
@@ -15,7 +15,7 @@ browsers, in one go and without questions, with a pointer of its own beside your
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
   and runs along with the text it writes. A small sign stands at the top of the screen as long as it works,
   and with the app a box at the right edge tells each step in words.
-- **Go on working.** That pointer is its own; your mouse stays yours. On a Mac you can go to another window at any time, and Deepdive carries on behind it.
+- **Go on working.** That pointer is its own; your mouse stays yours. On a Mac you can go to another window at any time, and SwoopDive carries on behind it.
   More [below](#its-own-pointer).
 - **It signs in for you.** A password you give it goes into the right field. For a new account it makes a strong one, keeps it in your Mac's Keychain (on Windows, sealed
   for your user) and types it only on that site.
@@ -32,7 +32,7 @@ and it can make mistakes, so stay near the screen while it runs.
 
 ### On a Mac
 
-Claude Opus 5.6 does each job below through Deepdive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
+Claude Opus 5.6 does each job below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
 of the whole job, Claude's thinking included. The Mac was busy with other work (load 100 to 290), so these are not best cases.
 
 **Video: a trailer in DaVinci Resolve.** Six shots cut to four seconds each, music under them, a dissolve on every cut,
@@ -76,7 +76,7 @@ This one is shown four times faster; its clock is not.
 ### On Windows
 
 Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes
-several seconds each, so **this clock counts only the time Deepdive worked**, and the waiting between commands is cut out. It cannot be compared
+several seconds each, so **this clock counts only the time SwoopDive worked**, and the waiting between commands is cut out. It cannot be compared
 with the Mac's clock above. The film and the house are second tries: in the first, a recording was lost and two shapes were drawn in the wrong order.
 
 **Video: a short film in Kdenlive.** Four clips brought in, each trimmed at both ends, a dissolve on every cut, played and rendered: 53 s in ten commands.
@@ -110,7 +110,7 @@ Checked in the saved file.
 
 ## Proof
 
-**Deepdive's own speed**, without the thinking time of any AI. Each time runs from the request to the answer with the new picture:
+**SwoopDive's own speed**, without the thinking time of any AI. Each time runs from the request to the answer with the new picture:
 
 | Median | Mac (M4) | Windows Server 2022 | Windows Server 2025 |
 | --- | --- | --- | --- |
@@ -121,8 +121,8 @@ Checked in the saved file.
 | Text | 495 characters in 1.3 s (TextEdit) | 1,286 characters in 0.3 s (Notepad) | 1,286 characters in 0.3 s (Notepad) |
 | A whole sum: Calculator to the front, every button clicked, result checked | 1.5 s | 1.1 s | 1.2 s |
 
-The Windows numbers are from [run 51345299724](https://github.com/faysaliteng/deepdive/actions/runs/51345299724) on GitHub's machines, which have no graphics card; anyone
-can read its log, and every change to Deepdive is measured there again. For your own computer: `npm run speed` (about 20 seconds in Calculator; it prints fastest and slowest too).
+The Windows numbers are from [run 51345299724](https://github.com/faysaliteng/swoopdive/actions/runs/51345299724) on GitHub's machines, which have no graphics card; anyone
+can read its log, and every change to SwoopDive is measured there again. For your own computer: `npm run speed` (about 20 seconds in Calculator; it prints fastest and slowest too).
 
 **Whole jobs with an AI**, from the prompt to the checked result: DeepSeek V4.1 Flash on the same Mac, 23 December 2026, everything run in one go. All 12 came out right.
 
@@ -137,9 +137,9 @@ can read its log, and every change to Deepdive is measured there again. For your
 
 Most of that time is the AI. In earlier rounds of the same day, with older versions, single jobs took up to 130 s, because the service was slow or the AI doubted its own work; expect
 that now and then. With Claude, the sum took 4.7 s (Haiku 5.5) and 5.6 s (Sonnet), on a Claude plan and without an API key.
-Try it: `node bin/deepdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
+Try it: `node bin/swoopdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
 
-**It works on Windows:** [every change](https://github.com/faysaliteng/deepdive/actions/workflows/windows.yml) goes through 34 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
+**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 34 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
 
 **Long jobs:** [the films above](#see-it-work), with a real clock in the corner.
 
@@ -152,7 +152,7 @@ Something wrong or out of date? Open an issue and we correct it.
 
 ### With ChatGPT Skydive
 
-| | ChatGPT Skydive | Deepdive |
+| | ChatGPT Skydive | SwoopDive |
 | --- | --- | --- |
 | Systems | macOS 26 or later; Windows [since 18 December](https://openai.com/index/meet-skydive/) | macOS and Windows |
 | AI | OpenAI's own model | Claude, OpenAI Realtime, Gemini Live, any service with the OpenAI or the Anthropic format, or a model on your own computer |
@@ -166,12 +166,12 @@ Something wrong or out of date? Open an issue and we correct it.
 | Source code | closed | here, to read and change |
 
 **Where Skydive is ahead: the AI.** OpenAI runs a model made for this on its own machines, and it answers several times faster than any model we can
-connect. Deepdive makes up for part of that: it sends many steps at once, clicks by name without looking first, and ends a job by itself.
+connect. SwoopDive makes up for part of that: it sends many steps at once, clicks by name without looking first, and ends a job by itself.
 For work with many small looks, such as a game, Skydive is faster.
 
 ### With other free projects
 
-| | Deepdive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
+| | SwoopDive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Systems | macOS, Windows | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
 | Works from Claude, without an API key | yes, over MCP | – | over MCP | over MCP | over MCP | over MCP |
@@ -186,12 +186,12 @@ For work with many small looks, such as a game, Skydive is faster.
 | Licence | [source-available](LICENSE.md) | MIT | MIT | MIT | Apache 2.0 | MIT |
 
 **Where they are ahead:** OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
-background mode work behind your window on Windows too; Deepdive does that only on a Mac. localdive runs on your own computer, with no cloud at all. All of them have a freer licence.
+background mode work behind your window on Windows too; SwoopDive does that only on a Mac. localdive runs on your own computer, with no cloud at all. All of them have a freer licence.
 
-**Speed against two of them.** Cua Driver 0.84.1, Stormrider 0.8.0 and Deepdive did the same jobs on the same machines (Windows Server 2025), sent by a script, without an AI. A separate
+**Speed against two of them.** Cua Driver 0.84.1, Stormrider 0.8.0 and SwoopDive did the same jobs on the same machines (Windows Server 2025), sent by a script, without an AI. A separate
 program judged the results. Medians of 24 repeats, for each tool the fastest way that gave the right result; **bold** is the fastest:
 
-| Job | Deepdive | Cua Driver | Stormrider |
+| Job | SwoopDive | Cua Driver | Stormrider |
 | --- | --- | --- | --- |
 | One click, with the picture after it | 0.25 s | 0.22 s | **0.21 s** |
 | 125 × 8, Calculator still closed | 1.69 s | **1.66 s** | 2.28 s |
@@ -201,33 +201,33 @@ program judged the results. Medians of 24 repeats, for each tool the fastest way
 | The same form, its button says "Submit" | 4.74 s, of which 3 s are the pause to stop it | **0.20 s** | 1.78 s |
 | Calls the AI has to make: sum closed, sum open, form | **1**, **1**, **2** | 3, 4, 6 | **1**, **1**, 3 |
 
-**Deepdive is not the fastest here.** Part of it is on purpose: it goes to every button with a pointer you can see, where the others set a value directly. All of its 360 results were right.
+**SwoopDive is not the fastest here.** Part of it is on purpose: it goes to every button with a pointer you can see, where the others set a value directly. All of its 360 results were right.
 In a real job each call also costs an answer of the AI, 1 to 3 s, so few calls matter more than tenths of a second. Not everything worked for the others: Cua Driver's general tool
 got the form wrong 72 of 72 times (its page tool, in the table, never) and one of its two ways to write text worked 3 of 24 times. In earlier runs with older versions
-Deepdive got 3 forms wrong, 2 of them when Edge had put a new tab over the page. The logs: [run 1](https://github.com/faysaliteng/deepdive-windows-test/actions/runs/51339174957),
-[run 2](https://github.com/faysaliteng/deepdive-windows-test/actions/runs/51339193874); [the script](https://github.com/faysaliteng/deepdive-windows-test/tree/bench). The other projects were compared by reading, not by running.
+SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page. The logs: [run 1](https://github.com/faysaliteng/swoopdive-windows-test/actions/runs/51339174957),
+[run 2](https://github.com/faysaliteng/swoopdive-windows-test/actions/runs/51339193874); [the script](https://github.com/faysaliteng/swoopdive-windows-test/tree/bench). The other projects were compared by reading, not by running.
 
 ## The app
 
-![The Deepdive app: a job in plain words, an AI being added, and the box that tells what it does](assets/app.png)
+![The SwoopDive app: a job in plain words, an AI being added, and the box that tells what it does](assets/app.png)
 
 - **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
 - **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. A model must be able to
   call functions; one that cannot see works from the words on the screen alone. While a job runs, that service receives those words, and pictures when words are not enough.
 - **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With one of them, nothing leaves the computer. How good it is depends on the model.
-- **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds Deepdive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
+- **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
-- **Voice.** Click the microphone, hold the keys of the small bar, or turn on "Hey Deepdive" and just say it. When a job is done it keeps listening for a while, so you
+- **Voice.** Click the microphone, hold the keys of the small bar, or turn on "Hey SwoopDive" and just say it. When a job is done it keeps listening for a while, so you
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
 - **The small bar.** Command+Shift+Space (Ctrl+Shift+Space on Windows) opens it over any app. You can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
-- **Passwords.** The settings list the ones Deepdive made, to copy or to remove. One you give it in the job is used for that job and left out of the history.
+- **Passwords.** The settings list the ones SwoopDive made, to copy or to remove. One you give it in the job is used for that job and left out of the history.
 - **The box.** At the right edge: what it does now and what it has done, with a button to stop. It is not in the pictures the AI gets, and can be turned off.
 - **History and settings.** Your last 50 jobs, encrypted, or no history at all; when it asks; pace; opening at sign-in.
 
-**Get it:** [Releases](https://github.com/faysaliteng/deepdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
 They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
 and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
 
@@ -246,23 +246,23 @@ Voice is off until you turn it on. The app then fetches one of two speech models
 
 - **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
 - **After a job it listens on**, for 45 seconds, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
-  Deepdive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
-- **How well it hears.** With computer voices speaking natural English, "Hey Deepdive" was heard 29 of 32 times with Quick and 32 of 32 with Precise; in 128 other sentences
+  SwoopDive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
+- **How well it hears.** With computer voices speaking natural English, "Hey SwoopDive" was heard 29 of 32 times with Quick and 32 of 32 with Precise; in 128 other sentences
   it never thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's
-  microphone: "Hey Deepdive, open Calculator and work out 63 times 27", then "Now divide that by nine", each done about 4 s after it was heard.
+  microphone: "Hey SwoopDive, open Calculator and work out 63 times 27", then "Now divide that by nine", each done about 4 s after it was heard.
 - **Where it is weak.** A single stop word in one of 17 languages was understood 24 of 55 times with Quick and 36 of 55 with Precise. Escape twice always stops.
-  With the model loaded, the app needs about 0.85 GB of memory. With "Hey Deepdive" off, it gives that back after five minutes without use.
+  With the model loaded, the app needs about 0.85 GB of memory. With "Hey SwoopDive" off, it gives that back after five minutes without use.
 - **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), the ear for
   speech is Silero VAD (MIT), and all run in sherpa-onnx (Apache 2.0).
 
 ## Install
 
 You need Node 20 or newer. On macOS also the Xcode Command Line Tools (`xcode-select --install`). Windows needs nothing more:
-its own PowerShell compiles the helper when Deepdive starts, so skip `npm run build:helper`.
+its own PowerShell compiles the helper when SwoopDive starts, so skip `npm run build:helper`.
 
 ```bash
-git clone https://github.com/faysaliteng/deepdive.git
-cd deepdive
+git clone https://github.com/faysaliteng/swoopdive.git
+cd swoopdive
 npm install
 npm run build:helper
 ```
@@ -270,26 +270,26 @@ npm run build:helper
 Then add it to Claude Code:
 
 ```bash
-claude mcp add --scope user deepdive -- node "$PWD/bin/deepdive.js" mcp
+claude mcp add --scope user swoopdive -- node "$PWD/bin/swoopdive.js" mcp
 ```
 
-In Windows PowerShell, write `"$PWD\bin\deepdive.js"` for the path.
+In Windows PowerShell, write `"$PWD\bin\swoopdive.js"` for the path.
 
 On macOS, the app that starts it (Claude, or your terminal) must be allowed under *System Settings → Privacy & Security →
 Accessibility* and *Screen Recording*.
 
 ## Use it from Claude (MCP)
 
-`deepdive mcp` is an MCP server on stdin/stdout. Claude looks at each picture and gives the next step itself, so no
+`swoopdive mcp` is an MCP server on stdin/stdout. Claude looks at each picture and gives the next step itself, so no
 API key is needed. This is one picture per step, not the live stream described below.
 
-- **Tools:** `deepdive_start`, `deepdive_step` (click, drag, type, key, scroll, open, wait, look, point), `deepdive_steps` (up to 20
-  at once), `deepdive_finish`, `deepdive_stop`. One job at a time; a job can move between browsers and apps with `open`.
+- **Tools:** `swoopdive_start`, `swoopdive_step` (click, drag, type, key, scroll, open, wait, look, point), `swoopdive_steps` (up to 20
+  at once), `swoopdive_finish`, `swoopdive_stop`. One job at a time; a job can move between browsers and apps with `open`.
 - **By name.** A click can name its control ("Save") instead of giving a point; it is then found by what is written on it, also in a
   menu that is just opening. `wait` waits for a text to come or to go, and `look` with a point enlarges small print.
 - **"The browser"** is the one you have set as your default.
-- **"Show me how".** Ask to be shown, and Deepdive clicks nothing: its pointer goes to each thing with a few words, and waits until you did it.
-- **Few calls.** `deepdive_start` can carry the keyboard steps, and with `expect` a job ends by itself once that text is
+- **"Show me how".** Ask to be shown, and SwoopDive clicks nothing: its pointer goes to each thing with a few words, and waits until you did it.
+- **Few calls.** `swoopdive_start` can carry the keyboard steps, and with `expect` a job ends by itself once that text is
   on the screen, so a simple job is one call. In a group of clicks, each one first checks that the control under its
   point is still the one that was there at the start of the group, and stops if it is not.
 - **What Claude sees:** the whole screen, whichever app is in front, without the host app's own windows. Everything else
@@ -297,15 +297,15 @@ API key is needed. This is one picture per step, not the live stream described b
 - **Your prompt is the permission.** Nobody is asked anything on the way. Before it sends something, deletes it for good, quits an app you did not
   speak of, or runs a line such as `rm` or `sudo`, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
   It pays only when your prompt speaks of buying or paying, after the same pause. Lines that would wipe a disk or run a remote script are refused.
-- **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, Deepdive makes one of 20
+- **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, SwoopDive makes one of 20
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
-  to save the password itself, Deepdive answers "Not Now".
-- **Passwords, codes and CAPTCHA are its own.** Deepdive fills password fields itself (a password you gave, one it saved, or a new strong one it makes and keeps in the Keychain), types one-time and verification codes, and solves "I'm not a robot" checks (it clicks the checkbox, then the tiles and the verify button). For a new account it can use a temporary email address (`mail` tool/command) and read the verification code or link it sends. Card numbers are still the user's, and it holds no wallet.
+  to save the password itself, SwoopDive answers "Not Now".
+- **Passwords, codes and CAPTCHA are its own.** SwoopDive fills password fields itself (a password you gave, one it saved, or a new strong one it makes and keeps in the Keychain), types one-time and verification codes, and solves "I'm not a robot" checks (it clicks the checkbox, then the tiles and the verify button). For a new account it can use a temporary email address (`mail` tool/command) and read the verification code or link it sends. Card numbers are still the user's, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
-- `deepdive mcp --ask` brings back a dialog for each app and each risky step.
-- **On the screen** for the whole job: a small sign at the top ("Deepdive is using this Mac" or "this PC", at the end "Deepdive is done")
-  and Deepdive's own pointer, which goes to every place it clicks or types and makes a wave there. Neither is in Claude's pictures, and clicks go through both.
+- `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
+- **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
+  and SwoopDive's own pointer, which goes to every place it clicks or types and makes a wave there. Neither is in Claude's pictures, and clicks go through both.
 - Nothing is written to disk and no port is opened. On macOS the host app needs Accessibility and Screen Recording.
 
 ## Its own pointer
@@ -313,12 +313,12 @@ API key is needed. This is one picture per step, not the live stream described b
 | | macOS | Windows |
 | --- | --- | --- |
 | Your mouse | is never moved | is borrowed for about 0.03 s per click, then it is back where you had it |
-| Your keyboard | stays with the window you went to | the keys go to the app in front, which is the one Deepdive works in |
-| The window on top | the app Deepdive works in, so that you can watch. Go to another window and it stays on top while you click or type there; after 10 seconds without that, Deepdive's comes back | the app Deepdive works in |
+| Your keyboard | stays with the window you went to | the keys go to the app in front, which is the one SwoopDive works in |
+| The window on top | the app SwoopDive works in, so that you can watch. Go to another window and it stays on top while you click or type there; after 10 seconds without that, SwoopDive's comes back | the app SwoopDive works in |
 | It waits for you | only while you click or type in the very app it works in | while you click or type; moving the mouse is fine |
 
 On a Mac this covers clicks, double clicks, dragging, scrolling, typing, shortcuts, the app's menus, pop-up lists and the dialogs for opening and saving, tried in Calculator, TextEdit, Finder,
-Terminal and Brave. An app that is on another desktop or fills the whole screen is brought to the front first. The menu you see open while Deepdive chooses something is its own drawing of
+Terminal and Brave. An app that is on another desktop or fills the whole screen is brought to the front first. The menu you see open while SwoopDive chooses something is its own drawing of
 the app's menu, so that yours is never touched.
 
 ## How it works on its own
@@ -351,14 +351,14 @@ the app's menu, so that yours is never touched.
 ## Run it from a terminal
 
 ```bash
-node bin/deepdive.js run "open the browser and go to example.com"      # Claude Code, installed and signed in: no key
-node bin/deepdive.js run "add 2 and 3 in Calculator" --model haiku     # haiku is the fastest, sonnet the default, opus the strongest
-node bin/deepdive.js services                                          # the AI services it knows, and the ones running on this computer
-node bin/deepdive.js models --ai openrouter                            # the models of a service; the key is read from DEEPDIVE_AI_KEY
-node bin/deepdive.js run "add 2 and 3 in Calculator" --ai ollama --model qwen3-vl:8b
+node bin/swoopdive.js run "open the browser and go to example.com"      # Claude Code, installed and signed in: no key
+node bin/swoopdive.js run "add 2 and 3 in Calculator" --model haiku     # haiku is the fastest, sonnet the default, opus the strongest
+node bin/swoopdive.js services                                          # the AI services it knows, and the ones running on this computer
+node bin/swoopdive.js models --ai openrouter                            # the models of a service; the key is read from SWOOPDIVE_AI_KEY
+node bin/swoopdive.js run "add 2 and 3 in Calculator" --ai ollama --model qwen3-vl:8b
 export OPENAI_API_KEY=...              # or GEMINI_API_KEY with --backend gemini; read it from your secret store
-node bin/deepdive.js run "add 2 and 3" --app Calculator
-node bin/deepdive.js see --app Calculator                              # what it reads there, no AI
+node bin/swoopdive.js run "add 2 and 3" --app Calculator
+node bin/swoopdive.js see --app Calculator                              # what it reads there, no AI
 ```
 
 To use a macOS helper built elsewhere, point
@@ -398,7 +398,7 @@ this package: hosts pass keys in at run time.
 ## Use it from a host
 
 ```js
-const { createAgent, createProvider } = require('akron-deepdive');
+const { createAgent, createProvider } = require('swoopdive');
 const agent = createAgent({
   provider, fastProvider,                 // the main model and an optional fast tier
   browser,                                // optional: a DOM adapter for a web surface
@@ -430,7 +430,7 @@ src/claude-driver.js  jobs through the Claude Code of this computer
 scripts/speed.js    the speed test: npm run speed
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
-bin/deepdive.js     the CLI demo
+bin/swoopdive.js     the CLI demo
 app/                the window and the small bar (Electron); it only calls the package above
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
@@ -439,7 +439,7 @@ test/               runs with `npm test`; the one test that needs a live server 
 
 ```bash
 npm test                              # every test, no network, no real home folder touched
-DEEPDIVE_LIVE_BASE_URL=… DEEPDIVE_LIVE_API_KEY=… DEEPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
+SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
 node test/windows-live.js pictures    # Windows only: 34 checks in real apps
 ```

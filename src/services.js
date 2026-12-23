@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The AI services Deepdive knows by name: whose key it is, where it is sent, and which of the two common formats the
+ * The AI services SwoopDive knows by name: whose key it is, where it is sent, and which of the two common formats the
  * service speaks (OpenAI chat, Anthropic messages). Every other address works too; its format is found by trying.
  */
 const SERVICES = [

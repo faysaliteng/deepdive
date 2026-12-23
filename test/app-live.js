@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The app on a real Windows desktop: its own window starts a simple command, the real engine does it in Calculator, and
- * the result is read back from Calculator. Run: DEEPDIVE_APP_TEST=test/app-live.js SHOTS=<folder> electron app
+ * the result is read back from Calculator. Run: SWOOPDIVE_APP_TEST=test/app-live.js SHOTS=<folder> electron app
  */
 const fs = require('fs'); const path = require('path');
 const out = process.env.SHOTS || '.'; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

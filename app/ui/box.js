@@ -1,6 +1,6 @@
 'use strict';
-/** The box at the right edge: what Deepdive is doing, and what it has done. It only shows; nothing of it is kept. */
-const $ = (id) => document.getElementById(id); const api = window.deepdive;
+/** The box at the right edge: what SwoopDive is doing, and what it has done. It only shows; nothing of it is kept. */
+const $ = (id) => document.getElementById(id); const api = window.swoopdive;
 const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'Not allowed', handover: 'Your turn', asked: 'It has a question', max_turns: 'Out of time' };
 const LAST = 6; let t0 = 0; let tick = 0; let n = 0; let working = false;
 const took = (ms) => (ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')} min`);

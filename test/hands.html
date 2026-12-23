@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><title>Deepdive hands</title>
+<!doctype html><meta charset="utf-8"><title>SwoopDive hands</title>
 <!-- What a hand does on a page: rows picked with a key held down, a line drawn in one stroke, a button far down. Read by test/windows-live.js. -->
 <style>body{font:16px sans-serif;margin:16px}button,li{user-select:none}#rows{list-style:none;padding:0;width:300px}#rows li{padding:8px;border:1px solid #999;margin:2px 0}#rows li.on{background:#1ACCB8}canvas{border:2px solid #082E6B;touch-action:none}#far button{display:block;margin:6px 0;width:200px;height:32px}</style>
 <h1 id="said">Ready</h1>
@@ -6,7 +6,7 @@
 <canvas id="c" width="600" height="220" aria-label="Drawing area" role="img"></canvas>
 <div id="far"></div>
 <script>
-const said = (t) => { document.getElementById('said').textContent = t; document.title = `${t} - Deepdive hands`; };
+const said = (t) => { document.getElementById('said').textContent = t; document.title = `${t} - SwoopDive hands`; };
 const rows = [...document.querySelectorAll('#rows li')]; let last = 0;
 rows.forEach((li, i) => li.addEventListener('click', (e) => {
   if (e.shiftKey) rows.forEach((r, k) => r.classList.toggle('on', k >= Math.min(last, i) && k <= Math.max(last, i)));

@@ -54,14 +54,14 @@ func text(_ v: Any?) -> String { (v as? String) ?? (v.map { "\($0)" } ?? "") }
 
 let src = CGEventSource(stateID: .hidSystemState)
 
-// Deepdive: Background mode posts events to one process (CGEventPostToPid) so the user's pointer
+// SwoopDive: Background mode posts events to one process (CGEventPostToPid) so the user's pointer
 // is never moved; Drive mode posts to the HID tap as before. `targetPid` is set per request.
 var targetPid: pid_t? = nil
 var lastPostAt = Date(timeIntervalSince1970: 0)
 var lastPostedPoint: CGPoint? = nil
 // Every event this helper posts carries this mark in its user-data field, so the input monitor
 // (`--monitor`, a second helper process with a listen-only event tap) can tell our events from the
-// user's and never pauses Deepdive for its own clicks.
+// user's and never pauses SwoopDive for its own clicks.
 let AKRON_MARK: Int64 = 0x414B524E // "AKRN"
 // The mark is a property of the event *source*: every event created from `src` carries it in
 // kCGEventSourceUserData all the way through the HID and session taps (a field set on the event
@@ -368,13 +368,13 @@ func appInfo(_ ra: NSRunningApplication?) -> [String: Any] {
 
 // MARK: - Beside the person
 
-/// Deepdive works with a pointer of its own: its clicks and keys go to the window it works in, wherever that lies on the screen.
+/// SwoopDive works with a pointer of its own: its clicks and keys go to the window it works in, wherever that lies on the screen.
 /// The person's mouse, their keyboard and the app they have in front stay theirs. `ownApp` is what "the app in front" means for
-/// Deepdive then, and the picture shows the screen as if that app's window lay on top.
+/// SwoopDive then, and the picture shows the screen as if that app's window lay on top.
 var beside = false
 var ownApp: pid_t = 0
 var aimed: ScreenWindow? = nil // where the mouse events of this request go
-var signPid: pid_t = 0         // Deepdive's own sign and pointer
+var signPid: pid_t = 0         // SwoopDive's own sign and pointer
 struct ScreenWindow { let id: Int; let pid: pid_t; let layer: Int; let box: CGRect }
 
 func realFront() -> NSRunningApplication? { let b = beside; beside = false; defer { beside = b }; return frontApp() }
@@ -406,7 +406,7 @@ func isApp(_ pid: pid_t) -> Bool {
     apps[pid] = is_
     return is_
 }
-/// The app Deepdive was started from is not in the pictures, so nothing is clicked in it either.
+/// The app SwoopDive was started from is not in the pictures, so nothing is clicked in it either.
 func isHidden(_ pid: pid_t) -> Bool { !watchBundle.isEmpty && pid != ownApp && NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == watchBundle }
 /// The windows of others that lie over the front window of `ownApp`: left out of the picture, and out of the way of a click.
 /// With them goes what they hide from the person now: no picture shows more of their other windows than they see themselves.
@@ -556,7 +556,7 @@ func postOwn(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: Int6
     lastPostAt = Date()
     if let post = postToPid { post(w.pid, e) } else { e.postToPid(w.pid) }
 }
-/// Before a mouse event of Deepdive's own: which window it goes to. That one's app is the one Deepdive works in from here on.
+/// Before a mouse event of SwoopDive's own: which window it goes to. That one's app is the one SwoopDive works in from here on.
 func aim(_ p: CGPoint) throws {
     guard let w = windowAt(p) else { throw bad("no_window", "there is no window at that point") }
     let ra = NSRunningApplication(processIdentifier: w.pid)
@@ -593,7 +593,7 @@ func guardFront(_ was: pid_t) {
 }
 var guards = 0
 
-/// Where Deepdive works is to be seen: its app comes to the front, unless the person is busy in another one at that moment. Whoever
+/// Where SwoopDive works is to be seen: its app comes to the front, unless the person is busy in another one at that moment. Whoever
 /// goes to another window during the job is left there until they have not clicked or typed for a while; the work goes on behind it.
 var raised: pid_t = 0, away = false
 func comeForward() {
@@ -613,11 +613,11 @@ func comeForward() {
 // MARK: - Accessibility
 
 /// Chrome, Edge, Brave and the like show what is on a page only after the switch that VoiceOver uses, and about two seconds after it.
-/// It is on only while Deepdive works in that browser. A small process of its own (`--web`) turns it off again, because this one may
+/// It is on only while SwoopDive works in that browser. A small process of its own (`--web`) turns it off again, because this one may
 /// be ended at any moment; one that somebody else had turned on stays on.
 var chromium: [pid_t: Bool] = [:]
 var webAsked: [pid_t: Date] = [:]
-let WEB_USED = Notification.Name("com.akronlogic.deepdive.web")
+let WEB_USED = Notification.Name("com.akronlogic.swoopdive.web")
 let WEB_SWITCH = "AXEnhancedUserInterface" as CFString
 func isChromium(_ ra: NSRunningApplication) -> Bool {
     if let known = chromium[ra.processIdentifier] { return known }
@@ -648,7 +648,7 @@ var webSince: [pid_t: Date] = [:]
 /// How long until this browser shows its pages, in ms; 0 when it does, or is no such browser.
 func webSoon(_ ra: NSRunningApplication) -> Int { webSince[ra.processIdentifier].map { Swift.max(0, Int(2300 + $0.timeIntervalSinceNow * 1000)) } ?? 0 }
 func tellWeb(_ pid: pid_t) { DistributedNotificationCenter.default().postNotificationName(WEB_USED, object: String(pid), userInfo: nil, deliverImmediately: true) }
-/// `--web <pid>`: turns the switch off when Deepdive has not read this browser for a while.
+/// `--web <pid>`: turns the switch off when SwoopDive has not read this browser for a while.
 func runWebGuard(_ pid: pid_t) -> Never {
     let el = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(el, 1.5)
@@ -894,7 +894,7 @@ func signal(_ req: [String: Any]) -> [String: Any] {
     return out
 }
 
-// MARK: - Deepdive: whole-tree snapshots with element handles (phase 1)
+// MARK: - SwoopDive: whole-tree snapshots with element handles (phase 1)
 //
 // `ax_tree` reads one app's accessibility tree (every window, breadth-first, time
 // budget) and keeps the AXUIElement handles under a snapshot id, so the app can
@@ -1125,12 +1125,12 @@ func axNode(_ req: [String: Any]) throws -> [String: Any] {
     }
 }
 
-// MARK: - Deepdive: user-priority interrupt
+// MARK: - SwoopDive: user-priority interrupt
 //
 // `activity` answers "has the user touched the mouse or keyboard since the helper last posted an
 // event?" without an event tap: the HID source's idle times (seconds since the last event of a
 // kind) are compared with the moment of our own last post, and the pointer's real position is
-// compared with where we last put it. Any real user input pauses Deepdive at once.
+// compared with where we last put it. Any real user input pauses SwoopDive at once.
 func idleMs(_ t: CGEventType) -> Int {
     Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: t) * 1000)
 }
@@ -1257,7 +1257,7 @@ func displayNow(_ c: SCShareableContent, _ req: [String: Any]) -> SCDisplay? {
     guard let p = at else { return main }
     return c.displays.first { $0.frame.contains(p) } ?? main
 }
-/// Beside the person their windows move while Deepdive works: what lies over its own is taken out of the picture again and again.
+/// Beside the person their windows move while SwoopDive works: what lies over its own is taken out of the picture again and again.
 var coveredBy: Set<Int> = []
 var watchDisplay: CGDirectDisplayID = 0
 var watchBundle = ""
@@ -1303,7 +1303,7 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
         filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
     } else {
         // Never capture Akron's own overlay (the HUD) into the frame the model sees.
-        // `excludePid`: the same for Deepdive's own badge (`--badge`), a process without a bundle.
+        // `excludePid`: the same for SwoopDive's own badge (`--badge`), a process without a bundle.
         let excludePid = Int(num(req["excludePid"], 0))
         signPid = pid_t(excludePid)
         let over = covering(windowsNow()); coveredBy = over
@@ -1439,7 +1439,7 @@ func loadReader() {
         let w = 640, h = 416
         guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
         c.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        let words = NSAttributedString(string: "Deepdive reads this 1969", attributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.black])
+        let words = NSAttributedString(string: "SwoopDive reads this 1969", attributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.black])
         c.textPosition = CGPoint(x: 40, y: 200); CTLineDraw(CTLineCreateWithAttributedString(words), c)
         guard let img = c.makeImage() else { return }
         let ask = VNRecognizeTextRequest(); ask.recognitionLevel = .accurate; ask.usesLanguageCorrection = false
@@ -1448,7 +1448,7 @@ func loadReader() {
     }
 }
 /// `menus`: the titles in the menu bar of the app and, when one is open, its items (and those of an open submenu), each with its place.
-/// The menus of the app Deepdive works in are opened for Deepdive alone, whether that app is in front or not: each entry has the place
+/// The menus of the app SwoopDive works in are opened for SwoopDive alone, whether that app is in front or not: each entry has the place
 /// where it would be, the overlay shows them there with the pointer on the chosen one, and the choice is made through accessibility.
 /// Never open the app's own menu from outside: its loop can outlive the menu, and then the app takes no click any more until it is quit.
 struct MenuPlace { let el: AXUIElement; let title: String; let enabled: Bool; let box: CGRect; let bar: Bool; let more: Bool; let mark: Bool }
@@ -1559,7 +1559,7 @@ func watchStatus() -> [String: Any] {
 // MARK: - Hit test (the live mode's grounding)
 // `hit` {x, y[, pid]}: the accessibility element under a screen point, read once, held as a one-element
 // snapshot so `ax_node` can press it by its own action. The live planner names pixels of a frame; this
-// snaps the pixel to the control under it when there is one (the one place Deepdive can be more exact
+// snaps the pixel to the control under it when there is one (the one place SwoopDive can be more exact
 // than a pixel click).
 /// An app asked about its own Open or Save window answers with the outer frame: another process draws what is inside. The system
 /// knows the button; where another window covers it on the person's screen, the way down through the children does.
@@ -1700,7 +1700,7 @@ func watchFrame(_ req: [String: Any]) throws -> [String: Any] {
 // listen-only session event tap and report it at once on stdout, one JSON line per event:
 //   {"evt":"input","kind":"key|mouse|click|scroll","t":<ms>}      the user touched the keyboard or mouse
 //   {"evt":"stop","why":"esc2","t":<ms>}                           Escape twice within a second
-// Events posted by the helper itself carry AKRON_MARK and are ignored, so Deepdive's own clicks and
+// Events posted by the helper itself carry AKRON_MARK and are ignored, so SwoopDive's own clicks and
 // keystrokes never read as a takeover. The process exits when stdin closes or the tap is lost.
 // The tap callback is a C function pointer, so its state lives in globals.
 var monLastEsc = Date(timeIntervalSince1970: 0)
@@ -1757,11 +1757,11 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     let cmd = text(req["cmd"])
     // Background mode: a request that names a pid has its events delivered to that process only.
     if let n = req["pid"] as? NSNumber, n.intValue > 0 { targetPid = pid_t(n.intValue) } else { targetPid = nil }
-    // `beside`: the app Deepdive worked in, for a helper that has just taken over from another; 0 is the one in front.
+    // `beside`: the app SwoopDive worked in, for a helper that has just taken over from another; 0 is the one in front.
     aimed = nil
     if let b = req["beside"] as? NSNumber { if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
     if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
-    var onBar = false // a click at a point of the menu bar, while that is the one of Deepdive's app
+    var onBar = false // a click at a point of the menu bar, while that is the one of SwoopDive's app
     if beside, targetPid == nil, ["click", "down", "up", "drag", "scroll", "move", "type", "key"].contains(cmd) {
         comeForward()
         let was = isRealFront(ownApp) ? ownApp : realFront()?.processIdentifier ?? 0
@@ -1772,7 +1772,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         guardFront(was)
     }
     switch cmd {
-    case "person": // the app the person has in front, whatever Deepdive works in
+    case "person": // the app the person has in front, whatever SwoopDive works in
         return ["ok": true, "front": appInfo(realFront())]
     case "activity":
         return activity(req)
@@ -1956,19 +1956,19 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
 }
 
 // MARK: - Badge (`--badge`)
-// While Deepdive has the mouse and keyboard: a small sign at the very top of the screen, and a pointer of its own that
+// While SwoopDive has the mouse and keyboard: a small sign at the very top of the screen, and a pointer of its own that
 // makes waves where it clicks. Its own process: it needs a run loop of its own, and it is gone with its parent. Clicks
 // go through both, they never take the focus, and they have no accessibility element, so nothing can hit them.
 // stdin, one JSON object per line: {"text": "what it is doing"}, {"click": [x, y]} (screen points), {"cursor": false}.
 
-let DEEPDIVE_TEAL = NSColor(srgbRed: 0.10, green: 0.80, blue: 0.72, alpha: 1)   // #1ACCB8
-let DEEPDIVE_DEEP = NSColor(srgbRed: 0.03, green: 0.18, blue: 0.42, alpha: 1)   // #082E6B
+let SWOOPDIVE_TEAL = NSColor(srgbRed: 0.10, green: 0.80, blue: 0.72, alpha: 1)   // #1ACCB8
+let SWOOPDIVE_DEEP = NSColor(srgbRed: 0.03, green: 0.18, blue: 0.42, alpha: 1)   // #082E6B
 
 final class BadgeMark: NSView {
     // A waterline and an arrow diving under it, on deep water.
     override func draw(_ dirty: NSRect) {
         let r = bounds.insetBy(dx: 1, dy: 1)
-        NSGradient(starting: DEEPDIVE_TEAL, ending: DEEPDIVE_DEEP)?.draw(in: NSBezierPath(ovalIn: r), angle: -90)
+        NSGradient(starting: SWOOPDIVE_TEAL, ending: SWOOPDIVE_DEEP)?.draw(in: NSBezierPath(ovalIn: r), angle: -90)
         func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: r.minX + r.width * x, y: r.minY + r.height * y) }
         NSColor.white.setStroke()
         let water = NSBezierPath()
@@ -1992,7 +1992,7 @@ func overlayPanel(_ frame: NSRect, level: NSWindow.Level) -> NSPanel {
     return win
 }
 
-/// Hides the system's arrow while Deepdive's own is shown. macOS lets only the app in front do that unless the process
+/// Hides the system's arrow while SwoopDive's own is shown. macOS lets only the app in front do that unless the process
 /// asks for it; where that is not possible both are seen. The system's arrow is back at once when this process ends.
 final class SystemArrow {
     var hidden = false
@@ -2010,10 +2010,10 @@ final class SystemArrow {
     }
 }
 
-/// Deepdive's pointer: an arrow of deep water with a wave through it, about as big as the system's.
+/// SwoopDive's pointer: an arrow of deep water with a wave through it, about as big as the system's.
 /// `click` glides it to the point and sends a small wave out from its tip. The window covers the screen and stands still:
 /// the pointer moves inside it (moving the window instead was ignored by macOS after the first time).
-/// The menu that is open for Deepdive, drawn at the place of its entries. The chosen one lights up, then it goes.
+/// The menu that is open for SwoopDive, drawn at the place of its entries. The chosen one lights up, then it goes.
 final class DiveMenu {
     let win: NSPanel, root = NSView()
     var rows: [(box: CGRect, view: NSView)] = [], closing = 0
@@ -2030,7 +2030,7 @@ final class DiveMenu {
             let all = column.map(place).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -5)
             let back = NSView(frame: NSRect(x: all.minX, y: high - all.maxY, width: all.width, height: all.height)); back.wantsLayer = true
             back.layer?.cornerRadius = 9; back.layer?.backgroundColor = NSColor(srgbRed: 0.05, green: 0.09, blue: 0.15, alpha: 0.95).cgColor
-            back.layer?.borderWidth = 1; back.layer?.borderColor = DEEPDIVE_TEAL.withAlphaComponent(0.55).cgColor
+            back.layer?.borderWidth = 1; back.layer?.borderColor = SWOOPDIVE_TEAL.withAlphaComponent(0.55).cgColor
             for i in column {
                 let b = place(i), on = i["enabled"] as? Bool != false
                 let row = NSView(frame: NSRect(x: b.minX - all.minX + 3, y: all.maxY - b.maxY, width: b.width - 6, height: b.height)); row.wantsLayer = true; row.layer?.cornerRadius = 5
@@ -2046,7 +2046,7 @@ final class DiveMenu {
     /// The pointer clicked there.
     func chose(_ p: CGPoint) {
         guard let hit = rows.last(where: { $0.box.contains(p) }) else { return }
-        hit.view.layer?.backgroundColor = DEEPDIVE_DEEP.cgColor; leave(0.28)
+        hit.view.layer?.backgroundColor = SWOOPDIVE_DEEP.cgColor; leave(0.28)
     }
     func leave(_ after: Double) { closing += 1; let mine = closing; DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in if let s = self, s.closing == mine { s.show([]) } } }
 }
@@ -2073,7 +2073,7 @@ final class DivePointer {
         edge.fillColor = NSColor.white.cgColor; edge.strokeColor = NSColor.white.cgColor; edge.lineWidth = 3; edge.lineJoin = .round
         edge.shadowColor = NSColor.black.cgColor; edge.shadowOpacity = 0.45; edge.shadowRadius = 2; edge.shadowOffset = CGSize(width: 0, height: -1.5)
         let water = CAGradientLayer(); water.frame = all
-        water.colors = [DEEPDIVE_TEAL.cgColor, DEEPDIVE_DEEP.cgColor]
+        water.colors = [SWOOPDIVE_TEAL.cgColor, SWOOPDIVE_DEEP.cgColor]
         water.startPoint = CGPoint(x: 0.5, y: c / side); water.endPoint = CGPoint(x: 0.5, y: (c - 21) / side)
         let cut = CAShapeLayer(); cut.frame = all; cut.path = shape; cut.strokeColor = NSColor.black.cgColor; cut.lineWidth = 0.4; cut.lineJoin = .round
         water.mask = cut
@@ -2098,7 +2098,7 @@ final class DivePointer {
         p.closeSubpath()
         return p
     }
-    /// Where the mouse is now, from the start of a job on: the pointer is there also while Deepdive only types.
+    /// Where the mouse is now, from the start of a job on: the pointer is there also while SwoopDive only types.
     func rest() {
         if shown { return }
         guard let main = NSScreen.screens.first else { return }
@@ -2136,11 +2136,11 @@ final class DivePointer {
     }
     /// Typing: a small wave from where the pointer stands.
     func pulse() { if shown && !calm { ripple(arrow.position, after: 0) } }
-    /// The user has the mouse: their arrow is back, and Deepdive's stays, pale, where it was.
+    /// The user has the mouse: their arrow is back, and SwoopDive's stays, pale, where it was.
     func dim() { if shown { CATransaction.begin(); CATransaction.setDisableActions(true); arrow.opacity = 0.4; CATransaction.commit(); system.hide(false); shown = false } }
     func ripple(_ to: CGPoint, after glide: Double) {
         let ring = CAShapeLayer(); ring.bounds = CGRect(x: 0, y: 0, width: side, height: side); ring.position = to; ring.contentsScale = 2
-        ring.path = waveRing(12); ring.fillColor = nil; ring.strokeColor = DEEPDIVE_TEAL.cgColor; ring.lineWidth = 1.8; ring.opacity = 0
+        ring.path = waveRing(12); ring.fillColor = nil; ring.strokeColor = SWOOPDIVE_TEAL.cgColor; ring.lineWidth = 1.8; ring.opacity = 0
         CATransaction.begin(); CATransaction.setDisableActions(true)
         win.contentView?.layer?.insertSublayer(ring, below: arrow)
         let grow = CABasicAnimation(keyPath: "transform.scale"); grow.fromValue = calm ? 1 : 0.3; grow.toValue = calm ? 1 : 1.15
@@ -2164,12 +2164,12 @@ func runBadge() -> Never {
     back.wantsLayer = true
     back.layer?.cornerRadius = h / 2
     back.layer?.backgroundColor = NSColor(srgbRed: 0.03, green: 0.07, blue: 0.14, alpha: 0.92).cgColor
-    back.layer?.borderWidth = 1; back.layer?.borderColor = DEEPDIVE_TEAL.withAlphaComponent(0.55).cgColor
+    back.layer?.borderWidth = 1; back.layer?.borderColor = SWOOPDIVE_TEAL.withAlphaComponent(0.55).cgColor
     back.addSubview(BadgeMark(frame: NSRect(x: 4, y: 4, width: 22, height: 22)))
     let words = NSTextField(labelWithString: "")
     back.addSubview(words)
     win.contentView = back
-    func show(_ note: String, title: String = "Deepdive is using this Mac") {
+    func show(_ note: String, title: String = "SwoopDive is using this Mac") {
         let t = NSMutableAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white])
         if !note.isEmpty { t.append(NSAttributedString(string: "   " + note, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor(white: 1, alpha: 0.70)])) }
         words.attributedStringValue = t
@@ -2190,7 +2190,7 @@ func runBadge() -> Never {
         while let l = readLine() {
             guard let d = l.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { continue }
             DispatchQueue.main.async {
-                if let t = o["text"] as? String { show(String(t.prefix(60)), title: String(((o["title"] as? String) ?? "Deepdive is using this Mac").prefix(40))) }
+                if let t = o["text"] as? String { show(String(t.prefix(60)), title: String(((o["title"] as? String) ?? "SwoopDive is using this Mac").prefix(40))) }
                 if let c = o["click"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: true); menu.chose(CGPoint(x: num(c[0]), y: num(c[1]))); send(["evt": "click", "x": num(c[0]), "y": num(c[1])]) } // said back, so that a test can count them
                 if let c = o["move"] as? [Any], c.count == 2 { pointer.go(num(c[0]), num(c[1]), wave: false, over: Swift.min(1, num(o["ms"], 0) / 1000)) }
                 if let m = o["menu"] as? [[String: Any]] { if m.isEmpty { if !menu.rows.isEmpty { menu.leave(0.28) } } else { menu.show(m); pointer.win.orderFrontRegardless() } }

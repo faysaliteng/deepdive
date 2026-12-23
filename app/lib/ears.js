@@ -2,7 +2,7 @@
 /**
  * When is a spoken sentence over, and what of the sound is written down? Sound comes in as samples, the voice detector
  * says "someone speaks", the recogniser turns samples into text. Time is counted in samples, not on a clock, so this
- * runs the same in a test. Sound lives only in memory here, and only while a turn (or "Hey Deepdive") is on.
+ * runs the same in a test. Sound lives only in memory here, and only while a turn (or "Hey SwoopDive") is on.
  *
  * A turn is `tap` (ends by itself at the end of speech) or `hold` (ends when the key is let go). The pause that ends a
  * tap depends on what was said so far: a stop word or a whole simple command needs none to speak of, a sentence more.

@@ -1,8 +1,8 @@
 'use strict';
 /**
- * Deepdive speed settings: Deliberate / Balanced / Fast. One profile decides how much the loop
+ * SwoopDive speed settings: Deliberate / Balanced / Fast. One profile decides how much the loop
  * does per model call, how long it waits for the screen to settle, whether pixels are sent, and
- * which model tier plans a routine step. The user picks it in the panel (or `/deepdive --fast`);
+ * which model tier plans a routine step. The user picks it in the panel (or `/swoopdive --fast`);
  * the loop reads the profile once per run.
  *
  *   deliberate   one small step at a time, a fresh view after every change, screenshots on,

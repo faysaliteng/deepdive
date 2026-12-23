@@ -1,10 +1,10 @@
 'use strict';
 // A smoke test against a real OpenAI-compatible server. It runs only when the environment names one:
-//   DEEPDIVE_LIVE_BASE_URL   e.g. https://<your-server>/v1
-//   DEEPDIVE_LIVE_API_KEY    read into the environment at run time (never written into a file or this test)
-//   DEEPDIVE_LIVE_MODELS     comma-separated model ids (default: the server's first)
+//   SWOOPDIVE_LIVE_BASE_URL   e.g. https://<your-server>/v1
+//   SWOOPDIVE_LIVE_API_KEY    read into the environment at run time (never written into a file or this test)
+//   SWOOPDIVE_LIVE_MODELS     comma-separated model ids (default: the server's first)
 // Without them every case is skipped. The key is read before the seal strips secrets from the environment.
-const LIVE = { base: process.env.DEEPDIVE_LIVE_BASE_URL || '', key: process.env.DEEPDIVE_LIVE_API_KEY || '', models: String(process.env.DEEPDIVE_LIVE_MODELS || '').split(',').map((s) => s.trim()).filter(Boolean) };
+const LIVE = { base: process.env.SWOOPDIVE_LIVE_BASE_URL || '', key: process.env.SWOOPDIVE_LIVE_API_KEY || '', models: String(process.env.SWOOPDIVE_LIVE_MODELS || '').split(',').map((s) => s.trim()).filter(Boolean) };
 require('./helpers/seal');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -13,7 +13,7 @@ const planner = require('../src/planner');
 
 const skip = !LIVE.base || !LIVE.key;
 
-test('live provider: one planner turn per model answers with parseable commands in under 15 s', { skip: skip && 'DEEPDIVE_LIVE_BASE_URL / DEEPDIVE_LIVE_API_KEY not set' }, async () => {
+test('live provider: one planner turn per model answers with parseable commands in under 15 s', { skip: skip && 'SWOOPDIVE_LIVE_BASE_URL / SWOOPDIVE_LIVE_API_KEY not set' }, async () => {
   const models = LIVE.models.length ? LIVE.models : ['default'];
   const view = ['app: Calculator', '[e1] button "1"', '[e2] button "2"', '[e3] button "+"', '[e4] button "="', '[e5] static text "0"'].join('\n');
   const system = planner.systemPrompt ? planner.systemPrompt({}) : 'Answer with one command per line from: press "Label", type "text", key combo, look, done "text".';

@@ -1,8 +1,8 @@
 {
-  "name": "deepdive-app",
-  "productName": "Deepdive",
+  "name": "swoopdive-app",
+  "productName": "SwoopDive",
   "version": "0.8.0",
-  "description": "Deepdive with a window: keys, permissions, jobs and settings.",
+  "description": "SwoopDive with a window: keys, permissions, jobs and settings.",
   "author": "AkronLogic",
   "license": "SEE LICENSE IN ../LICENSE.md",
   "private": true,
@@ -16,8 +16,8 @@
     "electron-builder": "26.18.1"
   },
   "build": {
-    "appId": "com.akronlogic.deepdive",
-    "productName": "Deepdive",
+    "appId": "com.akronlogic.swoopdive",
+    "productName": "SwoopDive",
     "copyright": "AkronLogic",
     "asar": false,
     "npmRebuild": false,
@@ -58,7 +58,7 @@
         ]
       }
     ],
-    "artifactName": "Deepdive-${version}-${os}-${arch}.${ext}",
+    "artifactName": "SwoopDive-${version}-${os}-${arch}.${ext}",
     "mac": {
       "target": [
         {
@@ -80,8 +80,8 @@
       "identity": "-",
       "icon": "icons/icon.png",
       "extendInfo": {
-        "NSAppleEventsUsageDescription": "Deepdive asks you with a system dialog before risky steps.",
-        "NSMicrophoneUsageDescription": "Deepdive listens when you hold the talk button, or for “Hey Deepdive” when you turn that on. The sound is turned into text on this Mac; it is never sent anywhere and never saved."
+        "NSAppleEventsUsageDescription": "SwoopDive asks you with a system dialog before risky steps.",
+        "NSMicrophoneUsageDescription": "SwoopDive listens when you hold the talk button, or for “Hey SwoopDive” when you turn that on. The sound is turned into text on this Mac; it is never sent anywhere and never saved."
       },
       "entitlements": "icons/entitlements.mac.plist",
       "entitlementsInherit": "icons/entitlements.mac.plist"
