@@ -51,11 +51,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     const want = !closed && !!(turn || hands()); if (want !== micOn) { micOn = want; mic(want); changed(); }
     clearTimeout(idle); if (!want && engine) { idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); }
   }
+  let till = 0; let room = false; // the end of the time after a job; the last sentence in it was not meant for us
   const stays = () => on() && s().voiceStay && s().voiceAuto;
   /** The talk goes on: after a job that was spoken, and after our own answer, the next sentence needs no name and no button. */
   function next() {
     if (!owed || speaking || asking) return; const from = owed; owed = ''; if (turn || closed || isBusy() || !stays()) return;
-    falls = 0; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, NEXT); sound(); tell({ text: '', ready, next: true });
+    // Talk in the room that was not for us does not make this time any longer.
+    const ms = room ? till - now() : NEXT; room = false; if (ms < 1500) { tell({ text: '', final: true, rest: true, was: from }); return; }
+    till = now() + ms; falls = 0; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms); sound(); tell({ text: '', ready, next: true });
   }
   function over() { clearTimeout(ended); turn = null; sound(); }
 
@@ -80,7 +83,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (isBusy() && nearlyStop(text)) return stop(text, from);
     if (!s().voiceAuto) { emit({ kind: 'voice_text', text, from }); return { did: 'text' }; }
     spokenJob = true; asking++; said = ''; let r;
-    try { r = await service.say(text, { spoken: true }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
+    try { r = await service.say(text, { spoken: true, open: again }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false;
     emit({ kind: 'voice_did', from, ...r, text }); if (r.error && s().voiceWhy) say(r.error); if (!isBusy() && !r.needsKey && !r.needsAccess && r.did !== 'stop') { owed = place; next(); } return r;
   }
@@ -95,6 +98,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   let said = ''; let short = false;
   /** Reads aloud what the user has to know: the job's messages, its questions and its result. */
   function aloud(e) {
+    if (e.kind === 'ended') room = !!e.passed;
     if (e.kind === 'started') { said = ''; short = !!e.quick; quiet(); return; }
     if (e.kind === 'switched') short = false;
     const why = spokenJob && s().voiceWhy && e.kind === 'ended' && e.status !== 'stopped'; // spoken to, it answers

@@ -31,7 +31,7 @@ function createService(o) {
   let agent = null; let made = ''; let busy = null; let quickTools = null; let hand = null; let last = null; let before = null; let running = Promise.resolve(); let next = 0;
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
   const badge = o.badge || tools.createBadge();
-  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e }); };
+  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e }); };
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
     const why = e.kind === 'ended' && busy && !busy.stopped ? keys.cause(e) : ''; if (why && theClaude()) return;
@@ -135,14 +135,17 @@ function createService(o) {
 
   /** The job by the AI. An account that cannot go on is no end: Claude Code takes the job over, where it is installed. */
   const LATER = 300000; const HEARD = 'This was spoken and written down by a machine. A name, a web address or a word that makes no sense was misheard: take the well-known one that sounds like it, and when several are possible, the one that fits the job. Letters said one after the other spell a word.';
+  /** Heard without the name, in the time after a job: it may be people talking to each other. */
+  const ROOM = 'Nobody said your name: you heard this because you were still listening after your last job, and people in a room also talk to each other. Is it clearly a job for this computer, an answer to your last sentence or a word about that job? Then do it. If not (small talk, a remark, a shout, words for somebody else, a scrap, words that name nothing to open, find, play, write or change), use no tool and answer with this one word only: NOTFORME';
+  const passed = (out, open) => !!open && !!out && !out.actions && /^\W*not\s?for\s?me\W*$/i.test(String(out.message || ''));
   /** What was asked just before, so that "no, dot dev" or "now the same for K2" is understood; and that a sentence was heard, not typed. */
-  function context(spoken) {
+  function context(spoken, open) {
     const b = before && Date.now() - before.at < LATER ? before : null;
-    return [spoken ? HEARD : '', b ? `Just before, the user asked: ${b.tasks.map((x) => `“${x.slice(0, 400)}”`).join(', then: ')}. ${b.status === 'done' ? 'That was done.' : b.status === 'stopped' ? 'The user stopped it.' : 'That did not work.'} ${b.said ? ` You told them: “${b.said}”` : ''} If the words now answer that, correct it, spell it out or go on with it, do the whole job as it is meant now. If they are a job of their own, leave the earlier one alone.` : ''].filter(Boolean).join(' ');
+    return [spoken ? HEARD : '', open ? ROOM : '', b ? `Just before, the user asked: ${b.tasks.map((x) => `“${x.slice(0, 400)}”`).join(', then: ')}. ${b.status === 'done' ? 'That was done.' : b.status === 'stopped' ? 'The user stopped it.' : 'That did not work.'} ${b.said ? ` You told them: “${b.said}”` : ''} If the words now answer that, correct it, spell it out or go on with it, do the whole job as it is meant now. If they are a job of their own, leave the earlier one alone.` : ''].filter(Boolean).join(' ');
   }
 
-  async function runAI(task, app, spoken) {
-    const more = context(spoken);
+  async function runAI(task, app, spoken, open) {
+    const more = context(spoken, open);
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = '';
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
@@ -157,7 +160,7 @@ function createService(o) {
     return out;
   }
 
-  async function run({ task, app = '', spoken = false } = {}) {
+  async function run({ task, app = '', spoken = false, open = false } = {}) {
     let text = String(task || '').trim();
     if (!text) return { ok: false, error: 'Say what Deepdive should do.' };
     if (busy) return { ok: false, error: 'Deepdive is already working. Stop that job first.' };
@@ -166,16 +169,16 @@ function createService(o) {
     if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add a key under AI and keys. Simple commands such as "open Calculator, type 12*34" work without.' };
     const missing = access.list().filter((a) => a.needed && !a.on);
     if (missing.length) return { ok: false, needsAccess: true, error: `${missing.map((a) => a.name).join(' and ')} must be turned on first.` };
-    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], shown: false, by: '' };
+    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], shown: false, by: '', open };
     const work = async () => {
       let out;
       try {
         await away();
         out = steps ? await runQuick(text, steps) : null; last = out ? text : null;
-        if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken); before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), text], status: out.status, said: out.status === 'stopped' ? '' : String(out.message || '').replace(/\s+/g, ' ').slice(0, 400), at: Date.now() }; } }
+        if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; else before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), text], status: out.status, said: out.status === 'stopped' ? '' : String(out.message || '').replace(/\s+/g, ' ').slice(0, 400), at: Date.now() }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
       const past = { at: busy.at, task: text, app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by };
-      busy = null; store.past(past); back(past); send({ kind: 'idle' });
+      busy = null; if (past.status !== 'passed') store.past(past); back(past); send({ kind: 'idle' });
       return past;
     };
     const done = work(); running = done;
@@ -197,13 +200,13 @@ function createService(o) {
     return busy.quick || !agent ? { ok: false } : agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t);
   }
   /** What was said: a stop word, a word to the running job, or the next job. */
-  async function say(text, { spoken = false } = {}) {
+  async function say(text, { spoken = false, open = false } = {}) {
     const t = String(text || '').trim(); if (!t) return { ok: false, did: 'nothing' };
     if (busy && isStop(t)) { await stop(); return { ok: true, did: 'stop' }; }
     if (!busy && isStop(t) && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: 'Nothing is running.' };
     if (busy && !busy.quick) { const r = steer(t); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
     if (busy) { const mine = ++next; await running; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
-    const r = await run({ task: t, spoken }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick };
+    const r = await run({ task: t, spoken, open }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick };
   }
   /** While the user is still talking: the helper and the session with the AI come up, so the first step is not a cold start. No picture is sent. */
   function warm() {
