@@ -461,12 +461,13 @@ function createLiveLoop(deps = {}) {
     // After a password was sent Safari asks whether to keep it, in a sheet that takes the next keys: a Return would say yes. Nobody gave that order, so
     // it is answered with "Not Now", unless the step is a click on the question itself. It is there about 0.3 s after the form was sent, on a slow site later.
     // A sheet with a password field in it is no such question: it asks for a password.
-    const sent = () => { if (r.mayAsk) { r.mayAsk = false; r.sentAt = now(); } };
+    // It is answered at once, so that the next picture is the page and not the question; one that comes later is answered before the next step.
+    const sent = async () => { if (r.mayAsk) { r.mayAsk = false; r.sentAt = now(); await notNow({ name: 'sent' }); } };
     const saveAsked = async () => { const v = await appSnapshot(); const s = v && v.sheet; return s && s.buttons.length >= 2 && !s.secure && speaks(s.words) ? s : null; };
     const notNow = async (call, name, at) => {
       if (!r.sentAt) return false; if (now() - r.sentAt > askMs) { r.sentAt = 0; return false; } let s = null; while (stillGood() && !r.paused && !(s = await saveAsked()) && now() - r.sentAt < saveMs) await sleep(60);
       r.onAsked = false; if (!s || !stillGood() || r.paused) return false; r.sentAt = 0;
-      const f = s.frame; if (call.name === 'click' && (name ? s.buttons.some((b) => b.toLowerCase() === String(name).trim().toLowerCase()) : at && f && at.x >= f.x && at.x <= f.x + f.w && at.y >= f.y && at.y <= f.y + f.h)) { r.onAsked = true; return false; }
+      const f = s.frame; if (call.name === 'click' && !NOT_NOW.test(String(name || '').trim()) && (name ? s.buttons.some((b) => b.toLowerCase() === String(name).trim().toLowerCase()) : at && f && at.x >= f.x && at.x <= f.x + f.w && at.y >= f.y && at.y <= f.y + f.h)) { r.onAsked = true; return false; }
       await native.key({ combo: 'escape' }); for (let i = 0; i < 25 && stillGood() && !r.paused && await saveAsked(); i++) await sleep(60);
       log({ kind: 'not_now' }); return true;
     };
@@ -789,7 +790,10 @@ function createLiveLoop(deps = {}) {
       if (a.proof) await noteExpected(String(a.proof));
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name);
-      if (await notNow(call, byName, aims && !byName && fr ? toPoint(a.x, a.y, fr.meta) : null) && call.name === 'key' && /^(return|enter|space|escape|esc)$/i.test(String(a.combo || '').trim())) return finish({ ok: false, stale: true, reason: 'the browser had asked whether to save the password; that was answered with "not now", so this key was not pressed. Look at the fresh picture' });
+      if (await notNow(call, byName, aims && !byName && fr ? toPoint(a.x, a.y, fr.meta) : null)) {
+        if (call.name === 'key' ? /^esc(ape)?$/i.test(String(a.combo || '').trim()) : call.name === 'click' && NOT_NOW.test(String(byName || '').trim())) return finish({ ok: true, note: 'The browser had asked whether to save the password; that is closed now, nothing was saved in the browser.' });
+        if (call.name === 'key' && /^(return|enter|space)$/i.test(String(a.combo || '').trim())) return finish({ ok: false, stale: true, reason: 'the browser had asked whether to save the password; that was answered with "not now", so this key was not pressed. Look at the fresh picture' });
+      }
       let named = byName ? await byItsName(byName) : null;
       // An app sets the check marks of a closed menu about a second after a change: until then they tell how it was before.
       if (named && named.menu && typeof a.on === 'boolean' && typeof named.state === 'boolean' && r.changedAt && now() - r.changedAt < 1300) { await sleep(1300 - (now() - r.changedAt)); named = await byItsName(byName); }
@@ -835,7 +839,8 @@ function createLiveLoop(deps = {}) {
       if (pt && a.known && !under) return finish({ ok: false, stale: true, reason: 'no known control under that point; look at the new frame first' });
       const was = pt && a.planned != null && r.plan ? r.plan[a.planned] || { under: '' } : null;
       // A list lay open over that place in the picture, and this group has just chosen from it: what stands there now is what was meant.
-      const uncovered = !!was && a.planned > 0 && !!was.el && /^menu item$/.test(was.el.kind) && !!el && !!el.label && !/menu/.test(el.kind);
+      // So it is with the list Safari opens under a field: it is gone after the typing, and the field below it is what was meant.
+      const uncovered = !!was && a.planned > 0 && !!was.el && !!el && ((/^menu item$/.test(was.el.kind) && !!el.label && !/menu/.test(el.kind)) || (lists(r.appInfo, r.mode === 'background') && /^(cell|row|table|list)$/.test(was.el.kind) && !was.el.label && /field/.test(el.kind)));
       if (was && !placed && !uncovered && was.under !== under && !sameSurface(was.el, el) && !isNamed(el, a.target)) return finish({ ok: false, stale: true, reason: `the control at that point changed (${was.under || 'nothing known'}, now ${under || 'nothing known'})` });
       // A web page's elements belong to the browser's helper process, those of an open or save dialog to macOS's panel
       // service: judge them as the app they are shown in, the one in front.
@@ -954,12 +959,13 @@ function createLiveLoop(deps = {}) {
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
         const before = r.bar; r.bar = ''; // the address bar: just opened, or just typed in
         if (call.name === 'click') {
-          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; if (el && /button/.test(String(el.kind || ''))) sent();
+          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null;
           const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(named && named.menu ? { menu: true } : {}) });
+          if (!r.onAsked && el && /button/.test(String(el.kind || ''))) await sent();
           // The entries of a menu that is open only for Deepdive are told, no picture shows them; the person sees them on the overlay.
           let entries = ''; if ((named && named.menu && named.more) || (did && did.menu)) { try { const open = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar); menuOn(open); entries = open.filter((m) => m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} } else menuOn([]);
           // Safari takes a click on this question only from a person's own mouse.
-          if (r.onAsked) { r.onAsked = false; let there = true; for (let i = 0; i < 12 && there; i++) { await sleep(60); there = !!(await saveAsked()); } if (there) { r.sentAt = now(); return finish({ ok: false, under, reason: 'the browser takes that click only from the user themselves. Press escape for "not now", or call ask so that the user clicks it' }); } }
+          if (r.onAsked) { r.onAsked = false; let there = true; for (let i = 0; i < 12 && there; i++) { await sleep(60); there = !!(await saveAsked()); } if (there) { r.sentAt = now(); return finish({ ok: false, under, reason: 'the browser takes that click only from the user themselves. Press escape and go on: it is not needed for the task' }); } }
           return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
         }
         if (call.name === 'drag') {
@@ -993,12 +999,12 @@ function createLiveLoop(deps = {}) {
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) await listGone((focused && focused.frame) || r.clicked, appInfo);
-          if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); sent(); typed++; }
+          if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
           return finish({ ok: true, typed }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
           await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
-          await native.key({ combo: cmd.combo, pid }); if (/^(return|enter)$/i.test(cmd.combo)) sent(); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
+          await native.key({ combo: cmd.combo, pid }); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
         }
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });
@@ -1236,6 +1242,8 @@ const screenText = (t) => String(t || '').replace(/^\s*\[e\d+\]/gm, ' ').replace
 const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).findIndex((x) => sameRect(x.frame, snap.windowFrame)) + 1 : 0);
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
+/** The button that leaves a browser's question unanswered. */
+const NOT_NOW = /^(not now|never for this website|jetzt nicht|nicht jetzt|pas maintenant|plus tard|ahora no|agora não|non adesso|non ora|niet nu|inte nu|ikke nå|ikke nu|nie teraz|не сейчас|şimdi değil|今はしない|以后|以後再說|나중에)$/i;
 const CANCEL = /^(cancel|abbrechen|annuler|cancelar|annulla|annuleren|avbryt|anuluj|отмена|iptal|キャンセル|取消|취소|বাতিল)$/i;
 /** Whole file paths in the task: quoted ones, or without spaces. */
 function filesNamed(task) {

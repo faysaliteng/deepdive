@@ -209,7 +209,7 @@ Deepdive got 3 forms wrong, 2 of them when Edge had put a new tab over the page.
 
 ## The app
 
-![The Deepdive app: a job in plain words on the left, a key being added on the right](assets/app.png)
+![The Deepdive app: a job in plain words, an AI being added, and the box that tells what it does](assets/app.png)
 
 - **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
@@ -299,7 +299,8 @@ API key is needed. This is one picture per step, not the live stream described b
   It pays only when your prompt speaks of buying or paying, after the same pause. Lines that would wipe a disk or run a remote script are refused.
 - **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, Deepdive makes one of 20
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
-  order and never sees that password. What the browser has filled in is used too.
+  order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
+  to save the password itself, Deepdive answers "Not Now".
 - **Your part stays yours.** Card numbers, codes you did not give it, and "I'm not a robot" checks: it goes to the field, says "Your turn", and
   carries on by itself when you are done. It does not solve such checks, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
