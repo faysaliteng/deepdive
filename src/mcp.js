@@ -30,7 +30,7 @@ const INSTRUCTIONS = deep([
 ].join('\n'), process.platform);
 const STR = { type: 'string' }; const NUM = { type: 'number' };
 const ACTS = { title: 'Deepdive', readOnlyHint: false, destructiveHint: true, openWorldHint: true };
-const STEP = { type: 'object', properties: { action: { type: 'string', enum: ['click', 'drag', 'type', 'key', 'scroll', 'open', 'wait', 'look', 'point'] }, x: NUM, y: NUM, x2: NUM, y2: NUM, name: { ...STR, description: 'For a click or point without x and y: the control exactly as it is written on the screen.' }, target: { ...STR, description: 'For click and drag: the control you mean.' }, button: { type: 'string', enum: ['left', 'right'] }, clicks: NUM, text: STR, combo: STR, dx: NUM, dy: NUM, app: STR, ms: NUM, gone: { type: 'boolean' } }, required: ['action'] };
+const STEP = { type: 'object', properties: { action: { type: 'string', enum: ['click', 'drag', 'type', 'key', 'scroll', 'open', 'wait', 'look', 'point'] }, x: NUM, y: NUM, x2: NUM, y2: NUM, name: { ...STR, description: 'For a click or point without x and y: the control exactly as it is written on the screen.' }, on: { type: 'boolean', description: 'For a click by name on a switch, a check box or a format button (bold, centered): the state it shall have. It is only clicked when it is not there yet.' }, target: { ...STR, description: 'For click and drag: the control you mean.' }, button: { type: 'string', enum: ['left', 'right'] }, clicks: NUM, text: STR, combo: STR, dx: NUM, dy: NUM, app: STR, ms: NUM, gone: { type: 'boolean' } }, required: ['action'] };
 const STEPS = { type: 'array', minItems: 1, maxItems: 20, items: STEP };
 const EXPECT = { ...STR, description: 'Text that stands on the screen only once the task is done: the result, a heading, a name. Not what you type or click on the way (for a sum: its result, not the sum). If it is there after the steps, the job ends by itself and you get the last picture; if not, the job stays open.' };
 const TOOLS = deep([
@@ -66,6 +66,7 @@ function strictGate(base = gate) {
 /** @param {object} o `{ createAgent, confirm?, hostBundle?, stepMs?, idleMs?, maxMs?, agentOptions? }` */
 function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 900000, approvals = 'task', agentOptions = {}, inWords = false } = {}) {
   const caller = createCallerSession();
+  let prior = null; // the job before: what it was and how it ended
   let agent = null; let job = null; let idle = null; const elsewhere = new Set();
   const theAgent = () => agent || (agent = createAgent({
     realtime: caller.realtime, confirm, grants: createGrants({ file: require('os').devNull }), judge: createJudge({ gate: strictGate() }),
@@ -82,7 +83,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     const mine = job;
     const t = await Promise.race([mine.ended.then((end) => ({ end })), caller.turn(Math.max(stepMs, ms))]);
     if (t && t.end) {
-      if (job === mine) job = null;
+      if (job === mine) job = null; if (prior) Object.assign(prior, { status: t.end.status, at: Date.now() });
       clearTimeout(idle);
       const e = t.end;
       return say(`Job ended (${e.status}): ${e.message} [${e.actions || 0} actions, ${((e.ms || 0) / 1000).toFixed(1)} s]`, e.status !== 'done', last && e.status === 'done' ? caller.newest() : null);
@@ -91,7 +92,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     if (!t) return { ...say('Still going: an approval dialog is waiting for the user, or they are using the mouse or keyboard. Call deepdive_step with "look" to wait on.'), waiting: true };
     const r = t.results.length ? t.results[t.results.length - 1].result : null;
     const f = t.frame;
-    const words = [r ? (r.theirs ? 'The user did that part themselves. Go on from this picture.' : r.ok === false ? `Not done: ${r.reason || 'refused'}.` : r.check || r.zoom ? r.reason : r.note ? `${r.note}${r.under ? ` Pointed at: ${r.under}.` : ''}` : `Done.${r.under ? ` Under the point: ${r.under}.` : ''}${r.unchanged ? ' Nothing visible changed on the screen after that.' : ''}`) : 'Started.', ...t.notes, f ? `Picture ${f.frameId}, ${Math.round(f.width)}×${Math.round(f.height)} pixels.` : 'No picture.'];
+    const words = [r ? (r.theirs ? 'The user did that part themselves. Go on from this picture.' : r.ok === false ? `Not done: ${r.reason || 'refused'}.` : r.check || r.zoom ? r.reason : r.already ? `Done. It was ${r.already} already.` : r.note ? `${r.note}${r.under ? ` Pointed at: ${r.under}.` : ''}` : `Done.${r.under ? ` Under the point: ${r.under}.` : ''}${r.unchanged ? ' Nothing visible changed on the screen after that.' : ''}`) : 'Started.', ...t.notes, f ? `Picture ${f.frameId}, ${Math.round(f.width)}×${Math.round(f.height)} pixels.` : 'No picture.'];
     return say(words.join(' '), !!(r && r.ok === false && !r.theirs), f);
   }
   async function send(name, args, o = {}) {
@@ -103,6 +104,8 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
   async function step({ action, ...rest } = {}, plan = {}) {
     if (!STEP.properties.action.enum.includes(action)) return say(`Unknown action "${action}".`, true);
     if (action === 'scroll' && rest.x == null && rest.y == null && caller.view()) { const v = caller.view(); rest.x = Math.round(v.width / 2); rest.y = Math.round(v.height / 2); } // without a point: the middle
+    // A name copied with its kind, as the listing says it: button "Save".
+    const full = /^(?:(?:(?:tab|menu|radio|pop-?up|push) )?(?:button|item|bar item)|segment|(?:text |search )?field|text area|check ?box|combo box|pop-?up|link|tab|switch|toggle|slider|image|cell|row|(?:static )?text)? ?["“]([^"“”]+)["”]$/i.exec(String(rest.name || '').trim()); if (full) rest.name = full[1];
     const named = ['click', 'point'].includes(action) && rest.x == null && rest.y == null && !!String(rest.name || '').trim();
     // A path through menus, "Format > Text > Center": one click after the other.
     const path = action === 'click' && named ? String(rest.name).split(/\s+[>›→]\s+/).map((x) => x.trim()).filter(Boolean) : [];
@@ -140,24 +143,28 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     if (inWords && out && job && f && !out.waiting) { try { const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser }); if (w.text) Object.assign(out, { screen: w.text, rich: w.rich }); } catch (_) {} }
     return out;
   }
+  const goesOn = () => !!prior && !prior.finished && prior.status === 'done' && Date.now() - prior.at < 120000;
   async function does(name, a) {
     if (name === 'deepdive_start') {
-      if (job) return say('A job is already running. Finish or stop it first.', true);
-      if (!String(a.task || '').trim()) return say('task is missing.', true);
       const first = a.steps;
       if (first !== undefined && !Array.isArray(first)) return say('steps must be a list of steps.', true);
+      if (job) return first && first.length && (!a.app || !prior || !prior.app || a.app === prior.app) ? steps(first, a.expect) : say('A job is already running. Go on with deepdive_steps, or finish or stop it first.', true);
+      if (!String(a.task || '').trim()) { if (goesOn()) a = { app: prior.app, ...a, task: prior.task }; else return say('task is missing.', true); }
       // A point needs a picture, and there is none yet: what comes before it is done, and the picture after that is the answer.
       const blind = (s) => !!s && (['type', 'key', 'open', 'wait', 'look'].includes(s.action) || (['scroll', 'click'].includes(s.action) && s.x == null && (s.action === 'scroll' || !!s.name))); const cut = first ? first.findIndex((s) => !blind(s)) : -1; const ahead = cut < 0 ? first : first.slice(0, cut);
       caller.reset(); elsewhere.clear();
       const ended = theAgent().run({ task: String(a.task), app: String(a.app || ''), maxMs, ...(a.show === true ? { mode: 'show' } : {}) }).catch((e) => ({ status: 'failed', message: String((e && e.message) || e) }));
-      job = { ended };
+      job = { ended }; prior = { task: String(a.task), app: String(a.app || ''), status: '', at: 0 };
       const r = await answer();
       const got = ahead && ahead.length && job && !r.isError && !r.waiting ? await steps(ahead, cut < 0 ? a.expect : '') : r;
       if (cut >= 0 && job && !got.isError && !got.waiting) got.content[0].text = `${got.content[0].text} Step ${cut + 1} of the ${first.length} and later were not done: a point needs a picture. Here is one; go on from it.`;
       return got;
     }
+    // A job that ended by its expected text while something is not right yet goes on. One that was finished, or that the user stopped, does not.
+    if (!job && (name === 'deepdive_steps' || (name === 'deepdive_step' && a.action !== 'look')) && goesOn()) return does('deepdive_start', { task: prior.task, app: prior.app, steps: name === 'deepdive_step' ? [a] : a.steps, expect: a.expect });
     if (name === 'deepdive_step') return step(a);
     if (name === 'deepdive_steps') return steps(a.steps, a.expect);
+    if (name === 'deepdive_finish' && prior) prior.finished = true;
     if (name === 'deepdive_finish') return send('done', { text: String(a.result || 'Done.') });
     if (name === 'deepdive_stop') { if (!job) return say('No job is running.'); agent.stop('stopped by the client'); const e = await job.ended; job = null; clearTimeout(idle); return say(`Stopped after ${e.actions || 0} actions.`); }
     return null;

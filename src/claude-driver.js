@@ -26,7 +26,7 @@ const RULES = `You are Deepdive. You use the user's own computer for them: you s
  * The sentence planned as the last word, or '' when it cannot be the answer yet: somebody who asks for something wants to hear
  * it, and "the page is open" is not it. What it says is the answer when it holds a number that proves it (a sum) and that was not in the question.
  */
-const ASKS = /\?|\b(tell me|let me know|find out|look up|read (me|out|it|the)|what|which|when|where|who|whose|why|how (many|much|long|high|far|old|big|late|do|does|is|are)|check (if|whether|what|when|how)|sag mir|finde heraus|wann|welche[rsnm]?|wieviel|wie (viele?|hoch|lange|alt|spät)|dime|dis-moi|quand|combien|cu[áa]nd?o)\b/i;
+const ASKS = /\?|(?:^|[.,;:!]\s*|\b(?:and|then|say|know|see|me)\s+)(?:what|which|when|where|who|whose|why|how)\b|\b(tell me|let me know|find out|look up|read (me|out|it|the)|how (many|much|long|high|far|old|big|late)|check (if|whether|what|when|how)|sag mir|finde heraus|wann|welche[rsnm]?|wieviel|wie (viele?|hoch|lange|alt|spät)|dime|dis-moi|quand|combien|cu[áa]nd?o)\b/i;
 function answers(task, say, expect) {
   if (!say || !ASKS.test(task)) return say;
   const bare = (t) => String(t).toLowerCase().replace(/(\d)[ .,'’\u00a0\u202f](?=\d{3})/g, '$1').replace(/\s+/g, ' ').trim(); const proof = bare(expect);

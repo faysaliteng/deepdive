@@ -35,7 +35,7 @@ function screenWords({ snapshot = null, lines = null, menus = null, frame, brows
     const p = at(e.center.x, e.center.y); if (!seen(p)) continue; const words = e.label || ''; const v = e.secure ? '' : String(e.value || '');
     if (!words && !v && !/field|area|button|combo/.test(e.kind)) continue; for (const w of [words, v]) if (plain(w).length > 1) known.add(plain(w));
     const state = STATE.test(e.kind) && /^[01]$/.test(v) ? (v === '1' ? ' (on)' : ' (off)') : v && plain(v) !== plain(words) ? ` = "${cut(v, 80)}"` : '';
-    list.push(`${e.kind}${words ? ` "${cut(words, 60)}"` : ''}${state} ${p.join(',')}${e.focused ? ' has the keyboard' : ''}${e.enabled === false ? ' (disabled)' : ''}${e.secure ? ' (password: the user types it)' : ''}`);
+    list.push(`${words ? `"${cut(words, 60)}" ` : ''}${e.kind}${state} ${p.join(',')}${e.focused ? ' has the keyboard' : ''}${e.enabled === false ? ' (disabled)' : ''}${e.secure ? ' (password: the user types it)' : ''}`);
   }
   if (list.length) out.push(`Controls:\n${list.slice(0, CONTROLS).join('\n')}${list.length > CONTROLS ? `\n(${list.length - CONTROLS} more)` : ''}`);
   if (tabs.length > 1) out.push(`(${tabs.length} tabs are open.)`);

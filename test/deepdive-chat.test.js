@@ -67,3 +67,12 @@ test('chat: the address is encrypted or on this computer; its test needs eyes an
   await assert.rejects(made([{ calls: [['answer', { color: 'unknown' }]] }], []).driver.test(), /does not see pictures/); await assert.rejects(made([{ text: 'Red' }], []).driver.test(), /does not call functions/);
   const l = service([]); l.models = [{ id: 'a', input_modalities: ['text'] }, { id: 'b', input_modalities: ['text', 'image'] }, { id: 'c' }, { id: 'd', architecture: { input_modalities: ['text'] } }, {}]; assert.deepStrictEqual(await listModels({ baseUrl: 'https://ai.example/v1', apiKey: KEY, fetchFn: l.fetch }), ['b', 'c']); l.status = 401; await assert.rejects(listModels({ baseUrl: 'https://ai.example/v1', apiKey: KEY, fetchFn: l.fetch }), /401/);
 });
+
+test('chat: a screen that came in words goes without its picture until a look is asked for or steps fail twice; steps sent as text are understood', async () => {
+  const view = (n, more = {}) => () => ({ content: [{ type: 'text', text: `Done. Picture ${n}, 8×5 pixels.` }, PIC], screen: `In front: App ${n}.`, rich: true, ...more }); const step = (o) => ({ calls: [['deepdive_step', o]] }); const click = step({ action: 'click', name: 'Next' });
+  const x = made([{ calls: [['deepdive_start', { task: 't', steps: '[{"action":"type","text":"a"}]' }]] }, click, click, step({ action: 'look' }), click, click, click, { calls: [['deepdive_finish', { result: 'Ready', say: 'It is ready.' }]] }],
+    [view(1), view(2), view(3), view(4), view(5, { isError: true }), view(6, { isError: true }), view(7, { rich: false }), 'Job ended (done): Ready [9 actions, 1.0 s]']);
+  const r = await x.run('go on'); assert.deepStrictEqual([r.status, r.message], ['done', 'It is ready.']); assert.deepStrictEqual(x.calls[0][1].steps, [{ action: 'type', text: 'a' }]);
+  const pics = (i) => x.asked[i].messages.filter((m) => Array.isArray(m.content)).length; assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7].map(pics), [0, 0, 0, 1, 1, 2, 2]);
+  const views = (i) => x.asked[i].messages.filter((m) => m.role === 'tool' && /In front/.test(m.content)).map((m) => /App (\d)/.exec(m.content)[1]); assert.deepStrictEqual([views(1), views(3), views(7)], [['1'], ['2', '3'], ['6', '7']]);
+});

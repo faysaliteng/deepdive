@@ -296,3 +296,13 @@ test('the first rule: no click without the pointer, whoever asks for it; one tha
   made[1].emit('exit', 1); assert.strictEqual(await b.ready(), false, 'it cannot be shown'); assert.strictEqual(made.length, 4);
   assert.strictEqual(await createBadge().ready(), true, 'none on the real screen in tests');
 });
+
+test('mcp: a job that ended by its expected text goes on with the next step; a finished or a stopped one does not', async () => {
+  const s = setup({ approvals: 'task' }); const { tools } = s; s.shown = 'display 1'; s.onDid = (n) => { s.shown = `display ${n > 1 ? 99 : 1}`; };
+  assert.match(text(await tools.call('deepdive_start', { task: 'sum', app: 'Calculator', steps: [{ action: 'type', text: '9' }, { action: 'type', text: '9' }], expect: '99' })), /Job ended \(done\)/);
+  assert.match(text(await tools.call('deepdive_step', { action: 'look' })), /No job is running/);
+  assert.match(text(await tools.call('deepdive_step', { action: 'key', combo: 'escape' })), /1 step done\. Done\./); assert.strictEqual(s.did.length, 3);
+  assert.match(text(await tools.call('deepdive_start', { app: 'Calculator', steps: [{ action: 'type', text: '5' }] })), /1 step done/, 'a second start while it runs goes on in it'); assert.match(text(await tools.call('deepdive_start', { task: 'other' })), /already running/);
+  await tools.call('deepdive_finish', { result: '99' }); assert.match(text(await tools.call('deepdive_step', { action: 'type', text: '1' })), /No job is running/); assert.match(text(await tools.call('deepdive_start', { app: 'Calculator' })), /task is missing/);
+  await tools.call('deepdive_start', { task: 'x', app: 'Calculator' }); await tools.call('deepdive_stop', {}); assert.match(text(await tools.call('deepdive_step', { action: 'type', text: '1' })), /No job is running/); await tools.close();
+});

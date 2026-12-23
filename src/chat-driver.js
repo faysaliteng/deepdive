@@ -24,10 +24,19 @@ const RED = (() => {
   const head = Buffer.from([0, 0, 0, 64, 0, 0, 0, 64, 8, 2, 0, 0, 0]); const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(192, Buffer.from([220, 20, 20]))]);
   return `data:image/png;base64,${Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(64).fill(row)))), chunk('IEND', Buffer.alloc(0))]).toString('base64')}`;
 })();
+const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 const READING = `
 - After every call you get the screen in words: the controls of the window in front and the text on the screen, each with the x,y of its middle. That is what is there now; read answers from it. Click by name; when a name is there more than once, or a thing has none, click at its x,y. When you must see something itself (a photo, a drawing, a colour, an icon without a name, how things are placed), call deepdive_step with look: then the picture comes too.
-- Formatting is quickest while you write: the shortcut (cmd+b), the words, the shortcut again. What has no shortcut is in the menus, by name.
+- Formatting is done while you write, never by selecting afterwards, and all in one call. Buttons that are (on) or (off) are clicked by name with on: true or on: false. The line itself ends inside the format: its text ends with \\n. A heading and text, with the names this app shows: {"action":"key","combo":"${MOD}+n"}, {"action":"click","name":"bold","on":true}, {"action":"click","name":"align center","on":true}, {"action":"type","text":"The heading\\n"}, {"action":"click","name":"bold","on":false}, {"action":"click","name":"align left","on":true}, {"action":"type","text":"The first line\\nThe second line"}. What has no button is in the menus, by name. If it went wrong, do not repair it piece by piece: select all, delete, and write it again this way.
+- expect is the end of the last thing you wrote, or what only stands there when all is done.
+- Write no more than is needed: result and say are one short sentence each.
 - No calls just to check: every call is a wait for the user. Put the steps up to the end into one call, with expect and say.`;
+/** Some models send the list of steps as text, or the whole call inside it. */
+function unpacked(a) {
+  if (!a || typeof a.steps !== 'string') return a;
+  let x; try { x = JSON.parse(a.steps); } catch (_) { return a; }
+  return Array.isArray(x) ? { ...a, steps: x } : x && Array.isArray(x.steps) ? { ...a, ...x } : a;
+}
 const functions = () => withSay(TOOLS).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
 
 /**
@@ -116,7 +125,7 @@ function createChatDriver({ baseUrl, apiKey, model, tools, name = '', fetchFn = 
           }
           let picture = null; let wanted = false;
           for (const c of m.calls) {
-            let a = null; try { a = JSON.parse(c.args || '{}'); } catch (_) {} const known = list.some((f) => f.function.name === c.name); const t1 = now(); let r;
+            let a = null; try { a = unpacked(JSON.parse(c.args || '{}')); } catch (_) {} const known = list.some((f) => f.function.name === c.name); const t1 = now(); let r;
             if (!a || typeof a !== 'object' || Array.isArray(a) || !known) r = { isError: true, content: [{ type: 'text', text: known ? 'The arguments were no valid JSON object. Send the call again.' : `There is no function ${c.name}.` }] };
             else r = await t.call(c.name, a) || { isError: true, content: [{ type: 'text', text: 'Not done.' }] };
             if (mine.stopped) return await end('stopped', 'You stopped it.');

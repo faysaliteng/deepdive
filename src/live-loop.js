@@ -277,7 +277,7 @@ function createLiveLoop(deps = {}) {
       if (!region) frameMeta = meta;
       r.frames.set(id, { asOf, meta, closer: !!region, pic: fr.frameId });
       if (r.frames.size > 60) r.frames.delete(r.frames.keys().next().value);
-      r.session.sendFrame(fr.jpeg, { frameId: id, capturedAt: fr.capturedAt, width: meta.width, height: meta.height, originX: meta.originX, originY: meta.originY });
+      r.session.sendFrame(fr.jpeg, { frameId: id, capturedAt: fr.capturedAt, width: meta.width, height: meta.height, originX: meta.originX, originY: meta.originY, scale: meta.scale });
       lastSentFrame = id; lastSentAt = now(); lastSeen = seen(st); r.framesSent++; r.timing.frames++;
       emit({ type: 'deepdive', kind: 'frame', runId: r.runId, frameId: id, masked: mask.length });
       if (region && !r.session.pictureFirst) { try { r.session.sendText(`Frame ${id} is the enlarged part (${meta.width}×${meta.height} pixels, its own coordinates).`, { respond: false }); } catch (_) {} }
@@ -528,7 +528,7 @@ function createLiveLoop(deps = {}) {
         many = own.length;
         if (own.length === 1) {
           const c = own[0].center; const hit = await elementAt(c); const el = elFromHit(hit);
-          if (!hit || !hit.hit || bears(el, name) || isNamed(el, name) || sameRect(el.frame, own[0].frame)) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el };
+          if (!hit || !hit.hit || bears(el, name) || isNamed(el, name) || sameRect(el.frame, own[0].frame)) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el, state: /segment|check|radio|switch|toggle/.test(own[0].kind) && /^[01]$/.test(String(own[0].value)) ? own[0].value === '1' : null };
         }
         if (!own.length) {
           const bar = await inMenus(name, false); if (bar) return bar;
@@ -712,6 +712,8 @@ function createLiveLoop(deps = {}) {
       const aims = ['click', 'drag', 'scroll'].includes(call.name);
       const named = byName ? await byItsName(byName) : null;
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
+      // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
+      if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
       let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const to = call.name === 'drag' ? toPoint(a.x2, a.y2, fr.meta) : null;
       if (pt && !call.chained && !r.paused) cursor(pt.x, pt.y, '', false); // on its way while the step is checked
       if ((aims && !pt) || (call.name === 'drag' && !to)) return finish({ ok: false, reason: 'that point is outside the picture' });

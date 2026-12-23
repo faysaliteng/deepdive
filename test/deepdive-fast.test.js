@@ -239,3 +239,15 @@ test('mac: a helper that macOS no longer answers is replaced, once, and the job 
   const w = createWatcher({ native: createMacNative({ helper }) }); assert.strictEqual((await w.start({})).ok, true); assert.deepStrictEqual(log, [['watch_start', false], 'new process', ['watch_start', true]]);
   await w.stop(); stuck = 5; const r = await w.start({}); assert.deepStrictEqual([r.ok, r.error], [false, 'no answer']); assert.strictEqual(log.filter((x) => x === 'new process').length, 2, 'once per start');
 });
+
+test('live: a switch that is where it shall be is left alone; a menu, its open items and words that only the picture shows are clicked by name', async () => {
+  const bar = [{ title: 'Apple', bar: true, x: 0, y: 0, w: 20, h: 20 }, { title: 'Format', bar: true, x: 60, y: 0, w: 40, h: 20 }]; let menu = bar; const asked = [];
+  const pc = computer({ controls: [{ kind: 'segment', label: 'bold', value: '1', role: 'AXCheckBox', x: 100, y: 100 }, { kind: 'segment', label: 'align center', value: '0', role: 'AXRadioButton', x: 140, y: 100 }], native: { menus: async () => ({ ok: true, items: menu }) },
+    words: async ({ find }) => { asked.push(find); return find === 'Read more' ? [{ text: 'Read more', x: 300, y: 300, w: 60, h: 12, mx: 300, my: 300, mw: 60, mh: 12, whole: true }, { text: 'To read more, sign in', x: 300, y: 340, w: 160, h: 12, mx: 320, my: 340, mw: 60, mh: 12, whole: false }] : find === 'Reply' ? [1, 2].map((i) => ({ text: 'Reply', x: 300, y: 100 * i, w: 30, h: 12, mx: 300, my: 100 * i, mw: 30, mh: 12, whole: true })) : []; } });
+  await pc.begin('make it bold');
+  const on = await pc.do('click', { name: 'bold', on: true }); assert.deepStrictEqual([on.ok, on.already, pc.clicks()], [true, 'on', 0]); await pc.do('click', { name: 'align center', on: true }); await pc.do('click', { name: 'bold', on: false }); assert.deepStrictEqual(pc.calls.map((c) => c[1].x), [140, 100]);
+  assert.strictEqual((await pc.do('click', { name: 'Format' })).ok, true); assert.deepStrictEqual([pc.calls[2][1].x, pc.calls[2][1].y], [80, 10]);
+  menu = [...bar, { title: 'Center', x: 60, y: 40, w: 100, h: 20 }, { title: 'Table…', x: 60, y: 60, w: 100, h: 20, enabled: false }]; assert.strictEqual((await pc.do('click', { name: 'Center' })).ok, true); assert.deepStrictEqual([pc.calls[3][1].x, pc.calls[3][1].y], [110, 50]);
+  menu = bar; const seen = await pc.do('click', { name: 'Read more' }); assert.strictEqual(seen.ok, true); assert.deepStrictEqual([pc.calls[4][1].x, pc.calls[4][1].y], [330, 306], 'the words that stand alone, not those in a sentence');
+  const two = await pc.do('click', { name: 'Reply' }); assert.strictEqual(two.ok, false); assert.match(two.reason, /2 times/); assert.ok(asked.length && pc.clicks() === 5); assert.ok(pc.frames.every((f) => f.scale === 1), 'who gets a picture can tell its pixels from points'); await pc.end();
+});
