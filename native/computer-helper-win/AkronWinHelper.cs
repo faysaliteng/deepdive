@@ -98,6 +98,9 @@ public static class Native {
   [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetWindowsHookEx(int id, HookProc p, IntPtr mod, uint thread);
   [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetSystemCursor(IntPtr cur, uint id);
+  [StructLayout(LayoutKind.Sequential)] public struct CURSORINFO { public int cbSize; public int flags; public IntPtr hCursor; public POINT at; }
+  [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO i);
+  [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr inst, IntPtr id);
   [DllImport("user32.dll")] public static extern IntPtr CreateIconIndirect(ref ICONINFO i);
   [DllImport("user32.dll")] public static extern IntPtr CopyIcon(IntPtr i);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);
@@ -1059,6 +1062,8 @@ public static class Helper {
   }
   /// While Deepdive works, the system's own arrow is Deepdive's: there is one pointer on the screen, at the real place.
   static bool arrowIsOurs = false;
+  /// Every pointer the system has: arrow, text, busy, cross, up, the five for sizes, no, hand, starting, help.
+  static readonly uint[] SHAPES = { 32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651 };
   static void OurArrow(bool on) {
     if (on == arrowIsOurs) return; arrowIsOurs = on;
     if (!on) { Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); return; } // the user's own pointers, as they set them
@@ -1068,7 +1073,7 @@ public static class Helper {
       IntPtr c = b.GetHbitmap(Color.FromArgb(0)), m; using (Bitmap mono = new Bitmap(side, side, PixelFormat.Format1bppIndexed)) m = mono.GetHbitmap();
       Native.ICONINFO i = new Native.ICONINFO(); i.fIcon = false; i.xHotspot = i.yHotspot = tip; i.hbmColor = c; i.hbmMask = m;
       IntPtr cur = Native.CreateIconIndirect(ref i); Native.DeleteObject(c); Native.DeleteObject(m);
-      if (cur != IntPtr.Zero) foreach (uint id in new uint[] { 32512, 32513, 32649, 32650, 32514 }) Native.SetSystemCursor(Native.CopyIcon(cur), id); // arrow, text, hand, starting, busy (each call takes its copy)
+      if (cur != IntPtr.Zero) foreach (uint id in SHAPES) Native.SetSystemCursor(Native.CopyIcon(cur), id); // each call takes its copy
     }
   }
   static void Badge() {
@@ -1082,36 +1087,59 @@ public static class Helper {
       Native.POINT o; o.X = 0; o.Y = 0; Rectangle m = MonitorRect(Native.MonitorFromPoint(o, 1));
       using (Bitmap b = SignPicture(t, n)) { at = new Rectangle(m.X + (m.Width - b.Width) / 2, m.Y + (int)(3 * ui), b.Width, b.Height); sign.Paint(b, at.X, at.Y, 255); }
     };
-    // The way to the next click (a pale arrow gliding there) and the wave where it clicks or types.
-    int side = (int)(80 * ui); double[] from = { 0, 0 }, to = { 0, 0 }; long glideAt = -1, waveAt = -1; int glide = 0; bool placed = false, clean = true;
+    // The arrow on its way to the next click, and wherever the system does not show ours; and a wave at every click. Each wave has
+    // a window of its own, so that quick clicks do not take each other's wave away.
+    int side = (int)(80 * ui); double[] from = { 0, 0 }, to = { 0, 0 }; long glideAt = -1, clickAt = -1; int glide = 0; bool placed = false, resting = false, strong = false;
+    const int WAVE = 400; Overlay[] rings = new Overlay[6]; long[] ringAt = new long[6]; double[][] ringTo = new double[6][]; bool[] told = new bool[6]; int next = 0;
+    for (int i = 0; i < rings.Length; i++) { rings[i] = new Overlay(); ringAt[i] = -1; ringTo[i] = to; }
+    Dictionary<IntPtr, bool> known = new Dictionary<IntPtr, bool>(); foreach (uint id in SHAPES) { IntPtr h = Native.LoadCursor(IntPtr.Zero, new IntPtr((int)id)); if (h != IntPtr.Zero) known[h] = true; }
+    int[] drawn = null; // where the arrow stands now, and how strong
+    Action<Overlay> clear = delegate (Overlay o) { using (Bitmap e = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) o.Paint(e, 0, 0, 0); };
     System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); tick.Interval = 15; int beat = 0;
     Action draw = delegate {
-      long now = clock.ElapsedMilliseconds; bool gliding = glideAt >= 0 && now - glideAt < glide; double k = gliding ? (now - glideAt) / (double)glide : 1; k = k * k * (3 - 2 * k);
-      double x = from[0] + (to[0] - from[0]) * k, y = from[1] + (to[1] - from[1]) * k; bool waving = waveAt >= 0 && now >= waveAt && now - waveAt < 400;
-      if (!gliding && !waving) { if (!clean) { using (Bitmap e = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) wave.Paint(e, (int)to[0], (int)to[1], 0); clean = true; } if (waveAt < 0 || now - waveAt >= 400) tick.Interval = 200; return; }
-      clean = false;
-      using (Bitmap b = new Bitmap(side, side, PixelFormat.Format32bppPArgb)) {
-        using (Graphics g = Smooth(b)) {
-          if (waving) {
-            double p = (now - waveAt) / 400.0, e = 1 - (1 - p) * (1 - p), rr = 12 * ui * (0.3 + 0.85 * e); PointF[] ring = new PointF[90];
+      if (resting) return; long now = clock.ElapsedMilliseconds; bool gliding = glideAt >= 0 && now - glideAt < glide, moving = gliding;
+      double k = gliding ? (now - glideAt) / (double)glide : 1; k = k * k * (3 - 2 * k); int[] want = null;
+      if (gliding) want = new int[] { (int)Math.Round(from[0] + (to[0] - from[0]) * k), (int)Math.Round(from[1] + (to[1] - from[1]) * k), strong ? 255 : 150 };
+      else if (arrowIsOurs) {
+        Native.CURSORINFO c = new Native.CURSORINFO(); c.cbSize = Marshal.SizeOf(typeof(Native.CURSORINFO)); bool got = Native.GetCursorInfo(ref c);
+        // A click without the mouse has its arrow where it clicks. An app with a pointer of its own, or none, gets ours drawn over it.
+        bool away = placed && clickAt >= 0 && now - clickAt > glide + 80 && now - clickAt < 1500 && got && Math.Abs(c.at.X - to[0]) + Math.Abs(c.at.Y - to[1]) > 3;
+        if (away) want = new int[] { (int)to[0], (int)to[1], 255 }; else if (got && (c.flags != 1 || !known.ContainsKey(c.hCursor))) { want = new int[] { c.at.X, c.at.Y, 255 }; moving = drawn == null || drawn[0] != want[0] || drawn[1] != want[1]; }
+      }
+      if (want == null) { if (drawn != null) { clear(wave); drawn = null; } }
+      else if (drawn == null || drawn[0] != want[0] || drawn[1] != want[1] || drawn[2] != want[2]) {
+        using (Bitmap b = new Bitmap(side, side, PixelFormat.Format32bppPArgb)) { using (Graphics g = Smooth(b)) DrawArrow(g, side / 2f, side / 2f, true); wave.Paint(b, want[0] - side / 2, want[1] - side / 2, (byte)want[2]); }
+        drawn = want;
+      }
+      for (int r = 0; r < rings.Length; r++) {
+        if (ringAt[r] < 0 || now < ringAt[r]) { if (ringAt[r] >= 0) moving = true; continue; }
+        if (now - ringAt[r] >= WAVE && told[r]) { ringAt[r] = -1; clear(rings[r]); continue; }
+        moving = true; bool first = !told[r]; if (calm && !first) continue; // without motion: one still ring
+        using (Bitmap b = new Bitmap(side, side, PixelFormat.Format32bppPArgb)) {
+          using (Graphics g = Smooth(b)) {
+            double p = calm ? 0 : Math.Min(0.98, (now - ringAt[r]) / (double)WAVE), e = calm ? 0.7 : 1 - (1 - p) * (1 - p), rr = 12 * ui * (0.3 + 0.85 * e); PointF[] ring = new PointF[90];
             for (int i = 0; i < ring.Length; i++) { double a = i * 2 * Math.PI / ring.Length, q = rr + 0.9 * ui * Math.Sin(a * 9); ring[i] = new PointF((float)(side / 2 + Math.Cos(a) * q), (float)(side / 2 + Math.Sin(a) * q)); }
             using (Pen t = new Pen(Color.FromArgb((int)(255 * (1 - p)), TEAL), 1.8f * ui)) g.DrawPolygon(t, ring);
           }
-          if (gliding) DrawArrow(g, side / 2f, side / 2f, true);
+          rings[r].Paint(b, (int)Math.Round(ringTo[r][0]) - side / 2, (int)Math.Round(ringTo[r][1]) - side / 2, 255);
         }
-        wave.Paint(b, (int)Math.Round(x) - side / 2, (int)Math.Round(y) - side / 2, gliding ? (byte)150 : (byte)255);
+        if (first) { told[r] = true; rings[r].OnTop(); if (ringTo[r].Length == 3) Send(D("evt", "click", "x", ringTo[r][0], "y", ringTo[r][1])); }
       }
+      int pace = moving ? 15 : 60; if (tick.Interval != pace) tick.Interval = pace;
     };
-    tick.Tick += delegate { draw(); if (++beat % 5 == 0 || tick.Interval > 100) { sign.OnTop(); wave.OnTop(); } };
-    Action<double, double, bool, double> go = delegate (double x, double y, bool ripple, double over) {
-      long now = clock.ElapsedMilliseconds; bool same = placed && Math.Abs(to[0] - x) < 1 && Math.Abs(to[1] - y) < 1;
-      if (!same) { Native.POINT c; Native.GetCursorPos(out c); from = placed ? new double[] { to[0], to[1] } : new double[] { c.X, c.Y }; to = new double[] { x, y }; glide = calm ? 0 : (int)(over > 0 ? over : Math.Min(240, 90 + Math.Sqrt(Math.Pow(x - from[0], 2) + Math.Pow(y - from[1], 2)) / 5)); glideAt = now; placed = true; }
-      if (ripple && !calm) waveAt = Math.Max(now, glideAt + glide);
+    tick.Tick += delegate { draw(); if (++beat % 5 == 0) { sign.OnTop(); wave.OnTop(); } };
+    Action<double[], long> ripples = delegate (double[] at2, long when) { int r = next; next = (next + 1) % rings.Length; ringTo[r] = at2; ringAt[r] = when; told[r] = false; };
+    Action<double, double, bool, double> go = delegate (double x, double y, bool click, double over) {
+      long now = clock.ElapsedMilliseconds; bool same = placed && Math.Abs(to[0] - x) < 1 && Math.Abs(to[1] - y) < 1; strong = click;
+      if (!same) { Native.POINT c; Native.GetCursorPos(out c); from = placed ? new double[] { to[0], to[1] } : new double[] { c.X, c.Y }; to = new double[] { x, y }; glide = calm ? 0 : (int)(over > 0 ? over : click ? 40 : Math.Min(240, 90 + Math.Sqrt(Math.Pow(x - from[0], 2) + Math.Pow(y - from[1], 2)) / 5)); glideAt = now; placed = true; }
+      if (click) { clickAt = now; ripples(new double[] { x, y, 1 }, Math.Max(now, glideAt + glide)); } else clickAt = -1; // three numbers: a click, and it is reported
       OurArrow(true); tick.Interval = 15; draw();
     };
+    Action rest = delegate { OurArrow(false); placed = false; resting = true; tick.Stop(); title = ""; note = null; clear(sign); clear(wave); drawn = null; for (int r = 0; r < rings.Length; r++) { ringAt[r] = -1; clear(rings[r]); } };
+    Action wake = delegate { if (!resting) return; resting = false; tick.Interval = 15; tick.Start(); };
     bool visible = Environment.GetEnvironmentVariable("DEEPDIVE_SHOW_IN_CAPTURE") == "1";
-    sign.Show(); wave.Show(); show("Deepdive is using this PC", ""); sign.KeepOut(visible); wave.KeepOut(visible);
-    title = ""; show("Deepdive is using this PC", ""); clean = false; draw(); tick.Start();
+    sign.Show(); wave.Show(); foreach (Overlay o in rings) o.Show(); show("Deepdive is using this PC", ""); sign.KeepOut(visible); wave.KeepOut(visible); foreach (Overlay o in rings) o.KeepOut(visible);
+    title = ""; show("Deepdive is using this PC", ""); clear(wave); foreach (Overlay o in rings) clear(o); draw(); tick.Start();
     IntPtr hwnd = sign.Handle; Action close = delegate { OurArrow(false); };
     Thread reader = new Thread(delegate () {
       StreamReader i = Input(); string l; JavaScriptSerializer j = Json();
@@ -1119,10 +1147,11 @@ public static class Helper {
         while ((l = i.ReadLine()) != null) {
           Dictionary<string, object> o; try { o = j.DeserializeObject(l) as Dictionary<string, object>; } catch (Exception) { continue; } if (o == null) continue;
           sign.BeginInvoke((Action)delegate {
+            if (Yes(o, "hide")) { rest(); return; } if (!Yes(o, "dim") && !(Get(o, "cursor") is bool && !(bool)Get(o, "cursor"))) wake();
             if (Get(o, "text") is string) show(o.ContainsKey("title") ? Clip(Str(o, "title"), 40) : "Deepdive is using this PC", Clip(Str(o, "text"), 60));
             object[] c = Get(o, "click") as object[]; if (c != null && c.Length == 2) go(Num(c[0], 0), Num(c[1], 0), true, 0);
             c = Get(o, "move") as object[]; if (c != null && c.Length == 2) go(Num(c[0], 0), Num(c[1], 0), false, Math.Min(1000, Num(o, "ms", 0)));
-            if (Yes(o, "pulse") && !calm) { if (!placed) { Native.POINT p; Native.GetCursorPos(out p); to = new double[] { p.X, p.Y }; from = to; placed = true; } waveAt = clock.ElapsedMilliseconds; tick.Interval = 15; }
+            if (Yes(o, "pulse") && !calm) { Native.POINT p; Native.GetCursorPos(out p); ripples(placed ? new double[] { to[0], to[1] } : new double[] { p.X, p.Y }, clock.ElapsedMilliseconds); tick.Interval = 15; }
             if (Yes(o, "dim")) { OurArrow(false); placed = false; }
             object cu = Get(o, "cursor"); if (cu is bool) { OurArrow((bool)cu); if (!(bool)cu) placed = false; }
           });
@@ -1132,7 +1161,7 @@ public static class Helper {
       Environment.Exit(0); // the parent closed it, or is gone
     });
     reader.IsBackground = true; reader.Start();
-    Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id, "hidden", sign.Hidden && wave.Hidden));
+    Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id, "hidden", sign.Hidden && wave.Hidden && Array.TrueForAll(rings, delegate (Overlay o) { return o.Hidden; })));
     try { Application.Run(); } finally { OurArrow(false); }
   }
 }

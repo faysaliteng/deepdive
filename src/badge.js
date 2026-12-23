@@ -7,7 +7,7 @@ const { spawn } = require('child_process');
 
 function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform = process.platform } = {}) {
   const win = platform === 'win32';
-  let child = null; let ready = null; let up = null; let text = ''; let last = null; let ending = null; const seen = [];
+  let child = null; let ready = null; let up = null; let text = ''; let last = null; let ending = null; let idle = null; const seen = [];
   function start() {
     // Unit tests never put anything on the real screen.
     if (spawnFn === spawn && process.env.NODE_TEST_CONTEXT) return false;
@@ -35,7 +35,7 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
   const tell = (o) => { if (child) try { child.stdin.write(`${JSON.stringify(o)}\n`); } catch (_) {} };
   return {
     /** Show the sign, with `note` after its name. */
-    show(note = '', title = '') { if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; last = { text: note, ...(title ? { title } : {}) }; tell(last); },
+    show(note = '', title = '') { clearTimeout(idle); if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; last = { text: note, ...(title ? { title } : {}) }; tell(last); },
     /**
      * Is the pointer on the screen? Waits for it, and starts one that is gone again, once. False: it cannot be shown, and then
      * Deepdive does not click. True also where there is none to show (unit tests, another platform).
@@ -60,8 +60,10 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     /** The user has the mouse: the pointer stays, pale, where it was. */
     dim() { tell({ dim: true }); },
     /** The job is over: the sign says so for a moment, so that also after a job of a second it is clear who it was. A task that goes on in a next job keeps the same sign. */
-    done(ms = 4000, title = 'Deepdive is done') { if (!child || ending) return; tell({ text: '', title }); tell({ cursor: false }); ending = setTimeout(() => this.hide(), ms); if (ending.unref) ending.unref(); },
-    hide() { clearTimeout(ending); ending = null; const c = child; child = null; ready = null; if (c) { try { c.stdin.end(); } catch (_) {} const kill = () => { try { c.kill('SIGTERM'); } catch (_) {} }; if (win) { const t = setTimeout(kill, 3000); if (t.unref) t.unref(); } else kill(); } }, // on Windows it first gives the user their own pointer back
+    done(ms = 4000, title = 'Deepdive is done') { if (!child || ending) return; tell({ text: '', title }); tell({ cursor: false }); ending = setTimeout(() => (win ? this.rest() : this.hide()), ms); if (ending.unref) ending.unref(); },
+    /** Nothing on the screen, but ready: on Windows a new one takes seconds to start. Ten minutes later it ends. */
+    rest() { clearTimeout(ending); ending = null; text = null; if (!child) return; tell({ hide: true }); clearTimeout(idle); idle = setTimeout(() => this.hide(), 600000); if (idle.unref) idle.unref(); },
+    hide() { clearTimeout(ending); clearTimeout(idle); ending = null; const c = child; child = null; ready = null; if (c) { try { c.stdin.end(); } catch (_) {} const kill = () => { try { c.kill('SIGTERM'); } catch (_) {} }; if (win) { const t = setTimeout(kill, 3000); if (t.unref) t.unref(); } else kill(); } }, // on Windows it first gives the user their own pointer back
     /** Its process id once it is on the screen; 0 when there is none. */
     pid: async () => (ready && !win ? ready : 0), // on Windows the sign keeps itself out of every picture
   };
