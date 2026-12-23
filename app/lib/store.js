@@ -7,8 +7,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: false, voiceAuto: true, voiceWhy: true, welcomed: false };
-const KEYED = ['openai', 'gemini']; // the ones that need a key; 'claude' is the Claude Code of this computer
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '', service: '' }, serviceUrl: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: false, voiceAuto: true, voiceWhy: true, voiceStay: true, welcomed: false };
+const KEYED = ['openai', 'gemini', 'service']; // the ones with a key; 'service' is any other AI service, at serviceUrl; 'claude' is the Claude Code of this computer
 const ALLOWED = { backend: [...KEYED, 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const HISTORY = 50;
 
@@ -25,7 +25,7 @@ function createStore({ dir, cipher = null }) {
     const out = {};
     for (const [k, d] of Object.entries(DEFAULTS)) {
       const v = s[k];
-      if (k === 'models') out.models = { openai: String((v && v.openai) || '').trim().slice(0, 80), gemini: String((v && v.gemini) || '').trim().slice(0, 80) };
+      if (k === 'models') out.models = Object.fromEntries(KEYED.map((b) => [b, String((v && v[b]) || '').trim().slice(0, 120)]));
       else out[k] = typeof v !== typeof d || (ALLOWED[k] && !ALLOWED[k].includes(v)) ? d : v;
     }
     return out;

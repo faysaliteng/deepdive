@@ -92,7 +92,7 @@ test('claude: a sentence that came with the proof ends the job at once; without 
 test('mcp: the sentence is offered only to a driver that reads it out', async () => {
   const { PassThrough } = require('stream'); const { serve } = require('../src/mcp');
   const list = async () => { const input = new PassThrough(); const output = new PassThrough(); let got = ''; output.on('data', (d) => { got += d; }); const over = serve({ tools: { close: async () => {} }, input, output }); input.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'); input.end(); await over; return JSON.parse(got).result.tools.filter((t) => t.inputSchema.properties.say).map((t) => t.name); };
-  assert.deepStrictEqual(await list(), []); process.env.DEEPDIVE_SAY = '1'; try { assert.deepStrictEqual(await list(), ['deepdive_start', 'deepdive_steps']); } finally { delete process.env.DEEPDIVE_SAY; }
+  assert.deepStrictEqual(await list(), []); process.env.DEEPDIVE_SAY = '1'; try { assert.deepStrictEqual(await list(), ['deepdive_start', 'deepdive_steps', 'deepdive_finish']); } finally { delete process.env.DEEPDIVE_SAY; }
 });
 
 test('claude: a planned last word counts as the answer only when it is one', () => {

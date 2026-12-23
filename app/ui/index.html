@@ -58,6 +58,15 @@
       <p class="soft" id="key-safe"></p>
     </form>
     <div id="providers"></div>
+    <form id="service-form" class="card">
+      <div class="row"><strong>Another AI service</strong><span class="grow"></span><span class="good" id="service-state"></span></div>
+      <p class="soft">Any service with the OpenAI chat format works, when its model sees pictures and calls functions. Also one on this computer.</p>
+      <label>Address<input id="service-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1"></label>
+      <label>Key<input id="service-key" type="password" autocomplete="off" spellcheck="false"></label>
+      <label>Model<input id="service-model" list="service-models" autocomplete="off" spellcheck="false"></label><datalist id="service-models"></datalist>
+      <div class="row"><button class="main" id="service-save">Test and save</button><button type="button" id="service-list">Show its models</button><button type="button" id="service-use" hidden>Use this one</button><button type="button" id="service-remove" hidden>Remove</button></div>
+      <p class="soft" id="service-note">The test sends a red square, nothing of your screen. While a job runs, this service receives pictures of your screen.</p>
+    </form>
     <p class="soft">Get a key: <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI</a>, <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>. No key? <a href="#claude" data-go="claude">Use Deepdive from Claude</a>.</p>
   </section>
 
@@ -104,7 +113,8 @@
       <p id="voice-how"></p>
       <label>When you stop talking<select id="voiceAuto"><option value="yes">Send at once</option><option value="no">Show the text first</option></select></label>
       <label id="voice-language">Language you speak<select id="voiceLanguage"></select></label>
-      <label class="tick"><input type="checkbox" id="voiceWhy"> Say aloud why, when it cannot do what I said</label>
+      <label class="tick"><input type="checkbox" id="voiceWhy"> Answer me aloud when I talk to it</label>
+      <label class="tick"><input type="checkbox" id="voiceStay"> After a job, stay open and listen for what I want next</label>
       <label class="tick"><input type="checkbox" id="voiceWake"> Answer when I say “Hey Deepdive”</label>
       <p class="soft">The microphone then stays on, and a red dot shows it. What is not for Deepdive is forgotten at once.</p>
     </div>

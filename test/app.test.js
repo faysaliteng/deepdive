@@ -3,7 +3,7 @@ require('./helpers/seal');
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const { parse } = require('../app/lib/quick'); const keys = require('../app/lib/keys'); const claude = require('../app/lib/claude');
-const { createStore } = require('../app/lib/store'); const { createService } = require('../app/lib/service');
+const { createStore } = require('../app/lib/store'); const { baseOf } = require('../src/chat-driver'); const { createService } = require('../app/lib/service');
 
 const KEY = `sk-${'x'.repeat(20)}wxyz`; // made up
 const cipher = { encrypt: (s) => Buffer.from(s).reverse().toString('base64'), decrypt: (b) => Buffer.from(b, 'base64').reverse().toString() };
@@ -30,7 +30,7 @@ test('app: a key is recognised, tried without sending anything, and never repeat
 test('app: keys and jobs rest encrypted, the window sees four characters, and without a cipher nothing private is written', () => {
   const dir = temp(); const s = createStore({ dir, cipher }); s.setKey('openai', KEY); s.save({ task: 'secret job' }); s.past({ at: 1, task: 'past job' });
   for (const f of fs.readdirSync(dir)) { const t = fs.readFileSync(path.join(dir, f), 'utf8'); assert.ok(!/sk-x|secret job|past job/.test(t), f); if (process.platform !== 'win32') assert.strictEqual(fs.statSync(path.join(dir, f)).mode & 0o77, 0, f); }
-  const again = createStore({ dir, cipher }); assert.strictEqual(again.key('openai'), KEY); assert.deepStrictEqual(again.keyInfo(), { openai: { saved: true, end: 'wxyz' }, gemini: { saved: false } }); assert.strictEqual(again.jobs().saved[0].task, 'secret job');
+  const again = createStore({ dir, cipher }); assert.strictEqual(again.key('openai'), KEY); assert.deepStrictEqual(again.keyInfo(), { openai: { saved: true, end: 'wxyz' }, gemini: { saved: false }, service: { saved: false } }); assert.strictEqual(again.jobs().saved[0].task, 'secret job');
   again.removeKey('openai'); assert.ok(!fs.existsSync(path.join(dir, 'keys.bin')));
   const open = temp(); const o = createStore({ dir: open }); o.setKey('gemini', 'AIza1'); o.past({ task: 'x' }); assert.strictEqual(o.key('gemini'), 'AIza1'); assert.deepStrictEqual(fs.readdirSync(open), []);
   o.set({ backend: 'nobody', approvals: 'never', speed: 'fast', more: 1 }); assert.deepStrictEqual([o.settings().backend, o.settings().approvals, o.settings().speed, o.settings().more], ['openai', 'task', 'fast', undefined]);
@@ -47,13 +47,14 @@ test('app: Claude gets one more tool, keeps its other settings and a copy of the
   assert.strictEqual(claude.commandLine(entry, 'darwin'), "claude mcp add --scope user deepdive --env ELECTRON_RUN_AS_NODE=1 -- '/a b/Deepdive' '/x/deepdive.js' 'mcp'");
 });
 
-function setup({ on = true, answer = null } = {}) {
+function setup({ on = true, answer = null, chat = null } = {}) {
   const x = { events: [], calls: [], runs: [], stops: [], made: [], away: 0, back: 0 };
   x.store = createStore({ dir: temp(), cipher });
   const core = {
     createRealtime: (o) => ({ ...o, model: o.model || 'usual', available: () => true, open: async () => { if (/bad/.test(o.apiKey)) throw new Error('invalid api key'); return { close() {} }; } }),
     createAgent: (o) => { x.made.push(o); return { native: { ping: async () => ({ version: 1 }) }, see: async () => ({ snapshot: { app: { name: 'Notes' }, elements: [1, 2] } }), run: async (r) => { x.runs.push({ ...r, backend: o.realtime().backend }); o.emit({ kind: 'started', task: r.task }); o.emit({ kind: 'frame' }); const end = await new Promise((res) => { x.finish = res; }); o.emit({ kind: 'ended', ...end }); return end; }, stop: (why) => { x.stops.push(why); x.finish({ status: 'stopped', message: 'stopped' }); }, steer: (t) => ({ ok: true, t }), resume: () => true, close: async () => {} }; },
   };
+  if (chat) Object.assign(core, { baseOf, createChatDriver: (o) => { baseOf(o.baseUrl); const d = { o, name: new URL(o.baseUrl).hostname, model: o.model, busy: () => !!d.end, warm() {}, close() {}, stop: () => { d.end({ status: 'stopped', message: 'You stopped it.' }); }, steer: (t) => { x.word = t; return { ok: true }; }, test: async () => chat(o), run: ({ task, onEvent }) => new Promise((res) => { x.chat = d; onEvent({ kind: 'started', task }); d.end = (e) => { d.end = null; onEvent({ kind: 'ended', ...e }); res(e); }; }) }; x.chat = x.chat || d; return d; } });
   const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => ({ hud: {}, emit: f }), askWithDialog: async () => false,
     createDeepdiveTools: () => ({ call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
   x.service = createService({ core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
@@ -90,4 +91,15 @@ test('app: the check says what works, and the windows cannot run scripts from el
   for (const f of ['index.html', 'bar.html']) { const t = fs.readFileSync(path.join(dir, 'ui', f), 'utf8'); assert.match(t, /default-src 'none'; script-src 'self'/); assert.ok(!/<script(?! src="(app|bar)\.js")|\son\w+=/.test(t), f); }
   for (const f of ['ui/app.js', 'ui/bar.js']) assert.ok(!/innerHTML|insertAdjacentHTML|eval\(/.test(fs.readFileSync(path.join(dir, f), 'utf8')), f);
   const main = fs.readFileSync(path.join(dir, 'main.js'), 'utf8'); assert.match(main, /contextIsolation: true, nodeIntegration: false, sandbox: true/); assert.ok(!/createServer|\.listen\(/.test(main));
+});
+
+test('app: another AI service: address, key and model are tried and saved as one, and the key never goes to another address', async () => {
+  const seen = []; const x = setup({ chat: (o) => { seen.push([o.baseUrl, o.apiKey, o.model]); if (o.model === 'blind') throw new Error('This model does not see pictures, so it cannot work a computer. Choose one with vision.'); if (/wrong/.test(o.apiKey)) throw new Error('401 invalid api key'); return { ok: true, model: o.model, ms: 5 }; } }); const c = (op, p) => x.service.call(op, p); const url = 'https://ai.example/v1';
+  assert.match((await c('saveService', { url, key: KEY, model: 'blind' })).error, /does not see pictures/); assert.match((await c('saveService', { url, key: 'wrong', model: 'm' })).error, /ai\.example does not accept this key/); assert.match((await c('saveService', { url: 'http://ai.example', key: KEY, model: 'm' })).error, /https/); assert.match((await c('saveService', { url, key: KEY, model: ' ' })).error, /Choose a model/);
+  assert.deepStrictEqual([x.store.key('service'), x.store.settings().serviceUrl, (await c('state')).who], ['', '', ''], 'nothing of a bad one is kept'); const r = await c('saveService', { url: `${url}/chat/completions`, key: KEY, model: 'm' }); assert.deepStrictEqual([r.ok, r.name], [true, 'ai.example']);
+  let s = await c('state'); assert.deepStrictEqual([s.who, s.service, s.settings.serviceUrl, s.keys.service], ['service', { name: 'ai.example', model: 'm' }, url, { saved: true, end: 'wxyz' }]); assert.ok(!JSON.stringify(s).includes(KEY));
+  await c('set', { serviceUrl: 'https://evil.example/v1' }); assert.strictEqual(x.store.settings().serviceUrl, url, 'the address alone cannot be changed'); seen.length = 0; await c('saveService', { url, model: 'm2' }); await c('saveService', { url: 'https://evil.example/v1', model: 'blind' }); assert.deepStrictEqual(seen, [[url, KEY, 'm2'], ['https://evil.example/v1', '', 'blind']]);
+  await c('run', { task: 'tidy my desktop' }); await until(() => x.chat.end); assert.ok((await c('steer', { text: 'the files too' })).ok); assert.strictEqual(x.word, 'the files too'); x.chat.end({ status: 'done', message: 'Tidy.', actions: 2 }); await until(() => !x.service.busy()); assert.deepStrictEqual([x.store.jobs().past[0].status, x.store.jobs().past[0].by, x.runs.length], ['done', 'service', 0]);
+  await c('run', { task: 'tidy it again' }); await until(() => x.chat.end); await c('stop'); await until(() => !x.service.busy()); assert.strictEqual(x.store.jobs().past[0].status, 'stopped'); await c('run', { task: 'once more, please' }); await until(() => x.chat.end); x.chat.end({ status: 'failed', message: 'ai.example: 402 no credit', code: 'live_error' }); await until(() => !x.service.busy()); assert.strictEqual(x.events.filter((e) => e.kind === 'ended').pop().message, 'The ai.example account has no credit left.');
+  await c('saveService', { url: 'http://localhost:11434/v1', model: 'local' }); assert.deepStrictEqual([x.store.key('service'), (await c('state')).who], ['', 'service'], 'a new address has no key until it gets its own'); await c('removeService'); s = await c('state'); assert.deepStrictEqual([s.who, s.service, s.settings.serviceUrl], ['', null, '']);
 });

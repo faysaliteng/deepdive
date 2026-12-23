@@ -29,7 +29,7 @@ function createEars({ vad, write, emit, platform = process.platform, clock = () 
   let ring = []; let kept = 0; // the last moments, before a turn starts
   let running = null; let cost = 80; let made = 0;
 
-  const fresh = (mode, id, frames = []) => ({ id, mode, frames, from: at - frames.reduce((n, f) => n + f.length, 0), start: at, first: null, last: null, on: false, text: '', upto: -1, asked: 0, end: 0, own: speaking });
+  const fresh = (mode, id, frames = [], patience = NOTHING) => ({ id, mode, patience, frames, from: at - frames.reduce((n, f) => n + f.length, 0), start: at, first: null, last: null, on: false, text: '', upto: -1, asked: 0, end: 0, own: speaking });
   const limit = (text) => (isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || LIMITS.more);
   function sound(t, to) {
     const a = Math.max(0, (t.first == null ? t.start : t.first) - ms(BEFORE) - t.from); const len = Math.max(0, to - t.from - a); const tail = Math.max(0, ms(AFTER) - Math.max(0, to - (t.last || to)));
@@ -57,13 +57,13 @@ function createEars({ vad, write, emit, platform = process.platform, clock = () 
     if (t.mode === 'wake') { overheard(t, quiet); return; }
     if (t.end && at >= t.end) t.closed = true; // what comes now is no longer part of it
     if (t.closed) { if (t.first == null) done(t, 'nothing'); else if (covers(t)) done(t, 'released'); else if (!running) ask(t); return; }
-    if (t.first == null) { if (at - t.start > ms(NOTHING) && t.mode === 'tap') done(t, 'nothing'); return; }
+    if (t.first == null) { if (at - t.start > ms(t.patience) && t.mode === 'tap') done(t, 'nothing'); return; }
     if (at - t.start > ms(LONGEST)) { t.end = at; settle(); return; }
     if (t.on || t.mode === 'hold' || t.end) return;
     if (!covers(t)) { if (!running) ask(t); return; }
     if (quiet < limit(t.text)) return;
     if (t.text) { done(t, 'silence'); return; }
-    const n = fresh('tap', t.id); n.start = t.start; n.called = t.called; turn = n; // only a noise: nothing was written down, so go on listening
+    const n = fresh('tap', t.id, [], t.patience); n.start = t.start; n.called = t.called; turn = n; // only a noise: nothing was written down, so go on listening
   }
   /** Hands-free: what was said is looked at here and goes nowhere, unless it is for us. */
   function overheard(t, quiet) {
@@ -105,7 +105,8 @@ function createEars({ vad, write, emit, platform = process.platform, clock = () 
       let i = 0; for (; i + 512 <= all.length; i += 512) frame(all.slice(i, i + 512));
       rest = all.slice(i);
     },
-    begin(mode, id) { if (!turn && !wake) { vad.reset(); ring = []; kept = 0; } turn = fresh(mode === 'hold' ? 'hold' : 'tap', id, ring); ring = []; kept = 0; },
+    /** `patience`: how long nothing at all may be said. */
+    begin(mode, id, patience) { if (!turn && !wake) { vad.reset(); ring = []; kept = 0; } turn = fresh(mode === 'hold' ? 'hold' : 'tap', id, ring, patience || NOTHING); ring = []; kept = 0; },
     /** The key is still down: pauses no longer end the turn. */
     hold(id) { if (turn && turn.id === id && turn.mode === 'tap') turn.mode = 'hold'; },
     /** The key was let go: a moment more for the last sound, then the end. */

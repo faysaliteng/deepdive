@@ -137,7 +137,7 @@ test('mcp: a whole job in one call: steps with the start, and it ends by itself 
   const open = await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'type', text: '1' }], expect: 'Total' });
   assert.match(text(open), /"Total" is not on the screen, so the job is still open/); assert.ok(picture(open));
   assert.match(text(await s.tools.call('deepdive_stop')), /Stopped/);
-  assert.match(text(await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'click', x: 1, y: 1 }] })), /a point needs a picture first/);
+  const early = await s.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'click', x: 1, y: 1 }] }); assert.ok(!early.isError); assert.match(text(early), /Step 1 of the 1 and later were not done: a point needs a picture/); await s.tools.call('deepdive_stop');
   assert.strictEqual(s.did.length, 2); await s.tools.close();
   const no = setup({ confirm: async () => false });
   const d = await no.tools.call('deepdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'type', text: '1' }], expect: '408' });

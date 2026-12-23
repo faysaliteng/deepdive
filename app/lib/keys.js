@@ -41,6 +41,13 @@ function cause(out) {
 const WHY = { credit: (n) => `The ${n} account has no credit left.`, key: (n) => `${n} does not accept the saved key.`, network: (n) => `${n} cannot be reached.` };
 const because = (c, backend) => (WHY[c] ? WHY[c](NAMES[backend] || backend) : '');
 
+/** Another AI service: does it answer at that address, see pictures and call functions? Only a red square is sent. */
+async function testService({ url, key = '', model, createChatDriver, tools }) {
+  const k = String(key || '').trim(); const m = String(model || '').trim(); if (/\s/.test(k)) return { ok: false, error: 'This does not look like a key: there is a space in it.' }; if (!m) return { ok: false, error: 'Choose a model.' };
+  let d; try { d = createChatDriver({ baseUrl: url, apiKey: k, model: m, tools }); } catch (e) { return { ok: false, error: e.message }; }
+  try { return await d.test(); } catch (e) { const t = String((e && e.message) || e); return { ok: false, error: /^This model /.test(t) ? t : explain(e, d.name, k).replace('the chosen live model. Leave the model field empty, or pick another one.', 'this model. Choose another one.') }; }
+}
+
 async function testKey({ backend, key, model = '', createRealtime }) {
   const k = String(key || '').trim(); const t0 = Date.now();
   if (!NAMES[backend]) return { ok: false, error: 'Choose OpenAI or Google Gemini.' };
@@ -53,4 +60,4 @@ async function testKey({ backend, key, model = '', createRealtime }) {
     return { ok: true, model: rt.model, ms: Date.now() - t0 };
   } catch (e) { return { ok: false, error: explain(e, backend, k) }; }
 }
-module.exports = { whose, explain, testKey, cause, because, NAMES };
+module.exports = { whose, explain, testKey, testService, cause, because, NAMES };

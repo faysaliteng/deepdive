@@ -37,7 +37,7 @@ function makeBar() {
   bar.on('blur', () => { if (!testFile) hideBar(); });
 }
 function showWindow() { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-function hideBar() { clearTimeout(hiding); bar.hide(); if (voice && voice.status().from === 'bar') voice.cancel(); }
+function hideBar() { clearTimeout(hiding); bar.hide(); if (voice && ['bar', 'next'].includes(voice.status().from)) voice.cancel(); }
 /** `quietly`: without taking the keyboard from the app in front, which a running job may be typing into. */
 function showBar(quietly = false) {
   clearTimeout(hiding);
@@ -63,11 +63,11 @@ function shortcut() {
 const log = !app.isPackaged && process.env.DEEPDIVE_APP_LOG ? (t) => console.log(`${new Date().toTimeString().slice(0, 8)} ${t}`) : () => {};
 const told = (e) => {
   const q = (t) => `“${String(t || '').slice(0, 300)}”`;
-  if (e.kind === 'voice' && e.final) log(e.text ? `HEARD ${q(e.text)}` : 'HEARD nothing that was a word'); else if (e.kind === 'voice' && e.error) log(`voice: ${e.error}`); else if (e.kind === 'voice_passed') log('(somebody spoke, without “Hey Deepdive”: not kept)');
-  else if (e.kind === 'voice_did') log(`  → ${e.error || e.why || { run: e.quick ? 'a simple command' : 'a job for the AI', steer: 'told to the running job', stop: 'stop', nothing: 'nothing is running' }[e.did] || e.did}`);
+  if (e.kind === 'voice' && e.final) log(e.text ? `HEARD ${q(e.text)}` : 'HEARD nothing that was a word'); else if (e.kind === 'voice' && e.error) log(`voice: ${e.error}`); else if (e.kind === 'voice' && e.next) log('listening for what comes next'); else if (e.kind === 'voice_passed') log('(somebody spoke, without “Hey Deepdive”: not kept)');
+  else if (e.kind === 'voice_did') log(`  → ${e.error || e.why || { run: e.quick ? 'a simple command' : 'a job for the AI', steer: 'told to the running job', stop: 'stop', bye: 'the talk is over', nothing: 'nothing is running' }[e.did] || e.did}`);
   else if (e.kind === 'action') log(`  step: ${e.command}${e.ok === false ? ` (failed)${e.why ? `: ${e.why}` : ''}` : ''}`); else if (e.kind === 'switched') log(`  ${e.text}`); else if (e.kind === 'ended') log(`  ${e.status}: ${e.message}`);
 };
-const tell = (e) => { told(e); if (e.kind === 'voice_passed') return; for (const w of [win, bar]) if (w && !w.isDestroyed()) w.webContents.send('event', e); if (voice) voice.aloud(e); if (['started', 'idle'].includes(e.kind)) menus(); if (e.kind === 'voice_did' && !bar.isFocused() && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error) && !bar.isFocused()) hideSoon(e.error ? 8000 : 3000); if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); bar.webContents.send('event', e); } };
+const tell = (e) => { told(e); if (e.kind === 'voice_passed') return; for (const w of [win, bar]) if (w && !w.isDestroyed()) w.webContents.send('event', e); if (voice) voice.aloud(e); if (['started', 'idle'].includes(e.kind)) menus(); if (e.kind === 'voice_did' && e.did === 'bye') hideBar(); else if (e.kind === 'voice_did' && !bar.isFocused() && !stays() && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error) && !bar.isFocused() && !stays()) hideSoon(e.error ? 8000 : 3000); if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); bar.webContents.send('event', e); } };
 
 /** Before a job the app's windows leave the screen, so the app the user was in is in front again. */
 async function away() {
@@ -78,7 +78,10 @@ async function away() {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (wasVisible) await wait(front || !mac ? 350 : 120); else if (front || fromBar) { for (let i = 0; i < 10 && BrowserWindow.getFocusedWindow(); i++) await wait(20); await wait(120); }
 }
-function back() { if (wasVisible && !fromBar) { if (win.isMinimized()) win.restore(); win.showInactive(); } else if (fromBar) { bar.showInactive(); hideSoon(8000); } }
+function back() { if (wasVisible && !fromBar) { if (win.isMinimized()) win.restore(); win.showInactive(); } else if (fromBar) { stand(); bar.showInactive(); if (!stays()) hideSoon(8000); } }
+/** In a talk the bar stays until the user closes it, at the lower edge, where it covers least of the result. */
+const stays = () => !!(voice && voice.on() && store.settings().voiceStay);
+function stand() { if (!stays()) return; const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; const [w, h] = bar.getSize(); bar.setPosition(Math.round(a.x + (a.width - w) / 2), Math.round(a.y + a.height - h - 12)); }
 
 const PANES = { screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', control: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility', mic: mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone' : 'ms-settings:privacy-microphone' };
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
