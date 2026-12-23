@@ -8,6 +8,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const { createLiveLoop, instructions } = require('../src/live-loop');
 const gate = require('../src/gate');
 const { createGrants } = require('../src/grants');
+const { computer, button } = require('./helpers/computer');
 
 const tick = () => new Promise((r) => setImmediate(r));
 const settle = async (n = 60) => { for (let i = 0; i < n; i++) await tick(); };
@@ -187,4 +188,24 @@ test('an app that is slow to tell its controls is read in short, and its passwor
   assert.ok(asked.length > n && asked.slice(n).every((b) => b === 350), JSON.stringify(asked));
   assert.deepStrictEqual(h.state.mask, [field]);
   h.loop.stop(); await h.run; h.end();
+});
+
+test('a click into another app moves the job there: the next key is for that app and never brings the one before back', async () => {
+  const DESK = { name: 'File Explorer', bundleId: 'explorer.exe', pid: 3 }; const FILM = { name: 'Kdenlive', bundleId: 'kdenlive.exe', pid: 9 };
+  for (const platform of ['win32', 'darwin']) for (const late of [0, 90]) for (const how of ['window', 'page', 'bar']) {
+    const app = how === 'window' ? FILM : how === 'page' ? { name: 'Web Content', bundleId: 'com.apple.WebKit.WebContent', pid: 12 } : { name: 'Dock', bundleId: 'com.apple.dock', pid: 4 };
+    if (how === 'page' && late) continue; // a page is in the window in front or its window comes at once: nothing is waited for there
+    let at = 0; const pc = computer({ front: DESK, controls: [{ ...button('Editing', 300, 100), app }], deps: { platform }, native: { activate: async (a) => { pc.calls.push(['activate', a]); if (/kdenlive/.test(a)) pc.front = FILM; return { ok: true }; } }, onSleep: (p, t) => { if (at && t >= at + late) p.front = FILM; } });
+    pc.after = (name) => { if (name === 'click') { at = pc.now(); if (!late) pc.front = FILM; } };
+    await pc.begin('cut the film'); const r = await pc.do('do', { steps: [{ action: 'click', x: 300, y: 100, target: 'Editing' }, { action: 'key', combo: 'cmd+1' }, { action: 'type', text: 'ab' }] });
+    const what = `${platform}, ${how}, ${late} ms late: ${JSON.stringify(r).slice(0, 200)} ${JSON.stringify(pc.calls).slice(0, 300)}`;
+    assert.ok(r.ok, what); assert.ok(pc.calls.some((c) => c[0] === 'key') && pc.calls.some((c) => c[0] === 'type'), what); assert.strictEqual(pc.front.pid, FILM.pid, what);
+    assert.ok(!pc.calls.some((c) => c[0] === 'activate' && /explorer/.test(c[1])), what); await pc.end();
+  }
+});
+
+test('another app that comes to the front by itself does not take the job along', async () => {
+  const pc = computer({ controls: [button('Go', 100, 100)] }); const NEWS = { name: 'News', bundleId: 'com.news', pid: 33 };
+  await pc.begin('write'); await pc.do('click', { x: 100, y: 100, target: 'Go' }); pc.front = NEWS; const r = await pc.do('do', { steps: [{ action: 'key', combo: 'cmd+b' }] });
+  assert.ok(r.ok, JSON.stringify(r)); assert.ok(pc.calls.some((c) => c[0] === 'activate' && c[1] === 'com.fake'), JSON.stringify(pc.calls)); await pc.end();
 });

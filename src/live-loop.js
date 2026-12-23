@@ -135,7 +135,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
@@ -494,6 +494,15 @@ function createLiveLoop(deps = {}) {
         await sleep(switchSettleMs);
       }
       return false;
+    };
+    /** A click into another app's window, or on the Dock or the taskbar, moves the job there: the next key is for that app, not for the one before. */
+    const follow = async (appInfo, bar, inPage) => {
+      if (!wide || r.app || !r.appInfo) return; const other = !!(appInfo && appInfo.pid > 0 && appInfo.pid !== r.appInfo.pid); if (!other && !bar && !inPage) return;
+      for (const from = now(); stillGood();) {
+        const f = await frontNow(); if (!f || !(f.app.pid > 0)) return;
+        if (other && !bar && !inPage ? f.app.pid === appInfo.pid : f.app.pid !== r.appInfo.pid) { log({ kind: 'moved_to', app: String(f.app.name || '').slice(0, 60) }); return noteApp({ app: f.app }); }
+        if ((inPage && !bar) || now() - from >= followMs) return; await sleep(30);
+      }
     };
     let raised = false; // another app was brought to the front for this command
     let asked = false; // a card was shown during this command
@@ -983,6 +992,7 @@ function createLiveLoop(deps = {}) {
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null;
           const did = await native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(named && named.menu ? { menu: true } : {}) });
+          if (!(named && named.menu)) await follow(appInfo, !!(pt && isFixture(hit)), !!inPage);
           if (!r.onAsked && el && /button/.test(String(el.kind || ''))) await sent();
           // The entries of a menu that is open only for SwoopDive are told, no picture shows them; the person sees them on the overlay.
           let entries = ''; if ((named && named.menu && named.more) || (did && did.menu)) { try { const open = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar); menuOn(open); entries = open.filter((m) => m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} } else menuOn([]);
@@ -996,7 +1006,7 @@ function createLiveLoop(deps = {}) {
           let done = false; const going = native.drag({ x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(way.length ? { through: way.map((p) => [p.x, p.y]) } : {}), ...(hold ? { hold } : {}) }).finally(() => { done = true; });
           if (!way.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
           else { const all = [pt, ...way, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // SwoopDive's pointer draws the line along with the mouse
-          await going;
+          await going; await follow(appInfo, false, !!inPage);
           return finish({ ok: true, via: 'drag', under });
         }
         if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 
