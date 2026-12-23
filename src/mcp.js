@@ -33,7 +33,7 @@ const EXPECT = { ...STR, description: 'Text that stands on the screen only once 
 const TOOLS = deep([
   { name: 'deepdive_start', description: 'Start a job on this Mac: opens the app and returns a picture. When the keyboard is enough, give the steps (type, key, open, wait) and expect right here: the whole job is then one call.', annotations: ACTS,
     inputSchema: { type: 'object', properties: { task: { ...STR, description: 'What the user asked for, in one sentence. Shown to them on approval dialogs.' }, app: { ...STR, description: 'App to open first (Safari, Calculator). The picture shows the whole screen either way.' }, steps: STEPS, expect: EXPECT }, required: ['task'] } },
-  { name: 'deepdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks). drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things). type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx. open: app. wait: ms. look: just a fresh picture.', annotations: ACTS,
+  { name: 'deepdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks). drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things). type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx, in lines: 3 is one notch of the wheel, about 20 a screen. open: app. wait: ms. look: just a fresh picture.', annotations: ACTS,
     inputSchema: STEP },
   { name: 'deepdive_steps', description: 'Several steps in one call, much faster: use it whenever the next steps are already clear from the newest picture (keys of a keypad, a shortcut and then text). Same fields as deepdive_step, in order. It stops at the first step that is not done, and before a click once the window moved or the control at that point changed. Returns the picture after the last step.', annotations: ACTS,
     inputSchema: { type: 'object', properties: { steps: STEPS, expect: EXPECT }, required: ['steps'] } },
@@ -100,6 +100,13 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     const missing = (NEEDS[action] || []).filter((k) => rest[k] == null || rest[k] === '');
     return missing.length ? say(`${action} needs ${missing.join(' and ')}.`, true) : send(action, { ...rest, ahead: undefined, planned: undefined, quick: undefined, proof: undefined, ...plan });
   }
+  /** Whether a step goes on to the next one without a picture: always between clicks; before any other point the view is looked at again. */
+  function quickly(s, next) {
+    const point = (x) => !!x && ['click', 'drag'].includes(x.action);
+    if (!next || ['open', 'look', 'scroll'].includes(s.action)) return {};
+    if (point(next) || next.action === 'scroll') return point(s) && point(next) ? { quick: 'fast' } : {};
+    return { quick: 'settle' };
+  }
   /** Steps planned on one picture: each is checked like a single one; a point only counts while the view is where it was. */
   async function steps(list, expect = '') {
     if (!Array.isArray(list) || !list.length || list.length > 20) return say('steps must be a list of 1 to 20 steps.', true);
@@ -108,7 +115,7 @@ function createDeepdiveTools({ createAgent, confirm = askWithDialog, badge = cre
     for (let i = 0; i < list.length; i++) {
       const at = `Step ${i + 1} of ${list.length}`; const s = list[i] || {}; const v = caller.view();
       if (i && ['click', 'drag', 'scroll'].includes(s.action) && ['width', 'height', 'originX', 'originY'].some((k) => (v || {})[k] !== (from || {})[k])) { r.content[0].text = `${at} and later were not done: the window moved or changed since your picture. ${r.content[0].text}`; r.isError = true; return r; }
-      r = await step(s, { ...(i ? {} : { ahead: clicks, ...(String(expect || '').trim() ? { proof: String(expect) } : {}) }), ...(clicks[i] ? { planned: i, quick: !!clicks[i + 1] } : {}) });
+      r = await step(s, { ...(i ? {} : { ahead: clicks, ...(String(expect || '').trim() ? { proof: String(expect) } : {}) }), ...(clicks[i] ? { planned: i } : {}), ...quickly(s, list[i + 1]) });
       if (r.isError || r.waiting || !job) { r.content[0].text = `${at}${i + 1 < list.length ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
     }
     if (String(expect || '').trim()) r = await send('done', { text: String(expect), expect: String(expect) }, { last: true });

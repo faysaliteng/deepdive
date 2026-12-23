@@ -54,7 +54,7 @@ const TOOLS = deep([
   { name: 'drag', description: 'Press at x, y, move to x2, y2 and let go: sliders, trim handles, selecting text, moving things. target: what you take hold of.', parameters: { type: 'object', properties: { target: { type: 'string' }, ...POINT, x2: { type: 'number' }, y2: { type: 'number' } }, required: ['target', 'x', 'y', 'x2', 'y2', 'frame_id'] } },
   { name: 'type', description: 'Type text into the focused control (keyboard first: type an expression or a whole field instead of clicking keys). End with \\n to press Return in the same step. Never type passwords or codes; ask instead.', parameters: { type: 'object', properties: { text: { type: 'string' }, frame_id: { type: 'number' } }, required: ['text', 'frame_id'] } },
   { name: 'key', description: 'Press a key or shortcut, e.g. cmd+l, return, escape, tab.', parameters: { type: 'object', properties: { combo: { type: 'string' }, frame_id: { type: 'number' } }, required: ['combo', 'frame_id'] } },
-  { name: 'scroll', description: 'Scroll at a point of the frame. dy > 0 scrolls down, dx > 0 right (wheel ticks).', parameters: { type: 'object', properties: { ...POINT, dx: { type: 'number' }, dy: { type: 'number' } }, required: ['x', 'y', 'frame_id'] } },
+  { name: 'scroll', description: 'Scroll at a point of the frame. dy > 0 scrolls down, dx > 0 right, in lines: 3 is one notch of the wheel, about 20 a screen.', parameters: { type: 'object', properties: { ...POINT, dx: { type: 'number' }, dy: { type: 'number' } }, required: ['x', 'y', 'frame_id'] } },
   { name: 'move', description: 'Move the pointer to a point of the frame without clicking.', parameters: { type: 'object', properties: { ...POINT }, required: ['x', 'y'] } },
   { name: 'open', description: 'Bring an app to the front by name (Calculator, Safari, Terminal). Terminal opens a new window of its own.', parameters: { type: 'object', properties: { app: { type: 'string' } }, required: ['app'] } },
   { name: 'wait', description: 'Wait up to 5000 ms for the screen to change, then get a fresh frame.', parameters: { type: 'object', properties: { ms: { type: 'number' } } } },
@@ -167,7 +167,7 @@ function createLiveLoop(deps = {}) {
       emit({ type: 'deepdive', kind: 'ended', ...summary });
       return summary;
     }
-    r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0;
+    r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0;
     log({ kind: 'run_start', runId: r.runId, task: r.task.slice(0, 200), app, mode: 'live', speed: prof.name });
     emit({ type: 'deepdive', kind: 'started', runId: r.runId, task: r.task, app, mode: 'live', background: r.mode === 'background', speed: prof.name, surface: 'native', live: true });
     label('Deepdive is watching your screen');
@@ -187,7 +187,18 @@ function createLiveLoop(deps = {}) {
     /** The target app's snapshot (pid, name, password-field masks, front window) — cheap, read before a frame goes out. */
     async function appSnapshot() {
       if (!engine) return null;
-      try { const v = await engine.see({ app: r.app || undefined }); r.lastView = { v, at: now(), actions: r.actions }; for (const c of codesIn(screenText(v.text))) r.codes.add(c); return v.snapshot; } catch (_) { return null; }
+      try {
+        // Some apps take seconds to tell their controls (LibreOffice on Windows): a window that was slow is read in short
+        // from then on. What a full reading found of password fields stays masked while that window stands where it was.
+        const key = (x) => `${(x.app || {}).pid}|${x.focusedWindow || ''}|${JSON.stringify(x.windowFrame || null)}`;
+        let v = await engine.see({ app: r.app || undefined, budgetMs: r.slow.size ? 350 : undefined });
+        let known = r.slow.get(key(v.snapshot));
+        const cut = (v.snapshot.stats || {}).timedOut;
+        if (!known && cut && r.slow.size) v = await engine.see({ app: r.app || undefined });
+        if (!known && ((v.snapshot.stats || {}).elapsedMs > 800)) { known = v.snapshot.secureFrames || []; r.slow.set(key(v.snapshot), known); }
+        if (known && known.length) v.snapshot.secureFrames = [...(v.snapshot.secureFrames || []), ...known.filter((f) => !(v.snapshot.secureFrames || []).some((g) => sameRect(f, g)))];
+        r.lastView = { v, at: now(), actions: r.actions }; for (const c of codesIn(screenText(v.text))) r.codes.add(c); return v.snapshot;
+      } catch (_) { return null; }
     }
     const noteApp = (snap) => {
       if (!snap || !snap.app) return;
@@ -232,6 +243,7 @@ function createLiveLoop(deps = {}) {
      * Send the newest picture when the screen changed (`force`: in any case). Frame ids are the run's own count, so a
      * restarted capture never reuses one. Returns the id sent, or 0. One at a time.
      */
+    const markSeen = async () => { try { const st = await watcher.status(); if (st && st.frameId) lastSeen = st.changeId != null ? st.changeId : st.frameId; } catch (_) {} };
     function sendFrame(force = false, opts = {}) { const p = sending.then(() => sendOne(force, opts)); sending = p.catch(() => 0); return p; }
     async function sendOne(force, { respond = false, region = null } = {}) {
       if (!stillGood() || !r.session) return 0;
@@ -481,9 +493,13 @@ function createLiveLoop(deps = {}) {
           return finish(++r.looks > 2 ? { ok: true, reason: 'You have looked several times and nothing was done in between. Do the next step now, start over with other steps, or call ask.' } : { ok: true });
         case 'wait': {
           // The first wait after an action is short (the screen was already let settle); a repeated one gets its full time. A change ends it.
-          const ms = Math.max(50, Math.min(r.waits++ ? 5000 : 500, Number(a.ms) || 500));
-          const c0 = lastSeen; const t1 = now();
-          while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.min(100, ms)); const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) break; }
+          // Between steps nobody has seen the screen yet: there it is the next change that counts, and the time asked for.
+          const between = !!(call.chained || a.quick || r.blind);
+          const ms = Math.max(50, Math.min(r.waits++ || between ? 5000 : 500, Number(a.ms) || 500));
+          if (between) await markSeen();
+          const c0 = lastSeen; const t1 = now(); let changed = false;
+          while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.min(100, ms)); const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
+          if (between && changed) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
           return finish({ ok: true, waitedMs: now() - t1 });
         }
         case 'say': { emit({ type: 'deepdive', kind: 'say', runId: r.runId, text: String(a.text || '') }); label(String(a.text || '').slice(0, 48)); if (speak) { try { speak(String(a.text || '')); } catch (_) {} } return finish({ ok: true }); }
@@ -584,7 +600,7 @@ function createLiveLoop(deps = {}) {
       // Read the focus with the judged app in front, not whatever took over since the last frame.
       if (call.name === 'type' && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
       let focused = null; let view = null;
-      if (engine) { try { view = call.name === 'type' ? await appSnapshot() : engine.last && engine.last(); if (!view && engine.last) view = engine.last(); focused = view && view.focus ? view.focus : null; } catch (_) {} }
+      if (engine) { try { view = call.name === 'type' || (call.name === 'key' && r.blind && /(^|\+)(return|enter|space|delete|backspace)$/i.test(String(a.combo || ''))) ? await appSnapshot() : engine.last && engine.last(); if (!view && engine.last) view = engine.last(); focused = view && view.focus ? view.focus : null; } catch (_) {} }
       if (call.name === 'type' || call.name === 'key') {
         // Secure keyboard entry with no readable focus: this may be a password prompt.
         const f = call.name === 'type' ? await frontNow() : null;
@@ -804,16 +820,19 @@ function createLiveLoop(deps = {}) {
           if (!sent && r.session.respond) { try { r.session.respond(); } catch (_) {} }
         } else if (acted) {
           // The next picture the model sees was taken after the action (a fence): settle briefly, then send, then ask.
-          // Between two planned clicks on known controls nobody looks at a picture, so none is taken: the next click checks
-          // its own target and the app under it. Its id only says that it was planned to follow this action.
-          if (call.args && call.args.quick && res.ok && res.under && r.session.looked) {
-            await sleep(30);
+          // Between the steps of a planned group nobody looks at a picture, so none is taken: the next click checks its own
+          // target and the app under it, typed text its field. The id only says that it was planned to follow this action.
+          const quick = call.args && call.args.quick;
+          if (quick && res.ok && !res.check && (res.under || call.name !== 'click') && r.session.looked) {
+            if (quick === 'settle' && call.name !== 'wait') { try { await watcher.settle({ quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(30);
+            r.blind = true;
             const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: frameMeta });
             results[results.length - 1].result = { ...res, newest_frame: id, unseen: true };
             reply(results, true);
             r.busy = false;
             continue;
           }
+          r.blind = false;
           try { await watcher.settle({ quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
           if (r.session.pictureFirst) {
             const id = await sendFrame(true);

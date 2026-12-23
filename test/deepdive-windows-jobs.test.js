@@ -30,8 +30,8 @@ function screen(controls, { closer = 'miss', app = 'Shop', text = () => 'view', 
     scroll: async () => ({ ok: true }), move: async () => ({ ok: true }), node: async () => ({ ok: true }),
   };
   const watcher = { start: async () => { bump(); return { ok: true, width: 400, height: 200 }; }, stop: async () => ({ ok: true }), status: async () => ({ ok: true, watching: true, frameId: id, capturedAt: t }), lastError: () => '', settle: async () => ({ settled: true }),
-    frame: async ({ region }) => (region ? { ok: true, jpeg: 'QUJD', width: 768, height: 768, scale: 768 / region.w, pointsWidth: region.w, pointsHeight: region.h, originX: region.x, originY: region.y } : { ok: true, jpeg: 'QUJD', width: 400, height: 200, scale: 1, pointsWidth: 400, pointsHeight: 200 }) };
-  const engine = { see: async () => ({ text: text(), snapshot: { app: front, windowFrame: WIN, windows: [{ frame: WIN }], secureFrames: [], elements: state.controls } }) };
+    frame: async ({ region, mask }) => (state.mask = mask) && (region ? { ok: true, jpeg: 'QUJD', width: 768, height: 768, scale: 768 / region.w, pointsWidth: region.w, pointsHeight: region.h, originX: region.x, originY: region.y } : { ok: true, jpeg: 'QUJD', width: 400, height: 200, scale: 1, pointsWidth: 400, pointsHeight: 200 }) };
+  const engine = { see: async (o = {}) => ({ text: text(), snapshot: { stats: state.stats && state.stats(o), app: front, windowFrame: WIN, windows: [{ frame: WIN }], secureFrames: (state.secure && state.secure(o)) || [], elements: state.controls } }) };
   const s = { results: [], frames: [] };
   const loop = createLiveLoop({ native, watcher, gate, engine, grants: createGrants({ file: path.join(dir, 'g.json') }), confirm: async () => true, now, fps: 1, sleep: async (ms) => { if (ms !== 1000) t += ms; await tick(); }, fileState: async (f) => (f in files ? files[f] : null) });
   const open = async ({ onEvent }) => { s.call = (name, args) => onEvent({ kind: 'toolCall', id: `c${Math.random()}`, name, args: { frame_id: s.frames[s.frames.length - 1], ...args } }); return { backend: 'fake', closer, pictureFirst: true, looked: true, grid: false, sendFrame: (_j, m) => s.frames.push(m.frameId), sendText: () => {}, sendToolResult: (r) => s.results.push(r.result), sendToolResults: (l) => { for (const r of l) s.results.push(r.result); }, respond: () => {}, close: () => {}, setHandler: () => {}, inFlight: () => false, isOpen: () => true }; };
@@ -175,4 +175,16 @@ test('a value the model made up and typed proves nothing; one it has read, or wa
   typed = ''; h.s.call('type', { text: 'WX-4821 7788' }); await settle();
   h.s.call('done', { text: 'WX-4821 7788' });
   const out = await h.run; assert.strictEqual(out.status, 'done'); assert.strictEqual(out.unconfirmed, undefined); h.end();
+});
+
+test('an app that is slow to tell its controls is read in short, and its password fields stay masked', async () => {
+  const h = screen([], { app: 'Writer' }); const asked = []; const field = { x: 10, y: 10, w: 80, h: 20 };
+  h.state.stats = (o) => { asked.push(o.budgetMs); return o.budgetMs ? { timedOut: true, elapsedMs: 350 } : { timedOut: true, elapsedMs: 2500 }; };
+  h.state.secure = (o) => (o.budgetMs ? [] : [field]);
+  await h.begin('write');
+  assert.strictEqual(asked[0], undefined, 'the first time it is read whole');
+  const n = asked.length; h.s.call('key', { combo: 'tab' }); await settle();
+  assert.ok(asked.length > n && asked.slice(n).every((b) => b === 350), JSON.stringify(asked));
+  assert.deepStrictEqual(h.state.mask, [field]);
+  h.loop.stop(); await h.run; h.end();
 });
