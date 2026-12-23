@@ -164,3 +164,17 @@ test('a title that an older document has too: written by the steps themselves an
     const res = await pc.do('do', { steps, expect: 'Why sleep matters' }); await pc.end(); return res ? String(res.reason || '') : ''; };
   assert.doesNotMatch(await run(true), /proves nothing/); assert.match(await run(false), /proves nothing/); assert.match(await run(null), /proves nothing/, 'the old text alone is none');
 });
+
+test('live: the first address of a job goes into a new tab, so that the page the user had open stays; not when the task is about that page, or the tab is empty', async () => {
+  const K = (combo) => ['key', { combo }]; const T = (text) => ['type', { text }]; const GO = [K('cmd+l'), T('shop.example/\n')];
+  const run = async (steps, { task = 'sign in at shop.example', title = 'My half written letter', front = { name: 'Brave Browser', bundleId: 'com.brave.Browser', pid: 9 }, platform = 'darwin' } = {}) => {
+    const pc = computer({ controls: [], front, deps: { platform } }); pc.title = title; pc.after = (n, a) => { if (n === 'key' && /\+[tn]$/.test(a.combo)) { pc.title = 'New Tab'; pc.focus = { role: 'AXTextField', kind: 'text field', label: 'Address' }; } };
+    await pc.begin(task); const got = []; for (const [n, a] of steps) got.push(await pc.do(n, a)); await pc.end(); return { note: got.map((r) => r.note || '').join(''), keys: pc.calls.filter((c) => ['key', 'type'].includes(c[0])).map((c) => (c[0] === 'key' ? `<${c[1].combo}>` : c[1].text)).join('').replace('<forwarddelete>', '') }; };
+  const r = await run(GO); assert.strictEqual(r.keys, '<cmd+l><cmd+t>shop.example/<return>'); assert.match(r.note, /new tab/);
+  assert.strictEqual((await run([...GO, K('cmd+l'), T('b.example/\n')])).keys.split('<cmd+t>').length, 2, 'only the first one');
+  assert.strictEqual((await run([K('cmd+l'), K('cmd+c')])).keys, '<cmd+l><cmd+c>', 'the address of the page can still be copied');
+  for (const o of [{ task: 'go to shop.example in this tab' }, { title: 'New Tab' }, { title: 'Start Page' }]) assert.strictEqual((await run(GO, o)).keys, '<cmd+l>shop.example/<return>', JSON.stringify(o));
+  assert.strictEqual((await run([K('cmd+t'), T('shop.example/\n')])).keys, '<cmd+t>shop.example/<return>', 'its own tab is enough'); assert.strictEqual((await run([K('cmd+n'), ...GO])).keys, '<cmd+n><cmd+l>shop.example/<return>');
+  assert.match((await run(GO, { front: { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 9 }, platform: 'win32' })).keys, /<ctrl\+t>shop\.example/);
+  assert.strictEqual((await run([T('shop.example/\n')], { front: { name: 'Notes', bundleId: 'com.apple.Notes', pid: 9 } })).keys, 'shop.example/\n');
+});

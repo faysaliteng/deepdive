@@ -133,7 +133,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'Deepdive', platform = process.platform, fileState = fileThere,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
@@ -176,7 +176,7 @@ function createLiveLoop(deps = {}) {
     if (current && current.status === 'running') throw Object.assign(new Error('Deepdive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('Deepdive needs a live-video model (a realtime session)'), { code: 'no_live' });
     const prof = speedProfile(speed);
-    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
+    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
       verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
@@ -457,6 +457,15 @@ function createLiveLoop(deps = {}) {
         if (now() - from >= listMs) { if (away) return; away = true; await native.key({ combo: 'escape' }); from = now(); }
         await sleep(40);
       }
+    };
+    // The first address of a job goes into a new tab: the page the user had open, maybe with a form half filled in, stays. Unless the task is about
+    // that very page, or the tab is an empty one.
+    const newTab = async (appInfo) => {
+      if (r.tabs.has(appInfo.pid)) return false; r.tabs.add(appInfo.pid); if (HERE.test(`${r.task} ${r.words}`)) return false;
+      const v = await appSnapshot(); const n = frontWindow(v); const w = ((v && v.windows) || [])[n ? n - 1 : 0]; if (!v || !w || EMPTY_TAB.test(String(w.title || '').trim())) return false;
+      await native.key({ combo: platform === 'darwin' ? 'cmd+t' : 'ctrl+t' }); log({ kind: 'new_tab' });
+      for (const from = now(); stillGood() && !r.paused && now() - from < tabMs;) { await sleep(60); const s = await appSnapshot(); const f = s && s.focus; const k = frontWindow(s); const t = ((s && s.windows) || [])[k ? k - 1 : 0]; if (f && !f.page && /field|text|combo/i.test(`${f.kind || ''} ${f.role || ''}`) && (!t || t.title !== w.title)) break; }
+      return true;
     };
     // After a password was sent Safari asks whether to keep it, in a sheet that takes the next keys: a Return would say yes. Nobody gave that order, so
     // it is answered with "Not Now", unless the step is a click on the question itself. It is there about 0.3 s after the form was sent, on a slow site later.
@@ -987,6 +996,7 @@ function createLiveLoop(deps = {}) {
           const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signs, pad, text.length));
+          const fresh = bar && await newTab(appInfo); if (!stillGood() || r.paused) return finish({ ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
           await toCaret();
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           for (const part of long ? chunksOf(body, 160) : chunksOf(body)) {
@@ -1000,11 +1010,11 @@ function createLiveLoop(deps = {}) {
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) await listGone((focused && focused.frame) || r.clicked, appInfo);
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
-          return finish({ ok: true, typed }); }
+          return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : {}) }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
           await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
-          await native.key({ combo: cmd.combo, pid }); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
+          await native.key({ combo: cmd.combo, pid }); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
         }
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });
@@ -1258,6 +1268,9 @@ async function fileThere(p) {
 }
 /** What is typed to go somewhere, and the keys that lead to the address bar. */
 const ADDRESS = /^(?:https?:\/\/\S+|localhost(?::\d+)?(?:\/\S*)?|[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:\/\S*)?)$/i;
+/** The task is about the page that is open; and tabs with nothing in them. */
+const HERE = /\b(?:this|the current|the same|the open|my open) (?:browser )?(?:tab|page|web ?site|site|window)\b|\bin (?:diesem|dem offenen) tab\b|\bcet onglet\b|\besta pesta(?:ñ|n)a\b/i;
+const EMPTY_TAB = /^(?:$|(?:new tab|new private tab|new incognito tab|start page|about:blank|untitled|favou?rites|neuer tab|startseite|nouvel onglet|page de démarrage|nueva pestaña|nova guia|nuova scheda|nieuw tabblad)\b)/i;
 const TO_BAR = /^(?:(?:cmd|command|meta|ctrl|control)\+[lt]|f6|alt\+d)$/i;
 async function stillMissing(files, state) { const out = []; for (const f of files) if ((await state(f)) === false) out.push(f); return out; }
 
