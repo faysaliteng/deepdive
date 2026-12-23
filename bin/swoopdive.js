@@ -32,7 +32,7 @@ const dd = require('..');
 
 const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'help';
-const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !/^--(live|no-live|json|quiet|ask|blind|allow-grants)$/.test(all[i - 1])));
+const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !/^--(live|no-live|json|quiet|ask|blind|calls|allow-grants)$/.test(all[i - 1])));
 function flag(name, def) { const i = argv.indexOf(`--${name}`); if (i < 0) return def; const v = argv[i + 1]; return v && !v.startsWith('--') ? v : true; }
 
 function provider() {
@@ -144,7 +144,7 @@ async function main() {
       const task = positional[0];
       if (!task) { console.error('run needs a task in quotes'); process.exit(2); }
       const w = await agent.warm({ app }).catch(() => null);
-      if (w && !w.live) { console.error(`${dd.NO_LIVE} Install Claude Code and sign in, or set OPENAI_API_KEY or GEMINI_API_KEY (--backend gemini).`); process.exitCode = 2; return; }
+      if (w && !w.live) { console.error(w.liveError ? `The live model could not be reached: ${w.liveError}` : `${dd.NO_LIVE} Install Claude Code and sign in, or set OPENAI_API_KEY or GEMINI_API_KEY (--backend gemini).`); process.exitCode = 2; return; }
       const out = await agent.run({ task, app, speed: String(flag('speed', 'balanced')), mode: String(flag('mode', 'drive')), maxMs: Number(flag('max-ms', 300000)) });
       if (out.evidence && out.evidence.text) console.error(`      on screen (${out.evidence.app || 'app'}): ${out.evidence.text.replace(/\s+/g, ' ').slice(0, 300)}`);
       if (out.timing && Array.isArray(out.timing.steps)) for (const st of out.timing.steps) console.error(`      step ${st.cmd}: see→cmd ${fmt(st.obsToCmdMs)} · wait ${fmt(st.queueMs)} · run ${fmt(st.execMs)}${st.under ? ` · under ${st.under}` : ''}`);

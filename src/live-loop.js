@@ -118,10 +118,11 @@ function needs(v, cmd, task) {
   if (v.category === 'pay') return /\bcart\b|\bbasket\b/i.test(v.reason) && !/check ?out|\bpay\b|\bbuy\b/i.test(v.reason) ? 'allow' : PAY_WORDS.test(task) || mentions(String(task).replace(/\b(transfer|deposit|subscribe)\b/gi, ' '), 'pay') ? 'pause' : 'refuse';
   if (v.category === 'shell') return HARD_SHELL.test(String(cmd.text || '')) && !told(cmd.text, task) ? 'pause' : 'allow';
   // Sending goes on without a stop. Deleting for good and quitting too, when the task speaks of it. What nobody spoke of, or what the task forbids, gets a moment in which it can be stopped.
-  const parts = String(task).split(/[.;!?\n,]+|\b(?:but|then|aber|dann)\b/i).filter((x) => mentions(x, v.category)); const against = parts.some((x) => NOT.test(x));
+  const against = forbids(task, v.category);
   if (!against && (v.category === 'send' || (['quit', 'delete'].includes(v.category) && mentions(task, v.category)))) return 'allow';
   return PAUSE_WORDS[v.category] ? 'pause' : 'allow';
 }
+const forbids = (task, category) => String(task).split(/[.;!?\n,]+|\b(?:but|then|aber|dann)\b/i).some((x) => mentions(x, category) && NOT.test(x));
 const NOT = /\b(?:not|never|no|without|don['’]?t|nothing|nicht|nie|kein\w*|ohne|pas|jamais|sans|nunca|sin|não|sem|non|mai|senza|niet|nooit|geen)\b|(?:^|\s)(?:না|কখনো|नहीं|मत|لا|不要|别|не)(?:\s|$)/i;
 /** The command stands in the task word for word. */
 const told = (text, task) => { const flat = (x) => String(x || '').replace(/\s+/g, ' ').trim(); return flat(text).length > 2 && flat(task).includes(flat(text)); };
@@ -183,7 +184,7 @@ function createLiveLoop(deps = {}) {
     if (current && current.status === 'running') throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('SwoopDive needs a live-video model (a realtime session)'), { code: 'no_live' });
     const prof = speedProfile(speed);
-    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], swift: [], lame: new Set(), selected: false, list: null, tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
+    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], passed: new Set(), swift: [], lame: new Set(), selected: false, list: null, tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
       verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
@@ -799,8 +800,8 @@ function createLiveLoop(deps = {}) {
           if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} return finish({ ok: true, waitedMs: 0 }); } }
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
-          while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(a.full ? 100 : 40, ms - (now() - t1)))); if (a.full) continue; const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; if (!a.full) break; } }
-          if (between && changed && !a.full) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
+          const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
+          if (between && changed && !whole) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
           return finish({ ok: true, waitedMs: now() - t1 });
         }
         case 'say': { emit({ type: 'swoopdive', kind: 'say', runId: r.runId, text: String(a.text || '') }); label(String(a.text || '').slice(0, 48)); if (speak) { try { speak(String(a.text || '')); } catch (_) {} } return finish({ ok: true }); }
@@ -1029,7 +1030,7 @@ function createLiveLoop(deps = {}) {
       if (approvals === 'task') {
         // "OK" alone says nothing: the window around it does.
         if (verdict.verdict === 'allow' && call.name === 'click' && el && YES.test(String(el.label || '').trim())) { const about = dialogWords(); const cat = about ? floorCategory(about) : null; if (cat === 'delete' || cat === 'pay') verdict = { ...verdict, verdict: 'confirm', rule: 'dialog', category: cat, reason: about.slice(0, 160) }; }
-        if (verdict.verdict === 'confirm') { const n = needs(verdict, cmd, r.words); verdict = n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n, grave: ['send', 'delete', 'quit'].includes(verdict.category) }; }
+        if (verdict.verdict === 'confirm') { let n = needs(verdict, cmd, r.words); if (n === 'pause' && r.passed.has(verdict.category) && !forbids(r.words, verdict.category)) n = 'allow'; verdict = n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n, grave: ['send', 'delete', 'quit'].includes(verdict.category) }; }
         // The reviewer's look costs seconds: it runs alongside, and a refusal stops the run.
         if (judge && ['allow', 'pause'].includes(verdict.verdict)) Promise.resolve(judge.judge(input)).then((v) => {
           if (!v || v.tier === 'rules' || v.verdict === 'allow') return;
@@ -1052,6 +1053,7 @@ function createLiveLoop(deps = {}) {
         for (const t1 = now(); now() - t1 < pauseMs && stillGood() && !r.paused;) await sleep(100);
         log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: stillGood() && !r.paused });
         if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
+        if (['delete', 'quit'].includes(verdict.category) && !r.paused) r.passed.add(verdict.category); // once in a job: nobody stopped it, so the next ones of that kind follow without a stop
         label('SwoopDive is watching your screen');
         asked = true;
       }

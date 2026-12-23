@@ -48,7 +48,8 @@ function timeoutFor(cmd, args = {}) {
   if (cmd === 'ax_node' || cmd === 'hit') return 6000;
   if (cmd === 'drag') return 10000;
   if (cmd === 'click' || cmd === 'move') return 6000;
-  if (cmd === 'open') return 20000; // starts an app and waits for its window
+  if (cmd === 'activate') return 5000 + Math.min(8000, Number(args.waitMs) || 0) * 1.5;
+  if (cmd === 'open') return 40000; // starts an app and waits for its window
   if (cmd === 'watch_start') return 14000; // the helper itself gives up after 5 s (window list) + 8 s (first frame)
   return 5000;
 }
@@ -74,7 +75,7 @@ function createHelperClient(o = {}) {
   const queue = [];
   let nextId = 1;
   let failures = [];
-  let disabled = false;
+  let disabled = false; let disabledAt = 0;
   let lastError = '';
   let info = null;
 
@@ -83,8 +84,10 @@ function createHelperClient(o = {}) {
     return binPath;
   }
 
+  /** After three failures in a minute it rests for half a minute, then it is tried again: the app that hung may be fine by now. */
+  function resting() { if (disabled && Date.now() - disabledAt >= 30000) { disabled = false; failures = []; } return disabled; }
   function available() {
-    if (disabled || !platforms.includes(platform)) return false;
+    if (resting() || !platforms.includes(platform)) return false;
     // Unit tests never drive (or read) the real screen through the real helper.
     if (!isTestDouble && process.env.NODE_TEST_CONTEXT && process.env.AKRON_TEST_REAL_INPUT !== '1') return false;
     return !!bin();
@@ -94,7 +97,7 @@ function createHelperClient(o = {}) {
     lastError = String(msg || 'helper failed');
     const now = Date.now();
     failures = failures.filter((t) => now - t < 60000).concat(now);
-    if (failures.length >= 3) disabled = true; // keeps crashing: JXA for the rest of the session
+    if (failures.length >= 3) { disabled = true; disabledAt = now; }
   }
 
   function teardown(reason) {
@@ -128,8 +131,8 @@ function createHelperClient(o = {}) {
     c.stdout.on('data', (d) => onData(c, d));
     if (c.stderr) c.stderr.on('data', () => {}); // never let a full stderr pipe block it
     c.stdin.on('error', () => {}); // EPIPE from a dead helper must not crash the app
-    c.on('error', (e) => { if (child === c) { noteFailure(e.message); teardown(`helper error: ${e.message}`); } });
-    c.on('exit', (code, sig) => { if (child === c) { noteFailure(`exit ${code}${sig ? ` ${sig}` : ''}`); teardown(`helper exited (${code}${sig ? `, ${sig}` : ''})`); } });
+    c.on('error', (e) => { if (child === c) { noteFailure(e.message); teardown(`helper error: ${e.message}`); pump(); } });
+    c.on('exit', (code, sig) => { if (child === c) { noteFailure(`exit ${code}${sig ? ` ${sig}` : ''}`); teardown(`helper exited (${code}${sig ? `, ${sig}` : ''})`); pump(); } });
     return c;
   }
 
@@ -154,6 +157,7 @@ function createHelperClient(o = {}) {
 
   function pump() {
     if (inflight || !queue.length) return;
+    if (disabled) { for (const q of queue.splice(0)) q.reject(new HelperUnavailable(`helper disabled after repeated failures (${lastError})`)); return; }
     const job = queue.shift();
     let c; const extra = child ? 0 : Number(o.startMs) || 0;
     try { c = start(); } catch (e) { job.reject(e); pump(); return; }

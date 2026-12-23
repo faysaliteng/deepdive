@@ -93,7 +93,8 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)})`);
     // Nothing came of it: first the computer itself waits a moment for something to happen, then the model hears it, with the whole screen before it.
     const still = /: nothing is different from screen \d+\.$/.test(String(r.screen || '').split('\n')[0].trim()); const said1 = reader.from.join('\n'); const waits = reader.steps.length > 0 && reader.steps.every((s) => s.action === 'wait'); same = said1 === before && !(waits && !still) ? same + 1 : 0; before = said1;
-    if (still && open && !r.isError && t.news && !waits && !reader.steps.some((s) => s.x != null && s.action === 'look')) { const x = await t.news({ ms: idle ? 1200 : 2500 }).done; if (mine.stopped) return end('stopped', 'You stopped it.'); if (x) { idle = 0; show(x, told.join('\n'), words); continue; } }
+    const ends = reader.steps[reader.steps.length - 1]; const bare = !ends || ['look', 'scroll'].includes(ends.action); // a list that is at its end, a look at what is there: nothing is on its way
+    if (still && open && !r.isError && t.news && !waits && !bare) { const x = await t.news({ ms: idle ? 1200 : 2500 }).done; if (mine.stopped) return end('stopped', 'You stopped it.'); if (x) { idle = 0; show(x, told.join('\n'), words); continue; } }
     // What the last line did is to be seen, but there is nothing to go on with yet: the next page is on its way. One question at the right moment instead of two.
     if (!still && r.brings === false && (r.figures || []).every((x) => said1.includes(x)) && open && !r.isError && t.news && !waits && !o && !words.length && acted) {
       const t0 = now(); const x = await t.news({ ms: slowest }).done; if (mine.stopped) return end('stopped', 'You stopped it.');

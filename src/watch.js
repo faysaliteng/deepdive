@@ -12,7 +12,9 @@ function createWatcher({ native, now = Date.now } = {}) {
   if (!native) throw new Error('createWatcher needs the native layer');
   let on = false;
   let info = null;
-  let lastError = ''; let restarts = 0;
+  let lastError = ''; let restarts = 0; let last = null; let again = null;
+  /** The helper was replaced during the job (it crashed, or did not answer in time): the new one has no stream yet. */
+  const revive = () => again || (again = Promise.resolve().then(() => (on ? native.watchStart(last) : null)).catch((e) => { lastError = String(e && e.message || e); return null; }).finally(() => { again = null; }));
 
   /** `pid`: capture that app's windows only; `crop` `{x,y,w,h}` in screen points: the frame is that rectangle (the target's front window). */
   async function start({ fps = 4, scale = 0.25, pid, excludeBundle, excludePid, crop, near, maxSide } = {}) {
@@ -21,7 +23,7 @@ function createWatcher({ native, now = Date.now } = {}) {
       const wanted = { fps, scale, pid, excludeBundle, excludePid, maxSide, near: near || undefined, crop: crop && crop.w > 0 && crop.h > 0 ? { x: Math.round(crop.x), y: Math.round(crop.y), w: Math.round(crop.w), h: Math.round(crop.h) } : undefined };
       // Now and then macOS stops answering a process that records the screen, for good. A fresh one gets its answer.
       const r = await native.watchStart(wanted).catch(async (e) => { if (!e || e.code !== 'timeout' || typeof native.restart !== 'function') throw e; restarts++; native.restart(); await new Promise((next) => setTimeout(next, 1000)); return native.watchStart({ ...wanted, patient: true }); }); // it needs a moment to see that the old one is gone
-      on = !!(r && r.ok);
+      on = !!(r && r.ok); last = wanted;
       info = r;
       if (!on) lastError = String((r && r.error) || 'watch_start failed');
       return r;
@@ -35,7 +37,8 @@ function createWatcher({ native, now = Date.now } = {}) {
   /** `maxAge`: a picture that old (ms) will do. `{ watching, stillMs, changedCells, frames, frameAgeMs }` or null when the watcher is off or failed. */
   async function status({ maxAge } = {}) {
     if (!on) return null;
-    try { const r = await native.watchStatus(maxAge ? { maxAge } : undefined); return r && r.ok ? r : null; } catch (e) { lastError = String(e && e.message || e); return null; }
+    const ask = () => native.watchStatus(maxAge ? { maxAge } : undefined);
+    try { let r = await ask(); if (r && r.ok && r.watching === false && on) { const w = await revive(); if (w && w.ok && on) for (let k = 0; k < 40; k++) { r = await ask(); if (!r || r.frameId || !on) break; await new Promise((n) => setTimeout(n, 25)); } } return r && r.ok ? r : null; } catch (e) { lastError = String(e && e.message || e); return null; }
   }
   /** Latest changed frame as `{ jpeg (base64), width, height, scale, pointsWidth, pointsHeight, originX, originY, frameId, capturedAt }`; `mask` / `keep` rectangles in screen points; `shortSide` resizes, `grid` draws labelled coordinates on it; `region` (screen points) cuts out one part. */
   async function frame({ quality = 0.6, mask = [], keep = [], shortSide, grid, gridUnit, region } = {}) {

@@ -65,7 +65,7 @@ function setup({ on = true, answer = null, chat = null, local = null } = {}) {
   };
   if (chat) Object.assign(core, { baseOf, listModels: async (o) => { x.asked = o; return ['b', 'a']; }, findDoor: async (o) => ({ base: baseOf(o.baseUrl), format: /claude|anthropic/.test(o.baseUrl) ? 'anthropic' : 'openai', sees: !/words/.test(o.model), model: o.model, ms: 5, ok: true, ...(await chat(o)) }), createChatDriver: (o) => { baseOf(o.baseUrl); const d = { o, name: services.nameOf(o.baseUrl), model: o.model, busy: () => !!d.end, warm() {}, close() {}, stop: () => { d.end({ status: 'stopped', message: 'You stopped it.' }); }, steer: (t) => { x.word = t; return { ok: true }; }, test: async () => chat(o), run: ({ task, onEvent }) => new Promise((res) => { x.chat = d; onEvent({ kind: 'started', task }); d.end = (e) => { d.end = null; onEvent({ kind: 'ended', ...e }); res(e); }; }) }; x.chat = x.chat || d; return d; } });
   const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => ({ hud: {}, emit: f }), askWithDialog: async () => false,
-    createSwoopDiveTools: () => ({ call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
+    createSwoopDiveTools: (o) => ({ ...(x.toolsFor = [...(x.toolsFor || []), o.approvals], {}), call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
   x.service = createService({ vault: x.vault, copy: (t) => x.copied.push(t), core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
   return x;
 }
@@ -140,10 +140,10 @@ test('app: steps are told in words, for the box beside the work and for the list
   x.finish({ status: 'done', message: 'Written.', actions: 1 }); await until(() => !x.service.busy());
 });
 
-test('app: the box goes aside before a click there, takes no keyboard, is not in the pictures, and may only stop or go on', () => {
+test('app: the box goes aside before a click there, takes no keyboard, is not in the pictures, and may only stop', () => {
   const box = { x: 1000, y: 60, width: 330, height: 200 }; const spots = [[1000, 60], [1000, 700], [6, 60]]; const at = (...points) => freeSpot({ box, spots, points: points.map(([x, y]) => ({ x, y })) });
   assert.deepStrictEqual([at([500, 500]), at([1100, 100]), at([1100, 100], [1100, 800]), at([1100, 100], [1100, 800], [100, 100])], [[1000, 60], [1000, 700], [6, 60], null]); assert.deepStrictEqual(at([992, 100]), [1000, 700], 'its edge counts too');
-  const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'); assert.match(main, /box = new BrowserWindow\(\{[^;]*focusable: false/); assert.match(main, /else box\.setContentProtection\(true\)/); assert.match(main, /e\.sender === box\.webContents && !\['fit', 'stop', 'resume', 'hideBox'\]\.includes\(op\)/); assert.ok(!/setIgnoreMouseEvents/.test(main));
+  const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'); assert.match(main, /box = new BrowserWindow\(\{[^;]*focusable: false/); assert.match(main, /else box\.setContentProtection\(true\)/); assert.match(main, /e\.sender === box\.webContents && !\['fit', 'stop', 'hideBox'\]\.includes\(op\)/); assert.ok(!/setIgnoreMouseEvents/.test(main));
 });
 
 test('app: the bar grows with a long answer, so that the question at its end is seen', () => {
@@ -157,4 +157,23 @@ test('app: a password in a job goes to the job only; the ones SwoopDive made are
   const s = JSON.stringify([await c('state'), x.events, x.store.jobs()]); assert.ok(!s.includes('Tr0ub4dor')); assert.match(x.store.jobs().past[0].task, /password is ••••/);
   assert.deepStrictEqual((await c('state')).logins.map((l) => [l.site, l.user]), [['shop.example', 'sam']]); assert.ok(!s.includes('S3cret-of-sam')); const r = await c('copyLogin', { site: 'shop.example', user: 'sam' }); assert.deepStrictEqual([r, x.copied], [{ ok: true }, ['S3cret-of-sam']]);
   assert.strictEqual((await c('copyLogin', { site: 'other', user: 'sam' })).ok, false); assert.strictEqual((await c('dropLogin', { site: 'shop.example', user: 'sam' })).ok, true); assert.deepStrictEqual((await c('state')).logins, []);
+});
+
+test('app: removing one service leaves the keys alone that could not be read at this start', () => {
+  const no = { encrypt() { throw new Error('denied'); }, decrypt() { throw new Error('denied'); } }; const dir = temp(); let s = createStore({ dir, cipher }); s.set({ services: [{ id: 'one', url: 'https://a.example/v1', model: 'm' }, { id: 'two', url: 'https://b.example/v1', model: 'm' }], service: 'one' }); s.setKey('openai', KEY);
+  s = createStore({ dir, cipher: no }); assert.strictEqual(s.key('openai'), ''); s.removeKey('service:two'); assert.strictEqual(createStore({ dir, cipher }).key('openai'), KEY);
+});
+
+test('app: "ask for every step" holds for simple commands too, also when it is changed later', async () => {
+  const x = setup(); const go = async () => { await x.service.call('run', { task: 'open Mail, press cmd+shift+d' }); await until(() => !x.service.busy()); };
+  await x.service.call('set', { approvals: 'ask' }); await go(); await x.service.call('set', { approvals: 'task' }); await go(); assert.deepStrictEqual(x.toolsFor.filter(Boolean), ['ask', 'task']);
+});
+
+test('app: a password of the job is covered in what the AI says at the end, on the screen and in the history; a full disk does not hold the app up', async () => {
+  const x = setup({ chat: () => ({}) }); await x.service.call('saveService', { url: 'https://ai.example/v1', key: 'k', model: 'm' });
+  for (const said of ['I signed in with the password Tr0ub4dor&3.', 'Signed in as sam with Tr0ub4dor&3.']) {
+    x.events.length = 0; await x.service.call('run', { task: 'log in at shop.example with the password Tr0ub4dor&3' }); await until(() => x.chat && x.chat.end); x.chat.end({ status: 'done', message: said, actions: 1 }); await until(() => !x.service.busy());
+    assert.doesNotMatch(JSON.stringify(x.events), /Tr0ub4dor/); assert.doesNotMatch(JSON.stringify(x.store.jobs().past[0]), /Tr0ub4dor/);
+  }
+  const back = x.back; x.store.past = () => { throw new Error('ENOSPC'); }; await x.service.call('run', { task: 'scroll down' }); await until(() => !x.service.busy() && x.back === back + 1);
 });

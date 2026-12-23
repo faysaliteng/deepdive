@@ -54,7 +54,7 @@ function createStore({ dir, cipher = null }) {
     /** Only for the engine; the window gets `keyInfo`. */
     key: (backend) => String(keys[backend] || ''),
     setKey(backend, key) { if (!keyed(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
-    removeKey(backend) { keys = { ...keys }; delete keys[backend]; if (Object.keys(keys).length) writeSealed('keys.bin', keys); else fs.rmSync(at('keys.bin'), { force: true }); },
+    removeKey(backend) { keys = { ...keys }; delete keys[backend]; if (Object.keys(keys).length) writeSealed('keys.bin', keys); else if (!unread.has('keys.bin')) fs.rmSync(at('keys.bin'), { force: true }); },
     keyInfo: () => Object.fromEntries([...LIVE, ...settings.services.map((x) => `service:${x.id}`)].map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
     get sealed() { return !!cipher && !refused; },
     jobs: () => ({ saved: jobs.saved.slice(), past: jobs.past.slice() }),

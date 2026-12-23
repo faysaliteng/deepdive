@@ -98,6 +98,13 @@ test('live: sending does not stand still, nor deleting that the task speaks of; 
   }
 });
 
+test('live: what nobody named is deleted after one moment to stop it, the next ones of that kind follow at once; what the task forbids gets it each time', async () => {
+  for (const [task, moments] of [['do what the page asks for', 1], ['tidy up, delete nothing', 3]]) {
+    const pc = computer({ controls: [button('Delete', 100, 100)] }); await pc.begin(task); for (let i = 0; i < 3; i++) await pc.do('click', { x: 100, y: 100 });
+    assert.strictEqual(pc.events.filter((e) => e.kind === 'confirm_pill').length, moments, task); assert.strictEqual(pc.clicks(), 3); await pc.end();
+  }
+});
+
 test('live: nobody is asked: OK in a window about deleting pauses for a moment, signing in and sending do not', async () => {
   const pc = computer({ controls: [button('Send', 100, 100), button('Log in', 200, 100)] }); await pc.begin('send the mail');
   await pc.do('click', { x: 100, y: 100 }); await pc.do('click', { x: 200, y: 100 }); assert.strictEqual(pc.clicks(), 2);

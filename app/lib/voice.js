@@ -41,14 +41,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (engine || closed) return; clearTimeout(idle);
     const { voiceModel: id, voiceLanguage: lang } = s(); const mine = spawn(); engine = mine; ready = false; mine.uses = id;
     mine.on('message', (m) => { if (engine === mine) heard(m); });
-    mine.on('exit', () => { if (engine !== mine) return; engine = null; ready = false; const was = turn; turn = null; falls++; sound(); if (was) tell({ error: 'The speech engine ended. Try again.' }); if (hands() && falls < 3) { start(); sound(); } });
+    mine.on('exit', () => { if (engine !== mine) return; engine = null; ready = false; const was = turn; turn = null; falls++; if (hands() && falls < 3) start(); sound(); if (was || (hands() && !engine)) tell({ error: 'The speech engine ended. Try again.' }); });
     post({ op: 'load', model: models.config(id, HOTWORDS), precise: id === 'precise', vad: models.vadFile, platform, lang });
     if (hands()) op('wake', true); if (speaking) op('speaking', speaking);
   }
   function quit() { clearTimeout(idle); const e = engine; engine = null; ready = false; if (e) e.kill(); }
   /** The microphone is open for a turn, or all the time when hands-free is on: never otherwise. */
   function sound() {
-    const want = !closed && !!(turn || hands()); if (want !== micOn) { micOn = want; mic(want); changed(); }
+    const want = !closed && !!(turn || (hands() && engine)); if (want !== micOn) { micOn = want; mic(want); changed(); }
     clearTimeout(idle); if (!want && engine) { idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); }
   }
   let till = 0; let room = false; // the end of the time after a job; the last sentence in it was not meant for us

@@ -801,6 +801,8 @@ public static class Helper {
     IntPtr n; if (Native.AskText(h, 0x0E, IntPtr.Zero, null, 2, 1000, out n) == IntPtr.Zero || n.ToInt64() > 400000) return null;
     StringBuilder b = new StringBuilder((int)n + 2); IntPtr got; return Native.AskText(h, 0x0D, new IntPtr(b.Capacity), b, 2, 1000, out got) == IntPtr.Zero ? null : b.ToString();
   }
+  /// Is something marked in this text field? EM_GETSEL answers with the start in the lower half and the end in the upper one.
+  static bool Marked(IntPtr h) { IntPtr r; if (Native.AskText(h, 0xB0, IntPtr.Zero, null, 2, 1000, out r) == IntPtr.Zero) return false; long v = r.ToInt64(); return (v & 0xFFFF) != ((v >> 16) & 0xFFFF); }
   /// Windows' own text fields (Notepad, WordPad, most dialogs) take a piece of text at the cursor in one go, as undoable as
   /// typing. Notepad needs seven seconds for 1200 keystrokes. False: not such a field, or it did not take it; then keys are sent.
   static bool Insert(string s) {
@@ -809,8 +811,9 @@ public static class Helper {
     int style = Native.GetWindowLong(g.focus, -16); // password, read-only, digits only, upper or lower case, disabled: keys; a single line takes no line end
     if ((style & (0x20 | 0x800 | 0x2000 | 0x18 | 0x08000000)) != 0 || ((style & 4) == 0 && s.IndexOf('\n') >= 0)) return false;
     string before = WholeText(g.focus); if (before == null) return false;
-    IntPtr res; if (Native.SendText(g.focus, 0xC2, new IntPtr(1), s.Replace("\n", "\r\n"), 2, 3000, out res) == IntPtr.Zero) return false;
-    return WholeText(g.focus) != before;
+    bool marked = Marked(g.focus);
+    IntPtr res; if (Native.SendText(g.focus, 0xC2, new IntPtr(1), s.Replace("\n", "\r\n"), 2, 3000, out res) == IntPtr.Zero) throw new HelperError("busy", "the app does not answer; look before typing again"); // it may still take the text: typing it again would write it twice
+    return WholeText(g.focus) != before || (marked && !Marked(g.focus)); // the same text typed over itself: only the marking is gone
   }
   /// A long text, up to 32 characters handed to Windows at a time, which keeps them in order; line ends and tabs stay real keys.
   static Dictionary<string, object> TypeChunks(string s) {
@@ -848,6 +851,7 @@ public static class Helper {
   static readonly Dictionary<string, int> MODS = new Dictionary<string, int> {
     // A Mac shortcut from the model means the same thing here: cmd is Ctrl, option is Alt.
     { "cmd", 0x11 }, { "command", 0x11 }, { "ctrl", 0x11 }, { "control", 0x11 }, { "alt", 0x12 }, { "option", 0x12 }, { "opt", 0x12 }, { "shift", 0x10 }, { "win", 0x5B }, { "windows", 0x5B }, { "super", 0x5B }, { "meta", 0x5B } };
+  static readonly Dictionary<string, string> SIGNS = new Dictionary<string, string> { { "comma", "," }, { "period", "." }, { "slash", "/" }, { "equals", "=" }, { "equal", "=" }, { "hyphen", "-" } };
   static void Combo(string combo, List<int> mods, out int key) {
     string c = combo.Trim().ToLowerInvariant(); key = 0;
     List<string> parts = new List<string>();
@@ -855,7 +859,7 @@ public static class Helper {
     else parts.AddRange(c.Split(new char[] { '+' }, StringSplitOptions.RemoveEmptyEntries));
     if (parts.Count == 2 && (parts[0] == "cmd" || parts[0] == "command") && parts[1].Trim() == "tab") parts[0] = "alt";
     for (int i = 0; i < parts.Count; i++) {
-      string p = parts[i].Trim(); int v;
+      string p = parts[i].Trim(), sign; int v; if (SIGNS.TryGetValue(p, out sign)) p = sign;
       if (MODS.TryGetValue(p, out v)) { if (i == parts.Count - 1 && v == 0x5B && parts.Count == 1) key = v; else if (!mods.Contains(v)) mods.Add(v); continue; }
       if (key != 0) throw new HelperError("bad_key", "more than one key in \"" + combo + "\"");
       if (VK.TryGetValue(p, out v)) key = v;
@@ -866,6 +870,7 @@ public static class Helper {
         key = k & 0xFF; int st = (k >> 8) & 0xFF; if ((st & 1) != 0 && !mods.Contains(0x10)) mods.Add(0x10); if ((st & 6) == 6) { if (!mods.Contains(0x11)) mods.Add(0x11); if (!mods.Contains(0x12)) mods.Add(0x12); }
       } else throw new HelperError("bad_key", "unknown key \"" + p + "\"");
     }
+    if (key == 0 && mods.Count == 1) { key = mods[0]; mods.Clear(); } // Shift, Alt or Ctrl by itself, as a game wants it held
     if (key == 0) throw new HelperError("bad_key", "no key in \"" + combo + "\"");
   }
   static Dictionary<string, object> Key(Dictionary<string, object> r) {

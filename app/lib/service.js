@@ -30,20 +30,20 @@ const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
  */
 function createService(o) {
   const { core, tools, store, emit = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform } = o;
-  let agent = null; let made = ''; let busy = null; let quickTools = null; let hand = null; let last = null; let before = null; let running = Promise.resolve(); let next = 0;
+  let agent = null; let made = ''; let busy = null; let quickTools = null; let quickFor = ''; let hand = null; let last = null; let before = null; let running = Promise.resolve(); let next = 0;
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
   const badge = o.badge || tools.createBadge();
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
   const step = (e) => {
     if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
     else if (e.kind === 'action') { const did = inWords(e.command, { under: e.under, platform }); if (did) emit({ at: Date.now(), kind: 'step', did, ok: e.ok !== false, ...(e.ok === false ? { why: String(e.why || '').split(';')[0].slice(0, 120) } : {}) }); }
-    else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: String(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
+    else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
   };
   /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
   const watched = { onEvent: (e) => { step(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
   // A password that stands in a job goes to the job and nowhere else: not to the windows, the history or the saved jobs.
-  const hide = (t) => (core.secrets ? core.secrets.hide(t) : String(t || '')); const vault = o.vault || (core.createVault ? core.createVault() : null);
-  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
+  const hide = (t) => (core.secrets ? core.secrets.hide(t, busy ? busy.secrets : []) : String(t || '')); const vault = o.vault || (core.createVault ? core.createVault() : null);
+  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
     if (!(busy && busy.by === 'service' && e.kind !== 'model_text')) step(e); // those come from its tools
@@ -94,7 +94,7 @@ function createService(o) {
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, ...watched }));
+  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, approvals: quickFor || store.settings().approvals, ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -113,6 +113,7 @@ function createService(o) {
 
   /** Simple commands: the same tools Claude uses, one step after the other. null: it turned out to need the AI. */
   async function runQuick(task, steps) {
+    const { approvals } = store.settings(); if (quickFor !== approvals) { const was = quickTools; quickTools = null; quickFor = approvals; if (was) await was.close(); }
     const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
@@ -184,7 +185,7 @@ function createService(o) {
     if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add a key under AI and keys. Simple commands such as "open Calculator, type 12*34" work without.' };
     const missing = access.list().filter((a) => a.needed && !a.on);
     if (missing.length) return { ok: false, needsAccess: true, error: `${missing.map((a) => a.name).join(' and ')} must be turned on first.` };
-    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], shown: false, by: '', open };
+    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], shown: false, by: '', open, secrets: core.secrets ? core.secrets.given(text) : [] };
     const work = async () => {
       let out;
       try {
@@ -192,8 +193,8 @@ function createService(o) {
         out = steps ? await runQuick(text, steps) : null; last = out ? text : null;
         if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; else before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), hide(text)], status: out.status, said: out.status === 'stopped' ? '' : String(out.message || '').replace(/\s+/g, ' ').slice(0, 400), at: Date.now() }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
-      const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: String(out.message || '').slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(out.way ? { way: out.way } : {}) };
-      busy = null; if (past.status !== 'passed') store.past(past); back(past); send({ kind: 'idle' });
+      const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(out.way ? { way: out.way } : {}) };
+      busy = null; try { if (past.status !== 'passed') store.past(past); } catch (_) {} back(past); send({ kind: 'idle' });
       return past;
     };
     const done = work(); running = done;

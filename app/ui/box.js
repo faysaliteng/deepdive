@@ -12,16 +12,16 @@ function add(text, cls = '') {
   $('done').append(li); while ($('done').children.length > LAST) $('done').firstChild.remove();
 }
 const count = () => { $('count').textContent = n === 1 ? '1 step done' : `${n} steps done`; };
-function begin(task) { t0 = Date.now(); n = 0; working = true; $('done').replaceChildren(); say('job', task); say('now', 'Looking at the screen'); say('thought', ''); state('Working'); count(); $('stop').hidden = false; $('go').hidden = true; clearInterval(tick); clock(); tick = setInterval(clock, 500); }
+function begin(task) { t0 = Date.now(); n = 0; working = true; $('done').replaceChildren(); say('job', task); say('now', 'Looking at the screen'); say('thought', ''); state('Working'); count(); $('stop').hidden = false; clearInterval(tick); clock(); tick = setInterval(clock, 500); }
 api.on((e) => {
   if (e.kind === 'started') begin(e.task);
   else if (e.kind === 'ended') {
-    working = false; clearInterval(tick); t0 = Date.now() - (e.ms || Date.now() - t0); clock(); say('now', e.message || ''); say('thought', ''); state(WORDS[e.status] || 'Done', e.status === 'done' ? 'good' : 'bad'); $('stop').hidden = true; $('go').hidden = true;
+    working = false; clearInterval(tick); t0 = Date.now() - (e.ms || Date.now() - t0); clock(); say('now', e.message || ''); say('thought', ''); state(WORDS[e.status] || 'Done', e.status === 'done' ? 'good' : 'bad'); $('stop').hidden = true;
   } else if (!working) return;
   else if (e.kind === 'step' && e.now) say('now', e.now);
   else if (e.kind === 'step' && e.did) { if (e.ok) n++; add(e.ok ? e.did : `${e.did}: not done${e.why ? `, ${e.why}` : ''}`, e.ok ? '' : 'no'); count(); say('now', 'Looking at the screen'); } else if (e.kind === 'step' && e.thought) say('thought', e.thought);
   else if (e.kind === 'say') say('thought', e.text);
-  else if (e.kind === 'confirm') { state('Asks you', 'ask'); say('now', e.reason || e.command); } else if (e.kind === 'confirm_pill') { state('In 3 seconds', 'ask'); say('now', `${e.reason}. Press Esc twice to stop it.`); setTimeout(() => { if (working) state('Working'); }, 3200); } else if (e.kind === 'your_turn') { state('Your turn', 'ask'); say('now', e.reason || e.text); $('go').hidden = false; } else if (e.kind === 'paused') { state('Paused', 'ask'); say('now', e.reason || 'You are using the mouse or keyboard.'); $('go').hidden = false; } else if (e.kind === 'resumed') { state('Working'); say('now', 'Going on'); $('go').hidden = true; } else if (e.kind === 'switched') { if (e.text) say('thought', e.text); }
+  else if (e.kind === 'confirm') { state('Asks you', 'ask'); say('now', e.reason || e.command); } else if (e.kind === 'confirm_pill') { state('In 3 seconds', 'ask'); say('now', `${e.reason}. Press Esc twice to stop it.`); setTimeout(() => { if (working) state('Working'); }, 3200); } else if (e.kind === 'your_turn') { state('Your turn', 'ask'); say('now', e.what || e.reason || e.text); } else if (e.kind === 'paused') { state('Paused', 'ask'); say('now', e.reason || 'You are using the mouse or keyboard.'); } else if (e.kind === 'resumed') { state('Working'); say('now', 'Going on'); } else if (e.kind === 'switched') { if (e.text) say('thought', e.text); }
 });
-$('stop').addEventListener('click', () => api.call('stop')); $('go').addEventListener('click', () => api.call('resume')); $('hide').addEventListener('click', () => api.call('hideBox'));
+$('stop').addEventListener('click', () => api.call('stop')); $('hide').addEventListener('click', () => api.call('hideBox'));
 new ResizeObserver(() => api.call('fit', { height: $('box').offsetHeight + 20 })).observe($('box'));

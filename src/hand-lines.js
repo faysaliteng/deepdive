@@ -16,7 +16,7 @@ const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 
 const HANDS = `You write only lines like these, one action per line, no other words, no markdown:
 open Calculator            an app comes to the front ("browser" is the user's browser)
-click Next                 a control by its name, exactly as it stands on the screen, also when it is out of sight further down or up; menus: click Format > Text > Center
+click Next                 a control by its name, exactly as it stands on the screen, also when it is out of sight further down or up; it waits by itself until that name is there, so does fill; menus: click Format > Text > Center
 click 511 413              the middle of a thing that has no name, or whose name is there more than once
 double 511 413             also: right 511 413, double Name, right Name
 fill Email = kim@site.org  clicks the field of that name and replaces what stands in it
@@ -33,7 +33,7 @@ if Save password: click Not now     only when these words are on the screen then
 until Finished: click Next          again and again until these words are there
 each 300 200 x8: click {text}       8 times, each time something new stands at that place: the hands read it themselves and do the line with it, without asking you ({text}: what stands there, {color}: the colour it is written in; also type {text}\\n)
 wait Your order            until these words stand on the screen
-wait gone Loading          until they have left (wait: until something changes, comes or goes away again, 1.5 s at most: the best one between lines when you do not know how long it takes; wait 700: exactly so many ms). After your last line no wait is needed: the next screen comes by itself as soon as it shows what you did
+wait gone Loading          until they have left (wait: until something changes, comes or goes away again, 1.5 s at most: the best one between lines when you do not know how long it takes; wait 700: exactly so many ms, only for what goes by the clock). Before a click by name and after your last line no wait is needed: the next screen comes by itself as soon as it shows what you did
 look                       you get a picture of the screen (look 300 400: that place enlarged)
 done Order 77 | It is ordered.   the job is over when the words before | stand on the screen; the sentence after it is read aloud to the user
 stop It is sold out.       it cannot be done`;

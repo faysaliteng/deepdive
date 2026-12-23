@@ -44,6 +44,7 @@ function linksOf(text) {
 /** The verification code in a mail: digits near the word "code", else a 4-8 digit number, else an alphanumeric code. */
 function codeOf(text) {
   const t = String(text || '');
+  const said = /\b(?:code|pin|otp|passcode)\b(?:\s+is\b\s*:?|\s*[:：]|[ \t]+(?!(?:19|20)\d\d\b))\s*["'“‘(]?((?=[A-Za-z0-9]*\d)[A-Za-z0-9]{4,10})\b(?![- ]?\d)/i.exec(t); if (said) return said[1]; // "your code is K7P2QX"
   const found = [];
   const add = (v) => { const c = String(v || '').replace(/\s+/g, ''); if (c && !found.includes(c)) found.push(c); };
   const context = /(?:verification|verify|confirmation|confirm|activation|activate|security|one[- ]time|login|sign[- ]?in|account|otp|pin|code)[^0-9A-Za-z]{0,18}([A-Za-z0-9]{3,10}(?:[- ][A-Za-z0-9]{3,10})?)/gi;
@@ -53,7 +54,7 @@ function codeOf(text) {
   const d6 = t.match(/\b\d{6}\b/g) || []; d6.forEach(add);
   const d48 = t.match(/\b\d{4,8}\b/g) || []; d48.forEach(add);
   const alnum = t.match(/\b(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{5,10}\b/g) || []; alnum.forEach(add);
-  const rank = (c) => (/^\d{6}$/.test(c) ? 0 : /^\d{4,8}$/.test(c) ? 1 : 2);
+  const rank = (c) => (/^\d{6}$/.test(c) ? 0 : /^(?:19|20)\d\d$/.test(c) ? 3 : /^\d{4,8}$/.test(c) ? 1 : 2);
   found.sort((a, b) => rank(a) - rank(b));
   const ok = found.find((c) => /^\d{4,8}$/.test(c) || (/[A-Za-z]/.test(c) && /\d/.test(c)));
   return ok || null;
@@ -112,7 +113,7 @@ function createTempMail({ base = BASE, site = SITE, fetchFn = null, file = '', n
     const r = await api({ f: 'fetch_email', email_id: String(id), sid_token: s.sid });
     const html = String(r.mail_body || r.mail_excerpt || '');
     const text = textOf(html);
-    const links = linksOf(html + '\n' + text);
+    const links = linksOf(decodeEntities(html) + '\n' + text);
     const preferred = links.find((l) => /verify|confirm|activate|validate|token|signup|sign[-_]?up|account|email|auth/i.test(l)) || links[0] || null;
     return { id: String(id), from: String(r.mail_from || ''), subject: String(r.mail_subject || ''), code: codeOf(text), link: preferred, links, text: text.slice(0, 4000) };
   }
@@ -129,8 +130,7 @@ function createTempMail({ base = BASE, site = SITE, fetchFn = null, file = '', n
         const fresh = list.filter((m) => !seen.has(m.id) && m.ts >= minTs);
         if (fresh.length) {
           const item = fresh[fresh.length - 1];
-          seen.add(item.id);
-          const info = await read(item.id);
+          const info = await read(item.id); seen.add(item.id);
           return { found: true, address: s.address, ...info };
         }
       } catch (_) { /* keep polling until the time is over */ }

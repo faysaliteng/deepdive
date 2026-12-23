@@ -48,10 +48,11 @@ function createJournal({ dir, maxBytes = 5 * 1024 * 1024, ttlDays = 7, cipher = 
     try { fs.rmSync(`${file}.1`, { force: true }); } catch (_) {} // the rotated half is old by definition
   }
   function append(entry) {
+    let line; try { line = enc(JSON.stringify(entry)); } catch (_) { return; } // the user refused the Keychain: nothing is kept, rather than in the open
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     expire();
     try { const st = fs.statSync(file); if (st.size > maxBytes) fs.renameSync(file, `${file}.1`); } catch (_) {}
-    fs.appendFileSync(file, `${enc(JSON.stringify(entry))}\n`, { mode: 0o600 });
+    fs.appendFileSync(file, `${line}\n`, { mode: 0o600 });
   }
   function tail(limit = 100) {
     let text = '';

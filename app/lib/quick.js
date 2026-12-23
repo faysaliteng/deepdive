@@ -102,7 +102,7 @@ function one(part, platform) {
   for (const c of T) if (c.say.test(f)) return { steps: [{ action: 'key', combo: mac ? c.m : c.w, ...(c.elsewhere ? { elsewhere: c.elsewhere[mac ? 0 : 1] } : {}) }] };
   const s = f.replace(LITTLE, '').replace(LOT, '').trim(); const down = DOWN.test(s);
   if (down || UP.test(s)) return { steps: [{ action: 'scroll', dy: (down ? 1 : -1) * (LITTLE.test(f) ? 5 : LOT.test(f) ? 60 : 15) }] };
-  if ((m = /^wait(?: (?:for )?(?:(\d+(?:\.\d+)?|[a-z]+) ?(?:s|sec|seconds?)?))?$/.exec(f))) { const n = m[1] ? Number(m[1]) || NUM[m[1]] || (/^a$/.test(m[1]) ? 1 : 0) : 1; return n ? { steps: [{ action: 'wait', ms: Math.min(5000, Math.round(n * 1000)), full: true }] } : null; }
+  if ((m = /^wait(?: (?:for )?(?:(\d+(?:\.\d+)?|[a-z]+) ?(?:s|sec|seconds?)?))?$/.exec(f))) { const n = m[1] ? Number(m[1]) || NUM[m[1]] || (/^a$/.test(m[1]) ? 1 : 0) : 1; return n && n <= 60 ? { steps: [{ action: 'wait', ms: Math.round(n * 1000), full: true }] } : null; }
   // A web address, in the browser in front.
   if ((m = /^(?:go to|visit|navigate to|browse to|take me to|show me|bring up|pull up|open(?: up)?|geh(?:e)? (?:zu|auf)|öffne|va(?:s)? (?:sur|à)|ouvre|ve a|ir a|abre|abra|vai (?:para|a|su)|vá para|apri)\s+(.+)$/i.exec(t)) && address(m[1]) && !/^open\s+https?:/i.test(t)) return { steps: [{ action: 'key', combo: mac ? 'cmd+l' : 'ctrl+l', web: true }, { action: 'type', text: address(m[1]) }, { action: 'key', combo: 'return' }] };
   const o = opening(t, platform);

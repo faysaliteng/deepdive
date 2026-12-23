@@ -171,25 +171,25 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     r = r && r.content.length > 1 ? r : await send('look', {}); r.content[0].text = `“${cutTo(until, 60)}” is on the screen after ${n} times. ${r.content[0].text}`; return r;
   }
   /** What stands at a place, as the screen language has it: its words and the colour they are written in. */
-  function standsAt(text, x, y) {
+  function standsAt(text, x, y, near = 160) {
     let best = null;
     for (const l of String(text || '').split('\n')) {
       const m = /^(?:"([^"]*)" )?(?:([a-z][a-z -]*?) ?)?(?:\([a-z ]+\) ?)*(?:= "([^"]*)" ?)?(?:in ([a-z ]+) letters ?)?(?:on ([a-z ]+) \d+x\d+ ?)?(-?\d+),(-?\d+)(?: |$)/.exec(l); if (!m || !(m[1] || m[3]) || / web area /.test(l)) continue;
-      const far = Math.abs(m[6] - x) + Math.abs(m[7] - y) * 2; if (Math.abs(m[7] - y) > 24 || far > 160 || (best && best.far <= far)) continue; best = { far, text: m[3] || m[1], color: m[4] || 'black' };
+      const far = Math.abs(m[6] - x) + Math.abs(m[7] - y) * 2; if (Math.abs(m[7] - y) > 24 || far > near || (best && best.far <= far)) continue; best = { far, text: m[3] || m[1], color: m[4] || 'black' };
     }
     return best;
   }
   /** The same step for whatever stands at a place, as often as something new comes there: read by this computer, no question to the model in between. */
   async function every(s) {
-    const { each, times, ...one } = s; const most = Math.max(1, Math.min(500, Math.round(Number(times) || 1))); const [x, y] = [Number(each[0]), Number(each[1])]; let was = null; let slow = 0; let r = null; let n = 0;
+    const { each, times, ...one } = s; const most = Math.max(1, Math.min(500, Math.round(Number(times) || 1))); const [x, y] = [Number(each[0]), Number(each[1])]; let was = null; let slow = 0; let r = null; let n = 0; let alike = 0;
     if (!['click', 'type', 'key'].includes(one.action)) return say(`each goes with click, type and key, not with ${one.action}.`, true);
-    const words = async () => { const f = caller.view(); try { const w = f && await readScreen({ agent, frame: f, before: new Set(), isBrowser: gate.isBrowser }); return standsAt(w && w.text, x, y); } catch (_) { return null; } };
+    const words = async () => { const f = caller.view(); try { const w = f && await readScreen({ agent, frame: f, before: new Set(), isBrowser: gate.isBrowser }); return standsAt(w && w.text, x, y, was ? 160 : 60); } catch (_) { return null; } };
     const ends = async (why) => { r = r && r.content.length > 1 ? r : await send('look', {}); r.isError = true; r.content[0].text = `${n} of ${most} times done, then ${why}. ${r.content[0].text}`; return r; };
     for (; n < most; n++) {
       // The next one may read like the last one: after about twice the time that a new one took so far it is taken for new.
       const t0 = Date.now(); let is = null; const same = () => is && was && is.text === was.text && is.color === was.color;
       for (;;) { is = await words(); if (!job) return r || say('The job has ended.', true); const past = Date.now() - t0; if (is ? !same() || past > Math.max(500, slow * 2) : past > 1500) break; await new Promise((q) => setTimeout(q, 25)); }
-      if (!is) return ends('nothing stood at that place any more'); if (was && !same()) slow = Math.max(slow, Date.now() - t0); was = is;
+      if (!is) return ends(was ? 'nothing stood at that place any more' : 'nothing stood at that place'); alike = same() ? alike + 1 : 0; if (alike > 1) return ends(`“${cutTo(is.text, 40)}” still stood there: nothing new comes to that place`); if (was && !same()) slow = Math.max(slow, Date.now() - t0); was = is;
       const put = (v) => (typeof v === 'string' ? v.replace(/\{(text|color|colour)\}/gi, (_, k) => (/^t/i.test(k) ? is.text : is.color)) : v); const now1 = { ...one }; for (const k of ['name', 'text', 'combo', 'target']) if (now1[k] != null) now1[k] = put(now1[k]);
       r = await step(now1, { quick: n < most - 1 ? 'settle' : undefined }); if (r.isError || r.waiting || !job) { r.content[0].text = `After ${n} of ${most} times: ${r.content[0].text}`; return r; }
     }
@@ -222,7 +222,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
         continue;
       }
       if (s.action === 'wait') waited = true; const column = s.action === 'drag' && s.x != null && s.x2 != null && Math.abs(s.x - s.x2) <= 20 ? Number(s.x) : null;
-      r = await step(s, { ...(i ? {} : { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && (Number(s.ms) === 1500 || Number(s.ms) <= 600) ? { tail: true } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && (next.if || next.unless) ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
+      r = await step(s, { ...(i ? {} : { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 1500 ? { tail: true } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && (next.if || next.unless) ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
       shifted = column;
       if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
     }

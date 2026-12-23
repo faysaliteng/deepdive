@@ -37,4 +37,7 @@ function hide(words, known = []) {
   });
 }
 
-module.exports = { speaks, holds, hide, covered, DOTS };
+/** The passwords and codes that stand in these words. */
+const given = (words) => [...String(words || '').matchAll(GIVEN)].filter(([all]) => hide(all) !== all).map((m) => m[4].replace(/[.,;)]+$/, ''));
+
+module.exports = { speaks, holds, given, hide, covered, DOTS };

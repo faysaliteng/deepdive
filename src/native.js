@@ -89,11 +89,11 @@ function createWinNative({ helper, spawnFn, scriptPath: sp } = {}) {
   const h = helper || createHelperClient({ platform: 'win32', platforms: ['win32'], binPath: script, startMs: 20000, spawnFn: start });
   const base = adapter(h, { platform: 'win32', mapRole: winRole, backgroundPosting: true });
   // The controls that `settle` read along the way answer the next question for them, once, when it is the same question asked right after.
-  let last = null; let ahead = null;
+  let last = null; let ahead = null; let own = false;
   return {
     ...base,
     /** The mouse stays the person's: SwoopDive borrows it for the moment of a click and has a pointer of its own. The app it works in is in front, so their keys and clicks do pause it. */
-    beside: (on) => h.call('beside', { on: !!on }).catch(() => null),
+    beside: (on) => { own = !!on; return h.call('beside', { on: own }).catch(() => null); },
     caret: () => h.call('caret', {}),
     tree: async (args) => { const key = JSON.stringify(compact(args)); const a = ahead; ahead = null; last = { key, args: compact(args) }; return a && a.key === key && Date.now() - a.at < 80 ? a.tree : base.tree(args); },
     /** Wait for an action's effect inside the helper, picture by picture; see `createWatcher().settle`. */
@@ -101,7 +101,7 @@ function createWinNative({ helper, spawnFn, scriptPath: sp } = {}) {
     hit: async ({ x, y, pid }) => { const r = await h.call('hit', compact({ x, y, pid })); if (r && r.node) normalizeTree({ nodes: [r.node] }, winRole); return r; },
     /** Start an app by its Start-menu name, or bring the running one to the front; `fresh`: a window of its own in any case. */
     open: (app, { fresh = false } = {}) => h.call('open', compact({ app: String(app || ''), fresh: fresh || undefined })),
-    watchStart: (a = {}) => h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, crop: a.crop, maxSide: a.maxSide })),
+    watchStart: (a = {}) => { if (own) h.call('beside', { on: true }).catch(() => null); return h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, crop: a.crop, maxSide: a.maxSide })); },
     patch: (a = {}) => h.call('patch', a),
     // 2.1.0: acts by itself the moment something happens on the screen; the mouse without a place, for a 3D game.
     react: { start: (a = {}) => h.call('react_start', compact(a)), status: () => h.call('react_status', {}), stop: () => h.call('react_stop', {}) },

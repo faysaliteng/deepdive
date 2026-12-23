@@ -211,7 +211,7 @@ else {
       if (/Login$/.test(op) && op !== 'openAtLogin' && !(win && !win.isDestroyed() && e.sender === win.webContents)) return { ok: false, error: 'not allowed' };
       if (op === 'window') { showWindow(); hideBar(); return { ok: true }; }
       if (op === 'hide') { hideBar(); return { ok: true }; }
-      if (box && e.sender === box.webContents && !['fit', 'stop', 'resume', 'hideBox'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (box && e.sender === box.webContents && !['fit', 'stop', 'hideBox'].includes(op)) return { ok: false, error: 'not allowed' };
       if (op === 'hideBox') { box.hide(); return { ok: true }; }
       if (op === 'fit') { const w = e.sender === box.webContents ? box : bar; const h = Math.max(110, Math.min(420, Math.round(Number(payload && payload.height)) || 150)); const b = w.getBounds(); if (b.height !== h) { stepped = Date.now(); w.setBounds({ ...b, height: h }); } return { ok: true }; } // the whole answer is seen, with the question at its end
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };

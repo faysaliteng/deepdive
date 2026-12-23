@@ -528,7 +528,8 @@ func caretPlace() -> [String: Any] {
     }
     guard ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(axString(axAttr(f, kAXRoleAttribute))), let p = axAttr(f, kAXPositionAttribute), let s = axAttr(f, kAXSizeAttribute) else { return ["ok": true] }
     var o = CGPoint.zero, z = CGSize.zero; AXValueGetValue(p as! AXValue, .cgPoint, &o); AXValueGetValue(s as! AXValue, .cgSize, &z)
-    return ["ok": true, "caret": false, "x": Double(o.x), "y": Double(o.y), "w": Double(z.width), "h": Double(z.height)]
+    guard let b = sane(CGRect(origin: o, size: z)) else { return ["ok": true] }
+    return ["ok": true, "caret": false, "x": Double(b.origin.x), "y": Double(b.origin.y), "w": Double(b.width), "h": Double(b.height)]
 }
 /// A list has the keyboard, and a name field is about to open in it (a new folder in the Finder, F2 in a table): what is
 /// typed before it stands there is lost. A word meant for the list itself is typed after the same moment.
@@ -995,9 +996,11 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
     let includeMenus = (req["includeMenus"] as? Bool) ?? false
     let focusedWindowOnly = (req["focusedWindowOnly"] as? Bool) ?? false
     let deadline = Date().addingTimeInterval(budget / 1000)
-    let app = axApp(ra)
-    var focusedEl: AXUIElement? = nil
-    if let f = axAttr(app, kAXFocusedUIElementAttribute) { focusedEl = (f as! AXUIElement) }
+    let asked = Date(); let app = axApp(ra)
+    var focusedEl: AXUIElement? = nil, v: AnyObject? = nil
+    // An app without accessibility says "cannot complete" at once; one that hangs says it when the time is up.
+    if AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &v) == .cannotComplete, Date().timeIntervalSince(asked) > 1.2 { throw bad("app_hangs", "\(ra.localizedName ?? "The app") does not answer right now") }
+    if let f = v { focusedEl = (f as! AXUIElement) }
     var roots: [AXUIElement] = []
     if focusedWindowOnly, let w = axAttr(app, kAXFocusedWindowAttribute) { roots.append(w as! AXUIElement) }
     else if let wins = axAttr(app, kAXWindowsAttribute) as? [AXUIElement] { roots.append(contentsOf: wins) }
@@ -1717,6 +1720,7 @@ func watchStart(_ req: [String: Any]) throws -> [String: Any] {
 func watchStop() -> [String: Any] {
     guard #available(macOS 12.3, *) else { return ["ok": true, "stopped": false] }
     guard let s = watchStream as? SCStream else { return ["ok": true, "stopped": false] }
+    if let a = awake { sleepAgain(a.pid, a.win); awake = nil } // this process ends with its stream; the next one knows nothing of that window
     let sem = DispatchSemaphore(value: 0)
     s.stopCapture { _ in sem.signal() }
     _ = sem.wait(timeout: .now() + 3)
@@ -2304,7 +2308,8 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = false
             let sem = DispatchSemaphore(value: 0); var ra: NSRunningApplication? = nil
             NSWorkspace.shared.openApplication(at: url, configuration: cfg) { a, _ in ra = a; sem.signal() }
-            _ = sem.wait(timeout: .now() + 8)
+            _ = sem.wait(timeout: .now() + 4)
+            if ra == nil { turnRunLoop(); ra = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.standardizedFileURL == url.standardizedFileURL } }
             if let a = ra { ownApp = a.processIdentifier; recover(); comeForward() }
             return ["ok": true, "opened": appInfo(ra)]
         }

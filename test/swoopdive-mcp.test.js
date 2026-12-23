@@ -330,6 +330,8 @@ test('mcp: each: what stands at a place is read by this computer and the step do
   await s.tools.call('swoopdive_start', { task: 'type every number that shows up', app: 'Calculator' });
   let r = await s.tools.call('swoopdive_steps', { steps: [{ action: 'type', text: '{text};', each: [100, 40], times: 4 }] }); assert.ok(!r.isError, text(r)); assert.match(text(r), /4 times/);
   assert.deepStrictEqual(typed(), ['413;', '92;', '92;', '7;'], 'two that read alike are two');
-  gone = true; r = await s.tools.call('swoopdive_step', { action: 'type', text: '{text}', each: [100, 40], times: 2 }); assert.strictEqual(r.isError, true); assert.match(text(r), /0 of 2 times done, then nothing stood at that place any more/);
+  gone = true; r = await s.tools.call('swoopdive_step', { action: 'type', text: '{text}', each: [100, 40], times: 2 }); assert.strictEqual(r.isError, true); assert.match(text(r), /0 of 2 times done, then nothing stood at that place\. /);
+  gone = false; words.push('7', '7', '7'); const before = typed().length; r = await s.tools.call('swoopdive_step', { action: 'type', text: '{text}', each: [100, 40], times: 20 }); assert.strictEqual(r.isError, true); assert.match(text(r), /2 of 20 times done, then “7” still stood there/); assert.strictEqual(typed().length, before + 2, 'the same thing again and again is not something new');
+  r = await s.tools.call('swoopdive_step', { action: 'type', text: '{text}', each: [170, 40], times: 2 }); assert.match(text(r), /0 of 2 times done, then nothing stood at that place\. /, 'a word beside the named place is not meant'); assert.strictEqual(typed().length, before + 2);
   r = await s.tools.call('swoopdive_step', { action: 'scroll', dy: 3, each: [100, 40], times: 2 }); assert.match(text(r), /each goes with click, type and key/); await s.tools.close();
 });

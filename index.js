@@ -131,7 +131,7 @@ function createAgent(o = {}) {
   let warmed = null;      // { at, view, ms }
   let liveSession = null; // a pre-opened realtime session, kept warm for the next run (no picture goes through it until a run starts)
   let liveTimer = null;
-  let active = false;
+  let active = false; let halted = ''; let halt = () => {}; // a stop that comes while a job is still starting
   const turn = o.turn !== undefined ? o.turn : (o.native ? null : takeTurn); // a made-up computer has no other user
   const warmTtlMs = o.warmTtlMs == null ? 300000 : o.warmTtlMs;
 
@@ -195,11 +195,13 @@ function createAgent(o = {}) {
     const rt = realtime();
     if (!rt) { const out = { status: 'failed', code: 'no_live', message: NO_LIVE, live: true }; emit({ type: 'swoopdive', kind: 'live', ok: false, error: NO_LIVE }); emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; }
     if (live.status().running) throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
-    active = true;
+    active = true; halted = ''; const off = new Promise((res) => { halt = res; });
+    const over = () => { active = false; const out = { status: 'stopped', message: `Stopped (${halted}).`, actions: 0, ms: 0, live: true }; emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; };
     // One mouse, one job: also when the other SwoopDive is another program.
-    const giveBack = turn ? await turn({ holdMs: (Number(rest.maxMs) || 900000) + 60000 }) : () => {};
+    const giveBack = turn ? await turn({ holdMs: (Number(rest.maxMs) || 900000) + 60000, stop: () => !!halted }) : () => {};
+    if (halted) { if (giveBack) giveBack(); return over(); }
     if (!giveBack) { active = false; const out = { status: 'failed', code: 'taken', message: 'Another SwoopDive is working on this computer right now. Wait until it is done, or press Esc twice to stop it.', actions: 0, ms: 0, live: true }; emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; }
-    if (opening) { try { await opening; } catch (_) {} }
+    if (opening) { await Promise.race([opening.catch(() => {}), off]); if (halted) { giveBack(); return over(); } }
     const pre = waiting(rt);
     if (!pre) dropSession('switched');
     if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
@@ -211,8 +213,9 @@ function createAgent(o = {}) {
       if (pre) dropSession('used');
     }
   }
+  function stop(why) { if (L().stop(why)) return true; if (!active) return false; halted = why || 'user'; halt(); return true; }
   async function close() {
-    try { if (live) live.stop('close'); } catch (_) {}
+    try { stop('close'); } catch (_) {}
     if (badge) badge.hide();
     dropSession('close');
     try { if (monitor) monitor.stop(); } catch (_) {}
@@ -223,7 +226,7 @@ function createAgent(o = {}) {
 
   return {
     run, warm, close,
-    stop: (why) => L().stop(why), resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w),
+    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w),
     status: () => ({ ...L().status(), live: active, liveAvailable: liveAvailable(), warmed: !!warmed, warmSession: !!(liveSession && liveSession.isOpen && liveSession.isOpen()), platform }),
     liveInfo, liveAvailable,
     /** Microphone audio for the live session (PCM16 base64) — forwarded while a run is on. */
