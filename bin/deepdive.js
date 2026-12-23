@@ -6,8 +6,15 @@
  *   deepdive see [--app Calculator]                      the current view as the agent reads it (element lines)
  *   deepdive run "add 2 and 3" [--app Calculator] [--mode drive|background] [--backend claude|openai|gemini] [--allow-grants]
  *   deepdive warm [--app Calculator]                     helper, first look and live session opened ahead (no picture sent)
+ *   deepdive run "…" --ai openrouter --model x/y          any AI service: its name or its address (key in DEEPDIVE_AI_KEY)
+ *   deepdive services                                    the names --ai knows, and the AI servers running on this computer
+ *   deepdive models --ai groq                            the models of a service that can do jobs
  *   deepdive mcp                                         an MCP server on stdin/stdout: Claude gives the steps, no key needed
  *   deepdive help
+ *
+ * --ai takes a name (openrouter, anthropic, mistral, ollama, …) or an address that speaks the OpenAI chat or the Anthropic
+ * messages format; --format openai|anthropic and --blind (a model without eyes) save trying it first. DEEPDIVE_AI and
+ * DEEPDIVE_AI_MODEL are the same from the environment. A server on this computer (ollama, lmstudio, …) needs no key.
  *
  * Without a key, or with --backend claude, Claude Code does the job when it is installed and signed in (--model haiku|sonnet|opus,
  * --effort low|medium|high). A live-video model comes from the environment: OPENAI_API_KEY (OpenAI Realtime) or
@@ -24,7 +31,7 @@ const dd = require('..');
 
 const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'help';
-const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !/^--(live|no-live|json|quiet)$/.test(all[i - 1])));
+const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !/^--(live|no-live|json|quiet|ask|blind|allow-grants)$/.test(all[i - 1])));
 function flag(name, def) { const i = argv.indexOf(`--${name}`); if (i < 0) return def; const v = argv[i + 1]; return v && !v.startsWith('--') ? v : true; }
 
 function provider() {
@@ -76,22 +83,44 @@ function printEvent(e) {
   }
 }
 
+/** One job by a driver (Claude Code, or any AI service), told step by step on stderr, its answer on stdout. */
+async function drive(driver, tools) {
+  const app = String(flag('app', '') || ''); const t0 = Date.now(); const s = (ms) => (ms / 1000).toFixed(1);
+  process.on('SIGINT', () => { driver.stop(); setTimeout(() => process.exit(130), 1500); });
+  const out = await driver.run({ task: app && app !== 'true' ? `${positional[0]} (in ${app})` : positional[0], onEvent: (e) => { if (e.kind === 'action') console.error(`${s(Date.now() - t0).padStart(6)} s  ${e.ok ? '' : 'not done: '}${e.command}`); } });
+  if (flag('json', false)) console.log(JSON.stringify(out, null, 2)); else { console.log(out.message); console.error(`${out.status}: ${out.actions} actions, ${s(out.ms)} s`); }
+  driver.close(); if (tools) await tools.close(); setTimeout(() => process.exit(out.status === 'done' ? 0 : 1), 1600);
+}
+
 async function main() {
-  if (cmd === 'help' || cmd === '--help') { console.error(require('fs').readFileSync(__filename, 'utf8').split('\n').slice(3, 18).map((l) => l.replace(/^ \* ?/, '')).join('\n')); return; }
+  if (cmd === 'help' || cmd === '--help') { console.error(require('fs').readFileSync(__filename, 'utf8').split('\n').slice(3, 25).map((l) => l.replace(/^ \* ?/, '')).join('\n')); return; }
   if (cmd === 'mcp') {
     const { createDeepdiveTools, serve } = require('../src/mcp');
     await serve({ tools: createDeepdiveTools({ createAgent: dd.createAgent, ...(process.argv.includes('--ask') ? { approvals: 'ask' } : {}) }), version: require('../package.json').version });
     process.exit(0);
+  }
+  if (cmd === 'services') {
+    for (const s of dd.services.SERVICES) if (!s.live) console.log(`${s.id.padEnd(12)} ${s.name.padEnd(28)} ${s.url}`);
+    const here = await dd.services.findLocal(); console.log(here.length ? `\nRunning on this computer:\n${here.map((s) => `  ${s.id}: ${s.models.slice(0, 12).join(', ') || 'no models yet'}`).join('\n')}` : '\nNo AI server is running on this computer.'); return;
+  }
+  const ai = String(flag('ai', flag('backend', '') ? '' : process.env.DEEPDIVE_AI || '') || '').trim();
+  if (ai && ai !== 'true' && ['run', 'models'].includes(cmd)) {
+    const known = dd.services.byId(ai.toLowerCase()); const baseUrl = known && !known.live ? known.url : known ? dd.services.byId(`${known.id}-chat`).url : ai; const apiKey = process.env.DEEPDIVE_AI_KEY || '';
+    if (cmd === 'models') { for (const m of await dd.listModels({ baseUrl, apiKey })) console.log(m); return; }
+    if (!positional[0]) { console.error('run needs a task in quotes'); process.exit(2); }
+    let model = String(flag('model', process.env.DEEPDIVE_AI_MODEL || (known && known.model) || '')); if (model === 'true') model = '';
+    if (!model && known && known.local) { const here = (await dd.services.findLocal()).find((s) => s.id === known.id); model = (here && here.models[0]) || ''; }
+    if (!model) { console.error(`Which model? --model NAME; deepdive models --ai ${ai} lists them.`); process.exit(2); }
+    const said = String(flag('format', '')); const door = ['openai', 'anthropic'].includes(said) ? { base: dd.baseOf(baseUrl), format: said, sees: !flag('blind', false) } : await dd.findDoor({ baseUrl, apiKey, model });
+    const tools = require('../src/mcp').createDeepdiveTools({ createAgent: dd.createAgent, ...(process.argv.includes('--ask') ? { approvals: 'ask' } : {}) });
+    await drive(dd.createChatDriver({ baseUrl: door.base, apiKey, model, format: door.format, sees: door.sees !== false && !flag('blind', false), tools: () => tools }), tools); return;
   }
   const wanted = String(flag('backend', process.env.DEEPDIVE_LIVE_BACKEND || '')).toLowerCase();
   if (cmd === 'run' && (wanted === 'claude' || (!wanted && !process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY))) {
     const model = flag('model', ''); const effort = flag('effort', ''); const claude = dd.createClaudeDriver({ entry: { command: process.execPath, args: [__filename, 'mcp'] }, ...(model ? { model: String(model) } : {}), ...(effort ? { effort: String(effort) } : {}), maxMs: Number(flag('max-ms', 900000)) });
     if (claude.installed() || wanted === 'claude') {
       if (!positional[0]) { console.error('run needs a task in quotes'); process.exit(2); }
-      process.on('SIGINT', () => { claude.stop(); setTimeout(() => process.exit(130), 1500); });
-      const t0 = Date.now(); const out = await claude.run({ task: positional[0], onEvent: (e) => { if (e.kind === 'action') console.error(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${e.ok ? '' : 'not done: '}${e.command}`); } });
-      if (flag('json', false)) console.log(JSON.stringify(out, null, 2)); else { console.log(out.message); console.error(`${out.status}: ${out.actions} actions, ${(out.ms / 1000).toFixed(1)} s`); }
-      claude.close(); setTimeout(() => process.exit(out.status === 'done' ? 0 : 1), 1600); return;
+      await drive(claude); return;
     }
   }
   const p = provider();

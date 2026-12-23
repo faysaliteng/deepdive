@@ -103,3 +103,15 @@ test('any AI: the models are listed in both formats, those that see first, those
   const a = host({ '/v1/models': () => json({ data: [{ id: 'claude-text', capabilities: { image_input: { supported: false } } }, { id: 'claude-sees', capabilities: { image_input: { supported: true } } }] }) }); assert.deepStrictEqual(await listModels({ baseUrl: 'https://api.anthropic.com/v1', apiKey: KEY, fetchFn: a.fetch }), ['claude-sees', 'claude-text']); assert.strictEqual(a.seen[0][1], KEY);
   const b = host({ '/v1/models': () => json({ data: [{ id: 'text-embedding-3' }, { id: 'draws', architecture: { output_modalities: ['image'], input_modalities: ['text'] } }, { id: 'mute', supported_parameters: ['temperature'] }, { id: 'works', supported_parameters: ['tools'] }] }) }); assert.deepStrictEqual(await listModels({ baseUrl: 'https://ai.example', apiKey: KEY, fetchFn: b.fetch }), ['works']);
 });
+
+test('any AI: the command line takes a name or an address, lists models, and needs no key for a server on this computer', async () => {
+  const seen = []; const server = require('http').createServer((q, a) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { seen.push([q.method, q.url, q.headers.authorization || '', b]); a.setHeader('content-type', 'application/json');
+    a.end(JSON.stringify(/models/.test(q.url) ? { data: [{ id: 'small-1' }, { id: 'embed-1' }] } : { choices: [{ message: { content: 'Nothing to do here.' }, finish_reason: 'stop' }] })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const at = `http://127.0.0.1:${server.address().port}/v1`;
+  const cli = (args, env = {}) => new Promise((res) => { const e = { ...process.env, ...env }; for (const k of ['DEEPDIVE_AI', 'DEEPDIVE_AI_MODEL', 'OPENAI_API_KEY', 'GEMINI_API_KEY']) if (!(k in env)) delete e[k]; require('child_process').execFile(process.execPath, [require('path').join(__dirname, '../bin/deepdive.js'), ...args], { env: e, timeout: 20000 }, (x, out, err) => res({ code: x ? x.code : 0, out, err })); });
+  try {
+    const [m, none, unknown, job] = await Promise.all([cli(['models', '--ai', at]), cli(['run', 'x', '--ai', 'groq']), cli(['run', 'x', '--ai', 'http://example.com', '--model', 'm', '--format', 'openai']), cli(['run', 'say something', '--ai', at, '--model', 'small-1', '--format', 'openai', '--blind'], { DEEPDIVE_AI_KEY: 'k-1' })]);
+    assert.deepStrictEqual([m.code, m.out], [0, 'small-1\n']); assert.deepStrictEqual([none.code, /Which model\?/.test(none.err)], [2, true]); assert.ok(unknown.code && /https:/.test(unknown.err), unknown.err);
+    assert.match(job.out, /Nothing to do here\./); const asked = seen.find((x) => x[0] === 'POST'); assert.deepStrictEqual([asked[1], asked[2], JSON.parse(asked[3]).model], ['/v1/chat/completions', 'Bearer k-1', 'small-1']); assert.ok(!/k-1/.test(job.out + job.err));
+  } finally { server.close(); }
+});
