@@ -112,7 +112,7 @@ test('live: the person clicks in another window: who is in front is asked a mome
 test('typing is seen: a sum is clicked on the buttons of the calculator, a text is written where the pointer goes', async () => {
   const { signsIn, padOf, isCalculator } = require('../src/keypad'); const CALC = { name: 'Calculator', bundleId: 'com.apple.calculator', pid: 7 };
   assert.deepStrictEqual(signsIn('63×27\n'), ['6', '3', '*', '2', '7', '=']); assert.deepStrictEqual(signsIn('1,5 / 2'), ['1', '.', '5', '/', '2']); assert.strictEqual(signsIn('sqrt(2)'), null); assert.strictEqual(signsIn(''), null);
-  assert.ok(isCalculator(CALC) && isCalculator({ name: 'Rechner' }) && !isCalculator({ name: 'Notes' }) && !isCalculator(null)); assert.strictEqual(padOf({ elements: [] }, 0), null);
+  assert.ok(isCalculator(CALC) && isCalculator({ name: 'Rechner' }) && isCalculator({ name: 'Windows Calculator' }) && isCalculator({ name: 'x', bundleId: 'win32calc.exe' }) && !isCalculator({ name: 'Notes' }) && !isCalculator(null)); assert.strictEqual(padOf({ elements: [] }, 0), null);
   const labels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Multiply', 'Equals', 'Point']; const keys = labels.map((l, i) => ({ ...button(l, 60 + 40 * (i % 5), 100 + 40 * Math.floor(i / 5)), app: CALC }));
   const moves = []; const hud = { label() {}, clear() {}, pulse: () => moves.push('pulse'), cursor: (c) => moves.push([c.x, c.y, !!c.ripple]) }; const native = { front: async () => CALC };
   const at = (l) => { const k = keys.find((e) => e.label === l); return [k.x, k.y]; };
