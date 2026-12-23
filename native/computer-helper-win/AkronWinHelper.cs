@@ -65,6 +65,10 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [StructLayout(LayoutKind.Sequential)] public struct GUITHREADINFO { public int cbSize, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public RECT rcCaret; }
+  [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO i);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] public static extern IntPtr SendText(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint ms, out IntPtr res);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] public static extern IntPtr AskText(IntPtr h, uint msg, IntPtr w, StringBuilder l, uint flags, uint ms, out IntPtr res);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);
@@ -642,6 +646,21 @@ public static class Helper {
     throw new HelperError("not_target", "the focused window is not process " + pid);
   }
   static Native.INPUT CharInput(char c, bool up) { Native.INPUT a = new Native.INPUT(); a.type = 1; a.u.ki.wScan = c; a.u.ki.dwFlags = up ? 6u : 4u; a.u.ki.dwExtraInfo = MARK; return a; }
+  static string WholeText(IntPtr h) {
+    IntPtr n; if (Native.AskText(h, 0x0E, IntPtr.Zero, null, 2, 1000, out n) == IntPtr.Zero || n.ToInt64() > 400000) return null;
+    StringBuilder b = new StringBuilder((int)n + 2); IntPtr got; return Native.AskText(h, 0x0D, new IntPtr(b.Capacity), b, 2, 1000, out got) == IntPtr.Zero ? null : b.ToString();
+  }
+  /// Windows' own text fields (Notepad, WordPad, most dialogs) take a piece of text at the cursor in one go, as undoable as
+  /// typing. Notepad needs seven seconds for 1200 keystrokes. False: not such a field, or it did not take it; then keys are sent.
+  static bool Insert(string s) {
+    Native.GUITHREADINFO g = new Native.GUITHREADINFO(); g.cbSize = Marshal.SizeOf(typeof(Native.GUITHREADINFO)); if (!Native.GetGUIThreadInfo(0, ref g) || g.focus == IntPtr.Zero) return false;
+    string c = ClassOf(g.focus).ToLowerInvariant(); if (c != "edit" && !c.StartsWith("richedit") && !c.StartsWith("windowsforms10.edit") && !c.StartsWith("windowsforms10.richedit")) return false;
+    int style = Native.GetWindowLong(g.focus, -16); // password, read-only, digits only, upper or lower case, disabled: keys; a single line takes no line end
+    if ((style & (0x20 | 0x800 | 0x2000 | 0x18 | 0x08000000)) != 0 || ((style & 4) == 0 && s.IndexOf('\n') >= 0)) return false;
+    string before = WholeText(g.focus); if (before == null) return false;
+    IntPtr res; if (Native.SendText(g.focus, 0xC2, new IntPtr(1), s.Replace("\n", "\r\n"), 2, 3000, out res) == IntPtr.Zero) return false;
+    return WholeText(g.focus) != before;
+  }
   /// A long text, up to 32 characters handed to Windows at a time, which keeps them in order; line ends and tabs stay real keys.
   static Dictionary<string, object> TypeChunks(string s) {
     List<Native.INPUT> part = new List<Native.INPUT>();
@@ -658,7 +677,7 @@ public static class Helper {
     string s = Str(r, "text").Replace("\r\n", "\n"); int pid = (int)Num(r, "pid", 0), delay = (int)Clamp(Num(r, "keyDelayMs", 8), 0, 200);
     IntPtr h = pid > 0 ? Focused(pid) : IntPtr.Zero;
     if (pid <= 0) Reachable(Native.GetForegroundWindow());
-    if (pid <= 0 && Yes(r, "chunks")) return TypeChunks(s);
+    if (pid <= 0 && Yes(r, "chunks")) { if (Insert(s)) { Mark(); return D("ok", true, "via", "insert", "chars", s.Length); } return TypeChunks(s); }
     foreach (char c in s) {
       int vk = c == '\n' || c == '\r' ? 0x0D : c == '\t' ? 0x09 : 0;
       if (pid > 0) { if (vk != 0) { Native.PostMessage(h, 0x100, new IntPtr(vk), IntPtr.Zero); Native.PostMessage(h, 0x101, new IntPtr(vk), IntPtr.Zero); } else Native.PostMessage(h, 0x102, new IntPtr(c), IntPtr.Zero); }

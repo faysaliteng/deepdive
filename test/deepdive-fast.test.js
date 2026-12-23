@@ -202,3 +202,10 @@ test('gate: Return in the body of a webmail is a new line, in a web chat it send
   for (const l of ['Message Body', 'Nachrichtentext', 'Corps du message', 'Cuerpo del mensaje', '邮件正文', 'メッセージ本文']) assert.strictEqual(rule(l), 'browser-return', l);
   for (const l of ['Message Anna', 'Nachricht an Tom', 'Write a comment', 'Escribe un mensaje', '输入消息', 'メッセージを入力']) assert.strictEqual(rule(l), 'chat-return', l);
 });
+
+test('live: a long text is done when the app has caught up, not when the last key was sent; a text put in at once is not waited for', async () => {
+  const long = 'The quick brown fox jumps over the lazy dog. '.repeat(20);
+  const run = async (via) => { let busyUntil = 0; const pc = computer({ focus: { kind: 'text area', label: 'Text' }, native: { type: async () => { busyUntil = pc.now() + 3000; return { ok: true, via }; } }, onSleep: (me, t) => { if (t < busyUntil) me.still = 0; } });
+    await pc.begin('write it'); const t = pc.now(); const r = await pc.do('type', { text: long }); const ms = pc.now() - t; await pc.end(); assert.ok(r.ok, JSON.stringify(r)); return ms; };
+  const keys = await run('send-input'); assert.ok(keys >= 3000 && keys < 3600, `${keys}`); const whole = await run('insert'); assert.ok(whole < 600, `${whole}`);
+});

@@ -805,14 +805,16 @@ function createLiveLoop(deps = {}) {
           // In short parts, so Stop, the user's hand or another app coming to the front ends the typing at once.
           // A long text in an ordinary field or document goes in pieces; a terminal or a calculator gets every key by itself.
           const long = text.length > 80 && !gate.isTerminal(appInfo);
-          let typed = 0;
+          let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           for (const part of long ? chunksOf(text, 160) : chunksOf(text)) {
             const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             pulse();
-            await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : keyDelayMs, chunks: long || undefined });
-            typed += part.length;
+            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : keyDelayMs, chunks: long || undefined });
+            typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length;
           }
+          // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
+          if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           return finish({ ok: true, typed }); }
         if (call.name === 'key') { pulse(); await native.key({ combo: cmd.combo, pid }); return finish({ ok: true }); }
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid }); return finish({ ok: true, under }); }
