@@ -68,6 +68,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
 
   let kept = []; // jobs that went well, when nobody else keeps them
   const firsts = []; // how long the first word took, the last times
+  let torn = 0; // answers in a row that ended without the word that they have ended: from the third on this service is one that never says it
   const usual = () => { const l = [...firsts].sort((x, y) => x - y); return l.length >= 3 ? l[l.length >> 1] : null; };
   /** One request. `heard` is told at the first word, and says whether this one still counts. */
   function request({ talk, tools, signal, wait, heard, grow, count }) {
@@ -84,16 +85,17 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         if (/html/.test(type)) throw failure('This address shows a web page.', { door: true });
         const word = () => { if (!m.heard || !first) return; first = false; firsts.push(Date.now() - t0); if (firsts.length > 15) firsts.shift(); heard(x); };
         if (/json/.test(type)) { take(await r.json()); word(); } else {
-          let buf = ''; const dec = new TextDecoder();
+          let buf = ''; let over = false; const dec = new TextDecoder();
           for await (const c of r.body) {
             alive(); buf += dec.decode(c, { stream: true }); let i; let some = false;
             while ((i = buf.indexOf('\n')) >= 0) {
-              const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l === 'data: [DONE]') continue;
+              const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^data:\s*\[DONE\]$/.test(l)) over = true; if (!l.startsWith('data:') || over) continue;
               let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); some = true; if (m.heard) x.begun = true;
             }
             word();
             if (some && grow && m.heard) grow(m);
           }
+          if (m.stop || over || !m.open) torn = 0; else if (++torn < 3) m.stop = 'cut'; // somebody on the way has closed the line, as if that were all
         }
         if (read.end) read.end(); if (!m.heard) throw failure('This address gave no answer that an AI service gives.', { door: true });
         m.calls = m.calls.filter((c) => c && c.name).map((c, i) => ({ ...c, id: c.id || `call_${now()}_${i}` })); return m;

@@ -30,6 +30,8 @@ const TEACH = /\b(?:show|teach|guide|walk) (?:me|us)\b|\bhow (?:do|can|to)\b|zei
 
 /** Thoughts that a model writes into its answer are no lines; as long as one is open, nothing counts. */
 const spoken = (t) => { const s = String(t || ''); const h = s.trimStart().toLowerCase(); if (!/^<think(?:ing)?>/.test(h)) return h && ('<think>'.startsWith(h) || '<thinking>'.startsWith(h)) ? '' : s; const e = /<\/think(?:ing)?>/i.exec(s); return e ? s.slice(e.index + e[0].length) : ''; };
+/** An answer that ended because there was no more room for it, or because the line was closed: its last line may be half a line. */
+const TORN = /^(?:length|max_tokens|model_context_window_exceeded|cut)$/;
 /** What the tools say, for somebody who knows no tools. */
 const plain = (t) => String(t).replace(/Picture \S+, \d+×\d+ pixels\.?/g, '').replace(/,? then call swoopdive_finish/g, ', then write done').replace(/Call swoopdive_step with "look" to wait(?: on| for it)?\.?/g, 'Write look to wait on.').replace(/swoopdive_finish/g, 'done').replace(/swoopdive_stop/g, 'stop').replace(/swoopdive_steps?|swoopdive_start/g, 'the next lines').replace(/\b\d+ steps? done\. (?=Done\.)/g, '').replace(/\s+/g, ' ').trim();
 
@@ -75,8 +77,10 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     // Keys go wherever the keyboard is by now, so they are never sent on an old answer. Another page: at once. A part that is new: an answer that is nearly there is carried out all the same, each line looks for itself whether it still holds.
     if (watch) watch.done.then((x) => { if (!x || clear) return; fresh = x; if (turns(x)) cut.abort(); else lag = setTimeout(() => { if (!clear) cut.abort(); }, 2500); }); else clear = true;
     const go = () => { if (clear || gate || mine.stopped) return; if (cut.signal.aborted) return; gate = watch.quiet().then((x) => { const n = fresh || x; if (cut.signal.aborted || (n && (turns(n) || (reader.steps[0] && /^(?:type|key|react|turn)$/.test(reader.steps[0].action))))) { fresh = n; cut.abort(); return; } clearTimeout(lag); late = n; fresh = null; clear = true; push(); }); };
+    // Half a line is not done; only a last sentence that became too long stays the last sentence.
+    let half = ''; const close = () => { const s = spoken(m.text); reader.feed(s); const tail = s.slice(s.lastIndexOf('\n') + 1).trim(); if (tail && TORN.test(m.stop || '') && !reader.end && !/^done\b[^|]*\|/i.test(tail)) half = `(Your answer broke off in the middle of its last line, and that line was not carried out: ${tail.slice(0, 200)}\nWrite it again, a long text in several shorter lines.)`; else reader.feed(s, true); };
     let m = null; let fault = null; try { m = await ask(talk, cut.signal, [], early ? (x) => { if (mine.stopped) return; reader.feed(spoken(x.text)); if (reader.steps.length || reader.end) go(); push(); } : null); } catch (e) { fault = e; }
-    if (m && !fault && !mine.stopped) { reader.feed(spoken(m.text), true); if (reader.steps.length || reader.end || reader.notes.length) go(); }
+    if (m && !fault && !mine.stopped) { close(); if (reader.steps.length || reader.end || reader.notes.length) go(); }
     if (watch) { const x = await watch.quiet(); if (gate) await gate; clearTimeout(lag); if (x && !clear) fresh = fresh || x; } mine.stop.signal.removeEventListener('abort', off);
     if (fresh && !sent && !mine.stopped) { turned++; const o = outcome(split(fresh).said); if (o && o.over) return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message); show(fresh, '', mine.words.splice(0)); continue; }
     if (fault && fault.broken && !mine.stopped && broke++ < 3) {
@@ -89,7 +93,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
       drop(); throw fault;
     } turned = 0; broke = 0; clear = true;
     if (m.stop === 'refusal' || m.stop === 'content_filter') { drop(); return end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`); }
-    talk.answer(m); reader.feed(spoken(m.text), true); push(); const last = reader.end; const words = mine.words.splice(0);
+    talk.answer(m); close(); push(); const last = reader.end; const words = mine.words.splice(0);
     // The proof stands behind the bar instead of before it: words in quotation marks, or the sentence itself. When they are on the screen, they are the proof.
     if (!sent && last && last.how === 'done' && !last.proof && last.say && acted && t.shows) { const q = [...last.say.matchAll(/["“”„«»‘]([^"“”„«»‘’]{4,})["“”«»’]/g)].map((x) => x[1].trim()).filter((x) => x.length > 7 || /[\s\d]/.test(x)).sort((x, y) => y.length - x.length); last.proof = [...q, last.say].find((x) => t.shows(x)) || ''; }
     const over = async (say) => end('done', say || (proven && proven.message) || 'Done.');
@@ -102,11 +106,11 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (sent) { const run = live; a = { steps: reader.steps, ...(last && last.how === 'done' && last.proof && !words.length ? { expect: last.proof, say: last.say } : {}) }; r = await run.end({ ...a, steps: undefined }); live = null; } else if (last && last.how === 'done' && last.proof && !words.length) { name = 'swoopdive_finish'; a = { result: last.proof, say: last.say, ...(last.proof === claimed ? {} : { expect: last.proof }) }; r = await t.call(name, a); }
     claimed = last && last.how === 'done' && last.proof && !words.length ? last.proof : '';
     if (mine.stopped) { if (sent) await doneOf(cut1, reader, t1); return end('stopped', 'You stopped it.'); } words.push(...mine.words.splice(0)); // what the user said while the hands were still at work
-    if (!r && reader.notes.length && !last && !words.length && noted++ < 5) { tell({ said: `(Kept.${reader.odd.length ? ' No other line was an action.' : ''} Go on with the next lines.)` }, null, []); continue; }
+    if (!r && reader.notes.length && !last && !half && !words.length && noted++ < 5) { tell({ said: `(Kept.${reader.odd.length ? ' No other line was an action.' : ''} Go on with the next lines.)` }, null, []); continue; }
     if (!r) {
-      if (words.length) { tell({ said: '' }, null, words); continue; }
+      if (words.length) { tell({ said: half }, null, words); continue; }
       const prose = reader.odd.join(' ').trim(); if (nudged++ >= 2) return end(!acted && prose ? 'done' : 'failed', prose || 'The job was not finished.');
-      tell({ said: last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : '(That was no action line. Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)' }, null, []); continue;
+      tell({ said: half || (last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : '(That was no action line. Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)') }, null, []); continue;
     }
     const told = []; const got = split(r); misses = r.isError ? misses + 1 : 0; const pic = got.pic;
     const n = sent ? reader.steps.length : 0; const bad = r.isError && n ? Number((/^Step (\d+) of/.exec(got.said) || [0, n + 1])[1]) - 1 : Infinity;
@@ -122,7 +126,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
       else { const s = plain(got.said); if (r.isError || !/^Done\.$/.test(s)) told.push(s); }
       if (last && last.how === 'stop' && stops++) return end('failed', last.say || 'It cannot be done.');
     }
-    if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)})`);
+    if (half) told.push(half); if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)})`);
     // Nothing came of it: first the computer itself waits a moment for something to happen, then the model hears it, with the whole screen before it.
     const still = /: nothing is different from screen \d+\.$/.test(String(r.screen || '').split('\n')[0].trim()); const said1 = reader.from.join('\n'); const looks = reader.steps.some((s) => s.action === 'look'); const waits = reader.steps.length > 0 && reader.steps.every((s) => s.action === 'wait'); same = said1 === before && !waits && (still || r.brings === false) ? same + 1 : 0; before = said1;
     const ends = reader.steps[reader.steps.length - 1]; const bare = !ends || ends.action === 'scroll' || reader.steps.every((s) => s.action === 'look'); // a list that is at its end, only a look at what is there: nothing is on its way
