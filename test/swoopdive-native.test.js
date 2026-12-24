@@ -1,0 +1,29 @@
+'use strict';
+/** The hands and the pointer: what is held lets go with a stop. Without a screen; what only the helpers themselves do is read in their source. */
+const { test } = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const path = require('path'); const { EventEmitter } = require('events');
+const { computer, button } = require('./helpers/computer'); const { createHelperClient } = require('../src/helper-client'); const { createMacNative } = require('../src/native-mac');
+const mac = fs.readFileSync(['../native/computer-helper-mac', '../../native/computer-helper'].map((d) => path.join(__dirname, d, 'AkronComputerHelper.swift')).find((f) => fs.existsSync(f)), 'utf8'); const win = fs.readFileSync(path.join(__dirname, '../native/computer-helper-win/AkronWinHelper.cs'), 'utf8');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const part = (s, from, to) => { const i = s.indexOf(from); assert.ok(i >= 0, from); return s.slice(i, s.indexOf(to, i + from.length)); };
+
+/** A stand-in for the helper: one request at a time, and while something lasts only an empty line is heard. */
+function slowHelper(lasts) {
+  const log = []; const helper = createHelperClient({ platform: 'darwin', binPath: '/made/up', spawnFn: () => {
+    const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stderr = new EventEmitter(); c.kill = () => {}; let wake = null;
+    const line = async (l) => { if (!l.trim()) { if (wake) wake(); return; } const q = JSON.parse(l); const ms = lasts(q); if (ms) { const t = Date.now(); await new Promise((r) => { wake = r; setTimeout(r, ms); }); wake = null; log.push([q.cmd, Date.now() - t]); } c.stdout.emit('data', `${JSON.stringify({ id: q.id, ok: true })}\n`); };
+    c.stdin = Object.assign(new EventEmitter(), { write: (s) => { s.split('\n').slice(0, -1).forEach(line); return true; }, end() {} }); return c;
+  } }); return { helper, log };
+}
+/** One step that lasts, and a stop, or the person's hand, 100 ms after it has begun. */
+async function cutShort(name, a, { lasts, by }) {
+  const { helper, log } = slowHelper(lasts); const m = createMacNative({ helper, side: { call: async () => ({ front: { pid: 7 } }) } }); let hand = null; const monitor = { start() {}, stop() {}, on: (f) => { hand = f; return () => {}; } };
+  const pc = computer({ controls: [button('Board', 100, 100)], native: { key: m.key, drag: m.drag, turn: m.turn, letGo: m.letGo }, deps: { monitor, now: Date.now, sleep: wait } }); await pc.begin('play'); const n = pc.results.length; const going = pc.do(name, a); going.catch(() => {});
+  await wait(250); if (by === 'hand') hand({ type: 'input', kind: 'key', at: Date.now() }); else pc.loop.stop('esc2');
+  for (let i = 0; i < 300 && !log.length; i++) await wait(10); for (let i = 0; i < 40 && pc.results.length === n; i++) await wait(10); const r = pc.results[n]; await pc.end().catch(() => {}); return { held: (log[0] || [])[1], r };
+}
+
+test('hands: a key that is held for seconds comes up with the stop and with the person\'s hand', async () => {
+  const lasts = (q) => (q.cmd === 'key' && q.holdMs) || 0; const [stop, hand] = await Promise.all(['stop', 'hand'].map((by) => cutShort('key', { combo: 'w', ms: 2500 }, { lasts, by })));
+  assert.ok(stop.held < 1000, `a stop: held for ${stop.held} ms`); assert.ok(hand.held < 1000, `their hand: held for ${hand.held} ms`); assert.ok(hand.r && hand.r.ok === false && /took over/.test(hand.r.reason), 'a key that came up early is not reported as held');
+  // In the helpers themselves: a long hold listens; a tap does not, the reflex presses its keys from a thread of its own.
+  assert.match(part(mac, 'func pressCombo', '\n}'), /holdOn\(holdMs\)/); const key = part(win, '> Key(', '\n  }'); assert.strictEqual(key.match(/Stay\(0, 0, hold, false\)/g).length, 2); assert.match(key, /hold > 30/);
+});

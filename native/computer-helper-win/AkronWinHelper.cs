@@ -936,12 +936,13 @@ public static class Helper {
     List<int> mods = new List<int>(); int key, pid = (int)Num(r, "pid", 0), hold = (int)Clamp(Num(r, "holdMs", 0), 0, 10000); Combo(Str(r, "combo"), mods, out key);
     if (pid > 0) {
       if (mods.Count > 0) throw new HelperError("bg_modifier", "a shortcut cannot be posted to a background window on Windows");
-      IntPtr h = Focused(pid); Native.PostMessage(h, 0x100, new IntPtr(key), IntPtr.Zero); if (hold > 0) Thread.Sleep(hold); Native.PostMessage(h, 0x101, new IntPtr(key), IntPtr.Zero);
+      IntPtr h = Focused(pid); Native.PostMessage(h, 0x100, new IntPtr(key), IntPtr.Zero); if (hold > 30) Stay(0, 0, hold, false); else if (hold > 0) Thread.Sleep(hold); Native.PostMessage(h, 0x101, new IntPtr(key), IntPtr.Zero);
       Mark(); return D("ok", true, "via", "post-message");
     }
     Reachable(Native.GetForegroundWindow());
     foreach (int m in mods) Press(KeyInput(m, false));
-    try { Press(KeyInput(key, false)); Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }
+    // Held for long it comes up as soon as it is called off. Not a tap: a reflex presses its keys from a thread of its own, while the next request may be there already.
+    try { Press(KeyInput(key, false)); if (hold > 30) Stay(0, 0, hold, false); else Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }
     finally { mods.Reverse(); foreach (int m in mods) { try { Press(KeyInput(m, true)); } catch (HelperError) { } } Mark(); }
     return D("ok", true, "via", "send-input");
   }

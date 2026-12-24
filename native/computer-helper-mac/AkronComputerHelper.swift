@@ -339,7 +339,7 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
         throw bad("bad_request", "unknown key: \(main)")
     }
     postKey(code, down: true, flags: flags, unicode: unicode)
-    sleepMs(holdMs > 0 ? min(holdMs, 10000) : 12)
+    if holdMs > 30 { holdOn(holdMs) } else { sleepMs(holdMs > 0 ? holdMs : 12) } // held for long it comes up as soon as it is called off
     postKey(code, down: false, flags: flags, unicode: unicode)
     releaseModifiers(flags)
     return ["ok": true, "code": Int(code), "layout": layoutId]
