@@ -36,3 +36,14 @@ test('flow: a wait before a look ends early when nothing comes; a wait between t
   const w = await pc.do('wait', { ms: 1500, tail: true }); assert.ok(w.waitedMs <= 850, `${w.waitedMs}`);
   const x = await pc.do('wait', { ms: 1500, full: true }); assert.ok(x.waitedMs >= 1450, `${x.waitedMs}`); await pc.end();
 });
+
+test('flow: "wait 1500" after opening something ends when the window is there with the keyboard; what goes by the clock is waited for whole', async () => {
+  const field = { kind: 'text field', role: 'AXTextField', frame: { x: 200, y: 200, w: 200, h: 20 } };
+  const run = async ({ opens, next = 'type', nextName, moving }) => {
+    const pc = computer({ controls: [button('Up', 100, 100), button('Down', 100, 140), button('New', 100, 180)] }); await pc.begin('open the file'); await pc.do('key', { combo: 'cmd+shift+g' });
+    if (opens) { pc.popups = [{ n: 2, frame: { x: 150, y: 100, w: 400, h: 300 } }]; pc.focus = field; } if (moving) pc.still = -1e6;
+    const w = await pc.do('wait', { ms: 1500, full: true, next, nextName }); await pc.end(); return w.waitedMs; };
+  assert.ok(await run({ opens: true }) <= 1100, 'two looks, 0.5 s apart on this pretend clock: the window is there'); assert.ok(await run({ opens: false }) >= 1450, 'nothing has opened');
+  assert.ok(await run({ opens: true, next: 'name', nextName: 'Stop' }) >= 1450, 'something that is timed'); assert.ok(await run({ opens: true, next: 'drag' }) >= 1450);
+  assert.ok(await run({ opens: true, moving: true }) >= 1450, 'it still moves');
+});

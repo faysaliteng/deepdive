@@ -261,9 +261,29 @@ function createLiveLoop(deps = {}) {
         if (!known && cut && r.slow.size) v = await engine.see({ app: r.app || undefined, maxElements: 400 });
         if (!known && ((v.snapshot.stats || {}).elapsedMs > 800)) { known = v.snapshot.secureFrames || []; r.slow.set(key(v.snapshot), known); }
         if (known && known.length) v.snapshot.secureFrames = [...(v.snapshot.secureFrames || []), ...known.filter((f) => !(v.snapshot.secureFrames || []).some((g) => sameRect(f, g)))];
-        r.lastView = { v, at: now(), actions: r.actions }; for (const c of codesIn(screenText(v.text))) r.codes.add(c); return v.snapshot;
+        r.scene = sceneOf(v.snapshot); r.lastView = { v, at: now(), actions: r.actions }; for (const c of codesIn(screenText(v.text))) r.codes.add(c); return v.snapshot;
       } catch (_) { return null; }
     }
+    /**
+     * "wait 1500" between two steps is mostly a guess of how long a window takes to open. A person goes on when it is there, at rest and has
+     * the keyboard, and so do the hands; true then. Whatever goes by the clock is waited for to the last ms: a page, a terminal, a recording,
+     * and everything after which no other window and no other field has come up.
+     */
+    const openedBy = async (did, a, ms) => {
+      if (!engine || !(did.kind === 'open' || did.kind === 'key' || did.path || (did.kind === 'click' && a.next === 'type')) || !['key', 'type', 'name'].includes(a.next)) return false;
+      if (BY_CLOCK.test(`${did.name} ${a.nextName || ''}`) || !r.appInfo || gate.isBrowser(r.appInfo) || (gate.isTerminal && gate.isTerminal(r.appInfo))) return false;
+      const t1 = now(); let prior = null; let readAt = null; const quiet = did.kind === 'open' ? 300 : did.path ? 250 : 150;
+      while (stillGood() && !r.paused && now() - t1 < ms) {
+        await sleep(Math.max(1, Math.min(40, ms - (now() - t1)))); const st = await watcher.status(); if (!st || now() - t1 < 200 || !(st.stillMs >= quiet)) continue;
+        if (did.path) return true; // the whole path stands there
+        const id = st.changeId != null ? st.changeId : st.frameId; if (prior && prior.no && id === readAt) continue; readAt = id; const snap = await appSnapshot(); const s = r.scene; if (!snap || !s) return false;
+        const field = !!(snap.focus && /field|text|combo/i.test(`${snap.focus.kind || ''} ${snap.focus.role || ''}`)); const other = !did.scene || s.app !== did.scene.app;
+        const here = did.kind === 'open' ? !!snap.sheet || (s.windows.length > 0 && ((snap.elements || []).length > 2)) : !other && (s.windows.some((w) => !did.scene.windows.includes(w)) && s.windows.length > did.scene.windows.length || (s.sheet && !did.scene.sheet) || (field && s.focus !== did.scene.focus));
+        if (!here || (a.next === 'type' && !field)) { prior = { no: true }; continue; }
+        if (prior && prior.all === s.all) return true; prior = { all: s.all }; // twice the same: it no longer moves
+      }
+      return false;
+    };
     const noteApp = (snap) => {
       if (!snap || !snap.app) return;
       const pid = snap.app.pid > 0 ? snap.app.pid : 0;
@@ -846,6 +866,7 @@ function createLiveLoop(deps = {}) {
           const was = r.markWas; r.markWas = null; const idOf = (x) => (x ? (x.changeId != null ? x.changeId : x.frameId) : null);
           if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} return finish({ ok: true, waitedMs: 0 }); } }
           if (a.tail && ms <= 1500) ms = Math.min(ms, 800); // nothing has come: the next screen says so, and what comes later comes with it
+          if (a.full && a.next && ms >= 300 && ms <= 3000 && r.did) { const t1 = now(); const early = await openedBy(r.did, a, ms); if (early || now() - t1 >= ms) return finish({ ok: true, waitedMs: now() - t1 }); ms = Math.max(1, ms - (now() - t1)); }
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
           const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
@@ -1143,6 +1164,7 @@ function createLiveLoop(deps = {}) {
       if (call.name === 'click' && !a.hover) { r.selected = false; if (r.swift.length && !(el && /field|text ?area|combo/i.test(`${el.kind || ''} ${el.role || ''}`))) { const why = await arrived(); if (why) return finish({ ok: false, reason: why, under }); } }
       try { audit({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'allowed', detail: { rule: verdict.rule, category: verdict.category, app: appInfo && appInfo.name, under, mode: 'live', approved: verdict.verdict === 'confirm', paused: verdict.verdict === 'pause' || undefined } }); }
       catch (_) { r.endWith = { status: 'failed', message: 'The audit ledger could not be written, so SwoopDive stopped before acting.' }; return finish({ ok: false, reason: 'audit' }); }
+      r.did = { kind: call.name, scene: r.scene || null, name: String(a.name || a.target || ''), path: call.name === 'type' && /^(?:[/~]|[a-z]:[\\/]|\\\\)\S/i.test(String(a.text || '')) && !/[\r\n]/.test(String(a.text || '')) };
       try { r.mark = r.markWas = await watcher.status({ maxAge: 60 }); } catch (_) { r.mark = r.markWas = null; } // what the screen was like just before: its effect is measured from here
       const pid = r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined;
       try {
@@ -1543,6 +1565,10 @@ const screenText = (t) => String(t || '').replace(/^\s*\[e\d+\]/gm, ' ').replace
 /** Which window of the listing is the front one (1, 2, …), or 0 when that is not known. */
 /** The windows a name is looked for in: the one in front, and the open menu or list that hangs over it (on Windows a window of its own). 0 is an element without a window. */
 const frontWindows = (snap) => { const f = frontWindow(snap); const up = ((snap && snap.windows) || []).filter((w) => w.popup).map((w) => w.n); return { over: (e) => up.includes(e.windowIndex), has: (e) => !f || e.windowIndex === f || up.includes(e.windowIndex) }; };
+/** What names a thing that is timed: such a wait is kept to the ms. */
+const BY_CLOCK = /\b(?:rec(?:ord\w*)?|start|stop|play|pause|timer|resume|lap|aufnahme|enregistre\w*|grabar)\b/i;
+/** Which windows and which field with the keyboard there are: when that is another, something has opened. */
+const sceneOf = (snap) => { if (!snap) return null; const box = (f) => (f ? [f.x, f.y, f.w, f.h].map((n) => Math.round(n)).join(',') : ''); const windows = (snap.windows || []).map((w) => box(w.frame)); const f = snap.focus; const x = { app: (snap.app || {}).pid || 0, windows, sheet: !!snap.sheet, focus: f ? `${f.kind || f.role || ''} ${box(f.frame)}` : '' }; return { ...x, all: JSON.stringify(x) }; };
 const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).findIndex((x) => sameRect(x.frame, snap.windowFrame)) + 1 : 0);
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
