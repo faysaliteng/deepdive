@@ -50,8 +50,12 @@ function groundOf(shapes, box) {
   const fits = (shapes || []).filter((s) => s.w <= 340 && s.h <= 260 && !(box && s.w > box.w * 0.6 && s.h > box.h * 0.6)); const pale = (s) => PALE.test(nameOfColor(s.color));
   // Gray, black and white are what ordinary buttons and pages are made of: they are told where they mean something, on a disc or on a piece as big as the colored ones beside it.
   const vivid = fits.filter((s) => !pale(s)); const round = (s) => Math.min(s.w, s.h) >= 18 && Math.abs(s.w - s.h) <= Math.max(3, Math.max(s.w, s.h) * 0.15) && s.fill > 0.6 && s.fill < 0.88;
-  const all = fits.filter((s) => !pale(s) || round(s) || vivid.some((q) => Math.abs(q.w - s.w) <= 2 && Math.abs(q.h - s.h) <= 2)).sort((a, b) => a.w * a.h - b.w * b.h);
-  return (x, y, w = 0, h = 0) => { const s = all.find((q) => inside(x, y, q) && q.w >= w * 0.9 && q.h >= h * 0.9 && q.w * q.h > w * h * 1.25); if (!s) return ''; const even = Math.abs(s.w - s.h) <= Math.max(3, Math.max(s.w, s.h) * 0.15); return ` on ${nameOfColor(s.color)} ${even && s.fill < 0.88 ? 'disc' : 'box'} ${s.w}x${s.h}`; };
+  // One lit tile among fifteen gray ones does not make the gray ones pieces: they would be told anew each time it goes on and off.
+  const sized = (a, b) => Math.abs(a.w - b.w) <= 2 && Math.abs(a.h - b.h) <= 2; const piece = (s) => { const n = vivid.filter((q) => sized(q, s)).length; return n > 0 && fits.filter((q) => pale(q) && sized(q, s)).length <= n * 4; };
+  const all = fits.filter((s) => !pale(s) || round(s) || piece(s)).sort((a, b) => a.w * a.h - b.w * b.h);
+  // A big heavy letter is round enough for a disc: what is no larger than the word itself is the word. A control's frame is as high as its line, and a line is higher than its letters.
+  const own = (q, w, h, f) => (w ? q.w <= w * 1.2 && q.h <= h * 1.2 : !!f && f.h > q.h * 1.15);
+  return (x, y, w = 0, h = 0, f = null) => { const s = all.find((q) => inside(x, y, q) && q.w >= w * 0.9 && q.h >= h * 0.9 && q.w * q.h > w * h * 1.25 && !(pale(q) && own(q, w, h, f))); if (!s) return ''; const even = Math.abs(s.w - s.h) <= Math.max(3, Math.max(s.w, s.h) * 0.15); return ` on ${nameOfColor(s.color)} ${even && s.fill < 0.88 ? 'disc' : 'box'} ${s.w}x${s.h}`; };
 }
 
 /** Words of the windows behind: half covered and dim, they are read a little differently each time ("Search or enter", "arch or ent"). That is no news. What was there a moment ago is still known, also when one look missed it. */
@@ -92,7 +96,7 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   // Words painted in a color of their own say so: a warning in red, a word that has to be told by its color. A link is blue anyway.
   const painted = (inks || lines || []).filter((l) => l.ink); const ink = (x, y, f) => { const l = painted.find((q) => (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) || (f && q.x + q.w / 2 >= f.x && q.x + q.w / 2 <= f.x + f.w && q.y + q.h / 2 >= f.y && q.y + q.h / 2 <= f.y + f.h && q.h > f.h * 0.3)); const c = l ? nameOfColor(l.ink) : ''; return c && !/black|white|gray/.test(c) ? ` in ${c} letters` : ''; };
   // What looks like a small box behind big words is one of their letters: then it says how they are painted.
-  const skin = (e, t) => { const a = /^(?:text|heading.*|static text|button)$/.test(e.kind) ? ink(e.center.x, e.center.y, e.frame) : ''; const b = /^(?:text|heading|image|static text)$/.test(e.kind) ? ground(e.center.x, e.center.y) : ''; const m = / on ([a-z ]+) (?:disc|box) (\d+)x(\d+)$/.exec(b); const n = letters(t); if (!m || n < 2 || !e.frame || +m[3] < e.frame.h * 0.4 || +m[3] > e.frame.h * 1.1 || +m[2] >= m[3] * 0.45 * n) return a + b; return a || (/black|white|gray/.test(m[1]) ? '' : ` in ${m[1]} letters`); };
+  const skin = (e, t) => { const a = /^(?:text|heading.*|static text|button)$/.test(e.kind) ? ink(e.center.x, e.center.y, e.frame) : ''; const b = /^(?:text|heading|image|static text)$/.test(e.kind) ? ground(e.center.x, e.center.y, 0, 0, e.kind === 'image' ? null : e.frame) : ''; const m = / on ([a-z ]+) (?:disc|box) (\d+)x(\d+)$/.exec(b); const n = letters(t); if (!m || n < 2 || !e.frame || +m[3] < e.frame.h * 0.4 || +m[3] > e.frame.h * 1.1 || +m[2] >= m[3] * 0.45 * n) return a + b; return a || (/black|white|gray/.test(m[1]) ? '' : ` in ${m[1]} letters`); };
   const known = new Set(); const places = new Map(); const stands = (w, e) => { if (e.frame) places.set(w, [...(places.get(w) || []), e.frame]); }; const list = []; const ground = groundOf(shapes, box); const single = []; // one letter alone may well stand there twice: it is the same only at the same place
   // Words the tree puts where the word reader sees none are hidden: a list in a page goes on behind its edge.
   const read = (e) => lines.some((l) => l.x < e.frame.x + e.frame.w && l.x + l.w > e.frame.x && l.y < e.frame.y + e.frame.h * 0.8 && l.y + l.h > e.frame.y + e.frame.h * 0.2);
@@ -149,6 +153,8 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   return { text: out.join('\n\n'), parts, far, shapes: forms, elsewhere, news: elsewhere ? other.slice(0, 40) : [], outside, all, rich: lines ? list.length + own.length + open.length >= 8 : !browser && list.length >= 12 };
 }
 
+/** The name of a color beside the one that is there at rest: a green lamp that is on is green as well, only lighter. */
+const toneOf = (c, rest) => { const n = nameOfColor(c); if (!c || !rest || n !== nameOfColor(rest)) return n; const light = (x) => x[0] * 0.3 + x[1] * 0.59 + x[2] * 0.11; const off = [0, 1, 2].reduce((a, i) => a + Math.abs(c[i] - rest[i]), 0); return off < 60 ? n : `${light(c) > light(rest) ? 'lighter' : 'darker'} ${n}`; };
 const PAUSE = 5000; // whatever rests longer than this has come to its end
 const FILM = 24; // more changes than this at one place are a film, not a message
 /**
@@ -158,9 +164,10 @@ const FILM = 24; // more changes than this at one place are a film, not a messag
  */
 function meanwhile(events, frame, kept = null, page = '', t = Date.now()) {
   if (kept && kept.page !== page) { kept.page = page; kept.list = []; }
-  // What stood there when it was told last counts only where one thing follows the other: "now yellow", and then it went out.
-  events = (events || []).filter((e) => !e.told || (kept && kept.list.some((q) => Math.abs(q.c[0] - e.x - e.w / 2) <= Math.max(12, q.w * 0.35) && Math.abs(q.c[1] - e.y - e.h / 2) <= Math.max(10, q.h * 0.35) && Math.abs(t - e.ago - e.ms - q.all[q.all.length - 1].end) <= 800)));
-  const k = Number(frame.scale) || 1; const groups = []; const said = (e) => (e.text ? `"${cut(e.text, 120)}"` : nameOfColor(e.color));
+  // What stood there when it was told last counts only where one thing follows the other: "now yellow", and then it went out. Where nothing came before it, it may be the first of a row: it is kept, and told when something follows.
+  const follows = (e) => kept.list.some((q) => Math.abs(q.c[0] - e.x - e.w / 2) <= Math.max(12, q.w * 0.35) && Math.abs(q.c[1] - e.y - e.h / 2) <= Math.max(10, q.h * 0.35) && Math.abs(t - e.ago - e.ms - q.all[q.all.length - 1].end) <= 800);
+  events = (events || []).filter((e) => { if (!e.told) return true; if (!kept) return false; if (follows(e)) return true; if (e.ms <= PAUSE) kept.list.push({ c: [e.x + e.w / 2, e.y + e.h / 2], w: e.w, h: e.h, all: [{ ...e, end: t - e.ago, first: true }] }); return false; });
+  const k = Number(frame.scale) || 1; const groups = []; const said = (e, rest) => (e.text ? `"${cut(e.text, 120)}"` : toneOf(e.color, rest));
   for (const e of [...(events || [])].sort((a, b) => b.ago - a.ago)) {
     const c = [e.x + e.w / 2, e.y + e.h / 2]; const near = (g) => Math.abs(g.c[0] - c[0]) <= Math.max(12, Math.min(g.w, e.w) * 0.35) && Math.abs(g.c[1] - c[1]) <= Math.max(10, Math.min(g.h, e.h) * 0.35);
     const g = groups.find(near); if (g) { g.all.push(e); if (e.w * e.h > g.w * g.h) Object.assign(g, { w: e.w, h: e.h, c }); } else groups.push({ c, w: e.w, h: e.h, all: [e] });
@@ -169,9 +176,9 @@ function meanwhile(events, frame, kept = null, page = '', t = Date.now()) {
     const same = (a, b) => Math.abs(a.c[0] - b.c[0]) <= Math.max(12, Math.min(a.w, b.w) * 0.35) && Math.abs(a.c[1] - b.c[1]) <= Math.max(10, Math.min(a.h, b.h) * 0.35) && Math.max(a.w, b.w) <= Math.min(a.w, b.w) * 2 + 8;
     for (const g of groups) {
       const fresh = g.all.map((e) => ({ ...e, end: t - e.ago })); const old = kept.list.find((k) => same(k, g)); let all = fresh;
-      if (old && fresh[0].end - fresh[0].ms - old.all[old.all.length - 1].end <= PAUSE) { all = [...old.all, ...fresh]; const rest = all.map((e) => e.ms > PAUSE).lastIndexOf(true); all = rest >= 0 && rest < all.length - 1 ? all.slice(rest + 1) : all; }
-      if (old) kept.list.splice(kept.list.indexOf(old), 1); kept.list.push({ c: g.c, w: g.w, h: g.h, all: all.slice(-FILM - 1) });
-      if (all.length > fresh.length && all.length <= FILM) { g.all = all; g.again = true; }
+      if (old && fresh[0].end - fresh[0].ms - old.all[old.all.length - 1].end <= PAUSE) { all = [...old.all, ...fresh]; const rest = all.map((e) => e.ms > PAUSE).lastIndexOf(true); all = rest >= 0 && rest < all.length - 1 ? all.slice(rest + 1) : all; while (all[0].first && toneOf(all[0].color, all[all.length - 1].now) === nameOfColor(all[all.length - 1].now)) all = all.slice(1); } // what it is like at rest is no light
+      if (old) kept.list.splice(kept.list.indexOf(old), 1); const row = all.filter((e) => !(kept.after > 0 && e.end - e.ms <= kept.after)); if (row.length) kept.list.push({ c: g.c, w: g.w, h: g.h, all: row.slice(-FILM - 1) }); // the light of one's own click is told, but it begins no row
+      if (all.length > fresh.length && all.length <= FILM) { g.all = all; g.again = all.slice(0, -fresh.length).some((e) => !e.first); }
     }
     kept.list = kept.list.slice(-30);
   }
@@ -179,10 +186,10 @@ function meanwhile(events, frame, kept = null, page = '', t = Date.now()) {
   for (const g of groups) {
     // A stroke of a letter that changes its color belongs to the words that changed there.
     if (!isWordy(g) && wordyOnes.some((q) => Math.abs(q.c[0] - g.c[0]) <= q.w / 2 + 14 && Math.abs(q.c[1] - g.c[1]) <= q.h / 2 + 14)) continue;
-    const wordy = g.all.some((e) => e.text && (e.text.match(/[\p{L}\p{N}]/gu) || []).length > 1); const l = []; for (const e of g.all) { if (wordy ? !e.text : e.ms < 200) continue; const n = said(e); const last = l[l.length - 1]; if (last && last.n === n && !wordy) last.ms += e.ms; else l.push({ n, ms: e.ms }); }
+    const wordy = g.all.some((e) => e.text && (e.text.match(/[\p{L}\p{N}]/gu) || []).length > 1); const l = []; const rest = g.all[g.all.length - 1].now; for (const e of g.all) { if (wordy ? !e.text : e.ms < 200) continue; const n = said(e, rest); const last = l[l.length - 1]; if (last && last.n === n && !wordy) last.ms += e.ms; else l.push({ n, ms: e.ms }); }
     // A clock or a counter: where it began and how far it came says it all.
     if (wordy && l.length > 7 && l.filter((x) => /^"[-+\d.,:%\s]+"$/.test(x.n)).length >= l.length * 0.8) l.splice(1, l.length - 2, { n: `… (a running number, ${l.length} seen) …`, ms: 0 });
-    const now = nameOfColor(g.all[g.all.length - 1].now); if (!l.length || (!wordy && l.every((x) => x.n === now))) continue;
+    const now = nameOfColor(rest); if (!l.length || (!wordy && l.every((x) => x.n === now))) continue;
     lines.push({ wordy, again: g.again, line: `Meanwhile at ${Math.round((g.c[0] - (frame.originX || 0)) * k)},${Math.round((g.c[1] - (frame.originY || 0)) * k)}${g.again ? ', from its beginning' : ''}${l.length > 1 ? ', oldest first' : ''}: ${l.map((x) => (x.ms ? `${x.n} ${(x.ms / 1000).toFixed(1)} s` : x.n)).join(', ')}${wordy ? '' : `; now ${now}`}` });
   }
   const told = lines.filter((x) => x.wordy || x.again); const plainly = lines.filter((x) => !x.wordy); return (plainly.length <= 6 ? lines : told).slice(-40).map((x) => x.line).join('\n'); // when everything moves, only words stand out, and what went on there before
@@ -225,9 +232,9 @@ async function readScreen({ agent, frame, before, told = false, kept = null, isB
   if (v && v.snapshot && isBrowser(v.snapshot.app || {})) await quiet(markCovered(native, v.snapshot));
   const snapshot = (v && v.snapshot) || null; const hidden = (snapshot && snapshot.secureFrames) || []; // password fields stay out of it, as they stay out of the pictures
   // What came and went since the last time it was told.
-  const past = typeof native.diary === 'function' ? await quiet(native.diary({ mark: told, ago: Date.now() - began, area: (snapshot && snapshot.windowFrame) || undefined, mask: hidden })) : null;
+  const past = typeof native.diary === 'function' ? await quiet(native.diary({ mark: told, ago: Date.now() - began, area: (snapshot && snapshot.windowFrame) || undefined, mask: hidden })) : null; const heard = Date.now();
   const words1 = screenWords({ snapshot, lines: lines && lines.filter((l) => !hidden.some((f) => l.x < f.x + f.w && l.x + l.w > f.x && l.y < f.y + f.h && l.y + l.h > f.y)), menus: (m && m.items) || null, shapes: ((await forms) || {}).shapes || null, inks, frame, before, browser: isBrowser((snapshot && snapshot.app) || {}) });
   const web = snapshot && (snapshot.elements || []).find((e) => e.kind === 'web area' && e.frame && e.frame.w > 200); const bar = web && snapshot.elements.find((e) => /field/.test(e.kind) && e.center && e.center.y < web.frame.y && e.value);
-  words1.meanwhile = meanwhile(past && past.events, frame, kept, `${((snapshot && snapshot.app) || {}).pid || ''}|${bar ? bar.value : ''}`); return words1;
+  words1.meanwhile = meanwhile(past && past.events, frame, kept, `${((snapshot && snapshot.app) || {}).pid || ''}|${bar ? bar.value : ''}`, heard); return words1;
 }
 module.exports = { screenWords, markCovered, meanwhile, readScreen, shapesIn, standOut, groundOf };

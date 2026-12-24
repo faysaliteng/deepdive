@@ -233,7 +233,7 @@ function createLiveLoop(deps = {}) {
     /** The target app's snapshot (pid, name, password-field masks, front window) — cheap, read before a frame goes out. */
     const rowOf = (el, at) => ({ name: `${el.kind} ${rows.plain(el.label)}`, y: el.frame ? el.frame.y + el.frame.h / 2 : at.y });
     /** The same button is there, but in another row than the one it was meant in. */
-    const anotherRow = async (was, el, at) => { try { return rows.otherRow(was, rows.noPeers(rows.ofSnapshot(await appSnapshot()), el), rowOf(el, at)); } catch (_) { return ''; } };
+    const anotherRow = async (was, el, at) => { try { return rows.movedRow(was, rows.ofSnapshot(await appSnapshot()), el, rowOf(el, at)); } catch (_) { return ''; } };
     async function appSnapshot() {
       if (!engine) return null;
       try {
@@ -1206,11 +1206,11 @@ function createLiveLoop(deps = {}) {
       if (ms > 4000) label('Here: Reacting by itself');
       const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
-      let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = '';
+      let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = ''; let gone = null; let lookedAt = 0; // the first comparison comes soon: only then is it known what stays on this page
       // What the page says, without its numbers (a score goes on counting), and its address. A browser's own bar and tabs say nothing about the page.
       const look = async () => {
         try {
-          const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined }) : null; const e = (v && v.snapshot && v.snapshot.elements) || [];
+          const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined, budgetMs: 600 }) : null; const e = (v && v.snapshot && v.snapshot.elements) || [];
           const web = e.find((x) => x.kind === 'web area' && x.frame && x.frame.w > 200 && x.frame.h > 150); const within = (x) => !web || !x.center || (x.center.y >= web.frame.y && x.center.y <= web.frame.y + web.frame.h && x.center.x >= web.frame.x && x.center.x <= web.frame.x + web.frame.w);
           const bar = web ? e.find((x) => /field/.test(x.kind) && x.center && x.center.y < web.frame.y && x.value) : null;
           return { at: bar ? String(bar.value) : '', words: new Set(e.filter((x) => (x.label || x.value) && /text|heading/.test(x.kind) && !/field|area/.test(x.kind) && within(x)).map((x) => String(x.label || x.value).replace(/\d+/g, '#'))) };
@@ -1223,13 +1223,21 @@ function createLiveLoop(deps = {}) {
         if (!st.on) break;
         if (!stillGood() || r.paused || now() - began > ms + 3000) { st = await native.react.stop(); break; }
         // "x30" often means "all there are". When none has come for a while and nothing moves any more, or another page is there, that was all.
-        // It is looked for all the time, also while clicks go on: on the next page something may look the same.
-        if (first && now() >= lookAt) {
-          const from = now(); const quiet = from - doneAt >= 1200; const t2 = page && page.words.size ? await look() : null; const w = quiet && n ? await watcher.status() : null; lookAt = now() + Math.max(300, (now() - from) * 6);
+        // It is looked for all the time, also while clicks go on: on the next page something may look the same. Where the helper asks its page itself (`st.page`),
+        // the words are read more seldom while it clicks: the hands stand still for as long as that takes.
+        const quiet = now() - doneAt >= 1200;
+        if (first && now() >= lookAt && (quiet || !st.page || now() - lookedAt >= 2500)) {
+          const from = now(); lookedAt = from; const t2 = page && page.words.size ? await look() : null; const w = quiet && n ? await watcher.status() : null; lookAt = now() + Math.max(st.page ? 1000 : 300, (now() - from) * (st.page ? 12 : 6));
           if (t2) {
             const left = [...page.words].filter((x) => t2.words.has(x)); const elsewhere = !!page.at && !!t2.at && page.at !== t2.at;
-            if ((elsewhere && left.length * 2 <= page.words.size) || (!left.length && t2.words.size && (quiet || page.sure))) over = 'then another page came up';
-            else if (!page.sure) page = { ...page, words: left.length ? new Set(left) : t2.words, sure: left.length > 0 }; // "Get ready" goes away by itself
+            if (elsewhere && left.length * 2 <= page.words.size) over = 'then another page came up';
+            else if (left.length || !t2.words.size) { gone = null; if (left.length && !page.sure) page = { ...page, words: new Set(left), sure: true }; }
+            // All of it reads differently: that is another page.
+            else if (page.sure && (page.words.size > 1 || t2.words.size > 2)) over = 'then another page came up';
+            // But one line that gives way to another one, "Get ready" to "Score 0", is a message, and the game goes on. That holds where the page itself is known to be there still,
+            // before anything was clicked right at the beginning, and when more is clicked after it. Otherwise, with nothing to click for a while, it was another page.
+            else if (st.page || (page.at && page.at === t2.at) || (!page.sure && !n) || (gone && n > gone.n)) { page = { ...page, words: t2.words, sure: false }; gone = null; }
+            else if (!gone) gone = { at: now(), n }; else if (quiet && now() - gone.at >= 3000) over = 'then another page came up';
           }
           if (!over && n && now() - doneAt >= 4000 && w && w.stillMs >= 3500) over = 'then nothing more came';
           if (over) { const x = await native.react.stop(); if (x && x.ok !== false) st = { ...st, ...x }; break; }

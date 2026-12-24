@@ -124,6 +124,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   async function send(name, args, o = {}) {
     if (!job) return say('No job is running. Call swoopdive_start first.', true);
     if (caller.pending()) { if (name !== 'look') return say('The step before is not finished; this one was not done. Call swoopdive_step with "look" to wait for it.', true); return answer(); }
+    if (!['look', 'wait'].includes(name)) { lights.list = []; lights.after = Date.now() + 400; } // what lights up right after it is the answer to this step, and no part of a row
     kinOf(name, args); caller.command(name, args); // refused when the job has ended by itself: the answer is then how it ended
     return answer(['wait', 'react'].includes(name) && Number(args.ms) >= 10000 ? { ...o, ms: Math.min(120000, Number(args.ms)) + 8000 } : o);
   }

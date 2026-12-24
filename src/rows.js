@@ -23,4 +23,9 @@ const ofSnapshot = (s) => ((s && s.elements) || []).filter((e) => e.center && !e
 const noPeers = (items, el) => { const f = el && el.frame; const own = f ? plain(el.label) : ''; return f && f.w > 0 ? items.filter((i) => !(i.kind === el.kind && Math.abs(i.w - f.w) <= 2 && Math.abs(i.h - f.h) <= 2 && plain(i.words) !== own)) : items; };
 /** The rows of the screen as it was told in words, in pixels of the picture. */
 const ofLines = (lines) => lines.map((l) => { const m = /^(row: )?(.*?) (-?\d+),(-?\d+)(?: [a-z(].*)?$/.exec(l); if (!m) return null; const q = m[1] ? null : /^(?:"(.*?)" )?([a-z][a-z -]*?)?(?: \([a-z ]+\))*(?: = "(.*?)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)?$/.exec(m[2]); return m[1] ? { name: 'row', words: m[2], y: +m[4] } : q ? { name: `${q[2] || 'text'} ${plain(q[1] || q[3])}`, words: q[1] || q[3] || '', y: +m[4] } : null; }).filter(Boolean);
-module.exports = { beside, otherRow, ofSnapshot, ofLines, plain, noPeers };
+/** The words of that row now stand at another height: the list has moved, whatever its names look like. */
+const wentAway = (was, items, me) => !!was && items.some((i) => Math.abs(i.y - me.y) > was.tol && String(i.words || '').split(' | ').some((w) => was.words.includes(plain(w))) && items.some((t) => t.name === me.name && Math.abs(t.y - i.y) <= was.tol));
+const FINAL = /\b(?:delete|remove|erase|trash|discard|wipe|uninstall|revoke|unsubscribe|deactivate|cancel)\b/i;
+/** What stands beside this control now, when it is surely another row than the one it was meant in; otherwise ''. Where something is taken away for good, everything beside it counts as the name of its row. */
+const movedRow = (was, items, el, me) => otherRow(was, FINAL.test(String((el && el.label) || '')) || wentAway(was, items, me) ? items : noPeers(items, el), me);
+module.exports = { beside, otherRow, ofSnapshot, ofLines, plain, noPeers, movedRow };

@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.13.0" // 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.13.1" // 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -1505,7 +1505,7 @@ final class Reflex {
     }
     /// The click or the key; what stood in the way, or nothing.
     func act(_ seen: CGPoint, _ shown: UInt64, _ v: (x: Double, y: Double)) -> String {
-        if let p = page, Reflex.isGone(p) { return "another page came up" }
+        lock.lock(); let home = page; lock.unlock(); if let p = home, Reflex.isGone(p) { return "another page came up" }
         let since = { () -> Double in let now = mach_absolute_time(); return now > shown ? Double(now - shown) * Reflex.tick : 0 }
         let ahead = { () -> CGPoint in v.x == 0 && v.y == 0 ? seen : CGPoint(x: seen.x + v.x * (since() + self.lead), y: seen.y + v.y * (since() + self.lead)) } // lead: until the app has the click, and what it has drawn by then
         let point = ahead()
@@ -1550,18 +1550,22 @@ final class Reflex {
         left = Swift.max(1, Swift.min(500, Int(num(req["times"], 1)))); done = 0; why = ""; busy = false; spent = []; was = []; wasAt = 0; movers = false; lead = num(req["lead"], 28); lags = []; spots = []; mine = nil; checks = []; paces = []; opening = kind == "like"; struck = 0; missed = 0; again = 0; began = Date()
         until = Date().addingTimeInterval(Swift.max(0.2, Swift.min(120, num(req["ms"], 10000) / 1000))); on = true; speed(true)
         page = nil
-        if let q = req["page"] as? [String: Any], num(q["pid"]) > 0 { let who = pid_t(Int(num(q["pid"]))), mid = CGPoint(x: num(q["x"]), y: num(q["y"])); hand.async { [self] in page = Reflex.pageAt(who, mid) } } // `hand`: known before the first click
+        if let q = req["page"] as? [String: Any], num(q["pid"]) > 0 { let who = pid_t(Int(num(q["pid"]))), mid = CGPoint(x: num(q["x"]), y: num(q["y"])); let mine = began; hand.async { [self] in let p = Reflex.pageAt(who, mid); lock.lock(); if began == mine { page = p }; lock.unlock() } } // `hand`: known before the first click
         // A still screen sends no new picture: what stands there now counts as the first one. But where something moves, the kept picture can be old: the next one tells.
         let kept = began, first = { [self] in now.withUnsafeBufferPointer { b in see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) } }
         if kind == "change" { lock.unlock(); first(); lock.lock() }
         else { hand.asyncAfter(deadline: .now() + 0.055) { [self] in lock.lock(); let none = on && wasAt == 0 && began == kept; if none { opening = false }; lock.unlock(); if none { first() } } }
         return ["ok": true, "kind": kind, "color": [color?.0 ?? 0, color?.1 ?? 0, color?.2 ?? 0]]
     }
+    var asked = Date.distantPast // when the page was asked last whether it is still there
     func status() -> [String: Any] {
+        // Also while nothing is clicked: whoever waits for a light does not wait on when its page has gone.
+        lock.lock(); let known = on ? page : nil; lock.unlock()
+        if let p = known, Date().timeIntervalSince(asked) > 0.1 { asked = Date(); if Reflex.isGone(p) { lock.lock(); if on, page === p { on = false; why = "another page came up"; speed(false) }; lock.unlock() } }
         lock.lock(); defer { lock.unlock() }
         if on && Date() > until { on = false; why = "time"; speed(false) }
         let l = lags.sorted(); let from = Swift.max(0, spots.count - 40)
-        return ["ok": true, "on": on, "done": done, "why": why, "missed": missed, "lagMs": l.isEmpty ? 0 : Int(l[l.count / 2].rounded()), "lagMax": Int((l.last ?? 0).rounded()), "spots": Array(spots[from...])]
+        return ["ok": true, "on": on, "done": done, "why": why, "page": page != nil, "missed": missed, "lagMs": l.isEmpty ? 0 : Int(l[l.count / 2].rounded()), "lagMax": Int((l.last ?? 0).rounded()), "spots": Array(spots[from...])]
     }
 }
 let reflex = Reflex()
