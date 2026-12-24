@@ -27,7 +27,7 @@ const hue = (s) => nameOfColor(s.color).replace(/^(?:light|dark) /, '');
 const kin = (s, m) => tint(s.color, m.color) <= 60 && s.w <= m.w * 1.6 && s.w >= m.w * 0.6 && s.h <= m.h * 1.6 && s.h >= m.h * 0.6;
 
 function createSteer({ from, to, looks = '', goalLooks = '', times = 1, keys = 'arrows', lostMs = 1500, slowMs = 600 }) {
-  const names = KEYS[keys] || KEYS.arrows; let me = null; let goal = null; let got = 0; let heading = ''; let step = 0; let movedAt = 0; let alone = 0; let press = null; let lost = 0; let none = 0; let idle = 0; let presses = 0; let trial = 0; let steps = false; let away = 0; let since = 0; let before = null; let own = 0; let glides = false; let bare = 0; let upon = 0; let home = null;
+  const names = KEYS[keys] || KEYS.arrows; let me = null; let goal = null; let got = 0; let heading = ''; let step = 0; let movedAt = 0; let alone = 0; let press = null; let lost = 0; let none = 0; let idle = 0; let presses = 0; let trial = 0; let steps = false; let away = 0; let since = 0; let before = null; let own = 0; let glides = false; let bare = 0; let upon = 0; let home = null; let jumps = 0; let near = false;
   /** The first move of the shortest way from the thing to the goal; without a way the move with the most room. */
   function plan(shapes, here, there, cell) {
     const field = shapes.filter((s) => s.w > cell * 2.5 && s.h > cell * 2.5 && holds(s, here) && holds(s, there)).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
@@ -62,7 +62,7 @@ function createSteer({ from, to, looks = '', goalLooks = '', times = 1, keys = '
       const dx = here.x - was.x; const dy = here.y - was.y; const way = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : dy > 0 ? 'd' : 'u';
       if (jump <= size * 2.2) { heading = way; if (jump > size * 0.6) step = step ? (step + jump) / 2 : jump; own = press ? jump : own + jump;
         if (!press) { if (alone || own > Math.max(size, step) * 1.5) alone++; else glides = true; } else if (!alone && !steps && press.way === way) trial = t; } // more than one place without a key: it goes by itself. Less: it glides to the next one
-      else { heading = ''; alone = 0; trial = 0; } // a longer jump: it was put back to the start
+      else { heading = ''; alone = 0; trial = 0; jumps++; near = far(was, mid(goal)) <= (step || size + 2) * 1.7; } // a longer jump: it was put back to the start
       movedAt = t; press = null; idle = 0;
     }
     // Got there: right at the goal when that went. Also when everything was laid out anew at that very moment and it stands somewhere else by now: then its next step was the goal.
@@ -88,8 +88,8 @@ function createSteer({ from, to, looks = '', goalLooks = '', times = 1, keys = '
     if (press && press.way === want && ++idle > 14) return { end: `the ${keys === 'wasd' ? 'letters' : 'arrow keys'} do not move it`, ok: false };
     press = { way: want, at: t }; presses++; return { key: names[want] };
   }
-  /** The page is gone. What was right before it when that happened, it has reached. */
-  const left = () => { if (me && goal && far(mid(me), mid(goal)) <= (step || Math.max(me.w, me.h) + 2) * 1.7) got++; return got; };
-  return { see, left, done: () => got, presses: () => presses };
+  /** The page is gone. What was right before it when that happened, it has reached. `late`: that was found out only after the new page had been seen. */
+  const left = (late) => { if (late && jumps) { if (near) got++; near = false; } else if (me && goal && far(mid(me), mid(goal)) <= (step || Math.max(me.w, me.h) + 2) * 1.7) got++; return got; };
+  return { see, left, done: () => got, jumps: () => jumps, news: () => got + jumps, presses: () => presses };
 }
 module.exports = { createSteer, shapeAt };

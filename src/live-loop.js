@@ -1203,15 +1203,32 @@ function createLiveLoop(deps = {}) {
      * SwoopDive acts by itself the moment something happens, without a question to the model: the rule has passed the gate like a click,
      * the helper carries it out picture by picture. It ends when it is done, when its time is over, and with the person's hand.
      */
+    // What the page says, without its numbers (a score goes on counting), and its address. A browser's own bar and tabs say nothing about the page.
+    const pageNow = async () => {
+      try {
+        const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined, budgetMs: 600 }) : null; const e = (v && v.snapshot && v.snapshot.elements) || [];
+        const web = e.find((x) => x.kind === 'web area' && x.frame && x.frame.w > 200 && x.frame.h > 150); const within = (x) => !web || !x.center || (x.center.y >= web.frame.y && x.center.y <= web.frame.y + web.frame.h && x.center.x >= web.frame.x && x.center.x <= web.frame.x + web.frame.w);
+        const bar = web ? e.find((x) => /field/.test(x.kind) && x.center && x.center.y < web.frame.y && x.value) : null;
+        return { at: bar ? String(bar.value) : '', words: new Set(e.filter((x) => (x.label || x.value) && /text|heading/.test(x.kind) && !/field|area/.test(x.kind) && within(x)).map((x) => String(x.label || x.value).replace(/\d+/g, '#'))) };
+      } catch (_) { return null; }
+    };
     async function steer(a, { pt, to, appInfo, under }) {
       const ms = Math.max(1000, Math.min(120000, Number(a.ms) || 60000)); const times = Math.max(1, Math.min(200, Math.round(Number(a.times) || 1))); const s = createSteer({ from: pt, to, looks: a.looks || '', goalLooks: a.goalLooks || '', times, keys: a.keys === 'wasd' ? 'wasd' : 'arrows' });
       const began = now(); let end = null; const pid = !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined; label('Here: Steering by itself');
       const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null; const where = win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : null; let page = where; let tries = 3; // a browser that is busy does not say at once which page it is
+      // Windows has no helper that knows its page: there the words of the page are read, and when none of those that had stayed is left, it is another one. A single line that reads differently can be a message.
+      let words = null; let other = false; let reading = false; let readAt = 0; let had = 0; let put = 0;
+      // It has no pictures while it reads. So it reads when a new page may have come, after each goal and when the thing is suddenly elsewhere, and seldom otherwise.
+      const read = () => { if (where || platform !== 'win32' || reading || (now() < readAt && s.news() === had)) return null; reading = true; had = s.news();
+        return pageNow().then((v) => { if (!v || !v.words.size) return; if (!words) { words = v; return; } const left = [...words.words].filter((x) => v.words.has(x)); const elsewhere = !!words.at && !!v.at && words.at !== v.at;
+          if (left.length) { if (elsewhere && left.length * 2 <= words.words.size) other = true; else words = { ...words, words: new Set(left), sure: true }; } else if (elsewhere || words.words.size > 2 || (words.sure && (words.words.size > 1 || v.words.size > 2))) other = true; }).finally(() => { reading = false; readAt = now() + 2500; }); };
       while (!end) {
+        read(); if (other) { const n = s.left(true); end = { ok: n >= times, end: 'another page came up' }; break; }
         if (!stillGood() || r.paused) { end = { ok: false, end: r.paused ? 'the user took over' : 'stopped' }; break; }
         if (now() - began > ms) { end = { ok: false, end: `the ${Math.round(ms / 1000)} s were over` }; break; }
         const seen = await native.shapes({ all: true, page, stays: page === undefined }); page = where && seen && seen.page === false && --tries > 0 ? where : undefined; if (seen && seen.gone) { const n = s.left(); end = { ok: n >= times, end: 'another page came up' }; break; } // not often enough: what was planned after it is not for this page
         const v = s.see((seen && seen.shapes) || [], now()); if (v.end != null) { end = v; break; }
+        if (s.jumps() !== put) { put = s.jumps(); const reads = read(); if (reads) await reads; if (other) continue; } // put somewhere else it stands still, and can wait until it is known whether this is still its page
         if (v.key) { await native.key({ combo: v.key, pid }); pulse(); } else await sleep(12);
       }
       if (native.diary) { try { await native.diary({ mark: true }); } catch (_) {} } // its own way is no news
@@ -1226,16 +1243,7 @@ function createLiveLoop(deps = {}) {
       const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
       let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = ''; let gone = null; let lookedAt = 0; // the first comparison comes soon: only then is it known what stays on this page
-      // What the page says, without its numbers (a score goes on counting), and its address. A browser's own bar and tabs say nothing about the page.
-      const look = async () => {
-        try {
-          const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined, budgetMs: 600 }) : null; const e = (v && v.snapshot && v.snapshot.elements) || [];
-          const web = e.find((x) => x.kind === 'web area' && x.frame && x.frame.w > 200 && x.frame.h > 150); const within = (x) => !web || !x.center || (x.center.y >= web.frame.y && x.center.y <= web.frame.y + web.frame.h && x.center.x >= web.frame.x && x.center.x <= web.frame.x + web.frame.w);
-          const bar = web ? e.find((x) => /field/.test(x.kind) && x.center && x.center.y < web.frame.y && x.value) : null;
-          return { at: bar ? String(bar.value) : '', words: new Set(e.filter((x) => (x.label || x.value) && /text|heading/.test(x.kind) && !/field|area/.test(x.kind) && within(x)).map((x) => String(x.label || x.value).replace(/\d+/g, '#'))) };
-        } catch (_) { return null; }
-      };
-      const first = ms > 4000 ? look().then((v) => { page = v; }) : null;
+      const look = pageNow; const first = ms > 4000 ? look().then((v) => { page = v; }) : null;
       for (;;) {
         await sleep(25); st = await native.react.status(); if (!st || st.ok === false) return { ok: false, reason: 'the reflex could not be watched', under };
         const n = Number(st.done) || 0; if (n > shown && Array.isArray(st.spots) && st.spots.length) { shown = n; doneAt = now(); const p = st.spots[st.spots.length - 1]; if (!key) cursor(p[0], p[1], '', true); pulse(); }
