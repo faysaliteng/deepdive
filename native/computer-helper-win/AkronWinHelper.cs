@@ -110,6 +110,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr inst, IntPtr id);
   [DllImport("user32.dll")] public static extern IntPtr CreateIconIndirect(ref ICONINFO i);
   [DllImport("user32.dll")] public static extern IntPtr CopyIcon(IntPtr i);
+  [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr i);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);
   [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);
   [DllImport("gdi32.dll")] public static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER i, uint usage, out IntPtr bits, IntPtr sec, uint off);
@@ -824,7 +825,7 @@ public static class Helper {
         Mouse(down, 0, 0, 0); Thread.Sleep(40);
         try {
           if (way.Count == 2) for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); }
-          else for (int i = 1; i < way.Count; i++) { int m = Math.Max(1, (int)Math.Ceiling(Far(way[i - 1], way[i]) / pace)); for (int k = 1; k <= m; k++) { MoveTo((int)Math.Round(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / m), (int)Math.Round(way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / m)); Thread.Sleep(8); } }
+          else { bool off = false; for (int i = 1; i < way.Count && !off; i++) { int m = Math.Max(1, (int)Math.Ceiling(Far(way[i - 1], way[i]) / pace)); for (int k = 1; k <= m && !(off = Called()); k++) { MoveTo((int)Math.Round(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / m), (int)Math.Round(way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / m)); Thread.Sleep(8); } } } // called off, the line ends where it is
           int rest = (int)Clamp(Num(r, "restMs", 0), 0, 10000); if (rest > 40) Stay(x2, y2, rest, true); else Thread.Sleep(40);
         } finally { Mouse(down * 2, 0, 0, 0); if (keys.Length > 0) Thread.Sleep(40); }
       } finally { Hold(keys, true); Used(); Mark(); }
@@ -926,6 +927,8 @@ public static class Helper {
       string p = parts[i].Trim(), sign; int v; if (SIGNS.TryGetValue(p, out sign)) p = sign;
       if (MODS.TryGetValue(p, out v)) { if (i == parts.Count - 1 && v == 0x5B && parts.Count == 1) key = v; else if (!mods.Contains(v)) mods.Add(v); continue; }
       if (key != 0) throw new HelperError("bad_key", "more than one key in \"" + combo + "\"");
+      // The key of a digit is the same everywhere; on French or Czech keyboards the layout would add the Shift that types it, and Ctrl+Shift+1 is another shortcut than Ctrl+1.
+      if (mods.Count > 0 && p.Length == 1 && p[0] >= '0' && p[0] <= '9') { key = p[0]; continue; }
       if (VK.TryGetValue(p, out v)) key = v;
       else if (p.Length > 1 && p[0] == 'f' && int.TryParse(p.Substring(1), out v) && v >= 1 && v <= 24) key = 0x6F + v;
       else if (p == "plus" || p == "minus" || p.Length == 1) {
@@ -941,12 +944,13 @@ public static class Helper {
     List<int> mods = new List<int>(); int key, pid = (int)Num(r, "pid", 0), hold = (int)Clamp(Num(r, "holdMs", 0), 0, 10000); Combo(Str(r, "combo"), mods, out key);
     if (pid > 0) {
       if (mods.Count > 0) throw new HelperError("bg_modifier", "a shortcut cannot be posted to a background window on Windows");
-      IntPtr h = Focused(pid); Native.PostMessage(h, 0x100, new IntPtr(key), IntPtr.Zero); if (hold > 0) Thread.Sleep(hold); Native.PostMessage(h, 0x101, new IntPtr(key), IntPtr.Zero);
+      IntPtr h = Focused(pid); Native.PostMessage(h, 0x100, new IntPtr(key), IntPtr.Zero); if (hold > 30) Stay(0, 0, hold, false); else if (hold > 0) Thread.Sleep(hold); Native.PostMessage(h, 0x101, new IntPtr(key), IntPtr.Zero);
       Mark(); return D("ok", true, "via", "post-message");
     }
     Reachable(Native.GetForegroundWindow());
     foreach (int m in mods) Press(KeyInput(m, false));
-    try { Press(KeyInput(key, false)); Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }
+    // Held for long it comes up as soon as it is called off. Not a tap: a reflex presses its keys from a thread of its own, while the next request may be there already.
+    try { Press(KeyInput(key, false)); if (hold > 30) Stay(0, 0, hold, false); else Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }
     finally { mods.Reverse(); foreach (int m in mods) { try { Press(KeyInput(m, true)); } catch (HelperError) { } } Mark(); }
     return D("ok", true, "via", "send-input");
   }
@@ -1310,7 +1314,7 @@ public static class Helper {
     Reachable(Native.GetForegroundWindow());
     lock (hand) {
       lent = false; // `Follow` would take these moves for the person's hand and put the mouse back, and the game would see that as a jerk. A game that holds the pointer leaves no place to bring it back to
-      for (int i = 1; i <= n; i++) { int x = (int)Math.Round(dx * i / n), y = (int)Math.Round(dy * i / n); Mouse(0x0001, x - ax, y - ay, 0); ax = x; ay = y; if (i < n) Thread.Sleep(8); }
+      for (int i = 1; i <= n && (i == 1 || !Called()); i++) { int x = (int)Math.Round(dx * i / n), y = (int)Math.Round(dy * i / n); Mouse(0x0001, x - ax, y - ay, 0); ax = x; ay = y; if (i < n) Thread.Sleep(8); }
       Native.GetCursorPos(out seen); Mark();
     }
     return D("ok", true);
@@ -1557,7 +1561,7 @@ public static class Helper {
       IntPtr c = b.GetHbitmap(Color.FromArgb(0)), m; using (Bitmap mono = new Bitmap(side, side, PixelFormat.Format1bppIndexed)) m = mono.GetHbitmap();
       Native.ICONINFO i = new Native.ICONINFO(); i.fIcon = false; i.xHotspot = i.yHotspot = tip; i.hbmColor = c; i.hbmMask = m;
       IntPtr cur = Native.CreateIconIndirect(ref i); Native.DeleteObject(c); Native.DeleteObject(m);
-      if (cur != IntPtr.Zero) foreach (uint id in SHAPES) Native.SetSystemCursor(Native.CopyIcon(cur), id); // each call takes its copy
+      if (cur != IntPtr.Zero) { foreach (uint id in SHAPES) Native.SetSystemCursor(Native.CopyIcon(cur), id); Native.DestroyIcon(cur); } // each call takes its copy; this one is ours to free, beside the person there is a new one with every click
     }
   }
   static void Badge() {
@@ -1581,15 +1585,16 @@ public static class Helper {
     bool two = false; long hereSince = -1; // two pointers: the person's own arrow, and this one, which stays where SwoopDive works
     Action<Overlay> clear = delegate (Overlay o) { using (Bitmap e = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) o.Paint(e, 0, 0, 0); };
     System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); tick.Interval = 15; int beat = 0;
+    // Where the arrow is on its way at that moment.
+    Func<long, double[]> way = delegate (long when) { double k = glideAt >= 0 && when - glideAt < glide ? (when - glideAt) / (double)glide : 1; k = k * k * (3 - 2 * k); return new double[] { from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k }; };
     Action draw = delegate {
-      if (resting) return; long now = clock.ElapsedMilliseconds; bool gliding = glideAt >= 0 && now - glideAt < glide, moving = gliding;
-      double k = gliding ? (now - glideAt) / (double)glide : 1; k = k * k * (3 - 2 * k); int[] want = null;
+      if (resting) return; long now = clock.ElapsedMilliseconds; bool gliding = glideAt >= 0 && now - glideAt < glide, moving = gliding; int[] want = null;
       if (two) {
         // The mouse is lying where this pointer is, untouched: then they are one. When the person has it, both are seen.
         Native.POINT m; bool here = placed && !gliding && Native.GetCursorPos(out m) && Math.Abs(m.X - to[0]) + Math.Abs(m.Y - to[1]) <= 3; if (!here) hereSince = -1; else if (hereSince < 0) hereSince = now;
         bool one = here && now - hereSince >= 150; if (one != arrowIsOurs) OurArrow(one);
       }
-      if (gliding) want = new int[] { (int)Math.Round(from[0] + (to[0] - from[0]) * k), (int)Math.Round(from[1] + (to[1] - from[1]) * k), strong ? 255 : 150 };
+      if (gliding) { double[] w = way(now); want = new int[] { (int)Math.Round(w[0]), (int)Math.Round(w[1]), strong ? 255 : 150 }; }
       else if (arrowIsOurs) {
         Native.CURSORINFO c = new Native.CURSORINFO(); c.cbSize = Marshal.SizeOf(typeof(Native.CURSORINFO)); bool got = Native.GetCursorInfo(ref c);
         // A click without the mouse has its arrow where it clicks. An app with a pointer of its own, or none, gets ours drawn over it.
@@ -1622,7 +1627,7 @@ public static class Helper {
     Action<double[], long> ripples = delegate (double[] at2, long when) { int r = next; next = (next + 1) % rings.Length; ringTo[r] = at2; ringAt[r] = when; told[r] = false; };
     Action<double, double, bool, double> go = delegate (double x, double y, bool click, double over) {
       long now = clock.ElapsedMilliseconds; bool same = placed && Math.Abs(to[0] - x) < 1 && Math.Abs(to[1] - y) < 1; strong = click;
-      if (!same) { Native.POINT c; Native.GetCursorPos(out c); from = placed ? new double[] { to[0], to[1] } : new double[] { c.X, c.Y }; to = new double[] { x, y }; glide = calm ? 0 : (int)(over > 0 ? over : click ? 40 : Math.Min(240, 90 + Math.Sqrt(Math.Pow(x - from[0], 2) + Math.Pow(y - from[1], 2)) / 5)); glideAt = now; placed = true; }
+      if (!same) { Native.POINT c; Native.GetCursorPos(out c); double[] here = way(now); from = placed ? here : new double[] { c.X, c.Y }; to = new double[] { x, y }; glide = calm ? 0 : (int)(over > 0 ? over : click ? 40 : Math.Min(240, 90 + Math.Sqrt(Math.Pow(x - from[0], 2) + Math.Pow(y - from[1], 2)) / 5)); glideAt = now; placed = true; }
       if (click) { clickAt = now; ripples(new double[] { x, y, 1 }, Math.Max(now, glideAt + glide)); } else clickAt = -1; // three numbers: a click, and it is reported
       if (!two) OurArrow(true); tick.Interval = 15; draw();
     };
