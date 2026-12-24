@@ -19,7 +19,7 @@ open Calculator            an app comes to the front ("browser" is the user's br
 click Next                 a control by its name, exactly as it stands on the screen, also when it is out of sight further down or up; it waits by itself until that name is there, so does fill; menus: click Format > Text > Center
 click 511 413              the middle of a thing that has no name, or whose name is there more than once
 double 511 413             also: right 511 413, double Name, right Name
-fill Email = kim@site.org  clicks the field of that name and replaces what stands in it
+fill Email = kim@example.com  clicks the field of that name and replaces what stands in it
 pick Size = L              opens the list of that name and clicks the entry
 on Bold                    a switch, a check box or a format button is on afterwards (off Bold: is off)
 set Volume = 63            a slider stands exactly at that value afterwards (also 40%)

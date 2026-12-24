@@ -23,7 +23,7 @@ ${HANDS}
 A step that has more to it is one line of JSON:
 {"action":"react","x":320,"y":410,"when":"change","ms":30000}   once, as soon as something changes at that place
 {"action":"turn","dx":300,"dy":0}   a 3D game that holds the pointer; {"action":"key","combo":"w","ms":800} holds a key
-{"action":"click","x":511,"y":413,"hold":"shift"}   {"action":"type","password":"new","user":"kim@site.org"}   {"action":"type","password":"saved"}   {"action":"mail","mail":"new"}`;
+{"action":"click","x":511,"y":413,"hold":"shift"}   {"action":"type","password":"new","user":"kim@example.com"}   {"action":"type","password":"saved"}   {"action":"mail","mail":"new"}`;
 const BLIND = '\n- You get no pictures in this job, only the screen in words. When something can only be seen and words do not get you there, write stop and say plainly what is missing. Never guess what a picture shows.';
 /** For somebody who wants to be shown how it is done, the other way of working is made. */
 const TEACH = /\b(?:show|teach|guide|walk) (?:me|us)\b|\bhow (?:do|can|to)\b|zeig|wie (?:kann|mache|geht)|montre[- ](?:moi|nous)|\bcomment (?:puis|peut|peux|pouvons|faire|on fait|je fais)\b|mu[eé]stra(?:me|nos)|\bc[oó]mo (?:puedo|se|hago|hacer|podemos)\b/i;

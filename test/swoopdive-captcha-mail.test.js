@@ -21,14 +21,14 @@ test('temp mail: an address is made, and the code and link of the message are re
   const fetchFn = async (url) => {
     calls.push(url);
     const q = new URL(url).searchParams; const f = q.get('f');
-    if (f === 'get_email_address') return { ok: true, json: async () => ({ email_addr: 'abc123@guerrillamailblock.com', sid_token: 'sid-1' }) };
+    if (f === 'get_email_address') return { ok: true, json: async () => ({ email_addr: 'abc123@example.com', sid_token: 'sid-1' }) };
     if (f === 'check_email') return { ok: true, json: async () => ({ list: [{ mail_id: 'm1', mail_from: 'no-reply@shop.test', mail_subject: 'Verify your email', mail_excerpt: 'Your code is 482913', mail_timestamp: Math.floor(now() / 1000) }] }) };
     if (f === 'fetch_email') return { ok: true, json: async () => ({ mail_from: 'no-reply@shop.test', mail_subject: 'Verify your email', mail_body: '<p>Your code is <b>482913</b></p><a href="https://shop.test/verify?t=abc">Verify</a>' }) };
     throw new Error('unexpected ' + f);
   };
   const t = createTempMail({ fetchFn, now, pollMs: 10 });
   const c = await t.create();
-  assert.strictEqual(c.address, 'abc123@guerrillamailblock.com');
+  assert.strictEqual(c.address, 'abc123@example.com');
   const got = await t.wait({ timeoutMs: 2000 });
   assert.strictEqual(got.found, true);
   assert.strictEqual(got.code, '482913');
