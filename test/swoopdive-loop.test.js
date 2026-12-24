@@ -37,6 +37,13 @@ test('loop: a drag to something that has to be scrolled into view takes the thin
   const no = await far.do('drag', { name: 'Report', onto: 'Archive' }); assert.strictEqual(no.ok, false); assert.match(no.reason, /at the same time/); assert.deepStrictEqual(drags(far), []); await pc.end(); await far.end();
 });
 
+test('loop: a thing that was only read in the picture is taken where it stands after the list was scrolled for its goal', async () => {
+  // "Report" is part of a longer line and no control of its own: its place comes from the words of the picture.
+  let up = 0; const lay = () => { pc.controls = up ? [button('Archive', 100, 400)] : [button('Letter', 100, 440)]; pc.away = up ? [] : [{ index: 9, kind: 'button', label: 'Archive', windowIndex: 1 }]; };
+  const pc = computer({ words: async ({ find }) => (find === 'Report' ? [{ text: 'Quarterly Report', x: 50, y: 290 - up, w: 100, h: 20, mx: 90, my: 290 - up, mw: 20, mh: 20, whole: false }] : []), native: { node: async (o) => { if (o.action === 'show') { up = 140; lay(); } return { ok: true }; } } }); lay();
+  await pc.begin('put the report into the archive'); const r = await pc.do('drag', { name: 'Report', onto: 'Archive' }); assert.strictEqual(r.ok, true, r.reason); assert.deepStrictEqual(drags(pc), [[100, 160, 100, 400]]); await pc.end();
+});
+
 test('loop: a drag from a place of the picture is not done when the list was scrolled for its other end', async () => {
   const pc = longList({ Report: 300, Letter: 440, Archive: 540 }); await pc.begin('put the report into the archive');
   const r = await pc.do('drag', { x: 100, y: 300, onto: 'Archive' }); assert.strictEqual(r.ok, false); assert.strictEqual(r.stale, true); assert.match(r.reason, /scrolled/); assert.deepStrictEqual(drags(pc), []);

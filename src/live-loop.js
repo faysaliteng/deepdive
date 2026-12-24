@@ -964,12 +964,13 @@ function createLiveLoop(deps = {}) {
       if (pt && !r.paused && (call.name === 'click' || call.name === 'drag')) { await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); } // what is checked from here on is how it is when the pointer has arrived
       // What was found by its name is taken where it stands when the pointer is there: a page that was still loading may have pushed it on, and something else lies at the old place.
       // So it is with the other end of a drag; a list that had to be scrolled for the one has moved the other.
-      let there = null; const isOff = async (n) => !!n && !n.menu && !n.read && !sameThing(n.el, elFromHit(there = await elementAt(n.pt)));
+      // What was only read in the picture cannot be asked for at its place: it is read again when the list was scrolled since.
+      let there = null; if (named) named.lay = lay; if (goal) goal.lay = r.scrolled; const isOff = async (n) => !!n && !n.menu && (n.read ? n.lay !== r.scrolled : !sameThing(n.el, elFromHit(there = await elementAt(n.pt))));
       for (let k = 0; named || goal; k++) {
         const lost = await isOff(named); const hit1 = there; const off = !lost && await isOff(goal); there = named && !lost ? hit1 : null; if (!lost && !off) break;
         if (r.scrolled - lay > 1) return finish({ ok: false, reason: `"${byName}" and "${String(a.onto).trim()}" are not on the screen at the same time, so nothing was dragged` });
         if (k > 2) return finish({ ok: false, stale: true, reason: `"${lost ? byName : String(a.onto).trim()}" is moving all the time; look at the fresh frame` });
-        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim()); if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
+        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim()); now1.lay = r.scrolled; if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
         if (lost) { named = now1; pt = now1.pt; } else { goal = now1; to = now1.pt; } there = null; if (!goal && (now1.menu || (now1.pt.x === was.pt.x && now1.pt.y === was.pt.y))) break;
         cursor(pt.x, pt.y, '', false); await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
       }
