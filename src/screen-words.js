@@ -223,8 +223,8 @@ async function markCovered(native, snap, { most = 48, budgetMs = 120 } = {}) {
 }
 
 /** Reads all three at the same time; what the computer cannot say is left out. */
-const inVain = new Set(); // windows of a browser that never said what is on their page
-const pageOf = (v) => { const s = v && v.snapshot; const n = s ? (s.elements || []).length : 0; return { n, page: !!s && s.elements.some((e) => e.kind === 'web area'), key: s ? `${(s.app || {}).pid}|${((s.windows || [])[0] || {}).title || ''}` : '' }; };
+const inVain = new Set(); // windows of a browser that never said what is on their page (on Windows the page is a document, not a web area)
+const pageOf = (v) => { const s = v && v.snapshot; const n = s ? (s.elements || []).length : 0; return { n, page: !!s && s.elements.some((e) => e.kind === 'web area' || e.page), key: s ? `${(s.app || {}).pid}|${((s.windows || [])[0] || {}).title || ''}` : '' }; };
 async function readScreen({ agent, frame, before, told = false, kept = null, isBrowser = () => false, budgetMs = 1200, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const native = agent.native || {}; const began = Date.now(); const quiet = (p) => Promise.resolve(p).catch(() => null);
   const words = async () => { if (typeof native.ocr !== 'function') return null; const t0 = Date.now(); for (let fresh = true; Date.now() - t0 < budgetMs; fresh = false) { const r = await native.ocr(fresh ? { fresh, live: 10000 } : { fresh }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(8); } return null; }; // read along from here on: the next time they are there already

@@ -19,3 +19,12 @@ test('a page in a browser: its own tabs, its Close button and its address field 
   // A page that fills the screen has no address bar.
   const alone = words([browser[0], ...page], { browser: true }); assert.match(alone, /"Email address" field 450,415/); assert.doesNotMatch(alone, /address field|tabs are open/);
 });
+
+test('a browser on Windows: a page that is there is not waited for', async () => {
+  const { normalizeTree, winRole } = require('../src/native'); let slept = 0;
+  const see = (title, more) => async () => ({ snapshot: buildSnapshot(normalizeTree(raw([N(0, -1, 'Window', title, 0, 0, 1200, 760), N(1, 0, 'Edit', 'Address and search bar', 200, 40, 600, 26, { value: 'shop.example' }), ...more], { app: { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 9 } }), winRole), { maxElements: 500 }) });
+  const read = async (title, more) => { slept = 0; const t = Date.now(); const v = await readScreen({ agent: { see: see(title, more), native: {} }, frame: FRAME, before: new Set(), isBrowser: () => true, sleep: async (ms) => { slept += ms; } }); return { v, slept, ms: Date.now() - t }; };
+  const page = [N(2, 0, 'Document', 'Order 12', 0, 80, 1200, 680, { url: 'https://shop.example', actions: ['Press'] }), N(3, 2, 'Button', 'Pay', 100, 300, 80, 30)];
+  const a = await read('Order 12', page); assert.match(a.v.text, /"Pay" button 140,315/); assert.ok(a.slept <= 60, `waited ${a.slept} ms for a page that was there`);
+  const b = await read('Order 13', []); assert.ok(b.slept >= 60, 'a page that has not come yet is waited for');
+});
