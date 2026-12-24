@@ -114,7 +114,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   const saidIn = (text) => plainText(String(text || '').replace(/^Menu bar: .*$/gm, '').split('\n').map((l) => (/^row: /.test(l) ? l.replace(/ -?\d+,-?\d+(?: .*)?$/, '').slice(5) : [...l.matchAll(/"([^"]*(?:"(?! (?:[a-z(=]|-?\d))[^"]*)*)"/g)].map((m) => m[1]).join(' \n '))).join(' \n '));
   /** A number counts only as a whole one: 10 is not on the screen because 2010 is. */
   const stands = (read, t) => (/^\d+$/.test(t) ? new RegExp(`(?<![\\d.,:])${t}(?![\\d]|[.,:]\\d)`).test(read) : read.includes(t));
-  let shapes = []; let rows = []; const keep = (w) => { shapes = w.shapes || []; const c = (w.parts || []).find((p) => p.kind === 'controls'); rows = ((c && c.full) || []).filter((i) => /^row: /.test(i.line)); }; let kin = { id: '', n: 0, p: null };
+  let shapes = []; let rows = []; const keep = (w) => { shapes = (w.shapes || []).filter((i) => !/^s:icon:/.test(i.id)); /* an icon is no piece of a game */ const c = (w.parts || []).find((p) => p.kind === 'controls'); rows = ((c && c.full) || []).filter((i) => /^row: /.test(i.line)); }; let kin = { id: '', n: 0, p: null };
   function kinOf(name, a) {
     if (['wait', 'look'].includes(name)) return; if (name !== 'click' || a.x == null || a.hover || a.press) { kin = { id: '', n: 0, p: null }; return; }
     const s = shapes.find((i) => i.size && Math.abs(i.p[0] - a.x) <= i.size[0] / 2 + 2 && Math.abs(i.p[1] - a.y) <= i.size[1] / 2 + 2); const other = s && kin.p && Math.abs(s.p[0] - kin.p[0]) + Math.abs(s.p[1] - kin.p[1]) > 12;

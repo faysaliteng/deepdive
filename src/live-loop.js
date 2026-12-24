@@ -46,7 +46,7 @@ const { profile: speedProfile } = require('./speed');
 const { chunksOf } = require('./loop');
 const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions, neverWords, words } = require('./gate'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
-const { speaks, holds, hide, covered } = require('./secrets');
+const { speaks, holds, hide, covered } = require('./secrets'); const { careAt } = require('./icons');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail');
 
@@ -1036,6 +1036,9 @@ function createLiveLoop(deps = {}) {
       const input = { command: cmd, element: el, app: appInfo, focused, request: r.task, screenText: '', elements: [], focusKnown: focused ? true : view && view.focusKnown === false ? false : null };
       let verdict = judge && approvals !== 'task' ? await judge.judge(input) : { ...gate.decide(input), tier: 'rules' };
       if (to && verdict.verdict === 'allow') { const end = elFromHit(await elementAt(to)); if (end) verdict = { ...gate.decide({ ...input, command: { ...cmd, x: to.x, y: to.y, id: 'under' }, element: end }), tier: 'rules' }; }
+      // What has no name but looks like a bin is judged like "Delete". That only adds care: it never allows what the rules did not.
+      const care = pt && call.name === 'click' && !a.hover && (verdict.verdict === 'allow' || (verdict.verdict === 'confirm' && !verdict.category)) ? await careAt(native, el, pt).catch(() => null) : null;
+      if (care) { const v = gate.decide({ ...input, element: { id: 'under', role: '', kind: 'button', enabled: true, actions: [], frame: care.frame, pid: el ? el.pid : undefined, label: care.word, value: '', placeholder: '', secure: false } }); if (v.verdict !== 'allow') { verdict = { ...v, tier: 'rules', reason: `This has no name; it ${care.say} ${v.reason}` }; log({ kind: 'looks_like', cmd: safe, category: v.category }); } }
       if (r.tried && !(call.name === 'click' && el && el.frame && spot(el.frame) === r.tried)) r.tried = ''; // only two clicks in a row mean that nothing helped; the next page may have its field in the same place
       if (approvals === 'task' && verdict.rule === 'secure-field' && call.name === 'click' && el && el.frame && r.tried !== spot(el.frame)) {
         // The first click into a password field. Filled in already: the button is next. Empty: the click lets the browser offer
