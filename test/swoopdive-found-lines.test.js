@@ -42,3 +42,10 @@ test('found: the same with an AI that calls functions, and with Claude Code', as
   const events = []; const f = k.claude([async (q, c) => { const say = (m) => c.stdout.emit('data', `${JSON.stringify(m)}\n`); say({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__swoopdive__swoopdive_steps', input: { steps } }] } }); say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text }] }] } }); return 'Not paid yet.'; }]);
   await k.createClaudeDriver({ entry: { command: '/x/swoopdive' }, bin: '/x/bin/claude', spawnFn: f.spawnFn }).run({ task: 'pay it', onEvent: (e) => events.push(e) }); assert.deepStrictEqual(told(events), ['done: click Cart', 'not done: click Pay']);
 });
+
+test('found: the user stops the job while the computer waits for something to happen: it is over, and the AI is not asked on', async () => {
+  const gone = { isError: true, content: [{ type: 'text', text: 'Job ended (stopped): Stopped (esc2). [1 actions, 1.0 s]' }] }; const nothing = { content: [{ type: 'text', text: 'Done.' }], screen: 'Screen 2: nothing is different from screen 1.', whole: false, rich: true };
+  const d = desk([nothing], { news: [gone] }); const { r, asked } = await drive({ tools: new Proxy(d, { get: (o, k1) => (k1 === 'begin' ? () => (o.begun ? { push() {}, end: async () => ({ isError: true, content: [{ type: 'text', text: 'No job is running. Call swoopdive_start first.' }] }), drop: async () => ({ content: [] }) } : o.begin()) : o[k1]) }) }, 'openai', [sent.openai(['click Pay\n'], 'stop')], 'pay it');
+  assert.deepStrictEqual([r.status, r.message, asked.length], ['stopped', 'You stopped it.', 1]);
+  const e = desk([nothing, nothing, nothing, 'No job is running.'], {}); const call = e.call; e.call = async (name, a) => (name === 'swoopdive_step' ? gone : call(name, a)); const two = await drive({ tools: e }, 'openai', [sent.openai(['click Pay\n'], 'stop')], 'pay it'); assert.deepStrictEqual([two.r.status, two.asked.length], ['stopped', 3], 'also when it is seen while the whole screen is read again');
+});
