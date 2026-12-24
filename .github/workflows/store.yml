@@ -2,8 +2,6 @@ name: Store
 # The package for the Microsoft Store: built, signed with a certificate made on the spot, installed and used on Windows Server 2025 (x64) and Windows 11 (ARM),
 # and put through Microsoft's own check (Windows App Certification Kit). With Partner Center's names as secrets it is the package to upload.
 on:
-  push:
-    branches: [store-edition]
   workflow_dispatch:
 permissions:
   contents: read
