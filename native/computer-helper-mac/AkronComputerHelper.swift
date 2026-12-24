@@ -127,11 +127,13 @@ final class DragEscort {
         before = may ? bag.changeCount : 0; home = may ? CGEvent(source: nil)?.location : nil
     }
     private var theirs: Bool { guard let l = led, let c = CGEvent(source: nil)?.location else { return false }; return hypot(c.x - l.x, c.y - l.y) > 4 }
+    /// macOS holds the mouse fast for a quarter of a second after such a move, unless it is told that the two still belong together: the person's hand would not be noticed.
+    private func lead(_ p: CGPoint) { CGWarpMouseCursorPosition(p); CGAssociateMouseAndMouseCursorPosition(1) }
     func to(_ p: CGPoint) {
         guard may, home != nil, led != nil || bag.changeCount != before, !theirs else { return }
-        CGWarpMouseCursorPosition(p); led = p
+        lead(p); led = p
     }
-    func back() { if let h = home, led != nil, !theirs { sleepMs(60); CGWarpMouseCursorPosition(h) } }
+    func back() { if let h = home, led != nil, !theirs { sleepMs(60); if !theirs { lead(h) } } }
 }
 func clickAt(_ p: CGPoint, button: CGMouseButton, clicks: Int, press: Double = 0) {
     let t = mouseTypes(button)

@@ -42,3 +42,7 @@ test('pointer: on the Mac it sets out from where it is seen, also pale after a p
   assert.match(go, /at\.x \+= win\.frame\.minX - on\.frame\.minX; at\.y \+= win\.frame\.minY - on\.frame\.minY/); assert.doesNotMatch(go, /shown = false/, 'a pointer on another display is still seen');
   assert.match(part(mac, 'func rest()', '\n    }'), /if beside && arrow\.opacity > 0 \{.*return \}/, 'after a pause it does not run over to the arrow of the person');
 });
+
+test('hands: while a file is dragged beside the person, their mouse is not held fast', () => {
+  const escort = part(mac, 'final class DragEscort', '\n}'); assert.match(escort, /CGWarpMouseCursorPosition\(p\); CGAssociateMouseAndMouseCursorPosition\(1\)/); assert.strictEqual(escort.match(/CGWarpMouseCursorPosition/g).length, 1, 'there and back the same way');
+});
