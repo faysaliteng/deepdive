@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.15.0" // 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.15.0" // 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -114,6 +114,26 @@ func glide(_ req: [String: Any]) {
 func holdOn(_ ms: Double) {
     var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0)
     _ = poll(&p, 1, Int32(Swift.min(ms, 10000)))
+}
+/// The same, asked between two points of a long line or a long turn.
+func calledOff() -> Bool { var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0); return poll(&p, 1, 0) > 0 }
+/// When a file, a picture or a card is dragged, macOS runs the drag itself, and it follows the person's real arrow as well: what lies under that one comes to the front, and the
+/// thing falls in there. So from the moment such a drag has begun the real arrow comes along to the drop, and goes back after it. Not while the person moves it.
+final class DragEscort {
+    private let bag = NSPasteboard(name: .drag), before: Int, home: CGPoint?, may: Bool
+    private var led: CGPoint?
+    init() {
+        may = beside && aimed != nil && CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved) > 0.7
+        before = may ? bag.changeCount : 0; home = may ? CGEvent(source: nil)?.location : nil
+    }
+    private var theirs: Bool { guard let l = led, let c = CGEvent(source: nil)?.location else { return false }; return hypot(c.x - l.x, c.y - l.y) > 4 }
+    func to(_ p: CGPoint) {
+        guard may, home != nil, led != nil || bag.changeCount != before, !theirs else { return }
+        CGWarpMouseCursorPosition(p); led = p
+    }
+    /// macOS holds the mouse fast for a quarter of a second after such a move. On the way that is right: a hand that starts to move just then would take the thing along to another place.
+    /// Home again it is told that mouse and arrow belong together, and the person's mouse is free at once.
+    func back() { if let h = home, led != nil, !theirs { sleepMs(60); if !theirs { CGWarpMouseCursorPosition(h); CGAssociateMouseAndMouseCursorPosition(1) } } }
 }
 func clickAt(_ p: CGPoint, button: CGMouseButton, clicks: Int, press: Double = 0) {
     let t = mouseTypes(button)
@@ -250,7 +270,7 @@ func typeText(_ s: String, keyDelay: Double, hold: Double = 12) -> [String: Any]
     var mapped = 0, unicodeOnly = 0
     var used: CGEventFlags = []
     for ch in s {
-        let str = String(ch)
+        let str = ch == "\r\n" ? "\n" : String(ch) // the two are one character to Swift, and no key has it
         if let k = layoutMap[str] {
             mapped += 1
             used.formUnion(k.flags)
@@ -323,7 +343,7 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
         throw bad("bad_request", "unknown key: \(main)")
     }
     postKey(code, down: true, flags: flags, unicode: unicode)
-    sleepMs(holdMs > 0 ? min(holdMs, 10000) : 12)
+    if holdMs > 30 { holdOn(holdMs) } else { sleepMs(holdMs > 0 ? holdMs : 12) } // held for long it comes up as soon as it is called off
     postKey(code, down: false, flags: flags, unicode: unicode)
     releaseModifiers(flags)
     return ["ok": true, "code": Int(code), "layout": layoutId]
@@ -812,7 +832,7 @@ func targetApp(_ req: [String: Any]) throws -> NSRunningApplication {
     return ra
 }
 func requireTrust() throws {
-    if !AXIsProcessTrusted() { throw bad("not_trusted", "Akron Code is not trusted for Accessibility (System Settings › Privacy & Security › Accessibility).") }
+    if !AXIsProcessTrusted() { throw bad("not_trusted", "this program may not use the mouse and keyboard yet: allow it under Accessibility (System Settings › Privacy & Security › Accessibility).") }
 }
 func makeQuery(_ req: [String: Any]) -> AXQuery {
     let role = text(req["role"]).trimmingCharacters(in: .whitespaces)
@@ -1694,7 +1714,7 @@ func turnMouse(_ req: [String: Any]) {
         if let e = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: at, mouseButton: .left) {
             e.flags = held; e.setIntegerValueField(.mouseEventDeltaX, value: Int64(to.0 - was.0)); e.setIntegerValueField(.mouseEventDeltaY, value: Int64(to.1 - was.1)); postEvent(e)
         }
-        was = to; if i < n { sleepMs(8) }
+        was = to; if i < n { if calledOff() { break }; sleepMs(8) }
     }
     if targetPid == nil { lastPostedPoint = CGEvent(source: nil)?.location ?? at }
 }
@@ -2446,25 +2466,29 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         let through = ((req["through"] as? [[Any]]) ?? []).prefix(80).filter { $0.count >= 2 }.map { CGPoint(x: num($0[0]).rounded(), y: num($0[1]).rounded()) }
         glide(req)
         held = holdKeys(text(req["hold"])); defer { held = [] }
+        let real = DragEscort()
         postMouse(.mouseMoved, p1, .left)
         postMouse(t.down, p1, b, clicks: 1)
         sleepMs(25)
+        var end = p2 // called off, a line ends where it is
         if !through.isEmpty {
             let way = [p1] + through + [p2]
             let long = zip(way, way.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }.reduce(0, +), step = max(10, long / 400)
-            for (a, b2) in zip(way, way.dropFirst()) {
+            var there = p1
+            line: for (a, b2) in zip(way, way.dropFirst()) {
                 let n = max(1, Int((hypot(b2.x - a.x, b2.y - a.y) / step).rounded(.up)))
-                for i in 1...n { let k = CGFloat(i) / CGFloat(n); postMouse(t.drag, CGPoint(x: (a.x + (b2.x - a.x) * k).rounded(), y: (a.y + (b2.y - a.y) * k).rounded()), b, clicks: 1); sleepMs(8) }
+                for i in 1...n { if calledOff() { end = there; break line }; let k = CGFloat(i) / CGFloat(n), p = CGPoint(x: (a.x + (b2.x - a.x) * k).rounded(), y: (a.y + (b2.y - a.y) * k).rounded()); there = p; real.to(p); postMouse(t.drag, p, b, clicks: 1); sleepMs(8) }
             }
         }
         let steps = through.isEmpty ? 12 : 0
         for i in stride(from: 1, through: steps, by: 1) {
             let k = 1 - pow(1 - Double(i) / Double(steps), 3) // ease-out like a hand
-            postMouse(t.drag, CGPoint(x: (p1.x + (p2.x - p1.x) * k).rounded(), y: (p1.y + (p2.y - p1.y) * k).rounded()), b, clicks: 1)
+            let p = CGPoint(x: (p1.x + (p2.x - p1.x) * k).rounded(), y: (p1.y + (p2.y - p1.y) * k).rounded())
+            real.to(p); postMouse(t.drag, p, b, clicks: 1)
             sleepMs(12)
         }
-        sleepMs(40); if num(req["restMs"], 0) > 40 { holdOn(num(req["restMs"], 0) - 40) } // the app has to see the end point before the button comes up; what opens or snaps in there needs longer
-        postMouse(t.up, p2, b, clicks: 1)
+        real.to(end); sleepMs(40); if num(req["restMs"], 0) > 40 { holdOn(num(req["restMs"], 0) - 40) } // the app has to see the end point before the button comes up; what opens or snaps in there needs longer
+        real.to(end); postMouse(t.up, end, b, clicks: 1); real.back()
         return ["ok": true]
     case "scroll":
         guard let e = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2,
@@ -2698,6 +2722,7 @@ final class DivePointer {
     /// Where the mouse is now, from the start of a job on: the pointer is there also while SwoopDive only types.
     func rest() {
         if shown { return }
+        if beside && arrow.opacity > 0 { CATransaction.begin(); CATransaction.setDisableActions(true); arrow.opacity = 1; CATransaction.commit(); shown = true; return } // after a pause: where it was, the mouse is the person's
         guard let main = NSScreen.screens.first else { return }
         let m = NSEvent.mouseLocation
         let aside = beside ? 26.0 : 0 // next to the person's arrow, not on it
@@ -2707,14 +2732,17 @@ final class DivePointer {
     func go(_ x: Double, _ y: Double, wave: Bool, over: Double = 0) {
         guard let main = NSScreen.screens.first else { return }
         let global = NSPoint(x: CGFloat(x), y: main.frame.maxY - CGFloat(y))
+        // It sets out from where it is seen, also pale after a pause: it never jumps.
+        let seen = arrow.opacity > 0, now = CACurrentMediaTime()
+        var at = arrow.presentation()?.position ?? arrow.position, same = seen
         if let on = NSScreen.screens.first(where: { NSMouseInRect(global, $0.frame, false) }), on.frame != win.frame {
-            win.setFrame(on.frame, display: false); shown = false // a click on another display
+            at.x += win.frame.minX - on.frame.minX; at.y += win.frame.minY - on.frame.minY; same = false // on another display it comes in from the side of the one it was on
+            win.setFrame(on.frame, display: false)
         }
         let to = CGPoint(x: global.x - win.frame.minX, y: global.y - win.frame.minY)
         // Far takes longer than near, so that the eye can follow; on its way there already, it just goes on.
-        let at = arrow.presentation()?.position ?? arrow.position, now = CACurrentMediaTime()
-        let same = shown && hypot(arrow.position.x - to.x, arrow.position.y - to.y) < 1
-        var glide: Double = calm || !shown ? 0 : same ? Swift.max(0, arrives - now) : over > 0 ? over : Swift.min(0.24, 0.09 + Double(hypot(at.x - to.x, at.y - to.y)) / 5000)
+        same = same && hypot(arrow.position.x - to.x, arrow.position.y - to.y) < 1
+        var glide: Double = calm || !seen ? 0 : same ? Swift.max(0, arrives - now) : over > 0 ? over : Swift.min(0.24, 0.09 + Double(hypot(at.x - to.x, at.y - to.y)) / 5000)
         let hurry = wave && glide > 0.045 // the click happens now: the pointer is there with it, also when the next one follows at once
         if hurry { glide = 0.045 }
         arrives = now + glide

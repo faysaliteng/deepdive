@@ -177,3 +177,13 @@ test('app: a password of the job is covered in what the AI says at the end, on t
   }
   const back = x.back; x.store.past = () => { throw new Error('ENOSPC'); }; await x.service.call('run', { task: 'scroll down' }); await until(() => !x.service.busy() && x.back === back + 1);
 });
+
+test('app: the CAPTCHA tick is off until the user sets it; then every way of working has it, and the entry in Claude follows', async () => {
+  const x = setup(); const c = x.service.call; assert.strictEqual(x.store.settings().captcha, false); assert.strictEqual(createStore({ dir: temp(), cipher: null }).settings().captcha, false);
+  await c('connect'); let s = await c('state'); assert.strictEqual(s.claude.connected, true); assert.ok(!s.claude.line.includes('--allow-captcha'));
+  assert.deepStrictEqual(await c('set', { captcha: 'yes' }), { ok: true }); assert.strictEqual(x.store.settings().captcha, false, 'only a real tick counts');
+  assert.deepStrictEqual(await c('set', { captcha: true }), { ok: true }); s = await c('state'); assert.strictEqual(s.settings.captcha, true); assert.ok(s.claude.line.includes('--allow-captcha')); assert.strictEqual(s.claude.current, true, 'the entry in Claude was written anew');
+  await c('set', { captcha: false }); s = await c('state'); assert.ok(!s.claude.line.includes('--allow-captcha')); assert.strictEqual(s.claude.current, true);
+  const page = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'index.html'), 'utf8'); assert.match(page, /<input type="checkbox" id="captcha">/); assert.ok(!/id="captcha"[^>]*checked/.test(page));
+  assert.match(page.match(/id="captcha">([^<]*)/)[1], /CAPTCHA/, 'with this word in it SwoopDive hands the tick to the user instead of setting it itself');
+});

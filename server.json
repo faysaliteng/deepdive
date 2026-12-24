@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.faysaliteng/swoopdive",
+  "title": "SwoopDive",
+  "description": "Lets your AI use the mouse and keyboard of your computer, in any app and browser (macOS, Windows)",
+  "version": "0.10.0",
+  "repository": {
+    "url": "https://github.com/faysaliteng/swoopdive",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "swoopdive",
+      "version": "0.10.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

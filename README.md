@@ -36,7 +36,7 @@ tools, also where they win. It is also the computer use of [Akron Code](https://
 Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
-machines, where every change runs 36 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
+machines, where every change runs 40 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
 and it can make mistakes, so stay near the screen while it runs.
 
 ## See it work
@@ -277,6 +277,14 @@ npm run bench -- --browser Safari  # in this browser instead of your default one
 npm run bench -- --by-hand         # only opens the page: try it yourself, or with another program
 ```
 
+### Test it yourself, or test your own program
+
+These tests are a repository of their own, for any program that uses a computer with mouse and keyboard: **[AI Computer Use Benchmark Test](https://github.com/faysaliteng/ai-computer-use-benchmark-test)**.
+The random pages, the office job, nine everyday jobs in real Mac apps (Word, VS Code, Preview, QuickTime Player, Safari) and seven faults of a Windows PC to be mended. Every run is drawn from a seed, a
+referee outside the program judges, and nothing but Node has to be installed.
+
+If you make such a program, run it and show the result, good or bad: [how to share one](https://github.com/faysaliteng/ai-computer-use-benchmark-test#share-a-result). Results of other people on new draws are worth more than ours, for SwoopDive too.
+
 ### Jobs in real apps
 
 **Whole jobs with an AI**, from the prompt to the checked result: DeepSeek V4.1 Flash on the same Mac, 23 December 2026, everything run in one go. All 12 came out right.
@@ -294,9 +302,23 @@ Most of that time is the AI. In earlier rounds of the same day, with older versi
 that now and then. With Claude, the sum took 4.7 s (Haiku 5.5) and 5.6 s (Sonnet), on a Claude plan and without an API key.
 Try it: `node bin/swoopdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
 
-**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 36 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
+**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 40 checks with Calculator, Notepad, Edge, File Explorer and a terminal on both systems, with pictures.
 
-**Long jobs:** [the films above](#see-it-work), with a real clock in the corner.
+**One long job:** nine jobs in one prompt, one after the other without a stop, on the Mac: an appointment, a meeting with an invitation, a mail to answer, an app to install, a small program in VS Code, a mistake to find
+in another one, a Word document, a photo and a film. 24 December 2026, a version shortly before 0.10, on a Claude plan with the least thinking; everything made up, judged from the files and pages:
+
+| AI | Right | Time |
+| --- | --- | --- |
+| Claude Sonnet 5.6 | 9 of 9 | 224 s |
+| Claude Sonnet 5.6 | 9 of 9 | 220 s |
+| Claude Sonnet 5.6 | 7 of 9 | 188 s |
+| Claude Sonnet 5.6 | 9 of 9 | 238 s |
+| Claude Opus 5.6 | 9 of 9 | 322 s |
+
+In the run with 7 of 9, SwoopDive let the app it dragged go beside its folder; that has been repaired. The other miss was a mistake of our test: VS Code opened a folder of an earlier one. Two more runs are not in the
+table: one was disturbed by another check of ours on the same Mac (9 of 9, 255 s), and one with Opus we ended by mistake after 157 s, with 6 of the 9 done.
+
+**Long jobs as films:** [above](#see-it-work), with a real clock in the corner.
 
 The films are single runs, not averages. **Not proven yet:** it has never run on a Windows 10 or 11 PC, and nobody has run it through a large public test such as OSWorld yet.
 
@@ -341,8 +363,27 @@ service, in Safari, one run each, at most 20 minutes. A program that stopped by 
 | [localdive](https://github.com/EschatiaLabs/localdive) 0.2.5 | 4 | 213 s; stopped by itself five times | 0 | 78 |
 | [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | 0; with one line of it repaired by us 1 | stopped by itself five times; repaired 438 s | 0; repaired 6 | 2; repaired 94 |
 
-**Read this with care.** We wrote these pages, and SwoopDive was built and repaired with pages of this kind, though never with this draw; the others saw them for the first time. It is one run each. SwoopDive missed one page, "do and leave",
+**Read this with care.** We wrote these pages, and SwoopDive was built and repaired with pages of this kind, and it had started on this draw once before, a run that broke off after 76 seconds and left no result; the others saw the pages for the first time. It is one run each. SwoopDive missed one page, "do and leave",
 and so did everybody else. DeskDive's published Mac version refuses its own clicks, which is why it could not start; localdive ends a job at the first action that has no visible effect. TipTour cannot take part: it does not type.
+
+**Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
+with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
+
+| Job | SwoopDive 0.10, a version shortly before | open-skydive 0.1.5 | localdive 0.2.5 |
+| --- | --- | --- | --- |
+| Book an appointment in a calendar | **10.9** | 35.9 | 26.0 |
+| Find a time when two people are free, and invite them | **9.3** | 55.2 | 30.8 |
+| Answer a mail with what stands in another one | **11.2** | not in 180 s | 18.6 |
+| Install an app from a disk image | **7.5** | 16.0 | 12.5 |
+| Word: a heading, a new name everywhere, save | **24.2** | 28.9 | 49.0 |
+| Preview: turn a photo, make it smaller, save | 29.8 | 27.0 | **20.7** |
+| QuickTime Player: cut off the start of a film, save | **67.3** | 107.1 | 170.5 |
+| Write a small program in VS Code | 65.9 | – | – |
+| Find and mend a mistake in VS Code | 25.5 | – | – |
+
+The two jobs in VS Code do not count for the others: a mistake in our test, a folder left open from the run before, got in their way. DeskDive took part, but in every job it waited
+for a confirmation on the Mac, and nobody was there to give it, so its results say nothing. Freefall and OpenSky have no way to use a Claude plan and were left out here.
+The same care is needed as above: our jobs, our program, one run each.
 
 | | SwoopDive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -462,6 +503,54 @@ The name changed with version 0.8.0; the logo and the makers did not. "Deepdive"
 
 ## Install
 
+### From npm
+
+> npm has SwoopDive from version 0.10.0 on. If the commands below end with "404 Not Found", that version is not published yet: take the
+> [app](#the-app), or install [from the source](#from-the-source).
+
+You need Node 20 or newer, and nothing else. On a Mac no Xcode: the helper that moves the mouse comes built in the package, for Apple and Intel chips. On Windows,
+its own PowerShell compiles the helper when SwoopDive starts. The commands are the same on both.
+
+**Claude Code:**
+
+```bash
+claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
+```
+
+**Claude Desktop:** open *Settings > Developer > Edit Config*, add this, then quit Claude and start it again. The file is
+`~/Library/Application Support/Claude/claude_desktop_config.json` on a Mac and `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
+
+```json
+{
+  "mcpServers": {
+    "swoopdive": { "command": "npx", "args": ["-y", "swoopdive", "mcp"] }
+  }
+}
+```
+
+**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.10.0` stays with that one.
+On Linux it starts and lists its tools, but it cannot do jobs there yet.
+
+#### macOS permissions
+
+SwoopDive needs *Accessibility* and *Screen Recording*. macOS gives them to a program, and with npm that is not SwoopDive but the one that started it:
+
+| You use | macOS lists |
+| --- | --- |
+| Claude Code in a terminal | your terminal app |
+| Claude Code inside the Claude app | Claude Code, or `claude` |
+| Claude Desktop, with the entry above | `node`: Claude Desktop starts its servers as programs of their own |
+
+If macOS does not ask by itself at the first job, add that program in *System Settings > Privacy & Security*, under both names, and start Claude again. After an
+update of Node or Claude it may have to be done once more.
+
+**Think about `node` first:** with these permissions, anything that is started with this Node in the same way can see your screen and use your mouse and keyboard too.
+If you do not want that, use the [app](#the-app): its *Connect* button enters SwoopDive's own program in Claude Desktop.
+
+The helper in the package is built from [`native/computer-helper-mac`](native/computer-helper-mac) and carries no certificate from Apple. If you would rather build it yourself:
+
+### From the source
+
 You need Node 20 or newer. On macOS also the Xcode Command Line Tools (`xcode-select --install`). Windows needs nothing more:
 its own PowerShell compiles the helper when SwoopDive starts, so skip `npm run build:helper`.
 
@@ -481,7 +570,7 @@ claude mcp add --scope user swoopdive -- node "$PWD/bin/swoopdive.js" mcp
 In Windows PowerShell, write `"$PWD\bin\swoopdive.js"` for the path.
 
 On macOS, the app that starts it (Claude, or your terminal) must be allowed under *System Settings → Privacy & Security →
-Accessibility* and *Screen Recording*.
+Accessibility* and *Screen Recording*. [Which program that is](#macos-permissions)
 
 ## Use it from Claude (MCP)
 
@@ -648,6 +737,7 @@ bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
 bin/swoopdive.js     the CLI demo
+server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
 app/                the window and the small bar (Electron); it only calls the package above
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
@@ -659,7 +749,9 @@ npm test                              # every test, no network, no real home fol
 SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
-node test/windows-live.js pictures    # Windows only: 36 checks in real apps
+node test/windows-live.js pictures    # Windows only: 40 checks in real apps
+npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
+node test/npm-install-check.js swoopdive-0.10.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.

@@ -51,21 +51,23 @@ function createService(o) {
     send(why ? { ...e, message: keys.because(why, nameOf(busy.by)) } : e);
   };
 
+  /** How Claude starts SwoopDive, with what the user has allowed in the settings. */
+  const entered = () => (store.settings().captcha ? { ...entry, args: [...entry.args, '--allow-captcha'] } : entry);
   /** Claude Code, when it is installed: looked for again as long as it is not. */
   function theClaude() {
-    if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals } = store.settings(); const want = `${speed} ${approvals}`;
+    if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals, captcha } = store.settings(); const want = `${speed} ${approvals} ${captcha}`;
     if (driver && !driver.busy() && (driverFor !== want || !driver.installed())) { driver.close(); driver = null; }
-    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ entry: approvals === 'ask' ? { ...entry, args: [...entry.args, '--ask'] } : entry, ...(CLAUDE[speed] || CLAUDE.balanced), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
+    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ humanChecks: captcha, entry: approvals === 'ask' ? { ...entered(), args: [...entered().args, '--ask'] } : entered(), ...(CLAUDE[speed] || CLAUDE.balanced), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
     return driver.installed() ? driver : null;
   }
   /** Any other AI service: the one that is chosen. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
   const chosen = () => { const s = store.settings(); return s.services.find((x) => x.id === s.service) || null; };
   let chat = null; let chatFor = ''; let seeing = null; let seeingFor = '';
-  const toolsFor = () => { const approvals = store.settings().approvals; if (seeing && seeingFor !== approvals) { seeing.close(); seeing = null; } seeingFor = approvals; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, inWords: true, ...watched })); };
+  const toolsFor = () => { const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, humanChecks: captcha, inWords: true, ...watched })); };
   function theService() {
-    const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const want = JSON.stringify([s, key]);
+    const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
-    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, hands: 'lines', tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
+    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, hands: 'lines', humanChecks: captcha, tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
     return chat;
   }
   const nameOf = (by) => (by === 'service' && chat ? chat.name : keys.NAMES[by] || by);
@@ -83,18 +85,18 @@ function createService(o) {
   const signFor = () => { const s = tools.createSign(badge, live); if (o.makeWay && s.hud) s.hud.makeWay = o.makeWay; return s; };
   /** The engine is built once; it is built anew when the way it asks has changed. */
   function theAgent() {
-    const { approvals } = store.settings();
-    if (agent && made !== approvals) { agent.close(); agent = null; }
+    const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`;
+    if (agent && made !== want) { agent.close(); agent = null; }
     if (!agent) {
-      made = approvals;
+      made = want;
       agent = core.createAgent({
-        realtime, approvals, confirm: tools.askWithDialog, journalDir: require('path').join(o.dir, 'journal'), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, approvals, humanChecks: captcha, confirm: tools.askWithDialog, journalDir: require('path').join(o.dir, 'journal'), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, approvals: quickFor || store.settings().approvals, ...watched }));
+  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, approvals: store.settings().approvals, humanChecks: store.settings().captcha, ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -113,7 +115,7 @@ function createService(o) {
 
   /** Simple commands: the same tools Claude uses, one step after the other. null: it turned out to need the AI. */
   async function runQuick(task, steps) {
-    const { approvals } = store.settings(); if (quickFor !== approvals) { const was = quickTools; quickTools = null; quickFor = approvals; if (was) await was.close(); }
+    const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`; if (quickFor !== want) { const was = quickTools; quickTools = null; quickFor = want; if (was) await was.close(); }
     const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
@@ -253,7 +255,7 @@ function createService(o) {
   }
 
   const ops = {
-    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entry, o.claudeFile), line: claude.commandLine(entry, platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
+    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
     run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick }; },
     stop,
     steer: ({ text } = {}) => steer(text),
@@ -288,10 +290,13 @@ function createService(o) {
     },
     removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
     /** The AI services are not among these: an address changes only together with its key. */
-    set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } } return { ok: true }; },
+    set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
+      // The entry in Claude Desktop, when there is one, follows the tick.
+      if (s.captcha !== before.captcha) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (e) { return { ok: false, error: e.message }; } }
+      return { ok: true }; },
     access: ({ id } = {}) => { access.open(id); return { ok: true }; },
     check,
-    connect: () => { try { claude.connect(entry, o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
+    connect: () => { try { claude.connect(entered(), o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     disconnect: () => { try { claude.disconnect(o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     save: (job) => { if (!String((job || {}).task || '').trim()) return { ok: false, error: 'There is no job to save.' }; return { ok: true, job: store.save({ ...job, task: hide(job.task), ...(job.name ? { name: hide(job.name) } : {}) }) }; },
     unsave: ({ id } = {}) => { store.unsave(id); return { ok: true }; },

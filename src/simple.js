@@ -47,7 +47,7 @@ let known = null; let knownAt = 0;
 /** The apps of this computer: { "text edit" as said: the name it is opened by }. */
 function installed({ platform = process.platform, env = process.env, list = fs.readdirSync } = {}) {
   if (known && Date.now() - knownAt < 60000 && list === fs.readdirSync) return known;
-  const { join } = platform === 'win32' ? path.win32 : path.posix; const out = new Map(); const add = (n) => { const k = n.toLowerCase(); if (!out.has(k)) out.set(k, n); const s = k.replace(/\s+/g, ''); if (!out.has(s)) out.set(s, n); };
+  const { join } = platform === 'win32' ? path.win32 : path.posix; const out = new Map(); const add = (n) => { const k = n.normalize('NFC').replace(/[\u200B-\u200F\u2066-\u2069]/g, '').toLowerCase(); if (!out.has(k)) out.set(k, n); const s = k.replace(/\s+/g, ''); if (!out.has(s)) out.set(s, n); };
   const look = (dir, end, deep = 0) => { let l = []; try { l = list(dir, { withFileTypes: true }); } catch (_) { return; } for (const f of l) { if (f.name.toLowerCase().endsWith(end)) add(f.name.slice(0, -end.length)); else if (deep && f.isDirectory()) look(join(dir, f.name), end, deep - 1); } };
   if (platform === 'darwin') { for (const d of ['/Applications', '/System/Applications', join(os.homedir(), 'Applications')]) look(d, '.app', 1); add('Finder'); if (list !== fs.readdirSync || fs.existsSync('/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app')) add('Safari'); }
   else if (platform === 'win32') { for (const d of [env.ProgramData, env.APPDATA]) if (d) look(join(d, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), '.lnk', 2); for (const n of ['Calculator', 'Notepad', 'Paint', 'File Explorer']) add(n); }
@@ -59,7 +59,7 @@ function stepsFor(m, at, { platform = process.platform, apps = null } = {}) {
   if (!m || !at) return null; const mac = platform === 'darwin'; const mod = mac ? 'cmd' : 'ctrl'; const key = (combo) => [{ action: 'key', combo }];
   const there = (w) => (at.names || []).find((n) => n.toLowerCase() === w.toLowerCase()); if (m.said && there(m.said)) return [{ action: 'click', name: there(m.said) }]; if (m.apps && m.apps.some(there)) return null;
   if (m.scroll) return [{ action: 'scroll', dy: m.scroll }];
-  if (m.apps) { const l = m.apps.map((n) => (/^browser$/i.test(n) ? 'browser' : (apps || installed({ platform })).get(n.toLowerCase()))); return l.every(Boolean) ? l.map((app) => ({ action: 'open', app })) : null; }
+  if (m.apps) { const l = m.apps.map((n) => { const all = apps || installed({ platform }); const k = n.toLowerCase(); return /^browser$/i.test(n) ? 'browser' : all.get(k) || all.get(k.replace(/\s+/g, '')); }); return l.every(Boolean) ? l.map((app) => ({ action: 'open', app })) : null; }
   if (m.web) return !at.browser ? null : key({ next: 'ctrl+tab', previous: 'ctrl+shift+tab', new: `${mod}+t`, reload: `${mod}+r`, back: mac ? 'cmd+[' : 'alt+left', forward: mac ? 'cmd+]' : 'alt+right', in: mac ? 'cmd+=' : 'ctrl+plus', out: `${mod}+-`, size: `${mod}+0` }[m.web]);
   if (m.edit) return key(`${mod}+${m.edit}`);
   if (m.sign) return (at.names || []).some((n) => n.toLowerCase() === m.sign.toLowerCase()) && !at.typing ? [{ action: 'click', name: m.sign }] : [{ action: 'type', text: m.sign }];
