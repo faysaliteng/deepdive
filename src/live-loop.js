@@ -1477,7 +1477,7 @@ function createLiveLoop(deps = {}) {
             if (quick !== 'fast' && call.name !== 'wait') { try { await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: quick === 'read', sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(8);
             // The expected text stood there from before (the same sum again), and a step has just cleared it: when it comes back, it is new.
             if (r.already && quick !== 'fast') { try { if ((await notOnScreen('', r.already)).length) r.already = null; } catch (_) {} }
-            r.blind = true;
+            r.blind = true; if (key && r.same.key !== key) r.same = { key: '', n: 0 }; // something else was done in between: the step before it is not done over and over
             const from = r.frames.get(Number(call.args.frame_id) || 0); const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: from ? from.meta : frameMeta, closer: !!(from && from.closer) });
             results[results.length - 1].result = { ...res, newest_frame: id, unseen: true };
             reply(results, true);

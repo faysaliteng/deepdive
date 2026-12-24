@@ -85,3 +85,10 @@ test('loop: a slider that is not there with the first pull is taken by its knob 
   pc = computer({ controls: [slider()], native: { drag: async (o) => { pc.calls.push(['drag', o]); if (Math.abs(o.x - knob()) > 9) missed.push(o.x); else v = Math.max(0, Math.min(100, Math.round((o.x2 - 100) / 2 - 2.5))); pc.controls = [slider()]; pc.frame++; return { ok: true }; }, key: async (o) => { pc.calls.push(['key', o]); return { ok: true }; } } });
   await pc.begin('set the volume to 63'); const r = await pc.do('drag', { x: 200, y: 100, value: 63 }); assert.deepStrictEqual(missed, [], 'pressed beside the knob'); assert.strictEqual(r.ok, true, r.reason); assert.strictEqual(v, 63); await pc.end();
 });
+
+test('loop: the same key is pressed again when something else was done in between, and refused when nothing was', async () => {
+  const pc = computer({ controls: [button('Go', 100, 100)] }); await pc.begin('send three lines'); const newest = () => ({ frame_id: (pc.results[pc.results.length - 1] || {}).newest_frame || pc.frames[pc.frames.length - 1].frameId });
+  pc.after = (name) => { if (name === 'key') pc.frame--; }; const press = () => pc.do('key', { combo: 'return', ...newest() }); // nothing is seen of the Return at once
+  for (const line of ['one', 'two', 'three', 'four']) { const w = await pc.do('type', { text: line, quick: 'settle', ...newest() }); assert.strictEqual(w.ok, true, w.reason); const r = await press(); assert.strictEqual(r.ok, true, `${line}: ${r.reason}`); assert.strictEqual(r.unchanged, true); }
+  assert.strictEqual((await press()).ok, true); const no = await press(); assert.strictEqual(no.ok, false); assert.match(no.reason, /same step/); assert.strictEqual(pc.calls.filter((c) => c[0] === 'key').length, 5); await pc.end();
+});
