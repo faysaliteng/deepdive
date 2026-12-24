@@ -209,7 +209,7 @@ function createLiveLoop(deps = {}) {
     const prof = speedProfile(speed);
     const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], passed: new Set(), swift: [], lame: new Set(), selected: false, list: null, tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
-      verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
+      verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, scrolled: 0, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
     try { audit({ actor: 'swoopdive', runId: r.runId, action: 'run', decision: 'started', detail: { task: hide(r.task).slice(0, 200), app, mode: 'live' } }); } catch (e) {
       r.status = 'failed';
@@ -689,7 +689,7 @@ function createLiveLoop(deps = {}) {
             // Only in the middle of a sentence ("Click Blue Orchard in the list")? Then the thing itself may be hidden behind the edge of its list.
             const over = (f, p) => !!f && p.x >= f.x - 2 && p.x <= f.x + f.w + 2 && p.y >= f.y - 2 && p.y <= f.y + f.h + 2; const covered = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !(seen && seen.pt && over(e.frame, seen.pt)) && !out.has(e.index)); if (covered.length) many = 0;
             // Nowhere to be seen, but the app has it further down in a list or a page: it is asked to bring it into view, and then it is looked for again.
-            const real = away.filter((e) => e.kind !== 'text'); const one = real.length ? real : [...away, ...covered]; if (!shown && !many && one.length === 1 && typeof native.node === 'function') { shown = true; const did = await native.node({ snap: snap.snap, index: one[0].index, action: 'show' }).catch(() => null); if (did && did.ok !== false) { log({ kind: 'shown', name }); r.changedAt = now(); await sleep(120); continue; } }
+            const real = away.filter((e) => e.kind !== 'text'); const one = real.length ? real : [...away, ...covered]; if (!shown && !many && one.length === 1 && typeof native.node === 'function') { shown = true; const did = await native.node({ snap: snap.snap, index: one[0].index, action: 'show' }).catch(() => null); if (did && did.ok !== false) { r.scrolled++; log({ kind: 'shown', name }); r.changedAt = now(); await sleep(120); continue; } }
             if (seen && seen.pt) return seen;
           }
         }
@@ -948,8 +948,9 @@ function createLiveLoop(deps = {}) {
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
       // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
-      let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const slides = call.name === 'drag' && a.value != null; const goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
-      const to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
+      let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
+      if (goal && !named && r.scrolled !== lay) return finish({ ok: false, stale: true, reason: `the list was scrolled to bring "${String(a.onto).trim()}" into view, so what you want to drag stands elsewhere now; look at the fresh frame` });
+      let to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
       if (hold === null) return finish({ ok: false, reason: `hold takes primary, shift, alt or ctrl, not "${String(a.hold).slice(0, 30)}"` });
       const way = call.name === 'drag' && Array.isArray(a.path) ? a.path.slice(0, 80).map((p) => (Array.isArray(p) ? toPoint(p[0], p[1], fr.meta) : p && toPoint(p.x, p.y, fr.meta))) : []; if (way.some((p) => !p)) return finish({ ok: false, reason: 'a point of that path is outside the picture' });
       if (to) await makeWay([pt, ...way, to]);
@@ -957,12 +958,14 @@ function createLiveLoop(deps = {}) {
       if ((aims && !pt) || (((call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null)) && !to)) return finish({ ok: false, reason: 'that point is outside the picture' });
       if (pt && !r.paused && (call.name === 'click' || call.name === 'drag')) { await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); } // what is checked from here on is how it is when the pointer has arrived
       // What was found by its name is taken where it stands when the pointer is there: a page that was still loading may have pushed it on, and something else lies at the old place.
-      let there = null;
-      for (let k = 0; named && !named.menu && !named.read; k++) {
-        there = await elementAt(pt); if (sameThing(named.el, elFromHit(there))) break;
-        if (k > 2) return finish({ ok: false, stale: true, reason: `"${byName}" is moving all the time; look at the fresh frame` });
-        const from = pt; named = await byItsName(byName); if (!named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
-        pt = named.pt; there = null; if (named.menu || (pt.x === from.x && pt.y === from.y)) break;
+      // So it is with the other end of a drag; a list that had to be scrolled for the one has moved the other.
+      let there = null; const isOff = async (n) => !!n && !n.menu && !n.read && !sameThing(n.el, elFromHit(there = await elementAt(n.pt)));
+      for (let k = 0; named || goal; k++) {
+        const lost = await isOff(named); const hit1 = there; const off = !lost && await isOff(goal); there = named && !lost ? hit1 : null; if (!lost && !off) break;
+        if (r.scrolled - lay > 1) return finish({ ok: false, reason: `"${byName}" and "${String(a.onto).trim()}" are not on the screen at the same time, so nothing was dragged` });
+        if (k > 2) return finish({ ok: false, stale: true, reason: `"${lost ? byName : String(a.onto).trim()}" is moving all the time; look at the fresh frame` });
+        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim()); if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
+        if (lost) { named = now1; pt = now1.pt; } else { goal = now1; to = now1.pt; } there = null; if (!goal && (now1.menu || (now1.pt.x === was.pt.x && now1.pt.y === was.pt.y))) break;
         cursor(pt.x, pt.y, '', false); await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
       }
       // Aim twice: a click on the whole picture only chooses where to look closer; the click in the enlarged part runs.
