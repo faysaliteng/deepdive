@@ -159,16 +159,18 @@ function createLiveLoop(deps = {}) {
     fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, swift = true, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
-  const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
+  let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
+  const label = (t) => { if (current && current.paused && !/^(your turn|waiting for your)/i.test(t)) { unsaid = t; return; } unsaid = null; try { hud.label && hud.label(t); } catch (_) {} };
   let menuUp = false; const menuOn = (items) => { if (!items.length && !menuUp) return; menuUp = items.length > 0; try { hud.menu && hud.menu(items); } catch (_) {} };
   const pulse = () => { try { hud.pulse && hud.pulse(); } catch (_) {} };
   /** A window of the host that floats over the screen goes out of the way of these points. */
   const makeWay = async (points) => { try { if (hud.makeWay) await hud.makeWay(points.filter(Boolean)); } catch (_) {} };
-  let seenAt = null; let thereAt = 0; // where SwoopDive's pointer is, or is going, and when it will be there
+  let seenAt = null; let thereAt = 0; let ways = 0; // where SwoopDive's pointer is, or is going, and when it will be there
   /** The way of the pointer in ms: long enough to be followed with the eye, short enough not to be waited for. */
   const wayMs = (d) => (d < 3 ? 0 : Math.round(Math.min(170, 60 + d / 7)));
   const cursor = (x, y, text, ripple, ms) => {
-    const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
+    if (current && (current.paused || current.status !== 'running')) return; // they have the mouse, and their own arrow with it; and nothing moves any more after a stop
+    ways++; const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
     if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : 0; thereAt = now() + ms; }
     seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
   /** A click happens when the pointer is there, as with a hand, not while it is still on its way. */
@@ -209,7 +211,7 @@ function createLiveLoop(deps = {}) {
     const prof = speedProfile(speed);
     const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], passed: new Set(), swift: [], lame: new Set(), selected: false, list: null, tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
-      verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
+      verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, scrolled: 0, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
     try { audit({ actor: 'swoopdive', runId: r.runId, action: 'run', decision: 'started', detail: { task: hide(r.task).slice(0, 200), app, mode: 'live' } }); } catch (e) {
       r.status = 'failed';
@@ -234,6 +236,7 @@ function createLiveLoop(deps = {}) {
     const wide = view !== 'app' && mode !== 'background';
     let frameMeta = { width: 0, height: 0, scale: 1, pointsWidth: 0, pointsHeight: 0, originX: 0, originY: 0 };
     let lastSentFrame = 0; let lastSentAt = now(); let lastSeen = -1; let sending = Promise.resolve();
+    let lastPic = 0; const isNew = (id, seen0 = lastSeen) => id !== seen0 && !(id > seen0 && id <= lastPic); // what changed while the controls were read is in that picture already
     let coords = 'px';
 
     const stillGood = () => r.status === 'running';
@@ -323,7 +326,7 @@ function createLiveLoop(deps = {}) {
       const w = await watcher.start({ fps: 30, scale, maxSide: captureSide, excludeBundle, ...(excludePid ? { excludePid } : {}), pid, crop: crop || undefined, near: win || undefined });
       if (!w || w.ok === false) throw streamError((w && w.error) || watcher.lastError());
       r.scope = { pid, crop, near: win, area: !crop && w && w.pointsWidth > 0 ? { x: Number(w.originX) || 0, y: Number(w.originY) || 0, w: w.pointsWidth, h: w.pointsHeight } : null };
-      lastSeen = -1;
+      lastSeen = -1; lastPic = 0;
       for (let k = 0; k < 40 && stillGood(); k++) { const st = await watcher.status(); if (st && st.frameId) break; await sleep(25); }
       return w;
     }
@@ -337,7 +340,7 @@ function createLiveLoop(deps = {}) {
       if (!stillGood() || !r.session) return 0;
       let st = status || await watcher.status(force ? undefined : { maxAge: 60 }); // `status`: just known from waiting for the action's effect
       const seen = (x) => (x.changeId != null ? x.changeId : x.frameId);
-      if (!st || !st.frameId || (!force && seen(st) === lastSeen)) return 0;
+      if (!st || !st.frameId || (!force && !isNew(seen(st)))) return 0;
       const snap = await appSnapshot();
       noteApp(snap);
       // A password field with focus: no picture at all until focus moves (frame hold).
@@ -357,7 +360,7 @@ function createLiveLoop(deps = {}) {
       r.frames.set(id, { asOf, meta, closer: !!region, pic: fr.frameId });
       if (r.frames.size > 60) r.frames.delete(r.frames.keys().next().value);
       r.session.sendFrame(fr.jpeg, { frameId: id, capturedAt: fr.capturedAt, width: meta.width, height: meta.height, originX: meta.originX, originY: meta.originY, scale: meta.scale });
-      lastSentFrame = id; lastSentAt = now(); lastSeen = seen(st); r.framesSent++; r.timing.frames++;
+      lastSentFrame = id; lastSentAt = now(); lastSeen = seen(st); lastPic = region ? 0 : Number(fr.frameId) || 0; r.framesSent++; r.timing.frames++;
       emit({ type: 'swoopdive', kind: 'frame', runId: r.runId, frameId: id, masked: mask.length });
       if (region && !r.session.pictureFirst) { try { r.session.sendText(`Frame ${id} is the enlarged part (${meta.width}×${meta.height} pixels, its own coordinates).`, { respond: false }); } catch (_) {} }
       if (respond && r.session.respond) { try { r.session.respond({ frameId: id }); } catch (_) {} }
@@ -503,7 +506,7 @@ function createLiveLoop(deps = {}) {
       }
       const there = await awaitApp();
       // The whole screen: from here on whatever is in front counts, so the next click may be in any app (each with its own grant).
-      if (there && wide) r.app = '';
+      if (wide && (there || !named)) r.app = ''; // also when it did not come, or goes by another name: only a job that began with it has nothing else to look at
       return there;
     };
     /** The app that is in front right now, and whether macOS reports secure keyboard entry; null when the layer cannot say. */
@@ -664,7 +667,8 @@ function createLiveLoop(deps = {}) {
       let knob = where(e.v); let shift = 0; let least = Infinity; let nudges = 0; const last = async (was) => { let x = e; for (const t1 = now(); now() - t1 < 260;) { x = (await of()) || x; if (x.v !== was) break; await sleep(15); } return x; };
       for (let i = 0; i < 7 && !near(e.v) && stillGood() && !r.paused; i++) {
         let p = where(goal) + shift; const x1 = at(knob); let x2 = at(p); if (x1.x === x2.x && x1.y === x2.y) { if (nudges++ > 2) break; const s = Math.sign(where(goal) - where(e.v)); shift += s; p += s; x2 = at(p); } cursor(x1.x, x1.y, 'slide', true); const was = e.v; const going = native.drag({ x: x1.x, y: x1.y, x2: x2.x, y2: x2.y, pid }); cursor(x2.x, x2.y, 'slide', false, 160); await going; e = await last(was);
-        const off = where(goal) - where(e.v); if (Math.abs(off) >= least) { if (nudges++ > 2) break; shift += Math.sign(off); } else { least = Math.abs(off); shift += off; } // no nearer than before: one point further, then knob = where(e.v) + (Math.abs(p - where(e.v)) < 14 ? p - where(e.v) : 0); // where the hand let go is where the knob is
+        const off = where(goal) - where(e.v); if (Math.abs(off) >= least) { if (nudges++ > 2) break; shift += Math.sign(off); } else { least = Math.abs(off); shift += off; } // no nearer than before: one point further
+        knob = where(e.v) + (Math.abs(p - where(e.v)) < 14 ? p - where(e.v) : 0); // where the hand let go is where the knob is
       }
       // The last bit is less than the hand can do: one press of an arrow key is one step.
       for (let i = 0; i < 40 && !near(e.v) && stillGood() && !r.paused; i++) { const was = e.v; const press = () => native.key({ combo: goal > was ? 'right' : 'left', pid }); await press(); e = await last(was);
@@ -711,7 +715,7 @@ function createLiveLoop(deps = {}) {
             // Only in the middle of a sentence ("Click Blue Orchard in the list")? Then the thing itself may be hidden behind the edge of its list.
             const over = (f, p) => !!f && p.x >= f.x - 2 && p.x <= f.x + f.w + 2 && p.y >= f.y - 2 && p.y <= f.y + f.h + 2; const covered = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !(seen && seen.pt && over(e.frame, seen.pt)) && !out.has(e.index)); if (covered.length) many = 0;
             // Nowhere to be seen, but the app has it further down in a list or a page: it is asked to bring it into view, and then it is looked for again.
-            const real = away.filter((e) => e.kind !== 'text'); const one = real.length ? real : [...away, ...covered]; if (!shown && !many && one.length === 1 && typeof native.node === 'function') { shown = true; const did = await native.node({ snap: snap.snap, index: one[0].index, action: 'show' }).catch(() => null); if (did && did.ok !== false) { log({ kind: 'shown', name }); r.changedAt = now(); await sleep(120); continue; } }
+            const real = away.filter((e) => e.kind !== 'text'); const one = real.length ? real : [...away, ...covered]; if (!shown && !many && one.length === 1 && typeof native.node === 'function') { shown = true; const did = await native.node({ snap: snap.snap, index: one[0].index, action: 'show' }).catch(() => null); if (did && did.ok !== false) { r.scrolled++; log({ kind: 'shown', name }); r.changedAt = now(); await sleep(120); continue; } }
             if (seen && seen.pt) return seen;
           }
         }
@@ -751,13 +755,14 @@ function createLiveLoop(deps = {}) {
     };
     /** Where the keys go is where the pointer is seen: at the caret, else in the field that has the keyboard, else at least in the window. */
     const toCaret = async () => {
-      let p = null; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
+      let p = null; const before = ways; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
       const inside = (q, f) => !!(q && f && q.x >= f.x && q.y >= f.y && q.x <= f.x + f.w && q.y <= f.y + f.h);
       try { const c = typeof native.caret === 'function' ? await native.caret() : null; if (c && c.h > 0) p = c.caret ? { x: c.x + 3, y: c.y + c.h * 0.8 } : { x: c.x + Math.min(c.w / 2, 40), y: c.y + Math.min(c.h / 2, 40) }; } catch (_) {}
       const f = win && snap.focus && snap.focus.frame; if (!p && f && f.w > 0 && f.h > 0) p = { x: f.x + Math.min(f.w / 2, 40), y: f.y + Math.min(f.h / 2, 40) };
       if (!p && win && !inside(seenAt, win)) p = { x: win.x + win.w / 2, y: win.y + win.h / 2 };
       if (!p || (win && !inside(p, win)) || (seenAt && Math.hypot(seenAt.x - p.x, seenAt.y - p.y) < 4)) return;
-      cursor(Math.round(p.x), Math.round(p.y), '', false);
+      if (ways !== before) return; // it has set out for the next place meanwhile
+      cursor(Math.round(p.x), Math.round(p.y), '', false); ways = before;
     };
     const thePad = async () => { try { const v = await engine.see({ app: r.app || undefined }); return padOf(v.snapshot, frontWindow(v.snapshot)); } catch (_) { return null; } };
     /** A sum on the buttons of the calculator, one after the other. */
@@ -812,7 +817,7 @@ function createLiveLoop(deps = {}) {
         return { ...res, ...(r.hint && res.ok !== false && !res.note ? { note: r.hint } : {}), ms: execMs, obsToCmdMs, queueMs };
       };
       const byName = (call.name === 'click' || call.name === 'point' || (call.name === 'drag' && (a.value != null || a.onto != null || a.x2 != null))) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
-      const needsFrame = !byName && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name);
+      const needsFrame = (!byName || (call.name === 'drag' && (a.x2 != null || Array.isArray(a.path)))) && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name); // a named thing that is let go at a point needs the picture of that point
       // Stale: the frame the command was based on is older than the user's last own input, or than SwoopDive's own last action.
       if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || fid < r.minFrame)) {
         r.timing.nacks++;
@@ -835,7 +840,7 @@ function createLiveLoop(deps = {}) {
           // The first wait after an action is short (the screen was already let settle); a repeated one gets its full time. A change ends it.
           // full: a wait a person wrote lasts as long as they wrote.
           // Between steps nobody has seen the screen yet: there it is the next change that counts, and the time asked for.
-          const between = !!(call.chained || a.quick || r.blind);
+          const between = !!(call.chained || a.quick || r.blind); const goesOn = !!(call.chained || a.quick); // before a picture the screen is let come to rest anyway
           if (a.text) {
             const want = String(a.text).slice(0, 200); const t1 = now(); const limit = Math.max(200, Math.min(120000, Number(a.ms) || 5000)); let there = false; let k = 0; const slow = limit > 15000 && !a.gone; const said = () => String((r.lastView && r.lastView.v && r.lastView.v.text) || ''); let first = null; let last = ''; let since = t1; let other = false; let still = false; const again = r.waitedFor === want; r.waitedFor = null; const prior = again ? wordsNow() : r.wordsWere || wordsNow(); r.wordsWere = null; let fresh = false; if (slow) label(`Here: Waiting: ${a.gone ? 'until this is over: ' : ''}${want.slice(0, 40)}`);
             for (;;) {
@@ -864,13 +869,13 @@ function createLiveLoop(deps = {}) {
           let ms = Math.max(50, Math.min(a.full ? 60000 : r.waits++ || between ? 5000 : 500, Number(a.ms) || 500));
           // The last line of an answer, right after something was done: whoever writes that wants to see what came of it. If it has come already, it is shown now.
           const was = r.markWas; r.markWas = null; const idOf = (x) => (x ? (x.changeId != null ? x.changeId : x.frameId) : null);
-          if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} return finish({ ok: true, waitedMs: 0 }); } }
+          if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { if (goesOn) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} } return finish({ ok: true, waitedMs: 0 }); } }
           if (a.tail && ms <= 1500) ms = Math.min(ms, 800); // nothing has come: the next screen says so, and what comes later comes with it
           if (a.full && a.next && ms >= 300 && ms <= 3000 && r.did) { const t1 = now(); const early = await openedBy(r.did, a, ms); if (early || now() - t1 >= ms) return finish({ ok: true, waitedMs: now() - t1 }); ms = Math.max(1, ms - (now() - t1)); }
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
-          const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
-          if (between && changed && !whole) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
+          const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && isNew(st.changeId != null ? st.changeId : st.frameId, c0)) { changed = true; break; } }
+          if (goesOn && changed && !whole) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
           return finish({ ok: true, waitedMs: now() - t1 });
         }
         case 'say': { emit({ type: 'swoopdive', kind: 'say', runId: r.runId, text: String(a.text || '') }); label(String(a.text || '').slice(0, 48)); if (speak) { try { speak(String(a.text || '')); } catch (_) {} } return finish({ ok: true }); }
@@ -971,14 +976,26 @@ function createLiveLoop(deps = {}) {
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
       // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
-      let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const slides = call.name === 'drag' && a.value != null; const goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
-      const to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
+      let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
+      if (goal && !named && r.scrolled !== lay) return finish({ ok: false, stale: true, reason: `the list was scrolled to bring "${String(a.onto).trim()}" into view, so what you want to drag stands elsewhere now; look at the fresh frame` });
+      let to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
       if (hold === null) return finish({ ok: false, reason: `hold takes primary, shift, alt or ctrl, not "${String(a.hold).slice(0, 30)}"` });
       const way = call.name === 'drag' && Array.isArray(a.path) ? a.path.slice(0, 80).map((p) => (Array.isArray(p) ? toPoint(p[0], p[1], fr.meta) : p && toPoint(p.x, p.y, fr.meta))) : []; if (way.some((p) => !p)) return finish({ ok: false, reason: 'a point of that path is outside the picture' });
       if (to) await makeWay([pt, ...way, to]);
       if (pt && !r.paused) cursor(pt.x, pt.y, '', false, call.chained ? 70 : undefined);
       if ((aims && !pt) || (((call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null)) && !to)) return finish({ ok: false, reason: 'that point is outside the picture' });
       if (pt && !r.paused && (call.name === 'click' || call.name === 'drag')) { await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); } // what is checked from here on is how it is when the pointer has arrived
+      // What was found by its name is taken where it stands when the pointer is there: a page that was still loading may have pushed it on, and something else lies at the old place.
+      // So it is with the other end of a drag; a list that had to be scrolled for the one has moved the other.
+      let there = null; const isOff = async (n) => !!n && !n.menu && !n.read && !sameThing(n.el, elFromHit(there = await elementAt(n.pt)));
+      for (let k = 0; named || goal; k++) {
+        const lost = await isOff(named); const hit1 = there; const off = !lost && await isOff(goal); there = named && !lost ? hit1 : null; if (!lost && !off) break;
+        if (r.scrolled - lay > 1) return finish({ ok: false, reason: `"${byName}" and "${String(a.onto).trim()}" are not on the screen at the same time, so nothing was dragged` });
+        if (k > 2) return finish({ ok: false, stale: true, reason: `"${lost ? byName : String(a.onto).trim()}" is moving all the time; look at the fresh frame` });
+        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim()); if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
+        if (lost) { named = now1; pt = now1.pt; } else { goal = now1; to = now1.pt; } there = null; if (!goal && (now1.menu || (now1.pt.x === was.pt.x && now1.pt.y === was.pt.y))) break;
+        cursor(pt.x, pt.y, '', false); await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
+      }
       // Aim twice: a click on the whole picture only chooses where to look closer; the click in the enlarged part runs.
       let aimed = !named && call.name === 'click' && r.session.closer && !fr.closer ? elFromHit(await elementAt(pt)) : null;
       // This model names its target well and places it roughly: one control of that very name on the screen is the one it means.
@@ -996,7 +1013,7 @@ function createLiveLoop(deps = {}) {
       }
       r.closerInARow = 0; r.closerUntil = 0;
       // A menu of an app that is not in front lies nowhere on the screen: what it says of itself is all there is under the point.
-      let hit = named && named.menu ? { hit: true, app: r.appInfo, node: { role: named.el.role, title: named.el.label } } : pt ? await elementAt(pt) : null;
+      let hit = named && named.menu ? { hit: true, app: r.appInfo, node: { role: named.el.role, title: named.el.label } } : there || (pt ? await elementAt(pt) : null);
       let el = named && named.menu ? named.el : elFromHit(hit); // what was read in the picture is the name of a control that has none of its own
       if (named && named.read && !(el && el.label && !/area|group|image|web/.test(el.kind))) el = { id: 'under', role: '', kind: 'button', value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: null, ...(el || {}), label: named.read };
       // The step before may have moved it: a card is taken off a board, and those below it move up. What was meant is the thing that was told at that place, so it is taken where it stands now.
@@ -1172,6 +1189,7 @@ function createLiveLoop(deps = {}) {
         // Typing right after an app came to the front loses letters: wait the rest of the settle time first.
         if (call.name !== 'click') menuOn([]);
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
+        if (!stillGood() || r.paused) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' }); // in that wait
         const before = r.bar; r.bar = ''; // the address bar: just opened, or just typed in
         // While the button or a key is held for long the user may stop, or take over: then it is let go at once.
         const holding = async (long, act) => { const t = long && native.letGo ? setInterval(() => { if (!stillGood() || r.paused) native.letGo(); }, 40) : null; try { return await act(); } finally { clearInterval(t); } };
@@ -1241,6 +1259,7 @@ function createLiveLoop(deps = {}) {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
           await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
           if (/^(return|enter)$/i.test(cmd.combo)) { const why = await arrived(); if (why) return finish({ ok: false, reason: why }); }
+          if (!stillGood() || r.paused) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
           r.selected = /^(?:cmd|command|meta|ctrl|control)\+a$/i.test(cmd.combo.replace(/\s/g, ''));
           await holding(Number(a.ms) > 0, () => native.key({ combo: cmd.combo, pid, ...(Number(a.ms) > 0 ? { holdMs: Math.min(5000, Number(a.ms)) } : {}) })); if (Number(a.ms) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
           if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
@@ -1424,7 +1443,7 @@ function createLiveLoop(deps = {}) {
           if (e.type === 'input' && !r.asking && !fromCard) {
             r.lastUserInputAt = e.at || now();
             // Yield: what is queued was planned on frames older than this input; drop it (the nack path answers each).
-            if (!r.paused) { r.paused = true; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason: e.kind === 'key' ? 'you typed' : e.kind === 'scroll' ? 'you scrolled' : e.kind === 'click' ? 'you clicked' : 'you moved the mouse' }); log({ kind: 'pause', reason: e.kind }); for (const c of queue.splice(0, queue.length)) refuse(c); r.wakeUp(); }
+            if (!r.paused) { r.paused = true; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason: e.kind === 'key' ? 'you typed' : e.kind === 'scroll' ? 'you scrolled' : e.kind === 'click' ? 'you clicked' : 'you moved the mouse' }); log({ kind: 'pause', reason: e.kind }); for (const c of queue.splice(0, queue.length)) refuse(c); r.wakeUp(); }
           }
         };
         unsub = monitor.on(hand);
@@ -1444,7 +1463,7 @@ function createLiveLoop(deps = {}) {
           r.paused = false; r.timing.pausedMs += now() - t0;
           r.minFrame = r.seq + 1;
           emit({ type: 'swoopdive', kind: 'resumed', runId: r.runId, afterMs: now() - t0 });
-          log({ kind: 'resume', afterMs: now() - t0 });
+          if (unsaid != null) label(unsaid); log({ kind: 'resume', afterMs: now() - t0 });
           await sendFrame(true);
           try { r.session.sendText(`The user touched the mouse or keyboard; continue from frame ${lastSentFrame}.`); } catch (_) {}
         }
@@ -1486,7 +1505,7 @@ function createLiveLoop(deps = {}) {
             if (quick !== 'fast' && call.name !== 'wait') { try { await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: quick === 'read', sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(8);
             // The expected text stood there from before (the same sum again), and a step has just cleared it: when it comes back, it is new.
             if (r.already && quick !== 'fast') { try { if ((await notOnScreen('', r.already)).length) r.already = null; } catch (_) {} }
-            r.blind = true;
+            r.blind = true; if (key && r.same.key !== key) r.same = { key: '', n: 0 }; // something else was done in between: the step before it is not done over and over
             const from = r.frames.get(Number(call.args.frame_id) || 0); const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: from ? from.meta : frameMeta, closer: !!(from && from.closer) });
             results[results.length - 1].result = { ...res, newest_frame: id, unseen: true };
             reply(results, true);
@@ -1542,9 +1561,9 @@ function createLiveLoop(deps = {}) {
   return { run, stop, steer, status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
-/** One step written so that the same step again reads the same: without its frame, and with a click's place to within a few pixels. */
+/** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
 function sameStep(call) {
-  const one = (name, a) => { const { frame_id: _f, reason: _r, expect: _e, quick: _q, proof: _p, ...rest } = a || {}; for (const k of ['x', 'y', 'x2', 'y2']) if (rest[k] != null) rest[k] = Math.round(Number(rest[k]) / 8); return [name, rest]; };
+  const one = (name, a) => { const { frame_id: _f, reason: _r, expect: _e, quick: _q, proof: _p, seen: _s, thing: _t, then: _n, ahead: _a, planned: _l, tail: _i, note: _o, more: _m, ...rest } = a || {}; for (const k of ['x', 'y', 'x2', 'y2']) if (rest[k] != null) rest[k] = Math.round(Number(rest[k]) / 8); return [name, rest]; };
   return JSON.stringify(call.name === 'do' ? (Array.isArray((call.args || {}).steps) ? call.args.steps : []).map((s) => one(s && s.action, s)) : one(call.name, call.args));
 }
 
@@ -1553,6 +1572,8 @@ function cardText(t) { const s = String(t || ''); const v = s.replace(/\r?\n/g, 
 
 /** What lies under the middle of a control is often only its own caption: the words beside a check box, the sign on a button. */
 const caption = (el, own) => { const f = el && el.frame; const o = own && own.frame; const low = (t) => String(t || '').trim().toLowerCase(); return !!(f && o && /text|image|group/.test(el.kind) && f.x >= o.x - 2 && f.y >= o.y - 2 && f.x + f.w <= o.x + o.w + 2 && f.y + f.h <= o.y + o.h + 2 && low(own.label).includes(low(el.label))); };
+/** Is this still the control it was, by its kind and name? One without a name is known by its place. */
+const sameThing = (p, q) => (!p || !q ? !p && !q : p.kind === q.kind && p.label === q.label && (!!p.label || sameRect(p.frame, q.frame)));
 const sameRect = (a, b) => (!a && !b) || !!(a && b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 2));
 /** Some models write a line break out as \\n: at the end always, inside only where it cannot be part of a path or of code. */
 function lineBreaks(text) {
