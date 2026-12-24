@@ -89,3 +89,7 @@ test('found: a sentence that begins like an action is not carried out: "Wait, th
   for (const l of ['Wait, the list is not there yet.', 'Wait... it is loading', 'Wait… it is loading', 'Look, the order is there', 'Open. Now the form.', 'Click, then type']) assert.strictEqual(readLine(l), null, l);
   assert.deepStrictEqual(one('wait.'), [{ action: 'wait', ms: 1500 }]); assert.deepStrictEqual(one('look.'), [{ action: 'look' }]); assert.deepStrictEqual(one('type , and so on'), [{ action: 'type', text: ', and so on' }]); assert.strictEqual(readLine('Done. It is ordered.').end.how, 'done');
 });
+test('found: wait 3 is three seconds, not three thousandths, and wait 1.5 waits for no text', () => {
+  const w = (l) => one(l)[0]; for (const [l, ms] of [['wait 3', 3000], ['wait 1.5', 1500], ['wait 0.5', 500], ['wait for 2 seconds', 2000], ['wait for 500 ms', 500], ['wait 700', 700], ['wait 100', 100], ['wait 2 s', 2000]]) assert.deepStrictEqual(w(l), { action: 'wait', ms, full: true }, l);
+  assert.deepStrictEqual(w('wait 12.50'), { action: 'wait', text: '12.50', ms: 10000 }, 'a price is a text'); assert.deepStrictEqual(w('wait for 2 seats'), { action: 'wait', text: '2 seats', ms: 10000 });
+});
