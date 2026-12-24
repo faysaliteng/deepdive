@@ -94,7 +94,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
             alive(); buf += c; let i; let some = false;
             while ((i = buf.indexOf('\n')) >= 0) {
               const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^data:\s*\[DONE\]$/.test(l)) over = true; if (!l.startsWith('data:') || over) continue;
-              let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); some = true; if (m.text || m.calls.length || (m.first && m.first())) x.begun = true; // from here on something may have been carried out
+              let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); some = true; if (m.heard) x.spoke = true; if (m.text || m.calls.length || (m.first && m.first())) x.begun = true; // from here on something may have been carried out
             }
             word();
             if (some && grow && m.heard) grow(m);
@@ -133,7 +133,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         if (late && !last.opened && !k && !own) continue;
         if (e.busy && !last.begun && full++ < 6) { await new Promise((r) => { const t = setTimeout(r, Math.min(8000, retryMs * 2 ** (full - 1))); signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); }); if (signal.aborted) throw e; k--; continue; }
         if (k < 2 && !last.begun && (e.again || net)) { await new Promise((r) => { const t = setTimeout(r, net && !k ? Math.min(60, retryMs) : retryMs * (k + 1)); signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); }); if (signal.aborted) throw e; continue; } // a line that was closed while nobody spoke: at once
-        throw failure(clean(net && e.cause ? e.cause.code || e.cause.message : e.message), { status: e.status, door: e.door, final: e.final || late || net, broken: last.begun && !!(net || late || e.cut) });
+        throw failure(clean(net && e.cause ? e.cause.code || e.cause.message : e.message), { status: e.status, door: e.door, final: e.final || late || net, broken: !!((last.spoke && (net || late)) || (last.begun && e.cut)) });
       } finally { clearTimeout(timer); for (const z of all) if (z !== last) z.drop(); }
     }
   }

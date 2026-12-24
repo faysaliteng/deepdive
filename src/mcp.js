@@ -111,10 +111,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const m = /^(?:the )?((?:light |dark )?[a-z]+) ([a-z]+)$/i.exec(name.trim()); const form = m && FORMS.find(([a]) => a.test(m[2])); if (!form || !colorOf(m[1].replace(/^(?:light|dark) /i, '')) || read.toLowerCase().includes(`"${name.trim().toLowerCase()}"`)) return null; // a control of that name comes first
     const l = shapes.filter((i) => i.size && new RegExp(`^(?:light |dark )?${m[1].toLowerCase()} `).test(i.line)); const own = l.filter((i) => form[1].test(i.line)); const one = own.length ? own : l; return one.length === 1 ? one[0].p : null;
   }
-  /** "click Reviews 1,284": the number belongs to the name when the screen has a thing of just that name and told nothing at that place. */
+  /** "click Reviews 1,284", "click Point (10, 12)": the number belongs to the name when the screen has a thing of just that name and told nothing at that place. */
   function numbered(s) {
-    if (!s || !['click', 'drag'].includes(s.action) || s.name || !Number.isInteger(s.x) || !(s.y >= 0 && s.y < 1000)) return s;
-    const all = [s.y, String(s.y).padStart(3, '0')].map((y) => `${s.target ? `${s.target} ` : ''}${s.x},${y}`); const name = all.find((n) => read.toLowerCase().includes(`"${n.toLowerCase()}"`)); if (!name) return s;
+    if (!s || !['click', 'drag'].includes(s.action) || s.name || !Number.isInteger(s.x) || !Number.isInteger(s.y)) return s;
+    const name = (new RegExp(`"(${s.target ? `${String(s.target).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (?:at )?` : ''}[([]?${s.x}[ ,]+0*${s.y}[)\\]]?)"`, 'i').exec(read) || [])[1]; if (!name) return s;
     const place = new RegExp(`(?:^| )${s.x},${s.y}(?: |$)`); if (read.split('\n').some((l) => place.test(l.replace(/"[^"]*"/g, '')))) return s;
     const { x: _x, y: _y, target: _t, ...rest } = s; return { ...rest, name };
   }
@@ -236,7 +236,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const thing = (x, y, later) => { for (const l of told) { const m = /^(?:"([^"]+)" )?([a-z][a-z -]*?)(?: \([a-z ]+\))*(?: = "([^"]*)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)? (-?\d+),(-?\d+)(?: |$)/.exec(l); if (m && (m[1] || m[3]) && +m[4] === Number(x) && +m[5] === Number(y)) { const p = `${x},${y}`; const again = used.has(p); used.add(p); return { label: m[1] || m[3], kind: m[2], again, of: told.filter((k) => k.includes(`"${m[1] || m[3]}"`)).length, waited: waited || shifted === Number(x), ...(later && shifted == null ? { beside: inList.beside(inRows || (inRows = inList.ofLines(told)), { name: `${m[2]} ${inList.plain(m[1] || m[3])}`, y: +m[5] }) } : {}) }; } } return undefined; };
     let shifted = null; // the column a card was just moved within: whoever goes on moving there has counted on the others making room
     let first = true; const lead = () => { if (!first) return {}; first = false; return { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }; };
-    let skipped = 0; let out = null; const along = (a, b) => !!a && !!b && b.fill != null && a.fill === b.fill; // strokes of one line: its condition is asked before the first of them, and holds for all
+    let skipped = 0; let out = null; const along = (a, b) => !!a && !!b && ['fill', 'line'].some((k) => b[k] != null && a[k] === b[k]); // strokes of one line: its condition is asked before the first of them, and holds for all
     let last = null; let look = null; // what the screen says, as long as nothing was done since
     let looked = false; // several looks in one answer are one look: whoever watches a light asks so
     for (let i = 0; ; i++) {

@@ -53,6 +53,7 @@ test('found: the user stops the job while the computer waits for something to ha
 test('found: a number at the end of a name is no place on the screen', async () => {
   const page = [B('Reviews 1,284', 300, 200), B('12,045', 300, 260), B('Edit', 511, 300), B('Edit', 511, 340), T('Welcome to the shop', 300, 50)]; const run = async (line) => { const w = k.screen(page); w.onDid = () => w.touch(); const f = k.claude([`${line}\n`, 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'read the reviews' }); await w.tools.close(); return w.did.filter((d) => d[0] === 'click').map((d) => [d[1], d[2].x, d[2].y]); };
   assert.deepStrictEqual(await run('click Reviews 1,284'), [['Reviews 1,284', 300, 200]]); assert.deepStrictEqual(await run('click 12,045'), [['12,045', 300, 260]]); assert.deepStrictEqual(await run('click Edit 511,340'), [['Edit', 511, 340]], 'a name and its place');
+  for (const name of ['Point (10, 12)', 'Range (10,12)', 'Photos (2023, 2024)', 'Meeting at 10 300']) { page[0] = B(name, 300, 200); assert.deepStrictEqual(await run(`click ${name}`), [[name, 300, 200]], name); } assert.deepStrictEqual(await run('click Edit (511, 340)'), [['Edit', 511, 340]], 'a name and its place in brackets');
 });
 
 test('found: a wait that only holds under a condition is left out at once when the condition does not hold', async () => {
@@ -90,12 +91,13 @@ test('found: a sentence that begins like an action is not carried out: "Wait, th
   assert.deepStrictEqual(one('wait.'), [{ action: 'wait', ms: 1500 }]); assert.deepStrictEqual(one('look.'), [{ action: 'look' }]); assert.deepStrictEqual(one('type , and so on'), [{ action: 'type', text: ', and so on' }]); assert.strictEqual(readLine('Done. It is ordered.').end.how, 'done');
 });
 test('found: wait 3 is three seconds, not three thousandths, and wait 1.5 waits for no text', () => {
-  const w = (l) => one(l)[0]; for (const [l, ms] of [['wait 3', 3000], ['wait 1.5', 1500], ['wait 0.5', 500], ['wait for 2 seconds', 2000], ['wait for 500 ms', 500], ['wait 700', 700], ['wait 100', 100], ['wait 2 s', 2000]]) assert.deepStrictEqual(w(l), { action: 'wait', ms, full: true }, l);
+  const w = (l) => one(l)[0]; for (const [l, ms] of [['wait 3', 3000], ['wait 1.5', 1500], ['wait 0.5', 500], ['wait for 2 seconds', 2000], ['wait for 3', 3000], ['wait for 500 ms', 500], ['wait 700', 700], ['wait 100', 100], ['wait 2 s', 2000]]) assert.deepStrictEqual(w(l), { action: 'wait', ms, full: true }, l);
   assert.deepStrictEqual(w('wait 12.50'), { action: 'wait', text: '12.50', ms: 10000 }, 'a price is a text'); assert.deepStrictEqual(w('wait for 2 seats'), { action: 'wait', text: '2 seats', ms: 10000 });
 });
 test('found: a line set as code or in bold type is still that line', () => {
   for (const l of ['`click Next`', '**click Next**', '- `click Next`', '1. **click Next**', '``click Next``']) assert.deepStrictEqual(one(l), [{ action: 'click', name: 'Next' }], l);
   assert.deepStrictEqual(one('`type a * b`'), [{ action: 'type', text: 'a * b' }]); assert.deepStrictEqual(one('type `ls`'), [{ action: 'type', text: '`ls`' }]); assert.deepStrictEqual(readLine('`done Order 77 | It is ordered.`').end, { how: 'done', proof: 'Order 77', say: 'It is ordered.' }); assert.strictEqual(readLine('**Now the form is open**'), null);
+  const r = createLineReader(); r.feed('done | In the terminal, type:\n`open .`\nand press Return.', true); assert.strictEqual(r.end.say, 'In the terminal, type:\n`open .`\nand press Return.', 'in an answer it belongs to what is told');
 });
 test('found: a place in brackets, or behind a name with "at", is a place and not a part of the name', () => {
   for (const l of ['click [511, 413]', 'click (511, 413)', 'click [511 413]', 'click at 511 413']) assert.deepStrictEqual(one(l), [{ action: 'click', x: 511, y: 413 }], l);
@@ -148,7 +150,7 @@ test('found: the last words of a stream count too when no line end comes after t
 
 test('found: a key that is pressed several times, and keys written with a space or a dash between them', async () => {
   const K = (combo) => ({ action: 'key', combo }); assert.deepStrictEqual(one('key tab x3'), [K('tab'), K('tab'), K('tab')]); assert.deepStrictEqual(one('key down x 2'), [K('down'), K('down')]); assert.deepStrictEqual(one('press Tab 2 times'), [K('Tab'), K('Tab')]); assert.strictEqual(one('key down x5000').length, 100);
-  for (const l of ['key cmd c', 'key cmd-c', 'key cmd + c', 'press cmd c', 'press cmd+c']) assert.deepStrictEqual(one(l), [K('cmd+c')], l); assert.deepStrictEqual(one('key ctrl-shift-t'), [K('ctrl+shift+t')]); assert.deepStrictEqual(one('key cmd+-'), [K('cmd+-')]); assert.deepStrictEqual(one('key down arrow'), [K('down arrow')]); assert.deepStrictEqual(one('key x'), [K('x')]); assert.deepStrictEqual(one('press Option A'), [{ action: 'click', name: 'Option A' }], 'an answer to a question');
+  for (const l of ['key cmd c', 'key cmd-c', 'key cmd + c', 'press cmd c', 'press cmd+c']) assert.deepStrictEqual(one(l), [K('cmd+c')], l); for (const l of ['key ctrl-shift-t', 'key ctrl shift t', 'key ctrl+shift t', 'key ctrl shift-t']) assert.deepStrictEqual(one(l), [K('ctrl+shift+t')], l); assert.deepStrictEqual(one('key cmd+-'), [K('cmd+-')]); assert.deepStrictEqual(one('key down arrow'), [K('down arrow')]); assert.deepStrictEqual(one('key x'), [K('x')]); assert.deepStrictEqual(one('press Option A'), [{ action: 'click', name: 'Option A' }], 'an answer to a question');
   const w = k.screen([B('Send', 100, 200), T('A list of names', 300, 50)]); w.onDid = () => w.touch(); const f = k.claude(['key down x3\nkey return\n', 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'take the third' }); await w.tools.close(); assert.deepStrictEqual(w.did.filter((d) => d[0] === 'key').map((d) => d[2].combo), ['down', 'down', 'down', 'return']);
 });
 test('found: "click on Save" clicks Save, "look at 300 400" looks there', () => {
@@ -167,4 +169,26 @@ test('found: after a field that could not be read nothing more of that answer is
 test('found: a service that sends the whole answer once more at the end of its stream: it is not done twice', async () => {
   const text = 'click Add\n'; const w = k.screen([B('Add', 100, 100), T('Welcome to the shop', 300, 50)]); w.onDid = () => w.set([B('Add', 100, 100), T('Welcome to the shop', 300, 50), T(`In the basket: ${clicked(w).length}`, 300, 90)]);
   const { r } = await drive(w, 'openai', [[data({ choices: [{ delta: { content: text } }] }), data({ choices: [{ message: { role: 'assistant', content: text }, finish_reason: 'stop' }] })], sent.openai(['done In the basket: 1 | It is in the basket.'], 'stop')], 'put it in the basket'); assert.deepStrictEqual([r.status, clicked(w)], ['done', ['Add']]);
+});
+test('found: keys pressed several times under a condition go wherever the keyboard is, at once, not only into the field that was clicked before', async () => {
+  const F = (label, x, y) => ({ kind: 'field', role: 'AXTextField', label, x, y }); const page = [F('Street', 100, 100), F('City', 100, 160), F('Size', 100, 220), T('Welcome to the shop', 300, 50)];
+  for (const [go, to] of [['tab', 'Size'], ['shift+tab', 'Street']]) {
+    const w = k.screen(page); const focus = (l) => { const c = page.find((p) => p.label === l); w.focus = { kind: 'field', role: 'AXTextField', label: l, value: '', frame: { x: c.x - 40, y: c.y - 12, w: 80, h: 24 } }; }; focus('Street'); w.onDid = (kind, hit, o) => { if (hit) focus(hit.label); if (o.combo === go) focus(to); w.touch(); };
+    const f = k.claude([`click City\nkey ${go}\nif Size: key down x3\n`, 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'order it' }); await w.tools.close(); const keys = w.did.filter((d) => d[0] === 'key'); assert.deepStrictEqual(keys.map((d) => d[2].combo), [go, 'down', 'down', 'down'], f.asked[1]); assert.ok(keys[3][3] - keys[0][3] < 600, `${keys[3][3] - keys[0][3]} ms`);
+  }
+});
+test('found: a service that begins its answer and then falls silent before the first word is asked again, and the job does not end', async () => {
+  const begun = { openai: [data({ choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] }), data({ choices: [{ index: 0, delta: { reasoning_content: 'hm' }, finish_reason: null }] })], anthropic: [data({ type: 'message_start', message: {} })] };
+  for (const [format, end] of [['openai', 'stop'], ['anthropic', 'end_turn']]) {
+    const w = k.screen([B('Send', 100, 200), T('Order 77 confirmed', 300, 50)]); let n = 0; const fetchFn = async (u, q) => (n++ ? stream(sent[format](['done Order 77 confirmed | It is ordered.'], end)) : new Response(new ReadableStream({ start(c) { q.signal.addEventListener('abort', () => c.error(q.signal.reason)); for (const p of begun[format]) c.enqueue(enc.encode(p)); } }), SSE));
+    const { r } = await drive(w, format, [], 'write to Kim', { fetchFn, silentMs: 300 }); assert.deepStrictEqual([r.status, r.message, n], ['done', 'It is ordered.', 2], format);
+  }
+});
+test('found: a call that comes only with the whole answer at the end of the stream is carried out', () => {
+  const m = { text: '', calls: [], used: null }; const read = require('../src/formats').openai.read(m); const call = { id: 'c1', type: 'function', function: { name: 'swoopdive_start', arguments: '{"task":"x"}' } };
+  read({ choices: [{ delta: { content: 'I begin.' }, finish_reason: null }] }); read({ choices: [{ message: { role: 'assistant', content: 'I begin.', tool_calls: [call] }, finish_reason: 'tool_calls' }] }); assert.deepStrictEqual(m.calls.map((c) => [c.name, c.args]), [['swoopdive_start', '{"task":"x"}']]);
+});
+test('found: after a step that waited for the user the end needs its proof, as after any other step', async () => {
+  const still = { content: [{ type: 'text', text: 'Step 1 of 1: Still going: an approval dialog is waiting for the user. Call swoopdive_step with "look" to wait on.' }], waiting: true };
+  const { asked } = await drive({ tools: desk([still, 'Done.']) }, 'openai', ['click Pay\n', 'look\n', 'done | It is paid.\n', 'stop x\n'].map((t) => sent.openai([t], 'stop')), 'pay it'); assert.match(asked[3] || '', /Before the \| belong the words/);
 });
