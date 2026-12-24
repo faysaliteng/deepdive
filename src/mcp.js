@@ -235,7 +235,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const thing = (x, y, later) => { for (const l of told) { const m = /^(?:"([^"]+)" )?([a-z][a-z -]*?)(?: \([a-z ]+\))*(?: = "([^"]*)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)? (-?\d+),(-?\d+)(?: |$)/.exec(l); if (m && (m[1] || m[3]) && +m[4] === Number(x) && +m[5] === Number(y)) { const p = `${x},${y}`; const again = used.has(p); used.add(p); return { label: m[1] || m[3], kind: m[2], again, of: told.filter((k) => k.includes(`"${m[1] || m[3]}"`)).length, waited: waited || shifted === Number(x), ...(later && shifted == null ? { beside: inList.beside(inRows || (inRows = inList.ofLines(told)), { name: `${m[2]} ${inList.plain(m[1] || m[3])}`, y: +m[5] }) } : {}) }; } } return undefined; };
     let shifted = null; // the column a card was just moved within: whoever goes on moving there has counted on the others making room
     let first = true; const lead = () => { if (!first) return {}; first = false; return { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }; };
-    let skipped = 0; let out = null; const along = (a, b) => !!a && !!b && b.fill != null && a.fill === b.fill; // strokes of one line: its condition is asked before the first of them, and holds for all
+    let skipped = 0; let out = null; const along = (a, b) => !!a && !!b && ['fill', 'line'].some((k) => b[k] != null && a[k] === b[k]); // strokes of one line: its condition is asked before the first of them, and holds for all
     let last = null; let look = null; // what the screen says, as long as nothing was done since
     let looked = false; // several looks in one answer are one look: whoever watches a light asks so
     for (let i = 0; ; i++) {

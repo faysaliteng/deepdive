@@ -168,3 +168,10 @@ test('found: a service that sends the whole answer once more at the end of its s
   const text = 'click Add\n'; const w = k.screen([B('Add', 100, 100), T('Welcome to the shop', 300, 50)]); w.onDid = () => w.set([B('Add', 100, 100), T('Welcome to the shop', 300, 50), T(`In the basket: ${clicked(w).length}`, 300, 90)]);
   const { r } = await drive(w, 'openai', [[data({ choices: [{ delta: { content: text } }] }), data({ choices: [{ message: { role: 'assistant', content: text }, finish_reason: 'stop' }] })], sent.openai(['done In the basket: 1 | It is in the basket.'], 'stop')], 'put it in the basket'); assert.deepStrictEqual([r.status, clicked(w)], ['done', ['Add']]);
 });
+test('found: keys pressed several times under a condition go wherever the keyboard is, at once, not only into the field that was clicked before', async () => {
+  const F = (label, x, y) => ({ kind: 'field', role: 'AXTextField', label, x, y }); const page = [F('Street', 100, 100), F('City', 100, 160), F('Size', 100, 220), T('Welcome to the shop', 300, 50)];
+  for (const [go, to] of [['tab', 'Size'], ['shift+tab', 'Street']]) {
+    const w = k.screen(page); const focus = (l) => { const c = page.find((p) => p.label === l); w.focus = { kind: 'field', role: 'AXTextField', label: l, value: '', frame: { x: c.x - 40, y: c.y - 12, w: 80, h: 24 } }; }; focus('Street'); w.onDid = (kind, hit, o) => { if (hit) focus(hit.label); if (o.combo === go) focus(to); w.touch(); };
+    const f = k.claude([`click City\nkey ${go}\nif Size: key down x3\n`, 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'order it' }); await w.tools.close(); const keys = w.did.filter((d) => d[0] === 'key'); assert.deepStrictEqual(keys.map((d) => d[2].combo), [go, 'down', 'down', 'down'], f.asked[1]); assert.ok(keys[3][3] - keys[0][3] < 600, `${keys[3][3] - keys[0][3]} ms`);
+  }
+});

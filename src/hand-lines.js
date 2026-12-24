@@ -59,8 +59,8 @@ const pressOf = (t) => { const m = /^(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(ms|s|secs?|s
 const ALL = `${MOD}+a`;
 const ACTIONS = /^(click|drag|type|key|scroll|open|wait|look|point|mail|react|turn)$/;
 let fills = 0; const deed = () => ({ fill: (fills = (fills % 1e6) + 1) }); // several strokes that are one deed
-/** The steps of a line under its condition (if, unless, until), which holds for all of its strokes. */
-const under = (steps, c) => { const line = steps.length > 1 && steps[0].fill == null ? deed() : {}; return steps.map((a) => ({ ...a, ...line, ...c })); };
+/** The steps of a line under its condition (if, unless, until), which holds for all of its strokes. They are marked as one line, not as a fill: keys of a fill have to go into the field that was clicked, these go wherever the keyboard is. */
+const under = (steps, c) => { const line = steps.length > 1 && steps[0].fill == null && Object.keys(c).length ? { line: deed().fill } : {}; return steps.map((a) => ({ ...a, ...line, ...c })); };
 /** A field is clicked, and what stands in it is replaced. */
 const fillIn = (at, text) => { const f = deed(); return { steps: [{ action: 'click', ...at, ...f }, { action: 'key', combo: ALL, ...f }, text ? { action: 'type', text, ...f } : { action: 'key', combo: 'delete', ...f }] }; };
 /** One or several things written as JSON in one line, with commas between them or not; null when there is anything else. */
