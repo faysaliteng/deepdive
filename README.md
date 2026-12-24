@@ -26,6 +26,9 @@ browsers, in one go and without questions, with a pointer of its own beside your
 
 Nothing here is a promise: [the proof](#proof) has the runs, and [how it compares](#how-it-compares) has the measured times against other free
 tools, also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
+
+**Free and open source**, under the [MIT licence](LICENSE.md). Come and help: [how to contribute](CONTRIBUTING.md), also without writing code.
+
 Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
@@ -308,10 +311,10 @@ repaired it on those very pages. The pages are [in this repository](bench/); try
 | Before sending, paying, deleting | rules in code, about 10 languages | asks | asks | – | rules in code, several languages | asks, by the button's label |
 | "Show me how", without clicking | yes | points | yes | – | yes | – |
 | Open port on your computer | none | local, with a secret path | local | none unless you want it | none unless you want it | local, with a token |
-| Licence | [source-available](LICENSE.md) | MIT | MIT | MIT | Apache 2.0 | MIT |
+| Licence | [MIT](LICENSE.md) | MIT | MIT | MIT | Apache 2.0 | MIT |
 
 **Where they are ahead:** OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
-background mode work behind your window on Windows too; SwoopDive does that only on a Mac. localdive runs on your own computer, with no cloud at all. All of them have a freer licence.
+background mode work behind your window on Windows too; SwoopDive does that only on a Mac. localdive runs on your own computer, with no cloud at all.
 
 **Speed against two of them.** Cua Driver 0.84.1, Stormrider 0.8.0 and SwoopDive did the same jobs on the same machines (Windows Server 2025), sent by a script, without an AI. A separate
 program judged the results. Medians of 24 repeats, for each tool the fastest way that gave the right result; **bold** is the fastest:
@@ -397,7 +400,7 @@ Voice is off until you turn it on. The app then fetches one of two speech models
 
 ## From Deepdive to SwoopDive
 
-The name changed with version 0.8.0; the logo, the makers and the licence did not. "Deepdive" was already taken by many other projects.
+The name changed with version 0.8.0; the logo and the makers did not. "Deepdive" was already taken by many other projects.
 
 - **The app** takes your settings, keys, saved jobs and voice model along when it starts for the first time; the old app and its folder stay until you delete them.
   macOS asks again for Accessibility and Screen Recording, because to macOS it is a new app.
@@ -608,7 +611,11 @@ node test/windows-live.js pictures    # Windows only: 36 checks in real apps
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
 
+## Contributing
+
+Everybody is welcome: with a job that went wrong, a test on your own computer or with your own AI, a translation or a repair.
+[CONTRIBUTING.md](CONTRIBUTING.md) says what would help most and how to start.
+
 ## License
 
-The [Akron Code Source-Available License](LICENSE.md): free to use, also at work; no rebranded redistribution. See
-[TRADEMARKS.md](TRADEMARKS.md).
+[MIT](LICENSE.md): use it, change it, share it, sell it, also at work. The names and logos have [a page of their own](TRADEMARKS.md).

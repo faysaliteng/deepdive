@@ -1,14 +1,15 @@
-# AkronLogic Trademark Policy
+# Names and logos
 
-**Akron Code**, **Akron Browser Bot**, **AkronLogic**, **akronlogic.com**, and the Akron emerald sunburst symbiote logo and icon family (`build/icon.*`, `build/logo-mark.svg`, `resources/akron-browser-bot/icons/*`) are protected trademarks and brand assets of AkronLogic.
+The code of SwoopDive is under the [MIT licence](LICENSE.md): use it, change it, sell it, build your own program from it. This page takes nothing
+of that back. It is only about the names and logos **SwoopDive**, **Akron Code** and **AkronLogic**, which say who made something.
 
-## Permitted Use
+**Always fine**
 
-- Referring truthfully to **Akron Code** or **AkronLogic** in tutorials, blog posts, benchmarks, and reviews.
-- Labeling third-party Skills, Plugins, Extensions, or MCP Servers as **"Works with Akron Code"** or **"MCP Server for Akron Code"**, provided there is no implication of official endorsement or ownership.
-- Linking directly to official releases at `https://akroncode.dev/download`, the source at `https://github.com/faysaliteng/akron-code`, or `https://akronlogic.com`.
+- Writing and talking about SwoopDive, with its name, logo, pictures and films.
+- Saying "works with SwoopDive" or "built on SwoopDive", when it is true.
+- Passing on unchanged copies under the name SwoopDive.
 
-## Prohibited Use
+**Please do not**
 
-- Rebranding, white-labeling, or shipping binary installers that alter or remove the **Akron Code**, **Akron Browser Bot**, **AkronLogic**, or **by Akronlogic.com** marks, About notices, or icon assets.
-- Using **Akron Code** or **AkronLogic** names or logos in domains, app stores, or package registries to mislead users into thinking an unofficial binary or service is an official AkronLogic release.
+- Give a changed version the name or logo of SwoopDive, Akron Code or AkronLogic. Take a name and logo of your own, so that nobody mistakes it for ours.
+- Suggest that AkronLogic made, checked or recommends something when that is not so.

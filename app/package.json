@@ -4,7 +4,7 @@
   "version": "0.9.1",
   "description": "SwoopDive with a window: keys, permissions, jobs and settings.",
   "author": "AkronLogic",
-  "license": "SEE LICENSE IN ../LICENSE.md",
+  "license": "MIT",
   "private": true,
   "main": "main.js",
   "scripts": {
