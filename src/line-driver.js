@@ -110,7 +110,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (!r) {
       if (words.length) { tell({ said: half }, null, words); continue; }
       const prose = reader.odd.join(' ').trim(); if (nudged++ >= 2) return end(!acted && prose ? 'done' : 'failed', prose || 'The job was not finished.');
-      tell({ said: half || (last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : '(That was no action line. Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)') }, null, []); continue;
+      tell({ said: half || (last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : `(${reader.stuck ? `This line could not be read: ${reader.odd[reader.odd.length - 1].slice(0, 200)}. Nothing after it was done.` : 'That was no action line.'} Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)`) }, null, []); continue;
     }
     const told = []; const got = split(r); misses = r.isError ? misses + 1 : 0; const pic = got.pic;
     const n = sent ? reader.steps.length : 0; const bad = (r.isError || r.waiting) && n ? Number((/^Step (\d+) of/.exec(got.said) || [0, n + 1])[1]) - 1 : Infinity; // waiting: that step is still going on, and nothing after it was begun
@@ -126,7 +126,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
       else { const s = plain(got.said); if (r.isError || !/^Done\.$/.test(s)) told.push(s); }
       if (last && last.how === 'stop' && stops++) return end('failed', last.say || 'It cannot be done.');
     }
-    if (half) told.push(half); if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)})`);
+    if (half) told.push(half); if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)}${reader.stuck ? '. Nothing after it was done' : ''})`);
     // Nothing came of it: first the computer itself waits a moment for something to happen, then the model hears it, with the whole screen before it.
     const still = /: nothing is different from screen \d+\.$/.test(String(r.screen || '').split('\n')[0].trim()); const said1 = reader.from.join('\n'); const looks = reader.steps.some((s) => s.action === 'look'); const waits = reader.steps.length > 0 && reader.steps.every((s) => s.action === 'wait'); same = said1 === before && !waits && (still || r.brings === false) ? same + 1 : 0; before = said1;
     const ended = (x) => { const e = outcome(split(x).said); return e && e.over ? end(e.over === 'stopped' ? 'stopped' : 'failed', e.over === 'stopped' ? 'You stopped it.' : e.message) : null; }; // the user, or the time, has ended the job meanwhile

@@ -101,7 +101,7 @@ function readLine(line) {
   if (/^\d{1,4}[ ,]+\d{1,4}$/.test(s.trim())) return readLine(`click ${s.trim()}`); // a place and nothing else: the word before it got lost
   if (/^(?!done|stop)[a-z]+(?:[,!?…]|\.+)\s+\S/i.test(s)) return null; s = s.replace(/^([a-z]+)[.!…]+(?=\s|$)/i, '$1'); // "Wait, the list is not there yet." is talk; "wait." is not
   const m = /^([a-z]+)(?::?[ \t]?(.*))?$/i.exec(s.replace(/^(double|right)[-_ ]?click\b/i, '$1')); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = /^(?:click|tap|press|double|right)$/.test(verb) ? rest.trim().replace(/^(?:click\s+)?on\s+(?=["'“‘«(\[\d\p{Lu}])/u, '') : rest.trim();
-  const pair = () => { let i = rest.search(/\s=(?:\s|$)/); if (i < 0) i = rest.indexOf('='); if (i < 0) return null; const j = rest.indexOf('=', i); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };
+  const pair = () => { let i = rest.search(/\s=(?:\s|$)/); if (i < 0) i = rest.indexOf('='); if (i < 0) i = rest.search(/:\s/); if (i < 0) return null; const j = i + (rest.slice(i).search(/[=:]/)); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };
   const step = (o) => (o ? { steps: [o] } : null); const at = (o, more = {}) => step(o && { action: 'click', ...o, ...more });
   switch (verb) {
     case 'open': return t ? step({ action: 'open', app: bare(t) }) : null;
@@ -131,9 +131,11 @@ function readLine(line) {
   }
 }
 
-/** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; notes: what it wants to keep. */
+/** What later lines count on: when such a line cannot be read, they are not done either. Written small, as the lines are: a sentence begins with a capital. */
+const COUNTS = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:(?:if|unless|until)\b.*?:\s+)?(?:fill|pick|set|drag)\s/;
+/** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; stuck: the last of them was one that the others count on; notes: what it wants to keep. */
 function createLineReader() {
-  let from = 0; let bar = false; const r = { steps: [], from: [], end: null, odd: [], notes: [], feed };
+  let from = 0; let bar = false; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], feed };
   function feed(all, over = false) {
     const text = String(all || '');
     for (;;) {
@@ -141,7 +143,8 @@ function createLineReader() {
       const line = text.slice(from, i); from = i + 1; const x = readLine(line);
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
       if (r.end) { if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
-      if (!x) r.odd.push(line.trim()); else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
+      if (r.stuck && !(x && x.note)) continue;
+      if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
     }
     return r;
   }

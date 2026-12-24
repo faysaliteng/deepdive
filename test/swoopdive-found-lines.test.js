@@ -155,3 +155,11 @@ test('found: "click on Save" clicks Save, "look at 300 400" looks there', () => 
   for (const l of ['click on Save', 'double-click on Save', 'right click on "Save"', 'press on Save']) assert.strictEqual(one(l)[0].name, 'Save', l); assert.deepStrictEqual(one('click on 511 413'), [{ action: 'click', x: 511, y: 413 }]); assert.deepStrictEqual(one('look at 300 400'), [{ action: 'look', x: 300, y: 400 }]);
   for (const name of ['On hold', 'On', 'on', 'on air']) assert.deepStrictEqual(one(`click ${name}`), [{ action: 'click', name }], name);
 });
+
+test('found: after a field that could not be read nothing more of that answer is done: the form was sent without it', async () => {
+  assert.deepStrictEqual(one('fill Name: Kim').map((s) => s.name || s.text), ['Name', undefined, 'Kim']); assert.deepStrictEqual(one('pick Size: L').map((s) => s.name), ['Size', 'L']); assert.deepStrictEqual(one('fill Start (hh:mm) = 10:30').map((s) => s.name || s.text), ['Start (hh:mm)', undefined, '10:30']); assert.strictEqual(readLine('fill Seats 5'), null);
+  const page = [{ kind: 'field', role: 'AXTextField', label: 'Seats', value: '1', x: 100, y: 100 }, B('Book', 100, 200), T('Choose your seats', 300, 50)]; const w = k.screen(page); w.onDid = (kind, hit) => { if (hit && hit.label === 'Book') w.set([T(`Booked: ${typed(w) || 1}`, 300, 50), T('Thank you', 300, 90)]); else w.touch(); };
+  const f = k.claude(['fill Seats 5\nclick Book\ndone Booked: 1 | It is booked.\n', 'fill Seats = 5\nclick Book\ndone Booked: 5 | It is booked.\n']); const r = await k.claudeDriver(f, w.tools).run({ task: 'book 5 seats' }); await w.tools.close();
+  assert.deepStrictEqual([r.status, clicked(w), typed(w), f.asked.length], ['done', ['Seats', 'Book'], '5', 2]); assert.match(f.asked[1], /fill Seats 5/); assert.match(f.asked[1], /Nothing after it was done/);
+  const e = createLineReader(); e.feed('click A\nPick the right one now.\nclick B\n', true); assert.strictEqual(e.steps.length, 2, 'a sentence in between stops nothing');
+});
