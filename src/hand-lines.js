@@ -49,8 +49,8 @@ const real = (t) => { const s = String(t); let out = ''; let i = 0; for (const m
 const bare = (t) => { const s = String(t).trim(); const m = /^(["'“‘`])(.*)(["'”’`])$/.exec(s); return m && { '"': '"', "'": "'", '“': '”', '‘': '’', '`': '`' }[m[1]] === m[3] && !m[2].includes(m[1]) ? m[2].trim() : s; };
 /** Where a click goes: a place, or a name (a name with a place behind it is the place, and the name says what is meant there). */
 function aim(t) {
-  const s = bare(t); const p = AT.exec(s) || AT.exec(s.replace(/^at\s+(?=[-(\d])/i, '').replace(/^\((.*)\)$/, '$1').trim()); if (p) return { x: +p[1], y: +p[2] };
-  const both = new RegExp(`^(.+?)\\s+(?:at\\s+)?${NUM}\\s*,\\s*${NUM}$`).exec(s); if (both) return { x: +both[2], y: +both[3], target: bare(both[1]) };
+  const s = bare(t); const p = AT.exec(s) || AT.exec(s.replace(/^at\s+(?=[-(\d])/i, '').replace(/^(?:\((.*)\)|\[(.*)\])$/, '$1$2').trim()); if (p) return { x: +p[1], y: +p[2] };
+  const both = new RegExp(`^(.+?)\\s+(?:at\\s+)?${NUM}\\s*,\\s*${NUM}$`).exec(s) || /^(.+?)\s+(?:at\s+)?(?:\((?=.*\)$)|\[(?=.*\]$))(-?\d{2,4})\s*[ ,]\s*(-?\d{2,4})[)\]]$/.exec(s) || /^(.+?)\s+at\s+(-?\d{3,4}|\d{1,4}(?=\s+\d{3}))\s+(-?\d{1,4})$/.exec(s); if (both) return { x: +both[2], y: +both[3], target: bare(both[1]) };
   return s ? { name: s } : null;
 }
 const inMs = (n, unit) => Math.round(Number(n) * (unit && /^s/i.test(unit) ? 1000 : 1));

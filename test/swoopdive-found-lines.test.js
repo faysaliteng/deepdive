@@ -97,3 +97,8 @@ test('found: a line set as code or in bold type is still that line', () => {
   for (const l of ['`click Next`', '**click Next**', '- `click Next`', '1. **click Next**', '``click Next``']) assert.deepStrictEqual(one(l), [{ action: 'click', name: 'Next' }], l);
   assert.deepStrictEqual(one('`type a * b`'), [{ action: 'type', text: 'a * b' }]); assert.deepStrictEqual(one('type `ls`'), [{ action: 'type', text: '`ls`' }]); assert.deepStrictEqual(readLine('`done Order 77 | It is ordered.`').end, { how: 'done', proof: 'Order 77', say: 'It is ordered.' }); assert.strictEqual(readLine('**Now the form is open**'), null);
 });
+test('found: a place in brackets, or behind a name with "at", is a place and not a part of the name', () => {
+  for (const l of ['click [511, 413]', 'click (511, 413)', 'click [511 413]', 'click at 511 413']) assert.deepStrictEqual(one(l), [{ action: 'click', x: 511, y: 413 }], l);
+  for (const l of ['click Save at 511 413', 'click Save (511, 413)', 'click Save at (511, 413)', 'click "Save" [511, 413]', 'click Save 511,413']) assert.deepStrictEqual(one(l), [{ action: 'click', x: 511, y: 413, target: 'Save' }], l);
+  for (const name of ['Meet at 10 30', 'Seats (12)', 'Row 7 8', 'Open [3]', 'Range (1, 2)']) assert.deepStrictEqual(one(`click ${name}`), [{ action: 'click', name }], name);
+});
