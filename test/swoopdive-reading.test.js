@@ -44,3 +44,12 @@ test('a Store app of Windows, whole in a window inside its window, is read and i
   assert.deepStrictEqual(v.elements.map((e) => [e.label, v.windows[e.windowIndex - 1].title]), [['Save', 'Save as'], ['Bold', 'Note']]); assert.doesNotMatch(screenWords({ snapshot: v, frame: FRAME }).text, /Bold/, 'only the dialog is in front');
   const owner = buildSnapshot(raw([N(0, -1, 'AXWindow', 'Note', 0, 30, 1200, 700), ...dialog(20, -1, 300, 500), N(5, 0, 'AXButton', 'Bold', 10, 60, 40, 20), ...dialog(30, 0, 293, 514)])); assert.doesNotMatch(screenWords({ snapshot: owner, frame: FRAME }).text, /"Save"/);
 });
+
+test('a heading or a cell that only holds a link of the same name: the link is told and clicked, not the empty space beside it', async () => {
+  const { ui, text } = require('./helpers/screen'); const page = (y) => [N(0, -1, 'AXWindow', 'News', 0, 30, 1200, 700), N(1, 0, 'AXWebArea', 'News', 0, 110, 1200, 620), N(2, 1, 'AXHeading', 'Rain in Oslo', 100, 200, 900, 30, { value: '2' }), N(3, 2, 'AXLink', 'Rain in Oslo', 100, y, 160, 24), T(4, 3, 'Rain in Oslo', 100, y, 160, 24), N(5, 1, 'AXHeading', 'Weather', 100, 300, 900, 30, { value: '2' }), T(6, 5, 'Weather', 100, 300, 90, 24), N(7, 1, 'AXCell', 'Invoice 12', 100, 400, 500, 24), N(8, 7, 'AXLink', 'Invoice 12', 101, 401, 70, 20)];
+  for (const y of [200, 206]) { const v = words(page(y), { browser: true }); assert.match(v, new RegExp(`"Rain in Oslo" link 180,${y + 12}\\n"Weather" heading 550,315\\n"Invoice 12" link 136,411`)); assert.doesNotMatch(v, /"Rain in Oslo" heading|"Invoice 12" cell/); }
+  const u = ui({ controls: [{ role: 'AXHeading', title: 'Rain in Oslo', value: '2', x: 100, y: 200, w: 900, h: 30 }, { p: 1, role: 'AXLink', title: 'Rain in Oslo', x: 100, y: 206, w: 160, h: 24 }] });
+  await u.tools.call('swoopdive_start', { task: 'open the report on Oslo' }); const r = await u.tools.call('swoopdive_step', { action: 'click', name: 'Rain in Oslo' }); await u.tools.call('swoopdive_stop', {});
+  assert.deepStrictEqual(u.did.map((d) => d.slice(0, 4)), [['click', 'Rain in Oslo', 180, 218]], text(r));
+  const below = buildSnapshot(raw([N(0, -1, 'AXWindow', 'News', 0, 30, 1200, 700), N(1, 0, 'AXHeading', 'Snow', 100, 900, 900, 30, { value: '2' }), N(2, 1, 'AXLink', 'Snow', 100, 906, 60, 24)])); assert.deepStrictEqual(below.away.map((e) => `${e.kind} ${e.label}`), ['link Snow'], 'out of sight it is one thing as well, and can be brought into view by its name');
+});
