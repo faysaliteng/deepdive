@@ -165,3 +165,9 @@ test('the open list of a combo box (Windows) that hangs out of its small window 
   const { ui, text } = require('./helpers/screen'); const u = ui({ W: 400, H: 260, controls: [{ role: 'AXPopUpButton', nativeRole: 'ComboBox', title: 'Size', x: 110, y: 210, w: 180, h: 22 }, { p: 1, role: 'AXRow', title: 'Large', actions: ['Press'], x: 110, y: 280, w: 180, h: 20 }] });
   await u.tools.call('swoopdive_start', { task: 'choose Large' }); const r = await u.tools.call('swoopdive_step', { action: 'click', name: 'Large' }); await u.tools.call('swoopdive_stop', {}); assert.deepStrictEqual(u.did.filter((d) => d[0] === 'click').map((d) => d.slice(1, 4)), [['Large', 200, 290]], text(r));
 });
+
+test('a cell that has the keyboard is told beside the button of the same name in it, and a heading in view when its link is not', () => {
+  const page = (cell, button) => [N(0, -1, 'AXWindow', 'May', 0, 30, 900, 700), N(1, 0, 'AXCell', '15', 100, 100, 300, 40, cell), N(2, 1, 'AXButton', '15', 110, 110, 30, 20, button)];
+  assert.match(words(page({ focused: true }, {})), /"15" cell 250,120 has the keyboard\n"15" button 125,120/); assert.strictEqual(buildSnapshot(raw(page({ focused: true }, {}))).focus.inView, true); assert.doesNotMatch(words(page({}, {})), /cell/);
+  assert.match(words(page({}, { off: true })), /"15" cell 250,120/); assert.doesNotMatch(words(page({ off: true }, { off: true })), /15/);
+});
