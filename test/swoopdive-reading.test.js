@@ -132,3 +132,9 @@ test('"open text edit" opens TextEdit at once, also said in two words', () => {
   for (const [t, app] of [['open text edit', 'TextEdit'], ['open Face Time', 'FaceTime'], ['open TextEdit', 'TextEdit'], ['open systemsettings', 'System Settings']]) assert.deepStrictEqual(stepsFor(meant(t), {}, { platform: 'darwin', apps }), [{ action: 'open', app }], t);
   assert.strictEqual(stepsFor(meant('open text editor'), {}, { platform: 'darwin', apps }), null, 'something else is a job for the AI');
 });
+
+test('a window on a screen that stands above the one with the menu bar: its text is told, only the words of the bar itself are not', () => {
+  const menus = ['App', 'File', 'Edit'].map((title, k) => ({ title, bar: true, x: 10 + 50 * k, y: 0, w: 48, h: 24 })); const line = (text, y) => ({ text, x: 100, y, w: 200, h: 16 });
+  const told = (top) => screenWords({ snapshot: buildSnapshot(raw([N(0, -1, 'AXWindow', 'Report', 0, top + 40, 1000, 700), N(1, 0, 'AXButton', 'Next', 20, top + 60, 60, 24)])), menus, frame: { ...FRAME, originY: top }, lines: [line('Total of all shops', top + 300), line('Battery', 4)] }).text;
+  assert.match(told(-800), /"Next" button 50,72/); assert.match(told(-800), /"Total of all shops" 200,308/); assert.match(told(0), /"Total of all shops" 200,308/); assert.doesNotMatch(told(0), /Battery/);
+});
