@@ -156,3 +156,12 @@ test('an app whose file name has a sign nobody sees or a loose accent is opened 
   const { meant, stepsFor, installed } = require('../src/simple'); const names = ['\u200EWhatsApp', 'U\u0308bersicht']; const apps = installed({ platform: 'darwin', list: (d) => (d === '/Applications' ? names.map((n) => ({ name: `${n}.app`, isDirectory: () => true })) : []) });
   assert.deepStrictEqual(['open WhatsApp', 'open Whatsapp', '\u00F6ffne \u00DCbersicht'].map((t) => (stepsFor(meant(t), {}, { platform: 'darwin', apps }) || [{}])[0].app), [names[0], names[0], names[1]]);
 });
+
+test('the open list of a combo box (Windows) that hangs out of its small window is told and clicked, also when it is a window of its own as well', async () => {
+  const { normalizeTree, winRole } = require('../src/native'); const items = (i, p) => ['Small', 'Medium', 'Large'].map((t, k) => N(i + k, p, 'ListItem', t, 110, 240 + 20 * k, 180, 20, { actions: ['Press'] }));
+  const own = (role) => [N(0, -1, 'Window', 'Page size', 100, 100, 300, 160), N(1, -1, 'Window', '', 110, 232, 180, 84, { popup: true }), N(2, 0, role, 'Size', 110, 210, 180, 22), ...items(10, 2), ...items(20, 1)]; const snap = (l) => buildSnapshot(normalizeTree(raw(l), winRole), { maxElements: 500 });
+  for (const l of [own('ComboBox'), own('ComboBox').filter((n) => n.i !== 1 && n.i < 20), own('Group')]) { const v = screenWords({ snapshot: snap(l), frame: FRAME }).text; for (const [t, y] of [['Small', 250], ['Medium', 270], ['Large', 290]]) assert.strictEqual(v.split(`"${t}" row 200,${y}`).length, 2, `${t}\n${v}`); }
+  assert.deepStrictEqual(snap(own('ComboBox')).away, [], 'nothing of it is out of view');
+  const { ui, text } = require('./helpers/screen'); const u = ui({ W: 400, H: 260, controls: [{ role: 'AXPopUpButton', nativeRole: 'ComboBox', title: 'Size', x: 110, y: 210, w: 180, h: 22 }, { p: 1, role: 'AXRow', title: 'Large', actions: ['Press'], x: 110, y: 280, w: 180, h: 20 }] });
+  await u.tools.call('swoopdive_start', { task: 'choose Large' }); const r = await u.tools.call('swoopdive_step', { action: 'click', name: 'Large' }); await u.tools.call('swoopdive_stop', {}); assert.deepStrictEqual(u.did.filter((d) => d[0] === 'click').map((d) => d.slice(1, 4)), [['Large', 200, 290]], text(r));
+});
