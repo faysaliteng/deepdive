@@ -95,3 +95,9 @@ test('a file name with loose accents is told as an AI writes it, and waiting for
   const { ui, text } = require('./helpers/screen'); const u = ui({ controls: [{ role: 'AXStaticText', value: loose, title: loose, x: 100, y: 100, w: 120, h: 20 }] }); await u.tools.call('swoopdive_start', { task: 'open the overview' }); const t = Date.now(); const r = await u.tools.call('swoopdive_step', { action: 'wait', text: '\u00DCbersicht Mai', ms: 3000 }); await u.tools.call('swoopdive_stop', {});
   assert.ok(Date.now() - t < 1500, `it stood there and was waited for ${Date.now() - t} ms: ${text(r)}`);
 });
+
+test('rows whose words hold a number like 1,200 keep their place and their name, so a click in a row that has moved up is stopped', () => {
+  const { beside, otherRow, ofLines } = require('../src/rows'); const screen = (l) => ofLines(l.flatMap((w, k) => [`row: ${w} 100,${100 + 40 * k}`, `"Remove" button 440,${100 + 40 * k}`])); const all = ['Ana | 1,200 points', 'Bob | 2,300 points (new)', 'Cem | 3,400 points'];
+  assert.deepStrictEqual(ofLines([...all.slice(0, 1).map((w) => `row: ${w} 100,300`), '"Net 12,5 kg" text 100,340', '"-1,5 °C" text -100,-340 (covered)']).map((i) => [i.words, i.y]), [['Ana | 1,200 points', 300], ['Net 12,5 kg', 340], ['-1,5 °C', -340]]);
+  const me = { name: 'button remove', y: 140 }; const was = beside(screen(all), me); assert.ok(was, 'Bob\'s row has a name'); assert.strictEqual(otherRow(was, screen(all), me), ''); assert.match(otherRow(was, screen([all[0], all[2]]), me), /cem/);
+});
