@@ -107,3 +107,13 @@ test('loop: a key that waits for an app to settle is not pressed any more after 
     assert.deepStrictEqual(pc.calls.filter((c) => c[0] === 'key'), [], how); if (how === 'input') { assert.strictEqual(r.ok, false); assert.match(r.reason, /took over/); } await pc.end();
   }
 });
+
+test('loop: a wait on a screen that never rests is not waited out twice', async () => {
+  // A film plays: there is a new picture every 40 ms, and no stillness ever.
+  const waits = []; const watcher = { start: async () => ({ ok: true, pointsWidth: 800, pointsHeight: 500 }), stop: async () => ({}), lastError: () => '', status: async () => ({ frameId: 1 + Math.floor(pc.now() / 40), stillMs: 0 }),
+    frame: async () => ({ jpeg: 'QUJD', width: 800, height: 500, scale: 1, pointsWidth: 800, pointsHeight: 500, frameId: 1 + Math.floor(pc.now() / 40) }), settle: async (o) => { if (!o.since) waits.push(o.budgetMs); return { settled: false, changed: true }; } };
+  const pc = computer({ controls: [button('Next', 100, 100)], deps: { watcher } }); await pc.begin('go on'); const newest = () => ({ frame_id: (pc.results[pc.results.length - 1] || {}).newest_frame || pc.frames[pc.frames.length - 1].frameId });
+  await pc.do('click', { name: 'Next', quick: 'settle' }); waits.length = 0; let r = await pc.do('wait', { ms: 1500, tail: true, ...newest() }); assert.strictEqual(r.ok, true); assert.strictEqual(waits.length, 1, `the end of a list: ${waits}`);
+  await pc.do('click', { name: 'Next', quick: 'settle', ...newest() }); waits.length = 0; r = await pc.do('wait', { ms: 1500, ...newest() }); assert.strictEqual(r.ok, true); assert.strictEqual(waits.length, 1, `after steps nobody looked at: ${waits}`);
+  waits.length = 0; await pc.do('wait', { ms: 300, quick: 'fast', ...newest() }); assert.strictEqual(waits.length, 1, `between two steps it rests once, too: ${waits}`); await pc.end();
+});

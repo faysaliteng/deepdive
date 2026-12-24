@@ -817,7 +817,7 @@ function createLiveLoop(deps = {}) {
           // The first wait after an action is short (the screen was already let settle); a repeated one gets its full time. A change ends it.
           // full: a wait a person wrote lasts as long as they wrote.
           // Between steps nobody has seen the screen yet: there it is the next change that counts, and the time asked for.
-          const between = !!(call.chained || a.quick || r.blind);
+          const between = !!(call.chained || a.quick || r.blind); const goesOn = !!(call.chained || a.quick); // before a picture the screen is let come to rest anyway
           if (a.text) {
             const want = String(a.text).slice(0, 200); const t1 = now(); const limit = Math.max(200, Math.min(120000, Number(a.ms) || 5000)); let there = false; let k = 0; const slow = limit > 15000 && !a.gone; const said = () => String((r.lastView && r.lastView.v && r.lastView.v.text) || ''); let first = null; let last = ''; let since = t1; let other = false; let still = false; const again = r.waitedFor === want; r.waitedFor = null; const prior = again ? wordsNow() : r.wordsWere || wordsNow(); r.wordsWere = null; let fresh = false; if (slow) label(`Here: Waiting: ${a.gone ? 'until this is over: ' : ''}${want.slice(0, 40)}`);
             for (;;) {
@@ -846,12 +846,12 @@ function createLiveLoop(deps = {}) {
           let ms = Math.max(50, Math.min(a.full ? 60000 : r.waits++ || between ? 5000 : 500, Number(a.ms) || 500));
           // The last line of an answer, right after something was done: whoever writes that wants to see what came of it. If it has come already, it is shown now.
           const was = r.markWas; r.markWas = null; const idOf = (x) => (x ? (x.changeId != null ? x.changeId : x.frameId) : null);
-          if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} return finish({ ok: true, waitedMs: 0 }); } }
+          if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { if (goesOn) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} } return finish({ ok: true, waitedMs: 0 }); } }
           if (a.tail && ms <= 1500) ms = Math.min(ms, 800); // nothing has come: the next screen says so, and what comes later comes with it
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
           const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
-          if (between && changed && !whole) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
+          if (goesOn && changed && !whole) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
           return finish({ ok: true, waitedMs: now() - t1 });
         }
         case 'say': { emit({ type: 'swoopdive', kind: 'say', runId: r.runId, text: String(a.text || '') }); label(String(a.text || '').slice(0, 48)); if (speak) { try { speak(String(a.text || '')); } catch (_) {} } return finish({ ok: true }); }
