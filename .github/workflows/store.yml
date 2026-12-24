@@ -76,6 +76,7 @@ jobs:
           $tool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object FullName -match '\\(x64|arm64)\\' | Sort-Object FullName -Descending | Select-Object -First 1
           & $tool.FullName sign /fd SHA256 /sha1 $c.Thumbprint $pkg; if ($LASTEXITCODE) { exit 1 }
           Add-AppxPackage $pkg; Get-AppxPackage *SwoopDive* | Format-List Name, Version, Architecture, PackageFamilyName, InstallLocation
+          if ((Get-AppxPackage *SwoopDive*).Version -notmatch '^[1-9]\d*\.\d+\.\d+\.0$') { throw 'the Store takes no such number' }
       - name: It opens, asks, and does a job
         shell: powershell
         env:
@@ -98,6 +99,7 @@ jobs:
         run: |
           # As the job of a Claude Code on this computer needs it: another program of the package's own session starts SwoopDive's tools.
           $p = Get-AppxPackage *SwoopDive*; $exe = Join-Path $p.InstallLocation 'app\SwoopDive.exe'; $core = Join-Path $p.InstallLocation 'app\resources\app\core\bin\swoopdive.js'; Test-Path $exe, $core
+          if (Select-String -Path $core -SimpleMatch "argv.includes('--allow-captcha')" -Quiet) { throw 'the Store copy has the switch' }
           Set-Content in.txt '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' -Encoding ascii
           Set-Content try.cmd "@set ELECTRON_RUN_AS_NODE=1`r`n@`"$exe`" `"$core`" mcp < `"$PWD\in.txt`" > `"$PWD\out.txt`" 2>&1" -Encoding ascii
           Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId SwoopDive -Command cmd.exe -Args "/c `"$PWD\try.cmd`""; Start-Sleep 10
