@@ -102,7 +102,7 @@ function readLine(line) {
     case 'hover': return at(aim(t.replace(/^(?:(?:over|on)\s+(?=\S)|to\s+(?=[-(\d]))/, '')), { hover: true });
     case 'longpress': case 'press': { const p = pressOf(t) || (verb === 'longpress' && t ? [t, 800] : null); if (p) return at(aim(p[0]), { press: Math.max(50, Math.min(10000, p[1])) }); }
     // falls through
-    case 'click': case 'tap': return /^(?:(?:cmd|ctrl|command|control|alt|option|shift)\+\S+|return|enter|escape|esc|tab)$/i.test(t) && verb === 'press' ? step({ action: 'key', combo: t }) : at(aim(t));
+    case 'click': case 'tap': return /^(?:(?:cmd|ctrl|command|control|alt|option|shift)\+\S+|return|enter|escape|esc|tab|space|backspace|page(?:up|down)|f(?:[1-9]|1\d))$/i.test(t) && verb === 'press' ? step({ action: 'key', combo: t }) : at(aim(t));
     case 'double': return at(aim(t.replace(/^click\s+/i, '')), { clicks: 2 });
     case 'right': return at(aim(t.replace(/^click\s+/i, '')), { button: 'right' });
     case 'on': case 'off': return t ? at({ name: bare(t) }, { on: verb === 'on' }) : null;

@@ -102,3 +102,6 @@ test('found: a place in brackets, or behind a name with "at", is a place and not
   for (const l of ['click Save at 511 413', 'click Save (511, 413)', 'click Save at (511, 413)', 'click "Save" [511, 413]', 'click Save 511,413']) assert.deepStrictEqual(one(l), [{ action: 'click', x: 511, y: 413, target: 'Save' }], l);
   for (const name of ['Meet at 10 30', 'Seats (12)', 'Row 7 8', 'Open [3]', 'Range (1, 2)']) assert.deepStrictEqual(one(`click ${name}`), [{ action: 'click', name }], name);
 });
+test('found: keys that no button is named after are pressed, not looked for on the screen', () => {
+  for (const key of ['F5', 'space', 'backspace', 'pagedown', 'Enter', 'cmd+s']) assert.deepStrictEqual(one(`press ${key}`), [{ action: 'key', combo: key }], key); for (const name of ['Delete', 'Up', 'F', 'F500', 'Space Station']) assert.deepStrictEqual(one(`press ${name}`), [{ action: 'click', name }], name); assert.deepStrictEqual(one('click F5'), [{ action: 'click', name: 'F5' }]);
+});
