@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.14.1" // 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.15.0" // 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -1598,27 +1598,97 @@ let acting = NSLock() // one hand: a reflex and a command of the loop never act 
 /// `shapes`: what stands on the picture as an area of one color, for a model that cannot see: a ball, a tile, a piece on a board.
 /// Each with its box in screen points, its color and how much of the box it fills. Nothing leaves this process but these numbers.
 var steeredPage: AXUIElement? = nil // the page on which something is being steered
-func shapesNow(_ all: Bool = false) throws -> [String: Any] {
+func shapesNow(_ all: Bool = false, marks: Bool = false) throws -> [String: Any] {
     watch.lock.lock(); let w = watch.width, h = watch.height, bytes = watch.bgra, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, id = watch.keptFrame; watch.lock.unlock()
     guard w > 0, h > 0, pw > 0, bytes.count == w * h * 4 else { throw bad("no_frame", "no frame yet") }
     let s = Swift.max(1, w / 1100), gw = w / s, gh = h / s, kx = pw / Double(w), ky = ph / Double(h)
     var c = [Int32](repeating: 0, count: gw * gh), out: [(n: Int, line: [String: Any])] = []
+    var sizes: [Int32] = [], alone: [[String: Any]] = [] // how large each area is; what was seen carries the number of its area, below zero
     bytes.withUnsafeBufferPointer { b in for y in 0..<gh { for x in 0..<gw { let i = (y * s * w + x * s) * 4; c[y * gw + x] = Int32(b[i + 2]) << 16 | Int32(b[i + 1]) << 8 | Int32(b[i]) } } }
     c.withUnsafeMutableBufferPointer { m in
         var todo: [Int] = []; todo.reserveCapacity(4096)
         for k in 0..<(gw * gh) where m[k] >= 0 {
             let seed = m[k], r = seed >> 16, g = (seed >> 8) & 255, bl = seed & 255
-            var x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0; m[k] = -1; todo.append(k)
+            let area = -1 - Int32(sizes.count); var x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0; m[k] = area; todo.append(k)
             while let q = todo.popLast() {
                 let x = q % gw, y = q / gw; n += 1; if x < x0 { x0 = x }; if x > x1 { x1 = x }; if y < y0 { y0 = y }; if y > y1 { y1 = y }
-                for (o, fits) in [(q - 1, x > 0), (q + 1, x + 1 < gw), (q - gw, y > 0), (q + gw, y + 1 < gh)] where fits { let v = m[o]; if v >= 0 && abs((v >> 16) - r) + abs(((v >> 8) & 255) - g) + abs((v & 255) - bl) <= 48 { m[o] = -1; todo.append(o) } }
+                for (o, fits) in [(q - 1, x > 0), (q + 1, x + 1 < gw), (q - gw, y > 0), (q + gw, y + 1 < gh)] where fits { let v = m[o]; if v >= 0 && abs((v >> 16) - r) + abs(((v >> 8) & 255) - g) + abs((v & 255) - bl) <= 48 { m[o] = area; todo.append(o) } }
             }
+            sizes.append(Int32(n))
             let bw = Double((x1 - x0 + 1) * s) * kx, bh = Double((y1 - y0 + 1) * s) * ky, fill = Double(n) / Double((x1 - x0 + 1) * (y1 - y0 + 1))
             if n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > gw * gh / 5) { continue } // all: also the ground that things stand on
             out.append((n, ["x": Int(ox + Double(x0 * s) * kx), "y": Int(oy + Double(y0 * s) * ky), "w": Int(bw), "h": Int(bh), "fill": (fill * 100).rounded() / 100, "color": [Int(r), Int(g), Int(bl)]]))
         }
+        if marks { alone = marksOn(m, sizes, gw, gh, 1 / (Double(s) * kx)).map { ["x": Int(ox + Double($0.x0 * s) * kx), "y": Int(oy + Double($0.y0 * s) * ky), "w": Int((Double($0.w * s) * kx).rounded(.up)), "h": Int((Double($0.h * s) * ky).rounded(.up))] } }
     }
-    return ["ok": true, "frameId": id, "shapes": out.sorted { $0.n > $1.n }.prefix(700).map { $0.line }]
+    var res: [String: Any] = ["ok": true, "frameId": id, "shapes": out.sorted { $0.n > $1.n }.prefix(700).map { $0.line }]; if marks { res["marks"] = alone }; return res
+}
+/// `marks` of `shapes`: small drawings that stand alone, an icon of thin lines for example. Whatever is no large even ground is drawn
+/// on it, and what lies close together is one drawing. A word is none: its letters follow each other closely.
+/// `m`: for each point the number of its area, below zero. `unit`: how many points of this grid make one point of the screen.
+struct Mark { var x0: Int, y0: Int, x1: Int, y1: Int, n: Int; var w: Int { x1 - x0 + 1 }; var h: Int { y1 - y0 + 1 } }
+func marksOn(_ m: UnsafeMutableBufferPointer<Int32>, _ sizes: [Int32], _ gw: Int, _ gh: Int, _ unit: Double) -> [Mark] {
+    let ground = Int32(500 * unit * unit), r = Swift.max(1, Int((1.6 * unit).rounded())); var all: [Mark] = [], todo: [Int] = []; todo.reserveCapacity(4096)
+    for k in 0..<(gw * gh) { m[k] = m[k] < 0 && sizes[Int(-1 - m[k])] < ground ? 1 : 0 }
+    for k in 0..<(gw * gh) where m[k] == 1 {
+        var b = Mark(x0: k % gw, y0: k / gw, x1: k % gw, y1: k / gw, n: 0); m[k] = 2; todo.append(k)
+        while let q = todo.popLast() {
+            let x = q % gw, y = q / gw; b.n += 1; if x < b.x0 { b.x0 = x }; if x > b.x1 { b.x1 = x }; if y < b.y0 { b.y0 = y }; if y > b.y1 { b.y1 = y }
+            for yy in Swift.max(0, y - r)...Swift.min(gh - 1, y + r) { for xx in Swift.max(0, x - r)...Swift.min(gw - 1, x + r) where m[yy * gw + xx] == 1 { m[yy * gw + xx] = 2; todo.append(yy * gw + xx) } }
+        }
+        if b.n >= 3 { all.append(b) }
+    }
+    // Sorted from left to right, so that each one is compared only with what can be near it.
+    all.sort { ($0.x0, $0.y0) < ($1.x0, $1.y0) }; let most = 48 * unit, wide = all.filter { Double($0.w) > most }, part = all.filter { Double($0.w) <= most }
+    let near = { (_ list: [Mark], _ from: Double, _ to: Double) -> Range<Int> in
+        var a = 0, b = list.count; while a < b { let c = (a + b) / 2; if Double(list[c].x0) < from { a = c + 1 } else { b = c } }; var e = a; while e < list.count && Double(list[e].x0) <= to { e += 1 }; return a..<e }
+    // What lies one above the other, or one in the other, is no word but one drawing: an arrow over a tray.
+    let letters = { (b: Mark, o: Mark) -> Bool in
+        if o.x0 == b.x0 && o.y0 == b.y0 || Double(o.h) < Double(b.h) * 0.35 || o.h > b.h * 2 || Double(Swift.max(o.h, b.h)) < 5 * unit { return false } // a dot before a line is the picture of a list, no word
+        let level = Swift.min(o.y1, b.y1) - Swift.max(o.y0, b.y0) + 1, over = Swift.min(o.x1, b.x1) - Swift.max(o.x0, b.x0) + 1
+        return Double(level) > Double(Swift.min(o.h, b.h)) * 0.5 && Double(-over) < 4.5 * unit && Double(over) <= Double(Swift.min(o.w, b.w)) * 0.3
+    }
+    let fits = { (b: Mark) -> Bool in let long = Double(Swift.max(b.w, b.h)); return long >= 9 * unit && long <= most && Double(Swift.min(b.w, b.h)) >= long * 0.42 }
+    let free = part.filter { b in Double(b.h) <= most && !wide.contains { letters(b, $0) } && !part[near(part, Double(b.x0) - most - 5 * unit, Double(b.x1) + 5 * unit)].contains { letters(b, $0) } }
+    var out: [Mark] = [], used = [Bool](repeating: false, count: free.count)
+    for a in free.indices where !used[a] {
+        var u = free[a], mine = [a], more = true
+        while more { more = false; for o in near(free, Double(u.x0) - most - 4 * unit, Double(u.x1) + 4 * unit) where !used[o] && !mine.contains(o) {
+            let q = free[o]; if Double(Swift.max(q.x0 - u.x1, u.x0 - q.x1) - 1) >= 3.5 * unit || Double(Swift.max(q.y0 - u.y1, u.y0 - q.y1) - 1) >= 3.5 * unit { continue }
+            let v = Mark(x0: Swift.min(u.x0, q.x0), y0: Swift.min(u.y0, q.y0), x1: Swift.max(u.x1, q.x1), y1: Swift.max(u.y1, q.y1), n: u.n + q.n); if Double(Swift.max(v.w, v.h)) > 32 * unit { continue }; u = v; mine.append(o); more = true
+        } }
+        if fits(u) { out.append(u); for o in mine { used[o] = true } } else { for o in mine where fits(free[o]) { out.append(free[o]); used[o] = true } }
+    }
+    // Three small dots of one size in a row are one drawing as well.
+    let taken = Set(free.indices.filter { used[$0] }.map { free[$0].y0 * gw + free[$0].x0 }), tiny = all.filter { Double(Swift.max($0.w, $0.h)) <= 6 * unit && abs($0.w - $0.h) <= 2 && !taken.contains($0.y0 * gw + $0.x0) }
+    for down in [false, true] {
+        let along = { (b: Mark) in down ? b.y0 : b.x0 }, across = { (b: Mark) in down ? b.x0 : b.y0 }
+        let next = { (a: Mark, way: Int) -> Mark? in tiny.filter { let d = (along($0) - along(a)) * way; return d > 0 && Double(d) <= 9 * unit && abs(across($0) - across(a)) <= 1 && abs($0.w - a.w) <= 1 && abs($0.h - a.h) <= 1 }.min { abs(along($0) - along(a)) < abs(along($1) - along(a)) } }
+        let beside = { (a: Mark) -> Bool in tiny.contains { let d = abs(across($0) - across(a)); return d > 1 && Double(d) <= 9 * unit && abs(along($0) - along(a)) <= 1 && abs($0.w - a.w) <= 1 && abs($0.h - a.h) <= 1 } } // two rows of dots are a handle to drag by, not "more"
+        for a in tiny { if next(a, -1) == nil, let b = next(a, 1), let c = next(b, 1), next(c, 1) == nil, abs(along(c) - 2 * along(b) + along(a)) <= 1, !beside(b) { out.append(Mark(x0: Swift.min(a.x0, c.x0), y0: Swift.min(a.y0, c.y0), x1: Swift.max(a.x1, c.x1), y1: Swift.max(a.y1, c.y1), n: 3)) } }
+    }
+    return Array(out.prefix(200))
+}
+/// `cuts` of `shapes`: small parts of the picture, each at most 64 pixels on a side, for the recogniser of icons in SwoopDive's own
+/// process on this computer. Red, green, blue; with the place that was really cut out.
+func cutsNow(_ boxes: [Any]) throws -> [String: Any] {
+    watch.lock.lock(); let w = watch.width, h = watch.height, bytes = watch.bgra, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, id = watch.keptFrame; watch.lock.unlock()
+    guard w > 0, h > 0, pw > 0, bytes.count == w * h * 4 else { throw bad("no_frame", "no frame yet") }
+    let kx = Double(w) / pw, ky = Double(h) / ph; var out: [Any] = []
+    for q in boxes.prefix(64) {
+        guard let b = q as? [String: Any] else { out.append(NSNull()); continue }
+        let at = { (v: Double, most: Int) in Int(Swift.max(0, Swift.min(Double(most), v.rounded()))) }
+        let x0 = at((num(b["x"]) - ox) * kx, w), y0 = at((num(b["y"]) - oy) * ky, h), x1 = at((num(b["x"]) + num(b["w"]) - ox) * kx, w), y1 = at((num(b["y"]) + num(b["h"]) - oy) * ky, h)
+        guard x1 - x0 >= 8, y1 - y0 >= 8 else { out.append(NSNull()); continue }
+        let s = (Swift.max(x1 - x0, y1 - y0) + 63) / 64, cw = (x1 - x0) / s, ch = (y1 - y0) / s; guard cw >= 4, ch >= 4 else { out.append(NSNull()); continue }
+        var px = [UInt8](repeating: 0, count: cw * ch * 3)
+        bytes.withUnsafeBufferPointer { p in for y in 0..<ch { for x in 0..<cw {
+            var r = 0, g = 0, l = 0; for yy in 0..<s { for xx in 0..<s { let i = ((y0 + y * s + yy) * w + x0 + x * s + xx) * 4; r += Int(p[i + 2]); g += Int(p[i + 1]); l += Int(p[i]) } }
+            let i = (y * cw + x) * 3, n = s * s; px[i] = UInt8((r + n / 2) / n); px[i + 1] = UInt8((g + n / 2) / n); px[i + 2] = UInt8((l + n / 2) / n)
+        } } }
+        out.append(["x": ox + Double(x0) / kx, "y": oy + Double(y0) / ky, "w": Double(cw * s) / kx, "h": Double(ch * s) / ky, "pw": cw, "ph": ch, "px": Data(px).base64EncodedString()])
+    }
+    return ["ok": true, "frameId": id, "cuts": out]
 }
 /// The name of the control at a point, quickly or not at all.
 func nameAt(_ p: CGPoint) -> String {
@@ -2370,7 +2440,8 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         return ["ok": true]
     case "shapes":
         if let q = req["page"] as? [String: Any] { steeredPage = num(q["pid"]) > 0 ? Reflex.pageAt(pid_t(Int(num(q["pid"]))), CGPoint(x: num(q["x"]), y: num(q["y"]))) : nil }
-        var seen = try shapesNow((req["all"] as? Bool) == true)
+        if let boxes = req["cuts"] as? [Any] { return try cutsNow(boxes) }
+        var seen = try shapesNow((req["all"] as? Bool) == true, marks: (req["marks"] as? Bool) == true)
         if req["page"] != nil { seen["page"] = steeredPage != nil } // false: the browser did not say; it can be asked again
         if (req["stays"] as? Bool) == true, let p = steeredPage, Reflex.isGone(p) { seen["gone"] = true }
         return seen

@@ -1,0 +1,40 @@
+name: Icons
+# Started by hand: the recogniser of icons on a real Windows screen, with icons of collections it never learned from.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: The helper compiles
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File native/computer-helper-win/AkronUiaHelper.ps1 --version
+      - name: Edge without its welcome pages
+        shell: pwsh
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+      - name: Icons it never learned from
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\icons" | Out-Null
+          npm install --prefix "$env:RUNNER_TEMP\icons" --no-save --ignore-scripts --no-audit --no-fund heroicons@2.2.0 ionicons@8.1.1 "@primer/octicons@19.44.0" iconoir@7.12.2
+          node test/icons-live.js "$env:RUNNER_TEMP\icons" icon-pictures
+      - name: Unit tests
+        if: always()
+        shell: pwsh
+        run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon-pictures
+          path: icon-pictures
+          retention-days: 5

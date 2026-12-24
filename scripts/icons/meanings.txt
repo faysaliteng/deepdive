@@ -1,0 +1,349 @@
+# What an icon can mean: id | how it looks | what it mostly means | the names it goes by in the collections.
+# "name" counts in every collection, "collection:name" only there, "!collection:name" not there.
+# Below "#brands" stand the signs of companies; only there the collection "simple" (Simple Icons) counts.
+# A sign in a ring or a box (circle-x, square-plus) means the same as the sign alone.
+close | an x | close | close x x-lg x-mark xmark dismiss clear cancel dismiss-circle dismiss-square x-circle x-square circle-x square-x square-rounded-x xmark-circle xmark-square close-circle disabled-by-default !simple:x !material:clear !tabler:cancel !iconoir:x x-octagon
+backspace | an x in a key that points left | delete backwards | backspace
+add | a plus | add or new | add plus plus-lg plus-large add-circle add-square add-box plus-circle plus-square circle-plus square-plus square-rounded-plus control-point
+remove | a minus | less or remove | remove minus subtract dash dash-lg subtract-circle subtract-square remove-circle minus-circle minus-square circle-minus square-minus square-rounded-minus dash-circle dash-square do-not-disturb-on remove-circle-outline !phosphor:subtract !phosphor:subtract-square !bootstrap:subtract
+check | a check mark | done or OK | check checkmark check-lg done checkmark-circle checkmark-square check-circle check-square circle-check square-check square-rounded-check checkbox-checked square-check-big circle-check-big task-alt check-box check-circle-solid check-small !fluent:check check2
+check-double | two check marks | read or all done | checks done-all check-all checkmark-done check-check double-check checkmark-double
+search | a magnifier | search | search magnifying-glass
+zoom-in | a magnifier with a plus | zoom in | zoom-in magnifying-glass-plus
+zoom-out | a magnifier with a minus | zoom out | zoom-out magnifying-glass-minus
+menu | three lines | menu | menu navigation menu-2 bars-3 three-bars line-horizontal-3 phosphor:list bootstrap:list reorder-three dehaze !iconoir:navigation !lucide:navigation !tabler:navigation !material:navigation
+more | three dots in a row | more | more-horizontal more-horiz dots three-dots ellipsis dots-three ellipsis-horizontal kebab-horizontal more-horiz-circle dots-circle-horizontal circle-ellipsis dots-three-circle ellipsis-horizontal-circle more-circle pending
+more-vertical | three dots on top of each other | more | more-vertical more-vert dots-vertical three-dots-vertical ellipsis-vertical dots-three-vertical dots-three-outline-vertical ellipsis-vertical-circle dots-three-circle-vertical more-vert-circle dots-circle-vertical
+home | a house | home | home house house-door home-simple home-2 home-variant house-simple home-alt cottage !fluent:home-variant
+arrow-left | an arrow to the left | back | arrow-left arrow-back arrow-left-alt arrow-left-short west arrow-circle-left arrow-left-circle circle-arrow-left arrow-back-circle square-arrow-left arrow-left-square arrow-square-left !tabler:arrow-left-circle !tabler:arrow-left-square !material:arrow-left !tabler:arrow-back
+arrow-right | an arrow to the right | forward or next | arrow-right arrow-forward arrow-right-alt arrow-right-short east arrow-circle-right arrow-right-circle circle-arrow-right arrow-forward-circle square-arrow-right arrow-right-square arrow-square-right !fluent:arrow-forward !tabler:arrow-right-circle !tabler:arrow-right-square !material:arrow-right !tabler:arrow-forward
+arrow-up | an arrow up | up | arrow-up arrow-upward arrow-up-short north arrow-circle-up arrow-up-circle circle-arrow-up square-arrow-up arrow-up-square arrow-square-up !tabler:arrow-up-circle !tabler:arrow-up-square
+arrow-down | an arrow down | down | arrow-down arrow-downward arrow-down-short south arrow-circle-down arrow-down-circle circle-arrow-down square-arrow-down arrow-down-square arrow-square-down !tabler:arrow-down-circle !tabler:arrow-down-square
+chevron-left | an angle to the left | back or previous | chevron-left caret-left navigate-before arrow-back-ios-new nav-arrow-left chevron-back arrow-left-1 chevron-circle-left circle-chevron-left square-chevron-left chevron-left-circle caret-circle-left chevron-back-circle !tabler:caret-left !bootstrap:caret-left !iconoir:caret-left !ionicons:caret-back !fluent:caret-left !phosphor:caret-left/fill !iconoir:nav-arrow-left/solid
+chevron-right | an angle to the right | next or open | chevron-right caret-right navigate-next nav-arrow-right chevron-forward chevron-circle-right circle-chevron-right square-chevron-right chevron-right-circle caret-circle-right chevron-forward-circle !tabler:caret-right !bootstrap:caret-right !iconoir:caret-right !fluent:caret-right !phosphor:caret-right/fill !iconoir:nav-arrow-right/solid
+chevron-up | an angle up | up or close | chevron-up caret-up expand-less keyboard-arrow-up nav-arrow-up chevron-circle-up circle-chevron-up square-chevron-up chevron-up-circle caret-circle-up expand-circle-up !tabler:caret-up !bootstrap:caret-up !iconoir:caret-up !fluent:caret-up !ionicons:caret-up !phosphor:caret-up/fill !iconoir:nav-arrow-up/solid
+chevron-down | an angle down | open or more | chevron-down caret-down expand-more keyboard-arrow-down nav-arrow-down chevron-circle-down circle-chevron-down square-chevron-down chevron-down-circle caret-circle-down expand-circle-down !tabler:caret-down !bootstrap:caret-down !iconoir:caret-down !fluent:caret-down !ionicons:caret-down !phosphor:caret-down/fill !iconoir:nav-arrow-down/solid
+triangle-down | a small triangle down | open the list | arrow-drop-down tabler:caret-down bootstrap:caret-down fluent:caret-down octicons:triangle-down ionicons:caret-down arrow-drop-down-circle
+triangle-up | a small triangle up | close the list | arrow-drop-up tabler:caret-up bootstrap:caret-up fluent:caret-up octicons:triangle-up ionicons:caret-up
+chevrons-left | two angles to the left | to the start or fold away | chevrons-left chevron-double-left caret-double-left keyboard-double-arrow-left fast-arrow-left !phosphor:caret-double-left/fill
+chevrons-right | two angles to the right | to the end or unfold | chevrons-right chevron-double-right caret-double-right keyboard-double-arrow-right fast-arrow-right !phosphor:caret-double-right/fill
+reload | a round arrow | reload or reset | refresh arrow-clockwise arrow-sync reload rotate-cw sync autorenew cached arrows-clockwise arrow-path refresh-cw refresh-ccw rotate-ccw arrow-counterclockwise arrow-repeat arrow-reset rotate-clockwise restart-alt replay loop rotate rotate-2 rotate-clockwise-2 restart refresh-double arrow-rotate-clockwise arrow-rotate-counterclockwise arrows-counter-clockwise !bootstrap:rotate !material:rotate !fluent:replay
+undo | an arrow bent to the left | undo or reply | undo arrow-undo arrow-back-up arrow-uturn-left arrow-u-up-left corner-up-left undo-2 arrow-u-left-top reply arrow-reply arrow-return-left arrow-bend-up-left arrow-undo-2 undo-action
+redo | an arrow bent to the right | redo or forward | redo arrow-redo arrow-forward-up arrow-uturn-right arrow-u-up-right corner-up-right redo-2 arrow-u-right-top arrow-return-right arrow-bend-up-right redo-action phosphor:share-fat fluent:arrow-forward tabler:share-3
+reply-all | two arrows bent to the left | reply to all | reply-all arrow-reply-all arrow-bend-double-up-left
+share | three joined dots | share | share-network share-2 share-social tabler:share material:share bootstrap:share fluent:share-android iconoir:share-android heroicons:share octicons:share-android !tabler:share-2
+share-out | a box with an arrow up | share | ios-share share-3 fluent:share-ios lucide:share iconoir:share-ios bootstrap:box-arrow-up phosphor:export tabler:share-2 ionicons:share heroicons:arrow-up-on-square octicons:share !tabler:share-3
+download | an arrow down to a line | download | download arrow-download file-download arrow-down-tray download-2 arrow-down-to-line download-simple !tabler:file-download
+upload | an arrow up from a line | upload | upload arrow-upload file-upload arrow-up-tray upload-simple arrow-up-from-line !tabler:file-upload
+open-outside | a box with an arrow out of it | open in a new window | open-in-new external-link fluent:open box-arrow-up-right arrow-square-out link-external arrow-top-right-on-square square-arrow-out-up-right open-new-window ionicons:open
+link | a chain | link | link link-2 insert-link link-45deg link-simple link-horizontal link-1 !simple:link
+unlink | a broken chain | remove the link | unlink link-off link-break link-dismiss link-slash unlink-2 link-2-off link-xmark
+copy | two sheets | copy | copy content-copy copy-simple square-2-stack document-duplicate files !material:files
+paste | a clipboard | paste or clipboard | clipboard content-paste clipboard-paste clipboard-text clipboard-list assignment clipboard-task-list-ltr paste clipboard-document-list clipboard-document clipboard2
+cut | scissors | cut | scissors cut content-cut scissor
+save | a floppy disk | save | save floppy device-floppy save-disk floppy-disk floppy2 save-floppy-disk
+edit | a pencil | edit | pencil fluent:edit material:edit pencil-simple edit-pencil tabler:pencil mode-edit pencil-line create-pencil pen lucide:pen
+compose | a sheet with a pencil | write a new one | compose edit-square pencil-square square-pen note-pencil tabler:edit ionicons:create fluent:note-edit
+delete | a bin | delete | delete trash trash-2 trash-bin bin trash-simple delete-outline delete-forever trashcan trash-can bin-half trash3 bin-minus-in !lucide:delete !ionicons:trash-bin trash2
+settings | a gear | settings | settings gear cog gear-six cog-6-tooth cog-8-tooth gear-wide settings-applications gear-fine settings-sharp cog-outline !lucide:settings-2
+sliders | sliders | adjust | tune options adjustments sliders-horizontal adjustments-horizontal sliders sliders2 instant-mix adjustments-alt sliders-vertical faders faders-horizontal sliders-horizontal-simple !material:sliders
+filter | a funnel | filter | funnel filter-alt tabler:filter lucide:filter iconoir:filter heroicons:funnel phosphor:funnel ionicons:funnel iconoir:filter-solid
+filter-lines | lines that get shorter | filter | filter-list fluent:filter bootstrap:filter funnel-simple list-filter octicons:filter ionicons:filter filter-circle bars-filter
+sort | two arrows up and down | sort | arrow-sort arrow-up-down swap-vert arrows-sort arrows-down-up arrows-up-down sort-arrows arrow-down-up swap-vertical arrow-switch-vertical arrow-bidirectional-up-down
+swap | two arrows left and right | swap | swap-horiz arrow-swap arrow-left-right arrows-left-right arrow-right-left arrows-right-left switch-horizontal swap-horizontal arrow-switch sync-alt !tabler:arrow-left-right
+person | a person | account | person user account person-outline user-round account-circle person-circle user-circle circle-user circle-user-round person-square user-square square-user profile-circle user-circle-single person-crop-circle !phosphor:person !lucide:person
+people | several people | people or group | people group users users-group users-three users-round community people-team users-group-circle !fluent:group !lucide:group
+person-add | a person with a plus | add a person | person-add user-plus user-round-plus person-add-alt add-user person-plus
+person-remove | a person with a minus or an x | remove a person | person-remove user-minus user-x person-delete person-dash person-x remove-user user-round-minus user-round-x person-subtract
+person-ok | a person with a check mark | known or followed | user-check person-check how-to-reg person-available user-round-check
+login | an arrow into a door | sign in | login log-in sign-in box-arrow-in-right door-enter arrow-right-end-on-rectangle
+logout | an arrow out of a door | sign out | logout log-out sign-out box-arrow-right door-exit arrow-exit arrow-right-start-on-rectangle exit
+lock | a closed lock | locked or private | lock lock-closed lock-simple https
+unlock | an open lock | unlocked | unlock lock-open lock-open-right lock-simple-open lock-slash unlock2 lock-open-2 lock-open-simple
+key | a key | key or password | key key-round vpn-key key-solid
+shield | a shield | protection | shield shield-check verified-user shield-checkmark shield-lock shield-outline security shield-checkered shield-half !simple:shield
+eye | an eye | show | eye visibility
+eye-off | an eye crossed out | hide | eye-off eye-slash visibility-off
+bell | a bell | notifications | bell alert notifications alarm-bell bell-simple bell-ringing notifications-active bell-notification octicons:bell !octicons:alert !iconoir:alert !tabler:alert !material:alert !ionicons:alert
+bell-off | a bell crossed out | no notifications | bell-off bell-slash alert-off notifications-off bell-simple-slash
+mail | an envelope | mail | mail envelope envelope-simple email octicons:unread
+mail-open | an open envelope | read mail | mail-open drafts envelope-open mail-opened mail-read envelope-simple-open !fluent:drafts
+send | a paper plane | send | send paper-plane paper-plane-tilt send-2 paper-airplane paper-plane-right send-diagonal send-horizontal
+inbox | a tray | inbox | inbox tray
+archive | a box | archive | archive archive-box archive-box-2 inventory-2 box-archive
+attach | a paper clip | attach a file | attach paperclip attach-file attachment paperclip-horizontal paper-clip
+at | an at sign | mention or address | at alternate-email mention at-sign at-symbol at-solid at-circle !simple:at
+chat | a speech bubble | chat or comment | chat chat-bubble message comment chat-circle chat-teardrop chat-square message-circle message-square message-2 chatbubble chat-left chat-round chat-bubble-empty chatbox chat-bubble-left chat-bubble-oval-left chat-centered message-circle-2 message-text chat-dots chat-text chat-circle-dots chat-circle-text message-dots message-square-text chat-left-dots chat-left-text chat-square-dots chat-square-text comment-text message-circle-more message-square-more chatbox-ellipses chatbubble-ellipses chat-bubble-left-ellipsis chat-bubble-oval-left-ellipsis sms chat-lines
+chats | two speech bubbles | conversations | chats chat-multiple forum question-answer messages comment-multiple chatbubbles chats-circle chats-teardrop comment-discussion chat-bubble-left-right messages-square
+phone | a telephone receiver | call | phone call telephone ionicons:call !fluent:phone !bootstrap:phone
+hang-up | a receiver lying down or crossed out | end the call | call-end phone-off phone-x phone-slash phone-disabled phone-disconnect phone-down phone-end
+video | a film camera | video or video call | videocam video video-camera camera-video videocam-outline !fluent:video-clip !material:video-camera-front !material:camera-video !phosphor:video !octicons:video
+video-off | a film camera crossed out | video off | video-off videocam-off camera-video-off video-camera-slash video-camera-off
+mic | a microphone | speak or record | mic microphone
+mic-off | a microphone crossed out | muted | mic-off microphone-slash mic-mute microphone-off microphone-mute
+camera | a camera | take a picture | camera photo-camera camera-alt !material:camera camera2
+image | a picture with mountains | picture | image photo picture card-image image-square media-image images
+speaker | a loudspeaker with waves | sound | volume volume-up speaker-high volume-2 speaker-2 speaker-wave-2 speaker-wave-3 volume-high sound-high unmute volume-medium speaker-simple-high !material:speaker-2
+speaker-off | a loudspeaker crossed out | sound off | volume-off speaker-mute volume-x speaker-x speaker-slash volume-mute speaker-x-mark sound-off mute volume-3 speaker-off speaker-simple-slash speaker-simple-x no-sound !material:volume-mute !bootstrap:volume-off !ionicons:volume-off
+headphones | headphones | listen | headphones headset headphones-solid headset-mic
+play | a triangle to the right | play | play play-arrow player-play play-circle circle-play play-square player-play-solid play-btn
+pause | two bars | pause | pause player-pause pause-circle circle-pause pause-solid pause-btn
+stop | a square in a ring | stop | stop-circle circle-stop square-stop
+next-track | a triangle to a line | next | skip-next next skip-forward player-skip-forward skip-end play-skip-forward skip-next-solid skip-end-btn
+previous-track | a triangle back to a line | previous | skip-previous previous skip-back player-skip-back skip-start play-skip-back skip-prev skip-start-btn
+fast-forward | two triangles to the right | fast forward | fast-forward player-track-next play-forward player-fast-forward forward-solid fast-forward-circle heroicons:forward iconoir:forward
+rewind | two triangles to the left | rewind | rewind fast-rewind player-track-prev play-back rewind-solid rewind-circle heroicons:backward
+shuffle | crossing arrows | shuffle | shuffle arrows-shuffle arrow-shuffle switch-3 shuffle-simple shuffle-angular
+repeat | a loop of two arrows | repeat | repeat arrow-repeat-all repeat-solid arrows-repeat
+music | a note | music | music music-note music-note-1 music-note-2 music-notes musical-note musical-notes music-note-beamed music-2 music-3 music-4 music-double-note music-notes-simple music-note-simple
+fullscreen | arrows or corners outwards | full screen | fullscreen maximize full-screen-maximize arrows-maximize arrows-out expand arrows-fullscreen arrows-angle-expand arrows-pointing-out enlarge arrow-expand maximize-2 open-in-full screen-full corners-out arrows-out-simple arrow-maximize arrows-diagonal !fluent:maximize !material:expand !material:maximize
+fullscreen-exit | arrows or corners inwards | leave full screen | fullscreen-exit minimize full-screen-minimize arrows-minimize arrows-in compress arrows-angle-contract arrows-pointing-in reduce minimize-2 close-fullscreen screen-normal corners-in contract arrows-in-simple arrow-minimize arrows-diagonal-minimize-2 shrink !material:minimize !bootstrap:minimize !material:compress !material:contract !tabler:contract !iconoir:compress
+star | a star | favourite or rating | star grade star-rate star-outline
+heart | a heart | like | heart favorite suit-heart heart-solid favorite-border
+bookmark | a bookmark ribbon | save for later | bookmark bookmark-simple bookmark-border turned-in-not bookmarks
+thumb-up | a thumb up | like | thumb-up thumbs-up thumb-like hand-thumbs-up hand-thumb-up thumb-up-off-alt thumb-up-alt thumbsup
+thumb-down | a thumb down | dislike | thumb-down thumbs-down thumb-dislike hand-thumbs-down hand-thumb-down thumb-down-off-alt thumb-down-alt thumbsdown
+flag | a flag | mark or report | flag flag-2 flag-3 white-flag
+tag | a price tag | label | tag sell local-offer pricetag bookmark-tag tag-simple !material:tag tags pricetags iconoir:label
+pin | a pushpin | pin | pin pushpin push-pin pinned pin-angle keep !material:pin !ionicons:pin
+place | a map pin | place | location-on place map-pin geo-alt location map-marker location-pin room fmd-good !iconoir:pin !tabler:location !tabler:location-pin
+map | a folded map | map | map map-trifold !iconoir:map-xmark
+compass | a compass | explore or browser | compass explore compass-northwest safari brand-safari
+locate | a cross in a circle or an arrow head | where am I | my-location locate crosshair current-location gps-fixed gps location-crosshairs crosshair-simple locate-fixed !tabler:gps !tabler:crosshair !iconoir:gps crosshair2
+arrowhead | a slanted arrow head | direction | near-me navigation-arrow location-arrow tabler:location tabler:navigation lucide:navigation iconoir:navigation ionicons:navigate fluent:location-arrow navigation-solid bootstrap:cursor
+globe | a globe | web or language | globe public language world globe2 globe-simple globe-alt globe-americas globe-europe-africa globe-hemisphere-west globe-asia-australia earth !tabler:language !heroicons:language !ionicons:language
+translate | two letters or characters | translate | translate g-translate lucide:languages tabler:language iconoir:translate fluent:local-language language-hiragana heroicons:language ionicons:language
+calendar | a calendar sheet | calendar or date | calendar calendar-month calendar-event calendar-today calendar-blank calendar-days calendar-date calendar-week calendar-empty calendar-ltr calendar3 calendar4 calendar-dots event date-range today calendar-number calendar-1 calendar2
+clock | a clock | time | clock schedule access-time clock-outline time clock-hour-3 clock-hour-4 clock-hour-8 clock-hour-9 clock-hour-10 watch-later clock-3 clock-4 clock-8 clock-9 clock-10 !fluent:time
+history | a clock in a round arrow | history | history clock-counter-clockwise clock-history arrow-counter-clockwise-clock clock-arrow-back
+alarm | an alarm clock | alarm | alarm clock-alarm alarm-clock access-alarm
+timer | a stopwatch | timer | timer stopwatch
+hourglass | an hourglass | wait | hourglass hourglass-empty hourglass-bottom hourglass-high hourglass-medium hourglass-half hourglass-split hourglass-top hourglass-low hourglass-full
+cart | a shopping cart | shopping cart | shopping-cart cart shopping-cart-simple cart2 cart3 cart4
+basket | a shopping basket | shopping cart | shopping-basket basket basket2 basket3
+bag | a shopping bag | shop or order | shopping-bag bag handbag bag-handle local-mall shopping-bag-open tote handbag-simple
+card | a bank card | pay by card | credit-card payment card payment-card !material:payment-card
+wallet | a wallet | wallet | wallet account-balance-wallet wallet2 wallet-credit-card
+gift | a gift box | gift | gift card-giftcard redeem gift-box
+receipt | a receipt | bill | receipt receipt-long receipt-text
+dollar | a dollar sign | money or price | attach-money currency-dollar dollar dollar-sign monetization-on paid coin currency-circle-dollar circle-dollar-sign !simple:dollar !phosphor:coin
+cash | a banknote | money | payments cash-banknote cash banknote banknotes money !material:money !iconoir:cash
+store | a shop front | shop | store storefront building-store shop shop-window building-storefront !material:shop
+truck | a truck | delivery | truck local-shipping vehicle-truck delivery-truck truck-delivery delivery vehicle-truck-profile !iconoir:delivery
+percent | a percent sign | discount or percent | percent percentage percentage-circle percent-circle circle-percent
+file | a sheet of paper | document | file document description draft file-text insert-drive-file file-earmark file-earmark-text document-text document-outline page file-description empty-page
+file-add | a sheet with a plus | new document | note-add file-plus document-add file-earmark-plus document-plus file-plus-2 page-plus
+folder | a folder | folder | folder folder-simple file-directory folder2
+folder-open | an open folder | open | folder-open folder2-open file-directory-open folder-open-solid !material:folder-open
+folder-add | a folder with a plus | new folder | folder-add folder-plus create-new-folder folder-simple-plus new-folder
+print | a printer | print | print printer printer-solid
+cloud | a cloud | cloud | cloud cloud-queue cloud-simple clouds cloudy
+cloud-up | a cloud with an arrow up | upload | cloud-upload cloud-arrow-up backup cloud-upload-alt
+cloud-down | a cloud with an arrow down | download | cloud-download cloud-arrow-down
+database | a cylinder | database | database cylinder data-base db bootstrap:server ionicons:server
+server | stacked boxes with dots | server | server dns hard-drives hdd-stack storage server-stack server-2 !bootstrap:server !ionicons:server !iconoir:dns
+code | angle brackets | code | code code-slash code-simple code-xml
+terminal | a prompt in a box | command line | terminal window-console terminal-window terminal-2 square-terminal command-line
+bug | a beetle | bug | bug bug-report bug-ant
+branch | a branching line | branch | git-branch branch
+wifi | radio waves in a fan | wireless network | wifi wifi-high
+wifi-off | radio waves crossed out | no network | wifi-off wifi-slash
+bluetooth | the Bluetooth sign | Bluetooth | bluetooth
+battery | a battery | battery | battery battery-full battery-4 battery-3 battery-half battery-high battery-medium battery-0 battery-10 battery-5 battery-50 battery-100 battery-75
+power | a ring with a line at the top | turn off or on | power power-settings-new !material:power
+plug | a plug | power or connection | plug power-plug material:power
+cpu | a chip | processor | cpu memory processor microchip cpu-2 cpu-chip chip !bootstrap:memory !phosphor:memory !tabler:memory
+monitor | a screen on a foot | computer or screen | monitor desktop desktop-windows device-desktop display device-imac computer-desktop
+tv | a television | television | tv device-tv television television-simple tv-2 tv-minimal modern-tv
+laptop | a laptop | laptop | laptop device-laptop laptop-mac laptop-windows laptop-minimal laptop-chromebook !lucide:laptop-minimal-check
+smartphone | a mobile phone | mobile phone | smartphone device-mobile phone-portrait phone-android phone-iphone device-phone-mobile fluent:phone iconoir:smartphone-device stay-current-portrait bootstrap:phone
+tablet | a tablet | tablet | tablet device-tablet tablet-mac tablet-android tablet-landscape tablet-portrait
+keyboard | a keyboard | keyboard | keyboard
+mouse | a computer mouse | mouse | mouse mouse-simple desktop-mouse computer-mouse mouse-2 mouse2 mouse3
+gamepad | a game controller | games | sports-esports gamepad game-controller device-gamepad device-gamepad-2 controller xbox-controller gamepad-2 games videogame-asset !material:gamepad
+cast | a screen with waves | show on another screen | cast screencast device-cast !phosphor:screencast iconoir:chromecast
+sun | a sun | light mode or brightness | sun light-mode sunny weather-sunny brightness-high brightness-up sun-light brightness-7 brightness-5 sun-medium sun-high wb-sunny brightness-high-solid
+moon | a moon | dark mode or night | moon dark-mode weather-moon nightlight half-moon moon-stars nights-stay dark-mode-solid mode-night bedtime moon-star !material:nights-stay
+contrast | a half filled circle | contrast or dark mode | contrast circle-half dark-theme
+bulb | a light bulb | idea or light | lightbulb bulb light-bulb emoji-objects light-bulb-on lightbulb-filament
+bolt | a flash of lightning | fast or power | bolt flash lightning zap flash-on lightning-charge electric-bolt flash-solid !lucide:bolt
+fire | a flame | popular | flame fire local-fire-department mode-heat whatshot flame-solid
+drop | a drop | water or blur | water-drop droplet drop !fluent:water
+umbrella | an umbrella | rain or insurance | umbrella umbrella-simple
+snow | a snowflake | cold or freeze | snowflake weather-snowflake ac-unit snow snow2 snow-flake !iconoir:snow snow3
+thermometer | a thermometer | temperature | thermometer temperature device-thermostat thermometer-half thermostat thermometer-simple temperature-high
+info | an i in a ring | information | info info-circle information-circle info-square !bootstrap:info
+help | a question mark | help | help question question-mark question-circle help-circle circle-help circle-question-mark help-outline question-lg question-mark-circle question-square help-square help-center help-circle-outline
+lifebuoy | a lifebuoy | help | lifebuoy support life-buoy life-preserver lifebelt
+warning | an exclamation mark in a triangle | warning | warning alert-triangle triangle-alert exclamation-triangle warning-amber octicons:alert warning-triangle report-problem ionicons:warning
+error | an exclamation mark in a ring | error or notice | error error-circle alert-circle exclamation-circle circle-alert error-outline warning-circle
+blocked | a ring with a slash | not allowed | block prohibited ban forbidden slash-circle do-not-disturb-alt forbidden-2 circle-slash not-interested no-symbol prohibit octicons:blocked iconoir:prohibition
+align-left | lines flush left | align left | text-align-left align-left format-align-left text-left text-align-start !phosphor:align-left !fluent:align-left
+align-center | centred lines | align centre | text-align-center align-center format-align-center text-center !bootstrap:align-center !material:align-center !phosphor:align-center !fluent:align-center
+align-right | lines flush right | align right | text-align-right align-right format-align-right text-right text-align-end !phosphor:align-right !fluent:align-right
+list | a list with dots | list | list format-list-bulleted text-bullet-list-ltr list-bullets list-ul list-unordered list-bullet text-bullet-list lucide:list !phosphor:list !bootstrap:list iconoir:list !fluent:list
+list-numbered | a list with numbers | numbered list | list-numbers list-ordered format-list-numbered text-number-list-ltr list-ol numbered-list numbered-list-left
+checklist | a list with check marks | to-do list | checklist list-check list-checks task-list task-list-ltr ui-checks checklist-rtl tasklist list-todo !tabler:checklist !octicons:checklist
+quote | quotation marks | quote | quote format-quote
+table | a table | table | table grid-on table-cells
+palette | a painter's palette | colours or theme | palette color color-palette color-lens palette2
+brush | a paint brush | paint or format | brush paint-brush paintbrush paintbrush-vertical
+bucket | a paint bucket | fill with colour | paint-bucket format-color-fill bucket-droplet color-fill
+eraser | an eraser | erase | eraser ink-eraser
+pipette | a pipette | pick a colour | eyedropper pipette colorize color-picker eye-dropper color-picker-empty eyedrop
+crop | two corners over each other | crop | crop crop-simple
+ruler | a ruler | measure | ruler straighten rulers ruler-2 ruler-measure
+grid | squares in a grid | apps or tiles | grid apps grid-view layout-grid squares-four squares-2x2 grid-dots grid-3x3-gap grid-3x3-gap-fill grid-fill dots-nine squares-2-2 view-module view-grid grid-outline bootstrap:grid-3x3 !lucide:grid
+sidebar | a window with a side column | side bar | sidebar layout-sidebar panel-left sidebar-simple view-sidebar layout-sidebar-inset panel-left-text layout-sidebar-left sidebar-collapse sidebar-expand layout-sidebar-reverse layout-sidebar-right sidebar-right panel-right layout-sidebar-inset-reverse
+dashboard | tiles of different size | overview | dashboard layout-dashboard board view-dashboard space-dashboard !lucide:board !phosphor:board !tabler:dashboard !iconoir:dashboard
+gauge | a speedometer | speed or performance | gauge circle-gauge speedometer speed tabler:dashboard iconoir:dashboard-speed !fluent:speed
+layers | stacked sheets | layers | layers stack layer stack-2 layers-triple stack-simple square-3-stack-3d !fluent:stack !material:stack
+bar-chart | bars of different height | statistics | bar-chart chart-bar data-bar-vertical chart-no-axes-column poll analytics leaderboard chart-column stats-bars stats-chart assessment chart-bar-vertical chart-no-axes-column-increasing chart-bar-square !ionicons:analytics !lucide:chart-bar
+pie-chart | a circle with a piece cut | share of the whole | pie-chart chart-pie data-pie pie-chart-outline chart-donut chart-pie-slice donut-large data-usage !fluent:data-usage !material:data-usage
+line-chart | a rising line | trend | trending-up trend-up graph-up arrow-trending chart-line show-chart chart-line-up arrow-trending-lines trending-up-outline graph-up-arrow presentation-chart-line data-trending line-chart material:timeline
+pulse | a heartbeat line | activity | activity pulse monitor-heart ecg vital-signs
+move | arrows in four directions | move | arrows-move open-with move drag-pan arrows-out-cardinal arrow-move !material:move
+drag-handle | six dots | drag to move | drag-indicator grip-vertical dots-six-vertical re-order-dots-vertical grabber
+qr | a QR code | QR code | qr-code qrcode qr-code-2
+barcode | a barcode | barcode | barcode
+fingerprint | a fingerprint | fingerprint | fingerprint fingerprint-simple
+smile | a smiling face | emoji | smile emoji mood sentiment-satisfied emoji-smile face-smile mood-smile smiley emoji-emotions insert-emoticon happy sentiment-satisfied-alt emoji-happy laugh
+robot | a robot | AI or bot | robot bot smart-toy
+wand | a magic wand | do it by magic | wand magic-wand auto-fix-high wand-magic wand-2 magic auto-fix-normal wand-sparkles
+sparkles | small stars | AI | sparkles sparkle auto-awesome stars sparkles-solid !material:stars sparkle-solid !tabler:stars iconoir:sparks
+rocket | a rocket | start | rocket rocket-launch rocket-takeoff
+trophy | a cup | trophy | trophy emoji-events
+medal | a medal | award | medal award military-tech ribbon workspace-premium medal-1st ribbon-star !lucide:ribbon
+crown | a crown | premium | crown crown-simple
+diamond | a gem | premium | gem sketch-logo material:diamond tabler:diamond ionicons:diamond
+target | rings around a middle | goal | target target-arrow bullseye goal !lucide:goal
+wrench | a wrench | tools or repair | wrench build tool wrench-adjustable build-solid
+hammer | a hammer | build | hammer
+book | a closed book | book | book book-closed !tabler:book !bootstrap:book !ionicons:book !octicons:book
+book-open | an open book | read | book-open menu-book book-open-text auto-stories open-book import-contacts tabler:book bootstrap:book ionicons:book octicons:book
+news | a newspaper | news | news newspaper !material:news
+school | a square academic cap | school | school mortarboard graduation-cap hat-graduation graduation-cap-solid academic-cap mortar-board !lucide:school
+briefcase | a briefcase | work | briefcase work business-center briefcase-simple
+building | a tall building | company | building building-2 apartment business building-skyscraper building-office buildings city corporate-fare octicons:organization
+bank | a building with columns | bank | bank account-balance building-bank landmark bank2 building-library
+hospital | a cross in a box | health | local-hospital hospital-sign first-aid firstaid-kit
+car | a car | car | car directions-car car-front vehicle-car car-front-fill car-sport
+bus | a bus | bus | bus directions-bus bus-front vehicle-bus bus-front-fill
+train | a train | train | train directions-railway train-front directions-subway train-simple vehicle-subway
+plane | an aeroplane | flight | plane airplane flight airplanemode-active airplane-tilt local-airport
+bike | a bicycle | bicycle | bicycle bike pedal-bike vehicle-bicycle directions-bike
+coffee | a cup | break or drink | coffee local-cafe cup-hot drink-coffee cafe coffee-cup
+restaurant | fork and knife | food | restaurant fork-knife tools-kitchen-2 utensils food cutlery restaurant-menu
+shirt | a shirt | clothes | shirt t-shirt
+bed | a bed | sleep or hotel | bed hotel !lucide:hotel
+leaf | a leaf | nature | leaf eco
+paw | a paw | animals | paw paw-print pets animal-paw-print
+accessibility | a person with arms spread | accessibility | accessibility person-arms-spread accessibility-new universal-access person-standing person-simple settings-accessibility !lucide:accessibility
+hand | a raised hand | stop or raise the hand | hand-stop back-hand hand-raised hand hand-palm hand-right hand-left
+puzzle | a puzzle piece | extensions | puzzle extension puzzle-piece extension-puzzle
+cookie | a bitten biscuit | cookies | cookie cookies
+package | a parcel | parcel or product | package box-seam box package-2 deployed-code cube box-iso !iconoir:box !material:box !material:package !iconoir:package packages bootstrap:box2
+rss | a dot with waves | news feed | rss rss-feed rss-simple
+broadcast | a dot with waves on both sides | live | broadcast live broadcast-solid live-24 sensors
+film | a strip of film | film | film filmstrip film-strip theaters
+ticket | a ticket | ticket | ticket confirmation-number ticket-perforated ticket-diagonal
+ghost | a ghost | ghost | ghost ghost-2
+skull | a skull | danger or death | skull
+scales | a pair of scales | law or compare | scale balance scales law scale-balanced !material:scale !ionicons:scale
+gavel | a judge's hammer | law or bid | gavel legal-hammer
+calculator | a calculator | calculator | calculator calculate
+address-book | a book with a person | contacts | address-book contacts person-rolodex contacts-book book-contacts
+id-card | a card with a person | ID | id id-badge-2 identification-card contact-card identification id-card material:badge
+subtitles | a box with CC | subtitles | closed-caption badge-cc cc-square closed-captioning captions
+pip | a small screen in a big one | picture in picture | picture-in-picture pip picture-in-picture-alt
+pointer | an arrow of a mouse | pointer | cursor mouse-pointer arrow-selector-tool cursor-default pointer mouse-pointer-2 cursor-pointer !bootstrap:cursor !lucide:pointer
+pointing-hand | a hand with a finger | tap here | hand-pointing touch-app hand-finger hand-index tap hand-index-thumb hand-click
+infinity | a lying eight | endless | infinity all-inclusive infinite
+hash | a number sign | number or channel | hash number-symbol hashtag
+asterisk | an asterisk | required or any | asterisk
+suitcase | a suitcase | travel | luggage suitcase suitcase-rolling suitcase2
+glasses | glasses | read or look | glasses eyeglasses
+stethoscope | a stethoscope | doctor | stethoscope
+pill | a pill | medicine | pill capsule !tabler:capsule
+syringe | a syringe | vaccination | syringe vaccines vaccine
+flask | a flask | experiment | flask science beaker erlenmeyer flask-conical experiment
+atom | an atom | science | atom
+megaphone | a megaphone | announcement | megaphone campaign speakerphone
+magnet | a magnet | magnet or snap | magnet magnet-straight
+anchor | an anchor | anchor | anchor anchor-simple
+cake | a cake | birthday | cake food-cake birthday-cake
+pizza | a slice of pizza | food | pizza local-pizza food-pizza pizza-slice
+wine | a glass | drinks | wine-bar wine drink-wine wine-glass
+sofa | a sofa | furniture | couch weekend sofa
+door | a door | room or exit | door door-closed door-open
+steps | a person walking | on foot | directions-walk walk person-walking person-simple-walk walking
+run | a person running | sport | directions-run run person-run person-simple-run running !fluent:run
+ball | a football | sport | sports-soccer soccer-ball ball-football sport-soccer football !phosphor:football !iconoir:football
+dumbbell | a dumbbell | fitness | dumbbell fitness-center barbell gym
+question-bubble | a bubble with a question mark | ask | chat-help message-question live-help message-circle-question message-question-mark
+tab-window | a browser window | window or browser | browser window app-window web-asset web browser-window !tabler:window !material:window
+notebook | a sheet with a folded corner | note | note sticky-note sticky sticky-note-2 !material:sticky bootstrap:stickies
+sign-post | a sign post | way | signpost signpost-2 sign-post milestone sign-direction signs-post
+#brands
+youtube | the YouTube sign | YouTube | brand-youtube youtube logo-youtube youtube-logo
+github | the GitHub cat | GitHub | brand-github github logo-github github-logo mark-github !octicons:logo-github
+gitlab | the GitLab fox | GitLab | brand-gitlab gitlab logo-gitlab gitlab-logo gitlab-logo-simple gitlab-full
+google | the Google G | Google | brand-google google logo-google google-logo
+apple | the Apple sign | Apple | brand-apple simple:apple tabler:brand-apple bootstrap:apple ionicons:logo-apple phosphor:apple-logo iconoir:apple-mac
+facebook | the Facebook f | Facebook | brand-facebook facebook logo-facebook facebook-logo
+instagram | the Instagram camera | Instagram | brand-instagram instagram logo-instagram instagram-logo
+twitter | the Twitter bird | Twitter | brand-twitter twitter logo-twitter twitter-logo
+linkedin | the LinkedIn in | LinkedIn | brand-linkedin linkedin logo-linkedin linkedin-logo
+whatsapp | the WhatsApp sign | WhatsApp | brand-whatsapp whatsapp logo-whatsapp whatsapp-logo
+telegram | the Telegram plane | Telegram | brand-telegram telegram telegram-logo telegram-circle
+discord | the Discord face | Discord | brand-discord discord logo-discord discord-logo
+slack | the Slack sign | Slack | brand-slack slack logo-slack slack-logo
+tiktok | the TikTok note | TikTok | brand-tiktok tiktok logo-tiktok tiktok-logo
+reddit | the Reddit alien | Reddit | brand-reddit reddit logo-reddit reddit-logo
+pinterest | the Pinterest P | Pinterest | brand-pinterest pinterest logo-pinterest pinterest-logo
+snapchat | the Snapchat ghost | Snapchat | brand-snapchat snapchat logo-snapchat snapchat-logo !iconoir:snapchat
+spotify | the Spotify waves | Spotify | brand-spotify spotify spotify-logo
+soundcloud | the SoundCloud cloud | SoundCloud | brand-soundcloud soundcloud logo-soundcloud soundcloud-logo
+twitch | the Twitch bubble | Twitch | brand-twitch twitch logo-twitch twitch-logo
+dropbox | the Dropbox box | Dropbox | brand-dropbox dropbox logo-dropbox dropbox-logo
+figma | the Figma sign | Figma | brand-figma figma logo-figma figma-logo
+google-drive | the Google Drive triangle | Google Drive | brand-google-drive googledrive google-drive-logo google-drive
+chrome | the Chrome ring | Chrome | brand-chrome simple:googlechrome browser-chrome logo-chrome google-chrome-logo lucide:chrome lucide:chromium
+firefox | the Firefox fox | Firefox | brand-firefox firefoxbrowser browser-firefox logo-firefox
+edge | the Edge wave | Edge | brand-edge browser-edge logo-edge
+windows | the Windows window | Windows | brand-windows bootstrap:windows logo-windows windows-logo iconoir:windows
+android | the Android robot | Android | brand-android android logo-android android-logo !tabler:android
+linux | the penguin | Linux | simple:linux logo-tux linux-logo tux
+ubuntu | the Ubuntu ring | Ubuntu | brand-ubuntu ubuntu
+steam | the Steam sign | Steam | brand-steam steam logo-steam steam-logo !tabler:steam
+playstation | the PlayStation sign | PlayStation | playstation logo-playstation
+xbox | the Xbox ball | Xbox | brand-xbox xbox logo-xbox !fluent:xbox
+paypal | the PayPal P | PayPal | brand-paypal paypal logo-paypal paypal-logo
+amazon | the Amazon a | Amazon | brand-amazon amazon logo-amazon amazon-logo
+netflix | the Netflix N | Netflix | brand-netflix netflix netflix-logo
+wordpress | the WordPress W | WordPress | brand-wordpress wordpress logo-wordpress
+medium | the Medium sign | Medium | brand-medium medium medium-logo logo-medium
+stackoverflow | the Stack Overflow stack | Stack Overflow | brand-stackoverflow stackoverflow stack-overflow logo-stackoverflow stack-overflow-logo
+threads | the Threads sign | Threads | brand-threads threads threads-logo
+messenger | the Messenger flash | Messenger | brand-messenger messenger messenger-logo facebook-messenger
+openai | the OpenAI knot | ChatGPT | brand-openai openai open-ai-logo
+docker | the Docker whale | Docker | brand-docker docker logo-docker
+npm | the npm sign | npm | brand-npm npm logo-npm
+python | the Python snakes | Python | brand-python python logo-python
+react | the React atom | React | brand-react react logo-react
+nodejs | the Node.js sign | Node.js | brand-nodejs nodedotjs logo-nodejs node-js
+bitcoin | the Bitcoin B | Bitcoin | currency-bitcoin bitcoin logo-bitcoin currency-btc bitcoin-circle
+signal | the Signal bubble | Signal | simple:signal bootstrap:signal
+trello | the Trello board | Trello | brand-trello trello trello-logo
+notion | the Notion N | Notion | brand-notion notion notion-logo
+tumblr | the Tumblr t | Tumblr | brand-tumblr tumblr logo-tumblr tumblr-logo
+vimeo | the Vimeo v | Vimeo | brand-vimeo vimeo logo-vimeo
+skype | the Skype S | Skype | brand-skype skype logo-skype skype-logo
+mastodon | the Mastodon m | Mastodon | brand-mastodon mastodon logo-mastodon mastodon-logo
+bluesky | the Bluesky butterfly | Bluesky | brand-bluesky bluesky
+airbnb | the Airbnb sign | Airbnb | brand-airbnb airbnb
+dribbble | the Dribbble ball | Dribbble | brand-dribbble dribbble logo-dribbble dribbble-logo
+behance | the Behance B | Behance | brand-behance behance logo-behance behance-logo
+bitbucket | the Bitbucket bucket | Bitbucket | brand-bitbucket bitbucket logo-bitbucket
+app-store | the App Store A | App Store | brand-appstore appstore logo-apple-appstore app-store-logo app-store
+google-play | the Google Play triangle | Google Play | brand-google-play googleplay google-play logo-google-playstore google-play-logo
