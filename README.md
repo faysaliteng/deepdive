@@ -341,25 +341,26 @@ service, in Safari, one run each, at most 20 minutes. A program that stopped by 
 | [localdive](https://github.com/EschatiaLabs/localdive) 0.2.5 | 4 | 213 s; stopped by itself five times | 0 | 78 |
 | [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | 0; with one line of it repaired by us 1 | stopped by itself five times; repaired 438 s | 0; repaired 6 | 2; repaired 94 |
 
-**Read this with care.** We wrote these pages, and SwoopDive was built and repaired with pages of this kind, though never with this draw; the others saw them for the first time. It is one run each. SwoopDive missed one page, "do and leave",
+**Read this with care.** We wrote these pages, and SwoopDive was built and repaired with pages of this kind, and it had started on this draw once before, a run that broke off after 76 seconds and left no result; the others saw the pages for the first time. It is one run each. SwoopDive missed one page, "do and leave",
 and so did everybody else. DeskDive's published Mac version refuses its own clicks, which is why it could not start; localdive ends a job at the first action that has no visible effect. TipTour cannot take part: it does not type.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
 
-| Job | SwoopDive 0.10, a version shortly before | open-skydive 0.1.5 | localdive 0.2.5 | DeskDive 0.5.0, one line repaired |
-| --- | --- | --- | --- | --- |
-| Book an appointment in a calendar | **10.9** | 35.9 | 26.0 | wrong |
-| Find a time when two people are free, and invite them | **9.3** | 55.2 | 30.8 | wrong |
-| Answer a mail with what stands in another one | **11.2** | not in 180 s | 18.6 | wrong |
-| Install an app from a disk image | **7.5** | 16.0 | 12.5 | wrong |
-| Word: a heading, a new name everywhere, save | **24.2** | 28.9 | 49.0 | wrong |
-| Preview: turn a photo, make it smaller, save | 29.8 | 27.0 | **20.7** | wrong |
-| QuickTime Player: cut off the start of a film, save | **67.3** | 107.1 | 170.5 | wrong |
-| Write a small program in VS Code | 65.9 | – | – | – |
-| Find and mend a mistake in VS Code | 25.5 | – | – | – |
+| Job | SwoopDive 0.10, a version shortly before | open-skydive 0.1.5 | localdive 0.2.5 |
+| --- | --- | --- | --- |
+| Book an appointment in a calendar | **10.9** | 35.9 | 26.0 |
+| Find a time when two people are free, and invite them | **9.3** | 55.2 | 30.8 |
+| Answer a mail with what stands in another one | **11.2** | not in 180 s | 18.6 |
+| Install an app from a disk image | **7.5** | 16.0 | 12.5 |
+| Word: a heading, a new name everywhere, save | **24.2** | 28.9 | 49.0 |
+| Preview: turn a photo, make it smaller, save | 29.8 | 27.0 | **20.7** |
+| QuickTime Player: cut off the start of a film, save | **67.3** | 107.1 | 170.5 |
+| Write a small program in VS Code | 65.9 | – | – |
+| Find and mend a mistake in VS Code | 25.5 | – | – |
 
-The two jobs in VS Code do not count for the others: a mistake in our test, a folder left open from the run before, got in their way. Freefall and OpenSky have no way to use a Claude plan and were left out here.
+The two jobs in VS Code do not count for the others: a mistake in our test, a folder left open from the run before, got in their way. DeskDive took part, but in every job it waited
+for a confirmation on the Mac, and nobody was there to give it, so its results say nothing. Freefall and OpenSky have no way to use a Claude plan and were left out here.
 The same care is needed as above: our jobs, our program, one run each.
 
 | | SwoopDive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
