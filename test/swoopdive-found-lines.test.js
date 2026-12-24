@@ -151,3 +151,7 @@ test('found: a key that is pressed several times, and keys written with a space 
   for (const l of ['key cmd c', 'key cmd-c', 'key cmd + c', 'press cmd c', 'press cmd+c']) assert.deepStrictEqual(one(l), [K('cmd+c')], l); assert.deepStrictEqual(one('key ctrl-shift-t'), [K('ctrl+shift+t')]); assert.deepStrictEqual(one('key cmd+-'), [K('cmd+-')]); assert.deepStrictEqual(one('key down arrow'), [K('down arrow')]); assert.deepStrictEqual(one('key x'), [K('x')]); assert.deepStrictEqual(one('press Option A'), [{ action: 'click', name: 'Option A' }], 'an answer to a question');
   const w = k.screen([B('Send', 100, 200), T('A list of names', 300, 50)]); w.onDid = () => w.touch(); const f = k.claude(['key down x3\nkey return\n', 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'take the third' }); await w.tools.close(); assert.deepStrictEqual(w.did.filter((d) => d[0] === 'key').map((d) => d[2].combo), ['down', 'down', 'down', 'return']);
 });
+test('found: "click on Save" clicks Save, "look at 300 400" looks there', () => {
+  for (const l of ['click on Save', 'double-click on Save', 'right click on "Save"', 'press on Save']) assert.strictEqual(one(l)[0].name, 'Save', l); assert.deepStrictEqual(one('click on 511 413'), [{ action: 'click', x: 511, y: 413 }]); assert.deepStrictEqual(one('look at 300 400'), [{ action: 'look', x: 300, y: 400 }]);
+  for (const name of ['On hold', 'On', 'on', 'on air']) assert.deepStrictEqual(one(`click ${name}`), [{ action: 'click', name }], name);
+});
