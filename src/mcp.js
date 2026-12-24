@@ -111,6 +111,13 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const m = /^(?:the )?((?:light |dark )?[a-z]+) ([a-z]+)$/i.exec(name.trim()); const form = m && FORMS.find(([a]) => a.test(m[2])); if (!form || !colorOf(m[1].replace(/^(?:light|dark) /i, '')) || read.toLowerCase().includes(`"${name.trim().toLowerCase()}"`)) return null; // a control of that name comes first
     const l = shapes.filter((i) => i.size && new RegExp(`^(?:light |dark )?${m[1].toLowerCase()} `).test(i.line)); const own = l.filter((i) => form[1].test(i.line)); const one = own.length ? own : l; return one.length === 1 ? one[0].p : null;
   }
+  /** "click Reviews 1,284": the number belongs to the name when the screen has a thing of just that name and told nothing at that place. */
+  function numbered(s) {
+    if (!s || !['click', 'drag'].includes(s.action) || s.name || !Number.isInteger(s.x) || !(s.y >= 0 && s.y < 1000)) return s;
+    const all = [s.y, String(s.y).padStart(3, '0')].map((y) => `${s.target ? `${s.target} ` : ''}${s.x},${y}`); const name = all.find((n) => read.toLowerCase().includes(`"${n.toLowerCase()}"`)); if (!name) return s;
+    const place = new RegExp(`(?:^| )${s.x},${s.y}(?: |$)`); if (read.split('\n').some((l) => place.test(l.replace(/"[^"]*"/g, '')))) return s;
+    const { x: _x, y: _y, target: _t, ...rest } = s; return { ...rest, name };
+  }
   /** Only what is written on the screen: without places, sizes, kinds and headings. */
   const saidIn = (text) => plainText(String(text || '').replace(/^Menu bar: .*$/gm, '').split('\n').map((l) => (/^row: /.test(l) ? l.replace(/ -?\d+,-?\d+(?: .*)?$/, '').slice(5) : [...l.matchAll(/"([^"]*(?:"(?! (?:[a-z(=]|-?\d))[^"]*)*)"/g)].map((m) => m[1]).join(' \n '))).join(' \n '));
   /** A number counts only as a whole one: 10 is not on the screen because 2010 is. */
@@ -164,9 +171,9 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (point(next) || next.action === 'scroll') return point(s) && point(next) ? { quick: 'fast' } : {};
     return { quick: next.action === 'type' ? 'read' : 'settle' }; // before typing, the field with the focus is looked at: read it while waiting
   }
-  /** Is the text of a step's `if` on the screen, or that of its `unless` not? With ms it is waited for that long. Read by this computer, so that no question to the model is needed for it. */
+  /** Is the text of a step's `if` on the screen, or that of its `unless` not? With ms it is waited for that long (the ms of a wait or a reflex are its own). Read by this computer, so that no question to the model is needed for it. */
   async function holds(s, last) {
-    const want = [].concat(s.if || []).map(plainText).filter(Boolean); const not = [].concat(s.unless || []).map(plainText).filter(Boolean); const end = Date.now() + (s.if ? Math.max(0, Math.min(10000, Number(s.ms) || 0)) : 0);
+    const want = [].concat(s.if || []).map(plainText).filter(Boolean); const not = [].concat(s.unless || []).map(plainText).filter(Boolean); const end = Date.now() + (s.if && !['wait', 'react'].includes(s.action) ? Math.max(0, Math.min(10000, Number(s.ms) || 0)) : 0);
     for (let read = last; ; read = null) {
       if (read == null) { const f = caller.view(); let w = null; try { w = f && await readScreen({ agent, frame: f, before: new Set(), isBrowser: gate.isBrowser }); } catch (_) {} read = saidIn(w && w.text); }
       const ok = (!want.length || want.some((t) => stands(read, t))) && !not.some((t) => stands(read, t)); if (ok || Date.now() >= end || !job) return { ok, read }; await new Promise((r) => setTimeout(r, 40));
@@ -229,13 +236,14 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const thing = (x, y, later) => { for (const l of told) { const m = /^(?:"([^"]+)" )?([a-z][a-z -]*?)(?: \([a-z ]+\))*(?: = "([^"]*)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)? (-?\d+),(-?\d+)(?: |$)/.exec(l); if (m && (m[1] || m[3]) && +m[4] === Number(x) && +m[5] === Number(y)) { const p = `${x},${y}`; const again = used.has(p); used.add(p); return { label: m[1] || m[3], kind: m[2], again, of: told.filter((k) => k.includes(`"${m[1] || m[3]}"`)).length, waited: waited || shifted === Number(x), ...(later && shifted == null ? { beside: inList.beside(inRows || (inRows = inList.ofLines(told)), { name: `${m[2]} ${inList.plain(m[1] || m[3])}`, y: +m[5] }) } : {}) }; } } return undefined; };
     let shifted = null; // the column a card was just moved within: whoever goes on moving there has counted on the others making room
     let first = true; const lead = () => { if (!first) return {}; first = false; return { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }; };
-    let skipped = 0; let look = null; // what the screen says, as long as nothing was done since
+    let skipped = 0; let out = null; const along = (a, b) => !!a && !!b && b.fill != null && a.fill === b.fill; // strokes of one line: its condition is asked before the first of them, and holds for all
+    let last = null; let look = null; // what the screen says, as long as nothing was done since
     let looked = false; // several looks in one answer are one look: whoever watches a light asks so
     for (let i = 0; ; i++) {
-      const s = live ? await list.at(i) : i < list.length ? list[i] || {} : undefined; if (s === undefined) break; const next = live ? await list.at(i + 1) : list[i + 1];
+      const s = live ? numbered(await list.at(i)) : i < list.length ? list[i] || {} : undefined; if (s === undefined) break; const next = live ? numbered(await list.at(i + 1)) : list[i + 1];
       if (live) { if (lasting(s)) await list.all(); if (list.broken) break; list.start(i); }
       const at = `Step ${i + 1} of ${live ? '…' : list.length}`; const v = caller.view();
-      if (s.if || s.unless) { const c = await holds(s, look); look = c.read; if (!c.ok) { skipped++; continue; } if (!job) break; }
+      if ((s.if || s.unless) && !along(last, s)) { const c = await holds(s, look); look = c.read; out = c.ok ? null : s; if (c.ok && !job) break; } last = s; if (along(out, s) || out === s) { skipped++; continue; }
       look = null;
       if (i && ['click', 'drag', 'scroll'].includes(s.action) && s.x != null && ['width', 'height', 'originX', 'originY'].some((k) => (v || {})[k] !== (from || {})[k])) { r.content[0].text = `${at} and later were not done: the window moved or changed since your picture. ${r.content[0].text}`; r.isError = true; return r; }
       if (Array.isArray(s.each)) {
@@ -249,8 +257,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       if (s.action === 'wait') waited = true; const column = s.action === 'drag' && s.x != null && s.x2 != null && Math.abs(s.x - s.x2) <= 20 ? Number(s.x) : null;
       const twice = next && nameOf(s) && nameOf(s) === nameOf(next) ? await looksLike() : null;
       const more = looked && s.action === 'look'; if (s.action === 'look') looked = true;
-      const there = next && !next.if && !next.unless && s.action !== 'open' && ['click', 'drag'].includes(next.action) && next.x != null && next.y != null ? [next.x, next.y] : null;
-      r = await step(s, { ...lead(), ...(there ? { then: there } : {}), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 3000 ? { tail: true } : {}), ...(live && s.action === 'wait' && !s.text && next && !next.if && !next.unless && (next.action !== 'click' || next.x == null) ? { next: next.action === 'click' ? 'name' : next.action, nextName: next.name } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && (next.if || next.unless) ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
+      const free = next && (!(next.if || next.unless) || along(s, next)); const there = free && s.action !== 'open' && ['click', 'drag'].includes(next.action) && next.x != null && next.y != null ? [next.x, next.y] : null;
+      r = await step(s, { ...lead(), ...(there ? { then: there } : {}), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 3000 ? { tail: true } : {}), ...(live && s.action === 'wait' && !s.text && next && !next.if && !next.unless && (next.action !== 'click' || next.x == null) ? { next: next.action === 'click' ? 'name' : next.action, nextName: next.name } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && !free ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
       if (twice && !r.isError && !r.waiting && job && !(await turned(twice))) { r = await send('look', {}); r.isError = true; r.content[0].text = `“${s.name || s.target}” was clicked and nothing on the screen changed, so it was not clicked again. ${r.content[0].text}`; }
       shifted = column;
       if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
@@ -319,6 +327,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (name === 'swoopdive_start') {
       const first = a.steps;
       const live = !!first && first.live === true; if (first !== undefined && !live && !Array.isArray(first)) return say('steps must be a list of steps.', true);
+      // It may have ended by itself meanwhile: when nobody went on with it, the new one begins; when the user stopped it, that is said once.
+      if (job && job.over) { const lost = /no step came/.test(job.over.end.message || ''); const r = await answer(); if (!lost) { r.content[0].text += ' That was the job before. Nothing of the new job was begun.'; return r; } }
       if (job) return first && (live || first.length) && (!a.app || !prior || !prior.app || a.app === prior.app) ? steps(first, a.expect) : say('A job is already running. Go on with swoopdive_steps, or finish or stop it first.', true);
       if (!String(a.task || '').trim()) { if (goesOn()) a = { app: prior.app, ...a, task: prior.task }; else return say('task is missing.', true); }
       // A point needs a picture, and there is none yet: what comes before it is done, and the picture after that is the answer.
