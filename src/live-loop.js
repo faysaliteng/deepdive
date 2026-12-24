@@ -164,8 +164,15 @@ function createLiveLoop(deps = {}) {
   const pulse = () => { try { hud.pulse && hud.pulse(); } catch (_) {} };
   /** A window of the host that floats over the screen goes out of the way of these points. */
   const makeWay = async (points) => { try { if (hud.makeWay) await hud.makeWay(points.filter(Boolean)); } catch (_) {} };
-  let seenAt = null; // where SwoopDive's pointer is
-  const cursor = (x, y, text, ripple, ms) => { seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
+  let seenAt = null; let thereAt = 0; // where SwoopDive's pointer is, or is going, and when it will be there
+  /** The way of the pointer in ms: long enough to be followed with the eye, short enough not to be waited for. */
+  const wayMs = (d) => (d < 3 ? 0 : Math.round(Math.min(170, 60 + d / 7)));
+  const cursor = (x, y, text, ripple, ms) => {
+    const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
+    if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : 0; thereAt = now() + ms; }
+    seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
+  /** A click happens when the pointer is there, as with a hand, not while it is still on its way. */
+  const arrive = async () => { const left = thereAt - now(); if (hud.cursor && left > 4) await sleep(Math.min(200, left)); };
   const log = (e) => { try { journal && journal.append({ at: now(), ...e }); } catch (_) {} };
   const auditSoft = (e) => { try { audit(e); } catch (_) {} };
   let current = null;
@@ -771,8 +778,10 @@ function createLiveLoop(deps = {}) {
       if (r.timing.firstCommandMs == null) r.timing.firstCommandMs = call.at - r.startedAt;
       r.hint = '';
       let safe = describeCall(call); if (call.name === 'type' && (a.given === true || a.password)) safe = 'type the password'; if (SHOWN.has(call.name)) emit({ type: 'swoopdive', kind: 'doing', runId: r.runId, command: safe, ...(a.target ? { target: String(a.target).slice(0, 80) } : {}) });
+      /** The pointer is on its way to the place of the next step while that one is being checked: the hands do not stop between two steps. */
+      const goAhead = () => { if (r.paused || !stillGood()) return; const p = toPoint(a.then[0], a.then[1], fr ? fr.meta : frameMeta); if (p) cursor(p.x, p.y, '', false); };
       const finish = (res) => {
-        const execMs = now() - t0; if (res.ok !== false && res.via && !res.entries) r.changedAt = now();
+        const execMs = now() - t0; if (res.ok !== false && res.via && !res.entries) r.changedAt = now(); if (res.ok !== false && Array.isArray(a.then)) goAhead();
         if (obsToCmdMs != null) r.timing.obsToCmd.push(obsToCmdMs);
         r.timing.queue.push(queueMs); r.timing.exec.push(execMs);
         if (r.timing.steps.length < 200) r.timing.steps.push({ cmd: safe, obsToCmdMs, queueMs, execMs, ok: res.ok !== false, under: res.under || undefined });
@@ -780,7 +789,7 @@ function createLiveLoop(deps = {}) {
         emit({ type: 'swoopdive', kind: 'action', runId: r.runId, command: safe, ms: execMs, obsToCmdMs, queueMs, frameId: fid, live: true, ok: res.ok !== false, under: res.under, via: res.via, ...(res.ok === false && res.reason ? { why: String(res.reason).slice(0, 160) } : {}) });
         return { ...res, ...(r.hint && res.ok !== false && !res.note ? { note: r.hint } : {}), ms: execMs, obsToCmdMs, queueMs };
       };
-      const byName = (call.name === 'click' || call.name === 'point' || (call.name === 'drag' && a.value != null)) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
+      const byName = (call.name === 'click' || call.name === 'point' || (call.name === 'drag' && (a.value != null || a.onto != null || a.x2 != null))) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
       const needsFrame = !byName && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name);
       // Stale: the frame the command was based on is older than the user's last own input, or than SwoopDive's own last action.
       if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || fid < r.minFrame)) {
@@ -830,10 +839,11 @@ function createLiveLoop(deps = {}) {
             while (stillGood() && !r.paused && now() - t1 < limit) { await sleep(300); const st = await watcher.status(); if (st && Number.isFinite(st.stillMs)) { if (st.stillMs < 1000) moved = true; else if (moved && st.stillMs >= 5000) break; } }
             return finish({ ok: true, waitedMs: now() - t1 });
           }
-          const ms = Math.max(50, Math.min(a.full ? 60000 : r.waits++ || between ? 5000 : 500, Number(a.ms) || 500));
+          let ms = Math.max(50, Math.min(a.full ? 60000 : r.waits++ || between ? 5000 : 500, Number(a.ms) || 500));
           // The last line of an answer, right after something was done: whoever writes that wants to see what came of it. If it has come already, it is shown now.
           const was = r.markWas; r.markWas = null; const idOf = (x) => (x ? (x.changeId != null ? x.changeId : x.frameId) : null);
           if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} return finish({ ok: true, waitedMs: 0 }); } }
+          if (a.tail && ms <= 1500) ms = Math.min(ms, 800); // nothing has come: the next screen says so, and what comes later comes with it
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
           const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
@@ -938,12 +948,14 @@ function createLiveLoop(deps = {}) {
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
       // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
-      let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const slides = call.name === 'drag' && a.value != null; const to = (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr.meta) : null;
+      let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const slides = call.name === 'drag' && a.value != null; const goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
+      const to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
       if (hold === null) return finish({ ok: false, reason: `hold takes primary, shift, alt or ctrl, not "${String(a.hold).slice(0, 30)}"` });
       const way = call.name === 'drag' && Array.isArray(a.path) ? a.path.slice(0, 80).map((p) => (Array.isArray(p) ? toPoint(p[0], p[1], fr.meta) : p && toPoint(p.x, p.y, fr.meta))) : []; if (way.some((p) => !p)) return finish({ ok: false, reason: 'a point of that path is outside the picture' });
       if (to) await makeWay([pt, ...way, to]);
-      if (pt && !r.paused) cursor(pt.x, pt.y, '', false, call.chained ? 70 : undefined); // on its way while the step is checked
+      if (pt && !r.paused) cursor(pt.x, pt.y, '', false, call.chained ? 70 : undefined);
       if ((aims && !pt) || (((call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null)) && !to)) return finish({ ok: false, reason: 'that point is outside the picture' });
+      if (pt && !r.paused && (call.name === 'click' || call.name === 'drag')) { await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); } // what is checked from here on is how it is when the pointer has arrived
       // Aim twice: a click on the whole picture only chooses where to look closer; the click in the enlarged part runs.
       let aimed = !named && call.name === 'click' && r.session.closer && !fr.closer ? elFromHit(await elementAt(pt)) : null;
       // This model names its target well and places it roughly: one control of that very name on the screen is the one it means.
@@ -1615,7 +1627,7 @@ function describeCall(c) {
     case 'click': return `${a.hover ? 'hover' : a.press > 0 ? `press ${Math.round(a.press)} ms` : a.clicks === 2 ? 'double' : a.button === 'right' ? 'right' : 'click'} ${a.x == null ? JSON.stringify(String(a.name || a.target || '').slice(0, 60)) : `${Math.round(a.x)} ${Math.round(a.y)}`}${holding}`;
     case 'react': if (a.when === 'steer') return `steer ${Math.round(a.x)} ${Math.round(a.y)} to ${Math.round(a.x2)} ${Math.round(a.y2)}`; return `react to ${a.when === 'change' ? 'a change' : 'things like that'}${a.x == null ? '' : ` ${Math.round(a.x)} ${Math.round(a.y)}`}${a.combo ? ` with ${String(a.combo).slice(0, 20)}` : ''}`;
     case 'turn': return `turn ${Math.round(a.dx || 0)} ${Math.round(a.dy || 0)}`;
-    case 'drag': if (a.value != null) return `set ${a.name || a.target ? JSON.stringify(String(a.name || a.target).slice(0, 60)) : `${Math.round(a.x)} ${Math.round(a.y)}`} to ${String(a.value).slice(0, 12)}`; return `drag ${Math.round(a.x)} ${Math.round(a.y)} to ${Math.round(a.x2)} ${Math.round(a.y2)}${Array.isArray(a.path) && a.path.length ? ` through ${a.path.length} points` : ''}${holding}`;
+    case 'drag': if (a.value != null) return `set ${a.name || a.target ? JSON.stringify(String(a.name || a.target).slice(0, 60)) : `${Math.round(a.x)} ${Math.round(a.y)}`} to ${String(a.value).slice(0, 12)}`; return `drag ${a.x == null ? JSON.stringify(String(a.name || '').slice(0, 60)) : `${Math.round(a.x)} ${Math.round(a.y)}`} to ${a.x2 == null ? JSON.stringify(String(a.onto || '').slice(0, 60)) : `${Math.round(a.x2)} ${Math.round(a.y2)}`}${Array.isArray(a.path) && a.path.length ? ` through ${a.path.length} points` : ''}${holding}`;
     case 'do': return `do ${Array.isArray(a.steps) ? a.steps.length : 0} steps`;
     case 'type': return `type (${String(a.text || '').length} chars)`;
     case 'key': return `key ${String(a.combo || '')}`;
