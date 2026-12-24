@@ -39,11 +39,12 @@ function roleWord(role, subrole) {
 }
 
 const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g; // an emoji cut in two: the services refuse the whole request because of it
-function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return (s.length > n ? `${s.slice(0, n - 1)}…` : s).replace(HALF, ''); }
+// Names of files often come with loose accents (u and two dots), what an AI writes has them in one sign.
+function clip(s, n) { s = String(s == null ? '' : s).normalize('NFC').replace(/\s+/g, ' ').trim(); return (s.length > n ? `${s.slice(0, n - 1)}…` : s).replace(HALF, ''); }
 /** An identifier is a label only when a person wrote it: `_NS:122`-style auto ids are not words. */
 function usefulIdent(id) { const s = String(id || '').trim(); return s && !/^_NS:|^_?[A-Z]{2,}:\d|^\d+$/.test(s) ? s : ''; }
 /** A sentence that is longer than a name: told whole. The value of a heading is only its level. */
-function wholeOf(n, secure) { const t = String((n.role === 'AXHeading' ? n.title || n.desc : n.value || n.title) || ''); return TEXT_ROLES.has(n.role) && !secure && t.length > 60 ? { whole: t.slice(0, 600).replace(HALF, '') } : {}; }
+function wholeOf(n, secure) { const t = String((n.role === 'AXHeading' ? n.title || n.desc : n.value || n.title) || '').normalize('NFC'); return TEXT_ROLES.has(n.role) && !secure && t.length > 60 ? { whole: t.slice(0, 600).replace(HALF, '') } : {}; }
 function labelOf(n) { return clip(n.title || n.desc || n.placeholder || usefulIdent(n.ident) || '', 60); }
 /** Is there anything in this password field? Only yes or no: never the text, never its length. */
 function isFilled(n) { return isSecureNode(n) && (n.filled === true || String(n.value || '').length > 0); }

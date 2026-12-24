@@ -89,3 +89,9 @@ test('a click by name takes the control with that name, not one whose name diffe
   const wrong = await click(['রিনা', 'Help'], 'রানা'); assert.deepStrictEqual(wrong.did, [], wrong.said); assert.deepStrictEqual((await click(['রিনা', 'রানা'], 'রানা')).did, ['রানা']);
   const loose = await click(['U\u0308bersicht.pdf', 'Help'], '\u00DCbersicht.pdf'); assert.deepStrictEqual(loose.did.map((x) => x.normalize('NFC')), ['\u00DCbersicht.pdf'], loose.said);
 });
+
+test('a file name with loose accents is told as an AI writes it, and waiting for it ends when it is there', async () => {
+  const loose = 'U\u0308bersicht Mai'; const nodes = [N(0, -1, 'AXWindow', 'Docs', 0, 30, 900, 700), T(1, 0, loose, 100, 100), T(2, 0, `${loose} ${'x'.repeat(60)}`, 100, 200)]; const v = words(nodes); assert.strictEqual(v, v.normalize('NFC')); assert.match(v, /\u00DCbersicht Mai/);
+  const { ui, text } = require('./helpers/screen'); const u = ui({ controls: [{ role: 'AXStaticText', value: loose, title: loose, x: 100, y: 100, w: 120, h: 20 }] }); await u.tools.call('swoopdive_start', { task: 'open the overview' }); const t = Date.now(); const r = await u.tools.call('swoopdive_step', { action: 'wait', text: '\u00DCbersicht Mai', ms: 3000 }); await u.tools.call('swoopdive_stop', {});
+  assert.ok(Date.now() - t < 1500, `it stood there and was waited for ${Date.now() - t} ms: ${text(r)}`);
+});
