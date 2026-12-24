@@ -110,10 +110,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const m = /^(?:the )?((?:light |dark )?[a-z]+) ([a-z]+)$/i.exec(name.trim()); const form = m && FORMS.find(([a]) => a.test(m[2])); if (!form || !colorOf(m[1].replace(/^(?:light|dark) /i, '')) || read.toLowerCase().includes(`"${name.trim().toLowerCase()}"`)) return null; // a control of that name comes first
     const l = shapes.filter((i) => i.size && new RegExp(`^(?:light |dark )?${m[1].toLowerCase()} `).test(i.line)); const own = l.filter((i) => form[1].test(i.line)); const one = own.length ? own : l; return one.length === 1 ? one[0].p : null;
   }
-  /** "click Reviews 1,284": the number belongs to the name when the screen has a thing of just that name and told nothing at that place. */
+  /** "click Reviews 1,284", "click Point (10, 12)": the number belongs to the name when the screen has a thing of just that name and told nothing at that place. */
   function numbered(s) {
-    if (!s || !['click', 'drag'].includes(s.action) || s.name || !Number.isInteger(s.x) || !(s.y >= 0 && s.y < 1000)) return s;
-    const all = [s.y, String(s.y).padStart(3, '0')].map((y) => `${s.target ? `${s.target} ` : ''}${s.x},${y}`); const name = all.find((n) => read.toLowerCase().includes(`"${n.toLowerCase()}"`)); if (!name) return s;
+    if (!s || !['click', 'drag'].includes(s.action) || s.name || !Number.isInteger(s.x) || !Number.isInteger(s.y)) return s;
+    const name = (new RegExp(`"(${s.target ? `${String(s.target).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (?:at )?` : ''}[([]?${s.x}[ ,]+0*${s.y}[)\\]]?)"`, 'i').exec(read) || [])[1]; if (!name) return s;
     const place = new RegExp(`(?:^| )${s.x},${s.y}(?: |$)`); if (read.split('\n').some((l) => place.test(l.replace(/"[^"]*"/g, '')))) return s;
     const { x: _x, y: _y, target: _t, ...rest } = s; return { ...rest, name };
   }
