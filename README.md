@@ -9,7 +9,9 @@ browsers, in one go and without questions, with a pointer of its own beside your
   is turned into text on your own computer.
 - **Your AI.** Claude Code or Claude Desktop, without an API key. A key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek or any other service that speaks the OpenAI
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
-- **Fast hands.** A click, with a fresh look at the screen after it, takes about a quarter of a second; six clicks take about half a second. Up to 20 steps go into one answer. [Measure it yourself](#proof).
+- **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
+  the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
+- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run: Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 each solved all 26, Opus in 176 and 180 s. [Run it yourself](#the-random-test): `npm run bench`.
 - **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
@@ -22,11 +24,11 @@ browsers, in one go and without questions, with a pointer of its own beside your
 - **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry.
 
 Nothing here is a promise: [the proof](#proof) has the runs, and [how it compares](#how-it-compares) has the measured times against other free
-tools, also where they win. It is the engine behind *Deepdive* in [Akron Code](https://github.com/faysaliteng/akron-code).
+tools, also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
 Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
-machines, where every change runs 34 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
+machines, where every change runs 36 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
 and it can make mistakes, so stay near the screen while it runs.
 
 ## See it work
@@ -34,7 +36,18 @@ and it can make mistakes, so stay near the screen while it runs.
 ### On a Mac
 
 Claude Opus 5.6 does each job below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
-of the whole job, Claude's thinking included. These films were made anew with version 0.8.0; each shows one run, not an average. Some were filmed again because a recording was lost.
+of the whole job, Claude's thinking included. Each film shows one run, not an average.
+
+**The random test, whole.** 26 pages drawn just before the run: sliders, a snake, a sliding puzzle, pairs to find, a ball to catch, a maze, windows that get in the way. All 26 solved, with no wrong click: 159 s on the pages, 175 s on the clock with the changes from page to page. Shown four times faster.
+
+![Safari: 26 small tests are solved one after the other](assets/demo-bench.webp)
+
+**Seven office tasks in one go.** Clear out the spam, answer a mail, change a status, move cards on a board, add up a table, set the settings, put a meeting into the calendar: the page says what to do and
+checks it at the end. All seven right, 51.4 s, shown twice as fast.
+
+![Safari: seven small office tasks are done on one page](assets/demo-office.webp)
+
+These films were made with version 0.9. The ones below are from version 0.8; some were filmed again because a recording was lost.
 
 **Video: a trailer in DaVinci Resolve.** Six shots cut to four seconds each, music under them, a dissolve on every cut,
 zooms, a title, a colour grade on all shots, exported: 190 s from the prompt to the finished file, played once at the end. The clips were in
@@ -124,6 +137,66 @@ Checked in the saved file. Shown twice as fast.
 The Windows numbers are from [run 51345299724](https://github.com/faysaliteng/swoopdive/actions/runs/51345299724) on GitHub's machines, which have no graphics card; anyone
 can read its log, and every change to SwoopDive is measured there again. For your own computer: `npm run speed` (about 20 seconds in Calculator; it prints fastest and slowest too).
 
+### The random test
+
+26 small web pages, one after the other, in five levels from "click this button" to "nearly impossible". Which pages come, in which order, and every word, number, colour and place on them is drawn from a new
+seed just before the run. SwoopDive gets one sentence for all of them: *click Start and then do what each page asks*. The pages themselves judge: solved, out of time, and every click on a wrong thing.
+
+Version 0.9 as it is published here, 24 December 2026, on a Mac (M4) in Safari, with the least thinking (`--effort low`), on a Claude plan, without an API key:
+
+| The version published here | Draw | Solved | Time for all | Wrong clicks |
+| --- | --- | --- | --- | --- |
+| Claude Opus 5.6 | cf49d9be46 | 26 of 26 | 180.1 s | 1 |
+| Claude Opus 5.6 | 977d1d27d6 | 26 of 26 | 175.5 s | 1 |
+| Claude Sonnet 5.6 | 09c56426d6 | 26 of 26 | 185.8 s | 0 |
+| Claude Haiku 5.5 | 6dbf71301f | 26 of 26 | 265.4 s | 1 |
+
+And one long job over a small office page with seven tasks (mail, table, board, settings, calendar, list), drawn the same way. The page compares its state with what it should be:
+
+| Seven tasks in one go | Draw | Right | Time |
+| --- | --- | --- | --- |
+| Claude Opus 5.6 | 2eef62deda | 7 of 7 | 50.5 s |
+| Claude Opus 5.6 | bfd109cece | 7 of 7 | 46.6 s |
+| Claude Haiku 5.5 | 165ac1f603 | 7 of 7 | 78.8 s |
+
+**The night before it, run by run**, from 00:19 to 02:13. We repaired what went wrong between these runs, so they show how it got here. None is left out, except one office run in which the page itself judged wrongly:
+
+| Model | Draw | Solved | Time | Wrong clicks | |
+| --- | --- | --- | --- | --- | --- |
+| Opus 5.6 | h1-20261224 | 26 of 26 | 190.9 s | 0 | |
+| Sonnet 5.6 | h1-20261224 | 26 of 26 | 179.6 s | 0 | |
+| Haiku 5.5 | h1-20261224 | 24 of 26 | 358.2 s | 30 | clicked the same thing again and again; repaired |
+| Opus 5.6 | i1-12240059 | 26 of 26 | 161.1 s | 0 | |
+| Opus 5.6 | j1-12240108 | 26 of 26 | 188.0 s | 0 | |
+| Sonnet 5.6 | j1-12240108 | 26 of 26 | 166.3 s | 0 | |
+| Haiku 5.5 | j1-12240108 | 26 of 26 | 431.6 s | 0 | loaded two pages anew |
+| Opus 5.6 | k1-12240108x | 25 of 26 | 173.2 s | 0 | a page changed between the look and the question; repaired |
+| Opus 5.6 | l1-12240135 | 26 of 26 | 159.1 s | 0 | the film above |
+| Sonnet 5.6 | l1-12240135 | 26 of 26 | 135.7 s | 0 | |
+| Opus 5.6 | l2-12240135 | 26 of 26 | 181.1 s | 0 | |
+| Opus 5.6 | l3-12240135 | 26 of 26 | 163.0 s | 0 | |
+| Opus 5.6 | 916e45e504 | 26 of 26 | 178.2 s | 0 | |
+| Haiku 5.5 | 121ae061af | 26 of 26 | 201.4 s | 6 | |
+| Sonnet 5.6, in Brave | 60f3265f90 (6 pages) | 6 of 6 | 31.0 s | 0 | |
+
+The office page in the same night: 18 whole jobs, 17 of them with all seven tasks right, in 33.6 to 65.0 s. The one that was not (draw 2da0298795, 6 of 7) left an urgent card where it was: two cards side by side both said "urgent",
+and SwoopDive told the AI only one of them. That board alone, in the same window: wrong 7 times out of 7 before the repair, right 4 times out of 4 after it.
+
+**What to keep in mind:** we wrote both the test and SwoopDive, so we knew the *kinds* of tasks, though never a draw. It has been run on a Mac only.
+
+**Where the time goes** (Opus, draw i1): from the moment the hands are done until the next line comes from the AI, 0.9 s in the middle; that is the AI reading a page it has never seen, and we cannot take it away.
+From a line to the hand that moves: 0.02 s. Where the next thing can be foreseen there is no pause.
+
+```bash
+npm run bench                      # 26 pages, a new draw, with the Claude Code on this computer
+npm run bench -- --office          # the office job
+npm run bench -- --seed abc        # the same draw again, to compare
+npm run bench -- --browser Safari  # in this browser instead of your default one
+npm run bench -- --by-hand         # only opens the page: try it yourself, or with another program
+```
+
+### Jobs in real apps
+
 **Whole jobs with an AI**, from the prompt to the checked result: DeepSeek V4.1 Flash on the same Mac, 23 December 2026, everything run in one go. All 12 came out right.
 
 | Job | Time |
@@ -139,15 +212,15 @@ Most of that time is the AI. In earlier rounds of the same day, with older versi
 that now and then. With Claude, the sum took 4.7 s (Haiku 5.5) and 5.6 s (Sonnet), on a Claude plan and without an API key.
 Try it: `node bin/swoopdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
 
-**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 34 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
+**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 36 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
 
 **Long jobs:** [the films above](#see-it-work), with a real clock in the corner.
 
-The films are single runs, not averages. **Not proven yet:** it has never run on a Windows 10 or 11 PC, and there is no large test over many tasks yet, such as OSWorld.
+The films are single runs, not averages. **Not proven yet:** it has never run on a Windows 10 or 11 PC, and nobody has run it through a large public test such as OSWorld yet.
 
 ## How it compares
 
-As of 23 December 2026. What stands here about others comes from their own pages or from reading their code; "–" means that we did not find it.
+As of 24 December 2026. What stands here about others comes from their own pages or from reading their code; "–" means that we did not find it.
 Something wrong or out of date? Open an issue and we correct it.
 
 ### With ChatGPT Skydive
@@ -157,7 +230,8 @@ Something wrong or out of date? Open an issue and we correct it.
 | Systems | macOS 26 or later; Windows [since 18 December](https://openai.com/index/meet-skydive/) | macOS and Windows |
 | AI | OpenAI's GPT-6.1 Terra, no choice | Claude, OpenAI Realtime, Gemini Live, any service with the OpenAI or the Anthropic format, or a model on your own computer |
 | Price | part of ChatGPT Pro and Business Premium: 5 to 25 hours a week, depending on the plan, then credits | free; you pay for the AI you use, for example your Claude plan |
-| How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | 1 to 3 s with Claude or DeepSeek Flash, for up to 20 steps at once |
+| How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | about 0.7 s (Claude Haiku and Sonnet) and 1.1 s (Opus) to the first line inside a job, measured here; each answer can hold many steps, and the first is carried out at once |
+| The same 26 random pages | 25 of 26, 251 s, 7 wrong clicks (our one run of it, on 23 December) | 26 of 26: 362 s with 26 wrong clicks at the first try, 223 s with none after repairs. New draws since: all 26 on every new draw with the published version, 176 and 180 s with Claude Opus, one wrong click each |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | none for what your prompt names, sending included; 3 seconds before paying and before deleting something you never spoke of |
 | Passwords, one-time codes, "I'm not a robot" checks | – | filled in and answered by the AI itself, without asking you. How often it gets past a CAPTCHA has not been measured |
@@ -165,10 +239,11 @@ Something wrong or out of date? Open an issue and we correct it.
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
 
-**Where Skydive is ahead: reaction.** Its model, GPT-6.1 Terra, is also in OpenAI's API, but Skydive streams live video of the desktop to it on servers tuned for that
-([OpenAI](https://openai.com/index/meet-skydive/)), and so it answers several times faster than any model we can connect. SwoopDive's AI gets a new picture after each
-action or group of actions. SwoopDive makes up for part of that: it sends many steps at once, clicks by name without looking first, and ends a job by itself.
-For work with many small looks, such as a game, Skydive is faster.
+**Where Skydive is ahead: looking.** Its model, GPT-6.1 Terra, is also in OpenAI's API, but Skydive streams live video of the desktop to it on servers tuned for that
+([OpenAI](https://openai.com/index/meet-skydive/)). No other company offers that for its models, so SwoopDive cannot do it. In our run Skydive looked and acted about every 0.75 s and hardly ever stood still for long, and it was the
+quicker one on 17 of the 26 pages: those where a new page only has to be seen and clicked. SwoopDive was quicker on 9, some of them by far (putting things in order, the sliding puzzle, moving targets, the snake),
+because it gives many steps in one answer and lets the computer itself do what can be foreseen. The comparison is not quite fair to either: Skydive ran once, and SwoopDive's second time came after we had
+repaired it on those very pages. The pages are [in this repository](bench/); try both yourself.
 
 ### With other free projects
 
@@ -178,7 +253,7 @@ For work with many small looks, such as a game, Skydive is faster.
 | Works from Claude, without an API key | yes, over MCP | – | over MCP | over MCP | over MCP | over MCP |
 | A plan instead of a key, without another program | Claude, through Claude Code | ChatGPT, through Codex | ChatGPT, through Codex, in part | – | – | – |
 | Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | – | behind your window, on all three | – | background mode, through the app's controls |
-| Steps in one answer | 20 | 8 | 6 | 12 | 1 | 40 |
+| Steps in one answer | up to 100, carried out while they are written | 8 | 6 | 12 | 1 | 40 |
 | Who says "done" | the screen and the files | the AI | a second AI call | a check per step | refused if no step had an effect | a check per step |
 | Password fields | blacked out in the pictures; it fills them itself, with one you gave it, one it made for that site, or one the AI chose | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
 | Before sending, paying, deleting | rules in code, about 10 languages | asks | asks | – | rules in code, several languages | asks, by the button's label |
@@ -203,7 +278,7 @@ program judged the results. Medians of 24 repeats, for each tool the fastest way
 | Calls the AI has to make: sum closed, sum open, form | **1**, **1**, **2** | 3, 4, 6 | **1**, **1**, 3 |
 
 **SwoopDive is not the fastest here.** Part of it is on purpose: it goes to every button with a pointer you can see, where the others set a value directly. All of its 360 results were right.
-In a real job each call also costs an answer of the AI, 1 to 3 s, so few calls matter more than tenths of a second. Not everything worked for the others: Cua Driver's general tool
+In a real job each call also costs an answer of the AI, about 1 s, so few calls matter more than tenths of a second. Not everything worked for the others: Cua Driver's general tool
 got the form wrong 72 of 72 times (its page tool, in the table, never) and one of its two ways to write text worked 3 of 24 times. In earlier runs with older versions
 SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page. The logs: [run 1](https://github.com/faysaliteng/swoopdive-windows-test/actions/runs/51339174957),
 [run 2](https://github.com/faysaliteng/swoopdive-windows-test/actions/runs/51339193874); [the script](https://github.com/faysaliteng/swoopdive-windows-test/tree/bench). The other projects were compared by reading, not by running.
@@ -296,7 +371,7 @@ Accessibility* and *Screen Recording*.
 `swoopdive mcp` is an MCP server on stdin/stdout. Claude looks at each picture and gives the next step itself, so no
 API key is needed. This is one picture per step, not the live stream described below.
 
-- **Tools:** `swoopdive_start`, `swoopdive_step` (click, drag, type, key, scroll, open, wait, look, point), `swoopdive_steps` (up to 20
+- **Tools:** `swoopdive_start`, `swoopdive_step` (click, drag, type, key, scroll, open, wait, look, point), `swoopdive_steps` (up to 100
   at once), `swoopdive_finish`, `swoopdive_stop`. One job at a time; a job can move between browsers and apps with `open`.
 - **By name.** A click can name its control ("Save") instead of giving a point; it is then found by what is written on it, also in a
   menu that is just opening. `wait` waits for a text to come or to go, and `look` with a point enlarges small print.
@@ -308,7 +383,7 @@ API key is needed. This is one picture per step, not the live stream described b
 - **What Claude sees:** the whole screen, whichever app is in front, without the host app's own windows. Everything else
   that is visible is in the pictures, and they become part of the conversation with Claude: close what it should not see.
 - **Your prompt is the permission.** Nobody is asked anything on the way. It sends without a stop, and deletes or quits
-  without one when your prompt speaks of it. Before it deletes for good or quits what you never named, does what your prompt forbids, or runs a line
+  without one when your prompt speaks of it. Before it deletes for good or quits what you never named (once in a job for each kind, not at every single thing), does what your prompt forbids, or runs a line
   such as `rm` or `sudo` that does not stand in your prompt, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
   It pays only when your prompt speaks of buying or paying, after such a pause. Lines that would wipe a disk or run a remote script are refused.
 - **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, SwoopDive makes one of 20
@@ -339,6 +414,11 @@ the app's menu, so that yours is never touched.
 
 ## How it works on its own
 
+- **A language for the hands.** The screen reaches the AI as a text that goes on: first everything, then only what is different ("`Next` is new, `Save` is gone, the ball moves right"), with the
+  place of each thing. The AI answers in lines such as `click Save`, `drag Card 3 to Done` or `type Hello`, and each line is carried out as soon as it is written. While the hands still work, the AI already gets what changed. A
+  model needs nothing for this but to write text, so it works without function calling and without eyes too.
+- **Reflexes.** Some things are too quick for any AI on the other end of a line. For those it writes what to watch for, once, and the computer does the rest: catch what moves, press at the right moment, steer round
+  a board, click the same kind of thing each time a new one comes. These react in about 0.05 s.
 - **With a live model.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
   something changes); its function calls run the moment they arrive. That needs an **OpenAI Realtime** key (`gpt-realtime-2.1`)
   or a **Gemini Live** key.
@@ -442,8 +522,10 @@ providers/          the provider interface, six adapters, the realtime transport
 src/                perception (ax-snapshot, grounding, perceive, watch, web), the live loop (live-loop),
                     chat-model helpers (planner, model, loop; not used by a run), safety (gate, judge, grants), input (monitor, native*), journal, voice
 src/mcp.js          the MCP server for Claude (with caller-session, dialog and badge)
-src/claude-driver.js  jobs through the Claude Code of this computer
+src/claude-lines.js   jobs through the Claude Code of this computer; src/chat-driver.js through any AI service; src/line-driver.js the flow both share,
+                    src/hand-lines.js its language, src/screen-stream.js the screen as a text that goes on
 scripts/speed.js    the speed test: npm run speed
+bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
 bin/swoopdive.js     the CLI demo
@@ -457,7 +539,8 @@ test/               runs with `npm test`; the one test that needs a live server 
 npm test                              # every test, no network, no real home folder touched
 SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
-node test/windows-live.js pictures    # Windows only: 34 checks in real apps
+npm run bench                         # the random test, with your AI; uses the browser for about three minutes
+node test/windows-live.js pictures    # Windows only: 36 checks in real apps
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.

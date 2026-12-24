@@ -48,8 +48,10 @@ function pagesOf(told) {
   }
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 }
-/** The office page compares its own state with what it should be: `{ jobs, seconds, wrong: [names] }`, or null when Finish was not pressed. */
-function officeOf(told) { const f = told.find((x) => x.k === 'finish'); return f ? { jobs: f.jobs, seconds: +(f.ms / 1000).toFixed(1), wrong: f.bad, clicks: told.filter((x) => x.k === 'down').length } : null; }
+/** Which task a wrong thing belongs to: four settings that were not saved are one task that went wrong. */
+const taskOf = (b) => (/^setting /.test(b) ? 'settings' : /^card /.test(b) ? 'board' : /^calendar /.test(b) ? 'meet' : /^total /.test(b) ? 'sum' : /^mail Prize/.test(b) ? 'spam' : /^mail /.test(b) ? 'reply' : b.split(':')[0]);
+/** The office page compares its own state with what it should be: `{ jobs, right, seconds, wrong: [names] }`, or null when Finish was not pressed. */
+function officeOf(told) { const f = told.find((x) => x.k === 'finish'); return f ? { jobs: f.jobs, right: Math.max(0, f.jobs.length - new Set(f.bad.map(taskOf)).size), seconds: +(f.ms / 1000).toFixed(1), wrong: f.bad, clicks: told.filter((x) => x.k === 'down').length } : null; }
 
 function openPage(url, browser = '') {
   if (process.platform === 'win32') return execFile('rundll32.exe', ['url.dll,FileProtocolHandler', url], () => {});
@@ -81,7 +83,7 @@ async function main(argv) {
   s.close();
   let result;
   if (office) {
-    result = officeOf(s.told); console.log(result ? `${result.jobs.length - result.wrong.length} of ${result.jobs.length} tasks right in ${result.seconds} s, ${result.clicks} clicks${result.wrong.length ? `; wrong: ${result.wrong.join(', ')}` : ''}` : 'Finish was never pressed.');
+    result = officeOf(s.told); console.log(result ? `${result.right} of ${result.jobs.length} tasks right in ${result.seconds} s, ${result.clicks} clicks${result.wrong.length ? `; wrong: ${result.wrong.join(', ')}` : ''}` : 'Finish was never pressed.');
   } else {
     const list = pagesOf(s.told); for (const [i, x] of list.entries()) console.log(`${String(i + 1).padStart(3)}  level ${x.level}  ${x.page.padEnd(22)} ${x.solved ? 'yes' : 'NO '} ${String(x.seconds).padStart(6)} s${x.wrong ? `  ${x.wrong} wrong` : ''}`);
     result = { pages: list, solved: list.filter((x) => x.solved).length, of: +own.count, seconds: +list.reduce((n, x) => n + x.seconds, 0).toFixed(1), wrong: list.reduce((n, x) => n + x.wrong, 0) };
