@@ -206,7 +206,7 @@ test('app: the CAPTCHA tick is off until the user sets it; then every way of wor
 });
 
 test('the package for the Microsoft Store: the same files, its own identity, all three names or none', () => {
-  const { storeConfig } = require('../app/store.cjs'); const { build } = require('../app/package.json'); const c = storeConfig({});
+  const { storeConfig } = require('../app/store-package'); const { build } = require('../app/package.json'); const c = storeConfig({});
   assert.deepStrictEqual(c.files, build.files); assert.strictEqual(c.afterPack, build.afterPack); assert.deepStrictEqual(c.win.target, [{ target: 'appx', arch: ['x64', 'arm64'] }]); assert.match(c.appx.identityName, /Test$/); assert.deepStrictEqual(c.appx.capabilities, ['runFullTrust', 'microphone']);
   const all = { SWOOPDIVE_STORE_IDENTITY: 'A.B', SWOOPDIVE_STORE_PUBLISHER: 'CN=1', SWOOPDIVE_STORE_PUBLISHER_NAME: 'A' }; assert.deepStrictEqual([storeConfig(all).appx.identityName, storeConfig(all).appx.publisher], ['A.B', 'CN=1']);
   assert.throws(() => storeConfig({ ...all, SWOOPDIVE_STORE_PUBLISHER: '' }), /not complete/); assert.throws(() => storeConfig({ ...all, SWOOPDIVE_STORE_PUBLISHER: '1' }), /CN=/);
