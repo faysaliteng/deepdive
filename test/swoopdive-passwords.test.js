@@ -147,11 +147,6 @@ test('live: what the model types into a password field itself stands in no log a
   assert.strictEqual(at({ cmd: 'type', text: 'rm -rf /' }, null, { app: { name: 'Terminal', bundleId: 'com.apple.Terminal' } }), 'deny');
 });
 
-test('live: the temporary mail address: every action goes where it says, also in the words the MCP tools use', async () => {
-  const asked = []; const mail = { create: async () => { asked.push('new'); return { address: 'a@b.example' }; }, address: () => 'a@b.example', inbox: async () => { asked.push('inbox'); return []; }, read: async (id) => { asked.push(`read ${id}`); return { id }; }, wait: async (o) => { asked.push(`wait ${o.timeoutMs}`); return { found: true, code: '123456' }; } };
-  const pc = computer({ controls: [], deps: { mail } }); await pc.begin('open an account'); assert.strictEqual((await pc.do('mail', { action: 'new' })).address, 'a@b.example'); assert.strictEqual((await pc.do('mail', { mail: 'wait', ms: 5000 })).code, '123456'); await pc.do('mail', { mail: 'read', id: '7' }); await pc.end();
-  assert.deepStrictEqual(asked, ['new', 'wait 5000', 'read 7']);
-});
 
 /** A form for a new account: a name, a password, and the password again. */
 const signUp = (deps, site = 'shop.example') => { const all = [{ kind: 'field', role: 'AXTextField', label: 'User name', x: 100, y: 50 }, field({ label: 'Choose a password', site }), field({ label: 'Repeat it', y: 150, site })];

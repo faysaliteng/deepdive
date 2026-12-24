@@ -555,6 +555,7 @@ API key is needed. This is one picture per step, not the live stream described b
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
   to save the password itself, SwoopDive answers "Not Now"; when the question comes late, the AI may answer it, or it is left to you.
+- **Checks that a person is there stay yours.** At "I'm not a robot", a reCAPTCHA or an hCaptcha SwoopDive stops, the sign says that it is your turn, and it goes on when you have done it. It does not solve them, and it makes no throw-away email addresses: a new account gets the address you give.
 - **One-time codes.** SwoopDive types one-time and verification codes itself. Card numbers stay yours to type, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.

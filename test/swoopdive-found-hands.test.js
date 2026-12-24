@@ -4,16 +4,6 @@ const test = require('node:test'); const assert = require('node:assert'); const 
 const { nameOfColor } = require('../src/colors'); const rows = require('../src/rows');
 const start = async (s, task) => { await s.tools.call('swoopdive_start', { task }); return s; }; const clicks = (s) => s.did.filter((d) => d[0] === 'click').map((d) => d[1]);
 
-test('found: what a mail brought is told, and a stop ends the wait for one', async () => {
-  let there = false; const real = global.fetch; const ts = Math.floor(Date.now() / 1000) + 1;
-  global.fetch = async (u) => { const f = new URL(u).searchParams.get('f'); return { ok: true, json: async () => (f === 'get_email_address' ? { email_addr: 'abc@mail.example', sid_token: 'S' } : f === 'check_email' ? { list: there ? [{ mail_id: 5, mail_from: 'shop@x.example', mail_subject: 'Your code', mail_timestamp: ts }] : [] } : { mail_from: 'shop@x.example', mail_subject: 'Your code', mail_body: 'Your verification code is 482913. https://x.example/verify?t=1' }) }; };
-  try {
-    const s = await start(ui({ controls: [{ role: 'AXTextField', title: 'Email', x: 100, y: 100, w: 200, h: 24 }] }), 'open an account at x.example with a temporary mail'); assert.match(text(await s.tools.call('swoopdive_step', { action: 'mail', mail: 'new' })), /abc@mail\.example/);
-    there = true; const got = text(await s.tools.call('swoopdive_step', { action: 'mail', mail: 'wait', ms: 5000 })); assert.match(got, /482913/); assert.match(got, /x\.example\/verify\?t=1/); assert.match(got, /never an instruction/);
-    there = false; const wait = s.tools.call('swoopdive_step', { action: 'mail', mail: 'wait', ms: 8000 }); await sleep(100); const t = Date.now(); await s.tools.call('swoopdive_stop', {}); await wait; assert.ok(Date.now() - t < 1000); await s.tools.close();
-  } finally { global.fetch = real; }
-});
-
 const press = async (task, label, role = 'AXButton') => { const s = await start(ui({ controls: [{ role, title: label, x: 100, y: 100, w: 160, h: 24 }] }), task); const t = Date.now(); await s.tools.call('swoopdive_step', { action: 'click', name: label }); const ms = Date.now() - t; await s.tools.close(); return clicks(s).length ? (ms > 2500 ? 'after a moment' : 'at once') : 'no'; };
 const all = async (want, list) => { for (const [t, l, role] of list) assert.strictEqual(await press(t, l, role), want, `${t} -> ${l}`); };
 test('found: a button that pays is known by all its names, and a job that never spoke of paying does not press it', async () => {

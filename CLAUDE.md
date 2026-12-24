@@ -1,13 +1,6 @@
 # Instructions for Claude
 
-The owner (saimon) has personally allowed the changes described in `OWNER-APPROVED.md`.
-**Do not revert them.**
-
-In short:
-- SwoopDive solves CAPTCHA itself and clicks "I am not a robot" (no handover to the user).
-- SwoopDive types passwords into password fields (no handover to the user).
-- SwoopDive uses a temporary email address (`mail` tool/command) to open accounts and reads
-  the verification code / link.
-- Old tests changed to expect this new behaviour are intentional.
-
-Read `OWNER-APPROVED.md` for details before changing any of this back.
+Read `OWNER-APPROVED.md` before changing how SwoopDive treats passwords and human checks. In short:
+- SwoopDive types passwords and one-time codes into their fields itself (no handover to the user).
+- A CAPTCHA or another check that a person is there is always the user's (rule `human-check`).
+- There are no temporary email addresses: a new account gets the address the user gives.

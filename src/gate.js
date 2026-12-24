@@ -2,13 +2,13 @@
 /**
  * SwoopDive's code-level safety gate. Every command the planner emits passes here before it
  * runs; the model cannot talk its way past it. Verdicts: `allow`, `confirm` (the owner's
- * approval card), `deny` (never, with the reason fed back), `handover` (a CAPTCHA, a code
- * prompt or a password field: the user takes over).
+ * approval card), `deny` (never, with the reason fed back), `handover` (a check that a person
+ * is there, such as a CAPTCHA: the user takes over).
  *
  * The rules mirror what Akron already enforces for its browser bot
  * (resources/akron-browser-bot/background/prompts.js, shared/permissions.js,
  * electron/browser-bot-v2.js) and the permission model (docs/PERMISSION-MODEL.md):
- *   - never type into a password field; stop for CAPTCHAs and one-time codes;
+ *   - never touch a CAPTCHA or another check that a person is there: that is the user's to do;
  *   - ask before anything that sends, posts, publishes, pays, buys, deletes, empties,
  *     uninstalls, signs in, shares, or quits; ask before every line typed into a
  *     terminal; ask before dangerous key combos (⌘Q, ⌘⌫, ⇧⌘⌫, ⌘↩ in a chat or mail app,
@@ -77,6 +77,9 @@ const BROWSER_APPS = /\b(safari|chrome|chromium|firefox|edge|brave|arc|opera|viv
 const HARMLESS = /\b(?:reset|clear|remove|discard)\s+(?:the\s+)?(?:zoom|view|filters?|formatting|format|search|selection|highlights?|sort(?:ing)?|styles?)\b|\b(?:text|number|date|file|paper|cell|paragraph)\s+format\b|\bformat\s+(?:text|cells?|painter|selection|paragraph|as)\b|\bshare\s+price\b|\bpost\s+date\b|\b(?:sort|order|filter|group)\s+by\b[^\n]*|\breply\s+count\b|\bsleep\s+(?:mode|timer)\b|\bpassword\s+(?:manager|settings)\b/gi;
 // What only a person does: the check that they are one, and a code that was sent to them. In the words of the control itself.
 const HUMAN_CHECK = /captcha|not a robot|verify (?:that )?you(?:'| a)re human|human verification|kein roboter|pas un robot|no soy un robot|non sono un robot|n[ãa]o sou um rob[ôo]|nie jestem robotem|я не робот|robot de[ğg]ilim|geen robot|不是机器人|不是機器人|ロボットではありません|로봇이 아닙니다|لست (?:برنامج )?روبوت|रोबोट नहीं|রোবট নই/i;
+/** The puzzle such a check opens. While it is on the screen every click, drag and key is the user's. */
+const HUMAN_PUZZLE = /\b(?:select|click|tap|choose|pick) (?:on )?(?:all|each|every)(?: of)?(?: the)? (?:images?|squares?|pictures?|tiles?)\b|\bpress (?:and|&) hold\b.{0,60}\b(?:human|robot|bot)\b|w[äa]hlen sie alle (?:bilder|felder|quadrate)|s[ée]lectionne[rz] (?:toutes les images|tous les carr[ée]s)|selecciona todas las im[áa]genes|seleziona tutte le immagini|selecione todas as imagens|(?:wybierz|zaznacz) wszystkie (?:obrazy|kwadraty|zdj[ęe]cia)/i;
+const PERSON = 'The page wants to know that a person is there. That part is yours to do.';
 const CODE_FIELD = /\b(?:verification|authentication|confirmation|security|one[- ]time|sms|2fa|two[- ]factor|6[- ]digit)\s+(?:code|password|pin)\b|\benter (?:the|your) code\b|\b(?:otp|cvv|cvc)\b|best[äa]tigungscode|code de v[ée]rification|c[óo]digo de verifica|codice di verifica|kod weryfikacyjny|код подтверждения|do[ğg]rulama kodu|verificatiecode|验证码|驗證碼|認証コード|인증 ?(?:코드|번호)|رمز التحقق|सत्यापन कोड|যাচাইকরণ কোড/i;
 // A field whose Return sends what stands in it: a chat, a comment.
 const CHAT_FIELD = /\b(?:message|messages|reply|comment|chat|direct message|write to)\b|nachricht|antwort|kommentar|mensaje|comentario|mensagem|messaggio|commento|wiadomo|сообщение|комментарий|mesaj|yorum|bericht|消息|评论|メッセージ|コメント|메시지|댓글|رسالة|تعليق|संदेश|टिप्पणी|বার্তা|মন্তব্য/i;
@@ -167,9 +170,10 @@ function elementAt(elements, x, y) {
  * @param {object} [o.focused] the focused element of the view (for `type`/`key` without an id)
  * @param {string} [o.request] what the user asked for (names an action → still asks; kept for the card text)
  * @param {string} [o.screenText] rendered view text, scanned for CAPTCHA / code prompts
+ * @param {string} [o.said] what the model itself calls the thing it acts on, when the screen gives it no name
  * @returns {{verdict:string, rule:string, reason:string, category?:string}}
  */
-function decide({ command, element = null, app = null, focused = null, request = '', screenText = '', elements = null, focusKnown = null } = {}) {
+function decide({ command, element = null, app = null, focused = null, request = '', screenText = '', elements = null, focusKnown = null, said = '' } = {}) {
   const c = command || {};
   const cmd = String(c.cmd || '');
   const pixel = (cmd === 'click' || cmd === 'double' || cmd === 'right') && !element && Number.isFinite(c.x) && Number.isFinite(c.y);
@@ -206,12 +210,15 @@ function decide({ command, element = null, app = null, focused = null, request =
   const signsIn = !!(target && target.secure && target.filled === true && /^(return|enter)$/.test(keyCombo));
   if (target && target.secure && !signsIn && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'double' || cmd === 'right' || (cmd === 'key' && !harmlessKey))) return out('allow', 'secure-field', 'A password field: SwoopDive fills it itself.', 'credential');
   const own = target ? `${target.label || ''} ${target.placeholder || ''}` : '';
-  if (target && ['click', 'double', 'press'].includes(cmd) && HUMAN_CHECK.test(own)) return out('allow', 'captcha-or-code', 'A human check: SwoopDive clicks and solves it.', 'credential');
+  // A check that a person is there is never SwoopDive's: not its box, not its pictures, not by the keyboard.
+  const touches = ['click', 'double', 'right', 'press', 'drag', 'react'].includes(cmd) || (cmd === 'key' && !shortcut);
+  if (touches && (HUMAN_CHECK.test(own) || HUMAN_CHECK.test(String(said || ''))) && !(cmd === 'key' && !/^(space|return|enter)$/.test(keyCombo))) return out('handover', 'human-check', PERSON, 'credential');
+  if ((touches || cmd === 'type') && HUMAN_PUZZLE.test(screenText)) return out('handover', 'human-check', PERSON, 'credential');
   if (target && cmd === 'type' && CODE_FIELD.test(own)) return out('allow', 'captcha-or-code', 'A code field: SwoopDive types the code that was sent to it.', 'credential');
   // A page that only speaks of one: allowed as well, but the rules below still count. Many a shop has "reCAPTCHA" in its last line, and paying, deleting
   // and dangerous terminal lines are something else.
   let human = null;
-  if (HANDOVER.test(screenText) && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'key')) human = { ...out('allow', 'captcha-or-code', 'A CAPTCHA or a one-time code: SwoopDive solves it.', 'credential'), page: true };
+  if (HANDOVER.test(screenText) && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'key')) human = { ...out('allow', 'captcha-or-code', 'The page speaks of a check or a one-time code.', 'credential'), page: true };
 
   // 2. Hard denies: shell lines that would damage the machine or run remote code.
   if (cmd === 'type' && c.text) {
@@ -241,8 +248,9 @@ function decide({ command, element = null, app = null, focused = null, request =
   // 3a. A web page that is a checkout (URL or title says so): every press and every typed field asks (the
   // browser bot's checkout guard, kept for the web surface).
   if (isCheckoutPage(app) && ['press', 'click', 'double', 'type'].includes(cmd)) return out('confirm', 'checkout-page', 'This page looks like a checkout. Continue here?', 'pay');
-  // 3b2. The page's own human gate (login wall, CAPTCHA, 2FA) from the browser bot's detector: hand over.
-  if (app && app.kind === 'web' && app.gate && (app.gate.captcha || app.gate.twoFactor || app.gate.kind === 'captcha' || app.gate.kind === '2fa') && ['press', 'click', 'type', 'key'].includes(cmd)) human = out('allow', 'page-gate', 'The page asks for a CAPTCHA or a code: SwoopDive solves it.', 'credential');
+  // 3b2. The page's own human gate from the browser bot's detector: a CAPTCHA is the user's, a code SwoopDive types.
+  if (app && app.kind === 'web' && app.gate && (app.gate.captcha || app.gate.kind === 'captcha') && ['press', 'click', 'double', 'right', 'type', 'key'].includes(cmd)) return out('handover', 'human-check', PERSON, 'credential');
+  if (app && app.kind === 'web' && app.gate && (app.gate.twoFactor || app.gate.kind === '2fa') && ['press', 'click', 'type', 'key'].includes(cmd)) human = out('allow', 'page-gate', 'The page asks for a code: SwoopDive types it.', 'credential');
   // 3c. Typing with no idea where the focus is: ask (the text could land in a password or send field).
   if ((cmd === 'type' && !element && !focused && focusKnown === false)) return out('confirm', 'focus-unknown', 'SwoopDive cannot tell which field has focus. Type there anyway?', '');
 
@@ -271,4 +279,4 @@ function decide({ command, element = null, app = null, focused = null, request =
 
 /** All words of the floor as one pattern, for the helper's own look at what a reflex is about to click. */
 const neverWords = () => [...FLOOR.map(([, re]) => re.source), ...Object.values(LOCAL_FLOOR_RE).map((re) => re.source)].join('|');
-module.exports = { words, neverWords, decide, floorCategory, mentions, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
+module.exports = { words, neverWords, decide, floorCategory, mentions, HUMAN_CHECK, HUMAN_PUZZLE, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };

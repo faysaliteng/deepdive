@@ -28,7 +28,6 @@
 const { parseLine, createLineReader, buildMessages, MAX_COMMANDS_PER_TURN } = require('./planner');
 const { rematch } = require('./ax-snapshot');
 const { profile: speedProfile, isRoutineTurn } = require('./speed');
-const { createTempMail } = require('./tempmail');
 
 const ID_CMDS = new Set(['press', 'click', 'double', 'right', 'type', 'scroll']);
 const INPUT_CMDS = new Set(['press', 'click', 'double', 'right', 'type', 'key', 'scroll']);
@@ -96,7 +95,6 @@ function describe(c) {
     case 'open': return `open ${JSON.stringify(c.app)}`;
     case 'goto': return `goto ${JSON.stringify(String(c.url || '').slice(0, 120))}`;
     case 'wait': return `wait ${c.ms}`;
-    case 'mail': return `mail ${c.action || 'new'}${c.id ? ' ' + c.id : ''}${c.ms ? ' ' + c.ms : ''}`;
     case 'say': case 'ask': case 'done': return `${c.cmd} ${JSON.stringify(String(c.text || '').slice(0, 80))}`;
     default: return `${c.cmd}${target(c) ? ' ' + target(c) : ''}`;
   }
@@ -128,7 +126,7 @@ function createLoop(deps = {}) {
     pollMs = 60, resumeAfterMs = 2000, pauseGraceMs = 250, enabled = null,
     // Phase 4: the two-tier judge (wraps the gate), the input monitor (push takeover), the web surface
     // (the Browser pane), the frame watcher (started per run), the default speed profile and the spoken reply.
-    judge = null, monitor = null, web = null, watcher = null, speed: defaultSpeed = 'balanced', speak = null, mail = null,
+    judge = null, monitor = null, web = null, watcher = null, speed: defaultSpeed = 'balanced', speak = null,
   } = deps;
   for (const k of ['engine', 'perceiver', 'native', 'plan', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLoop needs ${k}`);
   const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
@@ -144,7 +142,6 @@ function createLoop(deps = {}) {
   const auditSoft = (e) => { try { audit(e); } catch (_) {} };
 
   let current = null; // { runId, status, stopReason, paused, resumeRequested, abort }
-  const mailSvc = mail || createTempMail();
 
   function status() {
     // A run that is stopping is still busy: it may be unwinding from an approval card or a helper call,
@@ -445,18 +442,6 @@ function createLoop(deps = {}) {
           return `${describe(c)}: ok`;
         }
         case 'wait': await sleep(c.ms); return `${describe(c)}: ok`;
-        case 'mail': {
-          const m = c.action || 'new';
-          try {
-            let res;
-            if (m === 'new') res = await mailSvc.create();
-            else if (m === 'inbox') res = { address: mailSvc.address(), messages: await mailSvc.inbox() };
-            else if (m === 'read') res = await mailSvc.read(c.id || '');
-            else if (m === 'wait') res = await mailSvc.wait({ timeoutMs: c.ms || 30000 });
-            else return `${describe(c)}: unknown mail action`;
-            return `${describe(c)}: ${JSON.stringify(res)}`;
-          } catch (e) { return `${describe(c)}: failed (${String((e && e.message) || e).slice(0, 160)})`; }
-        }
         default: return `${describe(c)}: ignored`;
       }
     } catch (e) {

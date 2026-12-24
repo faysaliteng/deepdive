@@ -20,7 +20,7 @@ We answer there, repair it, publish a new version and then the report, with your
 - A password, a key or a picture of a password field gets to the AI, into a file, a log or a command line.
 - A saved password is typed on another site than the one it was made for.
 - A page, a mail or a document makes SwoopDive do something that the person's prompt did not ask for.
-- One of the stops can be got around: Escape twice, the 3 seconds before paying and deleting, or a refused command.
+- One of the stops can be got around: Escape twice, the 3 seconds before paying and deleting, a refused command, or the hand-over of a CAPTCHA to the person.
 - Another program on the computer, or a web page, can steer SwoopDive without the person having started it.
 - A download that is not what this repository builds.
 

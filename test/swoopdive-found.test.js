@@ -2,7 +2,7 @@
 /** Faults that were found by reading SwoopDive part by part, each kept here as the case that showed it. */
 require('./helpers/seal');
 const test = require('node:test'); const assert = require('node:assert'); const os = require('os'); const path = require('path'); const fs = require('fs');
-const { createAgent } = require('..'); const { createJournal } = require('../src/journal'); const { createTempMail, codeOf } = require('../src/tempmail'); const { createVoice } = require('../app/lib/voice'); const { parse } = require('../app/lib/quick');
+const { createAgent } = require('..'); const { createJournal } = require('../src/journal'); const { createVoice } = require('../app/lib/voice'); const { parse } = require('../app/lib/quick');
 const { EventEmitter } = require('events'); const { createHelperClient } = require('../src/helper-client'); const { createWatcher } = require('../src/watch'); const { createWinNative } = require('../src/native');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const NO = { encrypt() { throw new Error('denied'); }, decrypt() { throw new Error('denied'); } };
 
@@ -25,18 +25,6 @@ test('found: a stop while the job is still starting ends it, and nothing is clic
 test('found: who says no to the Keychain can still run a job; nothing is written in the open', async () => {
   const r = await live({ stopAt: 700 }); assert.strictEqual(r.out.status, 'stopped', r.out.message); assert.strictEqual(r.clicks, 1);
   const j = createJournal({ dir: fs.mkdtempSync(path.join(os.homedir(), 'j-')), cipher: NO }); j.append({ at: Date.now(), kind: 'audit' }); assert.ok(!fs.existsSync(j.file));
-});
-
-const mail = (body, fails = 0) => { let t = 1e12; return createTempMail({ now: () => t, sleep: async (ms) => { t += ms; }, fetchFn: async (u) => {
-  const f = new URL(u).searchParams.get('f'); if (f === 'get_email_address') return { ok: true, json: async () => ({ email_addr: 'a@b.example', sid_token: 's' }) }; if (f === 'check_email') return { ok: true, json: async () => ({ list: [{ mail_id: 5, mail_from: 'x@y.example', mail_subject: 's', mail_timestamp: Math.floor(t / 1000) }] }) };
-  return fails-- > 0 ? { ok: false, status: 502 } : { ok: true, json: async () => ({ mail_from: 'x@y.example', mail_subject: 's', mail_body: body }) };
-} }); };
-test('found: the link of a mail is whole, and one failed look does not lose the mail', async () => {
-  const r = await mail('<p>Hi</p><a href="https://site.example/verify?user=1&amp;token=abc">Confirm</a>').wait(); assert.strictEqual(r.link, 'https://site.example/verify?user=1&token=abc');
-  assert.strictEqual((await mail('Your code is 482913', 1).wait()).code, '482913');
-});
-test('found: the code is what stands behind the word, not a year or a house number', () => {
-  for (const [t, code] of [['Your verification code is K7P2QX. © 2026 Example Inc.', 'K7P2QX'], ['Your verification code is AB12CD. Example Inc, 1200 Market Street', 'AB12CD'], ['Your PIN: 5519. Reference 884213', '5519'], ['123456 is your verification code. © 2026 Example', '123456'], ['482913 is the code. 1200 Market Street', '482913']]) assert.strictEqual(codeOf(t), code, t);
 });
 
 test('found: when the speech engine does not start, the microphone is off and it is said', () => {

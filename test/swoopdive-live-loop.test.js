@@ -210,7 +210,7 @@ test('live: the instructions carry the frame contract and the first message the 
   assert.match(first, /640×400/);
   assert.match(instructions({ coords: 'k1000' }), /0–1000/);
   assert.match(ins, /A password field is yours to fill/);
-  assert.ok(TOOLS.find((t) => t.name === 'mail'), 'the mail tool is offered');
+  assert.ok(!TOOLS.find((t) => t.name === 'mail'), 'no throw-away email addresses');
   for (const n of ['click', 'type', 'key', 'scroll']) assert.ok(TOOLS.find((t) => t.name === n).parameters.required.includes('frame_id'), n);
   assert.ok(TOOLS.find((t) => t.name === 'done'));
 });

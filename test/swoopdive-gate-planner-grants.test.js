@@ -29,7 +29,7 @@ test('gate: the lexical floor asks on send / pay / delete / credential / quit co
   assert.strictEqual(gate.decide({ command: { cmd: 'press', id: 'e1' }, element: btn('Save') }).verdict, 'allow');
 });
 
-test('gate: password fields, CAPTCHA and code screens are allowed for SwoopDive to fill', () => {
+test('gate: password fields and code screens are SwoopDive\'s to fill, a CAPTCHA is the user\'s', () => {
   const v = gate.decide({ command: { cmd: 'type', id: 'e1', text: 'hunter2' }, element: { id: 'e1', kind: 'secure field', label: 'Password', secure: true } });
   assert.strictEqual(v.verdict, 'allow');
   assert.strictEqual(v.rule, 'secure-field');
@@ -37,7 +37,7 @@ test('gate: password fields, CAPTCHA and code screens are allowed for SwoopDive 
   assert.strictEqual(w.verdict, 'allow');
   assert.strictEqual(w.rule, 'captcha-or-code');
   const c = gate.decide({ command: { cmd: 'press', id: 'e3' }, element: btn("I'm not a robot"), screenText: '[e3] checkbox "I\'m not a robot"' });
-  assert.strictEqual(c.verdict, 'allow');
+  assert.strictEqual(c.verdict, 'handover');
 });
 
 test('gate: dangerous shell lines are refused outright, other terminal lines ask', () => {

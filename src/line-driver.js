@@ -8,7 +8,7 @@ const { RULES, lastWord, describe, outcome } = require('./claude-driver');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
 
 /** What the owner's rules say about passwords, codes and checks holds in this language word for word. */
-const OWN = RULES.split('\n').filter((l) => /^- (?:A password field is yours|See it through|Do only what the job says)/.test(l)).map((l) => l.replace(/call swoopdive_step with action mail/g, 'write a step with action mail')).join('\n');
+const OWN = RULES.split('\n').filter((l) => /^- (?:A password field is yours|See it through|Do only what the job says)/.test(l)).join('\n');
 const LINES = `You are SwoopDive. You use the user's own computer for them, in any app and any browser. The screen comes to you as text and you answer with what the hands do next.
 - The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on. Two things are never guessed: which one of several is to be deleted, sent or paid for when neither the job nor the screen says it, and facts about the user (name, address, email, dates) that are nowhere to be found. Then leave that undone and write stop with what is missing.
 - ${HOW} Every line of it is one thing: its name, its kind, the x,y of its middle.
@@ -23,7 +23,7 @@ ${HANDS}
 A step that has more to it is one line of JSON:
 {"action":"react","x":320,"y":410,"when":"change","ms":30000}   once, as soon as something changes at that place
 {"action":"turn","dx":300,"dy":0}   a 3D game that holds the pointer; {"action":"key","combo":"w","ms":800} holds a key
-{"action":"click","x":511,"y":413,"hold":"shift"}   {"action":"type","password":"new","user":"kim@example.com"}   {"action":"type","password":"saved"}   {"action":"mail","mail":"new"}`;
+{"action":"click","x":511,"y":413,"hold":"shift"}   {"action":"type","password":"new","user":"kim@example.com"}   {"action":"type","password":"saved"}`;
 const BLIND = '\n- You get no pictures in this job, only the screen in words. When something can only be seen and words do not get you there, write stop and say plainly what is missing. Never guess what a picture shows.';
 /** For somebody who wants to be shown how it is done, the other way of working is made. */
 const TEACH = /\b(?:show|teach|guide|walk) (?:me|us)\b|\bhow (?:do|can|to)\b|zeig|wie (?:kann|mache|geht)|montre[- ](?:moi|nous)|\bcomment (?:puis|peut|peux|pouvons|faire|on fait|je fais)\b|mu[eé]stra(?:me|nos)|\bc[oó]mo (?:puedo|se|hago|hacer|podemos)\b/i;

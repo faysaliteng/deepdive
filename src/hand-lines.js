@@ -57,7 +57,7 @@ const inMs = (n, unit) => Math.round(Number(n) * (unit && /^s/i.test(unit) ? 100
 /** "Record = 1500", "511 413 = 1.5 s": what is pressed, and for how long. A small number without a unit belongs to the name: "Qty = 2". */
 const pressOf = (t) => { const m = /^(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(ms|s|secs?|seconds?)?$/i.exec(String(t).replace(/(=\s*\d{1,3}),(\d{3})(?=\s*(?:ms)?\s*$)/i, '$1$2')); return m && (m[3] || +m[2] >= 200 || AT.test(m[1])) ? [m[1], inMs(m[2], m[3])] : null; };
 const ALL = `${MOD}+a`;
-const ACTIONS = /^(click|drag|type|key|scroll|open|wait|look|point|mail|react|turn)$/;
+const ACTIONS = /^(click|drag|type|key|scroll|open|wait|look|point|react|turn)$/;
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
 function fromJson(a) {
   if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note) ? { steps: all.flatMap((x) => x.steps) } : null; }

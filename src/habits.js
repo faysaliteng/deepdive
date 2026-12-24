@@ -15,7 +15,7 @@ const MOST = 12; const LIKE = 0.6;
 function wayOf(steps, task) {
   const said = plain(task); const out = [];
   for (const s of steps || []) {
-    if (!s || s.action === 'look' || s.action === 'point') continue; if (s.password || s.given || ['mail', 'react', 'turn', 'drag'].includes(s.action)) return null;
+    if (!s || s.action === 'look' || s.action === 'point') continue; if (s.password || s.given || ['react', 'turn', 'drag'].includes(s.action)) return null;
     const x = {}; for (const k of KEEP) if (s[k] !== undefined && s[k] !== '') x[k] = s[k];
     if (['click', 'scroll'].includes(s.action) && !x.name) { if (s.action === 'scroll') continue; if (!s.target) return null; x.name = String(s.target); }
     if (x.name) x.name = String(x.name).slice(0, 80);
