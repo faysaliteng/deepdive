@@ -97,3 +97,13 @@ test('loop: the same click counts as the same also when another next step comes 
   const pc = computer({ controls: [button('Go', 100, 100)], changes: false }); await pc.begin('go'); const go = (n) => pc.do('click', { x: 100, y: 100, target: 'Go', planned: n, thing: { label: 'Go', kind: 'button', of: n }, then: [300 + 40 * n, 300] });
   assert.strictEqual((await go(1)).unchanged, true); assert.strictEqual((await go(2)).unchanged, true); const no = await go(3); assert.strictEqual(no.ok, false); assert.match(no.reason, /same step/); assert.strictEqual(pc.clicks(), 2); await pc.end();
 });
+
+test('loop: a key that waits for an app to settle is not pressed any more after a stop or when the person has taken over', async () => {
+  for (const how of ['input', 'stop']) {
+    const me = person(); let pc = null; let last = 0; let waited = false; const Notes = { name: 'Notes', bundleId: 'com.notes', pid: 8 };
+    pc = computer({ controls: [button('Go', 100, 100)], deps: { monitor: me.monitor, switchSettleMs: 4000, openApp: async () => { pc.front = Notes; return { ok: true }; } }, onSleep: (_, t) => { if (t - last > 1000 && last) { waited = true; if (how === 'stop') me.stop(); else me.hand('key'); } last = t; } });
+    await pc.begin('make a new note'); const o = await pc.do('open', { app: 'Notes', quick: 'fast' }); assert.strictEqual(o.ok, true, o.reason);
+    const r = await pc.do('key', { combo: 'cmd+n', frame_id: o.newest_frame }); assert.ok(waited, 'it waited for the app');
+    assert.deepStrictEqual(pc.calls.filter((c) => c[0] === 'key'), [], how); if (how === 'input') { assert.strictEqual(r.ok, false); assert.match(r.reason, /took over/); } await pc.end();
+  }
+});
