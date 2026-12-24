@@ -360,6 +360,20 @@ and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If 
 npm run app
 ```
 
+### Which AI to use
+
+**We recommend a frontier model.** The hands are the same with every model; how well a hard page goes depends on how well the model thinks.
+
+| AI | What we can say |
+| --- | --- |
+| **Claude Sonnet 5.6** | Recommended. The quickest in our last test: all 26 random pages in 148 s, no wrong click |
+| **Claude Opus 5.6** | Recommended. 51 of 52 random pages, no wrong click |
+| Claude Haiku 5.5 | Cheaper. 51 of 52 random pages, but slower on hard ones and with more wrong clicks |
+| DeepSeek V4.1 Flash | Very quick. All 12 of our [whole jobs](#jobs-in-real-apps) came out right on 23 December; not yet measured since jobs run in one flow |
+| Other frontier models: GPT Sol and Terra, Gemini, Grok, DeepSeek's larger ones | They can be chosen and should do well, but we have not measured them yet |
+
+The model does not have to see pictures: it gets the screen in words. One that can see has an advantage where something is only a picture, such as a photo or a drawing.
+
 ### Voice
 
 Voice is off until you turn it on. The app then fetches one of two speech models, once:
