@@ -145,3 +145,9 @@ test('found: what was done before the AI declined in the middle of its answer is
 test('found: the last words of a stream count too when no line end comes after them', async () => {
   const w = k.screen([B('Send', 100, 200), T('Order 77 confirmed', 300, 50)]); const { r, asked } = await drive(w, 'openai', [[data({ choices: [{ delta: { content: 'done Order 77 confirmed | It is ' } }] }), data({ choices: [{ delta: { content: 'ordered.' }, finish_reason: 'stop' }] }).trimEnd()]]); assert.deepStrictEqual([r.status, r.message, asked.length], ['done', 'It is ordered.', 1]);
 });
+
+test('found: a key that is pressed several times, and keys written with a space or a dash between them', async () => {
+  const K = (combo) => ({ action: 'key', combo }); assert.deepStrictEqual(one('key tab x3'), [K('tab'), K('tab'), K('tab')]); assert.deepStrictEqual(one('key down x 2'), [K('down'), K('down')]); assert.deepStrictEqual(one('press Tab 2 times'), [K('Tab'), K('Tab')]); assert.strictEqual(one('key down x5000').length, 100);
+  for (const l of ['key cmd c', 'key cmd-c', 'key cmd + c', 'press cmd c', 'press cmd+c']) assert.deepStrictEqual(one(l), [K('cmd+c')], l); assert.deepStrictEqual(one('key ctrl-shift-t'), [K('ctrl+shift+t')]); assert.deepStrictEqual(one('key cmd+-'), [K('cmd+-')]); assert.deepStrictEqual(one('key down arrow'), [K('down arrow')]); assert.deepStrictEqual(one('key x'), [K('x')]); assert.deepStrictEqual(one('press Option A'), [{ action: 'click', name: 'Option A' }], 'an answer to a question');
+  const w = k.screen([B('Send', 100, 200), T('A list of names', 300, 50)]); w.onDid = () => w.touch(); const f = k.claude(['key down x3\nkey return\n', 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'take the third' }); await w.tools.close(); assert.deepStrictEqual(w.did.filter((d) => d[0] === 'key').map((d) => d[2].combo), ['down', 'down', 'down', 'return']);
+});

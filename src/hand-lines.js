@@ -69,6 +69,12 @@ function parts(s) {
   const all = []; let deep = 0; let from = 0; let text = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (text) { if (c === '\\') i++; else if (c === '"') text = false; } else if (c === '"') text = true; else if (c === '{') { if (!deep++) { if (/[^\s,]/.test(s.slice(from, i))) return null; from = i; } } else if (c === '}' && !--deep) { try { all.push(JSON.parse(s.slice(from, i + 1))); } catch (_) { return null; } from = i + 1; } }
   return all.length && !deep && !/[^\s,]/.test(s.slice(from)) ? all : null;
 }
+/** "tab", "cmd c" and "ctrl-c" for cmd+c and ctrl+c, "down x3": what is pressed, once or several times. */
+const MODS = '(?:cmd|command|ctrl|control|alt|option|shift|meta|win)';
+function keysOf(t) {
+  const n = /^(\S.*?)\s+(?:[x×]\s*(\d+)|(\d+)\s*(?:x|×|times))$/i.exec(t); const combo = (n ? n[1] : t).replace(/\s*\+\s*/g, '+').replace(new RegExp(`(^|[+\\s-])(${MODS})(?:\\s+|-)(?=\\S)`, 'gi'), '$1$2+').replace(new RegExp(`(\\+${MODS})-(?=\\S)`, 'gi'), '$1+');
+  return { steps: Array.from({ length: n ? Math.max(1, Math.min(100, +(n[2] || n[3]))) : 1 }, () => ({ action: 'key', combo })) };
+}
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
 function fromJson(a) {
   if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note) ? { steps: all.flatMap((x) => x.steps) } : null; }
@@ -102,7 +108,7 @@ function readLine(line) {
     case 'hover': return at(aim(t.replace(/^(?:(?:over|on)\s+(?=\S)|to\s+(?=[-(\d]))/, '')), { hover: true });
     case 'longpress': case 'press': { const p = pressOf(t) || (verb === 'longpress' && t ? [t, 800] : null); if (p) return at(aim(p[0]), { press: Math.max(50, Math.min(10000, p[1])) }); }
     // falls through
-    case 'click': case 'tap': return /^(?:(?:cmd|ctrl|command|control|alt|option|shift)\+\S+|return|enter|escape|esc|tab|space|backspace|page(?:up|down)|f(?:[1-9]|1\d))$/i.test(t) && verb === 'press' ? step({ action: 'key', combo: t }) : at(aim(t));
+    case 'click': case 'tap': return verb === 'press' && /^(?:(?:cmd|ctrl|command|control|alt|option|shift)\s*\+\s*\S+|(?:cmd|ctrl|command|control)(?:-\S+|\s+\S)|(?:return|enter|escape|esc|tab|space|backspace|page(?:up|down)|f(?:[1-9]|1\d))(?:\s+(?:[x×]\s*\d+|\d+\s*(?:x|×|times)))?)$/i.test(t) ? keysOf(t) : at(aim(t));
     case 'double': return at(aim(t.replace(/^click\s+/i, '')), { clicks: 2 });
     case 'right': return at(aim(t.replace(/^click\s+/i, '')), { button: 'right' });
     case 'on': case 'off': return t ? at({ name: bare(t) }, { on: verb === 'on' }) : null;
@@ -110,7 +116,7 @@ function readLine(line) {
     case 'set': case 'slide': { const p = pair(); const o = p && aim(p[0]); return o && /^-?\d+(?:[.,]\d+)?\s*%?$/.test(p[1].trim()) ? step({ action: 'drag', ...o, value: p[1].trim() }) : p && p[1].trim() ? readLine(`fill ${rest}`) : null; }
     case 'pick': { const p = pair(); return p && p[1].trim() ? { steps: [{ action: 'click', ...aim(p[0]) }, { action: 'click', name: bare(p[1]) }] } : null; }
     case 'type': return rest ? step({ action: 'type', text: real(plainQuotes(rest)) }) : null;
-    case 'key': case 'keys': return t ? step({ action: 'key', combo: t.replace(/\s*\+\s*/g, '+') }) : null;
+    case 'key': case 'keys': return t ? keysOf(t) : null;
     case 'scroll': { const p = new RegExp(`^(up|down)?\\s*${NUM}?(?:\\s+lines?)?(?:\\s+at\\s+${NUM}[ ,]+${NUM})?$`, 'i').exec(t); if (!p) return null; const n = p[2] == null ? 20 : +p[2]; return step({ action: 'scroll', dy: /up/i.test(p[1] || '') ? -Math.abs(n) : n, ...(p[3] ? { x: +p[3], y: +p[4] } : {}) }); }
     case 'drag': { const w = /^(.*?)[\s,]+(?:and\s+)?rest\s+(\d+(?:\.\d+)?)\s*(ms|s|secs?|seconds?)?$/i.exec(t); if (w) { const x = readLine(`drag ${w[1]}`); return x && x.steps && x.steps.length === 1 ? { steps: [{ ...x.steps[0], rest: Math.min(10000, inMs(w[2], w[3])) }] } : null; } let n = t.split(/\s*(?:->|→|>)\s*/); if (n.length === 1 && !AT.test(t.split(/\s+to\s+/)[0].trim())) n = t.split(/\s+(?:to|onto|into)\s+/); if (n.length === 2 && !(AT.test(n[0].trim()) && AT.test(n[1].trim()))) { const from = aim(n[0]); const to = aim(n[1]); return from && to ? step({ action: 'drag', ...from, ...(to.x != null ? { x2: to.x, y2: to.y } : { onto: to.name }) }) : null; } const p = t.split(/\s*(?:->|→|>|\bto\b)\s*/).map((x) => AT.exec(x.trim())); return p.length === 2 && p[0] && p[1] ? step({ action: 'drag', x: +p[0][1], y: +p[0][2], x2: +p[1][1], y2: +p[1][2] }) : p.length > 2 && p.every(Boolean) ? step({ action: 'drag', x: +p[0][1], y: +p[0][2], path: p.slice(1).map((q) => [+q[1], +q[2]]) }) : null; }
     case 'wait': if (/^(?:until\s+)?gone[:\s]+\S/i.test(t)) return step({ action: 'wait', text: bare(t.replace(/^(?:until\s+)?gone[:\s]+/i, '')), gone: true, ms: 15000 }); { const n = /^(?:for\s+)?(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)$/i.exec(t) || /^(\d|10|\d\.\d)$/.exec(t); if (n) return step({ action: 'wait', ms: Math.round(n[1] * 1000), full: true }); } const ms = /^(?:for\s+)?(\d+)(?:\s*ms)?$/.exec(t); return ms ? step({ action: 'wait', ms: +ms[1], full: true }) : t ? step({ action: 'wait', text: bare(t.replace(/^(?:until|for)\s+(?=\S)/, '')), ms: 10000 }) : step({ action: 'wait', ms: 1500 });
