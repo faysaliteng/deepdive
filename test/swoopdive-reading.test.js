@@ -34,3 +34,13 @@ test('an open menu that is a window of its own (Windows) is told with its entrie
   const v = words(nodes(true)); assert.match(v, /"File" button 30,70\n"Copy" menu item 400,322\n"Paste" menu item 400,346 \(disabled\)/); assert.doesNotMatch(words(nodes(false)), /Copy|Rename/);
   assert.deepStrictEqual(screenWords({ snapshot: buildSnapshot(raw(nodes(true))), frame: FRAME }).far.map((x) => x.line), ['Rename'], 'and what the list still has further down');
 });
+
+test('a Store app of Windows, whole in a window inside its window, is read and its calculator has its keys; a dialog that also stands under its owner stays apart', () => {
+  const { padOf } = require('../src/keypad'); const keys = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Plus', 'Equals'].map((t, k) => N(10 + k, 2, 'AXButton', t, 110 + (k % 4) * 70, 200 + Math.floor(k / 4) * 50, 60, 40));
+  const store = [N(0, -1, 'AXWindow', 'Calculator', 100, 100, 320, 500), N(1, 0, 'AXWindow', 'Calculator', 100, 100, 320, 32), N(2, 0, 'AXWindow', 'Calculator', 93, 100, 334, 507), N(3, 1, 'AXButton', 'Close Calculator', 380, 100, 40, 32), ...keys];
+  assert.match(words(store), /"Seven" button 350,270/); const s = buildSnapshot(raw(store)); assert.ok(s.elements.every((e) => e.windowIndex === 1)); assert.strictEqual(padOf(s, 1).size, 12);
+  const dialog = (i, p, x, w) => [N(i, p, 'AXWindow', 'Save as', x, 200, w, 300), N(i + 1, i, 'AXButton', 'Save', 700, 460, 80, 24)];
+  const v = buildSnapshot(raw([N(0, -1, 'AXWindow', 'Note', 0, 30, 1200, 700), ...dialog(20, -1, 300, 500), N(5, 0, 'AXButton', 'Bold', 10, 60, 40, 20), ...dialog(30, 0, 293, 514)], { focusedWindow: 'Save as' }));
+  assert.deepStrictEqual(v.elements.map((e) => [e.label, v.windows[e.windowIndex - 1].title]), [['Save', 'Save as'], ['Bold', 'Note']]); assert.doesNotMatch(screenWords({ snapshot: v, frame: FRAME }).text, /Bold/, 'only the dialog is in front');
+  const owner = buildSnapshot(raw([N(0, -1, 'AXWindow', 'Note', 0, 30, 1200, 700), ...dialog(20, -1, 300, 500), N(5, 0, 'AXButton', 'Bold', 10, 60, 40, 20), ...dialog(30, 0, 293, 514)])); assert.doesNotMatch(screenWords({ snapshot: owner, frame: FRAME }).text, /"Save"/);
+});

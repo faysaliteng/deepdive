@@ -83,7 +83,10 @@ function buildSnapshot(raw, o = {}) {
   const byIndex = new Map(nodes.map((n) => [n.i, n]));
   // Each window root gets a number so a line can say which window a control is in.
   const windows = nodes.filter((n) => n.role === 'AXWindow');
-  const windowOf = (n) => { let cur = n; let guard = 0; while (cur && cur.p >= 0 && guard++ < 200) { cur = byIndex.get(cur.p); if (cur && cur.role === 'AXWindow') return cur; } return cur && cur.role === 'AXWindow' ? cur : null; };
+  // A window inside a window is a part of it: a Store app of Windows stands whole in one. Not so where it is told as a window of its own as well, as a dialog is that also stands under its owner (there with its invisible border).
+  const within = (n, r) => { for (let q = n, k = 0; q && k < 200; q = q.p >= 0 ? byIndex.get(q.p) : null, k++) if (q === r) return true; return false; }; const close = (a, b) => ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 34);
+  const apart = new Set(windows.filter((w) => w.p >= 0 && windows.some((r) => !(r.p >= 0) && (r.title || '') === (w.title || '') && close(r, w) && !within(w, r))));
+  const windowOf = (n) => { let found = null; for (let q = n.p >= 0 ? byIndex.get(n.p) : n, k = 0; q && k < 200; q = q.p >= 0 ? byIndex.get(q.p) : null, k++) if (q.role === 'AXWindow') { found = q; if (apart.has(q)) break; } return found; };
   // An open menu that is a window of its own (Windows); its items can stand in one more window inside it.
   const hangs = (w) => { for (let q = w, k = 0; q && k < 200; q = q.p >= 0 ? byIndex.get(q.p) : null, k++) if (q.popup === true) return true; return false; };
   // Reading order inside a window; the focused window's elements come first, then the others in order.
