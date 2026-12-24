@@ -182,3 +182,7 @@ test('found: a service that begins its answer and then falls silent before the f
     const { r } = await drive(w, format, [], 'write to Kim', { fetchFn, silentMs: 300 }); assert.deepStrictEqual([r.status, r.message, n], ['done', 'It is ordered.', 2], format);
   }
 });
+test('found: a call that comes only with the whole answer at the end of the stream is carried out', () => {
+  const m = { text: '', calls: [], used: null }; const read = require('../src/formats').openai.read(m); const call = { id: 'c1', type: 'function', function: { name: 'swoopdive_start', arguments: '{"task":"x"}' } };
+  read({ choices: [{ delta: { content: 'I begin.' }, finish_reason: null }] }); read({ choices: [{ message: { role: 'assistant', content: 'I begin.', tool_calls: [call] }, finish_reason: 'tool_calls' }] }); assert.deepStrictEqual(m.calls.map((c) => [c.name, c.args]), [['swoopdive_start', '{"task":"x"}']]);
+});
