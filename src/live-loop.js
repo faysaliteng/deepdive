@@ -156,7 +156,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, swift = true, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
@@ -599,6 +599,28 @@ function createLiveLoop(deps = {}) {
       }
       return false;
     };
+    /**
+     * An app that still starts can be in front long before it takes keys: what is typed then is lost, and nobody notices. So the first keys wait until
+     * its window has the keyboard, and what nobody could take is never told as done. Returns why not, or ''.
+     */
+    const takesKeys = async () => {
+      if (typeof native.keys !== 'function' || r.mode === 'background') return '';
+      let first = null; let k = null; let told = false; const t1 = now(); const nameOf = (x) => String((x && x.app && x.app.name) || '');
+      while (stillGood() && !r.paused) {
+        try { k = await native.keys(); } catch (_) { return ''; } // a helper that cannot tell types as before, and refuses by itself
+        if (!k || k.ready !== false) break; const ms = now() - t1;
+        if (!first || (k.app && first.app && k.app.pid === first.app.pid)) first = k; else if (first.window !== k.window) break; // from its first picture to its window it is the same app; another one is judged below
+        if (k.soon && ms >= 1500) break;
+        if (!k.soon && ms >= keysMs) { log({ kind: 'no_keys', ms }); return `${nameOf(k) || 'The app'} is open but does not take any keys yet, so nothing was typed`; }
+        if (!told && ms > 1000) { told = true; label(`Here: Waiting: until ${(nameOf(k) || 'the app').slice(0, 40)} takes keys`); }
+        await sleep(40);
+      }
+      if (first) log({ kind: 'keys_waited', ms: now() - t1 });
+      // The frame around a Store app is Windows' own until the app is in it: from then on the same window belongs to the app.
+      const a = k && k.app; const same = a && r.appInfo && r.appInfo.pid !== a.pid && String(r.appInfo.name || '').toLowerCase() === nameOf(k).toLowerCase();
+      if (same && (first ? first.window === k.window : /^applicationframehost\.exe$/i.test(String(r.appInfo.bundleId || '')))) noteApp({ app: a });
+      return '';
+    };
     /** A click into another app's window, or on the Dock or the taskbar, moves the job there: the next key is for that app, not for the one before. */
     const follow = async (appInfo, bar, inPage) => {
       if (!wide || r.app || !r.appInfo) return; const other = !!(appInfo && appInfo.pid > 0 && appInfo.pid !== r.appInfo.pid); if (!other && !bar && !inPage) return;
@@ -874,6 +896,7 @@ function createLiveLoop(deps = {}) {
         emit({ type: 'swoopdive', kind: 'nack', runId: r.runId, command: safe, frameId: fid, why });
         return finish({ ok: false, stale: true, reason: why === 'unknown frame' ? 'unknown frame id; here is a fresh one' : why === 'user input since' ? 'the user acted after that frame; here is a fresh one' : 'the screen changed after that frame; look at the fresh one before the next command' });
       }
+      if (call.name === 'type' || (call.name === 'key' && !/(^|\+)(win|windows|super|meta)(\+|$)|^(alt|cmd|command)\+tab$/i.test(String(a.combo || '')))) { const why = await takesKeys(); if (why) return finish({ ok: false, typed: 0, reason: why }); }
       // Several clicks planned on one picture: what lies under each point is noted before the first step, and has to be there still.
       if (Array.isArray(a.ahead) && fr) { r.plan = []; await makeWay(a.ahead.slice(0, 100).map((p) => (p && p.x != null ? toPoint(p.x, p.y, fr.meta) : null))); for (const p of a.ahead.slice(0, 100)) { const at = p && p.x != null ? toPoint(p.x, p.y, fr.meta) : null; const e = at ? elFromHit(await elementAt(at)) : null; r.plan.push(e ? { under: `${e.kind} "${e.label}"`, el: e, at } : { under: '' }); }
         // The same button in several rows: what stands beside each of them is noted, for the rows may move up.

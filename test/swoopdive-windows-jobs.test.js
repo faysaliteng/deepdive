@@ -246,3 +246,44 @@ test('Windows: an address is not typed blind behind a window that Edge laid over
   m.s.call('key', { combo: 'ctrl+l' }); await settle(); m.s.call('type', { text: 'example.com\n' }); await settle(300);
   assert.deepStrictEqual(m.calls.map((c) => c[1]), ['ctrl+l', 'example.com', 'ctrl+l', 'ctrl+l', 'example.com', 'forwarddelete', 'return'], JSON.stringify([m.calls, m.last()])); assert.strictEqual(m.last().ok, true); await m.end();
 });
+
+// 24 Dec: at its first start Calculator was in front for seconds before it took keys. "open Calculator, wait 2 s, type 12*34, press return" wrote into nothing, and the job was told as done.
+const HOST = { name: 'Counter', bundleId: 'ApplicationFrameHost.exe', pid: 50 }; const INSIDE = { name: 'Counter', bundleId: 'counterapp.exe', pid: 60 };
+/** An app whose frame is in front, and which takes keys `after` ms from now. */
+function starting({ after, platform = 'win32', soon = false, onAsk = () => {}, deps = {} }) {
+  const pc = computer({ front: HOST, controls: [button('Clear', 300, 100)], deps: { platform, ...deps }, native: {
+    keys: async () => { pc.asked = (pc.asked || 0) + 1; onAsk(pc); const ready = pc.now() - pc.from >= after; if (ready && pc.front === HOST && !soon) pc.front = INSIDE; pc.took = pc.took || (ready ? pc.now() : 0); return { ok: true, ready, soon: !ready && soon, window: pc.other || 1, app: pc.front }; },
+    type: async (o) => { pc.calls.push(['type', o, pc.now()]); pc.frame++; return { ok: true }; } } });
+  pc.from = pc.now(); return pc;
+}
+const TYPES = { steps: [{ action: 'type', text: '12*34' }, { action: 'key', combo: 'return' }] };
+
+test('typing waits until the app that was opened really takes keys', async () => {
+  const pc = starting({ after: 3800 }); await pc.begin('multiply'); pc.from = pc.now(); const r = await pc.do('do', TYPES);
+  assert.ok(r.ok, JSON.stringify(r)); const type = pc.calls.find((c) => c[0] === 'type'); assert.ok(type && type[2] - pc.from >= 3800, 'not one letter before'); assert.ok(pc.calls.some((c) => c[0] === 'key'));
+  assert.ok(!pc.calls.some((c) => c[0] === 'activate'), 'the window now belongs to the app inside: it is the same one, nothing has to be brought back'); await pc.end();
+  const ready = starting({ after: 0 }); await ready.begin('multiply'); const t = ready.now(); assert.ok((await ready.do('do', TYPES)).ok); assert.ok(ready.calls.find((c) => c[0] === 'type')[2] - t < 1000, 'an app that takes keys is not waited for'); await ready.end();
+});
+
+test('an app that never takes keys: the step fails in plain words, nothing is typed and nothing is told as done', async () => {
+  const pc = starting({ after: 1e9 }); await pc.begin('multiply'); const t = pc.now(); const r = await pc.do('do', TYPES);
+  assert.strictEqual(r.ok, false, JSON.stringify(r)); assert.match(r.reason, /Counter is open but does not take any keys yet, so nothing was typed/); assert.ok(pc.now() - t >= 15000 && pc.now() - t < 20000, `${pc.now() - t} ms`);
+  assert.deepStrictEqual(pc.calls.filter((c) => c[0] === 'type' || c[0] === 'key'), []); await pc.end();
+  const single = starting({ after: 1e9 }); await single.begin('multiply'); const k = await single.do('key', { combo: 'return' }); assert.strictEqual(k.ok, false); assert.match(k.reason, /does not take any keys yet/); await single.end();
+});
+
+test('while it waits for an app to take keys, Stop ends it, another app in front gets nothing, and the shortcuts of Windows go through', async () => {
+  const stop = starting({ after: 1e9, onAsk: (pc) => { if (pc.asked === 5) pc.loop.stop(); } }); await stop.begin('multiply'); const t = stop.now(); await stop.do('do', TYPES); assert.ok(stop.now() - t < 5000); assert.ok(!stop.calls.some((c) => c[0] === 'type')); await stop.end();
+  const CHAT = { name: 'Chat', bundleId: 'chat.exe', pid: 90 }; const other = starting({ after: 1e9, onAsk: (pc) => { if (pc.asked === 5) { pc.front = CHAT; pc.other = 2; } } }); await other.begin('multiply'); await other.do('do', TYPES);
+  assert.ok(!other.calls.some((c) => c[0] === 'type') || other.calls.some((c) => c[0] === 'activate'), `the letters are for Counter: ${JSON.stringify(other.calls)}`); await other.end();
+  const win = starting({ after: 1e9 }); await win.begin('open the run box'); await win.do('key', { combo: 'win+r' }); assert.ok(win.calls.some((c) => c[0] === 'key' && c[1].combo === 'win+r')); assert.ok(!win.asked); await win.end();
+  // Only a part of the window is still to come (Notepad of Windows 11): a short wait, and then on.
+  const pad = starting({ after: 1e9, soon: true }); await pad.begin('write'); const t2 = pad.now(); assert.ok((await pad.do('type', { text: 'milk' })).ok); assert.ok(pad.calls.find((c) => c[0] === 'type')[2] - t2 < 3000); await pad.end();
+});
+
+test('the Windows helper: no key into a window where nobody takes it, and a point in a page of Chrome’s family is looked up inside its empty frame', () => {
+  const cs = fs.readFileSync(path.join(__dirname, '..', 'native', 'computer-helper-win', 'AkronWinHelper.cs'), 'utf8'); const part = (from, to) => { const i = cs.indexOf(from); assert.ok(i > 0, from); return cs.slice(i, cs.indexOf(to, i)); };
+  assert.match(part('static int Asleep(', 'static void Rested'), /"ApplicationFrameWindow" && \(h == IntPtr\.Zero \|\| PidOf\(h\) == pid\)/); assert.match(part('static void Awake()', 'static bool allMarked'), /throw new HelperError\("not_ready"/); assert.doesNotMatch(part('static int Asleep(', 'static bool allMarked'), /Calculator/i, 'a rule for every app');
+  assert.match(part('static Dictionary<string, object> TypeText(', 'static readonly'), /Awake\(\)/); assert.match(part('static Dictionary<string, object> Key(', 'static Dictionary<string, object> Activity('), /Awake\(\)/);
+  assert.match(part('static AutomationElement At(', 'static bool Chromium('), /name\.Length == 0 && Chromium\(x, y\)/); assert.match(cs, /case "keys": return Keys\(\);/);
+});

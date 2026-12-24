@@ -216,6 +216,7 @@ public static class Helper {
       case "trusted": return D("ok", true, "trusted", true);
       case "browser": return D("ok", true, "name", Browser());
       case "caret": return CaretPlace();
+      case "keys": return Keys();
       case "front": return D("ok", true, "front", AppOf(Native.GetForegroundWindow()), "secureInput", false);
       case "activate": return Activate(Str(r, "app"));
       case "open": return Open(Str(r, "app"), Yes(r, "fresh"));
@@ -634,13 +635,15 @@ public static class Helper {
   /// only the empty frame around it ("PopupHost" for an open menu): so it is looked for inside, from the topmost child down.
   static AutomationElement At(int x, int y) {
     AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return null; e = e.GetUpdatedCache(Ask(TreeScope.Element));
-    try { string role = RoleOf(e); if ((role != "Pane" && role != "Window") || !(ISLAND.IsMatch(e.Current.ClassName ?? "") || ISLAND.IsMatch(e.Current.Name ?? ""))) return e; int asks = 60; AutomationElement d = Inside(e, x, y, ref asks); if (d != null) return d; } catch (Exception) { return e; }
+    // Chrome, Edge and every app built on them (SwoopDive's own too) end at an empty frame as well, once their window was put away and came back.
+    try { string role = RoleOf(e), kind = e.Current.ClassName ?? "", name = e.Current.Name ?? ""; if ((role != "Pane" && role != "Window") || !(ISLAND.IsMatch(kind) || ISLAND.IsMatch(name) || (role == "Pane" && name.Length == 0 && Chromium(x, y)))) return e; int asks = 60; AutomationElement d = Inside(e, x, y, ref asks); if (d != null) return d; } catch (Exception) { return e; }
     // The frame that a point gives may know nothing of what is in it; the same window, asked for by its handle, does: that is how the menu was read.
     try { Native.POINT p; p.X = x; p.Y = y; IntPtr h = Native.WindowFromPoint(p), root = h == IntPtr.Zero ? h : Native.GetAncestor(h, 2);
       foreach (IntPtr w in new IntPtr[] { h, root }) { if (w == IntPtr.Zero) continue; int asks = 90; AutomationElement d = Inside(AutomationElement.FromHandle(w), x, y, ref asks); if (d != null) return d; if (h == root) break; }
     } catch (Exception) { }
     return e;
   }
+  static bool Chromium(int x, int y) { Native.POINT p; p.X = x; p.Y = y; return ClassOf(Native.WindowFromPoint(p)).StartsWith("Chrome_WidgetWin", StringComparison.Ordinal); }
   static AutomationElement Inside(AutomationElement e, int x, int y, ref int asks) {
     if (asks-- <= 0) return null; AutomationElementCollection ch = e.GetUpdatedCache(Ask(TreeScope.Element | TreeScope.Children)).CachedChildren; if (ch == null) return null;
     for (int i = ch.Count - 1; i >= 0; i--) {
@@ -881,13 +884,35 @@ public static class Helper {
   /// writes the newest letter for every one it has not come to yet: "Shopping: milk" became "Shopping:aaaaa". An answer comes
   /// between two of its messages, so the third one says that the letter before is through.
   static void Taken() { IntPtr h = KeysGo(), res; if (h == IntPtr.Zero) return; for (int k = 0; k < 3; k++) if (Native.Nudge(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 400, out res) == IntPtr.Zero) return; }
-  /// Notepad of Windows 11 is in front a moment before its text field has the keyboard: until then letters go nowhere or come garbled.
-  /// Asked once for each window: later its own menus and fields may have the keyboard for as long as they like.
-  static IntPtr awake = IntPtr.Zero;
+  /// A window can be in front before its program takes keys: Windows puts up the frame of a Store app while the app itself still starts, and
+  /// Notepad of Windows 11 shows its window before its text field is there. Until then letters go nowhere, or come garbled. 0: they arrive;
+  /// 1: the part inside that will have the keyboard is still to come, which is worth a short wait; 2: nobody is there who could take them.
+  /// Asked until it was so once for each window: later its own menus and fields may have the keyboard for as long as they like.
+  static readonly Dictionary<IntPtr, uint> awake = new Dictionary<IntPtr, uint>();
+  static IntPtr soonFor; static long soonFrom; // whoever asks, the short wait is there once
+  static bool Most(IntPtr part, IntPtr whole) { Native.RECT a = RectOf(part), b = RectOf(whole); return 2.0 * (a.R - a.L) * (a.B - a.T) > (double)(b.R - b.L) * (b.B - b.T); } // File Explorer has only its bars in such a part, and its list never gives the keyboard to it
+  static int Asleep(IntPtr f) {
+    if (f == IntPtr.Zero) return 1; uint pid = PidOf(f), known; lock (awake) if (awake.TryGetValue(f, out known) && known == pid) return 0;
+    IntPtr h = KeysGo(); int left = 0;
+    if (!Answers(h == IntPtr.Zero ? f : h) || (ClassOf(f) == "ApplicationFrameWindow" && (h == IntPtr.Zero || PidOf(h) == pid))) left = 2;
+    else if (h == IntPtr.Zero || h == f) { bool island = ClassOf(f) == "Notepad"; if (!island) Native.EnumChildWindows(f, delegate (IntPtr c, IntPtr l) { if (Native.IsWindowVisible(c) && CONTENT.IsMatch(ClassOf(c)) && Most(c, f)) { island = true; return false; } return true; }, IntPtr.Zero);
+      if (island) { long t = clock.ElapsedMilliseconds; if (soonFor != f) { soonFor = f; soonFrom = t; } if (t - soonFrom < 1500) left = 1; } }
+    if (left == 0) lock (awake) { if (awake.Count > 300) awake.Clear(); awake[f] = pid; }
+    return left;
+  }
+  static bool Answers(IntPtr h) { IntPtr res; return Native.Nudge(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 300, out res) != IntPtr.Zero || Marshal.GetLastWin32Error() == 5; } // 5: a program of an administrator, which is told in its own words
+  static readonly System.Text.RegularExpressions.Regex CONTENT = new System.Text.RegularExpressions.Regex("DesktopChildSiteBridge|DesktopWindowContentBridge|InputSiteWindow");
+  static void Rested(IntPtr f) { if (f != IntPtr.Zero) lock (awake) awake[f] = PidOf(f); }
+  /// Does the window in front take keys? Answered at once, so whoever waits for it can still be stopped.
+  static Dictionary<string, object> Keys() { IntPtr f = Native.GetForegroundWindow(); int left = Asleep(f); return D("ok", true, "ready", left == 0, "soon", left == 1, "window", f.ToInt64(), "app", AppOf(f)); }
+  /// Before keys are sent, whoever asks for them: what is still to come gets a moment. Never into a window where nobody is there to take them.
   static void Awake() {
-    IntPtr f = Native.GetForegroundWindow(); if (f == IntPtr.Zero || f == awake || ClassOf(f) != "Notepad") return;
-    for (int k = 0; k < 150 && Native.GetForegroundWindow() == f; k++) { IntPtr h = KeysGo(); if (h != IntPtr.Zero && h != f) break; Thread.Sleep(10); }
-    awake = f;
+    IntPtr f = IntPtr.Zero; int left; long first = clock.ElapsedMilliseconds, from = first;
+    for (;;) {
+      IntPtr g = Native.GetForegroundWindow(); long t = clock.ElapsedMilliseconds; if (g != f) { f = g; from = t; }
+      left = Asleep(f); if (left == 0 || t - from >= (left == 1 ? 1500 : 2500) || t - first >= 3000) break; Thread.Sleep(10);
+    }
+    if (left == 1) Rested(f); else if (left == 2 && f != IntPtr.Zero) throw new HelperError("not_ready", (TextOf(f).Length > 0 ? TextOf(f) : "The app in front") + " is open but does not take any keys yet, so nothing was typed");
   }
   static bool allMarked = false; // Ctrl+A was the last thing sent
   /// The keys that write this letter on the keyboard of the window in front: { key, 1 with Shift }; null when it has none of its own
@@ -999,7 +1024,7 @@ public static class Helper {
       IntPtr h = Focused(pid); Native.PostMessage(h, 0x100, new IntPtr(key), IntPtr.Zero); if (hold > 30) Stay(0, 0, hold, false); else if (hold > 0) Thread.Sleep(hold); Native.PostMessage(h, 0x101, new IntPtr(key), IntPtr.Zero);
       Mark(); return D("ok", true, "via", "post-message");
     }
-    Reachable(Native.GetForegroundWindow()); Awake();
+    Reachable(Native.GetForegroundWindow()); if (!mods.Contains(0x5B) && key != 0x5B && !(mods.Contains(0x12) && key == 0x09)) Awake(); // the shortcuts of Windows itself need no app
     foreach (int m in mods) Press(KeyInput(m, false));
     // Held for long it comes up as soon as it is called off. Not a tap: a reflex presses its keys from a thread of its own, while the next request may be there already.
     try { Press(KeyInput(key, false)); if (hold > 30) Stay(0, 0, hold, false); else Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }
