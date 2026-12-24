@@ -956,6 +956,15 @@ function createLiveLoop(deps = {}) {
       if (pt && !r.paused) cursor(pt.x, pt.y, '', false, call.chained ? 70 : undefined);
       if ((aims && !pt) || (((call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null)) && !to)) return finish({ ok: false, reason: 'that point is outside the picture' });
       if (pt && !r.paused && (call.name === 'click' || call.name === 'drag')) { await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); } // what is checked from here on is how it is when the pointer has arrived
+      // What was found by its name is taken where it stands when the pointer is there: a page that was still loading may have pushed it on, and something else lies at the old place.
+      let there = null;
+      for (let k = 0; named && !named.menu && !named.read; k++) {
+        there = await elementAt(pt); if (sameThing(named.el, elFromHit(there))) break;
+        if (k > 2) return finish({ ok: false, stale: true, reason: `"${byName}" is moving all the time; look at the fresh frame` });
+        const from = pt; named = await byItsName(byName); if (!named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
+        pt = named.pt; there = null; if (named.menu || (pt.x === from.x && pt.y === from.y)) break;
+        cursor(pt.x, pt.y, '', false); await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
+      }
       // Aim twice: a click on the whole picture only chooses where to look closer; the click in the enlarged part runs.
       let aimed = !named && call.name === 'click' && r.session.closer && !fr.closer ? elFromHit(await elementAt(pt)) : null;
       // This model names its target well and places it roughly: one control of that very name on the screen is the one it means.
@@ -973,7 +982,7 @@ function createLiveLoop(deps = {}) {
       }
       r.closerInARow = 0; r.closerUntil = 0;
       // A menu of an app that is not in front lies nowhere on the screen: what it says of itself is all there is under the point.
-      let hit = named && named.menu ? { hit: true, app: r.appInfo, node: { role: named.el.role, title: named.el.label } } : pt ? await elementAt(pt) : null;
+      let hit = named && named.menu ? { hit: true, app: r.appInfo, node: { role: named.el.role, title: named.el.label } } : there || (pt ? await elementAt(pt) : null);
       let el = named && named.menu ? named.el : elFromHit(hit); // what was read in the picture is the name of a control that has none of its own
       if (named && named.read && !(el && el.label && !/area|group|image|web/.test(el.kind))) el = { id: 'under', role: '', kind: 'button', value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: null, ...(el || {}), label: named.read };
       // The step before may have moved it: a card is taken off a board, and those below it move up. What was meant is the thing that was told at that place, so it is taken where it stands now.
@@ -1528,6 +1537,8 @@ function cardText(t) { const s = String(t || ''); const v = s.replace(/\r?\n/g, 
 
 /** What lies under the middle of a control is often only its own caption: the words beside a check box, the sign on a button. */
 const caption = (el, own) => { const f = el && el.frame; const o = own && own.frame; const low = (t) => String(t || '').trim().toLowerCase(); return !!(f && o && /text|image|group/.test(el.kind) && f.x >= o.x - 2 && f.y >= o.y - 2 && f.x + f.w <= o.x + o.w + 2 && f.y + f.h <= o.y + o.h + 2 && low(own.label).includes(low(el.label))); };
+/** Is this still the control it was, by its kind and name? One without a name is known by its place. */
+const sameThing = (p, q) => (!p || !q ? !p && !q : p.kind === q.kind && p.label === q.label && (!!p.label || sameRect(p.frame, q.frame)));
 const sameRect = (a, b) => (!a && !b) || !!(a && b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 2));
 /** Some models write a line break out as \\n: at the end always, inside only where it cannot be part of a path or of code. */
 function lineBreaks(text) {
