@@ -8,13 +8,14 @@ const path = require('path');
 const crypto = require('crypto');
 const { Worker } = require('worker_threads');
 
+const CHANGED = 'The download is not the expected file: its maker may have changed it. Try the other speech model, or a newer SwoopDive.';
 const HOST = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/';
 const EU = ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'bg', 'cs', 'da', 'el', 'et', 'fi', 'hr', 'hu', 'lt', 'lv', 'mt', 'ro', 'sk', 'sl', 'sv'];
 const under = (top, files) => Object.fromEntries(Object.entries(files).map(([f, n]) => [`${top}/${f}`, n]));
 const MODELS = {
   quick: {
     name: 'Quick', about: '25 European languages. The fastest answer.', languages: EU, credit: 'Parakeet TDT 0.6B v3 by NVIDIA, Redux by Moondream, CC BY 4.0',
-    file: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8.tar.bz2', bytes: 327703955, sha256: '6f76c0ff70de59cc4f23fa046a7449e6d7448ac6473496e923b2a65afe4dba32',
+    file: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8.tar.bz2', bytes: 327708036, sha256: '3addb2cb422dfb1fcb15678f6f9fe6a5c63b9d4f5a655bc9a06b08cb2eb9225a', // its maker replaced the file on 24 December 2026; the parts used here have the same sizes as before
     files: under('sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8', { 'encoder.int8.onnx': 652282360, 'decoder.int8.onnx': 11845274, 'joiner.int8.onnx': 6355277, 'tokens.txt': 93939 }),
     config: (d) => ({ transducer: { encoder: path.join(d, 'encoder.int8.onnx'), decoder: path.join(d, 'decoder.int8.onnx'), joiner: path.join(d, 'joiner.int8.onnx') }, tokens: path.join(d, 'tokens.txt'), modelType: 'nemo_transducer' }),
   },
@@ -41,9 +42,9 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, host = HOST }) {
       const r = await fetch(host + item.file, { signal, redirect: 'follow' }); if (!r.ok || !r.body) throw new Error(`The download page answered ${r.status}.`);
       if (r.url && !/^https:/.test(r.url)) throw new Error('The download left the secure connection.');
       const sum = crypto.createHash('sha256'); let n = 0; const out = await fs.promises.open(part, 'w', 0o600);
-      try { for await (const c of r.body) { n += c.length; if (n > item.bytes) throw new Error('The download is not the expected file.'); sum.update(c); await out.write(c); step(n); } } finally { await out.close(); }
+      try { for await (const c of r.body) { n += c.length; if (n > item.bytes) throw new Error(CHANGED); sum.update(c); await out.write(c); step(n); } } finally { await out.close(); }
       if (n < item.bytes) throw new Error('The download broke off. Try again.');
-      if (sum.digest('hex') !== item.sha256) throw new Error('The download is not the expected file.');
+      if (sum.digest('hex') !== item.sha256) throw new Error(CHANGED);
       fs.renameSync(part, to);
     } finally { fs.rmSync(part, { force: true }); }
   }
@@ -68,7 +69,7 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, host = HOST }) {
         await get(m, archive, stop.signal, (n) => at((n / m.bytes) * 0.8));
         fs.rmSync(fresh, { recursive: true, force: true }); fs.mkdirSync(fresh, { recursive: true, mode: 0o700 });
         await unpack({ archive, dir: fresh, files: m.files }, stop.signal, (n) => at(0.8 + (n / total) * 0.2));
-        fs.rmSync(home(id), { recursive: true, force: true }); fs.renameSync(fresh, home(id)); if (!has(id)) throw new Error('The download is not the expected file.');
+        fs.rmSync(home(id), { recursive: true, force: true }); fs.renameSync(fresh, home(id)); if (!has(id)) throw new Error(CHANGED);
       } catch (e) { throw stop.signal.aborted ? Object.assign(new Error('The download was stopped.'), { stopped: true }) : e; } finally { fs.rmSync(archive, { force: true }); fs.rmSync(fresh, { recursive: true, force: true }); job = null; }
     },
     stop: () => { if (job) job.stop.abort(); },
