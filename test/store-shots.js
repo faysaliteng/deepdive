@@ -1,10 +1,12 @@
 'use strict';
 /**
- * Pictures of the installed Store package for the listing, 1920×1080, with made-up text. After store-live.js, on a machine that is thrown away:
- * it changes the size of the screen. SHOTS=<folder> node test/store-shots.js
+ * Pictures for the listing, 1920×1080, with made-up text. After store-live.js, on a machine that is thrown away: it changes the size of the screen.
+ *   SHOTS=<folder> node test/store-shots.js     the window of the installed Store package
+ *   with SWOOPDIVE_APP_TEST=<this file>, SWOOPDIVE_STORE=1 and SWOOPDIVE_APP_DATA=<folder>, Electron and app/: the floating box at work. It keeps
+ *   itself out of every picture of the screen, so it is taken from the source, where that can be switched off.
  */
-const fs = require('fs'); const path = require('path'); const { spawn, spawnSync } = require('child_process'); const { createAgent } = require('..'); const { createSwoopDiveTools } = require('../src/mcp');
-const out = path.resolve(process.env.SHOTS || '.'); fs.mkdirSync(out, { recursive: true }); const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let n = 0;
+const fs = require('fs'); const path = require('path'); const { spawn } = require('child_process'); 
+const out = path.resolve(process.env.SHOTS || '.'); fs.mkdirSync(out, { recursive: true }); const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let n = process.versions.electron ? 5 : 0;
 const NATIVE = `Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -27,35 +29,51 @@ public static class W {
 '@
 [W]::SetProcessDPIAware() | Out-Null
 `;
-function ps(text) { const f = path.join(require('os').tmpdir(), `shot-${process.pid}.ps1`); fs.writeFileSync(f, `\ufeff${NATIVE}${text}`); const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', timeout: 60000 }); const t = `${r.stdout || ''}${r.stderr || ''}`.trim(); if (t) console.log(t.slice(0, 600)); }
+function ps(text) { const f = path.join(require('os').tmpdir(), `shot-${process.pid}-${Math.random().toString(36).slice(2)}.ps1`); fs.writeFileSync(f, `\ufeff${NATIVE}${text}`); return new Promise((done) => { let t = ''; const c = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f], { windowsHide: true, timeout: 60000 }); for (const o of [c.stdout, c.stderr]) o.on('data', (d) => { t += d; }); c.on('error', done); c.on('close', () => { if (t.trim()) console.log(t.trim().slice(0, 600)); done(); }); }); }
 const shot = (name) => ps(`$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $b.Size); $i.Save('${path.join(out, `listing-${String(++n).padStart(2, '0')}-${name}.png`).replace(/'/g, "''")}'); "${name} $($b.Width)x$($b.Height)"`);
 const place = (name, x, y, w, h) => ps(`$n = 0; Get-Process ${name} -ErrorAction SilentlyContinue | ForEach-Object { $n += [W]::Place($_.Id, ${x}, ${y}, ${w}, ${h}) }; "${name}: $n placed"`);
-(async () => {
-  ps(`$m = New-Object W+M; $m.size = [Runtime.InteropServices.Marshal]::SizeOf($m); [W]::EnumDisplaySettingsW($null, -1, [ref]$m) | Out-Null; $m.w = 1920; $m.hgt = 1080; $m.fields = 0x180000; "screen: $([W]::ChangeDisplaySettingsW([ref]$m, 1))"
-if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null }
-[W]::SystemParametersInfoW(0x9F, 2, [IntPtr]::Zero, 1) | Out-Null
-Get-Process CalculatorApp, Calculator, Notepad, ApplicationFrameHost -ErrorAction SilentlyContinue | Stop-Process -Force`);
-  await sleep(5000);
-  // Behind the windows a plain surface, so that nothing of the machine itself is in the pictures; every other window goes down.
+/** A plain surface behind the windows, so that nothing of the machine itself is in the pictures; every other window goes down. */
+async function backdrop() {
   const back = path.join(require('os').tmpdir(), 'backdrop.ps1');
   fs.writeFileSync(back, `\ufeffAdd-Type -AssemblyName System.Windows.Forms, System.Drawing
 $f = New-Object System.Windows.Forms.Form; $f.FormBorderStyle = 'None'; $f.ShowInTaskbar = $false; $f.StartPosition = 'Manual'; $f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $f.Text = 'Backdrop'
 $f.Add_Paint({ param($o, $e) $r = $o.ClientRectangle; $b = New-Object System.Drawing.Drawing2D.LinearGradientBrush $r, ([System.Drawing.Color]::FromArgb(26, 142, 140)), ([System.Drawing.Color]::FromArgb(8, 46, 107)), 60; $e.Graphics.FillRectangle($b, $r) })
 [System.Windows.Forms.Application]::Run($f)`);
-  ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -notin 'SwoopDive', 'explorer' } | ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }");
-  const cover = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', back], { stdio: 'ignore', windowsHide: true }); await sleep(4000);
+  await ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -notin 'SwoopDive', 'electron', 'explorer' } | ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }");
+  const cover = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', back], { stdio: 'ignore', windowsHide: true }); await sleep(4000); return cover;
+}
+
+/** The window of the installed package. */
+async function installed() {
+  const { createAgent } = require('..'); const { createSwoopDiveTools } = require('../src/mcp');
+  await ps(`$m = New-Object W+M; $m.size = [Runtime.InteropServices.Marshal]::SizeOf($m); [W]::EnumDisplaySettingsW($null, -1, [ref]$m) | Out-Null; $m.w = 1920; $m.hgt = 1080; $m.fields = 0x180000; "screen: $([W]::ChangeDisplaySettingsW([ref]$m, 1))"
+if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null }
+[W]::SystemParametersInfoW(0x9F, 2, [IntPtr]::Zero, 1) | Out-Null
+Get-Process CalculatorApp, Calculator, Notepad, ApplicationFrameHost -ErrorAction SilentlyContinue | Stop-Process -Force`);
+  await sleep(5000); const cover = await backdrop();
   const tools = createSwoopDiveTools({ createAgent }); const say = (r) => r.content.filter((c) => c.type === 'text').map((c) => c.text).join(' ');
   const job = async (steps) => { const r = await tools.call('swoopdive_start', { task: 'use SwoopDive', app: 'SwoopDive', steps }); await tools.call('swoopdive_stop', {}); if (r.isError) console.log(say(r).slice(0, 300)); await sleep(1500); };
-  const field = (text) => [{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text }];
-  place('SwoopDive', 260, 24, 1400, 950); await sleep(1500);
-  await job([...field('Put my packing list into a new note, then sort it by day'), { action: 'click', name: 'Save job' }, { action: 'wait', ms: 6500 }]);
-  await job(field('Open the calendar and put the dentist on Friday at 10')); shot('job');
-  await job([{ action: 'click', name: 'AI and keys' }]); shot('ai');
-  await job([{ action: 'click', name: 'Settings' }]); shot('settings');
-  await job([...field('open Notepad, wait 3 s, type "Packing list: rain coat, boots, camera", press return, type "Train on Friday at 9.40, platform 4", press return, wait 4 s, type "Hotel by the harbour, two nights", wait 2 s'), { action: 'click', name: 'Start' }]);
-  for (let i = 0; i < 7; i++) { if (i === 1) place('Notepad', 110, 70, 1180, 820); shot('works'); await sleep(1200); }
-  await sleep(6000); shot('done');
-  await job([{ action: 'click', name: 'History' }]); shot('history');
-  await job([{ action: 'click', name: 'Settings' }, { action: 'scroll', dy: 20 }, { action: 'wait', ms: 500 }, { action: 'click', name: 'Take it back' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'Job' }]); shot('asks');
-  await tools.close(); cover.kill(); process.exit(0);
-})().catch((e) => { console.log(`FAIL ${e.message}`); process.exit(1); });
+  await place('SwoopDive', 260, 24, 1400, 950); await sleep(1500);
+  await job([{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'Open the calendar and put the dentist on Friday at 10' }]); await shot('job');
+  await job([{ action: 'click', name: 'AI and keys' }]); await shot('ai');
+  await job([{ action: 'click', name: 'Settings' }]); await shot('settings');
+  await job([{ action: 'click', name: 'History' }]); await shot('history');
+  await job([{ action: 'click', name: 'Settings' }, { action: 'wait', ms: 500 }, { action: 'scroll', dy: 20 }, { action: 'wait', ms: 500 }, { action: 'click', name: 'Take it back' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'Job' }]); await shot('asks');
+  await tools.close(); cover.kill(); await ps('Get-Process SwoopDive -ErrorAction SilentlyContinue | Stop-Process -Force');
+}
+
+/** The floating box at work, from the source. */
+exports.unseen = true;
+exports.start = async ({ app, box, service, store }) => {
+  try {
+    const cover = await backdrop(); box.setContentProtection(false); store.set({ history: false }); await sleep(1500);
+    const done = service.call('run', { task: 'open Notepad, wait 5 s, type "Packing list: rain coat, boots, camera", press return, type "Train on Friday at 9.40, platform 4", press return, wait 3 s, type "Hotel by the harbor, two nights", wait 4 s' }); console.log(JSON.stringify(await done).slice(0, 200));
+    for (let i = 0; i < 9; i++) { if (i === 1) await place('Notepad', 110, 70, 1180, 820); await shot('works'); console.log(JSON.stringify(box.getBounds()), box.isVisible()); await sleep(500); }
+    await sleep(3000); await shot('done'); await ps('Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force');
+    console.log(JSON.stringify(await service.call('run', { task: 'open Calculator, wait 4 s, type 12*34, press return, wait 5 s' })).slice(0, 200));
+    for (let i = 0; i < 5; i++) { if (i === 1) await place('ApplicationFrameHost', 330, 90, 620, 830); await shot('calculator'); await sleep(500); }
+    cover.kill();
+  } catch (e) { console.log(`FAIL ${e.stack}`); }
+  await Promise.race([service.close(), sleep(3000)]).catch(() => {}); app.exit(0);
+};
+if (!process.versions.electron) installed().then(() => process.exit(0), (e) => { console.log(`FAIL ${e.message}`); process.exit(1); });

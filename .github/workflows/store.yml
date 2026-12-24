@@ -66,7 +66,10 @@ jobs:
         shell: pwsh
         run: |
           $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k DisablePrivacyExperience 1 -Type DWord
-          Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5; exit 0
+          Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5
+          # GitHub's ARM machine opens a console of its own, "Press any key to install Windows Subsystem for Linux", at some moment. Who does, is written down; then it is closed, also when it comes later.
+          Set-Content watch.ps1 'for ($i = 0; $i -lt 900; $i++) { Get-CimInstance Win32_Process -Filter "Name=''wsl.exe''" | ForEach-Object { $by = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ParentProcessId)"; "$(Get-Date -Format T) $($_.CommandLine) | started $($_.CreationDate) by $($by.Name) $($by.CommandLine)" | Add-Content wsl.txt; Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 1 }'
+          Start-Process pwsh -ArgumentList '-NoProfile', '-File', 'watch.ps1' -WindowStyle Hidden; exit 0
       - name: Signed and installed
         shell: powershell
         run: |
@@ -92,7 +95,10 @@ jobs:
         shell: powershell
         env:
           SHOTS: ${{ github.workspace }}\shots
-        run: node test/store-shots.js; exit 0
+        run: |
+          node test/store-shots.js
+          npm ci --prefix app --no-audit --no-fund 2>&1 | Select-Object -Last 2; $env:SWOOPDIVE_APP_TEST = Resolve-Path test\store-shots.js; $env:SWOOPDIVE_STORE = '1'; $env:SWOOPDIVE_APP_DATA = "$env:RUNNER_TEMP\box"; $env:SWOOPDIVE_APP_LOG = '1'
+          $e = Start-Process app\node_modules\electron\dist\electron.exe app -PassThru -NoNewWindow; if (-not $e.WaitForExit(150000)) { $e.Kill() }; exit 0
       - name: Its parts start from inside the package
         if: always()
         shell: powershell
@@ -104,6 +110,10 @@ jobs:
           Set-Content try.cmd "@set ELECTRON_RUN_AS_NODE=1`r`n@`"$exe`" `"$core`" mcp < `"$PWD\in.txt`" > `"$PWD\out.txt`" 2>&1" -Encoding ascii
           Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId SwoopDive -Command cmd.exe -Args "/c `"$PWD\try.cmd`""; Start-Sleep 10
           Get-Content out.txt | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }; if (-not (Select-String -Path out.txt -Pattern 'serverInfo' -Quiet)) { exit 1 }
+      - name: Consoles that were not ours
+        if: always()
+        shell: pwsh
+        run: if (Test-Path wsl.txt) { Get-Content wsl.txt } else { 'none' }
       - name: Removed again without a trace
         if: always()
         shell: powershell
