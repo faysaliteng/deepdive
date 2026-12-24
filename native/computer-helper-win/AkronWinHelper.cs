@@ -110,6 +110,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr inst, IntPtr id);
   [DllImport("user32.dll")] public static extern IntPtr CreateIconIndirect(ref ICONINFO i);
   [DllImport("user32.dll")] public static extern IntPtr CopyIcon(IntPtr i);
+  [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr i);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);
   [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);
   [DllImport("gdi32.dll")] public static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER i, uint usage, out IntPtr bits, IntPtr sec, uint off);
@@ -1553,7 +1554,7 @@ public static class Helper {
       IntPtr c = b.GetHbitmap(Color.FromArgb(0)), m; using (Bitmap mono = new Bitmap(side, side, PixelFormat.Format1bppIndexed)) m = mono.GetHbitmap();
       Native.ICONINFO i = new Native.ICONINFO(); i.fIcon = false; i.xHotspot = i.yHotspot = tip; i.hbmColor = c; i.hbmMask = m;
       IntPtr cur = Native.CreateIconIndirect(ref i); Native.DeleteObject(c); Native.DeleteObject(m);
-      if (cur != IntPtr.Zero) foreach (uint id in SHAPES) Native.SetSystemCursor(Native.CopyIcon(cur), id); // each call takes its copy
+      if (cur != IntPtr.Zero) { foreach (uint id in SHAPES) Native.SetSystemCursor(Native.CopyIcon(cur), id); Native.DestroyIcon(cur); } // each call takes its copy; this one is ours to free, beside the person there is a new one with every click
     }
   }
   static void Badge() {

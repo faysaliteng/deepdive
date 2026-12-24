@@ -50,3 +50,7 @@ test('hands: while a file is dragged beside the person, their mouse is not held 
 test('pointer: on Windows it sets out from where it stands just now, also when the next place comes while it is on its way', () => {
   const go = part(win, 'go = delegate', '\n    };'); assert.doesNotMatch(go, /from = placed \? new double\[\] \{ to\[0\], to\[1\] \}/); assert.match(go, /double\[\] here = way\(now\); .*from = placed \? here : /); assert.match(part(win, 'Action draw = delegate', 'if (want == null)'), /way\(now\)/, 'drawn and set out by the same reckoning');
 });
+
+test('pointer: on Windows each arrow that is made for the system is freed again', () => {
+  const arrow = part(win, 'static void OurArrow', '\n  }'); assert.match(win, /static extern bool DestroyIcon\(IntPtr \w+\);/); assert.match(arrow, /CreateIconIndirect[\s\S]*Native\.DestroyIcon\(cur\)/); assert.match(arrow, /SetSystemCursor\(Native\.CopyIcon\(cur\), id\)/, 'the system keeps a copy of its own');
+});
