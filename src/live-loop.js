@@ -485,7 +485,7 @@ function createLiveLoop(deps = {}) {
       }
       const there = await awaitApp();
       // The whole screen: from here on whatever is in front counts, so the next click may be in any app (each with its own grant).
-      if (there && wide) r.app = '';
+      if (wide && (there || !named)) r.app = ''; // also when it did not come, or goes by another name: only a job that began with it has nothing else to look at
       return there;
     };
     /** The app that is in front right now, and whether macOS reports secure keyboard entry; null when the layer cannot say. */

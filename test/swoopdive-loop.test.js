@@ -117,3 +117,12 @@ test('loop: a wait on a screen that never rests is not waited out twice', async 
   await pc.do('click', { name: 'Next', quick: 'settle', ...newest() }); waits.length = 0; r = await pc.do('wait', { ms: 1500, ...newest() }); assert.strictEqual(r.ok, true); assert.strictEqual(waits.length, 1, `after steps nobody looked at: ${waits}`);
   waits.length = 0; await pc.do('wait', { ms: 300, quick: 'fast', ...newest() }); assert.strictEqual(waits.length, 1, `between two steps it rests once, too: ${waits}`); await pc.end();
 });
+
+test('loop: an app that came up under another name, or not at all, does not leave the job without an app', async () => {
+  // Asked for as "Writer" it opens and calls itself "Office Writer": by the name it was asked for nobody finds it.
+  const Writer = { name: 'Office Writer', bundleId: 'com.writer', pid: 8 }; let pc = null;
+  const engine = { last: () => null, see: async (o = {}) => { if (o.app && !/^(fake|office writer)$/i.test(o.app)) return null; const elements = pc.controls.map((c, i) => ({ index: i, enabled: true, windowIndex: 1, value: '', ...c, frame: { x: c.x - 10, y: c.y - 10, w: 20, h: 20 }, center: { x: c.x, y: c.y } })); return { snapshot: { snap: 's1', app: pc.front, windowFrame: { x: 0, y: 0, w: 800, h: 500 }, windows: [], away: [], stats: {}, secureFrames: [], elements }, text: 'button "Blank page"' }; } };
+  pc = computer({ controls: [button('Blank page', 100, 100)], deps: { engine, openApp: async () => { pc.front = Writer; return { ok: true }; } } }); await pc.begin('write a letter');
+  const o = await pc.do('open', { app: 'Writer' }); assert.strictEqual(o.ok, false); assert.match(o.reason, /did not open/);
+  const c = await pc.do('click', { name: 'Blank page' }); assert.strictEqual(c.ok, true, c.reason); const w = await pc.do('type', { text: 'Dear Ana' }); assert.strictEqual(w.ok, true, w.reason); await pc.end();
+});
