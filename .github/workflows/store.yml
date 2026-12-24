@@ -97,8 +97,8 @@ jobs:
           SHOTS: ${{ github.workspace }}\shots
         run: |
           node test/store-shots.js
-          cmd /c "npm ci --prefix app --no-audit --no-fund >nul 2>&1"; $env:SWOOPDIVE_APP_TEST = Resolve-Path test\store-shots.js; $env:SWOOPDIVE_STORE = '1'; $env:SWOOPDIVE_APP_DATA = "$env:RUNNER_TEMP\box"; $env:SWOOPDIVE_APP_LOG = '1'
-          $e = Start-Process app\node_modules\electron\dist\electron.exe app -PassThru -NoNewWindow; if (-not $e.WaitForExit(150000)) { $e.Kill() }; exit 0
+          cmd /c "npm ci --prefix app --no-audit --no-fund 2>&1 & node app\node_modules\electron\install.js 2>&1"; $env:SWOOPDIVE_APP_TEST = Resolve-Path test\store-shots.js; $env:SWOOPDIVE_STORE = '1'; $env:SWOOPDIVE_APP_DATA = "$env:RUNNER_TEMP\box"; $env:SWOOPDIVE_APP_LOG = '1'
+          $e = Start-Process (Resolve-Path app\node_modules\electron\dist\electron.exe) app -PassThru -NoNewWindow; if (-not $e.WaitForExit(150000)) { $e.Kill() }; exit 0
       - name: Its parts start from inside the package
         if: always()
         shell: powershell

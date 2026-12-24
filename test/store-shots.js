@@ -58,7 +58,7 @@ Get-Process CalculatorApp, Calculator, Notepad, ApplicationFrameHost -ErrorActio
   await job([{ action: 'click', name: 'AI and keys' }]); await shot('ai');
   await job([{ action: 'click', name: 'Settings' }]); await shot('settings');
   await job([{ action: 'click', name: 'History' }]); await shot('history');
-  await job([{ action: 'click', name: 'Settings' }, { action: 'wait', ms: 500 }, { action: 'scroll', dy: 20 }, { action: 'wait', ms: 500 }, { action: 'click', name: 'Take it back' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'Job' }]); await shot('asks');
+  await job([{ action: 'click', name: 'Settings' }, { action: 'wait', ms: 500 }, { action: 'scroll', dy: 30 }, { action: 'wait', ms: 500 }, { action: 'click', name: 'Take it back' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'Job' }]); await shot('asks');
   await tools.close(); cover.kill(); await ps('Get-Process SwoopDive -ErrorAction SilentlyContinue | Stop-Process -Force');
 }
 
