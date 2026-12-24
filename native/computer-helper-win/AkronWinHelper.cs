@@ -579,14 +579,14 @@ public static class Helper {
     List<object> nodes = new List<object>(), secure = new List<object>();
     int head = 0; bool timedOut = false, truncated = false, inTree = false; string focusedWindow = TextOf(wins[0]);
     for (; head < els.Count; head++) {
-      if (clock.ElapsedMilliseconds > deadline) { timedOut = true; break; }
+      if (clock.ElapsedMilliseconds > deadline) { timedOut = true; if (!whole[head] && !(parents[head] < 0 && Hangs(wins[head], fg))) continue; } // an open menu is always read to its end: it is small, and it is what matters now
       if (head >= maxNodes) { truncated = true; break; }
       if (els[head] == null) { // a window of a program that hangs: its name and its place, from Windows
         Native.RECT w = RectOf(wins[head]); nodes.Add(D("i", head, "p", -1, "d", 0, "role", "Window", "title", Clip(TextOf(wins[head]), 120), "x", w.L, "y", w.T, "w", w.R - w.L, "h", w.B - w.T)); if (head == 0) deadline = clock.ElapsedMilliseconds + budget; continue;
       }
       try {
         AutomationElement e = els[head]; int known;
-        if (parents[head] < 0 && !plain && sizes.TryGetValue(wins[head], out known) && known <= 400) { if (all == null) all = Ask(TreeScope.Subtree); e = e.GetUpdatedCache(all); whole[head] = true; }
+        if (parents[head] < 0 && !plain && (sizes.TryGetValue(wins[head], out known) ? known <= 400 : head > 0 && Hangs(wins[head], fg))) { if (all == null) all = Ask(TreeScope.Subtree); e = e.GetUpdatedCache(all); whole[head] = true; }
         else if (!whole[head]) e = e.GetUpdatedCache(kids);
         els[head] = e; count[roots[head]]++;
         Dictionary<string, object> n = Node(e, head, parents[head], depths[head], fid);

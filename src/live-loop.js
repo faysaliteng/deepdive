@@ -242,13 +242,13 @@ function createLiveLoop(deps = {}) {
       const all = (snap.elements || []).filter((e) => front.has(e) && e.center && !e.secure && isThing(e, t) && kin(String(e.kind || ''), String(t.kind || ''))); const near = (e) => Math.abs(e.center.x - at.x) <= 5 && Math.abs(e.center.y - at.y) <= 5;
       return { here: all.some(near), spots: all.filter((e) => !near(e)) };
     };
-    async function appSnapshot() {
+    async function appSnapshot(whole = false) {
       if (!engine) return null;
       try {
         // Some apps take seconds to tell their controls (LibreOffice on Windows): a window that was slow is read in short
         // from then on. What a full reading found of password fields stays masked while that window stands where it was.
         const key = (x) => `${(x.app || {}).pid}|${x.focusedWindow || ''}|${JSON.stringify(x.windowFrame || null)}`;
-        let v = await engine.see({ app: r.app || undefined, budgetMs: r.slow.size ? 350 : undefined, maxElements: 400 });
+        let v = await engine.see({ app: r.app || undefined, budgetMs: r.slow.size && !whole ? 350 : undefined, maxElements: 400 });
         let known = r.slow.get(key(v.snapshot));
         const cut = (v.snapshot.stats || {}).timedOut;
         if (!known && cut && r.slow.size) v = await engine.see({ app: r.app || undefined, maxElements: 400 });
@@ -649,9 +649,9 @@ function createLiveLoop(deps = {}) {
     /** The words and controls of the last look, to tell later what has come up since. */
     const wordsNow = () => new Set((((r.lastView && r.lastView.v && r.lastView.v.snapshot) || {}).elements || []).filter((e) => e.label && /text|heading|button|link|alert|dialog/.test(e.kind) && !/field|area/.test(e.kind)).map((e) => String(e.label)));
     const byItsName = async (name) => {
-      let near = []; let many = 0; let covers = null; let count = 0; let grewAt = now(); let shown = false; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+      let near = []; let many = 0; let covers = null; let count = 0; let grewAt = now(); let shown = false; let whole = 0; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
       for (const t1 = now(); stillGood() && !r.paused;) {
-        const [snap, menu] = await Promise.all([appSnapshot(), inMenus(name, true)]); noteApp(snap);
+        const [snap, menu] = await Promise.all([appSnapshot(whole === 1), inMenus(name, true)]); noteApp(snap); if (whole === 1) whole = 2;
         if (menu) return menu; // an open menu lies on top of everything else
         const front = frontWindows(snap); const hereabouts = (e) => !e.windowIndex || front.has(e);
         const all = ((snap && snap.elements) || []).filter((e) => hereabouts(e) && e.enabled !== false && e.label && e.center);
@@ -672,6 +672,7 @@ function createLiveLoop(deps = {}) {
           covers = { what: el && el.label && !/web area|window/.test(el.kind) ? `"${String(el.label).slice(0, 60)}"` : '' };
         } else covers = null;
         if (!own.length) {
+          if (!whole && ((snap && snap.stats) || {}).timedOut) whole = 1; // a slow window was read only in part: once to its end, before the name is given up
           const bar = await inMenus(name, false); if (bar) return bar;
           // No control, but words that stand alone and say just that, once: a card, a letter, an entry of a list the page has drawn itself.
           const said = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !out.has(e.index));
@@ -692,7 +693,7 @@ function createLiveLoop(deps = {}) {
         if (all.length > count) { count = all.length; grewAt = now(); }
         const page = all.find((e) => /text area|web area/.test(e.kind) && e.frame && e.frame.w > 300 && e.frame.h > 200);
         const loading = gate.isBrowser(r.appInfo) && (now() - grewAt < 800 || (page && !all.some((e) => e !== page && e.center.x > page.frame.x && e.center.x < page.frame.x + page.frame.w && e.center.y > page.frame.y && e.center.y < page.frame.y + page.frame.h)));
-        if (now() - t1 > (loading ? 4500 : 1500)) break;
+        if (whole !== 1 && now() - t1 > (loading ? 4500 : 1500)) break;
         await sleep(100);
       }
       if (many === 1 && covers) return { why: `"${name}" is there, but something lies over it${covers.what ? `: ${covers.what}` : ''}. Close that first` };

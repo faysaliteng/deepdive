@@ -50,3 +50,9 @@ test('hands: an open menu that is a window of its own (Windows 11) is found by n
   assert.deepStrictEqual(await run(true, 'Show', [show]), [true, [360, 350]]); assert.deepStrictEqual(await run(true, 'Details', details), [true, [360, 300]], 'the menu lies on top');
   assert.deepStrictEqual(await run(false, 'Show', [show]), [false, null], 'another window is not in front');
 });
+
+test('hands: a window that is slow to tell its controls is read to its end once, before a name in it is given up', async () => {
+  const pc = computer({ controls: [button('Top', 100, 100), button('Show', 300, 300)] }); pc.slow = ['Show']; await pc.begin('show the endings'); assert.strictEqual((await pc.do('click', { name: 'Top' })).ok, true); pc.reads = [];
+  assert.strictEqual((await pc.do('click', { name: 'Show' })).ok, true); assert.ok(pc.reads[0] > 0 && pc.reads.includes(0), 'in short first, then whole'); pc.reads = [];
+  assert.strictEqual((await pc.do('click', { name: 'Nowhere' })).ok, false); assert.strictEqual(pc.reads.filter((x) => x === 0).length, 1, 'once, not over and over'); await pc.end();
+});
