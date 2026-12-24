@@ -723,7 +723,7 @@ public static class Helper {
   [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int n);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool PeekNamedPipe(IntPtr h, IntPtr b, uint n, IntPtr read, out uint there, IntPtr left);
   /// Something came in (the user has stopped it), or the program that started this one is gone.
-  static bool Called() { uint n; IntPtr h = GetStdHandle(-10); if (PeekNamedPipe(h, IntPtr.Zero, 0, IntPtr.Zero, out n, IntPtr.Zero)) return n > 0; return Marshal.GetLastWin32Error() == 109; }
+  static bool Called() { uint n; IntPtr h = GetStdHandle(-10); if (PeekNamedPipe(h, IntPtr.Zero, 0, IntPtr.Zero, out n, IntPtr.Zero)) return n > 0; int e = Marshal.GetLastWin32Error(); return e == 109 || e == 233; }
   /// The wait of a long press or a rest: the mouse stays where it is, also when the person's hand moves it, and it ends early when it is called off.
   static void Stay(int x, int y, int ms, bool hold) {
     for (long end = clock.ElapsedMilliseconds + ms, left; (left = end - clock.ElapsedMilliseconds) > 0 && !Called();) {
@@ -747,7 +747,7 @@ public static class Helper {
       Borrow(); MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds); Hold(keys, false);
       try { for (int k = 0; k < clicks; k++) {
         if (k > 0) Thread.Sleep(50); if (beside) { Native.POINT c; if (Native.GetCursorPos(out c) && (c.X != x || c.Y != y)) { movedAt = clock.ElapsedMilliseconds; MoveTo(x, y); } } // their hand is moving it this very moment
-        Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); if (k == clicks - 1 && press > 12) Stay(x, y, press, true); else Thread.Sleep(12); took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds);
+        Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); try { if (k == clicks - 1 && press > 12) Stay(x, y, press, true); else Thread.Sleep(12); } finally { took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); }
       } } finally { Hold(keys, true); }
       Used(); Mark();
     }

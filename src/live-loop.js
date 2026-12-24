@@ -1137,7 +1137,7 @@ function createLiveLoop(deps = {}) {
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
         const before = r.bar; r.bar = ''; // the address bar: just opened, or just typed in
         // While the button is held for long the user may stop, or take over: then it is let go at once.
-        const holding = async (long, act) => { const t = long && native.letGo ? setInterval(() => { if (!stillGood() || r.paused) { clearInterval(t); native.letGo(); } }, 40) : null; try { return await act(); } finally { clearInterval(t); } };
+        const holding = async (long, act) => { const t = long && native.letGo ? setInterval(() => { if (!stillGood() || r.paused) native.letGo(); }, 40) : null; try { return await act(); } finally { clearInterval(t); } };
         if (call.name === 'click' && a.hover) {
           if (named && named.menu) return finish({ ok: false, reason: 'an entry of a menu is chosen with a click, nothing opens when the pointer rests on it', under });
           if (!native.move) return finish({ ok: false, reason: 'the pointer cannot rest on something here' });
@@ -1166,7 +1166,8 @@ function createLiveLoop(deps = {}) {
           let done = false; const going = holding(Number(a.rest) > 0, () => native.drag({ x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(way.length ? { through: way.map((p) => [p.x, p.y]) } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) })).finally(() => { done = true; });
           if (!way.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
           else { const all = [pt, ...way, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // SwoopDive's pointer draws the line along with the mouse
-          await going; await follow(appInfo, false, !!inPage);
+          await going; if (Number(a.rest) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); // the rest was cut short
+          await follow(appInfo, false, !!inPage);
           return finish({ ok: true, via: 'drag', under });
         }
         if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 

@@ -106,3 +106,43 @@ test('more hands: the pages of the test: an old draw stays as it was, and the sm
   const { FIRST } = require('../bench/run'); const html = fs.readFileSync(path.join(__dirname, '../bench/pages/draw.html'), 'utf8'); const names = [...html.matchAll(/^ \[[1-5], '([^']+)'/gm)].map((m) => m[1]); assert.strictEqual(FIRST.length, 26); assert.deepStrictEqual(names.filter((x) => !FIRST.includes(x)), ['long press', 'under the pointer', 'crowded', 'lively']); assert.deepStrictEqual(names.filter((x) => FIRST.includes(x)), FIRST);
   assert.match(html, /x === w && !back\.isConnected \? win\(\)/);
 });
+
+/** A stand-in for the Mac helper: one request at a time, and while the button is held only an empty line is heard. */
+function slowHelper({ cold = 0 } = {}) {
+  const log = []; const { EventEmitter } = require('events'); const { createHelperClient } = require('../src/helper-client'); const t0 = Date.now(); const say = (w) => log.push([w, Date.now() - t0]);
+  const helper = createHelperClient({ platform: 'darwin', binPath: '/made/up', spawnFn: () => {
+    const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stderr = new EventEmitter(); c.kill = () => {}; const lines = []; let wake = null; let busy = false;
+    const next = async () => { if (busy) return; busy = true; for (;;) { const l = lines.shift(); if (l == null) break; if (!l.trim()) continue; const q = JSON.parse(l); if (cold && !log.length) await new Promise((r) => setTimeout(r, cold)); if (/^(click|drag)$/.test(q.cmd)) { say('down'); lines.splice(0, lines.length, ...lines.filter((x) => x.trim())); await new Promise((r) => { wake = r; setTimeout(r, q.pressMs || q.restMs || 5); }); wake = null; say('up'); } c.stdout.emit('data', `${JSON.stringify({ id: q.id, ok: true, front: { pid: 7 } })}\n`); } busy = false; };
+    c.stdin = Object.assign(new EventEmitter(), { write: (s) => { lines.push(...s.split('\n').slice(0, -1)); if (wake && lines.some((x) => !x.trim())) wake(); next(); return true; }, end() {} }); return c;
+  } }); return { helper, log, at: (w) => (log.find((x) => x[0] === w) || [])[1] };
+}
+test('more hands: beside the person their own hand ends a long press too, and a stop that comes too early is not lost', async () => {
+  const { createMacNative } = require('../src/native-mac'); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const play = async ({ cold, name = 'click', a = { name: 'Record', press: 2500 }, then }) => {
+    const { helper, log, at } = slowHelper({ cold }); let asked = 0; const mac = createMacNative({ helper, side: { call: async () => { asked++; return { front: { pid: 7 } }; } } }); let hand = null; const monitor = { start() {}, stop() {}, on: (f) => { hand = f; return () => {}; } };
+    const pc = computer({ controls: [button('Record', 100, 100)], native: { clickAt: mac.clickAt, drag: mac.drag, letGo: mac.letGo, beside: mac.beside, isBeside: mac.isBeside, person: mac.person }, deps: { monitor, now: Date.now, sleep: wait } }); await pc.begin('hold Record'); const n = pc.results.length; const going = pc.do(name, a); going.catch(() => {}); await then({ pc, hand: (e) => hand(e), log, at, wait });
+    for (let i = 0; i < 200 && at('up') == null; i++) await wait(10); for (let i = 0; i < 40 && pc.results.length === n; i++) await wait(10); const r = pc.results[n]; await pc.end().catch(() => {}); return { held: at('up') - at('down'), asked, r };
+  };
+  const down = async (x) => { for (let i = 0; i < 200 && x.at('down') == null; i++) await x.wait(5); await x.wait(100); };
+  const [key, early, rest] = await Promise.all([
+    play({ then: async (x) => { await down(x); x.hand({ type: 'input', kind: 'key', at: Date.now() }); } }),
+    play({ cold: 300, then: async (x) => { await x.wait(60); x.pc.loop.stop('esc2'); } }),
+    play({ name: 'drag', a: { x: 100, y: 100, x2: 300, y2: 300, target: 'Record', rest: 2500 }, then: async (x) => { await down(x); x.hand({ type: 'input', kind: 'key', at: Date.now() }); } }),
+  ]);
+  assert.ok(key.asked >= 1 && key.held < 1000, `their hand: ${key.held} ms`); assert.ok(!(early.held >= 1000), `an early stop: ${early.held} ms`); assert.ok(rest.held < 1000, `a rest: ${rest.held} ms`); assert.ok(rest.r && rest.r.ok === false && /took over/.test(rest.r.reason), 'a rest that was cut short is not reported as done');
+});
+
+test('more hands: numbers, notes and answers in the ways a model writes them', () => {
+  for (const [l, want] of [['press Record = 1,500', { action: 'click', name: 'Record', press: 1500 }], ['press 511 413 = 150', { action: 'click', x: 511, y: 413, press: 150 }], ['press Qty = 2', { action: 'click', name: 'Qty = 2' }]]) assert.deepStrictEqual(steps(l), [want], l);
+  const kept = asLines(wayOf([{ action: 'click', name: 'Record', press: 150 }], 'x')); assert.deepStrictEqual([kept, steps(kept[0])], [['press Record = 150 ms'], [{ action: 'click', name: 'Record', press: 150 }]], 'remembered so that it is read as the same');
+  assert.strictEqual(readLine('{"action":"note","text":"Shop A 12.50\\nShop B 9.90"}').note, 'Shop A 12.50; Shop B 9.90');
+  const r = createLineReader(); r.feed('done Total 12.50 | The total is 12.50 EUR,\nhover over it to see the tax,\n', true); assert.strictEqual(r.end.say, 'The total is 12.50 EUR,\nhover over it to see the tax,');
+});
+
+test('more hands: in a crowded window wide links, long headlines and three dots do not pass for news', () => {
+  const { createScreenStream } = require('../src/screen-stream'); const page = (f, wide) => Array.from({ length: 100 }, (_, i) => el('link', f(i), wide ? 170 : 100, 20 + i * 20, wide ? { frame: { x: 20, y: 12 + i * 20, w: 300, h: 16 } } : {})); const dialog = ['Delete it?', 'Keep it', 'Help', 'Later'].map((t, i) => el('button', t, 700, 2500 + i * 30, { over: true })); const name = (i) => `Entry ${String.fromCharCode(65 + (i % 26))}${i}`;
+  for (const [what, l, read = (t) => t] of [['wide links', page(name, true)], ['long headlines', page((i) => `${name(i)}: what the town council said about the new bridge over the river last night`)], ['three dots', page((i) => `${name(i)}…`), (t) => t.replace('…', '...')]]) {
+    const words = (all) => screenWords({ frame: FRAME, snapshot: snap(all), lines: all.map((e) => ({ text: read(e.label), x: e.frame.x, y: e.center.y - 8, w: 60, h: 16 })) }); const s = createScreenStream(); s.next(words(l)); const plus = s.next(words([...l, ...dialog])).text; const minus = s.next(words(l)).text;
+    assert.ok(plus.includes('+ "Keep it"') && !/^[+-] .*Entry/m.test(plus), `${what}: ${plus}`); assert.ok(minus.includes('- "Keep it"') && !/^[+-] .*Entry/m.test(minus), `${what}: ${minus}`);
+  }
+});

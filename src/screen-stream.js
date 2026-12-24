@@ -15,7 +15,7 @@ const HOW = `The screen comes as a text that goes on. "Screen 1, all of it" is t
 const ROUNDS = 12; const NEAR = 6;
 
 const far = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
-const fresh = (i, kind) => ({ id: i.id, kind, line: i.line, end: i.end || '', p: i.p });
+const fresh = (i, kind) => ({ id: i.id, kind, line: i.line, end: i.end || '', p: i.p, left: i.left, knows: i.knows });
 
 function createScreenStream() {
   let n = 0; let known = []; let away = []; let front = ''; let bar = ''; let notes = {}; let since = 0; let told = 0; let whole = 0;
@@ -57,7 +57,7 @@ function createScreenStream() {
     const say = (sign, i, more = '') => { if (i.kind !== 'controls' && i.kind !== last) out.push(i.kind === 'menu' ? 'Open menu:' : i.kind === 'shapes' ? 'Shapes:' : 'Text:'); last = i.kind; out.push(`${sign} ${i.line} ${i.p.join(',')}${i.end}${more}`); };
     const { was, used } = paired(known, news); const { before, taken } = inPlace(known, news.filter((i) => shown.has(i)), was, used);
     // Of a list that is cut another part may be told now: a word that stands there as a control and as text by turns has neither come nor gone.
-    const word = (i) => (/"([^"]*)"/.exec(i.line) || [])[1]; const twin = (x, l) => x.kind === 'text' && !!(count.controls || notes.controls) && l.some((c) => c.kind === 'controls' && far(c.p, x.p) <= 40 && word(c) === word(x)); const stays = known.filter((o) => used.has(o));
+    const half = (c) => (/^row: /.test(c.line) ? 1e6 : c.left == null ? 0 : c.p[0] - c.left); const twin = (x, l) => x.kind === 'text' && !!(count.controls || notes.controls) && l.some((c) => c.kind === 'controls' && Math.abs(c.p[1] - x.p[1]) <= 40 && Math.abs(c.p[0] - x.p[0]) <= 40 + half(c) && (c.knows || []).includes(x.id.slice(2))); const stays = known.filter((o) => used.has(o));
     for (const o of known) if (!used.has(o) && !taken.has(o) && !twin(o, news)) out.push(`- ${o.line} at ${o.p.join(',')}`);
     for (const i of news) {
       const o = was.get(i); if (before.has(i)) { say('~', i, ` (before: "${before.get(i)}")`); list.push(i); continue; } if (!o) { if (shown.has(i)) { if (!twin(i, stays)) say('+', i); list.push(i); } continue; } // what never was told and is too much now is only counted

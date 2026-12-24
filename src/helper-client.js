@@ -193,6 +193,8 @@ function createHelperClient(o = {}) {
   }
 
   /** Ends a long press or a rest that is going on: the helper lets go as soon as anything comes in. An empty line is no request. */
+  /** Is a click or a drag going on just now? Until it is over nothing else is answered. */
+  const holds = () => !!inflight && /^(?:click|drag)$/.test(inflight.cmd);
   function letGo() { if (child && inflight && /^(?:click|drag)$/.test(inflight.cmd)) { try { child.stdin.write('\n'); return true; } catch (_) {} } return false; }
 
   /** Raw call: resolves the helper's JSON answer (ok true or false); rejects HelperUnavailable. */
@@ -246,7 +248,7 @@ function createHelperClient(o = {}) {
 
   function stop() { teardown('stopped'); }
 
-  return { available, request, call, tryCall, ping, status, stop, letGo, _reset: () => { disabled = false; failures = []; lastError = ''; } };
+  return { available, request, call, tryCall, ping, status, stop, letGo, holds, _reset: () => { disabled = false; failures = []; lastError = ''; } };
 }
 
 let shared = null;

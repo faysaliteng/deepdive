@@ -102,7 +102,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (sent) { const run = live; a = { steps: reader.steps, ...(last && last.how === 'done' && last.proof && !words.length ? { expect: last.proof, say: last.say } : {}) }; r = await run.end({ ...a, steps: undefined }); live = null; } else if (last && last.how === 'done' && last.proof && !words.length) { name = 'swoopdive_finish'; a = { result: last.proof, say: last.say, ...(last.proof === claimed ? {} : { expect: last.proof }) }; r = await t.call(name, a); }
     claimed = last && last.how === 'done' && last.proof && !words.length ? last.proof : '';
     if (mine.stopped) { if (sent) await doneOf(cut1, reader, t1); return end('stopped', 'You stopped it.'); } words.push(...mine.words.splice(0)); // what the user said while the hands were still at work
-    if (!r && reader.notes.length && !last && !reader.odd.length && !words.length && noted++ < 5) { tell({ said: '(Kept. Go on with the next lines.)' }, null, []); continue; }
+    if (!r && reader.notes.length && !last && !words.length && noted++ < 5) { tell({ said: `(Kept.${reader.odd.length ? ' No other line was an action.' : ''} Go on with the next lines.)` }, null, []); continue; }
     if (!r) {
       if (words.length) { tell({ said: '' }, null, words); continue; }
       const prose = reader.odd.join(' ').trim(); if (nudged++ >= 2) return end(!acted && prose ? 'done' : 'failed', prose || 'The job was not finished.');

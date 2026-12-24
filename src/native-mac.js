@@ -9,7 +9,7 @@
  */
 function compact(o) { const out = {}; for (const k of Object.keys(o || {})) if (o[k] !== undefined && o[k] !== null && o[k] !== '') out[k] = o[k]; return out; }
 
-function createMacNative({ helper, helperDir = '' } = {}) {
+function createMacNative({ helper, helperDir = '', side = null } = {}) {
   const hc = require('./helper-client');
   const base = helper || (helperDir ? hc.createHelperClient({ platform: 'darwin', binPath: hc.locateHelper({ helperDir }) }) : hc.getHelper());
   // Beside the person: every request says so, and which app SwoopDive works in (a fresh helper has to be told); every answer says which it is now.
@@ -20,8 +20,8 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     /** Work with a pointer of its own beside the person (`on`), or with theirs. */
     beside: (on) => { const was = own != null; own = on ? (was ? own : 0) : null; if (was && !on) return base.call('person', {}).catch(() => null); return null; },
     isBeside: () => own != null,
-    /** The app the person has in front. */
-    person: () => h.call('person', {}),
+    /** The app the person has in front. While a button is held the helper answers nothing else, so then a second one is asked: their hand has to end a long press at once. */
+    person: () => (base.holds && base.holds() ? (side = side || hc.createHelperClient({ platform: 'darwin', binPath: hc.locateHelper(helperDir ? { helperDir } : undefined) })) : h).call('person', {}),
     available: () => h.available(),
     status: () => h.status(),
     ping: () => h.ping(),

@@ -55,7 +55,7 @@ function aim(t) {
 }
 const inMs = (n, unit) => Math.round(Number(n) * (unit && /^s/i.test(unit) ? 1000 : 1));
 /** "Record = 1500", "511 413 = 1.5 s": what is pressed, and for how long. A small number without a unit belongs to the name: "Qty = 2". */
-const pressOf = (t) => { const m = /^(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(ms|s|secs?|seconds?)?$/i.exec(t); return m && (m[3] || +m[2] >= 200) ? [m[1], inMs(m[2], m[3])] : null; };
+const pressOf = (t) => { const m = /^(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(ms|s|secs?|seconds?)?$/i.exec(String(t).replace(/(=\s*\d{1,3}),(\d{3})(?=\s*(?:ms)?\s*$)/i, '$1$2')); return m && (m[3] || +m[2] >= 200 || AT.test(m[1])) ? [m[1], inMs(m[2], m[3])] : null; };
 const ALL = `${MOD}+a`;
 const ACTIONS = /^(click|drag|type|key|scroll|open|wait|look|point|mail|react|turn)$/;
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
@@ -65,7 +65,7 @@ function fromJson(a) {
   if (ACTIONS.test(a.action)) { if (a.action === 'drag' && a.x == null && from && to) { const { from: _f, to: _t, ...rest } = a; return { steps: [{ ...rest, x: from[0], y: from[1], x2: to[0], y2: to[1] }] }; } return { steps: [a.action === 'wait' && a.ms != null && !a.text ? { ...a, full: true } : a] }; }
   const held = /^(?:press|longpress)$/i.test(a.action) && (a.x != null || a.name != null) ? Number(a.press != null ? a.press : a.ms != null ? a.ms : a.x != null ? a.value : NaN) : 0;
   if (held > 0) { const { action: _a, value: _v, ms: _m, ...rest } = a; return { steps: [{ ...rest, action: 'click', press: Math.max(50, Math.min(10000, held)) }] }; }
-  const more = a.name != null && (a.value != null || a.text != null) ? `${a.name} = ${a.value != null ? a.value : a.text}` : a.name != null ? a.name : a.x != null ? `${a.x} ${a.y}` : a.text != null ? a.text : a.app != null ? a.app : ''; const x = readLine(`${a.action} ${more}`.trim()); return x && (x.end || x.note || (x.steps && x.steps.length)) ? x : null;
+  const more = a.name != null && (a.value != null || a.text != null) ? `${a.name} = ${a.value != null ? a.value : a.text}` : a.name != null ? a.name : a.x != null ? `${a.x} ${a.y}` : a.text != null ? a.text : a.app != null ? a.app : ''; const x = readLine(`${a.action} ${/^(?:note|done|stop)$/i.test(a.action) ? String(more).replace(/\s*\n\s*/g, '; ') : more}`.trim()); return x && (x.end || x.note || (x.steps && x.steps.length)) ? x : null;
 }
 let fills = 0; const plainQuotes = (v) => { const q = /^"(.*)"$/.exec(v.trim()); return q && !q[1].includes('"') ? q[1] : v; };
 /** One line → { steps } or { end } or null when it is no action. */
@@ -118,7 +118,7 @@ function createLineReader() {
       let i = text.indexOf('\n', from); if (i < 0) { if (!over || from >= text.length) break; i = text.length; }
       const line = text.slice(from, i); from = i + 1; const x = readLine(line);
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
-      if (r.end) { if (r.end.say && line.trim() && (!x || x.note || /^\s*(?:[-*•]|\d|\p{Lu})/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `\n${line.trim()}`; continue; }
+      if (r.end) { if (r.end.say && line.trim() && (!x || x.note || /^\s*(?:[-*•]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `\n${line.trim()}`; continue; }
       if (!x) r.odd.push(line.trim()); else if (x.end) r.end = x.end; else if (x.note) r.notes.push(x.note); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
     }
     return r;
