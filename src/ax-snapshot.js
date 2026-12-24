@@ -94,7 +94,7 @@ function buildSnapshot(raw, o = {}) {
   const outside = (n) => { if (n.off || !hasFrame(n)) return true; const w = windowOf(n); const c = center(n); return !!w && hasFrame(w) && (c.x < w.x || c.y < w.y || c.x > w.x + w.w || c.y > w.y + w.h); };
   const away = nodes.filter((n) => n.role !== 'AXWindow' && (INTERACTIVE_ROLES.has(n.role) || TEXT_ROLES.has(n.role) || isPressable(n)) && !isSecureNode(n) && (labelOf(n) || n.value) && outside(n)).slice(0, 600).map((n) => { const w = windowOf(n); return { index: n.i, kind: TEXT_ROLES.has(n.role) ? 'text' : roleWord(n.role, n.subrole), label: labelOf(n) || clip(n.value, 60), windowIndex: w ? windows.indexOf(w) + 1 : 0, center: hasFrame(n) ? center(n) : null, row: rowOf(n) }; });
   // What lies on top (a sheet, a dialog of the page, an open list) and what has the keyboard is never what is left out when there is too much.
-  const over = new Map(); const onTop = (n) => { if (!n) return false; if (over.has(n.i)) return over.get(n.i); over.set(n.i, false); const is = n.role !== 'AXWindow' && (OVER.test(`${n.role} ${n.subrole || ''}`) || (n.p >= 0 && onTop(byIndex.get(n.p)))); over.set(n.i, is); return is; };
+  const over = new Map(); const onTop = (n) => { if (!n) return false; if (over.has(n.i)) return over.get(n.i); over.set(n.i, false); const is = n.role === 'AXWindow' ? n.popup === true : OVER.test(`${n.role} ${n.subrole || ''}`) || (n.p >= 0 && onTop(byIndex.get(n.p))); over.set(n.i, is); return is; };
   let must = picked.length > maxElements ? picked.filter((n) => n.focused === true || onTop(n)).slice(0, maxElements) : []; const keep = new Set(must); must = must.length;
   // Areas that say nothing of what is in them: a photo, a map, a drawing.
   const box = focusedWin && hasFrame(focusedWin) ? focusedWin : null; const pictures = box ? nodes.filter((n) => /^AX(?:Image|Canvas|LayoutArea)$/.test(n.role) && hasFrame(n) && !n.off && n.w * n.h >= box.w * box.h * 0.2 && !outside(n)).slice(0, 4).map((n) => ({ x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h), ...(labelOf(n) ? { name: labelOf(n) } : {}) })) : [];
@@ -173,7 +173,7 @@ function buildSnapshot(raw, o = {}) {
     app: { name: String(app.name || app.localizedName || ''), bundleId: String(app.bundleId || app.bundle || ''), pid: Number(app.pid) || 0 },
     focusedWindow: String((raw && raw.focusedWindow) || ''),
     ...(raw && raw.silent ? { silent: true } : {}), // the program in front answers nobody: it hangs
-    windows: windows.map((w, i) => ({ n: i + 1, title: clip(w.title || '', 80), frame: { x: Number(w.x), y: Number(w.y), w: Number(w.w), h: Number(w.h) } })),
+    windows: windows.map((w, i) => ({ n: i + 1, title: clip(w.title || '', 80), frame: { x: Number(w.x), y: Number(w.y), w: Number(w.w), h: Number(w.h) }, ...(w.popup === true ? { popup: true } : {}) })),
     // The front window's rectangle in screen points (the live capture is cropped to it when a target app is named).
     windowFrame: focusedWin && Number(focusedWin.w) > 0 ? { x: Number(focusedWin.x), y: Number(focusedWin.y), w: Number(focusedWin.w), h: Number(focusedWin.h) } : null,
     elements,

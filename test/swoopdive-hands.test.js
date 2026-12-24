@@ -40,3 +40,13 @@ test('hands: both helpers know the new words, hold no key longer than the click,
   assert.match(mac, /localEventsSuppressionInterval = 0/); assert.strictEqual((mac.match(/held = holdKeys\(text\(req\["hold"\]\)\); defer \{ held = \[\] \}/g) || []).length, 2); assert.match(mac, /case "show":/); assert.match(win, /case "show":/); assert.strictEqual((win.match(/finally \{ Hold\(keys, true\);/g) || []).length, 2);
   for (const f of ['native-mac.js', 'native.js']) { const s = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'); assert.match(s, /clickAt: \(\{[^)]*hold \}\)/, f); assert.match(s, /through: through && through\.length \? through : undefined/, f); }
 });
+
+test('hands: an open menu that is a window of its own (Windows 11) is found by name, before the window it hangs over', async () => {
+  const W = { x: 0, y: 0, w: 800, h: 600 }; const M = { x: 300, y: 200, w: 160, h: 190 }; const n = (i, p, role, title, x, y) => ({ i, p, d: 1, role, title, x, y, w: 80, h: 20, actions: ['Press'] });
+  const raw = (popup) => ({ snap: 's', app: {}, focusedWindow: 'Home', nodes: [{ i: 0, p: -1, d: 0, role: 'AXWindow', title: 'Home', ...W }, { i: 1, p: -1, d: 0, role: 'AXWindow', title: 'PopupHost', ...(popup ? { popup } : {}), ...M }, ...Array.from({ length: 30 }, (_, k) => n(10 + k, 0, 'AXButton', `File ${k}`, 20, 30 + k * 18)), n(50, 1, 'AXMenuItem', 'Show', 320, 340)] });
+  const v = buildSnapshot(raw(true), { maxElements: 12 }); assert.deepStrictEqual(v.windows.map((w) => w.popup === true), [false, true]); assert.ok(v.elements.some((e) => e.label === 'Show' && e.over), 'it is not what is left out when there is too much'); assert.ok(!buildSnapshot(raw(false), { maxElements: 12 }).elements.some((e) => e.label === 'Show'));
+  const run = async (popup, name, controls) => { const pc = computer({ controls }); pc.window = W; pc.popups = [{ n: 2, title: 'PopupHost', frame: M, ...(popup ? { popup } : {}) }]; await pc.begin('show the endings'); const r = await pc.do('click', { name }); const c = pc.calls.filter((x) => x[0] === 'click').pop(); await pc.end(); return [r.ok, c ? [c[1].x, c[1].y] : null]; };
+  const show = button('Show', 360, 350, { windowIndex: 2, kind: 'menu item' }); const details = [button('Details', 700, 100), button('Details', 360, 300, { windowIndex: 2, kind: 'menu item' })];
+  assert.deepStrictEqual(await run(true, 'Show', [show]), [true, [360, 350]]); assert.deepStrictEqual(await run(true, 'Details', details), [true, [360, 300]], 'the menu lies on top');
+  assert.deepStrictEqual(await run(false, 'Show', [show]), [false, null], 'another window is not in front');
+});

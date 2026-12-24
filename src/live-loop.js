@@ -238,8 +238,8 @@ function createLiveLoop(deps = {}) {
     const isThing = (e, t) => !!e && [e.label, e.value].some((x) => !!x && rows.plain(x) === rows.plain(t.label));
     /** Where the things of that name and kind stand now: `here`, at the place that was told, and the others. */
     const whereIs = async (t, at) => {
-      const snap = await appSnapshot(); if (!snap) return { here: true, spots: [] }; const front = frontWindow(snap); const kin = (p, q) => p === q || p.endsWith(` ${q}`) || q.endsWith(` ${p}`);
-      const all = (snap.elements || []).filter((e) => (!front || e.windowIndex === front) && e.center && !e.secure && isThing(e, t) && kin(String(e.kind || ''), String(t.kind || ''))); const near = (e) => Math.abs(e.center.x - at.x) <= 5 && Math.abs(e.center.y - at.y) <= 5;
+      const snap = await appSnapshot(); if (!snap) return { here: true, spots: [] }; const front = frontWindows(snap); const kin = (p, q) => p === q || p.endsWith(` ${q}`) || q.endsWith(` ${p}`);
+      const all = (snap.elements || []).filter((e) => front.has(e) && e.center && !e.secure && isThing(e, t) && kin(String(e.kind || ''), String(t.kind || ''))); const near = (e) => Math.abs(e.center.x - at.x) <= 5 && Math.abs(e.center.y - at.y) <= 5;
       return { here: all.some(near), spots: all.filter((e) => !near(e)) };
     };
     async function appSnapshot() {
@@ -596,8 +596,8 @@ function createLiveLoop(deps = {}) {
     const namedPoint = async (target) => {
       const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot;
       if (!snap || !String(target || '').trim()) return null;
-      const front = frontWindow(snap);
-      const own = closest((snap.elements || []).filter((e) => (!front || e.windowIndex === front) && e.enabled !== false && !e.secure && bears(e, target)), target);
+      const front = frontWindows(snap);
+      const own = closest((snap.elements || []).filter((e) => front.has(e) && e.enabled !== false && !e.secure && bears(e, target)), target);
       if (own.length !== 1) return null; // none, or several rows with the same button: the model has to place it
       const c = own[0].center; const el = elFromHit(await elementAt(c));
       return bears(el, target) ? { pt: { x: c.x, y: c.y }, el } : null;
@@ -653,13 +653,13 @@ function createLiveLoop(deps = {}) {
       for (const t1 = now(); stillGood() && !r.paused;) {
         const [snap, menu] = await Promise.all([appSnapshot(), inMenus(name, true)]); noteApp(snap);
         if (menu) return menu; // an open menu lies on top of everything else
-        const front = frontWindow(snap);
-        const all = ((snap && snap.elements) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && e.enabled !== false && e.label && e.center);
-        const away = ((snap && snap.away) || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && (bears(e, name) || isNamed(e, name) || (e.kind === 'text' && same(e.label, name)))); const out = new Set(away.map((e) => e.index));
-        const own = closest(all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index)), name);
+        const front = frontWindows(snap); const hereabouts = (e) => !e.windowIndex || front.has(e);
+        const all = ((snap && snap.elements) || []).filter((e) => hereabouts(e) && e.enabled !== false && e.label && e.center);
+        const away = ((snap && snap.away) || []).filter((e) => hereabouts(e) && (bears(e, name) || isNamed(e, name) || (e.kind === 'text' && same(e.label, name)))); const out = new Set(away.map((e) => e.index));
+        const named = all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index)); const lying = named.filter(front.over); const own = closest(lying.length ? lying : named, name); // an open menu or list lies on top of everything else
         many = own.length;
         // It is there but greyed out: something is still going on, or still missing. A person waits a moment, and does not press it for nothing.
-        const gray = own.length ? [] : ((snap && snap.elements) || []).filter((e) => e.enabled === false && e.label && e.center && (!front || !e.windowIndex || e.windowIndex === front) && (bears(e, name) || isNamed(e, name)));
+        const gray = own.length ? [] : ((snap && snap.elements) || []).filter((e) => e.enabled === false && e.label && e.center && hereabouts(e) && (bears(e, name) || isNamed(e, name)));
         if (gray.length === 1) { const st = now() - t1 > 1500 ? await watcher.status() : null; if (now() - t1 > 5000 || (st && st.stillMs >= 1500)) return { why: `"${name}" is there, but greyed out: something is still missing before it can be used` }; await sleep(80); continue; }
         if (own.length === 1) {
           const c = own[0].center; const hit = await elementAt(c); const el = elFromHit(hit);
@@ -674,12 +674,12 @@ function createLiveLoop(deps = {}) {
         if (!own.length) {
           const bar = await inMenus(name, false); if (bar) return bar;
           // No control, but words that stand alone and say just that, once: a card, a letter, an entry of a list the page has drawn itself.
-          const said = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && (!front || !e.windowIndex || e.windowIndex === front) && (same(e.value, name) || same(e.label, name)) && !out.has(e.index));
+          const said = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !out.has(e.index));
           const box = snap && snap.windowFrame; const within = (c) => !box || (c.x >= box.x && c.x <= box.x + box.w && c.y >= box.y && c.y <= box.y + box.h);
           if (said.length === 1 && within(said[0].center)) { const c = said[0].center; const h = elFromHit(await elementAt(c)); if (h && (same(h.label, name) || same(h.value, name))) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el: h }; }
           if (gate.isBrowser(r.appInfo) || now() - t1 > 500) { const seen = await onSight(name, snap); if (seen && seen.pt && !seen.part) return seen; if (seen && !seen.pt) many = seen.many;
             // Only in the middle of a sentence ("Click Blue Orchard in the list")? Then the thing itself may be hidden behind the edge of its list.
-            const over = (f, p) => !!f && p.x >= f.x - 2 && p.x <= f.x + f.w + 2 && p.y >= f.y - 2 && p.y <= f.y + f.h + 2; const covered = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && (!front || !e.windowIndex || e.windowIndex === front) && (same(e.value, name) || same(e.label, name)) && !(seen && seen.pt && over(e.frame, seen.pt)) && !out.has(e.index)); if (covered.length) many = 0;
+            const over = (f, p) => !!f && p.x >= f.x - 2 && p.x <= f.x + f.w + 2 && p.y >= f.y - 2 && p.y <= f.y + f.h + 2; const covered = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !(seen && seen.pt && over(e.frame, seen.pt)) && !out.has(e.index)); if (covered.length) many = 0;
             // Nowhere to be seen, but the app has it further down in a list or a page: it is asked to bring it into view, and then it is looked for again.
             const real = away.filter((e) => e.kind !== 'text'); const one = real.length ? real : [...away, ...covered]; if (!shown && !many && one.length === 1 && typeof native.node === 'function') { shown = true; const did = await native.node({ snap: snap.snap, index: one[0].index, action: 'show' }).catch(() => null); if (did && did.ok !== false) { log({ kind: 'shown', name }); r.changedAt = now(); await sleep(120); continue; } }
             if (seen && seen.pt) return seen;
@@ -1526,6 +1526,8 @@ const codesIn = (text) => (String(text || '').match(/[\p{L}\d][\p{L}\d.,:/-]*\d[
 /** A listing without its element ids and frames. */
 const screenText = (t) => String(t || '').replace(/^\s*\[e\d+\]/gm, ' ').replace(/\(-?\d+,-?\d+ \d+×\d+\)/g, ' ');
 /** Which window of the listing is the front one (1, 2, …), or 0 when that is not known. */
+/** The windows a name is looked for in: the one in front, and the open menu or list that hangs over it (on Windows a window of its own). 0 is an element without a window. */
+const frontWindows = (snap) => { const f = frontWindow(snap); const up = ((snap && snap.windows) || []).filter((w) => w.popup).map((w) => w.n); return { over: (e) => up.includes(e.windowIndex), has: (e) => !f || e.windowIndex === f || up.includes(e.windowIndex) }; };
 const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).findIndex((x) => sameRect(x.frame, snap.windowFrame)) + 1 : 0);
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));

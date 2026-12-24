@@ -543,6 +543,13 @@ public static class Helper {
   /// How many elements a window had when it was last read, element by element. A small one is asked for whole the next time:
   /// one question instead of hundreds. A large one never is, since such a question cannot be broken off.
   static readonly Dictionary<IntPtr, int> sizes = new Dictionary<IntPtr, int>();
+  /// An open menu or list is a window of its own over the one it belongs to, without a title bar.
+  static bool Hangs(IntPtr h, IntPtr front) {
+    if (h == front || h == IntPtr.Zero) return false; string c = ClassOf(h); if (c == "#32768" || c == "ComboLBox") return true;
+    if (c.StartsWith("tooltips_class") || (Native.GetWindowLong(h, -16) & 0xC00000) == 0xC00000) return false;
+    IntPtr o = h; for (int i = 0; i < 6 && (o = Native.GetWindow(o, 4)) != IntPtr.Zero; i++) if (o == front) return true; // 4: the window it belongs to
+    return false;
+  }
   static Dictionary<string, object> Tree(Dictionary<string, object> r) {
     long t0 = clock.ElapsedMilliseconds;
     string name = Str(r, "app"); double pidAsked = Num(r, "pid", 0);
@@ -584,7 +591,7 @@ public static class Helper {
         els[head] = e; count[roots[head]]++;
         Dictionary<string, object> n = Node(e, head, parents[head], depths[head], fid);
         if (parents[head] < 0) {
-          n["role"] = "Window"; int k = 0; foreach (IntPtr h in wins) if (k++ == head) { Native.RECT w = RectOf(h); n["x"] = w.L; n["y"] = w.T; n["w"] = w.R - w.L; n["h"] = w.B - w.T; }
+          n["role"] = "Window"; int k = 0; foreach (IntPtr h in wins) if (k++ == head) { if (Hangs(h, fg)) n["popup"] = true; Native.RECT w = RectOf(h); n["x"] = w.L; n["y"] = w.T; n["w"] = w.R - w.L; n["h"] = w.B - w.T; }
         }
         if (n.ContainsKey("focused")) inTree = true;
         if (Secure(n) && n.ContainsKey("x")) secure.Add(D("x", n["x"], "y", n["y"], "w", n["w"], "h", n["h"]));
