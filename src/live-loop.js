@@ -234,6 +234,14 @@ function createLiveLoop(deps = {}) {
     const rowOf = (el, at) => ({ name: `${el.kind} ${rows.plain(el.label)}`, y: el.frame ? el.frame.y + el.frame.h / 2 : at.y });
     /** The same button is there, but in another row than the one it was meant in. */
     const anotherRow = async (was, el, at) => { try { return rows.movedRow(was, rows.ofSnapshot(await appSnapshot()), el, rowOf(el, at)); } catch (_) { return ''; } };
+    /** Is this the thing that was told at that place, by its name? */
+    const isThing = (e, t) => !!e && [e.label, e.value].some((x) => !!x && rows.plain(x) === rows.plain(t.label));
+    /** Where the things of that name and kind stand now: `here`, at the place that was told, and the others. */
+    const whereIs = async (t, at) => {
+      const snap = await appSnapshot(); if (!snap) return { here: true, spots: [] }; const front = frontWindow(snap); const kin = (p, q) => p === q || p.endsWith(` ${q}`) || q.endsWith(` ${p}`);
+      const all = (snap.elements || []).filter((e) => (!front || e.windowIndex === front) && e.center && !e.secure && isThing(e, t) && kin(String(e.kind || ''), String(t.kind || ''))); const near = (e) => Math.abs(e.center.x - at.x) <= 5 && Math.abs(e.center.y - at.y) <= 5;
+      return { here: all.some(near), spots: all.filter((e) => !near(e)) };
+    };
     async function appSnapshot() {
       if (!engine) return null;
       try {
@@ -948,9 +956,18 @@ function createLiveLoop(deps = {}) {
       }
       r.closerInARow = 0; r.closerUntil = 0;
       // A menu of an app that is not in front lies nowhere on the screen: what it says of itself is all there is under the point.
-      const hit = named && named.menu ? { hit: true, app: r.appInfo, node: { role: named.el.role, title: named.el.label } } : pt ? await elementAt(pt) : null;
+      let hit = named && named.menu ? { hit: true, app: r.appInfo, node: { role: named.el.role, title: named.el.label } } : pt ? await elementAt(pt) : null;
       let el = named && named.menu ? named.el : elFromHit(hit); // what was read in the picture is the name of a control that has none of its own
       if (named && named.read && !(el && el.label && !/area|group|image|web/.test(el.kind))) el = { id: 'under', role: '', kind: 'button', value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: null, ...(el || {}), label: named.read };
+      // The step before may have moved it: a card is taken off a board, and those below it move up. What was meant is the thing that was told at that place, so it is taken where it stands now.
+      // Not so when the same place is used twice in one answer, or after a move within a column: then it is the place that is meant, and whatever comes to it.
+      const told = a.thing; if (pt && told && !told.again && !told.waited && !named && !placed && /\p{L}{3}/u.test(told.label) && !isThing(el, told)) {
+        const w = await whereIs(told, pt); const gone = () => finish({ ok: false, stale: true, reason: `“${told.label.slice(0, 60)}” is no longer at that place${el && el.label ? ` (there is “${el.label.slice(0, 60)}”)` : ''}; look at the fresh frame and click again` });
+        if (!w.here && w.spots.length === 1) {
+          const to1 = { x: Math.round(w.spots[0].center.x), y: Math.round(w.spots[0].center.y) }; const h = await elementAt(to1); const e = elFromHit(h); if (!isThing(e, told)) return gone();
+          log({ kind: 'followed', cmd: safe, from: pt, to: to1 }); pt = to1; hit = h; el = e; cursor(pt.x, pt.y, '', false);
+        } else if (!w.here && w.spots.length > 1 && w.spots.length >= (told.of || 1)) return gone();
+      }
       const under = el ? `${el.kind} "${el.label}"` : '';
       // After other steps nobody has looked again: a point with nothing known under it is not clicked blind.
       // One click on one picture: the place has to look as it did there. Asked for once more at the same point, it is done.

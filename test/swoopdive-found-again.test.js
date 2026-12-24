@@ -78,6 +78,29 @@ test('found: a click that could not be done, or an address that was not read thi
   }
 });
 
+test('found: the second card of one answer is taken where it stands now, when the column moved up after the first', async () => {
+  const cards = (l, x) => l.map((t, i) => T(t, x, 100 + i * 40)); const names = (w) => w.did.map((d) => d[1]);
+  // A board: two cards to another column, with the places that were told. Without it the second drag took "Call the printer".
+  let left = ['Fix the door', 'Renew the sign', 'Plan the party', 'Call the printer']; let right = ['Paint the wall']; const all = () => [T('Later', 100, 60), T('Today', 400, 60), ...cards(left, 100), ...cards(right, 400)]; let w = k.screen(all());
+  w.onDid = (kind, hit) => { if (kind !== 'drag' || !hit) return; left = left.filter((x) => x !== hit.label); right = [hit.label, ...right]; w.set(all()); };
+  let f = k.claude(['drag 100 100 > 400 100\ndrag 100 180 > 400 100\n', 'done "Today" | Both are there.']); await k.claudeDriver(f, w.tools).run({ task: 'drag what is urgent into Today', onEvent() {} }); assert.deepStrictEqual(names(w), ['Fix the door', 'Plan the party']); assert.deepStrictEqual(left, ['Renew the sign', 'Call the printer']); await w.tools.close();
+  // Two lists where a click moves a name over: the same place twice means whatever comes to it.
+  let a = ['Anna', 'Bob', 'Carl']; let b = []; const both = () => [T('Guests', 100, 60), T('Invited', 400, 60), ...cards(a, 100), ...cards(b, 400)]; w = k.screen(both()); w.onDid = (kind, hit) => { if (kind !== 'click' || !hit) return; a = a.filter((x) => x !== hit.label); b = [...b.filter((x) => x !== hit.label), hit.label]; w.set(both()); };
+  f = k.claude(['click 100 100\nclick 100 100\n', 'done "Invited" | Two are invited.']); await k.claudeDriver(f, w.tools).run({ task: 'invite the first two', onEvent() {} }); assert.deepStrictEqual(names(w), ['Anna', 'Bob']); await w.tools.close();
+  // It went out of the way altogether, and several others of its name stand there: nobody guesses.
+  let l = ['Team', 'Bill', 'Team', 'Team']; const list = () => [T('Mail', 300, 60), ...cards(l, 100)]; w = k.screen(list()); w.onDid = () => { l = ['Welcome', 'Offer', 'Team', 'Bill', 'Team', 'Team'].slice(1); w.set(list()); };
+  f = k.claude(['click 100 140\nclick 100 180\n', 'stop That is enough.']); await k.claudeDriver(f, w.tools).run({ task: 'open the bill and then the second mail of the team', onEvent() {} }); assert.ok(w.did.length <= 2 && !names(w).slice(1).includes('Bill'), names(w).join()); await w.tools.close();
+});
+
+test('found: a proof written behind the bar counts when it stands on the screen, and only then', async () => {
+  const run = async (...ends) => { const w = k.screen([B('Finish', 100, 100), T('Ready?', 300, 50)]); w.onDid = () => w.set([T('All finished. Thank you.', 300, 50), B('Close', 100, 100)]); const f = k.claude(['click Finish\n', ...ends]); const r = await k.claudeDriver(f, w.tools).run({ task: 'finish it', onEvent() {} }); await w.tools.close(); return { ...r, asked: f.asked }; };
+  let r = await run('done | It is over: the page says "All finished. Thank you."'); assert.deepStrictEqual([r.status, r.message, r.asked.length], ['done', 'It is over: the page says "All finished. Thank you."', 2]);
+  r = await run('done | All finished. Thank you.'); assert.deepStrictEqual([r.status, r.asked.length], ['done', 2]);
+  r = await run('done | All finished. Thank you. | It is over.'); assert.deepStrictEqual([r.status, r.message, r.asked.length], ['done', 'It is over.', 2]);
+  // What does not stand there is no proof, and a button's name is none either.
+  r = await run('done | The page says "Order 4711 is paid".', 'done All finished | Yes.'); assert.equal(r.asked.length, 3); assert.match(r.asked[2], /Before the \\|/); r = await run('done | I used "Close".', 'done All finished | Yes.'); assert.equal(r.asked.length, 3);
+});
+
 test('found: a heavy letter is no disc of its own, and one lit tile does not name the gray ones around it', () => {
   const el = (t, x, y, w = 10, h = 14) => ({ kind: 'text', label: '', value: t, center: { x, y }, frame: { x: x - w / 2, y: y - h / 2, w, h }, enabled: true, windowIndex: 0 }); const S = (x, y, w, h, fill, color) => ({ x, y, w, h, fill, color });
   const view = (shapes, els, lines = null) => screenWords({ lines, snapshot: { app: { name: 'X', pid: 5 }, windows: [{ title: 'X', focused: true, frame: { x: 0, y: 0, w: 1280, h: 800 } }], windowFrame: { x: 0, y: 0, w: 1280, h: 800 }, elements: els, away: [], secureFrames: [], stats: {} }, shapes, frame: { originX: 0, originY: 0, scale: 1, width: 1280, height: 800 } }).text;

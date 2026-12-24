@@ -78,6 +78,8 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     } turned = 0; broke = 0; clear = true;
     if (m.stop === 'refusal' || m.stop === 'content_filter') { drop(); return end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`); }
     talk.answer(m); reader.feed(spoken(m.text), true); push(); const last = reader.end; const words = mine.words.splice(0);
+    // The proof stands behind the bar instead of before it: words in quotation marks, or the sentence itself. When they are on the screen, they are the proof.
+    if (!sent && last && last.how === 'done' && !last.proof && last.say && acted && t.shows) { const q = [...last.say.matchAll(/["“”„«»‘]([^"“”„«»‘’]{4,})["“”«»’]/g)].map((x) => x[1].trim()).filter((x) => x.length > 7 || /[\s\d]/.test(x)).sort((x, y) => y.length - x.length); last.proof = [...q, last.say].find((x) => t.shows(x)) || ''; }
     const over = async (say) => end('done', say || (proven && proven.message) || 'Done.');
     // One thing that cannot be done is not yet the end of the job: only somebody who stays with it gives up.
     if (!sent && last && last.how === 'stop' && open && !words.length && stops++ < 1) { onEvent({ kind: 'model_text', text: last.say || '' }); tell({ said: '(Do not give up yet. Do the most likely thing, go round it, or go on with the rest: often the next part comes by itself. Write the next lines. Only when really nothing of the job can be done any more, write stop once again.)' }, null, []); continue; }

@@ -220,8 +220,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const from = caller.view(); let r = null; const before = plainText(read); const given = String(expect || '').trim();
     const clicks = live ? [] : list.map((s) => (s && ['click', 'drag'].includes(s.action) && s.x != null ? { x: s.x, y: s.y } : null));
     // What the screen that is answered says of a point: a click planned there is still meant when the same thing stands there, only lit in another way.
-    const told = live ? read.split('\n') : []; let inRows = null; let waited = false;
-    const thing = (x, y, later) => { for (const l of told) { const m = /^(?:"([^"]+)" )?([a-z][a-z -]*?)(?: \([a-z ]+\))*(?: = "([^"]*)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)? (-?\d+),(-?\d+)(?: |$)/.exec(l); if (m && (m[1] || m[3]) && +m[4] === Number(x) && +m[5] === Number(y)) return { label: m[1] || m[3], kind: m[2], waited: waited || shifted === Number(x), ...(later && shifted == null ? { beside: inList.beside(inRows || (inRows = inList.ofLines(told)), { name: `${m[2]} ${inList.plain(m[1] || m[3])}`, y: +m[5] }) } : {}) }; } return undefined; };
+    const told = live ? read.split('\n') : []; let inRows = null; let waited = false; const used = new Set();
+    const thing = (x, y, later) => { for (const l of told) { const m = /^(?:"([^"]+)" )?([a-z][a-z -]*?)(?: \([a-z ]+\))*(?: = "([^"]*)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)? (-?\d+),(-?\d+)(?: |$)/.exec(l); if (m && (m[1] || m[3]) && +m[4] === Number(x) && +m[5] === Number(y)) { const p = `${x},${y}`; const again = used.has(p); used.add(p); return { label: m[1] || m[3], kind: m[2], again, of: told.filter((k) => k.includes(`"${m[1] || m[3]}"`)).length, waited: waited || shifted === Number(x), ...(later && shifted == null ? { beside: inList.beside(inRows || (inRows = inList.ofLines(told)), { name: `${m[2]} ${inList.plain(m[1] || m[3])}`, y: +m[5] }) } : {}) }; } } return undefined; };
     let shifted = null; // the column a card was just moved within: whoever goes on moving there has counted on the others making room
     let first = true; const lead = () => { if (!first) return {}; first = false; return { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }; };
     let skipped = 0; let look = null; // what the screen says, as long as nothing was done since
@@ -351,9 +351,11 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       ahead = setTimeout(() => { const end = n.stop || n.restart; if (!prior && typeof end === 'function') end(); }, 600000); if (ahead.unref) ahead.unref();
     } catch (_) {}
   }
+  /** Do these words stand on the screen, as it was read last? */
+  const shows = (t) => { const w = plainText(t); return w.length > 3 && stands(saidIn(read), w); };
   /** The next screen is told as a whole. */
   const anew = () => stream.reset();
-  return { call, begin, news, anew, warm, stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
+  return { call, begin, news, anew, shows, warm, stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
 }
 
 /** Newline-delimited JSON-RPC. `input`/`output` are streams; resolves when the client goes away. */
