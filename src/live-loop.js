@@ -171,7 +171,7 @@ function createLiveLoop(deps = {}) {
   const cursor = (x, y, text, ripple, ms) => {
     if (current && (current.paused || current.status !== 'running')) return; // they have the mouse, and their own arrow with it; and nothing moves any more after a stop
     ways++; const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
-    if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : 0; thereAt = now() + ms; }
+    if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : ways > 1 ? 170 : 0; thereAt = now() + ms; } // after the person had the mouse it comes from their arrow, wherever that is
     seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
   /** A click happens when the pointer is there, as with a hand, not while it is still on its way. */
   const arrive = async () => { const left = thereAt - now(); if (hud.cursor && left > 4) await sleep(Math.min(200, left)); };
@@ -211,7 +211,7 @@ function createLiveLoop(deps = {}) {
     const prof = speedProfile(speed);
     const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], passed: new Set(), swift: [], lame: new Set(), selected: false, list: null, tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
-      verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, scrolled: 0, mark: null, same: { key: '', n: 0 }, spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
+      verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, scrolled: 0, mark: null, same: { key: '', n: 0 }, trail: '', spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
     try { audit({ actor: 'swoopdive', runId: r.runId, action: 'run', decision: 'started', detail: { task: hide(r.task).slice(0, 200), app, mode: 'live' } }); } catch (e) {
       r.status = 'failed';
@@ -988,12 +988,13 @@ function createLiveLoop(deps = {}) {
       if (pt && !r.paused && (call.name === 'click' || call.name === 'drag')) { await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); } // what is checked from here on is how it is when the pointer has arrived
       // What was found by its name is taken where it stands when the pointer is there: a page that was still loading may have pushed it on, and something else lies at the old place.
       // So it is with the other end of a drag; a list that had to be scrolled for the one has moved the other.
-      let there = null; const isOff = async (n) => !!n && !n.menu && !n.read && !sameThing(n.el, elFromHit(there = await elementAt(n.pt)));
+      // What was only read in the picture cannot be asked for at its place: it is read again when the list was scrolled since.
+      let there = null; if (named) named.lay = lay; if (goal) goal.lay = r.scrolled; const isOff = async (n) => !!n && !n.menu && (n.read ? n.lay !== r.scrolled : !sameThing(n.el, elFromHit(there = await elementAt(n.pt))));
       for (let k = 0; named || goal; k++) {
         const lost = await isOff(named); const hit1 = there; const off = !lost && await isOff(goal); there = named && !lost ? hit1 : null; if (!lost && !off) break;
         if (r.scrolled - lay > 1) return finish({ ok: false, reason: `"${byName}" and "${String(a.onto).trim()}" are not on the screen at the same time, so nothing was dragged` });
         if (k > 2) return finish({ ok: false, stale: true, reason: `"${lost ? byName : String(a.onto).trim()}" is moving all the time; look at the fresh frame` });
-        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim()); if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
+        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim()); now1.lay = r.scrolled; if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
         if (lost) { named = now1; pt = now1.pt; } else { goal = now1; to = now1.pt; } there = null; if (!goal && (now1.menu || (now1.pt.x === was.pt.x && now1.pt.y === was.pt.y))) break;
         cursor(pt.x, pt.y, '', false); await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
       }
@@ -1473,7 +1474,8 @@ function createLiveLoop(deps = {}) {
         r.busy = true; r.mark = null;
         // The very same step a third time after nothing came of the first two: say so instead of doing it again.
         const key = call.name === 'do' || INPUT.has(call.name) ? sameStep(call) : '';
-        const stuck = !!key && r.same.key === key && r.same.n >= 2;
+        const again = !!key && r.same.key === key && (!r.trail || r.trail === r.same.trail); // right after it, or after the very steps that came before it the last time
+        const stuck = again && r.same.n >= 2;
         if (stuck) { r.same = { key: '', n: 0 }; log({ kind: 'stuck', cmd: describeCall(call) }); }
         const res = stuck ? { ok: false, stale: true, reason: 'the same step was done twice and nothing on the screen changed, so it is not done again: try another way (the keyboard, a menu, scrolling, another control)' } : call.name === 'do' ? await chain(call) : await execute(call);
         if (!stillGood()) break;
@@ -1506,7 +1508,7 @@ function createLiveLoop(deps = {}) {
             if (quick !== 'fast' && call.name !== 'wait') { try { await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: quick === 'read', sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(8);
             // The expected text stood there from before (the same sum again), and a step has just cleared it: when it comes back, it is new.
             if (r.already && quick !== 'fast') { try { if ((await notOnScreen('', r.already)).length) r.already = null; } catch (_) {} }
-            r.blind = true; if (key && r.same.key !== key) r.same = { key: '', n: 0 }; // something else was done in between: the step before it is not done over and over
+            r.blind = true; r.trail += key; // what was done since the last picture belongs to the step that ends it: another line and Return is not the same Return
             const from = r.frames.get(Number(call.args.frame_id) || 0); const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: from ? from.meta : frameMeta, closer: !!(from && from.closer) });
             results[results.length - 1].result = { ...res, newest_frame: id, unseen: true };
             reply(results, true);
@@ -1517,9 +1519,10 @@ function createLiveLoop(deps = {}) {
           let effect = null;
           try { effect = await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: true, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
           if (key && r.mark && res.ok !== false && effect && effect.changed === false && !res.check) {
-            r.same = r.same.key === key ? { key, n: r.same.n + 1 } : { key, n: 1 };
+            r.same = again ? { ...r.same, n: r.same.n + 1 } : { key, n: 1, trail: r.trail };
             results[0].result = { ...results[0].result, unchanged: true, reason: results[0].result.reason || 'Nothing visible changed on the screen after that.' };
           } else if (key) r.same = { key: '', n: 0 };
+          if (key) r.trail = '';
           const status = effect && effect.status;
           if (r.session.pictureFirst) {
             const id = await sendFrame(true, { status });

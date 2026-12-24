@@ -37,6 +37,13 @@ test('loop: a drag to something that has to be scrolled into view takes the thin
   const no = await far.do('drag', { name: 'Report', onto: 'Archive' }); assert.strictEqual(no.ok, false); assert.match(no.reason, /at the same time/); assert.deepStrictEqual(drags(far), []); await pc.end(); await far.end();
 });
 
+test('loop: a thing that was only read in the picture is taken where it stands after the list was scrolled for its goal', async () => {
+  // "Report" is part of a longer line and no control of its own: its place comes from the words of the picture.
+  let up = 0; const lay = () => { pc.controls = up ? [button('Archive', 100, 400)] : [button('Letter', 100, 440)]; pc.away = up ? [] : [{ index: 9, kind: 'button', label: 'Archive', windowIndex: 1 }]; };
+  const pc = computer({ words: async ({ find }) => (find === 'Report' ? [{ text: 'Quarterly Report', x: 50, y: 290 - up, w: 100, h: 20, mx: 90, my: 290 - up, mw: 20, mh: 20, whole: false }] : []), native: { node: async (o) => { if (o.action === 'show') { up = 140; lay(); } return { ok: true }; } } }); lay();
+  await pc.begin('put the report into the archive'); const r = await pc.do('drag', { name: 'Report', onto: 'Archive' }); assert.strictEqual(r.ok, true, r.reason); assert.deepStrictEqual(drags(pc), [[100, 160, 100, 400]]); await pc.end();
+});
+
 test('loop: a drag from a place of the picture is not done when the list was scrolled for its other end', async () => {
   const pc = longList({ Report: 300, Letter: 440, Archive: 540 }); await pc.begin('put the report into the archive');
   const r = await pc.do('drag', { x: 100, y: 300, onto: 'Archive' }); assert.strictEqual(r.ok, false); assert.strictEqual(r.stale, true); assert.match(r.reason, /scrolled/); assert.deepStrictEqual(drags(pc), []);
@@ -73,6 +80,14 @@ test('loop: while the person has the mouse, SwoopDive\'s pointer and sign stay a
   await until(() => pc.events.filter((e) => e.kind === 'resumed').length === 2); assert.deepStrictEqual(seen.filter((x) => x[3]), []); await pc.end();
 });
 
+test('loop: the first click after the person was at the mouse waits for the pointer as well', async () => {
+  // Afterwards the pointer comes from their arrow, wherever that is: it has a way to go, and the click is made when it is there.
+  const me = person(); let way = null; const pc = computer({ controls: [button('Next', 100, 100), button('Save', 600, 400)], deps: { monitor: me.monitor, hud: { cursor: (c) => { if (c.ripple === false) way = { ms: c.ms, at: pc.now() }; } } } });
+  let clickedAt = 0; pc.after = (name) => { if (name === 'click') clickedAt = pc.now(); }; await pc.begin('save it'); await pc.do('click', { name: 'Next' });
+  me.hand('mouse'); await until(() => pc.events.some((e) => e.kind === 'resumed')); way = null; const r = await pc.do('click', { name: 'Save' }); assert.strictEqual(r.ok, true, r.reason);
+  assert.ok(way && way.ms >= 60 && way.ms <= 170, `${way && way.ms}`); assert.ok(clickedAt - way.at >= way.ms - 4, `clicked ${clickedAt - way.at} ms after it had set out for a way of ${way.ms}`); await pc.end();
+});
+
 test('loop: a pointer that has set out for the next place is not called back to the text just typed', async () => {
   const seen = []; const hud = { cursor: (c) => seen.push([c.x, c.y]) }; let slow = false; const field = { ...button('Name', 100, 100), kind: 'field', role: 'AXTextField' };
   const pc = computer({ controls: [field, button('Next', 600, 400)], deps: { hud }, native: { caret: async () => { if (slow) for (let i = 0; i < 6; i++) await tick(); return { x: 140, y: 92, w: 2, h: 16, caret: true }; } } });
@@ -92,6 +107,14 @@ test('loop: the same key is pressed again when something else was done in betwee
   pc.after = (name) => { if (name === 'key') pc.frame--; }; const press = () => pc.do('key', { combo: 'return', ...newest() }); // nothing is seen of the Return at once
   for (const line of ['one', 'two', 'three', 'four']) { const w = await pc.do('type', { text: line, quick: 'settle', ...newest() }); assert.strictEqual(w.ok, true, w.reason); const r = await press(); assert.strictEqual(r.ok, true, `${line}: ${r.reason}`); assert.strictEqual(r.unchanged, true); }
   assert.strictEqual((await press()).ok, true); const no = await press(); assert.strictEqual(no.ok, false); assert.match(no.reason, /same step/); assert.strictEqual(pc.calls.filter((c) => c[0] === 'key').length, 5); await pc.end();
+});
+
+test('loop: the same steps a third time are refused when the last of them brought nothing twice', async () => {
+  for (const [first, last] of [[['type', { text: 'one' }], ['key', { combo: 'return' }]], [['click', { x: 100, y: 100, target: 'Go' }], ['click', { x: 300, y: 100, target: 'Next' }]]]) {
+    const pc = computer({ controls: [button('Go', 100, 100), button('Next', 300, 100)], changes: false }); await pc.begin('go on'); const newest = () => ({ frame_id: (pc.results[pc.results.length - 1] || {}).newest_frame || pc.frames[pc.frames.length - 1].frameId });
+    const both = async () => { const r = await pc.do(first[0], { ...first[1], quick: 'fast', ...newest() }); assert.strictEqual(r.ok, true, r.reason); return pc.do(last[0], { ...last[1], ...newest() }); };
+    assert.strictEqual((await both()).unchanged, true); assert.strictEqual((await both()).unchanged, true); const no = await both(); assert.strictEqual(no.ok, false, `${last[0]} a third time`); assert.match(no.reason, /same step/); await pc.end();
+  }
 });
 
 test('loop: the same click counts as the same also when another next step comes with it', async () => {
