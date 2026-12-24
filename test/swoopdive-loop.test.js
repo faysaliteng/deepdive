@@ -78,3 +78,10 @@ test('loop: a pointer that has set out for the next place is not called back to 
   await pc.begin('fill it in'); pc.after = (name) => { if (name === 'type') slow = true; }; await pc.do('type', { text: 'Ada', then: [600, 400] }); for (let i = 0; i < 20; i++) await tick();
   assert.deepStrictEqual(seen, [[143, 105], [600, 400]]); await pc.end();
 });
+
+test('loop: a slider that is not there with the first pull is taken by its knob for the second', async () => {
+  // The knob can only be taken where it is, and lags behind the hand a little: 200 points for 0 to 100, five points short.
+  let v = 20; const slider = () => ({ kind: 'slider', role: 'AXSlider', label: 'Volume', x: 200, y: 100, w: 224, h: 24, value: String(v), min: 0, max: 100 }); const knob = () => 100 + v * 2; let pc = null; const missed = [];
+  pc = computer({ controls: [slider()], native: { drag: async (o) => { pc.calls.push(['drag', o]); if (Math.abs(o.x - knob()) > 9) missed.push(o.x); else v = Math.max(0, Math.min(100, Math.round((o.x2 - 100) / 2 - 2.5))); pc.controls = [slider()]; pc.frame++; return { ok: true }; }, key: async (o) => { pc.calls.push(['key', o]); return { ok: true }; } } });
+  await pc.begin('set the volume to 63'); const r = await pc.do('drag', { x: 200, y: 100, value: 63 }); assert.deepStrictEqual(missed, [], 'pressed beside the knob'); assert.strictEqual(r.ok, true, r.reason); assert.strictEqual(v, 63); await pc.end();
+});

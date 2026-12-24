@@ -646,7 +646,8 @@ function createLiveLoop(deps = {}) {
       let knob = where(e.v); let shift = 0; let least = Infinity; let nudges = 0; const last = async (was) => { let x = e; for (const t1 = now(); now() - t1 < 260;) { x = (await of()) || x; if (x.v !== was) break; await sleep(15); } return x; };
       for (let i = 0; i < 7 && !near(e.v) && stillGood() && !r.paused; i++) {
         let p = where(goal) + shift; const x1 = at(knob); let x2 = at(p); if (x1.x === x2.x && x1.y === x2.y) { if (nudges++ > 2) break; const s = Math.sign(where(goal) - where(e.v)); shift += s; p += s; x2 = at(p); } cursor(x1.x, x1.y, 'slide', true); const was = e.v; const going = native.drag({ x: x1.x, y: x1.y, x2: x2.x, y2: x2.y, pid }); cursor(x2.x, x2.y, 'slide', false, 160); await going; e = await last(was);
-        const off = where(goal) - where(e.v); if (Math.abs(off) >= least) { if (nudges++ > 2) break; shift += Math.sign(off); } else { least = Math.abs(off); shift += off; } // no nearer than before: one point further, then knob = where(e.v) + (Math.abs(p - where(e.v)) < 14 ? p - where(e.v) : 0); // where the hand let go is where the knob is
+        const off = where(goal) - where(e.v); if (Math.abs(off) >= least) { if (nudges++ > 2) break; shift += Math.sign(off); } else { least = Math.abs(off); shift += off; } // no nearer than before: one point further
+        knob = where(e.v) + (Math.abs(p - where(e.v)) < 14 ? p - where(e.v) : 0); // where the hand let go is where the knob is
       }
       // The last bit is less than the hand can do: one press of an arrow key is one step.
       for (let i = 0; i < 40 && !near(e.v) && stillGood() && !r.paused; i++) { const was = e.v; const press = () => native.key({ combo: goal > was ? 'right' : 'left', pid }); await press(); e = await last(was);
