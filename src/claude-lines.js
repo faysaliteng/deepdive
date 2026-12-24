@@ -5,7 +5,7 @@
  * out by this program while the lines are still being written.
  */
 const { spawn } = require('node:child_process'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { lineJob, LINES } = require('./line-driver'); const { wayOf, likeIt, asWay } = require('./habits'); const { envFor, plain } = require('./claude-driver'); const { createUsed, fromClaude } = require('./used'); const { readLine } = require('./hand-lines'); const { checksFor } = require('./human-check');
+const { lineJob, LINES } = require('./line-driver'); const { wayOf, likeIt, asWay } = require('./habits'); const { envFor, plain: claudeSays } = require('./claude-driver'); const { createUsed, fromClaude } = require('./used'); const { readLine } = require('./hand-lines'); const { checksFor } = require('./human-check');
 
 const LONG = 240000; // characters of a talk; after that it goes on in a new process, from the last whole screen on
 const FULL = 'The talk before this was closed because it had become long.';
@@ -20,19 +20,20 @@ const kept1 = (talk) => (talk.notes && talk.notes.length ? ` Your notes:\n${talk
  * @param {string} [o.effort]   low | medium | high
  * @param {string} [o.harder]   how hard it thinks once it wanted to give up, until another page is there
  * @param {number} [o.slowMs]   nothing at all for so long: another process is asked as well (sooner, once it is known how fast this model begins)
+ * @param {Function} [o.open]   ({ dir, rules }) → another agent in the shape of a Claude Code process (cli-lines.js), with `name` and `plain`, its errors in words
  */
-function createClaudeLines({ command, tools, humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, slowMs = 15000, maxRounds = 2000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now }) {
+function createClaudeLines({ command, tools, humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, slowMs = 15000, maxRounds = 2000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
   let ready = null; let live = null; let kept = [];
 
   function start() {
     const dir = fs.mkdtempSync(path.join(tmp, 'swoopdive-claude-')); const rules = path.join(dir, 'rules.txt'); fs.writeFileSync(rules, checksFor(LINES, humanChecks), { mode: 0o600 }); const none = path.join(dir, 'mcp.json'); fs.writeFileSync(none, '{"mcpServers":{}}', { mode: 0o600 });
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--strict-mcp-config', '--mcp-config', none, '--tools', '', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--model', model, '--effort', effort, '--system-prompt-file', rules];
     const cmd = /\.cmd$/i.test(command); const q = (a) => `"${a}"`; // a .cmd only starts through the shell; nothing the user said is in these
-    const c = spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: envFor(env, command), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
+    const c = open ? open({ dir, rules: checksFor(LINES, humanChecks) }) : spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: envFor(env, command), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
     const me = { c, gone: false, why: '', err: '', turn: null, size: 0, timer: null }; let buf = ''; c.stdout.setEncoding('utf8'); c.stderr.setEncoding('utf8');
     c.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); let m; try { m = JSON.parse(l); } catch (_) { continue; } if (me.turn) me.turn.hear(m); } });
     c.stderr.on('data', (d) => { me.err = (me.err + d).slice(-2000); }); c.stdin.on('error', () => {});
-    const over = (why) => { if (me.gone) return; me.gone = true; me.why = why; clearTimeout(me.timer); if (ready === me) ready = null; try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} if (me.turn) me.turn.lost(new Error(plain(me.err) || `Claude Code ${why}.`)); };
+    const over = (why) => { if (me.gone) return; me.gone = true; me.why = why; clearTimeout(me.timer); if (ready === me) ready = null; try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} if (me.turn) me.turn.lost(new Error(plain(me.err) || `${name} ${why}.`)); };
     c.on('error', (e) => over(e.message)); c.on('close', (code) => over(`ended with ${code}`)); return me;
   }
   function end(me) { if (!me || me.gone) return; try { me.c.stdin.end(); } catch (_) {} const t = setTimeout(() => { try { me.c.kill(); } catch (_) {} }, 1500); if (t.unref) t.unref(); }
@@ -43,7 +44,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
   function turn(me, content, signal, grow, begun = null, count = null) {
     let done; let fail; const t = { text: '', stop: '', used: null }; me.free = new Promise((r) => { t.free = r; }); me.turn = t; let timer = null;
     const answer = new Promise((yes, no) => { done = yes; fail = no; });
-    const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error('Claude did not answer.')), silentMs); };
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error(`${name === 'Claude Code' ? 'Claude' : name} did not answer.`)), silentMs); };
     let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
     const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
     t.lost = (e) => { fail(e); rest(); };
@@ -78,7 +79,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
     busy: () => !!live,
     async run({ task, context = '', onEvent = () => {}, before = null }) {
       const t0 = now(); const text = String(task || '').trim(); const mine = { stop: new AbortController(), words: [], stopped: false, touched: false }; live = mine; let t = null; let me = null;
-      try { t = tools(); me = taken(); } catch (e) { live = null; const out = { status: 'failed', message: plain(String((e && e.message) || e)).slice(0, 300) || 'Claude Code could not be started.', actions: 0, touched: false, ms: 0, code: 'live_error' }; onEvent({ kind: 'ended', ...out }); return out; } // nothing was begun, so nothing stays open
+      try { t = tools(); me = taken(); } catch (e) { live = null; const out = { status: 'failed', message: plain(String((e && e.message) || e)).slice(0, 300) || `${name} could not be started.`, actions: 0, touched: false, ms: 0, code: 'live_error' }; onEvent({ kind: 'ended', ...out }); return out; } // nothing was begun, so nothing stays open
       let spare = null; let falls = 0; const begins = []; let actions = 0; const used = createUsed(); const count = (x) => { used.add(x); onEvent({ kind: 'usage', used: used.sum() }); }; const went = []; let smooth = true; let where = '';
       const limit = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs); if (limit.unref) limit.unref(); const clean = (x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       const finish = async (status, message, code) => {
@@ -88,7 +89,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
       const ask = async (talk, signal, _, grow) => {
         let stuck = false; if (me.free) { let t1 = null; let off = null; await Promise.race([me.free, new Promise((r) => { t1 = setTimeout(() => { stuck = true; r(); }, freeMs); off = r; signal.addEventListener('abort', off, { once: true }); })]); clearTimeout(t1); signal.removeEventListener('abort', off); }
         if (signal.aborted) throw signal.reason || new Error('broken off'); const n = talk.take(); let head = n.head; if (me.size > long * 0.7 && !spare) spare = start(); // ready before it is needed
-        if (me.gone && falls++ > 1) throw new Error(plain(me.err) || `Claude Code ${me.why}.`);
+        if (me.gone && falls++ > 1) throw new Error(plain(me.err) || `${name} ${me.why}.`);
         if (stuck || me.gone || (me.size > long && n.whole)) { const old = me; me = spare && !spare.gone ? spare : start(); spare = null; end(old); if (!n.whole) n.screens = [talk.seen()]; if (!head) head = `${talk.text}\n\n(The job is going on. ${FULL}${kept1(talk)} The lines you wrote last:\n${talk.did.slice(-12).join('\n')})`; }
         // It remembers what it wrote, so it has to be told when nothing came of it.
         const unused = me.unused ? '(The screen had become another one by the time your last answer was there: not one line of it was carried out. This is new:)' : ''; me.unused = false;
@@ -115,7 +116,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
       onEvent({ kind: 'started', task: text });
       try {
         return await lineJob({ ask, f: form, t, text, context, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean });
-      } catch (e) { return mine.stopped ? finish('stopped', 'You stopped it.') : mine.late ? finish('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : finish('failed', clean(e && e.message) || 'Claude did not answer.', 'live_error'); }
+      } catch (e) { return mine.stopped ? finish('stopped', 'You stopped it.') : mine.late ? finish('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : finish('failed', clean(e && e.message) || `${name === 'Claude Code' ? 'Claude' : name} did not answer.`, 'live_error'); }
     },
     steer(x) { const s = String(x || '').trim(); if (!live || !s) return { ok: false }; live.words.push(s); return { ok: true }; },
     stop() { if (!live) return false; live.stopped = true; live.stop.abort(); Promise.resolve(tools().call('swoopdive_stop', {})).catch(() => {}); return true; },

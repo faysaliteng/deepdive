@@ -1,7 +1,7 @@
 'use strict';
 /**
  * What the app's window can ask for, without any window in it (so it can be tested). One job at a time: by a live
- * model with the user's key, by the Claude Code of this computer without one, or, for simple commands, step by step. The window never gets a key back.
+ * model with the user's key, by the Claude Code of this computer (or Codex, Grok, … there) without one, or, for simple commands, step by step. The window never gets a key back.
  */
 const quick = require('./quick');
 const keys = require('./keys');
@@ -47,7 +47,7 @@ function createService(o) {
   const send = (e) => { if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
-    if (!(busy && busy.by === 'service' && e.kind !== 'model_text')) step(e); // those come from its tools
+    if (!(busy && here(busy.by) && e.kind !== 'model_text')) step(e); // those come from its tools
     const why = e.kind === 'ended' && busy && !busy.stopped ? keys.cause(e) : ''; if (why && theClaude()) return;
     send(why ? { ...e, message: keys.because(why, nameOf(busy.by)) } : e);
   };
@@ -73,15 +73,27 @@ function createService(o) {
     if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, hands: 'lines', humanChecks: captcha, tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
     return chat;
   }
-  const nameOf = (by) => (by === 'service' && chat ? chat.name : keys.NAMES[by] || by);
-  const has = (b) => (b === 'service' ? !!theService() : !!store.key(b));
+  /** Another command-line program of this computer (Codex, Grok, …) with the plan the user has there. Like Claude Code it gives the steps and has nothing else in its hands. */
+  let plan = null; let planFor = ''; let found = null;
+  const agents = () => { if (!core.findAgent) return {}; if (!found || Date.now() - found.at > 15000) found = { at: Date.now(), all: Object.fromEntries(Object.keys(core.AGENTS).map((k) => [k, core.findAgent(k, o.agentPlaces)]).filter(([, c]) => c)) }; return found.all; };
+  function thePlan() {
+    const { plan: kind, planModels, speed, captcha } = store.settings(); const command = kind && agents()[kind]; if (!command) return null; const m = planModels[kind] || {}; const effort = speed === 'deliberate' ? 'medium' : 'low'; const want = JSON.stringify([kind, command, m, effort, captcha]);
+    if (plan && !plan.busy() && planFor !== want) { plan.close(); plan = null; }
+    if (!plan) { try { plan = core.createCliLines({ ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, effort, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
+    return plan;
+  }
+  const askPlan = (id, m) => core.askAgent({ ...(o.agentPlaces || {}), kind: id, command: agents()[id], model: (m && m.id) || '' });
+  /** Those that work with the tools of this process, one line after the other. */
+  const here = (by) => by === 'service' || by === 'plan'; const at = (by) => (by === 'plan' ? thePlan() : theService());
+  const nameOf = (by) => (by === 'service' && chat ? chat.name : by === 'plan' ? core.AGENTS[store.settings().plan] : keys.NAMES[by] || by);
+  const has = (b) => (here(b) ? !!at(b) : !!store.key(b));
   /** Who does the jobs: the one chosen; without its key, Claude Code; '' is nobody. */
   /** The copy from the Microsoft Store shows nothing of the screen to an AI before the user has said yes to that once, and no longer after they took it back. */
   const agreed = () => !shop || store.settings().agreed;
   function who() {
     if (!agreed()) return ''; const s = store.settings(); if (s.backend !== 'claude' && has(s.backend)) return s.backend;
     if (theClaude()) return 'claude';
-    return ['openai', 'gemini', 'service'].find(has) || '';
+    return ['openai', 'gemini', 'service', 'plan'].find(has) || '';
   }
   function realtime() {
     const s = { ...store.settings(), backend: who() }; const key = store.key(s.backend);
@@ -172,7 +184,7 @@ function createService(o) {
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = '';
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
-      if (by === 'service') out = await theService().run({ task: words, context: more, before: () => (store.settings().history ? store.jobs().past : []), onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
+      if (here(by)) out = await at(by).run({ task: words, context: more, before: () => (store.settings().history ? store.jobs().past : []), onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
       else try { out = await theAgent().run({ task: more ? `${task}\n\n(${more})` : task, app, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
       const why = keys.cause(out); if (!why || mine.stopped) return out;
       if (!theClaude()) return { ...out, message: keys.because(why, nameOf(by)) };
@@ -212,7 +224,7 @@ function createService(o) {
   async function stop() {
     if (!busy) return { ok: false };
     busy.stopped = true;
-    if (busy.quick) await byHand().call('swoopdive_stop'); else if (busy.by === 'claude') { if (driver) driver.stop(); } else if (busy.by === 'service') { if (chat) chat.stop(); } else if (agent) agent.stop('user');
+    if (busy.quick) await byHand().call('swoopdive_stop'); else if (busy.by === 'claude') { if (driver) driver.stop(); } else if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; if (x) x.stop(); } else if (agent) agent.stop('user');
     return { ok: true };
   }
 
@@ -220,7 +232,7 @@ function createService(o) {
   function steer(text) {
     const t = String(text || '').trim(); if (!busy || !t) return { ok: false };
     if (isStop(t)) return stop();
-    if (busy.by === 'claude') return driver ? driver.steer(t) : { ok: false }; if (busy.by === 'service') return chat ? chat.steer(t) : { ok: false };
+    if (busy.by === 'claude') return driver ? driver.steer(t) : { ok: false }; if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; return x ? x.steer(t) : { ok: false }; }
     return busy.quick || !agent ? { ok: false } : agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t);
   }
   /** While the user writes to it in the box, the keyboard is theirs: nothing is typed or clicked until they have sent it or left the field. */
@@ -237,7 +249,7 @@ function createService(o) {
   /** While the user is still talking: the helper and the session with the AI come up, so the first step is not a cold start. No picture is sent. */
   function warm() {
     if (busy || access.list().some((a) => a.needed && !a.on)) return; const by = who();
-    try { if (by === 'claude' || (by && lean && theClaude())) theClaude().warm(); if (by === 'service') theService().warm(); else if (by && by !== 'claude') { const a = theAgent(); if (typeof a.warm === 'function') Promise.resolve(a.warm()).catch(() => {}); } } catch (_) {}
+    try { if (by === 'claude' || (by && lean && theClaude())) theClaude().warm(); if (here(by)) at(by).warm(); else if (by && by !== 'claude') { const a = theAgent(); if (typeof a.warm === 'function') Promise.resolve(a.warm()).catch(() => {}); } } catch (_) {}
   }
 
   /** A saved service, or one that is being typed in. A saved key goes only to the address it was saved for. */
@@ -256,6 +268,7 @@ function createService(o) {
     await tried('It can read the controls of the app in front', async () => { const v = await a.see(); return `${(v.snapshot.elements || []).length} controls in ${(v.snapshot.app || {}).name || 'the app'}`; });
     const s = { ...store.settings(), backend: who() };
     if (s.backend === 'claude') await tried('Claude Code answers', async () => { const r = await theClaude().run({ task: 'Answer with the one word: ready' }); if (r.status !== 'done') throw new Error(r.message); return 'no key needed'; });
+    else if (s.backend === 'plan') await tried(`${nameOf('plan')} answers`, async () => { await askPlan(s.plan, s.planModels[s.plan]); return 'no key needed'; });
     else if (s.backend === 'service') await tried(`${theService().name} answers`, async () => { const r = await testService(); if (!r.ok) throw new Error(r.error); return `${r.model}${r.sees === false ? ', from the words on the screen only' : ', it sees pictures'}`; });
     else if (store.key(s.backend)) await tried(`${keys.NAMES[s.backend]} answers`, async () => { const r = await keys.testKey({ backend: s.backend, key: store.key(s.backend), model: s.models[s.backend], createRealtime: core.createRealtime }); if (!r.ok) throw new Error(r.error); return r.model; });
     else out.push({ name: 'AI', ok: false, soft: true, note: 'No key saved, and Claude Code is not on this computer. Simple commands work without.' });
@@ -263,7 +276,7 @@ function createService(o) {
   }
 
   const ops = {
-    state: () => ({ shop, agreed: agreed(), settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
+    state: () => ({ shop, agreed: agreed(), settings: store.settings(), who: who(), claudeCode: !!theClaude(), plans: Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id], model: (store.settings().planModels[id] || {}).id || '', sees: (store.settings().planModels[id] || {}).sees !== false })), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
     run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick }; },
     stop,
     steer: ({ text } = {}) => steer(text),
@@ -293,6 +306,14 @@ function createService(o) {
       return { ok: true, id, name: core.services.nameOf(r.base), model: r.model, format: r.format, sees: one.sees, ms: r.ms, sealed: store.sealed };
     },
     testService: (p) => testService(p),
+    planModels: async ({ id } = {}) => { const command = agents()[id]; if (!command) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` }; try { return { ok: true, models: await core.agentModels({ ...(o.agentPlaces || {}), kind: id, command }) }; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } },
+    /** Another program's plan does the jobs from now on: it has to answer first, and the one before stays when it does not. */
+    usePlan: async ({ id, model, sees } = {}) => {
+      if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; if (!agents()[id]) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` };
+      const s = store.settings(); const m = model === undefined ? s.planModels[id] : model ? { id: model, sees: sees !== false } : null; const t0 = Date.now();
+      try { await askPlan(id, m); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } const all = { ...s.planModels }; if (m) all[id] = m; else delete all[id];
+      store.set({ backend: 'plan', plan: id, planModels: all }); return { ok: true, name: core.AGENTS[id], ms: Date.now() - t0 };
+    },
     useService: ({ id } = {}) => { if (!savedAt({ id })) return { ok: false, error: 'This service is not saved any more.' }; store.set({ service: id, backend: 'service' }); return { ok: true }; },
     removeService: ({ id } = {}) => {
       const s = store.settings(); const left = s.services.filter((x) => x.id !== id); store.removeKey(`service:${id}`);
@@ -323,7 +344,7 @@ function createService(o) {
       try { return await ops[op](payload || {}); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
     },
     busy: () => !!busy, stop, say, warm, writing,
-    async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); badge.hide(); },
+    async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (plan) plan.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); badge.hide(); },
   };
 }
 module.exports = { createService };

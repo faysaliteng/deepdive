@@ -13,13 +13,17 @@ let extractor = null;
 function tellApart(file) { if (extractor || !file) return; const engine = require('sherpa-onnx-node'); extractor = new engine.SpeakerEmbeddingExtractor({ model: file, numThreads: 1, provider: 'cpu', debug: 0 }); }
 function who(samples) { if (!extractor) return null; const s = extractor.createStream(); s.acceptWaveform({ sampleRate: RATE, samples }); s.inputFinished(); const v = extractor.compute(s, false); const n = Math.hypot(...v) || 1; return v.map((x) => x / n); }
 
+/** Hears the user's own name by its sound. Loaded only when the app has such a name. */
+let spotter = null; let spotted = '';
+function hearName({ dir, name, tmp }) { if (spotted === (dir ? name : '')) return; spotted = ''; spotter = null; if (!dir) return; spotter = require('./spotter').createSpotter({ engine: require('sherpa-onnx-node'), dir, name, tmp }); spotted = name; }
+
 async function load({ model, precise, vad, platform, lang }) {
   const t0 = Date.now(); const engine = require('sherpa-onnx-node'); language = precise ? LANG[lang] || '' : '';
   const cpus = require('os').cpus().length; const numThreads = Math.max(1, Math.min(4, Math.floor(cpus / 2)));
   const recogniser = await engine.OfflineRecognizer.createAsync({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { ...model, numThreads, provider: 'cpu', debug: 0 }, decodingMethod: 'greedy_search' });
   const v = new engine.Vad({ sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.06, windowSize: 512, maxSpeechDuration: 3600 }, sampleRate: RATE, numThreads: 1, provider: 'cpu', debug: 0 }, 5);
   ears = createEars({
-    platform, emit: say, who,
+    platform, emit: say, who, spot: () => spotter,
     vad: { accept: (s) => { v.acceptWaveform(s); while (!v.isEmpty()) v.pop(); return v.isDetected(); }, reset: () => v.reset() },
     write: async (samples) => { const s = recogniser.createStream(); if (language) s.setOption('language', language); s.acceptWaveform({ sampleRate: RATE, samples }); return (await recogniser.decodeAsync(s)).text; },
   });
@@ -31,6 +35,7 @@ function on(m) {
 port.on('message', ({ data: m }) => {
   if (m && m.op === 'load') { load(m).catch((e) => { say({ kind: 'broken', text: String((e && e.message) || e).split('\n')[0].slice(0, 200) }); }); return; }
   if (m && m.op === 'who') { try { tellApart(m.file); } catch (e) { say({ kind: 'error', text: `The part that tells voices apart does not start: ${String((e && e.message) || e).split('\n')[0].slice(0, 160)}` }); } return; }
+  if (m && m.op === 'spot') { try { hearName(m); } catch (e) { say({ kind: 'error', text: `The part that hears the name does not start: ${String((e && e.message) || e).split('\n')[0].slice(0, 160)}` }); } return; }
   if (m && m.op === 'language') { language = m.precise ? LANG[m.lang] || '' : ''; return; }
   // What is said while the model still loads is kept, a minute of it at most.
   if (!ears) { if (m instanceof Float32Array) { early += m.length; if (early > 60 * RATE) return; } waiting.push(m); return; }

@@ -8,9 +8,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
-const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'claude' is the Claude Code of this computer
-const ALLOWED = { backend: [...LIVE, 'service', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
+const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'plan' is another command-line program of this computer with the plan the user has there, the one that stands in `plan`; 'claude' is the Claude Code of this computer
+const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
+const PLANS = ['codex', 'grok', 'copilot', 'cursor', 'kimi', 'opencode'];
 const HISTORY = 50;
 /** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
 const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey|hei|hi|hallo|hello|ok|okay) (?=\S)/i, '').slice(0, 24).trim(); return (n.match(/\p{L}/gu) || []).length > 1 ? n : 'SwoopDive'; };
@@ -47,6 +48,7 @@ function createStore({ dir, cipher = null, shop = false }) {
       const v = s[k];
       if (k === 'models') out.models = Object.fromEntries(LIVE.map((b) => [b, String((v && v[b]) || '').trim().slice(0, 120)]));
       else if (k === 'services') out.services = (Array.isArray(v) ? v : []).filter((x) => x && /^[a-z0-9]{1,40}$/.test(x.id) && /^https?:\/\//.test(x.url) && x.model).slice(0, 20).map((x) => ({ id: x.id, url: String(x.url).slice(0, 400), model: String(x.model).trim().slice(0, 120), format: x.format === 'anthropic' ? 'anthropic' : 'openai', sees: x.sees !== false }));
+      else if (k === 'plan') out.plan = PLANS.includes(v) ? v : ''; else if (k === 'planModels') out.planModels = Object.fromEntries(PLANS.filter((p) => v && v[p] && typeof v[p].id === 'string' && v[p].id).map((p) => [p, { id: v[p].id.trim().slice(0, 160), sees: v[p].sees !== false }]));
       else if (k === 'callName') out.callName = nameOf(v); else if (k === 'nameSpelled') out.nameSpelled = (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x && x.length < 41).slice(0, 12);
       else out[k] = typeof v !== typeof d || (ALLOWED[k] && !ALLOWED[k].includes(v)) ? d : v;
     }

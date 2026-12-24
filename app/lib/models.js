@@ -30,12 +30,19 @@ const MODELS = {
 const VAD = { file: 'silero_vad.int8.onnx', bytes: 212860, sha256: 'c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20' };
 /** Tells voices apart, for "Answer only to my voice": downloaded when the user turns that on. CAM++ by the 3D-Speaker project, Apache 2.0. */
 const WHO = { file: '3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx', bytes: 28281165, sha256: '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b', host: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/', credit: 'Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0' };
+/** Hears the user's own name for the app by its sound: downloaded when they give it one. Zipformer keyword spotter by the k2-fsa project. */
+const SPOT = {
+  name: 'Own name', credit: 'Hearing your own name for SwoopDive: keyword spotter by the k2-fsa project, Apache 2.0.', host: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/',
+  file: 'sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20.tar.bz2', bytes: 32885699, sha256: '68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6',
+  files: under('sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20', { 'encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx': 4599656, 'decoder-epoch-13-avg-2-chunk-16-left-64.onnx': 759829, 'joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx': 86629, 'tokens.txt': 1928, 'en.phone': 3330061 }),
+};
 const size = (f) => { try { return fs.statSync(f).size; } catch (_) { return -1; } };
 
 /** @param {object} o { dir, fetch, models?, vad?, who?, host? }: the last three only in a test */
-function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, host = HOST }) {
+function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot = SPOT, host = HOST }) {
+  const all = { ...models, spot };
   const home = (id) => path.join(dir, id); const vadFile = path.join(dir, vad.file); const whoFile = path.join(dir, who.file); let job = null;
-  const has = (id) => !!models[id] && size(vadFile) === vad.bytes && Object.entries(models[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
+  const has = (id) => !!all[id] && size(vadFile) === vad.bytes && Object.entries(all[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
 
   /** One file, checked while it is written; it only gets its name when it is the right one. */
   async function get(item, to, signal, step) {
@@ -62,7 +69,7 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, host 
     busy: () => job && { id: job.id, part: job.part },
     /** Download, check, unpack. `step` gets a number from 0 to 1. */
     async get(id, step = () => {}) {
-      const m = models[id]; if (!m) throw new Error('There is no such model.'); if (job) throw new Error('A download is running already.'); if (has(id)) return;
+      const m = all[id]; if (!m) throw new Error('There is no such model.'); if (job) throw new Error('A download is running already.'); if (has(id)) return;
       const stop = new AbortController(); job = { id, part: 0, stop }; const at = (p) => { if (job) job.part = p; step(p); };
       const archive = path.join(dir, `${id}.download`); const fresh = `${home(id)}.new`; const total = Object.values(m.files).reduce((a, b) => a + b, 0);
       try {
@@ -82,8 +89,8 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, host 
     },
     dropWho: () => fs.rmSync(whoFile, { force: true }),
     stop: () => { if (job) job.stop.abort(); },
-    drop(id) { if (!models[id]) return; fs.rmSync(home(id), { recursive: true, force: true }); if (!Object.keys(models).some((k) => fs.existsSync(home(k)))) fs.rmSync(vadFile, { force: true }); },
+    drop(id) { if (!all[id]) return; fs.rmSync(home(id), { recursive: true, force: true }); if (!Object.keys(models).some((k) => fs.existsSync(home(k)))) { fs.rmSync(vadFile, { force: true }); fs.rmSync(home('spot'), { recursive: true, force: true }); } },
     config: (id, hotwords) => models[id].config(home(id), hotwords),
   };
 }
-module.exports = { createModels, MODELS, VAD, WHO, HOST };
+module.exports = { createModels, MODELS, VAD, WHO, SPOT, HOST };

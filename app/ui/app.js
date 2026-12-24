@@ -31,12 +31,20 @@ async function employ(x, model, p) {
   note(r.ok ? (r.ms ? `${model} answered in ${took(r.ms)}. It is in use.${r.sees === false ? ' It sees no pictures: it works from the words on the screen.' : ''}` : `${model} is in use.`) : `${model} is not in use. ${r.error}`, !r.ok); await refresh();
 }
 function modelOf(x, using) { const p = picker({ label: 'Model', load: async () => ({ groups: [{ items: (await modelsOf(x.id, { id: x.id })).map((m) => entry(m, using && m.id === x.model)) }] }), pick: (m) => employ(x, m.id, p) }); p.set(x.model); return p; }
+/** The other command-line programs of this computer, each with the plan the user has there. */
+const PLANS = { codex: ['your ChatGPT plan', 'OpenAI'], grok: ['your Grok plan', 'xAI'], copilot: ['your GitHub Copilot plan', 'GitHub'], cursor: ['your Cursor plan', 'Cursor'], kimi: ['your Kimi plan', 'Moonshot AI'], opencode: ['the accounts you have set up there', 'the service of the model'] };
+async function plansModels(id) { const k = `plan:${id}`; let l = LISTS.get(k); if (!l || Date.now() - l.at > 600000) { const r = await api.call('planModels', { id }); if (!r.ok) throw new Error(r.error); l = { at: Date.now(), models: r.models }; LISTS.set(k, l); } return l.models; }
+async function hire(id, m, p) { if (p) p.busy('Testing…'); else note('Testing…'); const r = await api.call('usePlan', m ? { id, model: m.id, sees: m.sees } : { id }); if (p) p.busy(''); note(r.ok ? `${m && m.id ? m.id : r.name} answered in ${took(r.ms)}. It is in use.` : `It is not in use. ${r.error}`, !r.ok); await refresh(); }
+function planOf(x, using) {
+  const [on, to] = PLANS[x.id]; const p = picker({ label: 'Model', hint: 'its own choice', load: async () => ({ groups: [{ items: (await plansModels(x.id)).map((m) => ({ id: m.id, title: m.name === m.id ? undefined : m.name, sees: m.sees, on: using && (x.model ? m.id === x.model : m.own), about: m.sees === false ? 'sees no pictures' : m.own ? 'its own choice' : '' })) }] }), pick: (m) => hire(x.id, { id: m.id, sees: m.sees !== false }, p) }); p.set(x.model);
+  return card(x.name, `on ${on}`, using, p.node, el('p', { className: 'soft', textContent: `It is on this computer. Pictures of your screen go to ${to} while a job runs. It only gives the steps: its own tools are off.` }), el('div', { className: 'row' }, using ? '' : button('Use this one', () => hire(x.id), 'main')));
+}
 /** On the job page: everything that can do the job, every model of every saved service. */
 const jobAi = picker({ label: 'AI', hint: 'Choose an AI', free: false,
-  load: async () => { const s = S.settings; const own = [...(S.claudeCode ? [{ id: 'claude', title: 'Claude Code', about: 'on your Claude plan', on: S.who === 'claude', use: 'claude' }] : []), ...Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => ({ id: b, title: NAMES[b], about: 'live video', on: S.who === b, use: b }))];
+  load: async () => { const s = S.settings; const own = [...(S.claudeCode ? [{ id: 'claude', title: 'Claude Code', about: 'on your Claude plan', on: S.who === 'claude', use: 'claude' }] : []), ...S.plans.map((x) => ({ id: `plan:${x.id}`, title: x.name, about: `on ${PLANS[x.id][0]}`, on: S.who === 'plan' && s.plan === x.id, plan: x.id })), ...Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => ({ id: b, title: NAMES[b], about: 'live video', on: S.who === b, use: b }))];
     const rest = await Promise.all(S.services.map(async (x) => { const using = S.who === 'service' && s.service === x.id; try { return { name: x.name, items: (await modelsOf(x.id, { id: x.id })).map((m) => ({ ...entry(m, using && m.id === x.model), x })) }; } catch (e) { return { name: x.name, error: e.message, items: [{ id: x.model, on: using, x }] }; } }));
     return { groups: [...(own.length ? [{ name: '', items: own }] : []), ...rest] }; },
-  pick: (m) => (m.use ? act('set', { backend: m.use }, `${m.title} is in use.`) : employ(m.x, m.id, jobAi)) });
+  pick: (m) => (m.plan ? hire(m.plan, null, jobAi) : m.use ? act('set', { backend: m.use }, `${m.title} is in use.`) : employ(m.x, m.id, jobAi)) });
 
 function draw() {
   const s = S.settings; const has = !!S.who; const missing = S.access.filter((a) => a.needed && !a.on);
@@ -47,9 +55,10 @@ function draw() {
   const ready = has || S.claude.connected; $('first').hidden = !S.agreed || (ready && !missing.length);
   const li = (done, text, go, where) => { const n = el('li', { className: done ? 'done' : '' }, done ? `${text}: done` : ''); if (!done) n.append(link(text, () => page(go)), where || ''); return n; };
   $('first').replaceChildren(el('h3', { textContent: 'Before the first job' }), el('ol', {}, li(ready, S.shop ? 'Add an AI' : 'Add an AI, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : '')));
-  $('who').textContent = S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : S.who === 'service' && S.service.own === 'here' ? `${S.service.model} in ${S.service.name} does the job. It runs on this computer, so nothing of your screen leaves it.` : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : !S.agreed ? 'Until you say yes, only simple commands run, without an AI.' : 'No AI yet, and no Claude Code on this computer: only simple commands will run.';
-  const mine = S.services.find((x) => x.id === s.service); if (!jobAi.isOpen()) jobAi.set(S.who, S.who === 'claude' ? 'Claude Code' : S.who === 'service' && mine ? `${mine.model} · ${mine.name}` : S.who ? `${NAMES[S.who]} (live video)` : '');
-  $('job-ai').hidden = !S.claudeCode && !S.services.length && !Object.keys(NAMES).some((b) => S.keys[b].saved);
+  const planned = S.who === 'plan' ? S.plans.find((x) => x.id === s.plan) : null;
+  $('who').textContent = planned ? `${planned.name} does the job, on ${PLANS[planned.id][0]}${planned.model ? ` (${planned.model})` : ''}. It sees your whole screen while it runs.` : S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : S.who === 'service' && S.service.own === 'here' ? `${S.service.model} in ${S.service.name} does the job. It runs on this computer, so nothing of your screen leaves it.` : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : !S.agreed ? 'Until you say yes, only simple commands run, without an AI.' : 'No AI yet, and no Claude Code on this computer: only simple commands will run.';
+  const mine = S.services.find((x) => x.id === s.service); if (!jobAi.isOpen()) jobAi.set(S.who, planned ? `${planned.name}${planned.model ? ` · ${planned.model}` : ''}` : S.who === 'claude' ? 'Claude Code' : S.who === 'service' && mine ? `${mine.model} · ${mine.name}` : S.who ? `${NAMES[S.who]} (live video)` : '');
+  $('job-ai').hidden = !S.claudeCode && !S.plans.length && !S.services.length && !Object.keys(NAMES).some((b) => S.keys[b].saved);
   $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
   $('stop').hidden = !S.busy; $('steer-form').hidden = !S.busy;
   $('saved-title').hidden = !S.jobs.saved.length;
@@ -58,6 +67,7 @@ function draw() {
   $('key-safe').textContent = S.sealed ? 'A key is kept encrypted on this computer and sent only to its own service.' : 'This copy of SwoopDive cannot keep a key encrypted, so it forgets it when it quits.';
   $('claude-code').replaceChildren(el('div', { className: 'row' }, el('strong', { textContent: CLAUDE }), el('span', { className: 'grow' }), S.who === 'claude' ? el('span', { className: 'good', textContent: 'In use' }) : S.claudeCode ? button('Use this one', () => act('set', { backend: 'claude' }), 'main') : ''),
     el('p', { className: 'soft', textContent: S.claudeCode ? 'It is on this computer. Jobs run on your Claude plan; pictures of your screen go to Anthropic while a job runs. When an OpenAI or Google account has no credit left, it takes the job over.' : 'It is not on this computer. Install Claude Code and sign in once; then jobs run on your Claude plan, without a key.' }));
+  if (!$('plans').contains(document.activeElement)) $('plans').replaceChildren(...S.plans.map((x) => planOf(x, S.who === 'plan' && s.plan === x.id)));
   const live = Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => {
     const using = S.who === b; const model = el('input', { value: s.models[b], placeholder: S.defaults[b] }); model.addEventListener('change', () => act('set', { models: { [b]: model.value } }, 'Saved.'));
     return card(NAMES[b], `live video · key ends in ${S.keys[b].end}`, using, el('label', {}, 'Live model ', el('span', { className: 'soft', textContent: '(empty: the usual one)' }), model),
@@ -98,6 +108,7 @@ function drawVoice(s, v) {
   $('talk').hidden = !v.usable; $('mic-on').hidden = !v.handsFree; const any = v.models.some((m) => m.has);
   $('voice-options').hidden = !any; $('voice').checked = s.voice; $('voiceAuto').value = s.voiceAuto ? 'yes' : 'no'; $('voiceWhy').checked = s.voiceWhy; $('voiceStay').checked = s.voiceStay; $('voiceWake').checked = s.voiceWake; $('voiceWake').disabled = !v.usable;
   $('voice-wake-text').textContent = `Always on standby: answer when I say “Hey ${s.callName}”`; if (document.activeElement !== $('callName')) $('callName').value = s.callName; $('voiceOnly').checked = s.voiceOnly && v.knowsMe; $('teach').textContent = v.knowsMe ? 'Teach it again' : 'Teach it my voice'; $('teach').disabled = !v.usable || !!v.teaching; $('forget-voice').hidden = !v.knowsMe; if (!v.teaching) $('teach-box').hidden = true;
+  const how = s.callName === 'SwoopDive' ? '' : !v.hearsName ? (v.getting && v.getting.id === 'spot' ? `The small part that hears “${s.callName}” is being downloaded.` : `The small part that hears “${s.callName}” well (33 MB) is not here yet. It is fetched the next time SwoopDive starts with an internet connection.`) : !s.voiceWake ? 'Tick “Always on standby” above, then call it.' : `Now say “Hey ${s.callName}”: the bar comes up and listens.`; if ($('name-how').textContent !== how) $('name-how').textContent = how;
   $('voice-how').textContent = s.shortcut ? `Hold ${pretty(s.shortcut)} and talk, or press it once and stop talking when you are done. Say “stop” to stop a job.` : 'Hold the microphone button and talk, or click it once and stop talking when you are done. Say “stop” to stop a job.';
   $('voice-language').hidden = s.voiceModel !== 'precise';
   if (!$('voiceLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('voiceLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'Find out by itself' }))); }
@@ -106,7 +117,7 @@ function drawVoice(s, v) {
   $('voice-models').replaceChildren(...v.models.map((m) => el('li', {}, el('div', {}, m.name, el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
     m.has && s.voiceModel === m.id ? el('span', { className: 'good', textContent: 'In use' }) : '', m.has && s.voiceModel !== m.id ? button('Use this one', () => act('set', { voiceModel: m.id, voice: true })) : '',
     m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting }))));
-  $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT. Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0.`;
+  $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT. Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0. Hearing your own name for it: keyword spotter by the k2-fsa project, Apache 2.0.`;
   getting(v.getting);
 }
 /** It learns the user's voice: one sentence after the other to read aloud. */
@@ -117,7 +128,7 @@ function lesson(e) {
 async function teach() { $('teach').disabled = true; const r = await api.call('teach'); if (!r.ok) { if (r.error) note(r.error, true); refresh(); } }
 function getting(g) {
   $('voice-get').hidden = !g; if (!g) return;
-  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading: ${Math.round((g.part / 0.8) * 100)} %` : 'Checked. Unpacking…'; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
+  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : ''}: ${Math.round((g.part / 0.8) * 100)} %` : 'Checked. Unpacking…'; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
 }
 const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 
@@ -134,7 +145,7 @@ function event(e) {
   if (e.kind === 'speak') return speak(e); if (e.kind === 'hush') return speechSynthesis.cancel();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
-  if (e.kind === 'voice_get') { if (e.ended) refresh(); else getting(e); return undefined; }
+  if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
   if (e.kind === 'voice_text' && e.from === 'win') { const box = S && S.busy ? $('steer') : $('task'); box.value = e.text; box.focus(); return undefined; }
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }

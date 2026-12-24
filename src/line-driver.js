@@ -33,6 +33,7 @@ const TEACH = /\b(?:show|teach|guide|walk) (?:me|us)\b|\bhow (?:do|can|to)\b|zei
 const spoken = (t) => { const s = String(t || ''); const h = s.trimStart().toLowerCase(); if (!/^<think(?:ing)?>/.test(h)) return h && ('<think>'.startsWith(h) || '<thinking>'.startsWith(h)) ? '' : s; const e = /<\/think(?:ing)?>/i.exec(s); return e ? s.slice(e.index + e[0].length) : ''; };
 /** An answer that ended because there was no more room for it, or because the line was closed: its last line may be half a line. */
 const TORN = /^(?:length|max_tokens|model_context_window_exceeded|cut)$/;
+const NO_PROOF = /is not on the screen, so the job is still open/;
 /** What the tools say, for somebody who knows no tools. */
 const plain = (t) => String(t).replace(/Picture \S+, \d+×\d+ pixels\.?/g, '').replace(/,? then call swoopdive_finish/g, ', then write done').replace(/Call swoopdive_step with "look" to wait(?: on| for it)?\.?/g, 'Write look to wait on.').replace(/swoopdive_finish/g, 'done').replace(/swoopdive_stop/g, 'stop').replace(/swoopdive_steps?|swoopdive_start/g, 'the next lines').replace(/\b\d+ steps? done\. (?=Done\.)/g, '').replace(/\s+/g, ' ').trim();
 
@@ -66,7 +67,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = fals
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
   let late = null; const tell = (o, pic, words) => { if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
-  let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
+  let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
     const reader = createLineReader();
@@ -133,7 +134,12 @@ async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = fals
     } else {
       if (o) { open = true; proven = null; } nudged = 0; noted = 0;
       if (bad < n) told.push(`${r.waiting ? 'Not finished yet' : r.hand ? 'Not done yet' : 'This line did not work'}: ${reader.from[bad]} (${plain(got.said.replace(/^Step \d+ of \d+(?: \(later ones were not done\))?: /, '')).replace(/^Not done(?: yet)?: /, '')})${bad < n - 1 ? ' Nothing after it was done.' : ''}`);
+      // The words it took for the proof do not stand there: that says nothing about its lines. Whoever hears only "still open" presses the button once more, and orders twice.
+      else if (n && last && last.how === 'done' && NO_PROOF.test(got.said)) told.push(`All of that was carried out: ${reader.steps.map(describe).join(', ').slice(0, 400)}. Do none of it again. Only the words you took for the proof, "${last.proof}", do not stand on the screen: they were a guess. See what the screen shows now. When nothing of the job is left, write done with words that do stand there; otherwise write only what is still to do.`);
       else { const s = plain(got.said); if (r.isError || !/^Done\.$/.test(s)) told.push(s); }
+      // The same press as the one before, and it had worked: once is meant as once.
+      const end1 = bad >= n && n ? reader.steps[n - 1] : null; const press = end1 && /^(?:click|double)$/.test(end1.action) && end1.x == null ? describe(end1) : ''; echo = press && press === pressed ? echo + 1 : 0; pressed = press;
+      if (echo === 1 || echo === 3) told.push(`(That was "${press}" for the ${echo === 1 ? 'second' : 'fourth'} time running, and it had worked before. When the job wants it once, it is done: write done with words that stand on the screen.)`);
       if (last && last.how === 'stop' && stops++) return end('failed', last.say || 'It cannot be done.');
     }
     if (more) told.push(more); if (half) told.push(half); if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)}${reader.stuck ? '. Nothing after it was done' : ''})`);

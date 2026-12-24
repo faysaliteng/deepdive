@@ -10,7 +10,7 @@ browsers, in one go and without questions, with a pointer of its own beside your
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
   is turned into text on your own computer. Give it [a name of your own](#voice), "Hey Minu", and let it answer only to your voice.
-- **Your AI.** Claude Code or Claude Desktop, without an API key. A key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek or any other service that speaks the OpenAI
+- **Your AI.** Claude Code or Claude Desktop, without an API key. Codex, Grok or OpenCode on your computer, with the plan you have there. A key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek or any other service that speaks the OpenAI
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
@@ -430,7 +430,7 @@ The same care is needed as above: our jobs, our program, one run each.
 | --- | --- | --- | --- | --- | --- | --- |
 | Systems | macOS, Windows | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
 | Works from Claude, without an API key | yes, over MCP | – | over MCP | over MCP | over MCP | over MCP |
-| A plan instead of a key, without another program | Claude, through Claude Code | ChatGPT, through Codex | ChatGPT, through Codex, in part | – | – | – |
+| A plan instead of a key | Claude, through Claude Code; ChatGPT, through Codex; Grok, through its command line | ChatGPT, through Codex | ChatGPT, through Codex, in part | – | – | – |
 | Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | – | behind your window, on all three | – | background mode, through the app's controls |
 | Steps in one answer | up to 100, carried out while they are written | 8 | 6 | 12 | 1 | 40 |
 | Who says "done" | the screen and the files | the AI | a second AI call | a check per step | refused if no step had an effect | a check per step |
@@ -475,6 +475,9 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   write text; one that cannot see works from the words on the screen alone. Learning a job by watching you needs a model that can call functions. While a job runs, that service receives those words, and pictures when words are not enough.
 - **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With one of them, nothing leaves the computer. How good it is depends on the model.
 - **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
+- **Another program with your plan.** Codex, Grok, OpenCode, GitHub Copilot, Cursor and Kimi Code can give the steps too, when they are on the computer and signed in. SwoopDive starts the maker's own program and talks to it
+  over the interface it has for that; it does not read the sign-in that program has saved. The program's own tools are off or refused. Codex, Grok and OpenCode are tested on a Mac; GitHub Copilot, Cursor and Kimi Code are built to their documentation and
+  not tested yet. Google Antigravity is left out, because [Google does not allow that use](https://antigravity.google/docs/faq). Each maker's rules apply and can change.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
 - **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
@@ -693,6 +696,7 @@ the app's menu, so that yours is never touched.
   took about 1.1 s that way and 4.2 s with a picture. It gets a picture when the words do not say enough, or when it asks for one. Password fields are left out of both.
 - **With Claude Code, no key.** If it is installed and signed in, it gives the steps through the tools above and nothing else: no shell, no files,
   none of your settings, hooks or other servers. Your task is on no command line.
+- **With Codex, Grok, OpenCode and others, no key.** The same flow as with Claude Code, over Codex's app server and, for the others, the [Agent Client Protocol](https://agentclientprotocol.com). They start in an empty folder; a program that reaches for a tool of its own is stopped.
 - **One command vocabulary** as function calls: click, drag, type, key, scroll, open, look, wait, say, ask, done, and
   `do` for several steps in one answer. Each carries the id of the picture it was based on; a command based on a stale picture is refused.
 - **Pixel clicks.** A click goes to the picture's pixel position as a mouse event: on a Mac to the window that lies there, on Windows to
@@ -716,6 +720,8 @@ the app's menu, so that yours is never touched.
 ```bash
 node bin/swoopdive.js run "open the browser and go to example.com"      # Claude Code, installed and signed in: no key
 node bin/swoopdive.js run "add 2 and 3 in Calculator" --model haiku     # haiku is the fastest, sonnet the default, opus the strongest
+node bin/swoopdive.js run "add 2 and 3 in Calculator" --backend codex   # Codex with your ChatGPT plan; also grok, opencode, copilot, cursor, kimi
+node bin/swoopdive.js models --backend codex                            # the models that plan offers
 node bin/swoopdive.js services                                          # the AI services it knows, and the ones running on this computer
 node bin/swoopdive.js models --ai openrouter                            # the models of a service; the key is read from SWOOPDIVE_AI_KEY
 node bin/swoopdive.js run "add 2 and 3 in Calculator" --ai ollama --model qwen3-vl:8b
@@ -789,7 +795,7 @@ providers/          the provider interface, six adapters, the realtime transport
 src/                perception (ax-snapshot, grounding, perceive, watch, web), the live loop (live-loop),
                     chat-model helpers (planner, model, loop; not used by a run), safety (gate, judge, grants), input (monitor, native*), journal, voice
 src/mcp.js          the MCP server for Claude (with caller-session, dialog and badge)
-src/claude-lines.js   jobs through the Claude Code of this computer; src/chat-driver.js through any AI service; src/line-driver.js the flow both share,
+src/claude-lines.js   jobs through the Claude Code of this computer; src/cli-lines.js through Codex, Grok and others; src/chat-driver.js through any AI service; src/line-driver.js the flow both share,
                     src/hand-lines.js its language, src/screen-stream.js the screen as a text that goes on
 scripts/speed.js    the speed test: npm run speed
 bench/              the random test and its pages: npm run bench
