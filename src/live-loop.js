@@ -156,7 +156,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, swift = true, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, swift = true, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
@@ -240,6 +240,8 @@ function createLiveLoop(deps = {}) {
     let coords = 'px';
 
     const stillGood = () => r.status === 'running';
+    /** The time is over. What the person took for an answer, or had the mouse for, does not count. */
+    const late = () => !r.asking && !r.paused && now() > r.startedAt + r.askedMs + r.timing.pausedMs + maxMs;
     /** The target app's snapshot (pid, name, password-field masks, front window) — cheap, read before a frame goes out. */
     const rowOf = (el, at) => ({ name: `${el.kind} ${rows.plain(el.label)}`, y: el.frame ? el.frame.y + el.frame.h / 2 : at.y });
     /** The same button is there, but in another row than the one it was meant in. */
@@ -370,7 +372,7 @@ function createLiveLoop(deps = {}) {
     // at the change; when nothing changes for a while it is nudged with a fresh frame. It also keeps the time limit.
     const frameLoop = async () => {
       while (stillGood()) {
-        if (!r.asking && now() > r.startedAt + r.askedMs + maxMs) { r.expired = true; r.wakeUp(); return; }
+        if (late()) { r.expired = true; r.wakeUp(); return; }
         try {
           if (r.session.patient) { await sleep(Math.max(100, Math.round(1000 / fps))); continue; } // a caller who asks for pictures gets one per step; others would only keep the helper busy
           const quiet = !r.busy && !r.paused && !queue.length && !r.endWith && now() > r.closerUntil;
@@ -402,7 +404,15 @@ function createLiveLoop(deps = {}) {
     /** The accessibility element under the point: evidence for the gate and the log, never the thing acted through. */
     const elementAt = async (pt) => {
       if (typeof native.hit !== 'function') return null; await makeWay([pt]);
-      try { const h = await native.hit({ x: pt.x, y: pt.y }); return h && h.ok !== false ? h : null; } catch (_) { return null; }
+      try { const h = await native.hit({ x: pt.x, y: pt.y }); return h && h.ok !== false ? (strays(h, pt) ? { ...h, ...(await inWindow(pt)) } : h) : null; } catch (_) { return null; }
+    };
+    /** A thing without a name that does not even reach to the point: Safari at times answers with an empty web area in a corner of the screen, wherever it is asked. */
+    const strays = (h, pt) => { const n = h.hit && h.node; return !!n && [n.x, n.y, n.w, n.h].every(Number.isFinite) && n.w > 0 && n.h > 0 && !(n.title || n.desc || n.value) && (pt.x < n.x - 4 || pt.y < n.y - 4 || pt.x > n.x + n.w + 4 || pt.y > n.y + n.h + 4); };
+    /** What lies there then, by the window's own list of its controls: the smallest one around the point. */
+    const inWindow = async (pt) => {
+      const s = await appSnapshot(); const f = s && frontWindows(s); const over = ((s && s.elements) || []).filter((e) => f.has(e) && e.frame && e.frame.w > 0 && e.frame.h > 0 && pt.x >= e.frame.x && pt.y >= e.frame.y && pt.x <= e.frame.x + e.frame.w && pt.y <= e.frame.y + e.frame.h).sort((p, q) => p.frame.w * p.frame.h - q.frame.w * q.frame.h)[0];
+      if (!over) return { hit: false, node: null }; const role = over.role || `AX${String(over.kind || 'group').replace(/(^| )([a-z])/g, (_, _s, c) => c.toUpperCase())}`;
+      return { hit: true, node: { role, title: String(over.label || ''), value: String(over.value || ''), ...(over.secure ? { subrole: 'AXSecureTextField' } : {}), enabled: over.enabled !== false, x: over.frame.x, y: over.frame.y, w: over.frame.w, h: over.frame.h } };
     };
     /** The part of the screen (points) an enlarged look shows: a third of the picture's short side around the point, inside the picture. */
     const closerRegion = (pt, m) => {
@@ -1400,7 +1410,7 @@ function createLiveLoop(deps = {}) {
       r.timing.nacks++;
       log({ kind: 'nack', cmd: safe, frameId: fid, why: 'user input since' });
       emit({ type: 'swoopdive', kind: 'nack', runId: r.runId, command: safe, frameId: fid, why: 'user input since' });
-      reply([{ id: c.id, name: c.name, result: { ok: false, stale: true, reason: 'the user acted after that frame; wait for the next one' } }]);
+      reply([{ id: c.id, name: c.name, result: { ok: false, stale: true, hand: true, reason: 'the user acted after that frame; wait for the next one' } }]);
     };
     const reply = (results, respond = false) => { try { if (r.session.sendToolResults) r.session.sendToolResults(results, { respond }); else for (const x of results) r.session.sendToolResult(x, { respond }); } catch (_) {} };
     let said = ''; // the model's words, told once per answer
@@ -1458,17 +1468,19 @@ function createLiveLoop(deps = {}) {
       frameLoop();
       while (stillGood()) {
         if (r.endWith) { result = r.endWith; break; }
-        if (r.expired || now() > r.startedAt + r.askedMs + maxMs) { result = { status: 'max_turns', message: `Stopped after ${Math.round(maxMs / 1000)} s.` }; break; }
+        if (r.expired || late()) { result = { status: 'max_turns', message: `Stopped after ${Math.round(maxMs / 1000)} s.` }; break; }
         // The user's hand on the input: wait until they are idle, then continue from a fresh frame.
         if (r.paused) {
           const t0 = now();
-          while (stillGood() && now() - r.lastUserInputAt < resumeAfterMs) await sleep(100);
+          // However long it takes: a hand on the mouse never ends a job. Now and then they are told what it waits for.
+          for (let told = t0; stillGood() && now() - r.lastUserInputAt < resumeAfterMs;) { await sleep(100); if (now() - told >= tellMs) { told = now(); emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, still: true, reason: 'you are using the mouse or keyboard' }); } }
           if (!stillGood()) break;
           r.paused = false; r.timing.pausedMs += now() - t0;
           r.minFrame = r.seq + 1;
           emit({ type: 'swoopdive', kind: 'resumed', runId: r.runId, afterMs: now() - t0 });
           if (unsaid != null) label(unsaid); log({ kind: 'resume', afterMs: now() - t0 });
           await sendFrame(true);
+          if (r.cutOff) { reply(r.cutOff.map((x) => ({ ...x, result: { ...x.result, newest_frame: lastSentFrame } }))); r.cutOff = null; }
           try { r.session.sendText(`The user touched the mouse or keyboard; continue from frame ${lastSentFrame}.`); } catch (_) {}
         }
         const call = await next();
@@ -1488,9 +1500,12 @@ function createLiveLoop(deps = {}) {
         const acted = call.name === 'do' || INPUT.has(call.name) || call.name === 'wait' || call.name === 'look' || call.name === 'point' || res.check;
         // One step at a time: what else the model queued was planned before it saw this step's result.
         const rest = acted ? queue.splice(0, queue.length) : [];
+        if (res.ok === false && (r.paused || /^(?:the user (?:took over|acted after|is using)|user input since)/.test(String(res.reason || '')))) res.hand = true;
         const results = [{ id: call.id, name: call.name, result: res }];
         for (const c of rest) { r.timing.nacks++; log({ kind: 'nack', cmd: describeCall(c), why: 'superseded' }); results.push({ id: c.id, name: c.name, result: { ok: false, superseded: true, reason: 'one step at a time: look at the frame after your last action before the next command' } }); }
         if (r.endWith) { reply(results); result = r.endWith; break; }
+        // Their hand cut it off: whoever waits for the answer gets it when they have let go, with the screen as it is by then.
+        if (res.hand && r.paused && r.session.patient) { r.cutOff = results; r.blind = false; r.busy = false; continue; }
         if (res.closer && r.session.pictureFirst) { // a text beside the picture would interrupt this model: the result says it all
           const id = await sendFrame(true, { region: res.closer });
           if (!id && r.held) { result = { status: 'handover', message: HELD }; reply(results.map((x) => ({ ...x, result: { ...x.result, closer: undefined } }))); break; }

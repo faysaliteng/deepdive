@@ -28,7 +28,7 @@ function computer({ controls = [], front = APP, focus = null, deps = {}, native:
   const loop = createLiveLoop({ approvals: 'task', native, watcher, gate, grants: { allows: () => true, grant() {} }, confirm: async () => { pc.asked = (pc.asked || 0) + 1; return false; }, platform: 'darwin', now,
     engine: { see: async (o = {}) => { const v = see(); if (pc.slow) { v.stats = { elapsedMs: 900, timedOut: !!o.budgetMs }; pc.reads = [...(pc.reads || []), o.budgetMs || 0]; if (o.budgetMs) v.elements = v.elements.filter((e) => !pc.slow.includes(e.label)); } return { snapshot: v, text: v.elements.map((e) => `${e.kind} "${e.label}" ${e.value}`).join('\n') }; }, last: see },
     emit: (e) => pc.events.push(e), sleep: async (ms) => { t += ms; pc.still += ms; onSleep(pc, t); await tick(); }, ...deps });
-  return Object.assign(pc, { loop, now, begin: async (task) => { pc.run = loop.run({ task, ...(pc.runMode ? { mode: pc.runMode } : {}), openSession: async (o) => { onEvent = o.onEvent; return s; } }); await until(() => pc.texts.length); },
+  return Object.assign(pc, { loop, now, begin: async (task) => { pc.run = loop.run({ task, ...(pc.runMode ? { mode: pc.runMode } : {}), ...(pc.maxMs ? { maxMs: pc.maxMs } : {}), openSession: async (o) => { onEvent = o.onEvent; return s; } }); await until(() => pc.texts.length); },
     do: async (name, args = {}) => { const n = pc.results.length; onEvent({ kind: 'toolCall', id: `c${n}`, name, args: { frame_id: pc.frames[pc.frames.length - 1].frameId, ...args } }); await until(() => pc.results.length > n || !loop.status().running); return pc.results[pc.results.length - 1]; },
     clicks: () => pc.calls.filter((c) => c[0] === 'click').length, end: async () => { loop.stop(); return pc.run; } });
 }

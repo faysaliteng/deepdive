@@ -220,7 +220,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
             if (mine.stopped) return await end('stopped', 'You stopped it.');
             const said = r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); const pic = r.content.find((x) => x.type === 'image'); if (pic) picture = pic;
             // Words are enough as long as they say something; the picture goes along when it was asked for, when there is little to read, and after a second miss.
-            misses = r.isError ? misses + 1 : 0; if (!r.screen || !r.rich || r.look || misses > 1 || (a && (a.action === 'look' || (Array.isArray(a.steps) && a.steps.some((s) => s && s.action === 'look'))))) wanted = true;
+            misses = r.hand ? misses : r.isError ? misses + 1 : 0; if (!r.screen || !r.rich || r.look || misses > 1 || (a && (a.action === 'look' || (Array.isArray(a.steps) && a.steps.some((s) => s && s.action === 'look'))))) wanted = true;
             const steps = a ? [...(/_start$/.test(c.name) && a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : /_step$/.test(c.name) ? [a] : [])] : [];
             if (r.isError || goesOn(said)) smooth = false; went.push(...steps); if (a && a.app && !where) where = String(a.app);
             const failedAt = r.isError || goesOn(said) ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;

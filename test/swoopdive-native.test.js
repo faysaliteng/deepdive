@@ -18,7 +18,7 @@ async function cutShort(name, a, { lasts, by }) {
   const { helper, log } = slowHelper(lasts); const m = createMacNative({ helper, side: { call: async () => ({ front: { pid: 7 } }) } }); let hand = null; const monitor = { start() {}, stop() {}, on: (f) => { hand = f; return () => {}; } };
   const pc = computer({ controls: [button('Board', 100, 100)], native: { key: m.key, drag: m.drag, turn: m.turn, letGo: m.letGo }, deps: { monitor, now: Date.now, sleep: wait } }); await pc.begin('play'); const n = pc.results.length; const going = pc.do(name, a); going.catch(() => {});
   await wait(250); if (by === 'hand') hand({ type: 'input', kind: 'key', at: Date.now() }); else pc.loop.stop('esc2');
-  for (let i = 0; i < 300 && !log.length; i++) await wait(10); for (let i = 0; i < 40 && pc.results.length === n; i++) await wait(10); const r = pc.results[n]; await pc.end().catch(() => {}); return { held: (log[0] || [])[1], r };
+  for (let i = 0; i < 300 && !log.length; i++) await wait(10); for (let i = 0; i < (by === 'hand' ? 300 : 40) && pc.results.length === n; i++) await wait(10); /* the answer waits until they have let go */ const r = pc.results[n]; await pc.end().catch(() => {}); return { held: (log[0] || [])[1], r };
 }
 
 test('hands: a key that is held for seconds comes up with the stop and with the person\'s hand', async () => {

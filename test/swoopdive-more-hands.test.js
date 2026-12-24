@@ -121,7 +121,7 @@ test('more hands: beside the person their own hand ends a long press too, and a 
   const play = async ({ cold, name = 'click', a = { name: 'Record', press: 2500 }, then }) => {
     const { helper, log, at } = slowHelper({ cold }); let asked = 0; const mac = createMacNative({ helper, side: { call: async () => { asked++; return { front: { pid: 7 } }; } } }); let hand = null; const monitor = { start() {}, stop() {}, on: (f) => { hand = f; return () => {}; } };
     const pc = computer({ controls: [button('Record', 100, 100)], native: { clickAt: mac.clickAt, drag: mac.drag, letGo: mac.letGo, beside: mac.beside, isBeside: mac.isBeside, person: mac.person }, deps: { monitor, now: Date.now, sleep: wait } }); await pc.begin('hold Record'); const n = pc.results.length; const going = pc.do(name, a); going.catch(() => {}); await then({ pc, hand: (e) => hand(e), log, at, wait });
-    for (let i = 0; i < 200 && at('up') == null; i++) await wait(10); for (let i = 0; i < 40 && pc.results.length === n; i++) await wait(10); const r = pc.results[n]; await pc.end().catch(() => {}); return { held: at('up') - at('down'), asked, r };
+    for (let i = 0; i < 200 && at('up') == null; i++) await wait(10); for (let i = 0; i < 300 && pc.results.length === n && pc.loop.status().running; i++) await wait(10); const r = pc.results[n]; await pc.end().catch(() => {}); return { held: at('up') - at('down'), asked, r };
   };
   const down = async (x) => { for (let i = 0; i < 200 && x.at('down') == null; i++) await x.wait(5); await x.wait(100); };
   const [key, early, rest] = await Promise.all([
