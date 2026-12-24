@@ -51,6 +51,22 @@ test('react xN means all there are: it ends when another page is there, or when 
   const b = await run(false); assert.ok(b.r.ok, b.r.reason); assert.match(b.r.note || '', /clicked 4 times, then nothing more came/); assert.ok(b.ms < 12000, `${b.ms}`);
 });
 
+test('the next page has something blue too: the reflex ends there all the same, also with a tab bar that never changes; a score that counts is no new page', async () => {
+  const web = { kind: 'web area', label: 'Test', x: 400, y: 300, big: true }; const tab = { kind: 'text', label: 'Tab title', x: 600, y: 60 }; const bar = (v) => ({ kind: 'text field', label: 'smart search field', value: v, x: 400, y: 40 });
+  const page = (n, head, more = []) => [tab, bar(`site/test?k=${n}`), web, { kind: 'text', label: `Task ${n} of 26`, x: 500, y: 120 }, { kind: 'heading', label: head, x: 500, y: 150 }, ...more];
+  const run = async (change) => { let done = 0; const react = { start: async () => ({ ok: true }), status: async () => ({ ok: true, on: done < 30, done, spots: done ? [[100, 100]] : [] }), stop: async () => ({ ok: true, on: false, done }) };
+    const pc = computer({ controls: page(20, 'Click every blue circle'), native: { react }, onSleep: (c, t) => { done = Math.min(30, Math.floor(t / 600)); c.still = 0; change(c, t); } });
+    await pc.begin('Click the circles'); const t = pc.now(); const r = await pc.do('react', { color: 'blue', times: 30, ms: 80000 }); const ms = pc.now() - t; await pc.end(); return { r, ms, done }; };
+  const a = await run((c, t) => { if (t > 6000) c.controls = page(21, 'Drag each disc'); }); assert.match(a.r.note || a.r.reason, /then another page came up/); assert.ok(a.ms < 7500, `${a.ms}`); assert.ok(a.done < 13, `${a.done}`);
+  const b = await run((c, t) => { c.controls = page(20, 'Click every blue circle', [{ kind: 'text', label: `Score ${Math.floor(t / 600)}`, x: 500, y: 180 }]); }); assert.equal(b.done, 30, 'the same page: it goes on to the end'); assert.ok(b.r.ok || /30/.test(b.r.reason || ''), JSON.stringify(b.r).slice(0, 200));
+});
+
+test('the helper saw before a click that its page is gone: that is told as the end of the job, not as a fault', async () => {
+  let started = null; const react = { start: async (o) => { started = o; return { ok: true }; }, status: async () => ({ ok: true, on: false, done: 8, why: 'another page came up', spots: [[100, 100]] }), stop: async () => ({ ok: true, on: false, done: 8 }) };
+  const pc = computer({ controls: [{ kind: 'heading', label: 'Click every blue circle', x: 200, y: 50 }], native: { react } }); await pc.begin('Click the circles'); const r = await pc.do('react', { color: 'blue', times: 30, ms: 80000 }); await pc.end();
+  assert.ok(r.ok, r.reason); assert.match(r.note, /clicked 8 times, then another page came up/); if (started.page) assert.ok(started.page.pid > 0);
+});
+
 test('a reflex that waits for one thing does not wait on when its page is gone', async () => {
   const react = { start: async () => ({ ok: true }), status: async () => ({ ok: true, on: true, done: 0, spots: [] }), stop: async () => ({ ok: true, on: false, done: 0 }) };
   const pc = computer({ controls: [{ kind: 'heading', label: 'Click the red square', x: 200, y: 50 }], native: { react }, onSleep: (c, t) => { if (t > 4000) c.controls = [{ kind: 'heading', label: 'Fill in the form', x: 200, y: 50 }]; } });

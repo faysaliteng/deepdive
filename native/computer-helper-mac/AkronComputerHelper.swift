@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.12.0" // 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.13.0" // 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -1387,7 +1387,21 @@ final class Reflex {
     static let tick: Double = { var t = mach_timebase_info_data_t(); mach_timebase_info(&t); return Double(t.numer) / Double(t.denom) / 1e6 }()
     static let grain = 700 // about so many points are looked at across a picture
 
+    var page: AXUIElement? = nil // the page it began on
     func end(_ reason: String) { lock.lock(); if on { on = false; why = reason; speed(false) }; lock.unlock() }
+    /// The page at a point of an app, or nothing where there is none.
+    static func pageAt(_ pid: pid_t, _ p: CGPoint) -> AXUIElement? {
+        let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.2); var hit: AXUIElement? = nil
+        guard AXUIElementCopyElementAtPosition(app, Float(p.x), Float(p.y), &hit) == .success else { return nil }
+        var page: AXUIElement? = nil // the outermost: a frame in it may change by itself
+        for _ in 0..<60 {
+            guard let e = hit else { break }; AXUIElementSetMessagingTimeout(e, 0.05); if axString(axAttr(e, kAXRoleAttribute)) == "AXWebArea" { page = e }
+            guard let up = axAttr(e, kAXParentAttribute), CFGetTypeID(up) == AXUIElementGetTypeID() else { break }; hit = (up as! AXUIElement)
+        }
+        return page
+    }
+    /// A browser that has gone on to another page no longer knows the old one. That it is busy and does not answer means nothing.
+    static func isGone(_ page: AXUIElement) -> Bool { var v: AnyObject? = nil; return AXUIElementCopyAttributeValue(page, kAXRoleAttribute as CFString, &v) == .invalidUIElement }
     /// Twice as many pictures while a reflex waits.
     func speed(_ fast: Bool) {
         guard #available(macOS 12.3, *), let s = watchStream as? SCStream, let c = watchConfig as? SCStreamConfiguration else { return }
@@ -1490,6 +1504,7 @@ final class Reflex {
     }
     /// The click or the key; what stood in the way, or nothing.
     func act(_ seen: CGPoint, _ shown: UInt64, _ v: (x: Double, y: Double)) -> String {
+        if let p = page, Reflex.isGone(p) { return "another page came up" }
         let since = { () -> Double in let now = mach_absolute_time(); return now > shown ? Double(now - shown) * Reflex.tick : 0 }
         let ahead = { () -> CGPoint in v.x == 0 && v.y == 0 ? seen : CGPoint(x: seen.x + v.x * (since() + self.lead), y: seen.y + v.y * (since() + self.lead)) } // lead: until the app has the click, and what it has drawn by then
         let point = ahead()
@@ -1533,6 +1548,8 @@ final class Reflex {
         do { never = text(req["never"]).isEmpty ? nil : try NSRegularExpression(pattern: text(req["never"]), options: [.caseInsensitive]) } catch { throw bad("bad_never", "the words to stay away from could not be read") }
         left = Swift.max(1, Swift.min(500, Int(num(req["times"], 1)))); done = 0; why = ""; busy = false; spent = []; was = []; wasAt = 0; movers = false; lead = num(req["lead"], 28); lags = []; spots = []; mine = nil; checks = []; paces = []; opening = kind == "like"; struck = 0; missed = 0; again = 0; began = Date()
         until = Date().addingTimeInterval(Swift.max(0.2, Swift.min(120, num(req["ms"], 10000) / 1000))); on = true; speed(true)
+        page = nil
+        if let q = req["page"] as? [String: Any], num(q["pid"]) > 0 { let who = pid_t(Int(num(q["pid"]))), mid = CGPoint(x: num(q["x"]), y: num(q["y"])); hand.async { [self] in page = Reflex.pageAt(who, mid) } } // `hand`: known before the first click
         // A still screen sends no new picture: what stands there now counts as the first one. But where something moves, the kept picture can be old: the next one tells.
         let kept = began, first = { [self] in now.withUnsafeBufferPointer { b in see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) } }
         if kind == "change" { lock.unlock(); first(); lock.lock() }

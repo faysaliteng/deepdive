@@ -47,7 +47,10 @@ function standOut(forms) {
 
 /** What a word stands on: the letter A on a red disc is another thing than the letter A in an empty box. */
 function groundOf(shapes, box) {
-  const all = (shapes || []).filter((s) => s.w <= 340 && s.h <= 260 && !(box && s.w > box.w * 0.6 && s.h > box.h * 0.6) && !PALE.test(nameOfColor(s.color))).sort((a, b) => a.w * a.h - b.w * b.h);
+  const fits = (shapes || []).filter((s) => s.w <= 340 && s.h <= 260 && !(box && s.w > box.w * 0.6 && s.h > box.h * 0.6)); const pale = (s) => PALE.test(nameOfColor(s.color));
+  // Gray, black and white are what ordinary buttons and pages are made of: they are told where they mean something, on a disc or on a piece as big as the colored ones beside it.
+  const vivid = fits.filter((s) => !pale(s)); const round = (s) => Math.min(s.w, s.h) >= 18 && Math.abs(s.w - s.h) <= Math.max(3, Math.max(s.w, s.h) * 0.15) && s.fill > 0.6 && s.fill < 0.88;
+  const all = fits.filter((s) => !pale(s) || round(s) || vivid.some((q) => Math.abs(q.w - s.w) <= 2 && Math.abs(q.h - s.h) <= 2)).sort((a, b) => a.w * a.h - b.w * b.h);
   return (x, y, w = 0, h = 0) => { const s = all.find((q) => inside(x, y, q) && q.w >= w * 0.9 && q.h >= h * 0.9 && q.w * q.h > w * h * 1.25); if (!s) return ''; const even = Math.abs(s.w - s.h) <= Math.max(3, Math.max(s.w, s.h) * 0.15); return ` on ${nameOfColor(s.color)} ${even && s.fill < 0.88 ? 'disc' : 'box'} ${s.w}x${s.h}`; };
 }
 

@@ -74,3 +74,13 @@ test('words: a word painted in a picture is told although a button elsewhere has
   const v = screenWords({ snapshot: snap([el('button', 'Delete', 200, 150, at(200, 150, 70, 24)), el('button', 'Send', 200, 220, at(200, 220, 24, 24))]), lines: [line('Delete', 200, 150, 40, 12), line('Delete', 600, 400, 40, 12), line('Send', 235, 220, 34, 12)], frame: { originX: 0, originY: 0, scale: 1, width: 1280, height: 800 } }).text;
   assert.deepStrictEqual(v.match(/"(?:Delete|Send)"[^\n]*/g), ['"Delete" button 200,150', '"Send" button 200,220', '"Delete" 600,400']);
 });
+
+test('what a letter stands on: a black and a gray disc are told like the colored ones; an ordinary gray button and the page are not', () => {
+  const at = (x, y, w, h) => ({ frame: { x: x - w / 2, y: y - h / 2, w, h } }); const S = (x, y, w, h, fill, color) => ({ x, y, w, h, fill, color }); const letter = (t, x, y) => el('text', '', x, y, { value: t, ...at(x, y, 10, 14) });
+  const view = (shapes, els) => screenWords({ snapshot: snap(els), shapes, frame: { originX: 0, originY: 0, scale: 1, width: 1280, height: 800 } }).text;
+  const discs = view([S(76, 176, 48, 48, 0.78, [34, 34, 34]), S(276, 176, 48, 48, 0.78, [154, 154, 154]), S(476, 176, 48, 48, 0.78, [139, 63, 196])], [letter('H', 100, 200), letter('L', 300, 200), letter('B', 500, 200), letter('H', 700, 200)]);
+  assert.match(discs, /"H" on black disc 48x48 100,200/); assert.match(discs, /"L" on gray disc 48x48 300,200/); assert.match(discs, /"B" on purple disc 48x48 500,200/); assert.match(discs, /"H" 700,200/);
+  const plain = view([S(50, 180, 100, 40, 0.97, [225, 225, 225]), S(0, 0, 330, 250, 0.95, [250, 250, 250])], [letter('K', 100, 200)]); assert.ok(!/ on /.test(plain.split('"K"')[1].split('\n')[0]), plain);
+  // A gray piece as big as the colored ones beside it belongs to them.
+  const tiles = view([S(80, 180, 60, 40, 0.97, [40, 90, 220]), S(180, 180, 60, 40, 0.97, [128, 128, 128])], [letter('M', 110, 200), letter('N', 210, 200)]); assert.match(tiles, /"N" on gray box 60x40/);
+});

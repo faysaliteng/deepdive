@@ -1203,24 +1203,39 @@ function createLiveLoop(deps = {}) {
       const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null;
       const ms = Math.max(200, Math.min(120000, Number(a.ms) || 10000)); const times = Math.max(1, Math.min(500, Math.round(Number(a.times) || 1))); const began = now(); const key = a.combo ? String(a.combo) : '';
       if (ms > 4000) label('Here: Reacting by itself');
-      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, never: neverWords() });
+      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
-      let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 1500; let page = null; let over = '';
-      const texts = async () => { try { const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined }) : null; const e = (v && v.snapshot && v.snapshot.elements) || []; return new Set(e.filter((x) => x.label && /text|heading/.test(x.kind) && !/field|area/.test(x.kind)).map((x) => String(x.label))); } catch (_) { return null; } };
-      const first = ms > 4000 ? texts().then((v) => { page = v; }) : null;
+      let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = '';
+      // What the page says, without its numbers (a score goes on counting), and its address. A browser's own bar and tabs say nothing about the page.
+      const look = async () => {
+        try {
+          const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined }) : null; const e = (v && v.snapshot && v.snapshot.elements) || [];
+          const web = e.find((x) => x.kind === 'web area' && x.frame && x.frame.w > 200 && x.frame.h > 150); const within = (x) => !web || !x.center || (x.center.y >= web.frame.y && x.center.y <= web.frame.y + web.frame.h && x.center.x >= web.frame.x && x.center.x <= web.frame.x + web.frame.w);
+          const bar = web ? e.find((x) => /field/.test(x.kind) && x.center && x.center.y < web.frame.y && x.value) : null;
+          return { at: bar ? String(bar.value) : '', words: new Set(e.filter((x) => (x.label || x.value) && /text|heading/.test(x.kind) && !/field|area/.test(x.kind) && within(x)).map((x) => String(x.label || x.value).replace(/\d+/g, '#'))) };
+        } catch (_) { return null; }
+      };
+      const first = ms > 4000 ? look().then((v) => { page = v; }) : null;
       for (;;) {
         await sleep(25); st = await native.react.status(); if (!st || st.ok === false) return { ok: false, reason: 'the reflex could not be watched', under };
         const n = Number(st.done) || 0; if (n > shown && Array.isArray(st.spots) && st.spots.length) { shown = n; doneAt = now(); const p = st.spots[st.spots.length - 1]; if (!key) cursor(p[0], p[1], '', true); pulse(); }
         if (!st.on) break;
         if (!stillGood() || r.paused || now() - began > ms + 3000) { st = await native.react.stop(); break; }
         // "x30" often means "all there are". When none has come for a while and nothing moves any more, or another page is there, that was all.
-        if (first && now() >= lookAt && now() - doneAt >= 1200) {
-          lookAt = now() + 1000; const w = n ? await watcher.status() : null; const t2 = page && page.size ? await texts() : null;
-          if (t2 && t2.size && ![...page].some((x) => t2.has(x))) over = 'then another page came up'; else if (n && now() - doneAt >= 4000 && w && w.stillMs >= 3500) over = 'then nothing more came';
+        // It is looked for all the time, also while clicks go on: on the next page something may look the same.
+        if (first && now() >= lookAt) {
+          const from = now(); const quiet = from - doneAt >= 1200; const t2 = page && page.words.size ? await look() : null; const w = quiet && n ? await watcher.status() : null; lookAt = now() + Math.max(300, (now() - from) * 6);
+          if (t2) {
+            const left = [...page.words].filter((x) => t2.words.has(x)); const elsewhere = !!page.at && !!t2.at && page.at !== t2.at;
+            if ((elsewhere && left.length * 2 <= page.words.size) || (!left.length && t2.words.size && (quiet || page.sure))) over = 'then another page came up';
+            else if (!page.sure) page = { ...page, words: left.length ? new Set(left) : t2.words, sure: left.length > 0 }; // "Get ready" goes away by itself
+          }
+          if (!over && n && now() - doneAt >= 4000 && w && w.stillMs >= 3500) over = 'then nothing more came';
           if (over) { const x = await native.react.stop(); if (x && x.ok !== false) st = { ...st, ...x }; break; }
         }
       }
       if (first) await first;
+      if (!over && st && /another page came up/.test(String(st.why || ''))) over = 'then another page came up'; // the helper has seen it before its next click
       if (ms > 4000) label('');
       const n = Number(st.done) || 0; const what = `${key ? `pressed ${key}` : 'clicked'} ${n} time${n === 1 ? '' : 's'}`; const why = String(st.why || '');
       log({ kind: 'reflex', done: n, times, missed: Number(st.missed) || undefined, ms: now() - began, lagMs: st.lagMs, why });
