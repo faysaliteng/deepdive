@@ -136,7 +136,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.1.1";
+  public const string VERSION = "2.1.2";
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
@@ -606,11 +606,30 @@ public static class Helper {
     }
     return res;
   }
+  static readonly System.Text.RegularExpressions.Regex ISLAND = new System.Text.RegularExpressions.Regex("SiteBridge|ContentBridge|InputSite"), HOLLOW = new System.Text.RegularExpressions.Regex("^(Pane|Group|Custom|Image|Text|Separator)$"),
+    WHOLE = new System.Text.RegularExpressions.Regex("^(Button|SplitButton|CheckBox|RadioButton|ComboBox|Hyperlink|ListItem|MenuItem|TabItem|TreeItem|DataItem)$");
+  /// What lies at a point. In the newer apps of Windows 11 (File Explorer's bars among them) a part of the window is an island of its own, and Windows names
+  /// only the empty frame around it: so it is looked for inside, from the topmost child down.
+  static AutomationElement At(int x, int y) {
+    AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return null; e = e.GetUpdatedCache(Ask(TreeScope.Element));
+    try { if (RoleOf(e) != "Pane" || !ISLAND.IsMatch(e.Current.ClassName ?? "")) return e; int asks = 60; return Inside(e, x, y, ref asks) ?? e; } catch (Exception) { return e; }
+  }
+  static AutomationElement Inside(AutomationElement e, int x, int y, ref int asks) {
+    if (asks-- <= 0) return null; AutomationElementCollection ch = e.GetUpdatedCache(Ask(TreeScope.Element | TreeScope.Children)).CachedChildren; if (ch == null) return null;
+    for (int i = ch.Count - 1; i >= 0; i--) {
+      AutomationElement c = ch[i]; object v = Cached(c, AutomationElement.BoundingRectangleProperty); if (Is(Cached(c, AutomationElement.IsOffscreenProperty)) || !(v is System.Windows.Rect)) continue;
+      System.Windows.Rect b = (System.Windows.Rect)v; bool none = b.IsEmpty || b.Width <= 0 || b.Height <= 0; if (!none && !b.Contains(x, y)) continue;
+      AutomationElement d = Inside(c, x, y, ref asks); string role = RoleOf(c);
+      if (d != null) return WHOLE.IsMatch(role) && HOLLOW.IsMatch(RoleOf(d)) ? c : d; // the words on a button are the button
+      if (!none && (!HOLLOW.IsMatch(role) || !string.IsNullOrEmpty(Cached(c, AutomationElement.NameProperty) as string))) return c;
+    }
+    return null;
+  }
   static Dictionary<string, object> Hit(Dictionary<string, object> r) {
     Native.POINT p; p.X = (int)Num(r, "x", 0); p.Y = (int)Num(r, "y", 0);
     IntPtr h = Native.WindowFromPoint(p), root = h == IntPtr.Zero ? h : Native.GetAncestor(h, 2);
     AutomationElement e = null;
-    if (!Mute(root)) try { e = AutomationElement.FromPoint(new System.Windows.Point(p.X, p.Y)); if (e != null) e = e.GetUpdatedCache(Ask(TreeScope.Element)); } catch (Exception) { e = null; }
+    if (!Mute(root)) try { e = At(p.X, p.Y); } catch (Exception) { e = null; }
     Dictionary<string, object> app = AppOf(root != IntPtr.Zero ? root : Native.GetForegroundWindow());
     if (e == null) return D("ok", true, "hit", false, "app", app, "pid", app["pid"]);
     List<AutomationElement> one = new List<AutomationElement>(); one.Add(e); string snap = Keep(one);
@@ -1131,7 +1150,7 @@ public static class Helper {
     Thread t = new Thread(delegate () {
       Dpi();
       try {
-        AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return;
+        AutomationElement e = At(x, y); if (e == null) return;
         CacheRequest q = new CacheRequest(); q.TreeFilter = Automation.RawViewCondition; q.Add(AutomationElement.NameProperty); q.Add(AutomationElement.HelpTextProperty); q.Add(AutomationElement.IsPasswordProperty); e = e.GetUpdatedCache(q);
         // A plain password box can give what was typed as its name (see `Node`): it is told by what it is.
         got[0] = Is(Cached(e, AutomationElement.IsPasswordProperty)) ? "password" : ((Cached(e, AutomationElement.NameProperty) as string ?? "") + " " + (Cached(e, AutomationElement.HelpTextProperty) as string ?? "")).Trim();
