@@ -1,0 +1,349 @@
+# Run 1, 23 Dec 2026, Windows Server 2025 on GitHub, without an AI. One line for each job: repeat.place, program, job, way, result. "deepdive" is SwoopDive's earlier name.
+1.1 deepdive clicks point: {"ok":true}
+1.1 deepdive clicks name: {"ok":true}
+1.1 deepdive sum closed: {"ok":true,"ms":1684.2,"ms_answer":1673.1,"calls":1,"display":"1000","errors":[]}
+1.1 deepdive sum open: {"ok":true,"ms":1337.3,"ms_answer":1326.7,"calls":1,"display":"1000","errors":[]}
+1.1 deepdive text keyboard: {"ok":true,"ms":738.4,"ms_answer":731.5,"ms_typing_call":519.4,"calls":2,"characters":1200,"errors":[]}
+1.1 deepdive form Submit names: {"ok":true,"ms":4768.2,"ms_result_on_page":4557,"ms_last_call":4548.9,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.1 deepdive form Ready names: {"ok":true,"ms":2070.2,"ms_result_on_page":1829,"ms_last_call":1845.7,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.1 deepdive form Submit points: {"ok":true,"ms":5166.6,"ms_result_on_page":4940,"ms_last_call":4956.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.1 deepdive form Ready points: {"ok":true,"ms":1934.9,"ms_result_on_page":1771,"ms_last_call":1724.9,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.2 cua clicks list: {"ok":true}
+1.2 cua clicks image: {"ok":true}
+1.2 cua sum closed: {"ok":true,"ms":1986.6,"ms_answer":1982.3,"calls":3,"display":"1000","errors":[]}
+1.2 cua sum open: {"ok":true,"ms":791.9,"ms_answer":786.9,"calls":4,"display":"1000","errors":[]}
+1.2 cua text set: {"ok":true,"ms":598.9,"ms_answer":597.4,"ms_typing_call":336.4,"calls":4,"characters":1200,"errors":[]}
+1.2 cua text insert: {"ok":false,"ms":25846.3,"ms_answer":20842.1,"ms_typing_call":20565.2,"calls":4,"characters":1498,"first_difference":1200,"got":"café crème🙂, paid twice & noted (see p. ","sent":"café crème","errors":[]}
+1.2 cua form Submit set: {"ok":false,"ms":2428.1,"ms_result_on_page":829,"ms_last_call":2129.1,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+1.2 cua form Ready set: {"ok":false,"ms":2427.6,"ms_result_on_page":813,"ms_last_call":2164,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+1.2 cua form Ready open: {"ok":false,"ms":2562.6,"ms_result_on_page":947,"ms_last_call":2007.9,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+1.2 cua form Submit browser: {"ok":true,"ms":162.9,"ms_result_on_page":160,"ms_last_call":48.2,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.2 cua form Ready browser: {"ok":true,"ms":176.3,"ms_result_on_page":175,"ms_last_call":47.5,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.3 stormrider clicks id: {"ok":true}
+1.3 stormrider sum closed: {"ok":true,"ms":2419.7,"ms_answer":2415.4,"calls":1,"display":"1000","errors":[]}
+1.3 stormrider sum open: {"ok":true,"ms":300.4,"ms_answer":296.1,"calls":1,"display":"1000","errors":[]}
+1.3 stormrider text id: {"ok":true,"ms":92.4,"ms_answer":91.1,"ms_typing_call":31.9,"calls":2,"characters":1200,"errors":[]}
+1.3 stormrider text keyboard: {"ok":true,"ms":12612.4,"ms_answer":10214.2,"ms_typing_call":10152.5,"calls":2,"characters":1200,"errors":[]}
+1.3 stormrider form Submit labels: {"ok":true,"ms":3137.3,"ms_result_on_page":2761,"ms_last_call":2464,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.3 stormrider form Ready labels: {"ok":true,"ms":2470.1,"ms_result_on_page":2091,"ms_last_call":1803.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.3 stormrider form Submit ids: {"ok":true,"ms":2219.2,"ms_result_on_page":1878,"ms_last_call":810.5,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+1.3 stormrider form Ready ids: {"ok":true,"ms":2155.6,"ms_result_on_page":1827,"ms_last_call":717.2,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.1 cua clicks list: {"ok":true}
+2.1 cua clicks image: {"ok":true}
+2.1 cua sum closed: {"ok":true,"ms":1728.9,"ms_answer":1724.4,"calls":3,"display":"1000","errors":[]}
+2.1 cua sum open: {"ok":true,"ms":785.3,"ms_answer":780.5,"calls":4,"display":"1000","errors":[]}
+2.1 cua text set: {"ok":true,"ms":553.9,"ms_answer":552.4,"ms_typing_call":306.3,"calls":4,"characters":1200,"errors":[]}
+2.1 cua text insert: {"ok":false,"ms":25672.3,"ms_answer":20663.6,"ms_typing_call":20422.8,"calls":4,"characters":1497,"first_difference":1200,"got":"café crème, paid twice & noted (see p. 7","sent":"café crème","errors":[]}
+2.1 cua form Submit set: {"ok":false,"ms":2420.4,"ms_result_on_page":808,"ms_last_call":2173.5,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+2.1 cua form Ready set: {"ok":false,"ms":2355.7,"ms_result_on_page":748,"ms_last_call":2062.3,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+2.1 cua form Ready open: {"ok":false,"ms":2576.6,"ms_result_on_page":967,"ms_last_call":1959.6,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+2.1 cua form Submit browser: {"ok":true,"ms":197.1,"ms_result_on_page":194,"ms_last_call":51.9,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.1 cua form Ready browser: {"ok":true,"ms":198.2,"ms_result_on_page":197,"ms_last_call":48.9,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.2 stormrider clicks id: {"ok":true}
+2.2 stormrider sum closed: {"ok":true,"ms":2237.7,"ms_answer":2233.5,"calls":1,"display":"1000","errors":[]}
+2.2 stormrider sum open: {"ok":true,"ms":287.4,"ms_answer":283,"calls":1,"display":"1000","errors":[]}
+2.2 stormrider text id: {"ok":true,"ms":71.5,"ms_answer":70.3,"ms_typing_call":21.1,"calls":2,"characters":1200,"errors":[]}
+2.2 stormrider text keyboard: {"ok":true,"ms":12583.9,"ms_answer":10189.3,"ms_typing_call":10128.5,"calls":2,"characters":1200,"errors":[]}
+2.2 stormrider form Submit labels: {"ok":true,"ms":2576.4,"ms_result_on_page":2190,"ms_last_call":1896.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.2 stormrider form Ready labels: {"ok":true,"ms":2320.8,"ms_result_on_page":1958,"ms_last_call":1642,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.2 stormrider form Submit ids: {"ok":true,"ms":2122.4,"ms_result_on_page":1794,"ms_last_call":740.7,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.2 stormrider form Ready ids: {"ok":true,"ms":2061,"ms_result_on_page":1715,"ms_last_call":747.3,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.3 deepdive clicks point: {"ok":true}
+2.3 deepdive clicks name: {"ok":true}
+2.3 deepdive sum closed: {"ok":true,"ms":1691.5,"ms_answer":1680,"calls":1,"display":"1000","errors":[]}
+2.3 deepdive sum open: {"ok":true,"ms":1338.6,"ms_answer":1328,"calls":1,"display":"1000","errors":[]}
+2.3 deepdive text keyboard: {"ok":true,"ms":561.8,"ms_answer":560.4,"ms_typing_call":361.1,"calls":2,"characters":1200,"errors":[]}
+2.3 deepdive form Submit names: {"ok":true,"ms":4821.2,"ms_result_on_page":4639,"ms_last_call":4613.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.3 deepdive form Ready names: {"ok":true,"ms":1759.7,"ms_result_on_page":1580,"ms_last_call":1553.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.3 deepdive form Submit points: {"ok":true,"ms":5096,"ms_result_on_page":4874,"ms_last_call":4877,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+2.3 deepdive form Ready points: {"ok":true,"ms":2002.9,"ms_result_on_page":1835,"ms_last_call":1771.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.1 stormrider clicks id: {"ok":true}
+3.1 stormrider sum closed: {"ok":true,"ms":2253.1,"ms_answer":2248,"calls":1,"display":"1000","errors":[]}
+3.1 stormrider sum open: {"ok":true,"ms":257.2,"ms_answer":253,"calls":1,"display":"1000","errors":[]}
+3.1 stormrider text id: {"ok":true,"ms":92.3,"ms_answer":91,"ms_typing_call":21.9,"calls":2,"characters":1200,"errors":[]}
+3.1 stormrider text keyboard: {"ok":true,"ms":12714.7,"ms_answer":8787.2,"ms_typing_call":8701.4,"calls":2,"characters":1200,"errors":[]}
+3.1 stormrider form Submit labels: {"ok":true,"ms":2658.1,"ms_result_on_page":2284,"ms_last_call":1957.9,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.1 stormrider form Ready labels: {"ok":true,"ms":2394.4,"ms_result_on_page":2016,"ms_last_call":1703.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.1 stormrider form Submit ids: {"ok":true,"ms":2170.1,"ms_result_on_page":1821,"ms_last_call":809.2,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.1 stormrider form Ready ids: {"ok":true,"ms":2123.2,"ms_result_on_page":1785,"ms_last_call":766.5,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.2 deepdive clicks point: {"ok":true}
+3.2 deepdive clicks name: {"ok":true}
+3.2 deepdive sum closed: {"ok":true,"ms":1695.7,"ms_answer":1683.7,"calls":1,"display":"1000","errors":[]}
+3.2 deepdive sum open: {"ok":true,"ms":1447.8,"ms_answer":1438.2,"calls":1,"display":"1000","errors":[]}
+3.2 deepdive text keyboard: {"ok":true,"ms":640.4,"ms_answer":638.9,"ms_typing_call":412.8,"calls":2,"characters":1200,"errors":[]}
+3.2 deepdive form Submit names: {"ok":true,"ms":5287.7,"ms_result_on_page":5068,"ms_last_call":5065.7,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.2 deepdive form Ready names: {"ok":true,"ms":1931.6,"ms_result_on_page":1751,"ms_last_call":1673.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.2 deepdive form Submit points: {"ok":true,"ms":5126.5,"ms_result_on_page":4902,"ms_last_call":4894.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.2 deepdive form Ready points: {"ok":true,"ms":1874,"ms_result_on_page":1721,"ms_last_call":1663.3,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.3 cua clicks list: {"ok":true}
+3.3 cua clicks image: {"ok":true}
+3.3 cua sum closed: {"ok":true,"ms":1902.7,"ms_answer":1897,"calls":3,"display":"1000","errors":[]}
+3.3 cua sum open: {"ok":true,"ms":897.5,"ms_answer":891.8,"calls":4,"display":"1000","errors":[]}
+3.3 cua text set: {"ok":true,"ms":600.4,"ms_answer":598.8,"ms_typing_call":323.9,"calls":4,"characters":1200,"errors":[]}
+3.3 cua text insert: {"ok":false,"ms":28288.3,"ms_answer":23277.4,"ms_typing_call":22997.8,"calls":4,"characters":1537,"first_difference":1200,"got":"café crèmevu: 12 € for a café crème at 你","sent":"café crème","errors":[]}
+3.3 cua form Submit set: {"ok":false,"ms":2391.2,"ms_result_on_page":781,"ms_last_call":2148.1,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+3.3 cua form Ready set: {"ok":false,"ms":2391.6,"ms_result_on_page":794,"ms_last_call":2117.5,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+3.3 cua form Ready open: {"ok":false,"ms":2524.6,"ms_result_on_page":918,"ms_last_call":1961,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+3.3 cua form Submit browser: {"ok":true,"ms":186.4,"ms_result_on_page":184,"ms_last_call":49.2,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+3.3 cua form Ready browser: {"ok":true,"ms":189.6,"ms_result_on_page":184,"ms_last_call":52.7,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.1 deepdive clicks point: {"ok":true}
+4.1 deepdive clicks name: {"ok":true}
+4.1 deepdive sum closed: {"ok":true,"ms":1674.4,"ms_answer":1665.8,"calls":1,"display":"1000","errors":[]}
+4.1 deepdive sum open: {"ok":true,"ms":1328.9,"ms_answer":1316.6,"calls":1,"display":"1000","errors":[]}
+4.1 deepdive text keyboard: {"ok":true,"ms":572,"ms_answer":570.7,"ms_typing_call":351,"calls":2,"characters":1200,"errors":[]}
+4.1 deepdive form Submit names: {"ok":true,"ms":4854.8,"ms_result_on_page":4718,"ms_last_call":4645,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.1 deepdive form Ready names: {"ok":true,"ms":1900.4,"ms_result_on_page":1658,"ms_last_call":1646.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.1 deepdive form Submit points: {"ok":true,"ms":4943,"ms_result_on_page":4753,"ms_last_call":4733.2,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.1 deepdive form Ready points: {"ok":true,"ms":1696.2,"ms_result_on_page":1533,"ms_last_call":1488,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.2 cua clicks list: {"ok":true}
+4.2 cua clicks image: {"ok":true}
+4.2 cua sum closed: {"ok":true,"ms":1668.6,"ms_answer":1664.4,"calls":3,"display":"1000","errors":[]}
+4.2 cua sum open: {"ok":true,"ms":771.3,"ms_answer":767.1,"calls":4,"display":"1000","errors":[]}
+4.2 cua text set: {"ok":true,"ms":547.6,"ms_answer":546.3,"ms_typing_call":303.3,"calls":4,"characters":1200,"errors":[]}
+4.2 cua text insert: {"ok":false,"ms":25629.6,"ms_answer":20625.8,"ms_typing_call":20379.4,"calls":4,"characters":1495,"first_difference":1200,"got":"café crèmepaid twice & noted (see p. 7).","sent":"café crème","errors":[]}
+4.2 cua form Submit set: {"ok":false,"ms":2365.5,"ms_result_on_page":763,"ms_last_call":2099.7,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+4.2 cua form Ready set: {"ok":false,"ms":2399.7,"ms_result_on_page":790,"ms_last_call":2159.5,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+4.2 cua form Ready open: {"ok":false,"ms":2548.4,"ms_result_on_page":940,"ms_last_call":1984.7,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+4.2 cua form Submit browser: {"ok":true,"ms":206.3,"ms_result_on_page":199,"ms_last_call":53,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.2 cua form Ready browser: {"ok":true,"ms":197.7,"ms_result_on_page":195,"ms_last_call":48.2,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.3 stormrider clicks id: {"ok":true}
+4.3 stormrider sum closed: {"ok":true,"ms":2287.7,"ms_answer":2283.5,"calls":1,"display":"1000","errors":[]}
+4.3 stormrider sum open: {"ok":true,"ms":294.9,"ms_answer":290.6,"calls":1,"display":"1000","errors":[]}
+4.3 stormrider text id: {"ok":true,"ms":107.4,"ms_answer":106.1,"ms_typing_call":30,"calls":2,"characters":1200,"errors":[]}
+4.3 stormrider text keyboard: {"ok":true,"ms":12486.9,"ms_answer":10159.4,"ms_typing_call":10096.7,"calls":2,"characters":1200,"errors":[]}
+4.3 stormrider form Submit labels: {"ok":true,"ms":2510.1,"ms_result_on_page":2125,"ms_last_call":1845.7,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.3 stormrider form Ready labels: {"ok":true,"ms":2392.6,"ms_result_on_page":2013,"ms_last_call":1721.3,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.3 stormrider form Submit ids: {"ok":true,"ms":2086.7,"ms_result_on_page":1748,"ms_last_call":751.4,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+4.3 stormrider form Ready ids: {"ok":true,"ms":2066.4,"ms_result_on_page":1718,"ms_last_call":728.1,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.1 cua clicks list: {"ok":true}
+5.1 cua clicks image: {"ok":true}
+5.1 cua sum closed: {"ok":true,"ms":1668,"ms_answer":1663.7,"calls":3,"display":"1000","errors":[]}
+5.1 cua sum open: {"ok":true,"ms":750.5,"ms_answer":745.8,"calls":4,"display":"1000","errors":[]}
+5.1 cua text set: {"ok":true,"ms":516.8,"ms_answer":515.5,"ms_typing_call":270.2,"calls":4,"characters":1200,"errors":[]}
+5.1 cua text insert: {"ok":false,"ms":26522.8,"ms_answer":21516.6,"ms_typing_call":21271.5,"calls":4,"characters":1503,"first_difference":1200,"got":"café crèmereet 🙂, paid twice & noted (se","sent":"café crème","errors":[]}
+5.1 cua form Submit set: {"ok":false,"ms":2411.4,"ms_result_on_page":793,"ms_last_call":2158.8,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+5.1 cua form Ready set: {"ok":false,"ms":2396.7,"ms_result_on_page":792,"ms_last_call":2116.2,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+5.1 cua form Ready open: {"ok":false,"ms":2562.6,"ms_result_on_page":955,"ms_last_call":1987.7,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+5.1 cua form Submit browser: {"ok":true,"ms":198.8,"ms_result_on_page":196,"ms_last_call":48.7,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.1 cua form Ready browser: {"ok":true,"ms":200.9,"ms_result_on_page":200,"ms_last_call":48.9,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.2 stormrider clicks id: {"ok":true}
+5.2 stormrider sum closed: {"ok":true,"ms":2274.9,"ms_answer":2270.8,"calls":1,"display":"1000","errors":[]}
+5.2 stormrider sum open: {"ok":true,"ms":310.8,"ms_answer":305.7,"calls":1,"display":"1000","errors":[]}
+5.2 stormrider text id: {"ok":true,"ms":93.2,"ms_answer":91.9,"ms_typing_call":42.5,"calls":2,"characters":1200,"errors":[]}
+5.2 stormrider text keyboard: {"ok":true,"ms":13110.4,"ms_answer":10289.7,"ms_typing_call":10240.1,"calls":2,"characters":1200,"errors":[]}
+5.2 stormrider form Submit labels: {"ok":true,"ms":2549.1,"ms_result_on_page":2170,"ms_last_call":1855.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.2 stormrider form Ready labels: {"ok":true,"ms":2406.9,"ms_result_on_page":2012,"ms_last_call":1703.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.2 stormrider form Submit ids: {"ok":true,"ms":2125.1,"ms_result_on_page":1791,"ms_last_call":778.2,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.2 stormrider form Ready ids: {"ok":true,"ms":2410.6,"ms_result_on_page":2084,"ms_last_call":1044.4,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.3 deepdive clicks point: {"ok":true}
+5.3 deepdive clicks name: {"ok":true}
+5.3 deepdive sum closed: {"ok":true,"ms":1660.3,"ms_answer":1649.2,"calls":1,"display":"1000","errors":[]}
+5.3 deepdive sum open: {"ok":true,"ms":1251.9,"ms_answer":1247.5,"calls":1,"display":"1000","errors":[]}
+5.3 deepdive text keyboard: {"ok":true,"ms":605.3,"ms_answer":603.6,"ms_typing_call":362.1,"calls":2,"characters":1200,"errors":[]}
+5.3 deepdive form Submit names: {"ok":true,"ms":4961.2,"ms_result_on_page":4736,"ms_last_call":4724.7,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.3 deepdive form Ready names: {"ok":true,"ms":1859.8,"ms_result_on_page":1647,"ms_last_call":1651,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.3 deepdive form Submit points: {"ok":true,"ms":4976.1,"ms_result_on_page":4814,"ms_last_call":4768,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+5.3 deepdive form Ready points: {"ok":true,"ms":2038.5,"ms_result_on_page":1816,"ms_last_call":1831,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.1 stormrider clicks id: {"ok":true}
+6.1 stormrider sum closed: {"ok":true,"ms":2298.9,"ms_answer":2294.6,"calls":1,"display":"1000","errors":[]}
+6.1 stormrider sum open: {"ok":true,"ms":334.5,"ms_answer":330.1,"calls":1,"display":"1000","errors":[]}
+6.1 stormrider text id: {"ok":true,"ms":107.5,"ms_answer":106.2,"ms_typing_call":46.8,"calls":2,"characters":1200,"errors":[]}
+6.1 stormrider text keyboard: {"ok":true,"ms":12571.5,"ms_answer":10242,"ms_typing_call":10159.3,"calls":2,"characters":1200,"errors":[]}
+6.1 stormrider form Submit labels: {"ok":true,"ms":2585.8,"ms_result_on_page":2210,"ms_last_call":1891.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.1 stormrider form Ready labels: {"ok":true,"ms":2344.4,"ms_result_on_page":1954,"ms_last_call":1673.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.1 stormrider form Submit ids: {"ok":true,"ms":2072.5,"ms_result_on_page":1733,"ms_last_call":730.4,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.1 stormrider form Ready ids: {"ok":true,"ms":2093.8,"ms_result_on_page":1762,"ms_last_call":749.2,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.2 deepdive clicks point: {"ok":true}
+6.2 deepdive clicks name: {"ok":true}
+6.2 deepdive sum closed: {"ok":true,"ms":1710.9,"ms_answer":1700.3,"calls":1,"display":"1000","errors":[]}
+6.2 deepdive sum open: {"ok":true,"ms":1344.9,"ms_answer":1333.8,"calls":1,"display":"1000","errors":[]}
+6.2 deepdive text keyboard: {"ok":true,"ms":583.4,"ms_answer":582.1,"ms_typing_call":363.8,"calls":2,"characters":1200,"errors":[]}
+6.2 deepdive form Submit names: {"ok":true,"ms":4796.1,"ms_result_on_page":4633,"ms_last_call":4581.7,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.2 deepdive form Ready names: {"ok":true,"ms":1880.5,"ms_result_on_page":1701,"ms_last_call":1631.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.2 deepdive form Submit points: {"ok":true,"ms":5026.2,"ms_result_on_page":4862,"ms_last_call":4792.7,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.2 deepdive form Ready points: {"ok":true,"ms":2003.3,"ms_result_on_page":1765,"ms_last_call":1800.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.3 cua clicks list: {"ok":true}
+6.3 cua clicks image: {"ok":true}
+6.3 cua sum closed: {"ok":true,"ms":1658.3,"ms_answer":1653.8,"calls":3,"display":"1000","errors":[]}
+6.3 cua sum open: {"ok":true,"ms":735.7,"ms_answer":731.3,"calls":4,"display":"1000","errors":[]}
+6.3 cua text set: {"ok":true,"ms":561.1,"ms_answer":559.8,"ms_typing_call":287.9,"calls":4,"characters":1200,"errors":[]}
+6.3 cua text insert: {"ok":false,"ms":25703,"ms_answer":20699.3,"ms_typing_call":20434.3,"calls":4,"characters":1497,"first_difference":1200,"got":"café crème, paid twice & noted (see p. 7","sent":"café crème","errors":[]}
+6.3 cua form Submit set: {"ok":false,"ms":2403.4,"ms_result_on_page":797,"ms_last_call":2133.2,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+6.3 cua form Ready set: {"ok":false,"ms":2389.6,"ms_result_on_page":797,"ms_last_call":2129.8,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+6.3 cua form Ready open: {"ok":false,"ms":2544.2,"ms_result_on_page":924,"ms_last_call":1987.4,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+6.3 cua form Submit browser: {"ok":true,"ms":206.5,"ms_result_on_page":205,"ms_last_call":47.5,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+6.3 cua form Ready browser: {"ok":true,"ms":188.8,"ms_result_on_page":187,"ms_last_call":46,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.1 deepdive clicks point: {"ok":true}
+7.1 deepdive clicks name: {"ok":true}
+7.1 deepdive sum closed: {"ok":true,"ms":1755.1,"ms_answer":1744,"calls":1,"display":"1000","errors":[]}
+7.1 deepdive sum open: {"ok":true,"ms":1303,"ms_answer":1292.3,"calls":1,"display":"1000","errors":[]}
+7.1 deepdive text keyboard: {"ok":true,"ms":556,"ms_answer":554.6,"ms_typing_call":336.2,"calls":2,"characters":1200,"errors":[]}
+7.1 deepdive form Submit names: {"ok":true,"ms":4870,"ms_result_on_page":4686,"ms_last_call":4660.9,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.1 deepdive form Ready names: {"ok":true,"ms":1929.6,"ms_result_on_page":1711,"ms_last_call":1723.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.1 deepdive form Submit points: {"ok":true,"ms":5041.9,"ms_result_on_page":4877,"ms_last_call":4832,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.1 deepdive form Ready points: {"ok":true,"ms":1830.1,"ms_result_on_page":1609,"ms_last_call":1611.4,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.2 cua clicks list: {"ok":true}
+7.2 cua clicks image: {"ok":true}
+7.2 cua sum closed: {"ok":true,"ms":1663.1,"ms_answer":1658.2,"calls":3,"display":"1000","errors":[]}
+7.2 cua sum open: {"ok":true,"ms":762.7,"ms_answer":758.1,"calls":4,"display":"1000","errors":[]}
+7.2 cua text set: {"ok":true,"ms":542.6,"ms_answer":541.3,"ms_typing_call":289.3,"calls":4,"characters":1200,"errors":[]}
+7.2 cua text insert: {"ok":false,"ms":25736.7,"ms_answer":20724.5,"ms_typing_call":20469.2,"calls":4,"characters":1497,"first_difference":1200,"got":"café crème, paid twice & noted (see p. 7","sent":"café crème","errors":[]}
+7.2 cua form Submit set: {"ok":false,"ms":2401.1,"ms_result_on_page":801,"ms_last_call":2131.4,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+7.2 cua form Ready set: {"ok":false,"ms":2371.3,"ms_result_on_page":772,"ms_last_call":2100.4,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+7.2 cua form Ready open: {"ok":false,"ms":2438.6,"ms_result_on_page":832,"ms_last_call":1983.4,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+7.2 cua form Submit browser: {"ok":true,"ms":185.5,"ms_result_on_page":182,"ms_last_call":52.4,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.2 cua form Ready browser: {"ok":true,"ms":190.9,"ms_result_on_page":188,"ms_last_call":51.4,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.3 stormrider clicks id: {"ok":true}
+7.3 stormrider sum closed: {"ok":true,"ms":2275.7,"ms_answer":2271.5,"calls":1,"display":"1000","errors":[]}
+7.3 stormrider sum open: {"ok":true,"ms":321.3,"ms_answer":316.1,"calls":1,"display":"1000","errors":[]}
+7.3 stormrider text id: {"ok":true,"ms":107.9,"ms_answer":106.6,"ms_typing_call":35.2,"calls":2,"characters":1200,"errors":[]}
+7.3 stormrider text keyboard: {"ok":true,"ms":12553.8,"ms_answer":10212.6,"ms_typing_call":10127.8,"calls":2,"characters":1200,"errors":[]}
+7.3 stormrider form Submit labels: {"ok":true,"ms":2499.4,"ms_result_on_page":2125,"ms_last_call":1816,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.3 stormrider form Ready labels: {"ok":true,"ms":2394.7,"ms_result_on_page":2018,"ms_last_call":1726.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.3 stormrider form Submit ids: {"ok":true,"ms":2518.9,"ms_result_on_page":2174,"ms_last_call":1161.5,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+7.3 stormrider form Ready ids: {"ok":true,"ms":2122.7,"ms_result_on_page":1791,"ms_last_call":751,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.1 cua clicks list: {"ok":true}
+8.1 cua clicks image: {"ok":true}
+8.1 cua sum closed: {"ok":true,"ms":1647.3,"ms_answer":1642.8,"calls":3,"display":"1000","errors":[]}
+8.1 cua sum open: {"ok":true,"ms":760.7,"ms_answer":756.4,"calls":4,"display":"1000","errors":[]}
+8.1 cua text set: {"ok":true,"ms":564.1,"ms_answer":562.8,"ms_typing_call":332.6,"calls":4,"characters":1200,"errors":[]}
+8.1 cua text insert: {"ok":true,"ms":12867,"ms_answer":12668.9,"ms_typing_call":12405,"calls":4,"characters":1200,"errors":[]}
+8.1 cua form Submit set: {"ok":false,"ms":2382.6,"ms_result_on_page":786,"ms_last_call":2130.6,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+8.1 cua form Ready set: {"ok":false,"ms":2392.9,"ms_result_on_page":787,"ms_last_call":2142.7,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+8.1 cua form Ready open: {"ok":false,"ms":2526.1,"ms_result_on_page":908,"ms_last_call":1980.9,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+8.1 cua form Submit browser: {"ok":true,"ms":208.4,"ms_result_on_page":204,"ms_last_call":54.7,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.1 cua form Ready browser: {"ok":true,"ms":203.4,"ms_result_on_page":197,"ms_last_call":53.4,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.2 stormrider clicks id: {"ok":true}
+8.2 stormrider sum closed: {"ok":true,"ms":2285.9,"ms_answer":2281.6,"calls":1,"display":"1000","errors":[]}
+8.2 stormrider sum open: {"ok":true,"ms":311.2,"ms_answer":306.8,"calls":1,"display":"1000","errors":[]}
+8.2 stormrider text id: {"ok":true,"ms":100.2,"ms_answer":98.9,"ms_typing_call":21.4,"calls":2,"characters":1200,"errors":[]}
+8.2 stormrider text keyboard: {"ok":true,"ms":12566.6,"ms_answer":10166.4,"ms_typing_call":10103.8,"calls":2,"characters":1200,"errors":[]}
+8.2 stormrider form Submit labels: {"ok":true,"ms":2527.1,"ms_result_on_page":2138,"ms_last_call":1868,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.2 stormrider form Ready labels: {"ok":true,"ms":2401.9,"ms_result_on_page":2032,"ms_last_call":1716.9,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.2 stormrider form Submit ids: {"ok":true,"ms":2117.1,"ms_result_on_page":1791,"ms_last_call":765.4,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.2 stormrider form Ready ids: {"ok":true,"ms":2374.4,"ms_result_on_page":2030,"ms_last_call":1003.8,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.3 deepdive clicks point: {"ok":true}
+8.3 deepdive clicks name: {"ok":true}
+8.3 deepdive sum closed: {"ok":true,"ms":1693.1,"ms_answer":1681.9,"calls":1,"display":"1000","errors":[]}
+8.3 deepdive sum open: {"ok":true,"ms":1257.9,"ms_answer":1246.2,"calls":1,"display":"1000","errors":[]}
+8.3 deepdive text keyboard: {"ok":true,"ms":590,"ms_answer":588.7,"ms_typing_call":363,"calls":2,"characters":1200,"errors":[]}
+8.3 deepdive form Submit names: {"ok":true,"ms":4972.4,"ms_result_on_page":4772,"ms_last_call":4746,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.3 deepdive form Ready names: {"ok":true,"ms":1842.7,"ms_result_on_page":1627,"ms_last_call":1634.8,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.3 deepdive form Submit points: {"ok":true,"ms":5061.2,"ms_result_on_page":4851,"ms_last_call":4846.8,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+8.3 deepdive form Ready points: {"ok":true,"ms":2072.8,"ms_result_on_page":1848,"ms_last_call":1816.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.1 stormrider clicks id: {"ok":true}
+9.1 stormrider sum closed: {"ok":true,"ms":2269.7,"ms_answer":2265.4,"calls":1,"display":"1000","errors":[]}
+9.1 stormrider sum open: {"ok":true,"ms":266.4,"ms_answer":262.3,"calls":1,"display":"1000","errors":[]}
+9.1 stormrider text id: {"ok":true,"ms":109,"ms_answer":107.8,"ms_typing_call":45.2,"calls":2,"characters":1200,"errors":[]}
+9.1 stormrider text keyboard: {"ok":true,"ms":12476.2,"ms_answer":10161.2,"ms_typing_call":10098.7,"calls":2,"characters":1200,"errors":[]}
+9.1 stormrider form Submit labels: {"ok":true,"ms":2526.5,"ms_result_on_page":2158,"ms_last_call":1867.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.1 stormrider form Ready labels: {"ok":true,"ms":2333.8,"ms_result_on_page":1976,"ms_last_call":1653.8,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.1 stormrider form Submit ids: {"ok":true,"ms":2076.1,"ms_result_on_page":1745,"ms_last_call":751.3,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.1 stormrider form Ready ids: {"ok":true,"ms":2071.5,"ms_result_on_page":1742,"ms_last_call":764.1,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.2 deepdive clicks point: {"ok":true}
+9.2 deepdive clicks name: {"ok":true}
+9.2 deepdive sum closed: {"ok":true,"ms":1713,"ms_answer":1701.6,"calls":1,"display":"1000","errors":[]}
+9.2 deepdive sum open: {"ok":true,"ms":1334,"ms_answer":1325.4,"calls":1,"display":"1000","errors":[]}
+9.2 deepdive text keyboard: {"ok":true,"ms":533.9,"ms_answer":532.4,"ms_typing_call":361.3,"calls":2,"characters":1200,"errors":[]}
+9.2 deepdive form Submit names: {"ok":true,"ms":4945.6,"ms_result_on_page":4734,"ms_last_call":4706.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.2 deepdive form Ready names: {"ok":true,"ms":1946.2,"ms_result_on_page":1722,"ms_last_call":1706.4,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.2 deepdive form Submit points: {"ok":true,"ms":5091.7,"ms_result_on_page":4881,"ms_last_call":4834.4,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.2 deepdive form Ready points: {"ok":true,"ms":1989,"ms_result_on_page":1766,"ms_last_call":1774.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.3 cua clicks list: {"ok":true}
+9.3 cua clicks image: {"ok":true}
+9.3 cua sum closed: {"ok":true,"ms":1645.4,"ms_answer":1640.9,"calls":3,"display":"1000","errors":[]}
+9.3 cua sum open: {"ok":true,"ms":775.1,"ms_answer":770.9,"calls":4,"display":"1000","errors":[]}
+9.3 cua text set: {"ok":true,"ms":521.7,"ms_answer":520.4,"ms_typing_call":289.8,"calls":4,"characters":1200,"errors":[]}
+9.3 cua text insert: {"ok":false,"ms":25631.8,"ms_answer":20629,"ms_typing_call":20365.8,"calls":4,"characters":1497,"first_difference":1200,"got":"café crème, paid twice & noted (see p. 7","sent":"café crème","errors":[]}
+9.3 cua form Submit set: {"ok":false,"ms":2372.3,"ms_result_on_page":770,"ms_last_call":2147.4,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+9.3 cua form Ready set: {"ok":false,"ms":2375.1,"ms_result_on_page":777,"ms_last_call":2118.3,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+9.3 cua form Ready open: {"ok":false,"ms":2549.6,"ms_result_on_page":931,"ms_last_call":1972.2,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+9.3 cua form Submit browser: {"ok":true,"ms":201,"ms_result_on_page":196,"ms_last_call":49.7,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+9.3 cua form Ready browser: {"ok":true,"ms":202.8,"ms_result_on_page":200,"ms_last_call":49.8,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.1 deepdive clicks point: {"ok":true}
+10.1 deepdive clicks name: {"ok":true}
+10.1 deepdive sum closed: {"ok":true,"ms":1705.5,"ms_answer":1694.9,"calls":1,"display":"1000","errors":[]}
+10.1 deepdive sum open: {"ok":true,"ms":1326,"ms_answer":1315.2,"calls":1,"display":"1000","errors":[]}
+10.1 deepdive text keyboard: {"ok":true,"ms":574.3,"ms_answer":572.9,"ms_typing_call":348.5,"calls":2,"characters":1200,"errors":[]}
+10.1 deepdive form Submit names: {"ok":true,"ms":5025.5,"ms_result_on_page":4863,"ms_last_call":4800.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.1 deepdive form Ready names: {"ok":true,"ms":1912.8,"ms_result_on_page":1686,"ms_last_call":1707.4,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.1 deepdive form Submit points: {"ok":true,"ms":5002.7,"ms_result_on_page":4858,"ms_last_call":4779.5,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.1 deepdive form Ready points: {"ok":true,"ms":1977.3,"ms_result_on_page":1815,"ms_last_call":1767.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.2 cua clicks list: {"ok":true}
+10.2 cua clicks image: {"ok":true}
+10.2 cua sum closed: {"ok":true,"ms":1635.1,"ms_answer":1629.1,"calls":3,"display":"1000","errors":[]}
+10.2 cua sum open: {"ok":true,"ms":764.5,"ms_answer":760.2,"calls":4,"display":"1000","errors":[]}
+10.2 cua text set: {"ok":true,"ms":523.3,"ms_answer":521.9,"ms_typing_call":285.2,"calls":4,"characters":1200,"errors":[]}
+10.2 cua text insert: {"ok":false,"ms":25570.8,"ms_answer":20567.7,"ms_typing_call":20331.3,"calls":4,"characters":1493,"first_difference":1200,"got":"café crèmeid twice & noted (see p. 7). D","sent":"café crème","errors":[]}
+10.2 cua form Submit set: {"ok":false,"ms":2400.6,"ms_result_on_page":787,"ms_last_call":2145.1,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+10.2 cua form Ready set: {"ok":false,"ms":2394.5,"ms_result_on_page":784,"ms_last_call":2146.3,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+10.2 cua form Ready open: {"ok":false,"ms":2524.1,"ms_result_on_page":928,"ms_last_call":1962.1,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+10.2 cua form Submit browser: {"ok":true,"ms":185.8,"ms_result_on_page":184,"ms_last_call":49.9,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.2 cua form Ready browser: {"ok":true,"ms":209.5,"ms_result_on_page":207,"ms_last_call":52,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.3 stormrider clicks id: {"ok":true}
+10.3 stormrider sum closed: {"ok":true,"ms":2276.4,"ms_answer":2272.2,"calls":1,"display":"1000","errors":[]}
+10.3 stormrider sum open: {"ok":true,"ms":297.9,"ms_answer":292.8,"calls":1,"display":"1000","errors":[]}
+10.3 stormrider text id: {"ok":true,"ms":83.6,"ms_answer":82.4,"ms_typing_call":20.7,"calls":2,"characters":1200,"errors":[]}
+10.3 stormrider text keyboard: {"ok":true,"ms":12556.6,"ms_answer":10185.7,"ms_typing_call":10124.4,"calls":2,"characters":1200,"errors":[]}
+10.3 stormrider form Submit labels: {"ok":true,"ms":2534.9,"ms_result_on_page":2159,"ms_last_call":1888.8,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.3 stormrider form Ready labels: {"ok":true,"ms":2340,"ms_result_on_page":1983,"ms_last_call":1653.3,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.3 stormrider form Submit ids: {"ok":true,"ms":2099.9,"ms_result_on_page":1777,"ms_last_call":760.9,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+10.3 stormrider form Ready ids: {"ok":true,"ms":2044.8,"ms_result_on_page":1701,"ms_last_call":727.2,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.1 cua clicks list: {"ok":true}
+11.1 cua clicks image: {"ok":true}
+11.1 cua sum closed: {"ok":true,"ms":1645.2,"ms_answer":1640.9,"calls":3,"display":"1000","errors":[]}
+11.1 cua sum open: {"ok":true,"ms":758.3,"ms_answer":753.7,"calls":4,"display":"1000","errors":[]}
+11.1 cua text set: {"ok":true,"ms":550.8,"ms_answer":549.5,"ms_typing_call":301.9,"calls":4,"characters":1200,"errors":[]}
+11.1 cua text insert: {"ok":false,"ms":25651.3,"ms_answer":20642.8,"ms_typing_call":20386.6,"calls":4,"characters":1496,"first_difference":1200,"got":"café crème paid twice & noted (see p. 7)","sent":"café crème","errors":[]}
+11.1 cua form Submit set: {"ok":false,"ms":2391.5,"ms_result_on_page":783,"ms_last_call":2142.1,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+11.1 cua form Ready set: {"ok":false,"ms":2400,"ms_result_on_page":797,"ms_last_call":2131,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+11.1 cua form Ready open: {"ok":false,"ms":2504.4,"ms_result_on_page":932,"ms_last_call":1918.8,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+11.1 cua form Submit browser: {"ok":true,"ms":192.6,"ms_result_on_page":190,"ms_last_call":50.2,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.1 cua form Ready browser: {"ok":true,"ms":219.3,"ms_result_on_page":215,"ms_last_call":51.8,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.2 stormrider clicks id: {"ok":true}
+11.2 stormrider sum closed: {"ok":true,"ms":2205.1,"ms_answer":2200.9,"calls":1,"display":"1000","errors":[]}
+11.2 stormrider sum open: {"ok":true,"ms":280.2,"ms_answer":276,"calls":1,"display":"1000","errors":[]}
+11.2 stormrider text id: {"ok":true,"ms":88.3,"ms_answer":87.1,"ms_typing_call":20.9,"calls":2,"characters":1200,"errors":[]}
+11.2 stormrider text keyboard: {"ok":true,"ms":12535.2,"ms_answer":10169.3,"ms_typing_call":10091.2,"calls":2,"characters":1200,"errors":[]}
+11.2 stormrider form Submit labels: {"ok":true,"ms":2565.7,"ms_result_on_page":2200,"ms_last_call":1893.7,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.2 stormrider form Ready labels: {"ok":true,"ms":2365.4,"ms_result_on_page":1986,"ms_last_call":1712.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.2 stormrider form Submit ids: {"ok":true,"ms":2038.3,"ms_result_on_page":1713,"ms_last_call":698,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.2 stormrider form Ready ids: {"ok":true,"ms":2385.5,"ms_result_on_page":2043,"ms_last_call":1031.8,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.3 deepdive clicks point: {"ok":true}
+11.3 deepdive clicks name: {"ok":true}
+11.3 deepdive sum closed: {"ok":true,"ms":1706.9,"ms_answer":1698,"calls":1,"display":"1000","errors":[]}
+11.3 deepdive sum open: {"ok":true,"ms":1292.1,"ms_answer":1281.1,"calls":1,"display":"1000","errors":[]}
+11.3 deepdive text keyboard: {"ok":true,"ms":581.3,"ms_answer":579.8,"ms_typing_call":363.4,"calls":2,"characters":1200,"errors":[]}
+11.3 deepdive form Submit names: {"ok":true,"ms":4923.3,"ms_result_on_page":4712,"ms_last_call":4690,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.3 deepdive form Ready names: {"ok":true,"ms":1835.5,"ms_result_on_page":1600,"ms_last_call":1628.8,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.3 deepdive form Submit points: {"ok":true,"ms":5287.9,"ms_result_on_page":5066,"ms_last_call":5035.9,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+11.3 deepdive form Ready points: {"ok":true,"ms":1928.4,"ms_result_on_page":1763,"ms_last_call":1724.4,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.1 stormrider clicks id: {"ok":true}
+12.1 stormrider sum closed: {"ok":true,"ms":2255.8,"ms_answer":2251.5,"calls":1,"display":"1000","errors":[]}
+12.1 stormrider sum open: {"ok":true,"ms":281.4,"ms_answer":277.1,"calls":1,"display":"1000","errors":[]}
+12.1 stormrider text id: {"ok":true,"ms":92,"ms_answer":90.7,"ms_typing_call":20.8,"calls":2,"characters":1200,"errors":[]}
+12.1 stormrider text keyboard: {"ok":true,"ms":12681.7,"ms_answer":10220.2,"ms_typing_call":10150.8,"calls":2,"characters":1200,"errors":[]}
+12.1 stormrider form Submit labels: {"ok":true,"ms":2521.9,"ms_result_on_page":2158,"ms_last_call":1871,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.1 stormrider form Ready labels: {"ok":true,"ms":2333.9,"ms_result_on_page":1956,"ms_last_call":1678.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.1 stormrider form Submit ids: {"ok":true,"ms":2081.5,"ms_result_on_page":1750,"ms_last_call":754.3,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.1 stormrider form Ready ids: {"ok":true,"ms":2046.4,"ms_result_on_page":1724,"ms_last_call":711.4,"calls":3,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.2 deepdive clicks point: {"ok":true}
+12.2 deepdive clicks name: {"ok":true}
+12.2 deepdive sum closed: {"ok":true,"ms":1673.1,"ms_answer":1664.4,"calls":1,"display":"1000","errors":[]}
+12.2 deepdive sum open: {"ok":true,"ms":1371.4,"ms_answer":1360.8,"calls":1,"display":"1000","errors":[]}
+12.2 deepdive text keyboard: {"ok":true,"ms":575.1,"ms_answer":573.3,"ms_typing_call":347.1,"calls":2,"characters":1200,"errors":[]}
+12.2 deepdive form Submit names: {"ok":true,"ms":4846.6,"ms_result_on_page":4695,"ms_last_call":4616.2,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.2 deepdive form Ready names: {"ok":true,"ms":1993.8,"ms_result_on_page":1769,"ms_last_call":1782.6,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.2 deepdive form Submit points: {"ok":true,"ms":5114.2,"ms_result_on_page":4944,"ms_last_call":4902.8,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.2 deepdive form Ready points: {"ok":true,"ms":1883.5,"ms_result_on_page":1662,"ms_last_call":1674.1,"calls":2,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.3 cua clicks list: {"ok":true}
+12.3 cua clicks image: {"ok":true}
+12.3 cua sum closed: {"ok":true,"ms":1623.3,"ms_answer":1618.9,"calls":3,"display":"1000","errors":[]}
+12.3 cua sum open: {"ok":true,"ms":743.3,"ms_answer":738.1,"calls":4,"display":"1000","errors":[]}
+12.3 cua text set: {"ok":true,"ms":504.6,"ms_answer":503.3,"ms_typing_call":267.5,"calls":4,"characters":1200,"errors":[]}
+12.3 cua text insert: {"ok":false,"ms":25583.3,"ms_answer":20581.3,"ms_typing_call":20326.9,"calls":4,"characters":1496,"first_difference":1200,"got":"café crème paid twice & noted (see p. 7)","sent":"café crème","errors":[]}
+12.3 cua form Submit set: {"ok":false,"ms":2375.7,"ms_result_on_page":785,"ms_last_call":2117.6,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+12.3 cua form Ready set: {"ok":false,"ms":2400.5,"ms_result_on_page":800,"ms_last_call":2128.5,"calls":5,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["5/6 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. set [16] sent\n2. set [18] sent\n3. click [19] sent\n4. click [21] sent\n5. click [22] sent\n6. expect error: expect, not_found: no element with text \"Result: Zoë "]}
+12.3 cua form Ready open: {"ok":false,"ms":2547.6,"ms_result_on_page":944,"ms_last_call":1969.8,"calls":6,"result":"Result: Zoë Łukasz / Red / newsletter yes / Large","errors":["4/5 OK, 0 unattempted. Check effects before retrying.\nSent = outcome unconfirmed. Check the attached view. Do not repeat one-time actions.\n1. click [21] sent\n2. click sent\n3. click sent\n4. click sent\n5. expect error: expect, not_found: no element with text \"Result: Zoë Łukasz / Blue / newsletter yes"]}
+12.3 cua form Submit browser: {"ok":true,"ms":203.9,"ms_result_on_page":201,"ms_last_call":53.6,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
+12.3 cua form Ready browser: {"ok":true,"ms":200.1,"ms_result_on_page":198,"ms_last_call":49.3,"calls":6,"result":"Result: Zoë Łukasz / Blue / newsletter yes / Large","errors":[]}
