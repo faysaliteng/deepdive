@@ -613,18 +613,18 @@ public static class Helper {
     }
     return res;
   }
-  static readonly System.Text.RegularExpressions.Regex ISLAND = new System.Text.RegularExpressions.Regex("SiteBridge|ContentBridge|InputSite"), HOLLOW = new System.Text.RegularExpressions.Regex("^(Pane|Group|Custom|Image|Text|Separator)$"),
+  static readonly System.Text.RegularExpressions.Regex ISLAND = new System.Text.RegularExpressions.Regex("SiteBridge|ContentBridge|InputSite|WindowedPopup|PopupHost"), HOLLOW = new System.Text.RegularExpressions.Regex("^(Pane|Group|Custom|Image|Text|Separator)$"),
     WHOLE = new System.Text.RegularExpressions.Regex("^(Button|SplitButton|Edit|CheckBox|RadioButton|ComboBox|Hyperlink|ListItem|MenuItem|TabItem|TreeItem|DataItem)$");
   /// What lies at a point. In the newer apps of Windows 11 (File Explorer's bars among them) a part of the window is an island of its own, and Windows names
-  /// only the empty frame around it: so it is looked for inside, from the topmost child down.
+  /// only the empty frame around it ("PopupHost" for an open menu): so it is looked for inside, from the topmost child down.
   static AutomationElement At(int x, int y) {
     AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return null; e = e.GetUpdatedCache(Ask(TreeScope.Element));
-    try { if (RoleOf(e) != "Pane" || !ISLAND.IsMatch(e.Current.ClassName ?? "")) return e; int asks = 60; return Inside(e, x, y, ref asks) ?? e; } catch (Exception) { return e; }
+    try { string role = RoleOf(e); if ((role != "Pane" && role != "Window") || !(ISLAND.IsMatch(e.Current.ClassName ?? "") || ISLAND.IsMatch(e.Current.Name ?? ""))) return e; int asks = 60; return Inside(e, x, y, ref asks) ?? e; } catch (Exception) { return e; }
   }
   static AutomationElement Inside(AutomationElement e, int x, int y, ref int asks) {
     if (asks-- <= 0) return null; AutomationElementCollection ch = e.GetUpdatedCache(Ask(TreeScope.Element | TreeScope.Children)).CachedChildren; if (ch == null) return null;
     for (int i = ch.Count - 1; i >= 0; i--) {
-      AutomationElement c = ch[i]; object v = Cached(c, AutomationElement.BoundingRectangleProperty); string role = RoleOf(c); if (!HOLLOW.IsMatch(role) && Is(Cached(c, AutomationElement.IsOffscreenProperty))) continue; // the frames themselves may say they are not on the screen
+      AutomationElement c = ch[i]; object v = Cached(c, AutomationElement.BoundingRectangleProperty); string role = RoleOf(c); if (!HOLLOW.IsMatch(role) && role != "Window" && Is(Cached(c, AutomationElement.IsOffscreenProperty))) continue; // the frames themselves may say they are not on the screen
       System.Windows.Rect b = v is System.Windows.Rect ? (System.Windows.Rect)v : System.Windows.Rect.Empty; bool none = b.IsEmpty || b.Width <= 0 || b.Height <= 0; if (!none && !b.Contains(x, y)) continue;
       AutomationElement d = Inside(c, x, y, ref asks);
       if (d != null) return WHOLE.IsMatch(role) && HOLLOW.IsMatch(RoleOf(d)) ? c : d; // the words on a button are the button

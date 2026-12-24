@@ -115,6 +115,22 @@ func holdOn(_ ms: Double) {
     var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0)
     _ = poll(&p, 1, Int32(Swift.min(ms, 10000)))
 }
+/// When a file, a picture or a card is dragged, macOS runs the drag itself, and it follows the person's real arrow as well: what lies under that one comes to the front, and the
+/// thing falls in there. So from the moment such a drag has begun the real arrow comes along to the drop, and goes back after it. Not while the person moves it.
+final class DragEscort {
+    private let bag = NSPasteboard(name: .drag), before: Int, home: CGPoint?, may: Bool
+    private var led: CGPoint?
+    init() {
+        may = beside && aimed != nil && CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved) > 0.7
+        before = may ? bag.changeCount : 0; home = may ? CGEvent(source: nil)?.location : nil
+    }
+    private var theirs: Bool { guard let l = led, let c = CGEvent(source: nil)?.location else { return false }; return hypot(c.x - l.x, c.y - l.y) > 4 }
+    func to(_ p: CGPoint) {
+        guard may, home != nil, led != nil || bag.changeCount != before, !theirs else { return }
+        CGWarpMouseCursorPosition(p); led = p
+    }
+    func back() { if let h = home, led != nil, !theirs { sleepMs(60); CGWarpMouseCursorPosition(h) } }
+}
 func clickAt(_ p: CGPoint, button: CGMouseButton, clicks: Int, press: Double = 0) {
     let t = mouseTypes(button)
     // Arrive on the target, press long enough for an app that draws 60 pictures a second to see it, release.
@@ -2375,6 +2391,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         let through = ((req["through"] as? [[Any]]) ?? []).prefix(80).filter { $0.count >= 2 }.map { CGPoint(x: num($0[0]).rounded(), y: num($0[1]).rounded()) }
         glide(req)
         held = holdKeys(text(req["hold"])); defer { held = [] }
+        let real = DragEscort()
         postMouse(.mouseMoved, p1, .left)
         postMouse(t.down, p1, b, clicks: 1)
         sleepMs(25)
@@ -2383,17 +2400,18 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             let long = zip(way, way.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }.reduce(0, +), step = max(10, long / 400)
             for (a, b2) in zip(way, way.dropFirst()) {
                 let n = max(1, Int((hypot(b2.x - a.x, b2.y - a.y) / step).rounded(.up)))
-                for i in 1...n { let k = CGFloat(i) / CGFloat(n); postMouse(t.drag, CGPoint(x: (a.x + (b2.x - a.x) * k).rounded(), y: (a.y + (b2.y - a.y) * k).rounded()), b, clicks: 1); sleepMs(8) }
+                for i in 1...n { let k = CGFloat(i) / CGFloat(n), p = CGPoint(x: (a.x + (b2.x - a.x) * k).rounded(), y: (a.y + (b2.y - a.y) * k).rounded()); real.to(p); postMouse(t.drag, p, b, clicks: 1); sleepMs(8) }
             }
         }
         let steps = through.isEmpty ? 12 : 0
         for i in stride(from: 1, through: steps, by: 1) {
             let k = 1 - pow(1 - Double(i) / Double(steps), 3) // ease-out like a hand
-            postMouse(t.drag, CGPoint(x: (p1.x + (p2.x - p1.x) * k).rounded(), y: (p1.y + (p2.y - p1.y) * k).rounded()), b, clicks: 1)
+            let p = CGPoint(x: (p1.x + (p2.x - p1.x) * k).rounded(), y: (p1.y + (p2.y - p1.y) * k).rounded())
+            real.to(p); postMouse(t.drag, p, b, clicks: 1)
             sleepMs(12)
         }
-        sleepMs(40); if num(req["restMs"], 0) > 40 { holdOn(num(req["restMs"], 0) - 40) } // the app has to see the end point before the button comes up; what opens or snaps in there needs longer
-        postMouse(t.up, p2, b, clicks: 1)
+        real.to(p2); sleepMs(40); if num(req["restMs"], 0) > 40 { holdOn(num(req["restMs"], 0) - 40) } // the app has to see the end point before the button comes up; what opens or snaps in there needs longer
+        real.to(p2); postMouse(t.up, p2, b, clicks: 1); real.back()
         return ["ok": true]
     case "scroll":
         guard let e = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2,
