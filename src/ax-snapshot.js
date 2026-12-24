@@ -98,19 +98,19 @@ function buildSnapshot(raw, o = {}) {
   // What a page has scrolled away comes last: the list is short, and nobody can click it now.
   // A heading or a cell that only holds a link or a button of the same name is not told beside it: its middle can lie in the empty space next to the link, where a click does nothing.
   const said = (n) => clip(n.title || n.desc || n.value || '', 200).toLowerCase(); const doubled = new Set();
-  for (const n of nodes) if (n.p >= 0 && CLICKED.test(n.role) && n.enabled !== false && said(n)) for (let q = byIndex.get(n.p), k = 0; q && k < 6 && q.role !== 'AXWindow'; q = byIndex.get(q.p), k++) if (/^AX(?:Heading|Cell)$/.test(q.role) && said(q) === said(n) && (hasFrame(n) || !hasFrame(q))) doubled.add(q);
+  for (const n of nodes) if (n.p >= 0 && CLICKED.test(n.role) && n.enabled !== false && said(n)) for (let q = byIndex.get(n.p), k = 0; q && k < 6 && q.role !== 'AXWindow'; q = byIndex.get(q.p), k++) if (/^AX(?:Heading|Cell)$/.test(q.role) && said(q) === said(n) && q.focused !== true && ((hasFrame(n) && !n.off) || !hasFrame(q) || q.off)) doubled.add(q); // the cell that has the keyboard is told, and what can be seen when its link cannot
   const picked = nodes.filter((n) => isMarkable(n) && !doubled.has(n)).sort((a, b) => (winRank(a) - winRank(b)) || (a.off ? 1 : 0) - (b.off ? 1 : 0) || readingOrder(a, b));
   const inPage = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea' || q.url || q.nativeRole === 'Document') return true; return false; }; // of the page, not of the browser around it
   const rowOf = (n) => { for (let q = n, k = 0; q && k < 12; q = byIndex.get(q.p), k++) if (/^AX(Row|OutlineRow)$/.test(q.role)) return q.i; return -1; }; // the cells of one row belong together
   // Controls that are there, but scrolled out of view: nobody can click them now, but their app can bring them into view.
   // What can be seen of something: the part inside every list or page that scrolls round it, and inside its window. A sheet or a popover may be larger than the window it hangs on.
-  const seenOf = (n) => { const r = { x: Number(n.x), y: Number(n.y), x2: Number(n.x) + Number(n.w), y2: Number(n.y) + Number(n.h), all: true }; const c = center(n);
+  const seenParts = new Map(); const seenOf = (n) => { if (seenParts.has(n)) return seenParts.get(n); const r = { x: Number(n.x), y: Number(n.y), x2: Number(n.x) + Number(n.w), y2: Number(n.y) + Number(n.h), all: true }; const c = center(n);
     for (let q = byIndex.get(n.p), k = 0; q && k < 200; q = byIndex.get(q.p), k++) {
-      if (q.role === 'AXMenu' && !inPage(q)) break; // an open menu lies over everything
+      if ((q.role === 'AXMenu' && !inPage(q)) || q.nativeRole === 'ComboBox') break; // an open menu lies over everything, and so does the open list of a combo box (Windows: what of it is not open has no place there)
       const f = q.role === 'AXWindow' ? windowOf(n) : q; const last = /^AX(?:Window|Sheet|Popover)$/.test(q.role) || (q.role === 'AXScrollArea' && (byIndex.get(q.p) || {}).role === 'AXComboBox');
       if ((last || q.role === 'AXScrollArea') && hasFrame(f)) { if (c.x < f.x || c.y < f.y || c.x > f.x + f.w || c.y > f.y + f.h) r.all = false; r.x = Math.max(r.x, f.x); r.y = Math.max(r.y, f.y); r.x2 = Math.min(r.x2, f.x + f.w); r.y2 = Math.min(r.y2, f.y + f.h); }
       if (last) break;
-    } return r; };
+    } seenParts.set(n, r); return r; };
   // The middle of a long text or a large picture can lie far below its window: then the middle of what is seen of it is its place.
   const partly = (n) => { const r = seenOf(n); return !r.all && r.x2 - r.x >= 40 && r.y2 - r.y >= 40 ? { x: Math.round((r.x + r.x2) / 2), y: Math.round((r.y + r.y2) / 2) } : null; };
   const outside = (n) => n.off || !hasFrame(n) || (!seenOf(n).all && !partly(n));
@@ -127,7 +127,7 @@ function buildSnapshot(raw, o = {}) {
     // Two nodes with the same words at the same spot (a row and its own text) show once; the
     // first in reading order (the container) keeps the id. Unlabelled nodes are never merged.
     const words = clip(n.title || n.desc || n.value || n.placeholder || '', 200).toLowerCase();
-    const key = words ? `${words}@${Math.round(n.x / 4)},${Math.round(n.y / 4)}` : '';
+    const key = words ? `${outside(n) ? 'off ' : ''}${words}@${Math.round(n.x / 4)},${Math.round(n.y / 4)}` : ''; // what is out of view in one window can be seen in the list that hangs over it
     if (key && seen.has(key)) continue;
     if (key) seen.add(key);
     if (elements.length >= maxElements) { more = true; break; }
