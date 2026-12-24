@@ -4,7 +4,7 @@ const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.crea
 const NAMES = { openai: 'OpenAI', gemini: 'Google Gemini' }; const CLAUDE = 'Claude Code (no key)';
 const EXAMPLES = ['open Calculator, type 12*34, press return', 'scroll down', 'press page down', 'open Notes, wait 1 s, type "Hello"'];
 const TALK = 'Click and talk, or hold while you talk'; const MB = (n) => `${Math.round(n / 1e6)} MB`;
-let S = null; let t0 = 0; let noteTimer = 0;
+const KEYS = ['shortcut', 'pauseKey', 'windowKey']; let S = null; let t0 = 0; let noteTimer = 0;
 
 function note(text, bad = false) { $('note').textContent = text; $('note').className = bad ? 'bad' : ''; $('note').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('note').hidden = true; }, bad ? 9000 : 4000); }
 function page(name) {
@@ -91,18 +91,23 @@ function draw() {
 
   $('access-list').replaceChildren(...S.access.map((a) => el('li', {}, el('div', {}, a.name, el('small', { textContent: a.why })), a.on ? el('span', { className: 'good', textContent: a.needed ? 'On' : 'Ready' }) : button('Turn on', () => act('access', { id: a.id }), 'main'))));
 
-  $('history-note').textContent = !s.history ? 'History is off in Settings.' : S.sealed ? 'Your last 50 jobs, kept encrypted on this computer.' : 'Your jobs until SwoopDive quits.';
-  $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, j.task, el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)} · ${j.message}`)), button('Again', () => start(j.task, j.app)), button('Save', () => act('save', j, 'Saved under Job.')))));
-  $('forget').hidden = !S.jobs.past.length;
+  $('history-note').textContent = !s.history ? 'No history is kept.' : S.sealed ? 'Your jobs, kept encrypted on this computer.' : 'Your jobs until SwoopDive quits.';
+  $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, j.task, el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)} · ${j.message}`)), button('Again', () => start(j.task, j.app)), button('Save', () => act('save', j, 'Saved under Job.')), button('Delete', () => act('unpast', { at: j.at })))));
+  $('forget').hidden = !S.jobs.past.length; if (document.activeElement !== $('historyDays')) $('historyDays').value = s.history ? String(s.historyDays) : 'off';
+  const { facts, ways } = S.memory; $('memory-on').checked = s.memory; $('remember-form').hidden = !s.memory; $('memory-note').textContent = `${S.sealed ? 'It is kept encrypted on this computer' : 'This copy cannot keep it encrypted, so it is gone when SwoopDive quits'}. What fits a job goes to the AI that does it. Passwords are never kept here.${s.memory ? '' : ' It is off now: nothing is added and nothing is used.'}`;
+  const known = (title, list) => (list.length ? [el('h2', { textContent: title }), el('ul', { className: 'list' }, ...list.map(([text, small, id]) => el('li', {}, el('div', {}, text, small ? el('small', { textContent: small }) : ''), button('Forget', () => act('memory', { action: 'drop', id })))))] : []);
+  const on = (at) => new Date(at).toLocaleDateString(); $('memory-list').replaceChildren(...known('About you', facts.filter((f) => !f.app).map((f) => [f.text, `${f.by === 'user' ? 'You said so' : 'From a job'} · ${on(f.at)}`, f.id])), ...known('About your apps', facts.filter((f) => f.app).map((f) => [f.text, `${f.app} · ${on(f.at)}`, f.id])), ...known('Jobs it knows the way for', ways.map((w) => [w.task, `${w.steps} ${w.steps === 1 ? 'step' : 'steps'}${w.ms ? ` · ${took(w.ms)}` : ''} · ${w.times === 1 ? 'went well once' : `went well ${w.times} times`} · ${on(w.at)}`, w.id])));
+  if (!facts.length && !ways.length) $('memory-list').replaceChildren(el('p', { className: 'soft', textContent: 'Nothing yet.' })); $('clear-memory').hidden = !facts.length && !ways.length;
 
   for (const k of ['approvals', 'mode', 'speed']) $(k).value = s[k];
-  $('shortcut').value = pretty(s.shortcut); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('keep-history').checked = s.history; $('captcha').checked = s.captcha;
+  for (const k of KEYS) $(k).value = pretty(s[k]); $('key-settings').textContent = pretty('CommandOrControl+,'); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('captcha').checked = s.captcha;
   $('logins-note').textContent = `When you have it open an account, SwoopDive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
   $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, l.site.replace(/^app /, ''), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.')))));
   drawVoice(s, S.voice);
 }
 /** What cannot be undone takes a second click. */
-function sure(text, again, f) { const b = button(text, () => { if (b.dataset.sure) f(); else { b.dataset.sure = '1'; b.textContent = again; setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 4000); } }); return b; }
+const twice = (b, again, f) => () => { if (b.dataset.sure) { delete b.dataset.sure; f(); } else { const text = b.textContent; b.dataset.sure = '1'; b.textContent = again; setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 4000); } };
+function sure(text, again, f) { const b = button(text, () => {}); b.addEventListener('click', twice(b, again, f)); return b; }
 function drawVoice(s, v) {
   if (!v) return;
   $('talk').hidden = !v.usable; $('mic-on').hidden = !v.handsFree; const any = v.models.some((m) => m.has);
@@ -135,6 +140,7 @@ const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('Command
 function fill(j) { page('job'); $('task').value = j.task; $('app').value = j.app || ''; $('task').focus(); }
 async function start(task, app = '') {
   const r = await api.call('run', { task, app });
+  if (r.said) { note(r.said); refresh(); return; }
   if (!r.ok) { note(r.error, true); if (r.needsKey) page('ai'); if (r.needsAccess) page('access'); if (r.needsYes) page('job'); } else page('job');
 }
 function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), el('span', { textContent: text })); $('log').append(n); $('log').scrollTop = 1e6; }
@@ -147,10 +153,11 @@ function event(e) {
   if (e.kind === 'voice_teach') return lesson(e);
   if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
   if (e.kind === 'voice_text' && e.from === 'win') { const box = S && S.busy ? $('steer') : $('task'); box.value = e.text; box.focus(); return undefined; }
+  if (e.kind === 'memory') return refresh();
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }
   if (e.kind === 'voice_did') { if (e.did === 'steer' && e.ok) line(`You: ${e.text}`); if (e.error) { note(e.error, true); if (e.needsKey) page('ai'); if (e.needsAccess) page('access'); if (e.needsYes) page('job'); } return undefined; }
-  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: not done${e.why ? `, ${e.why}` : ''}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { if (!e.still) line(`Paused: ${e.reason}. Let go, and it goes on.`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); }
+  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: not done${e.why ? `, ${e.why}` : ''}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { if (!e.still) line(`Paused: ${e.reason}. Let go, and it goes on.`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'rests') { line(e.on ? 'You paused it' : 'Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); }
   if (['started', 'ended', 'idle'].includes(e.kind)) refresh();
   return undefined;
 }
@@ -246,16 +253,21 @@ $('connect').addEventListener('click', () => act('connect', {}, 'Connected. Quit
 $('copy').addEventListener('click', () => { const r = document.createRange(); r.selectNodeContents($('claude-line')); const x = getSelection(); x.removeAllRanges(); x.addRange(r); document.execCommand('copy'); note('Copied.'); });
 $('check').addEventListener('click', async () => { $('check').disabled = true; $('check').textContent = 'Checking…'; const list = await api.call('check'); $('check').disabled = false; $('check').textContent = 'Check my computer'; $('check-list').replaceChildren(...(Array.isArray(list) ? list : [{ name: 'Check', ok: false, note: list.error }]).map((c) => el('li', {}, el('div', {}, c.name, el('small', { textContent: [c.note, c.ms != null ? took(c.ms) : ''].filter(Boolean).join(' · ') })), el('span', { className: c.ok ? 'good' : c.soft ? 'soft' : 'bad', textContent: c.ok ? 'Works' : c.soft ? 'Not set' : 'Does not work' })))); refresh(); });
 $('forget').addEventListener('click', () => act('forget', {}, 'History cleared.'));
+$('historyDays').addEventListener('change', async () => { const v = $('historyDays').value; await act('set', v === 'off' ? { history: false } : { history: true, historyDays: Number(v) }, v === 'off' ? 'New jobs are not kept. What is there stays until you clear it.' : 'Saved.'); });
+$('memory-on').addEventListener('change', () => act('set', { memory: $('memory-on').checked }));
+$('remember-form').addEventListener('submit', async (e) => { e.preventDefault(); const text = $('remember').value.trim(); if (!text) return; const r = await api.call('memory', { action: 'add', text }); if (r.ok) $('remember').value = ''; note(r.ok ? 'I will remember that.' : r.error, !r.ok); refresh(); });
+$('clear-memory').addEventListener('click', twice($('clear-memory'), 'Clear all of it for good?', () => act('memory', { action: 'clear' }, 'The memory is empty.')));
+$('reset-row').append(sure('Reset all settings', 'Really reset?', () => act('reset', {}, 'All settings are back to the first day.')), sure('Erase everything', 'Erase all of it for good?', async () => { await act('reset', { all: true }, 'Everything is erased.'); page('job'); }));
 for (const k of ['approvals', 'mode', 'speed']) $(k).addEventListener('change', () => act('set', { [k]: $(k).value }, 'Saved.'));
 $('say-yes').addEventListener('click', () => act('set', { agreed: true }, 'Thank you. You can take it back in Settings.')); $('unyes').addEventListener('click', () => act('set', { agreed: false }, 'Taken back. No AI sees your screen until you say yes again.'));
-$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('box-stays').addEventListener('change', () => act('set', { boxStays: $('box-stays').checked })); $('speak').addEventListener('change', () => act('set', { speak: $('speak').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('keep-history').addEventListener('change', () => act('set', { history: $('keep-history').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
-$('shortcut').addEventListener('keydown', (e) => {
+$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('box-stays').addEventListener('change', () => act('set', { boxStays: $('box-stays').checked })); $('speak').addEventListener('change', () => act('set', { speak: $('speak').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
+for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
-  if (e.key === 'Backspace') { act('set', { shortcut: '' }, 'The shortcut is off.'); return; }
+  if (e.key === 'Backspace') { act('set', { [field]: '' }, 'The shortcut is off.'); return; }
   const k = e.code === 'Space' ? 'Space' : /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : '';
   const mac = S.platform === 'darwin'; const mods = [(mac ? e.metaKey : e.ctrlKey) && 'CommandOrControl', mac && e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
   if (!k || (!mods.some((m) => m !== 'Shift') && !/^F/.test(k))) return;
-  act('set', { shortcut: [...mods, k].join('+') }, 'Saved.');
+  act('set', { [field]: [...mods, k].join('+') }, 'Saved.');
 });
 window.addEventListener('focus', refresh);
 api.on(event); page('job'); refresh();

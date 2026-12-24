@@ -37,8 +37,8 @@ const NO_PROOF = /is not on the screen, so the job is still open/;
 /** What the tools say, for somebody who knows no tools. */
 const plain = (t) => String(t).replace(/Picture \S+, \d+×\d+ pixels\.?/g, '').replace(/,? then call swoopdive_finish/g, ', then write done').replace(/Call swoopdive_step with "look" to wait(?: on| for it)?\.?/g, 'Write look to wait on.').replace(/swoopdive_finish/g, 'done').replace(/swoopdive_stop/g, 'stop').replace(/swoopdive_steps?|swoopdive_start/g, 'the next lines').replace(/\b\d+ steps? done\. (?=Done\.)/g, '').replace(/\s+/g, ' ').trim();
 
-async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = false, sees = true, hint = '', did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
-  const talk = f.talk({ system: checksFor(LINES, humanChecks) + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', t.marked ? t.marked(text) : '', hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
+async function lineJob({ ask, f, t, text, context = '', memory = null, mine, humanChecks = false, sees = true, hint = '', did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
+  const talk = f.talk({ system: checksFor(LINES, humanChecks) + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', memory && memory.told ? `(${memory.told})` : '', t.marked ? t.marked(text) : '', hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
   // As little thinking as there is, for the flow. Only when the AI wants to give up does it think harder, until another page is there (`hard`).
   talk.quick = true; talk.hard = false; let open = true; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
   let cut1 = null; const drop = () => { if (live) { cut1 = live; live.drop().catch(() => {}); live = null; } };
@@ -73,6 +73,8 @@ async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = fals
     const reader = createLineReader();
     // What is through is kept: a mark counts when every line before it was carried out.
     const through = (upTo) => { for (const k of reader.marks.splice(0)) if (k.after <= upTo && t.mark) { const got = t.mark(k, text); if (got) { onEvent({ kind: 'action', command: `mark ${got.state} ${JSON.stringify(got.item)}${got.why ? ` ${got.why}` : ''}`, ms: null, ok: true }); if (got.state === 'done') marked++; } } };
+    // What it wants to know in later jobs. It is looked at before it is taken; what is not taken is only left out.
+    const keepsake = () => { let n = 0; for (const k of reader.keeps.splice(0)) { n++; const got = memory && memory.keep ? memory.keep(k) : null; if (got && got.ok) onEvent({ kind: 'action', command: `remember ${JSON.stringify(got.item.text)}${got.item.app ? ` ${got.item.app}` : ''}`, ms: null, ok: true }); } return n; };
     let sent = 0; cut1 = null; let t1 = now(); let gate = null; let clear = !t.news;
     const push = () => { if (!clear) return; for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); mine.touched = true; t1 = now(); } live.push(reader.steps[sent]); } };
     // While the model thinks the screen goes on. When it becomes another one before the first line is there, that answer is about something that
@@ -87,7 +89,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = fals
     let m = null; let fault = null; let heard = ''; try { m = await ask(talk, cut.signal, [], early ? (x) => { if (mine.stopped || reader.wild) return; heard = spoken(x.text); reader.feed(heard); if (reader.steps.length || reader.end) go(); push(); if (reader.wild) cut.abort(Object.assign(new Error('it goes round in circles'), { kept: true })); } : null); } catch (e) { fault = e; }
     // It writes the same again and again, without end: broken off there, and what stood before counts as its answer.
     if (fault && reader.wild && !mine.stopped && cut.signal.reason && cut.signal.reason.kept) { const kept = heard.slice(0, reader.upTo); m = { text: kept, blocks: [{ type: 'text', text: kept }], calls: [], stop: '' }; fault = null; }
-    if (m && !fault && !mine.stopped) { close(); if (reader.steps.length || reader.end || reader.notes.length || reader.marks.length) go(); }
+    if (m && !fault && !mine.stopped) { close(); if (reader.steps.length || reader.end || reader.notes.length || reader.marks.length || reader.keeps.length) go(); }
     if (watch) { const x = await watch.quiet(); if (gate) await gate; clearTimeout(lag); if (x && !clear) fresh = fresh || x; } mine.stop.signal.removeEventListener('abort', off);
     if (fresh && !sent && !mine.stopped) { turned++; const o = outcome(split(fresh).said); if (o && o.over) return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message); show(fresh, '', mine.words.splice(0)); continue; }
     const tellDone = async () => { if (sent) { const run = live || cut1; live = null; await doneOf(run, reader, t1); } drop(); };
@@ -100,7 +102,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = fals
       await tellDone(); throw fault;
     } turned = 0; broke = 0; clear = true;
     if (m.stop === 'refusal' || m.stop === 'content_filter') { await tellDone(); return end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`); }
-    talk.answer(m); close(); push(); let last = reader.end;
+    talk.answer(m); close(); push(); const wrote = keepsake(); let last = reader.end;
     // A number was asked for and it is not reached: the end is put back once for each thing that came through since.
     let more = ''; const sofar = marked + reader.marks.filter((k) => k.state === 'done').length;
     if (last && last.how === 'done' && sofar && sofar < many && urged !== sofar && !mine.words.length) { urged = sofar; last = null; more = `(Not the end yet: ${many} were asked for, and ${sofar} are marked as done. Go on with the next one that is not dealt with, or look for new ones. Only when there really are no more, or the user meant something else, write done once again.)`; }  const words = mine.words.splice(0);
@@ -116,7 +118,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = fals
     if (sent) { const run = live; a = { steps: reader.steps, ...(last && last.how === 'done' && last.proof && !words.length ? { expect: last.proof, say: last.say } : {}) }; r = await run.end({ ...a, steps: undefined }); live = null; } else if (last && last.how === 'done' && last.proof && !words.length) { name = 'swoopdive_finish'; a = { result: last.proof, say: last.say, ...(last.proof === claimed ? {} : { expect: last.proof }) }; r = await t.call(name, a); }
     claimed = last && last.how === 'done' && last.proof && !words.length ? last.proof : '';
     if (mine.stopped) { if (sent) await doneOf(cut1, reader, t1); return end('stopped', 'You stopped it.'); } words.push(...mine.words.splice(0)); // what the user said while the hands were still at work
-    const kept = reader.notes.length + reader.marks.length; if (!r) through(0);
+    const kept = reader.notes.length + reader.marks.length + wrote; if (!r) through(0);
     if (!r && more) { tell({ said: more }, null, words); continue; }
     if (!r && kept && !last && !half && !words.length && noted++ < 5) { tell({ said: `(Kept.${reader.odd.length ? ' No other line was an action.' : ''} Go on with the next lines.)` }, null, []); continue; }
     if (!r) {

@@ -93,7 +93,7 @@ function plain(text) {
  * @param {number} [o.maxMs]    longest job
  * @param {boolean} [o.humanChecks] the user allows SwoopDive to answer "I am not a robot" (see human-check.js)
  */
-function createClaudeDriver({ entry, tools = null, hands = 'calls', humanChecks = false, model = 'sonnet', effort = 'low', bin = '', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 180000, slowMs = 15000, spawnFn = spawn, platform = process.platform, env = process.env, tmp = os.tmpdir(), now = Date.now } = {}) {
+function createClaudeDriver({ entry, tools = null, hands = 'calls', humanChecks = false, model = 'sonnet', effort = 'low', bin = '', warmMs = 300000, maxMs = 12 * 3600000, silentMs = 180000, slowMs = 15000, spawnFn = spawn, platform = process.platform, env = process.env, tmp = os.tmpdir(), now = Date.now } = {}) {
   if (!entry || !entry.command) throw new Error('claude-driver: how to start SwoopDive is missing');
   const command = bin || findClaude({ env, platform }); let ready = null; let live = null;
   const lines = command && tools && hands === 'lines' ? require('./claude-lines').createClaudeLines({ command, tools, humanChecks, model, effort, warmMs, maxMs, slowMs, spawnFn, env, tmp, now }) : null; // somebody who wants to be shown how it is done is served the other way
@@ -123,12 +123,12 @@ function createClaudeDriver({ entry, tools = null, hands = 'calls', humanChecks 
     /** Is the job that is running done by the tools of this program? They tell of every step themselves. */
     here: () => !!(lines && lines.busy()),
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number }>} */
-    run({ task, context = '', onEvent = () => {}, before = null } = {}) { // context: what helps to understand the job and is no part of it
+    run({ task, context = '', memory = null, onEvent = () => {}, before = null } = {}) { // context: what helps to understand the job and is no part of it
       const t0 = now(); const text = String(task || '').trim();
       if (!command) return Promise.resolve({ status: 'failed', message: 'Claude Code is not installed on this computer.', actions: 0, ms: 0 });
       if (live || (lines && lines.busy())) return Promise.resolve({ status: 'failed', message: 'A job is already running.', actions: 0, ms: 0 });
       if (!text) return Promise.resolve({ status: 'failed', message: 'Say what SwoopDive should do.', actions: 0, ms: 0 });
-      if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, onEvent, before });
+      if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, memory, onEvent, before });
       return new Promise((resolve) => {
         const me = ready || start(); ready = null; clearTimeout(me.timer); live = me;
         let actions = 0; let open = false; let proven = null; const asked = new Map(); let settled = false; let quietT = null;
@@ -169,7 +169,7 @@ function createClaudeDriver({ entry, tools = null, hands = 'calls', humanChecks 
         };
         onEvent({ kind: 'started', task: text }); alive();
         for (const l of me.lines.splice(0)) if (me.onLine) me.onLine(l);
-        if (me.gone) return me.onGone('is not there any more'); if (!settled) me.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: context ? `${text}\n\n(${String(context).trim().slice(0, 2000)})` : text }] } })}\n`);
+        if (me.gone) return me.onGone('is not there any more'); if (!settled) me.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: [text, context ? `(${String(context).trim().slice(0, 6000)})` : '', memory && memory.known ? `(${memory.known})` : ''].filter(Boolean).join('\n\n') }] } })}\n`);
       });
     },
     /** One more word from the user while it works. */

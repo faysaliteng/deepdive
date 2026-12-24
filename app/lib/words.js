@@ -23,22 +23,26 @@ const STOP = [
   'ストップ', '止まれ', '止まって', '止めて', '止めろ', 'とめて', 'とまれ', 'やめて', 'やめろ', '中止', 'キャンセル', // ja
   '멈춰', '멈춰요', '멈추세요', '그만', '그만해', '정지', '중지', '취소', '스톱', // ko
 ];
+/** A pause, and going on after it; like a stop word only when nothing else is said. */
+const PAUSE = ['wait', 'wait a moment', 'wait a minute', 'wait a second', 'hold on', 'hang on', 'pause', 'pause it', 'one moment', 'not yet', 'warte', 'warte mal', 'moment', 'moment mal', 'einen moment', 'attends', 'attendez', 'un moment', 'espera', 'espere', 'un momento', 'aspetta', 'aspetti', 'pausa', 'espera aí', 'wacht', 'wacht even', 'poczekaj', 'czekaj', 'подожди', 'подождите', 'пауза', 'зачекай', 'bekle', 'انتظر', 'रुको ज़रा', 'इंतज़ार करो', 'অপেক্ষা করো', 'অপেক্ষা করুন', '等一下', '等等', '待って', 'ちょっと待って', '잠깐', '잠깐만', '기다려'];
+const ON = ['go on', 'continue', 'carry on', 'keep going', 'resume', 'go ahead', 'proceed', 'weiter', 'mach weiter', 'weitermachen', 'fortfahren', 'continue maintenant', 'vas-y', 'allez-y', 'reprends', 'sigue', 'continúa', 'continua', 'adelante', 'vai avanti', 'avanti', 'riprendi', 'continue agora', 'ga door', 'ga verder', 'doorgaan', 'kontynuuj', 'dalej', 'продолжай', 'продолжайте', 'дальше', 'продовжуй', 'далі', 'devam', 'devam et', 'تابع', 'استمر', 'जारी रखो', 'आगे बढ़ो', 'চালিয়ে যাও', '继续', '続けて', '계속', '계속해'];
 const PLEASE = ['please', 'bitte', "s'il te plaît", "s'il vous plaît", 'por favor', 'per favore', 'alsjeblieft', 'proszę', 'пожалуйста', 'будь ласка', 'lütfen', 'من فضلك', 'कृपया', 'প্লিজ', '请', 'ください', '주세요', 'now', 'jetzt', 'ok', 'okay', 'no', 'hey swoopdive'];
 /** Small letters, no marks, no accents where they are only writing (Latin, Greek, Cyrillic й stays й; Arabic without vowel signs). */
 const flat = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[’`´]/g, "'").replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').normalize('NFD').replace(/([a-z])\p{M}+/gu, '$1').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}']+/gu, ' ').trim();
-const STOPS = new Set(STOP.map(flat)); const POLITE = PLEASE.map(flat).sort((a, b) => b.length - a.length);
+const STOPS = new Set(STOP.map(flat)); const PAUSES = new Set(PAUSE.map(flat)); const ONS = new Set(ON.map(flat)); const POLITE = PLEASE.map(flat).sort((a, b) => b.length - a.length);
 const NO_SPACES = /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/;
 
 /** Is this only a stop word? Also said twice, or with a please. */
-function isStop(text) {
+const isStop = (text) => only(text, STOPS); const isPause = (text) => only(text, PAUSES); const isGoOn = (text) => only(text, ONS);
+function only(text, WORDS) {
   let t = flat(text); if (!t || t.length > 60) return false;
   for (let again = true; again;) {
-    if (STOPS.has(t)) return true;
+    if (WORDS.has(t)) return true;
     again = false;
     for (const p of POLITE) { const cut = t.startsWith(`${p} `) ? t.slice(p.length + 1) : t.endsWith(` ${p}`) ? t.slice(0, -p.length - 1) : NO_SPACES.test(p) && t !== p && t.startsWith(p) ? t.slice(p.length).trim() : NO_SPACES.test(p) && t !== p && t.endsWith(p) ? t.slice(0, -p.length).trim() : ''; if (cut) { t = cut; again = true; break; } }
   }
-  const words = t.split(' '); for (let n = 1; n <= words.length / 2; n++) { const first = words.slice(0, n).join(' '); if (words.length % n === 0 && STOPS.has(first) && words.every((w, i) => w === words[i % n])) return true; }
-  return words.length > 1 && words.length <= 4 && words.every((w) => STOPS.has(w));
+  const words = t.split(' '); for (let n = 1; n <= words.length / 2; n++) { const first = words.slice(0, n).join(' '); if (words.length % n === 0 && WORDS.has(first) && words.every((w, i) => w === words[i % n])) return true; }
+  return words.length > 1 && words.length <= 4 && words.every((w) => WORDS.has(w));
 }
 /** A stop word anywhere: only for what is heard while the app itself is talking. */
 function hasStop(text) { const t = ` ${flat(text)} `; for (const s of STOPS) if (NO_SPACES.test(s) ? t.includes(s) : t.includes(` ${s} `)) return true; return false; }
@@ -132,4 +136,4 @@ function spelling(text, after) {
   const m = new RegExp(`^\\W*(?:${HEY})[\\s,.!-]+(.{2,30}?)[\\s,.!?-]+${after}\\b`, 'iu').exec(String(text || '')); if (!m || !own) return ''; const s = sound(m[1]);
   return s.length > 1 && flat(m[1]).split(' ').length <= own.words + 2 && !/^(?:you|there|man|guys|girl|boy|mom|mum|dad|it|the|what|how|so|and|or|no|yes|we|i|can|please|well|look|listen|wait|everyone|everybody|all|honey|baby|dude|bro)$/.test(flat(m[1])) && apart(s, own.sound) <= Math.max(1.5, own.sound.length * 0.5) ? flat(m[1]) : '';
 }
-module.exports = { nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, isStop, hasStop, called, flat, langOf, wantsShown, STOP };
+module.exports = { nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, isStop, isPause, isGoOn, hasStop, called, flat, langOf, wantsShown, STOP };

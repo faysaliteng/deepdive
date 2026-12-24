@@ -72,7 +72,7 @@ function strictGate(base = gate) {
 const cutTo = (t, n) => { const x = String(t || ''); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
 const plainText = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** @param {object} o `{ createAgent, confirm?, hostBundle?, stepMs?, idleMs?, maxMs?, agentOptions? }` */
-function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 4 * 3600000, approvals = 'task', humanChecks = false, agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null, marks = createMarks() } = {}) {
+function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 12 * 3600000, approvals = 'task', humanChecks = false, agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null, marks = createMarks() } = {}) {
   const caller = createCallerSession();
   let prior = null; // the job before: what it was and how it ended
   let agent = null; let job = null; let idle = null; const elsewhere = new Set(); const lights = { page: '', list: [] }; const stream = createScreenStream(); let read = '';

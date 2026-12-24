@@ -116,7 +116,7 @@ function open() { const s = service.call('state'); Promise.resolve(s).then((v) =
 const lasts = () => store.settings().boxStays || !!(voice && voice.on() && store.settings().voiceStay);
 function hideSoon(ms) { clearTimeout(hiding); if (lasts()) return; hiding = setTimeout(() => { if (box.isVisible() && !writes && !service.busy() && !voice.status().listening) hideBar(); }, ms); }
 
-let pressed = 0; let letGo = null;
+let pressed = 0; let letGo = null; let rests = false; // the user has paused the job
 /** The shortcut: with voice on it listens at once, for as long as it is held or until the sentence is over; without, it opens the bar. */
 function shortcut() {
   if (!voice || !voice.on()) { toggleBar(); return; }
@@ -131,11 +131,11 @@ const log = !app.isPackaged && process.env.SWOOPDIVE_APP_LOG ? (t) => console.lo
 const told = (e) => {
   const q = (t) => `“${String(t || '').slice(0, 300)}”`;
   if (e.kind === 'voice' && e.final) log(e.text ? `HEARD ${q(e.text)}` : 'HEARD nothing that was a word'); else if (e.kind === 'voice' && e.error) log(`voice: ${e.error}`); else if (e.kind === 'voice' && e.next) log('listening for what comes next'); else if (e.kind === 'voice_passed') log('(somebody spoke, without “Hey SwoopDive”: not kept)');
-  else if (e.kind === 'voice_did') log(`  → ${e.error || e.why || { run: e.quick ? 'a simple command' : 'a job for the AI', steer: 'told to the running job', stop: 'stop', bye: 'the talk is over', nothing: 'nothing is running' }[e.did] || e.did}`);
+  else if (e.kind === 'voice_did') log(`  → ${e.error || e.why || { run: e.quick ? 'a simple command' : 'a job for the AI', steer: 'told to the running job', stop: 'stop', bye: 'the talk is over', nothing: 'nothing is running', rest: 'paused', goon: 'goes on' }[e.did] || e.did}`);
   else if (e.kind === 'action') log(`  step: ${e.command}${e.ok === false ? ` (failed)${e.why ? `: ${e.why}` : ''}` : ''}`); else if (e.kind === 'switched') log(`  ${e.text}`); else if (e.kind === 'ended') log(`  ${e.status}: ${e.message}`);
 };
 const tell = (e) => {
-  told(e); if (e.kind === 'voice_passed') return; toBox(e); if (e.kind === 'step') return; if (win && !win.isDestroyed()) win.webContents.send('event', e); if (voice) voice.aloud(e); if (['started', 'idle'].includes(e.kind)) menus();
+  told(e); if (e.kind === 'voice_passed') return; toBox(e); if (e.kind === 'step') return; if (win && !win.isDestroyed()) win.webContents.send('event', e); if (voice) voice.aloud(e); if (['started', 'idle', 'rests'].includes(e.kind)) { rests = e.kind === 'rests' && e.on; menus(); setKeys(); }
   if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); return; } if (service.busy() || writes) return;
   if (e.kind === 'voice_did' && e.did === 'bye') hideSoon(300); else if (e.kind === 'voice_did' && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error)) hideSoon(e.error ? 8000 : 3000);
 };
@@ -184,12 +184,17 @@ const access = {
   },
 };
 
-function setShortcut(keys) {
-  globalShortcut.unregisterAll(); if (!keys) return '';
-  try { return globalShortcut.register(keys, shortcut) ? '' : 'Another app uses this shortcut already. Choose a different one.'; } catch (_) { return 'This is not a shortcut the system knows.'; }
+/** The keys that work in every app. The one for the pause belongs to SwoopDive only while a job runs, so no other app misses it in between. */
+const KEYS = { shortcut, pauseKey: () => { service.call('rest'); }, windowKey: () => showWindow() };
+let kept = {}; // which keys are ours now, and what they do
+function setKeys(s = store.settings()) {
+  const want = {}; let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (want[s[k]]) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; }
+  for (const k of Object.keys(kept)) if (want[k] !== kept[k]) { globalShortcut.unregister(k); delete kept[k]; }
+  for (const [k, act] of Object.entries(want)) if (!kept[k]) { try { if (globalShortcut.register(k, act)) kept[k] = act; else error = 'Another app uses this shortcut already. Choose a different one.'; } catch (_) { error = 'This is not a shortcut the system knows.'; } }
+  return error;
 }
 function onSettings(s, before) {
-  if (s.shortcut !== before.shortcut) { const error = setShortcut(s.shortcut); if (error) { setShortcut(before.shortcut); return { error }; } }
+  if (Object.keys(KEYS).some((k) => s[k] !== before[k])) { const error = setKeys(s); if (error) { setKeys(before); return { error }; } }
   if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
   if (voice && ['voice', 'voiceModel', 'voiceLanguage', 'voiceWake', 'voiceOnly', 'callName'].some((k) => s[k] !== before[k])) voice.apply();
   if (s.box !== before.box && service.busy()) become('box'); if (s.boxStays !== before.boxStays && !service.busy()) { if (s.boxStays) showBar(true); else hideBar(); }
@@ -204,12 +209,12 @@ function dotted(icon) {
 }
 function menus() {
   const busy = !!(service && service.busy()); const ears = !!(voice && voice.handsFree());
-  const common = [{ label: 'Open SwoopDive', click: () => showBar() }, { label: 'Settings and history…', click: showWindow }, { label: 'New job…', accelerator: store.settings().shortcut || undefined, registerAccelerator: false, click: shortcut }, { label: 'Stop the job', enabled: busy, click: () => service.stop() }, { type: 'separator' }, { label: 'Quit SwoopDive', accelerator: mac ? 'Cmd+Q' : undefined, click: () => app.quit() }];
+  const common = [{ label: 'Open SwoopDive', click: () => showBar() }, { label: 'Settings and history…', click: showWindow }, { label: 'New job…', accelerator: store.settings().shortcut || undefined, registerAccelerator: false, click: shortcut }, { label: rests ? 'Go on' : 'Pause the job', enabled: busy, accelerator: store.settings().pauseKey || undefined, registerAccelerator: false, click: KEYS.pauseKey }, { label: 'Stop the job', enabled: busy, click: () => service.stop() }, { type: 'separator' }, { label: 'Quit SwoopDive', accelerator: mac ? 'Cmd+Q' : undefined, click: () => app.quit() }];
   if (tray) {
     tray.setContextMenu(Menu.buildFromTemplate([...(ears ? [{ label: `The microphone is on: say “Hey ${store.settings().callName}”`, enabled: false }, { label: 'Turn the microphone off', click: () => { service.call('set', { voiceWake: false }).then(() => tell({ kind: 'idle' })); } }, { type: 'separator' }] : []), ...common]));
     tray.setToolTip(`${busy ? 'SwoopDive is working' : 'SwoopDive'}${ears ? ' (microphone on)' : ''}`); if (mac) tray.setTitle(ears ? '●' : ''); else tray.setImage(ears ? icons.dot : icons.plain);
   }
-  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ label: 'SwoopDive', submenu: [{ role: 'about' }, { type: 'separator' }, ...common.slice(0, 4), { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, common[5]] }, { role: 'editMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] }]) : null);
+  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ label: 'SwoopDive', submenu: [{ role: 'about' }, { type: 'separator' }, ...common.slice(0, 5), { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, common[6]] }, { role: 'editMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] }]) : null);
 }
 function cipher() {
   try {
@@ -254,7 +259,7 @@ else {
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'stop', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab'].includes(op)) return { ok: false, error: 'not allowed' };
       if (['run', 'tell', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar';
       if (float) {
         if (op === 'window') { if (writes) write(false, true); showWindow(); return { ok: true }; }
@@ -271,12 +276,12 @@ else {
     makeWindow(); makeBox();
     const icon = nativeImage.createFromPath(path.join(__dirname, 'ui', mac ? 'trayTemplate.png' : 'tray.png'));
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', () => open()); }
-    const error = setShortcut(store.settings().shortcut); menus();
+    const error = setKeys(); menus();
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); }
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
-    if (error) tell({ kind: 'note', text: `${error} (${store.settings().shortcut})` });
+    if (error) tell({ kind: 'note', text: `${error} (Settings, Keyboard shortcuts)` });
     if (!testFile) setTimeout(() => service.ready(), process.argv.includes('--hidden') ? 8000 : 600).unref(); // a computer that is still signing in has enough to do
     if (fake && fake.start) fake.start({ app, win, bar: box, box, service, store, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });

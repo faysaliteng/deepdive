@@ -22,6 +22,7 @@ function inWords(command, { under = '', target = '', platform = process.platform
     case 'point': return `Point to ${named(bare(more.replace(/^to /, '')))}`;
     case 'look': case 'aim': return 'Look closer';
     case 'mark': { const m = /^(done|skipped|later) ("(?:[^"\\]|\\.)*")\s*([\s\S]*)$/.exec(more); if (!m) return ''; const name = named(bare(m[2])); return m[1] === 'done' ? `${name} is done` : m[1] === 'later' ? `${name}: later${m[3] ? `, ${m[3]}` : ''}` : `Skip ${name}${m[3] ? `: ${m[3]}` : ''}`; }
+    case 'remember': { const m = /^("(?:[^"\\]|\\.)*")\s*([\s\S]*)$/.exec(more); return m ? `Remember${m[2] ? ` for ${m[2]}` : ''}: ${bare(m[1])}`.slice(0, 200) : ''; }
     default: return '';
   }
 }

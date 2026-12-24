@@ -1,18 +1,18 @@
 'use strict';
 /**
- * Settings, keys, saved jobs and history of the app, in one folder that only the user can read.
- * settings.json holds nothing private. keys.bin and jobs.bin are written only through the cipher (the Keychain on
+ * Settings, keys, saved jobs, history and memory of the app, in one folder that only the user can read.
+ * settings.json holds nothing private. keys.bin, jobs.bin and memory.bin are written only through the cipher (the Keychain on
  * macOS, DPAPI on Windows); without one they stay in memory and are gone when the app quits. The cipher is not asked
  * for anything before there is something to read or to save, and what it could not read is never written over.
  */
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, history: true, historyDays: 2, memory: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
 const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'plan' is another command-line program of this computer with the plan the user has there, the one that stands in `plan`; 'claude' is the Claude Code of this computer
-const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
+const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], historyDays: [1, 2, 7, 30, 90, 0], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const PLANS = ['codex', 'grok', 'copilot', 'cursor', 'kimi', 'opencode'];
-const HISTORY = 50;
+const HISTORY = 500; const DAY = 86400000; // historyDays: how long a job stays in the history, 0: until the user clears it
 /** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
 const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey|hei|hi|hallo|hello|ok|okay) (?=\S)/i, '').slice(0, 24).trim(); return (n.match(/\p{L}/gu) || []).length > 1 ? n : 'SwoopDive'; };
 
@@ -42,6 +42,8 @@ function createStore({ dir, cipher = null, shop = false }) {
   } catch (_) {}
   let keys = readSealed('keys.bin', {}); if (keys.service) { const { service, ...rest } = keys; keys = { 'service:first': service, ...rest }; } let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) }; let print = null; const theirVoice = (v) => (Array.isArray(v) && v.length > 60 && v.length < 1100 && v.every(Number.isFinite) ? v : null);
 
+  const recent = (list) => { const d = settings.historyDays; return d ? list.filter((j) => Date.now() - j.at < d * DAY) : list; };
+
   function clean(s) {
     const out = {};
     for (const [k, d] of Object.entries(DEFAULTS)) {
@@ -65,16 +67,28 @@ function createStore({ dir, cipher = null, shop = false }) {
     removeKey(backend) { keys = { ...keys }; delete keys[backend]; if (Object.keys(keys).length) writeSealed('keys.bin', keys); else if (!unread.has('keys.bin')) fs.rmSync(at('keys.bin'), { force: true }); },
     keyInfo: () => Object.fromEntries([...LIVE, ...settings.services.map((x) => `service:${x.id}`)].map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
     get sealed() { return !!cipher && !refused; },
-    jobs: () => ({ saved: jobs.saved.slice(), past: jobs.past.slice() }),
+    jobs: () => ({ saved: jobs.saved.slice(), past: recent(jobs.past) }),
+    /** What is older than the user wants it kept is taken out of the file too. */
+    prune() { const left = recent(jobs.past); if (left.length === jobs.past.length) return 0; const n = jobs.past.length - left.length; jobs.past = left; writeSealed('jobs.bin', jobs); return n; },
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); jobs.saved = [{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100); writeSealed('jobs.bin', jobs); return jobs.saved[0]; },
     unsave(id) { jobs.saved = jobs.saved.filter((j) => j.id !== id); writeSealed('jobs.bin', jobs); },
-    past(entry) { if (!settings.history) return; jobs.past = [entry, ...jobs.past].slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
+    past(entry) { if (!settings.history) return; jobs.past = recent([entry, ...jobs.past]).slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
+    unpast(at) { const n = jobs.past.length; jobs.past = jobs.past.filter((j) => j.at !== at); if (jobs.past.length !== n) writeSealed('jobs.bin', jobs); return jobs.past.length !== n; },
     /** The user's voice as a row of numbers: encrypted, on this computer only, gone when they say so. */
     voice: () => { if (!print) print = theirVoice(readSealed('voice.bin', null)); return print; },
     setVoice(v) { print = theirVoice(v); if (print) writeSealed('voice.bin', print); else fs.rmSync(at('voice.bin'), { force: true }); },
     /** What is dealt with already in jobs over many things; it goes with the history. */
     marks: { read: () => (settings.history ? jobs.marks || [] : null), write: (all) => { if (!settings.history) return; jobs.marks = all; writeSealed('jobs.bin', jobs); } },
     forget() { jobs.past = []; jobs.marks = []; writeSealed('jobs.bin', jobs); },
+    /** What it has learned stands in a file of its own: it stays when the history goes. Up to 0.10.0 the ways that worked were part of the history; they come along once. */
+    memory: { read: () => readSealed('memory.bin', null) || { ways: jobs.past.filter((j) => j.way && j.status === 'done').map(({ task, app, way, at: t, ms }) => ({ task, app, way, at: t, ms })) }, write: (all) => { if (all.facts.length || all.ways.length) writeSealed('memory.bin', all); else { unread.delete('memory.bin'); fs.rmSync(at('memory.bin'), { force: true }); } } },
+    /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory. */
+    reset({ all = false } = {}) {
+      const ai = all ? {} : Object.fromEntries(['backend', 'models', 'services', 'service', 'plan', 'planModels', 'agreed', 'welcomed'].map((k) => [k, settings[k]]));
+      settings = clean({ ...DEFAULTS, ...ai }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`);
+      if (all) { keys = {}; jobs = { saved: [], past: [] }; print = null; for (const f of ['keys.bin', 'jobs.bin', 'voice.bin']) { unread.delete(f); fs.rmSync(at(f), { force: true }); } }
+      return this.settings();
+    },
   };
 }
 module.exports = { createStore, DEFAULTS, nameOf };

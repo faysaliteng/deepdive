@@ -15,6 +15,7 @@
   <button data-page="claude" id="nav-claude">Claude</button>
   <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
   <button data-page="history">History</button>
+  <button data-page="memory">Memory</button>
   <button data-page="settings">Settings</button>
   <div id="mic-on" role="status" hidden><span id="mic-on-text">Microphone on. Say “Hey SwoopDive”.</span><button id="mic-off">Turn off</button></div>
   <p id="version"></p>
@@ -95,9 +96,23 @@
   <section id="history" hidden>
     <h1>History</h1>
     <p class="soft" id="history-note"></p>
+    <div class="row"><label class="grow">Keep each job for<select id="historyDays"><option value="off">Keep no history</option><option value="1">1 day</option><option value="2">2 days</option><option value="7">1 week</option><option value="30">1 month</option><option value="90">3 months</option><option value="0">Until I clear it</option></select></label><button id="forget" class="main">Clear history</button></div>
+    <p class="soft">What SwoopDive learned stays when the history goes. You find it under <a href="#memory" data-go="memory">Memory</a>.</p>
     <ul id="past" class="list"></ul>
-    <button id="forget">Clear history</button>
     <p class="soft">Did the AI write or do something wrong, offensive or harmful? <a href="https://swoopdive.com/support.html#report" target="_blank" rel="noreferrer">Report it</a>.</p>
+  </section>
+
+  <section id="memory" hidden>
+    <h1>Memory</h1>
+    <p>SwoopDive keeps what helps in later jobs: what you told it, what it found out about your apps, and the way of jobs that went well. So it knows you, and does the same kind of job faster the next time.</p>
+    <p class="soft" id="memory-note"></p>
+    <div class="card form">
+      <label class="tick"><input type="checkbox" id="memory-on"> Remember what I tell it, and learn from my jobs</label>
+      <form id="remember-form" class="row"><input id="remember" class="grow" maxlength="240" autocomplete="off" aria-label="Something it should remember" placeholder="I sign my mails with Best, Sam"><button>Remember</button></form>
+      <p class="soft">You can also write or say it at any time: “Remember that …”, “Forget that …”, “What do you remember?”</p>
+    </div>
+    <div id="memory-list"></div>
+    <div class="row"><button id="clear-memory" hidden>Clear memory</button></div>
   </section>
 
   <section id="settings" hidden>
@@ -106,19 +121,24 @@
       <label>When it asks<select id="approvals"><option value="task">Your job is the permission. It only stops for 3 seconds before paying, or before deleting what you never named</option><option value="ask">Ask for every app and every risky step</option></select></label>
       <label>Mouse<select id="mode"><option value="drive">Uses the real mouse and keyboard</option><option value="background">Leaves the mouse to you where the app allows it</option></select></label>
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
-      <label>Shortcut for the floating bar<input id="shortcut" readonly></label>
-      <p class="soft">Click the field and press the keys. Backspace turns the shortcut off.</p>
       <label class="tick"><input type="checkbox" id="show-box"> While it works, the bar goes to the right side and shows what is done and what comes next</label>
       <label class="tick"><input type="checkbox" id="box-stays"> Keep the floating bar on the screen, to write or talk to</label>
       <label class="tick"><input type="checkbox" id="speak"> Read its questions and results aloud</label>
       <label class="tick" id="login-row"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
-      <label class="tick"><input type="checkbox" id="keep-history"> Keep a history of jobs on this computer</label>
       <label class="tick" id="captcha-row"><input type="checkbox" id="captcha"> Allow SwoopDive to solve CAPTCHAs (“I am not a robot”)</label>
       <p class="soft" id="captcha-note">When this is off, SwoopDive stops at such a check, you do it yourself, and it goes on. Many websites do not allow programs to do it. If SwoopDive is connected to Claude, restart Claude after a change.</p>
     </div>
     <div id="yes-row" class="card" hidden><p>You said yes: while a job runs, the AI you chose gets pictures of your screen and the words on it.</p><button id="unyes">Take it back</button></div>
     <p class="soft"><a href="https://swoopdive.com/privacy.html" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://swoopdive.com/support.html" target="_blank" rel="noreferrer">Help</a></p>
     <p>To stop a job at any time, press Esc twice. Using the mouse or keyboard yourself pauses it.</p>
+    <h2>Keyboard shortcuts</h2>
+    <p>They work in every app. Click a field and press the keys you want; Backspace turns that shortcut off.</p>
+    <div class="card form">
+      <label>Write or talk to SwoopDive<input id="shortcut" class="keys" readonly></label>
+      <label>Pause the job, and go on<input id="pauseKey" class="keys" readonly></label>
+      <label>Open this window<input id="windowKey" class="keys" readonly></label>
+      <p class="soft">Always there: <b>Esc</b> twice stops the job. In the bar, the <b>up</b> and <b>down</b> arrows bring back what you wrote before, <b id="key-settings"></b> opens the settings, and <b>Esc</b> closes it.</p>
+    </div>
     <h2 id="logins-title">Passwords SwoopDive made</h2>
     <p class="soft" id="logins-note"></p>
     <ul id="logins" class="list" aria-labelledby="logins-title"></ul>
@@ -144,6 +164,10 @@
     <ul id="voice-models" class="list" aria-labelledby="voice-models-title"></ul>
     <div id="voice-get" hidden><div class="row"><span id="voice-get-text" class="grow" role="status"></span><button id="voice-get-stop">Stop</button></div><progress id="voice-get-bar" max="1" value="0" aria-label="Download"></progress></div>
     <p class="soft" id="voice-credit"></p>
+    <h2>Factory settings</h2>
+    <p>Puts every setting back to how it was on the first day. Your AI and its key, saved jobs, history and memory stay.</p>
+    <div class="row" id="reset-row"></div>
+    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, memory and voice from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
   </section>
 </main>
 <div id="note" role="status" hidden></div>

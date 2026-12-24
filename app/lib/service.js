@@ -6,7 +6,7 @@
 const quick = require('./quick');
 const keys = require('./keys');
 const claude = require('./claude');
-const { isStop, wantsShown } = require('./words');
+const { isStop, isPause, isGoOn, wantsShown } = require('./words');
 const { isBrowserName, lead } = require('./wording');
 const { createInstalled } = require('./installed');
 
@@ -30,7 +30,7 @@ const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
  */
 function createService(o) {
   const { core, tools, store, emit = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
-  let agent = null; let made = ''; let busy = null; let quickTools = null; let quickFor = ''; let hand = null; let last = null; let before = null; let running = Promise.resolve(); let next = 0;
+  let agent = null; let made = ''; let busy = null; let quickTools = null; let quickFor = ''; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0;
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
   const badge = o.badge || tools.createBadge();
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
@@ -44,7 +44,7 @@ function createService(o) {
   const watched = { onEvent: (e) => { step(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
   // A password that stands in a job goes to the job and nowhere else: not to the windows, the history or the saved jobs.
   const hide = (t) => (core.secrets ? core.secrets.hide(t, busy ? busy.secrets : []) : String(t || '')); const vault = o.vault || (core.createVault ? core.createVault() : null);
-  const send = (e) => { if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
+  const send = (e) => { if (busy && busy.rests && ['started', 'action', 'doing', 'next'].includes(e.kind)) hands(true); if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
     if (!(busy && here(busy.by) && e.kind !== 'model_text')) step(e); // those come from its tools
@@ -66,6 +66,13 @@ function createService(o) {
   let chat = null; let chatFor = ''; let seeing = null; let seeingFor = '';
   /** What is dealt with already in jobs over many things: in the sealed history, or only in memory when no history is kept. */
   let marks; const theMarks = () => marks || (marks = tools.createMarks ? tools.createMarks(store.marks || {}) : undefined);
+  /** What it keeps for later jobs: facts, tricks and the ways that worked. It stays when the history goes, until the user clears it. */
+  const memory = core.memory ? core.memory.createMemory(store.memory || {}) : null; const learns = () => !!memory && store.settings().memory;
+  /** For one job: what it is told, and where what it writes down goes. */
+  function remembers(task) {
+    if (!learns()) return null; let n = 0; const mine = busy;
+    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, [task, ...(mine ? mine.words : []), ...talked().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n')))) };
+  }
   const toolsFor = () => { const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
@@ -100,6 +107,7 @@ function createService(o) {
     return key ? core.createRealtime({ backend: s.backend, apiKey: key, model: s.models[s.backend] }) : null;
   }
   const signFor = () => { const s = tools.createSign(badge, live); if (o.makeWay && s.hud) s.hud.makeWay = o.makeWay; return s; };
+  const runs = () => require('path').join(o.dir, 'journal'); // the engine's own log of what it did, for as long as the history
   /** The engine is built once; it is built anew when the way it asks has changed. */
   function theAgent() {
     const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`;
@@ -107,7 +115,7 @@ function createService(o) {
     if (!agent) {
       made = want;
       agent = core.createAgent({
-        realtime, approvals, humanChecks: captcha, confirm: tools.askWithDialog, journalDir: require('path').join(o.dir, 'journal'), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, approvals, humanChecks: captcha, confirm: tools.askWithDialog, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
@@ -169,30 +177,43 @@ function createService(o) {
   }
 
   /** The job by the AI. An account that cannot go on is no end: Claude Code takes the job over, where it is installed. */
-  const LATER = 300000; const HEARD = 'This was spoken and written down by a machine. A name, a web address or a word that makes no sense was misheard: take the well-known one that sounds like it, and when several are possible, the one that fits the job. Letters said one after the other spell a word.';
+  const TALK = 8 * 3600000; const TOLD = 12; const OLDER = 6; const BACK = /\b(?:yesterday|earlier|before|last (?:time|week|night|month)|the other day|this morning|recent\w*|history|always|usual\w*|same as|again|gestern|vorhin|letzte\w*|wieder|hier|dernière?|ayer|ieri|ontem|gisteren)\b/i; const HEARD = 'This was spoken and written down by a machine. A name, a web address or a word that makes no sense was misheard: take the well-known one that sounds like it, and when several are possible, the one that fits the job. Letters said one after the other spell a word.';
   /** Heard without the name, in the time after a job: it may be people talking to each other. */
   const ROOM = 'Nobody said your name: you heard this because you were still listening after your last job, and people in a room also talk to each other. Is it clearly a job for this computer, an answer to your last sentence or a word about that job? Then do it. If not (small talk, a remark, a shout, words for somebody else, a scrap, words that name nothing to open, find, play, write or change), use no tool and answer with this one word only: NOTFORME';
   const passed = (out, open) => !!open && !!out && !out.actions && NOT_ME.test(String(out.message || ''));
-  /** What was asked just before, so that "no, dot dev" or "now the same for K2" is understood; and that a sentence was heard, not typed. */
-  function context(spoken, open) {
-    const b = before && Date.now() - before.at < LATER ? before : null;
-    return [spoken ? HEARD : '', open ? ROOM : '', b ? `Just before, the user asked: ${b.tasks.map((x) => `“${x.slice(0, 400)}”`).join(', then: ')}. ${b.status === 'done' ? 'That was done.' : b.status === 'stopped' ? 'The user stopped it.' : 'That did not work.'} ${b.said ? ` You told them: “${b.said}”` : ''} If the words now answer that, correct it, spell it out or go on with it, do the whole job as it is meant now. If they are a job of their own, leave the earlier one alone.` : ''].filter(Boolean).join(' ');
+  /**
+   * The talk of this day: what the user wanted, what they added while it was done, and what they were told. So "no, dot dev", "write it again" or "add one more thing" is understood,
+   * also after a simple command, after an hour and after a new start of the app. It is part of the history and goes with it; nobody but the AI of the next job gets it.
+   */
+  const talkOf = (j) => ({ at: j.at + (j.ms || 0), task: j.task, words: j.words || [], status: j.status, said: j.status === 'stopped' || (j.by === 'none' && j.status === 'done') ? '' : j.message });
+  const talked = () => (talk = (talk || (store.settings().history ? store.jobs().past.slice(0, TOLD).reverse().map(talkOf) : [])).filter((x) => Date.now() - x.at < TALK).slice(-TOLD));
+  /** From the history before that: what has the same words as the job now, or, when the user speaks of earlier days, the last ones. */
+  function older(task, since) {
+    if (!store.settings().history || !core.memory) return []; const past = store.jobs().past.filter((j) => j.at + (j.ms || 0) < since && j.status !== 'passed'); const like = core.memory.alike(task, past, (j) => `${j.task} ${(j.words || []).join(' ')} ${j.message || ''}`).slice(0, OLDER);
+    return [...new Set([...like, ...(BACK.test(task) ? past.slice(0, 25) : [])])].sort((a, b) => a.at - b.at);
+  } const short = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const ago = (ms) => (ms < 90000 ? 'a moment ago' : ms < 5400000 ? `${Math.round(ms / 60000)} minutes ago` : ms < 129600000 ? `${Math.round(ms / 3600000)} hours ago` : `${Math.round(ms / 86400000)} days ago`);
+  function context(spoken, open, task = '') {
+    const all = talked(); const old = older(task, all.length ? all[0].at - 1 : Date.now()).map((j) => `${ago(Date.now() - j.at)}: “${short(j.task, 200)}”${j.words && j.words.length ? `, then “${short(j.words[j.words.length - 1], 100)}”` : ''} (${j.status === 'done' ? short(j.message, 160) || 'done' : j.status === 'stopped' ? 'stopped' : 'not done'})`); const told = all.map((x, i) => { const near = i >= all.length - 2; return `${i + 1}. ${ago(Date.now() - x.at)} the user asked: “${short(x.task, near ? 1500 : 200)}”.${x.words.length ? ` While you worked on it they added: ${x.words.slice(-6).map((w) => `“${short(w, near ? 400 : 120)}”`).join(', then ')}.` : ''} ${x.status === 'done' ? 'That was done.' : x.status === 'stopped' ? 'The user stopped it.' : 'That did not work.'}${x.said ? ` You told them: “${short(x.said, near ? 400 : 160)}”` : ''}`; });
+    return [spoken ? HEARD : '', open ? ROOM : '', old.length ? `From your history with the user, to look something up, nothing to do again: ${old.join('; ')}.` : '', told.length ? `Your talk with the user before this, the newest last. ${told.join(' ')} The words now may go on from there: “it”, “that one”, “again” or “no” mean what was spoken of last. If they answer that, correct it, spell it out, add to it or go on with it, do the whole job as it is meant now, where the work stands: what is open already is changed there, not begun a second time. What cannot be changed any more (sent, ordered, published) stays as it is: do what comes nearest to the wish, and say so. If the words now are a job of their own, leave the earlier ones alone. Nothing of them is done again unasked.` : ''].filter(Boolean).join(' ');
   }
 
+  const LONGEST = 12 * 3600000; const FIND = /^\W*(?:search|such|(?:re)?cherch|busca|pesquis|cerca)/i; const WEB = /google|\bweb\b|internet|online|\bin rete\b/i;
   async function runAI(task, app, spoken, open) {
-    const more = context(spoken, open);
+    const more = context(spoken, open, task); const known = remembers(task); const kept = learns() ? memory.like(task) : null; const before = () => (kept ? [kept] : []);
+    const after = (out) => { if (!learns() || !out) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && ['done', 'failed'].includes(out.status) && out.actions) memory.missed(kept.id); return out; };
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = '';
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
-      if (here(by)) out = await at(by).run({ task: words, context: more, before: () => (store.settings().history ? store.jobs().past : []), onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
-      else try { out = await theAgent().run({ task: more ? `${task}\n\n(${more})` : task, app, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
-      const why = keys.cause(out); if (!why || mine.stopped) return out;
+      if (here(by)) out = await at(by).run({ task: words, context: more, memory: known, before, onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
+      else try { out = await theAgent().run({ task: [task, more ? `(${more})` : '', known && known.known ? `(${known.known})` : ''].filter(Boolean).join('\n\n'), app, maxMs: LONGEST, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
+      const why = keys.cause(out); if (!why || mine.stopped) return after(out);
       if (!theClaude()) return { ...out, message: keys.because(why, nameOf(by)) };
       note = `${keys.because(why, nameOf(by))} Claude Code goes on with it.`; lean = true; mine.by = 'claude'; by = 'claude'; send({ kind: 'switched', by, text: note });
       if (mine.did.length) extra = `\n\nPart of this may be done already (${mine.did.slice(-20).join('; ')}). Look first, and do only what is missing.`;
     }
-    const own = theClaude(); const out = await own.run({ context: more, before: () => (store.settings().history ? store.jobs().past : []), task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { if (e.kind === 'model_text' || !(own.here && own.here())) step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
-    return out;
+    const own = theClaude(); const out = await own.run({ context: more, memory: known, before, task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { if (e.kind === 'model_text' || !(own.here && own.here())) step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
+    return after(out);
   }
 
   async function run({ task, app = '', spoken = false, open = false } = {}) {
@@ -200,20 +221,23 @@ function createService(o) {
     if (!text) return { ok: false, error: 'Say what SwoopDive should do.' };
     if (busy) return { ok: false, error: 'SwoopDive is already working. Stop that job first.' };
     if (!app && quick.isAgain(text)) { if (last) text = last; else if (!who()) return { ok: false, error: 'There is no simple command to repeat. A job can be started again from History.' }; }
-    const steps = app || wantsShown(lead(text)) ? null : quick.parse(text, platform);
+    let steps = app || wantsShown(lead(text)) ? null : quick.parse(text, platform);
+    // In the middle of a talk "search for the invoice" means the place they are in, not the internet; which one, only the AI can tell.
+    if (steps && FIND.test(text) && !WEB.test(text) && who() && talked().length && Date.now() - talk[talk.length - 1].at < 600000) steps = null;
     if (!steps && !agreed()) return { ok: false, needsYes: true, error: 'First say yes, in SwoopDive\'s window, that your AI may see your screen while a job runs.' };
     if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add a key under AI and keys. Simple commands such as "open Calculator, type 12*34" work without.' };
     const missing = access.list().filter((a) => a.needed && !a.on);
     if (missing.length) return { ok: false, needsAccess: true, error: `${missing.map((a) => a.name).join(' and ')} must be turned on first.` };
-    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], shown: false, by: '', open, secrets: core.secrets ? core.secrets.given(text) : [] };
+    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], words: [], rests: false, writes: false, shown: false, by: '', open, secrets: core.secrets ? core.secrets.given(text) : [] };
     const work = async () => {
       let out;
       try {
         await away();
         out = steps ? await runQuick(text, steps) : null; last = out ? text : null;
-        if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; else before = { tasks: [...(before && Date.now() - before.at < LATER ? before.tasks.slice(-2) : []), hide(text)], status: out.status, said: out.status === 'stopped' ? '' : String(out.message || '').replace(/\s+/g, ' ').slice(0, 400), at: Date.now() }; } }
+        if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
-      const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(out.way ? { way: out.way } : {}) };
+      const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(busy.words.length ? { words: busy.words.slice(-10).map((w) => w.slice(0, 400)) } : {}) };
+      if (past.status !== 'passed') { talked().push(talkOf({ ...past, words: busy.words })); talked(); }
       busy = null; try { if (past.status !== 'passed') store.past(past); } catch (_) {} back(past); send({ kind: 'idle' });
       return past;
     };
@@ -228,20 +252,39 @@ function createService(o) {
     return { ok: true };
   }
 
-  /** A word to a job that is running. Its loop takes a sentence that begins with "stop" for a stop, so "stop the music" goes in quotes. */
+  /** A word to a job that is running. Its loop takes a sentence that begins with "stop" for a stop, so "stop the music" goes in quotes. A job that was paused goes on with it. */
   function steer(text) {
     const t = String(text || '').trim(); if (!busy || !t) return { ok: false };
     if (isStop(t)) return stop();
-    if (busy.by === 'claude') return driver ? driver.steer(t) : { ok: false }; if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; return x ? x.steer(t) : { ok: false }; }
-    return busy.quick || !agent ? { ok: false } : agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t);
+    if (core.secrets) for (const x of core.secrets.given(t)) if (!busy.secrets.includes(x)) busy.secrets.push(x);
+    let r = { ok: false }; if (busy.by === 'claude') r = driver ? driver.steer(t) : r; else if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; r = x ? x.steer(t) : r; }
+    else if (!busy.quick && agent) r = agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t);
+    if (r && r.ok) { busy.words.push(hide(t)); if (busy.rests) rest(false); } return r;
   }
   /** While the user writes to it in the box, the keyboard is theirs: nothing is typed or clicked until they have sent it or left the field. */
-  async function writing(on) { const l = [agent, seeing, quickTools].filter((x) => x && typeof x.hold === 'function'); await Promise.all(l.map((x) => Promise.resolve(x.hold(!!on)).catch(() => false))); return { ok: true }; }
+  const hands = (on, why) => Promise.all([agent, seeing, quickTools].filter((x) => x && typeof x.hold === 'function').map((x) => Promise.resolve(x.hold(!!on, why)).catch(() => false)));
+  async function writing(on) { if (busy) busy.writes = !!on; if (on || !(busy && busy.rests)) await hands(!!on); return { ok: true }; }
+  /** The user wants it to wait: the hands rest, however long that is, until they want it to go on. Without a word: the other way round. */
+  async function rest(on = !(busy && busy.rests)) {
+    if (!busy || busy.stopped) return { ok: false, did: 'nothing', why: 'Nothing is running.' }; const did = on ? 'rest' : 'goon'; if (busy.rests === !!on) return { ok: true, did };
+    busy.rests = !!on; send({ kind: 'rests', on: !!on }); if (on || !busy.writes) await hands(!!on, 'you paused it'); return { ok: true, did };
+  }
+  /** Words about the memory itself: "remember that …", "forget that …", "what do you remember?". No AI is asked and nothing is touched. */
+  function about(text) {
+    const a = core.memory && core.memory.asked(text); if (!a || !memory) return null; const say1 = (why) => ({ ok: true, did: 'memory', why }); if (!learns()) return say1('My memory is turned off. You can turn it on under Memory.');
+    if (a.op === 'add') { const r = memory.add(a.text); if (r.ok) emit({ at: Date.now(), kind: 'memory' }); return say1(r.ok ? `I will remember that: ${r.item.text}` : r.why); }
+    if (a.op === 'drop') { const f = memory.find(a.text); if (f) { memory.drop(f.id); emit({ at: Date.now(), kind: 'memory' }); } return say1(f ? `Forgotten: ${f.text}` : 'I have nothing like that in my memory.'); }
+    const { facts, ways } = memory.list(); const mine = facts.filter((f) => !f.app); const n = facts.length - mine.length; const rest = [mine.length > 5 ? `${mine.length - 5} more things about you` : '', n ? `${n} ${n === 1 ? 'thing' : 'things'} about your apps` : '', ways.length ? `${ways.length} ${ways.length === 1 ? 'job' : 'jobs'} I know the way for` : ''].filter(Boolean);
+    return say1(!facts.length && !ways.length ? 'Nothing yet. Say “remember that …”, and I keep it.' : [...mine.slice(0, 5).map((f) => /[.!?]$/.test(f.text) ? f.text : `${f.text}.`), rest.length ? `${mine.length ? 'And ' : ''}${rest.join(', ')}.` : '', 'You see all of it under Memory.'].filter(Boolean).join(' ').replace(/^./, (c) => c.toUpperCase()));
+  }
   /** What was said: a stop word, a word to the running job, or the next job. */
   async function say(text, { spoken = false, open = false } = {}) {
     const t = String(text || '').trim(); if (!t) return { ok: false, did: 'nothing' };
     if (busy && isStop(t)) { await stop(); return { ok: true, did: 'stop' }; }
+    if (!busy && isPause(t)) return { ok: true, did: 'nothing', why: 'I am here when you want something.' };
     if (!busy && isStop(t) && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: 'Nothing is running.' };
+    if (!busy) { const m = about(t); if (m) return m; }
+    if (busy && isPause(t)) return rest(true); if (busy && busy.rests && isGoOn(t)) return rest(false);
     if (busy && !busy.quick) { const r = steer(t); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
     if (busy) { const mine = ++next; await running; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
     const r = await run({ task: t, spoken, open }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick };
@@ -281,11 +324,12 @@ function createService(o) {
     return out;
   }
 
+  const wipe = () => { for (const f of ['journal.jsonl', 'journal.jsonl.1']) try { require('fs').rmSync(require('path').join(runs(), f), { force: true }); } catch (_) {} };
   const ops = {
-    state: () => ({ shop, agreed: agreed(), settings: store.settings(), who: who(), claudeCode: !!theClaude(), plans: Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id], model: (store.settings().planModels[id] || {}).id || '', sees: (store.settings().planModels[id] || {}).sees !== false })), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
-    run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick }; },
+    state: () => ({ memory: memory ? memory.list() : { facts: [], ways: [] }, shop, agreed: agreed(), settings: store.settings(), who: who(), claudeCode: !!theClaude(), plans: Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id], model: (store.settings().planModels[id] || {}).id || '', sees: (store.settings().planModels[id] || {}).sees !== false })), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
+    run: async (p) => { const m = !busy && p && !p.app && about(p.task); if (m) return { ok: true, said: m.why }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick }; },
     stop,
-    steer: ({ text } = {}) => steer(text),
+    steer: ({ text } = {}) => steer(text), rest: ({ on } = {}) => rest(typeof on === 'boolean' ? on : undefined),
     /** From the box: a word to the job, a stop word, or the next job. */
     tell: ({ text } = {}) => say(text),
     resume: () => ({ ok: !!(busy && agent && agent.resume()) }),
@@ -328,6 +372,7 @@ function createService(o) {
     removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
     /** The AI services are not among these: an address changes only together with its key. */
     set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
+      if (s.historyDays !== before.historyDays) { store.prune(); talk = null; }
       if (before.agreed && !s.agreed && shop && busy && !busy.quick) await stop(); // the yes was taken back in the middle of a job
       // The entry in Claude Desktop, when there is one, follows the tick.
       if (s.captcha !== before.captcha) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (e) { return { ok: false, error: e.message }; } }
@@ -338,11 +383,24 @@ function createService(o) {
     disconnect: () => { try { claude.disconnect(o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     save: (job) => { if (!String((job || {}).task || '').trim()) return { ok: false, error: 'There is no job to save.' }; return { ok: true, job: store.save({ ...job, task: hide(job.task), ...(job.name ? { name: hide(job.name) } : {}) }) }; },
     unsave: ({ id } = {}) => { store.unsave(id); return { ok: true }; },
-    forget: () => { store.forget(); return { ok: true }; },
+    /** One click: the history, the talk, the list of what is done, and the engine's own log. What it has learned stays. */
+    forget: () => { talk = []; store.forget(); wipe(); return { ok: true }; },
+    unpast: ({ at: when } = {}) => { talk = null; return { ok: store.unpast(when) }; },
+    memory: ({ action, id, text } = {}) => {
+      if (!memory) return { ok: false, error: 'There is no memory here.' };
+      if (action === 'add') { const r = memory.add(text); return r.ok ? { ok: true } : { ok: false, error: r.why }; } if (action === 'drop') return { ok: memory.drop(String(id)) }; if (action === 'clear') { memory.clear(); return { ok: true }; } return { ok: true, ...memory.list() };
+    },
+    /** Factory settings. `all`: everything that was collected goes too; the passwords SwoopDive made stay, since nobody else has them. */
+    reset: async ({ all = false } = {}) => {
+      if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; const before = store.settings(); if (all) { talk = []; if (memory) memory.clear(); wipe(); try { require('fs').rmSync(require('path').join(o.dir, 'grants.json'), { force: true }); } catch (_) {} if (agent) { await agent.close(); agent = null; } }
+      const s = store.reset({ all }); const r = o.onSettings ? await o.onSettings(s, before) : null; if (s.captcha !== before.captcha) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (_) {} }
+      return r && r.error ? { ok: true, note: r.error } : { ok: true };
+    },
     /** A password that SwoopDive made, for its owner: into the clipboard, never into the window. */
     copyLogin: async ({ site, user } = {}) => { try { const p = vault && await vault.reveal(String(site), String(user)); if (!p || !o.copy) return { ok: false, error: 'This password is not there any more.' }; o.copy(p); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     dropLogin: async ({ site, user } = {}) => ({ ok: !!(vault && await vault.remove(String(site), String(user))) }),
   };
+  const tidy = () => { try { store.prune(); } catch (_) {} }; tidy(); const hourly = setInterval(tidy, 3600000); if (hourly.unref) hourly.unref(); // the history ends by itself, also while the app stays open for weeks
   return {
     run,
     async call(op, payload) {
@@ -350,7 +408,7 @@ function createService(o) {
       try { return await ops[op](payload || {}); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
     },
     busy: () => !!busy, stop, say, warm, ready, writing,
-    async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (plan) plan.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); badge.hide(); },
+    async close() { clearInterval(hourly); if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (plan) plan.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); badge.hide(); },
   };
 }
 module.exports = { createService };

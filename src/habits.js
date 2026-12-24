@@ -9,7 +9,7 @@
 const plain = (t) => String(t || '').toLowerCase().normalize('NFKC');
 const wordsOf = (t) => new Set((plain(t).match(/\p{L}[\p{L}\p{M}]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) || []));
 const KEEP = ['action', 'app', 'name', 'combo', 'on', 'hold', 'clicks', 'button', 'hover', 'press', 'text', 'if', 'unless', 'until', 'ms', 'gone'];
-const MOST = 12; const LIKE = 0.6;
+const MOST = 40; const LIKE = 0.6;
 const upTo = (t, n) => t.slice(0, n).replace(/[\uD800-\uDBFF]$/, ''); // never half an emoji: the services refuse the whole request because of it
 
 /** The steps of a job as something to go by, or null when they say nothing without the picture they were made on. */
