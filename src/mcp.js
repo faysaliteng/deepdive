@@ -120,6 +120,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const s = shapes.find((i) => i.size && Math.abs(i.p[0] - a.x) <= i.size[0] / 2 + 2 && Math.abs(i.p[1] - a.y) <= i.size[1] / 2 + 2); const other = s && kin.p && Math.abs(s.p[0] - kin.p[0]) + Math.abs(s.p[1] - kin.p[1]) > 12;
     kin = !s ? { id: '', n: 0, p: null } : { id: s.id, line: s.line, n: s.id === kin.id && other ? kin.n + 1 : 1, p: s.p };
   }
+  /** The color a thing without a name was told in, for a thing that has moved on by the time the hands get there. */
+  const looksAt = (x, y) => { const s = shapes.filter((i) => i.size && Math.abs(i.p[0] - x) <= 3 && Math.abs(i.p[1] - y) <= 3).sort((a, b) => a.size[0] * a.size[1] - b.size[0] * b.size[1])[0]; const m = s && /^((?:light |dark )?[a-z]+) (?:box|round)/.exec(s.line); return m ? m[1] : ''; };
   const again = () => { if (kin.n < 2) return null; const s = shapes.find((i) => i.id === kin.id && i.size && (i.p[0] !== kin.p[0] || i.p[1] !== kin.p[1])); return { line: kin.line, color: kin.id.split(':')[2] || '', ...(s ? { x: s.p[0], y: s.p[1] } : {}) }; };
   async function send(name, args, o = {}) {
     if (!job) return say('No job is running. Call swoopdive_start first.', true);
@@ -244,7 +246,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       if (s.action === 'wait') waited = true; const column = s.action === 'drag' && s.x != null && s.x2 != null && Math.abs(s.x - s.x2) <= 20 ? Number(s.x) : null;
       const twice = next && nameOf(s) && nameOf(s) === nameOf(next) ? await looksLike() : null;
       const more = looked && s.action === 'look'; if (s.action === 'look') looked = true;
-      r = await step(s, { ...lead(), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 1500 ? { tail: true } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && (next.if || next.unless) ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
+      r = await step(s, { ...lead(), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(s.action === 'react' && s.when === 'steer' ? { looks: looksAt(s.x, s.y), goalLooks: looksAt(s.x2, s.y2) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 1500 ? { tail: true } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && (next.if || next.unless) ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
       if (twice && !r.isError && !r.waiting && job && !(await turned(twice))) { r = await send('look', {}); r.isError = true; r.content[0].text = `“${s.name || s.target}” was clicked and nothing on the screen changed, so it was not clicked again. ${r.content[0].text}`; }
       shifted = column;
       if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }

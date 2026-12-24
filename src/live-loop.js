@@ -1204,12 +1204,14 @@ function createLiveLoop(deps = {}) {
      * the helper carries it out picture by picture. It ends when it is done, when its time is over, and with the person's hand.
      */
     async function steer(a, { pt, to, appInfo, under }) {
-      const ms = Math.max(1000, Math.min(120000, Number(a.ms) || 60000)); const times = Math.max(1, Math.min(200, Math.round(Number(a.times) || 1))); const s = createSteer({ from: pt, to, times, keys: a.keys === 'wasd' ? 'wasd' : 'arrows' });
+      const ms = Math.max(1000, Math.min(120000, Number(a.ms) || 60000)); const times = Math.max(1, Math.min(200, Math.round(Number(a.times) || 1))); const s = createSteer({ from: pt, to, looks: a.looks || '', goalLooks: a.goalLooks || '', times, keys: a.keys === 'wasd' ? 'wasd' : 'arrows' });
       const began = now(); let end = null; const pid = !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined; label('Here: Steering by itself');
+      const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null; let page = win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : null;
       while (!end) {
         if (!stillGood() || r.paused) { end = { ok: false, end: r.paused ? 'the user took over' : 'stopped' }; break; }
         if (now() - began > ms) { end = { ok: false, end: `the ${Math.round(ms / 1000)} s were over` }; break; }
-        const seen = await native.shapes({ all: true }); const v = s.see((seen && seen.shapes) || [], now()); if (v.end != null) { end = v; break; }
+        const seen = await native.shapes({ all: true, page, stays: page === undefined }); page = undefined; if (seen && seen.gone) { const n = s.left(); end = { ok: n > 0, end: 'another page came up' }; break; }
+        const v = s.see((seen && seen.shapes) || [], now()); if (v.end != null) { end = v; break; }
         if (v.key) { await native.key({ combo: v.key, pid }); pulse(); } else await sleep(12);
       }
       if (native.diary) { try { await native.diary({ mark: true }); } catch (_) {} } // its own way is no news

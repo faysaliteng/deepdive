@@ -107,7 +107,7 @@ function createWinNative({ helper, spawnFn, scriptPath: sp } = {}) {
     react: { start: (a = {}) => h.call('react_start', compact(a)), status: () => h.call('react_status', {}), stop: () => h.call('react_stop', {}) },
     turn: ({ dx, dy, ms }) => h.call('turn', compact({ dx, dy, ms })),
     /** What stands on the picture as an area of one color, for a model that cannot see. */
-    shapes: (a = {}) => h.call('shapes', a.boxes ? { boxes: a.boxes } : a.all ? { all: true } : {}),
+    shapes: (a = {}) => h.call('shapes', a.boxes ? { boxes: a.boxes } : a.all ? { all: true, ...(a.page !== undefined ? { page: a.page || {} } : {}), ...(a.stays ? { stays: true } : {}) } : {}),
     watchStop: () => h.call('watch_stop', {}),
     watchStatus: ({ maxAge } = {}) => h.call('watch_status', compact({ maxAge })),
     frame: (a = {}) => h.call('frame', compact({ quality: a.quality, mask: a.mask && a.mask.length ? a.mask : undefined, keep: a.keep && a.keep.length ? a.keep : undefined, shortSide: a.shortSide, grid: a.grid, gridUnit: a.gridUnit, region: a.region })),

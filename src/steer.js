@@ -4,6 +4,7 @@
  * cannot be asked for every move, so it says what goes where, and the hands do it picture by picture: find the thing, find the goal, plan
  * the way over the free ground, press one key, see what it did. Nothing here knows a game; it only sees colored shapes.
  */
+const { nameOfColor } = require('./colors');
 const KEYS = { arrows: { u: 'up', d: 'down', l: 'left', r: 'right' }, wasd: { u: 'w', d: 's', l: 'a', r: 'd' } };
 const WAYS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }; const BACK = { u: 'd', d: 'u', l: 'r', r: 'l' };
 const mid = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 }); const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -14,10 +15,18 @@ function shapeAt(shapes, p) {
   const on = shapes.filter((s) => holds(s, p)).sort((a, b) => a.w * a.h - b.w * b.h)[0]; const near = shapes.filter((s) => s.w < 200 && s.h < 200).map((s) => ({ s, d: far(mid(s), p) })).sort((a, b) => a.d - b.d)[0];
   return on && on.w < 240 && on.h < 240 ? on : near && near.d < 60 ? near.s : on || null;
 }
+/** What something stands on: the smallest big shape round it. */
+const groundOf = (shapes, p, size) => shapes.filter((s) => s.w > size * 2.5 && s.h > size * 2.5 && holds(s, p)).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
+/** What stands at a place, by the color it was told in: the look is a moment old, and what moves has gone on since. Then it is the only one of that color on the same ground. */
+function found(shapes, p, color, small) {
+  const fits = (s) => !!s && (!small || (s.w < 240 && s.h < 240)); const on = shapeAt(shapes, p); if (fits(on) && (!color || nameOfColor(on.color) === color)) return on;
+  const l = color ? shapes.filter((s) => s.w < 240 && s.h < 240 && nameOfColor(s.color) === color).filter((s) => { const g = groundOf(shapes, p, Math.max(s.w, s.h)); return !g || holds(g, mid(s)); }) : []; return l.length === 1 ? l[0] : fits(on) && !color ? on : null;
+}
+const hue = (s) => nameOfColor(s.color).replace(/^(?:light|dark) /, '');
 const kin = (s, m) => tint(s.color, m.color) <= 60 && s.w <= m.w * 1.6 && s.w >= m.w * 0.6 && s.h <= m.h * 1.6 && s.h >= m.h * 0.6;
 
-function createSteer({ from, to, times = 1, keys = 'arrows', lostMs = 1500, slowMs = 600 }) {
-  const names = KEYS[keys] || KEYS.arrows; let me = null; let goal = null; let got = 0; let heading = ''; let step = 0; let movedAt = 0; let alone = 0; let press = null; let lost = 0; let none = 0; let idle = 0; let presses = 0;
+function createSteer({ from, to, looks = '', goalLooks = '', times = 1, keys = 'arrows', lostMs = 1500, slowMs = 600 }) {
+  const names = KEYS[keys] || KEYS.arrows; let me = null; let goal = null; let got = 0; let heading = ''; let step = 0; let movedAt = 0; let alone = 0; let press = null; let lost = 0; let none = 0; let idle = 0; let presses = 0; let trial = 0; let steps = false; let away = 0; let since = 0; let before = null;
   /** The first move of the shortest way from the thing to the goal; without a way the move with the most room. */
   function plan(shapes, here, there, cell) {
     const field = shapes.filter((s) => s.w > cell * 2.5 && s.h > cell * 2.5 && holds(s, here) && holds(s, there)).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
@@ -34,31 +43,44 @@ function createSteer({ from, to, times = 1, keys = 'arrows', lostMs = 1500, slow
   const kinGoal = (s) => !!goal && kin(s, goal) && !(me && kin(s, me));
   /** One picture: `{ key }` to press now, `{ end, ok }` when it is over, `{}` to go on watching. */
   function see(shapes, t) {
-    if (!me) { me = shapeAt(shapes, from); goal = shapeAt(shapes, to); if (!me || !goal) return { end: `there is nothing to ${me ? 'reach at the second' : 'steer at the first'} place`, ok: false }; if (me === goal) return { end: 'both places are the same thing', ok: false }; movedAt = t; }
-    const was = mid(me); const like = shapes.filter((s) => kin(s, me)).sort((a, b) => far(mid(a), was) - far(mid(b), was)); const next = like[0];
+    if (!me) { // the first picture can be a half drawn one: it has to be the same thing twice, and nothing there means nothing for a moment
+      since = since || t; const a = found(shapes, from, looks, true); const b = found(shapes, to, goalLooks, false);
+      if (!a || !b || a === b) { before = null; return t - since < 250 ? {} : { end: !a ? 'there is nothing to steer at the first place' : !b ? 'there is nothing to reach at the second place' : 'both places are the same thing', ok: false }; }
+      if (!before || !kin(a, before)) { before = a; return {}; } me = a; goal = b; movedAt = t;
+    }
+    const was = mid(me); const like = shapes.filter((s) => kin(s, me)).sort((a, b) => far(mid(a), was) - far(mid(b), was)); let next = like[0];
+    // A picture can come while the page is half drawn. Something far off is only it when it has its color, stands on the same ground, and is still there a moment later.
+    if (next && far(mid(next), was) > Math.max(me.w, me.h, step) * 2.2) { const ground = groundOf(shapes, mid(goal), Math.max(me.w, me.h)); next = like.find((s) => hue(s) === hue(me) && (!ground || holds(ground, mid(s)))); if (next) { away = away || t; if (t - away < 90) return {}; } } else if (next) away = 0;
     if (!next) { // both are gone right after they met: that was the last one, and the page went on
       lost = lost || t; const met = far(was, mid(goal)) <= (step || Math.max(me.w, me.h) + 2) * 1.7; if (met && got + 1 >= times && t - lost > 120) { got++; return { end: '', ok: true }; }
       if (t - lost <= lostMs) return {}; if (met) got++; return { end: 'it is no longer on the screen', ok: false };
-    } lost = 0;
+    } lost = 0; away = 0;
     const here = mid(next); const jump = far(here, was); me = next; const size = Math.max(me.w, me.h);
     if (jump >= Math.max(3, size * 0.08)) {
       const dx = here.x - was.x; const dy = here.y - was.y; const way = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : dy > 0 ? 'd' : 'u';
-      if (jump <= size * 2.2) { heading = way; if (jump > size * 0.6) step = step ? (step + jump) / 2 : jump; if (!press) alone++; } else { heading = ''; alone = 0; } // a longer jump: it was put back to the start
+      if (jump <= size * 2.2) { heading = way; if (jump > size * 0.6) step = step ? (step + jump) / 2 : jump; if (!press) alone++; else if (!alone && !steps && press.way === way) trial = t; } else { heading = ''; alone = 0; trial = 0; } // a longer jump: it was put back to the start
       movedAt = t; press = null; idle = 0;
     }
+    // Got there: right at the goal when that went, also when everything was laid out anew at that very moment and it stands somewhere else by now.
     const cell = step || size + 2; const old = mid(goal); const goals = shapes.filter((s) => s !== me && kin(s, goal) && !kin(s, me)); const same = goals.find((s) => far(mid(s), old) <= Math.max(6, cell * 0.2));
     if (same) { goal = same; none = 0; } else {
-      if (far(here, old) <= cell * 1.7) { got++; if (got >= times) return { end: '', ok: true }; const n = goals.sort((a, b) => far(mid(a), here) - far(mid(b), here))[0]; if (n) goal = n; else { goal = { ...goal, x: -1e5, y: -1e5 }; none = t; } }
+      if (far(here, old) <= cell * 1.7 || far(was, old) <= cell * 1.7) { got++; if (got >= times) return { end: '', ok: true }; const ground = groundOf(shapes, here, cell); const on = goals.filter((s) => !ground || holds(ground, mid(s))); const n = (on.length ? on : goals).sort((a, b) => far(mid(a), here) - far(mid(b), here))[0]; if (n) goal = n; else { goal = { ...goal, x: -1e5, y: -1e5 }; none = t; } }
       else if (goals.length) { goal = goals.sort((a, b) => far(mid(a), old) - far(mid(b), old))[0]; none = 0; } else { none = none || t; if (t - none > lostMs) return got ? { end: 'there is no other one', ok: true } : { end: 'the goal is no longer on the screen', ok: false }; }
       if (none) return {};
     }
     const there = mid(goal); const want = plan(shapes, here, there, cell);
     if (press && t - press.at < (alone ? slowMs : 220)) return {}; // the key before has not shown yet what it does
+    // Does it go on by itself, or one step for each key? That is found out once, by waiting. What goes by itself then only gets a key when it has to turn:
+    // one key too many can land on the page that comes next.
+    if (trial && !alone && !steps && want === heading) { if (t - trial < slowMs * 1.5) return {}; steps = true; }
     if (!want) return t - movedAt > 4000 ? { end: 'there is no free way', ok: false } : {};
-    if (want === heading && alone && t - movedAt < slowMs * 1.6) return {}; // it goes there by itself
+    // It goes there by itself. When it stands still right before the goal, it has most likely got there, and what comes next is on its way.
+    if (want === heading && alone && t - movedAt < (far(here, there) <= cell * 1.7 ? 3000 : slowMs * 1.6)) return {};
     if (press && press.way === want && ++idle > 14) return { end: `the ${keys === 'wasd' ? 'letters' : 'arrow keys'} do not move it`, ok: false };
     press = { way: want, at: t }; presses++; return { key: names[want] };
   }
-  return { see, done: () => got, presses: () => presses };
+  /** The page is gone. What was right before it when that happened, it has reached. */
+  const left = () => { if (me && goal && far(mid(me), mid(goal)) <= (step || Math.max(me.w, me.h) + 2) * 1.7) got++; return got; };
+  return { see, left, done: () => got, presses: () => presses };
 }
 module.exports = { createSteer, shapeAt };
