@@ -1206,11 +1206,11 @@ function createLiveLoop(deps = {}) {
     async function steer(a, { pt, to, appInfo, under }) {
       const ms = Math.max(1000, Math.min(120000, Number(a.ms) || 60000)); const times = Math.max(1, Math.min(200, Math.round(Number(a.times) || 1))); const s = createSteer({ from: pt, to, looks: a.looks || '', goalLooks: a.goalLooks || '', times, keys: a.keys === 'wasd' ? 'wasd' : 'arrows' });
       const began = now(); let end = null; const pid = !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined; label('Here: Steering by itself');
-      const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null; let page = win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : null;
+      const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null; const where = win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : null; let page = where; let tries = 3; // a browser that is busy does not say at once which page it is
       while (!end) {
         if (!stillGood() || r.paused) { end = { ok: false, end: r.paused ? 'the user took over' : 'stopped' }; break; }
         if (now() - began > ms) { end = { ok: false, end: `the ${Math.round(ms / 1000)} s were over` }; break; }
-        const seen = await native.shapes({ all: true, page, stays: page === undefined }); page = undefined; if (seen && seen.gone) { const n = s.left(); end = { ok: n > 0, end: 'another page came up' }; break; }
+        const seen = await native.shapes({ all: true, page, stays: page === undefined }); page = where && seen && seen.page === false && --tries > 0 ? where : undefined; if (seen && seen.gone) { const n = s.left(); end = { ok: n >= times, end: 'another page came up' }; break; } // not often enough: what was planned after it is not for this page
         const v = s.see((seen && seen.shapes) || [], now()); if (v.end != null) { end = v; break; }
         if (v.key) { await native.key({ combo: v.key, pid }); pulse(); } else await sleep(12);
       }

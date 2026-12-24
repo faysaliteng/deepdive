@@ -2346,6 +2346,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     case "shapes":
         if let q = req["page"] as? [String: Any] { steeredPage = num(q["pid"]) > 0 ? Reflex.pageAt(pid_t(Int(num(q["pid"]))), CGPoint(x: num(q["x"]), y: num(q["y"]))) : nil }
         var seen = try shapesNow((req["all"] as? Bool) == true)
+        if req["page"] != nil { seen["page"] = steeredPage != nil } // false: the browser did not say; it can be asked again
         if (req["stays"] as? Bool) == true, let p = steeredPage, Reflex.isGone(p) { seen["gone"] = true }
         return seen
     case "react_start":

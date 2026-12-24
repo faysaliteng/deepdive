@@ -59,7 +59,8 @@ function createMacNative({ helper, helperDir = '' } = {}) {
     react: { start: (a = {}) => h.call('react_start', compact(a)), status: () => h.call('react_status', {}), stop: () => h.call('react_stop', {}) },
     turn: ({ dx, dy, ms }) => h.call('turn', compact({ dx, dy, ms })),
     /** What stands on the picture as an area of one color, for a model that cannot see. */
-    shapes: (a = {}) => h.call('shapes', a.boxes ? { boxes: a.boxes } : a.all ? { all: true } : {}),
+    // 1.13.2: `page` names the page it begins on, `stays` asks whether that one is still there.
+    shapes: (a = {}) => h.call('shapes', a.boxes ? { boxes: a.boxes } : a.all ? { all: true, ...(a.page !== undefined ? { page: a.page || {} } : {}), ...(a.stays ? { stays: true } : {}) } : {}),
     ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, live: a.live || undefined, quick: a.quick || undefined, whole: a.whole || undefined, find: a.find || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
     // 1.8.0: the menu bar and the open menu; the word reader is loaded ahead, once.
     menus: (a = {}) => h.call('menus', compact({ app: a.app })),

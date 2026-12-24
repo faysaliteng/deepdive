@@ -72,3 +72,31 @@ test('a picture of a half drawn page does not make it take something else for th
   }
   assert.ok(fine >= 118 && dead <= 2, `${fine} of 120, ${dead} deaths`);
 });
+const DARK = [40, 80, 220]; const EXIT = [30, 160, 60]; const FIELD = { x: 200, y: 150, w: 800, h: 480, fill: 0.8, color: [250, 250, 250] }; const put = (q, color, n = 38, cell = 40) => ({ x: 200 + q[0] * cell + (cell - n) / 2, y: 150 + q[1] * cell + (cell - n) / 2, w: n, h: n, fill: 1, color }); const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
+/** Any world, drawn at a time; each picture is one behind. */
+function live(w, o, ms = 60000) { const s = createSteer(o); let shown = w.shapes(0); const keys = []; let t = 0; for (; t < ms; t += 33) { const prev = shown; shown = w.shapes(t); if (w.tick) w.tick(t); const v = s.see(prev, t); if (v.end != null) return { ...v, t, got: s.done(), keys }; if (v.key) { keys.push([t, v.key]); w.key(v.key, t); } } return { ok: false, end: 'time', t, got: s.done(), keys }; }
+test('a goal much larger than the thing is not taken for the ground', () => {
+  for (const [n, big, back] of [[14, 38, false], [20, 60, true]]) { let at = [1, 1]; const goal = [7, 4]; let once = back; const w = { shapes: () => [FIELD, put(goal, EXIT, big), put(at, DARK, n)], key: (k) => { at = [at[0] + DIR[k][0], at[1] + DIR[k][1]]; if (once && at[0] === 5) { once = false; at = [1, 1]; } } }; const x = live(w, { from: centre(put(at, DARK, n)), to: centre(put(goal, EXIT, big)), looks: 'blue', goalLooks: 'green' }); assert.ok(x.ok, `${n} px to ${big} px: ${x.end}`); }
+});
+test('a goal that glows, so that its color has another name now, is still the goal', () => {
+  let at = [1, 1]; const w = { shapes: () => [FIELD, put([5, 1], [245, 170, 40]), put(at, DARK)], key: (k) => { at = [at[0] + DIR[k][0], at[1] + DIR[k][1]]; } }; const x = live(w, { from: centre(put([1, 1], DARK)), to: centre(put([5, 1], EXIT)), looks: 'blue', goalLooks: 'yellow' }); assert.ok(x.ok, x.end);
+});
+test('a piece that glides from place to place is no thing that goes by itself', () => {
+  for (const drops of [true, false]) { let a = [1, 3]; let b = [1, 3]; let t0 = -1e9; const goals = [[13, 3], [1, 3]]; let g = 0; const pos = (t) => { const f = Math.min(1, Math.max(0, (t - t0) / 120)); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+    const w = { shapes: (t) => [FIELD, put(goals[g % 2], EXIT), put(pos(t), DARK)], tick: (t) => { if (t - t0 >= 120 && b.join() === goals[g % 2].join()) g++; }, key: (k, t) => { if (drops && t - t0 < 120) return; a = pos(t); b = [b[0] + DIR[k][0], b[1] + DIR[k][1]]; t0 = t; } };
+    const x = live(w, { from: centre(put([1, 3], DARK)), to: centre(put([13, 3], EXIT)), looks: 'blue', goalLooks: 'green', times: 4 }); assert.ok(x.ok && x.t < 16000, `${x.end} after ${x.t} ms`); assert.ok(x.keys.length <= 52, `${x.keys.length} keys for 48 places`); }
+});
+test('caught beside the goal and put back to the start is not reached', () => {
+  let at = [1, 3]; let since = 0; let g = 0; let real = 0; const goals = [[8, 4], [12, 8], [4, 9]]; const w = { shapes: () => [FIELD, put(goals[g], EXIT), put(at, DARK)], tick: (t) => { if (!since && at[0] === 7) since = t; if (since > 0 && t - since >= 66) { since = -1; at = [1, 3]; g++; } }, key: (k) => { if (since > 0) return; at = [at[0] + DIR[k][0], at[1] + DIR[k][1]]; if (at.join() === goals[g].join()) { real++; g++; } } };
+  const x = live(w, { from: centre(put(at, DARK)), to: centre(put(goals[0], EXIT)), looks: 'blue', goalLooks: 'green' }); assert.ok(x.ok && real === 1, `${x.end}, really ${real}`);
+});
+test('something small and fast with nothing behind it may turn right round; what has a tail may not', () => {
+  let fine = 0; for (let i = 1; i <= 20; i++) { const r = rnd(i); const p = { x: 300, y: 300 }; let d = [1, 0]; let on = false; let ate = false; const a = { x: 230 + Math.round(r() * 700), y: 180 + Math.round(r() * 380) }; const seen = []; // 250 points a second, the pictures come late
+    const w = { shapes: () => { seen.push([FIELD, ...(ate ? [] : [{ ...a, w: 14, h: 14, fill: 1, color: [217, 32, 32] }]), { x: Math.round(p.x), y: Math.round(p.y), w: 14, h: 14, fill: 1, color: [11, 93, 30] }]); return seen[Math.max(0, seen.length - 2)]; }, key: (k) => { d = DIR[k]; on = true; }, tick: () => { if (!on) return; p.x += d[0] * 8.25; p.y += d[1] * 8.25; if (Math.abs(p.x - a.x) < 14 && Math.abs(p.y - a.y) < 14) ate = true; if (p.x < 200 || p.y < 150 || p.x > 986 || p.y > 616) { p.x = 300; p.y = 300; on = false; } } };
+    const x = live(w, { from: { x: 307, y: 307 }, to: { x: a.x + 7, y: a.y + 7 }, looks: 'dark green', goalLooks: 'red' }, 20000); if (x.ok && ate) fine++; } assert.ok(fine >= 19, `${fine} of 20`);
+  let turned = 0; for (let i = 1; i <= 60; i++) { const w = snake(rnd(i)); const { key } = w; let last = ''; const back = { up: 'down', down: 'up', left: 'right', right: 'left' }; w.key = (k, t) => { if (last && back[last] === k) turned++; last = k; key(k, t); }; play(w, { times: 5, start: w.start, goal: w.goal, looks: 'dark green', goalLooks: 'red', ms: 60000 }); } assert.ok(turned <= 1, `${turned} times into its own tail`);
+});
+test('a goal on a colored patch of its own: the patch is neither a wall nor the ground of the thing', () => {
+  let at = [1, 3]; let once = true; const w = { shapes: () => [FIELD, put([13, 3], [255, 225, 150], 110), put([13, 3], EXIT, 24), put(at, DARK, 24)], key: (k) => { at = [at[0] + DIR[k][0], at[1] + DIR[k][1]]; if (once && at[0] === 9) { once = false; at = [1, 3]; } } };
+  const x = live(w, { from: centre(put([1, 3], DARK, 24)), to: centre(put([13, 3], EXIT, 24)), looks: 'blue', goalLooks: 'green' }); assert.ok(x.ok && x.t < 9000, `${x.end} after ${x.t} ms`);
+});
