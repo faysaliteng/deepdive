@@ -58,6 +58,17 @@ const inMs = (n, unit) => Math.round(Number(n) * (unit && /^s/i.test(unit) ? 100
 const pressOf = (t) => { const m = /^(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(ms|s|secs?|seconds?)?$/i.exec(String(t).replace(/(=\s*\d{1,3}),(\d{3})(?=\s*(?:ms)?\s*$)/i, '$1$2')); return m && (m[3] || +m[2] >= 200 || AT.test(m[1])) ? [m[1], inMs(m[2], m[3])] : null; };
 const ALL = `${MOD}+a`;
 const ACTIONS = /^(click|drag|type|key|scroll|open|wait|look|point|mail|react|turn)$/;
+let fills = 0; const deed = () => ({ fill: (fills = (fills % 1e6) + 1) }); // several strokes that are one deed
+/** The steps of a line under its condition (if, unless, until), which holds for all of its strokes. */
+const under = (steps, c) => { const line = steps.length > 1 && steps[0].fill == null ? deed() : {}; return steps.map((a) => ({ ...a, ...line, ...c })); };
+/** A field is clicked, and what stands in it is replaced. */
+const fillIn = (at, text) => { const f = deed(); return { steps: [{ action: 'click', ...at, ...f }, { action: 'key', combo: ALL, ...f }, text ? { action: 'type', text, ...f } : { action: 'key', combo: 'delete', ...f }] }; };
+/** One or several things written as JSON in one line, with commas between them or not; null when there is anything else. */
+function parts(s) {
+  try { return [].concat(JSON.parse(s.replace(/,\s*$/, ''))); } catch (_) { /* several, or none */ }
+  const all = []; let deep = 0; let from = 0; let text = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (text) { if (c === '\\') i++; else if (c === '"') text = false; } else if (c === '"') text = true; else if (c === '{') { if (!deep++) { if (/[^\s,]/.test(s.slice(from, i))) return null; from = i; } } else if (c === '}' && !--deep) { try { all.push(JSON.parse(s.slice(from, i + 1))); } catch (_) { return null; } from = i + 1; } }
+  return all.length && !deep && !/[^\s,]/.test(s.slice(from)) ? all : null;
+}
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
 function fromJson(a) {
   if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note) ? { steps: all.flatMap((x) => x.steps) } : null; }
@@ -65,18 +76,20 @@ function fromJson(a) {
   if (ACTIONS.test(a.action)) { if (a.action === 'drag' && a.x == null && from && to) { const { from: _f, to: _t, ...rest } = a; return { steps: [{ ...rest, x: from[0], y: from[1], x2: to[0], y2: to[1] }] }; } return { steps: [a.action === 'wait' && a.ms != null && !a.text ? { ...a, full: true } : a] }; }
   const held = /^(?:press|longpress)$/i.test(a.action) && (a.x != null || a.name != null) ? Number(a.press != null ? a.press : a.ms != null ? a.ms : a.x != null ? a.value : NaN) : 0;
   if (held > 0) { const { action: _a, value: _v, ms: _m, ...rest } = a; return { steps: [{ ...rest, action: 'click', press: Math.max(50, Math.min(10000, held)) }] }; }
-  const more = a.name != null && (a.value != null || a.text != null) ? `${a.name} = ${a.value != null ? a.value : a.text}` : a.name != null ? a.name : a.x != null ? `${a.x} ${a.y}` : a.text != null ? a.text : a.app != null ? a.app : ''; const x = readLine(`${a.action} ${/^(?:note|done|stop)$/i.test(a.action) ? String(more).replace(/\s*\n\s*/g, '; ') : more}`.trim()); return x && (x.end || x.note || (x.steps && x.steps.length)) ? x : null;
+  const c = Object.fromEntries(['if', 'unless', 'until'].filter((k) => a[k]).map((k) => [k, a[k]])); const text = a.value != null ? a.value : a.text;
+  if (/^fill$/i.test(a.action) && text != null && (a.name != null || a.x != null)) { const x = fillIn(a.x != null ? { x: a.x, y: a.y } : { name: String(a.name) }, real(text)); return { steps: under(x.steps, c) }; }
+  const more = a.name != null && (a.value != null || a.text != null) ? `${a.name} = ${a.value != null ? a.value : a.text}` : a.name != null ? a.name : a.x != null ? `${a.x} ${a.y}` : a.text != null ? a.text : a.app != null ? a.app : ''; const x = readLine(`${a.action} ${/^(?:note|done|stop)$/i.test(a.action) ? String(more).replace(/\s*\n\s*/g, '; ') : more}`.trim()); return x && x.steps && x.steps.length ? { steps: under(x.steps, c) } : x && (x.end || x.note) ? x : null;
 }
-let fills = 0; const plainQuotes = (v) => { const q = /^"(.*)"$/.exec(v.trim()); return q && !q[1].includes('"') ? q[1] : v; };
+const plainQuotes = (v) => { const q = /^"(.*)"$/.exec(v.trim()); return q && !q[1].includes('"') ? q[1] : v; };
 /** One line → { steps } or { end } or null when it is no action. */
 function readLine(line) {
   let s = String(line).replace(/\r$/, ''); const lead = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?/.exec(s)[0]; s = s.slice(lead.length);
   // Some services end a line with the sign of a web page for it. In what is to be typed, <br> may be meant; </br> is never.
   s = s.replace(/\s*<\/br\s*>\s*$/i, ''); if (!/^(?:(?:if|unless|until|each)\b.*?:\s+)?(?:type|fill|set)\b/i.test(s)) s = s.replace(/\s*<br\s*\/?\s*>\s*$/i, '');
   if (!s.trim() || /^```/.test(s)) return { steps: [] };
-  if (s[0] === '{') { try { return fromJson(JSON.parse(s.replace(/,\s*$/, ''))); } catch (_) { return null; } }
+  if (/^(?:\[\s*)?\{/.test(s)) { const all = parts(s); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
   // The words of a condition may have a colon in them ("until Status: Ready: click Refresh"): they end where an action begins.
-  const cond = /^(if|unless|until)\s+(\S.*)$/i.exec(s); if (cond) { for (const m of cond[2].matchAll(/:\s+(?=\S)/g)) { const then = cond[2].slice(m.index + m[0].length); const x = m.index && !/^[a-z]+:\s/i.test(then) ? readLine(then) : null; const line = x && x.steps && x.steps.length > 1 && x.steps[0].fill == null ? { fill: (fills = (fills % 1e6) + 1) } : {}; if (x && x.steps && x.steps.length) return { steps: x.steps.map((a) => ({ ...a, ...line, [cond[1].toLowerCase()]: bare(cond[2].slice(0, m.index)) })) }; } return null; }
+  const cond = /^(if|unless|until)\s+(\S.*)$/i.exec(s); if (cond) { for (const m of cond[2].matchAll(/:\s+(?=\S)/g)) { const then = cond[2].slice(m.index + m[0].length); const x = m.index && !/^[a-z]+:\s/i.test(then) ? readLine(then) : null; if (x && x.steps && x.steps.length) return { steps: under(x.steps, { [cond[1].toLowerCase()]: bare(cond[2].slice(0, m.index)) }) }; } return null; }
   const every = /^each\s+(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?\s*:\s+(\S.*)$/i.exec(s); if (every) { const x = readLine(every[4]); return x && x.steps && x.steps.length === 1 ? { steps: [{ ...x.steps[0], each: [+every[1], +every[2]], times: every[3] ? +every[3] : 1 }] } : null; }
   if (/^\d{1,4}[ ,]+\d{1,4}$/.test(s.trim())) return readLine(`click ${s.trim()}`); // a place and nothing else: the word before it got lost
   const m = /^([a-z]+)(?:[ \t]?(.*))?$/i.exec(s.replace(/^(double|right)[-_ ]?click\b/i, '$1')); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = rest.trim();
@@ -91,7 +104,7 @@ function readLine(line) {
     case 'double': return at(aim(t.replace(/^click\s+/i, '')), { clicks: 2 });
     case 'right': return at(aim(t.replace(/^click\s+/i, '')), { button: 'right' });
     case 'on': case 'off': return t ? at({ name: bare(t) }, { on: verb === 'on' }) : null;
-    case 'fill': { const p = pair(); if (!p) return null; const fill = (fills = (fills % 1e6) + 1); return { steps: [{ action: 'click', ...aim(p[0]), fill }, { action: 'key', combo: ALL, fill }, p[1] ? { action: 'type', text: real(plainQuotes(p[1])), fill } : { action: 'key', combo: 'delete', fill }] }; }
+    case 'fill': { const p = pair(); return p && fillIn(aim(p[0]), p[1] && real(plainQuotes(p[1]))); }
     case 'set': case 'slide': { const p = pair(); const o = p && aim(p[0]); return o && /^-?\d+(?:[.,]\d+)?\s*%?$/.test(p[1].trim()) ? step({ action: 'drag', ...o, value: p[1].trim() }) : p && p[1].trim() ? readLine(`fill ${rest}`) : null; }
     case 'pick': { const p = pair(); return p && p[1].trim() ? { steps: [{ action: 'click', ...aim(p[0]) }, { action: 'click', name: bare(p[1]) }] } : null; }
     case 'type': return rest ? step({ action: 'type', text: real(plainQuotes(rest)) }) : null;
