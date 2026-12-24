@@ -171,3 +171,8 @@ test('a cell that has the keyboard is told beside the button of the same name in
   assert.match(words(page({ focused: true }, {})), /"15" cell 250,120 has the keyboard\n"15" button 125,120/); assert.strictEqual(buildSnapshot(raw(page({ focused: true }, {}))).focus.inView, true); assert.doesNotMatch(words(page({}, {})), /cell/);
   assert.match(words(page({}, { off: true })), /"15" cell 250,120/); assert.doesNotMatch(words(page({ off: true }, { off: true })), /15/);
 });
+
+test('a remembered way does not cut an emoji in two either: the next job like it would be refused', () => {
+  const { wayOf, asLines } = require('../src/habits'); const long = (n) => `${'a'.repeat(n)}${'\u{1F600}'.repeat(4)}`;
+  for (const k of [0, 1]) { const l = asLines(wayOf([{ action: 'click', name: long(78 + k) }, { action: 'type', text: long(118 + k) }], `write ${long(118 + k)}`)); assert.strictEqual(l.length, 2); for (const x of l) assert.ok(x.isWellFormed(), x); }
+});
