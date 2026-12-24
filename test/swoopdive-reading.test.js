@@ -113,3 +113,10 @@ test('a sum with thousands is clicked on the calculator without its commas', asy
   const keys = labels.map((l, i) => ({ ...button(l, 60 + 40 * (i % 5), 100 + 40 * Math.floor(i / 5)), app: CALC })); const pc = computer({ front: CALC, controls: keys, native: { front: async () => CALC } });
   await pc.begin('1,250 times 3'); await pc.do('type', { text: '1,250*3\n' }); assert.deepStrictEqual(pc.calls.filter((c) => /click|type/.test(c[0])).map((c) => (keys.find((k) => k.x === c[1].x && k.y === c[1].y) || {}).label), ['1', '2', '5', '0', 'Multiply', '3', 'Equals']); await pc.end();
 });
+
+test('a page with two fields that have no name is still when nothing happens on it; a box that was ticked is a change', () => {
+  const { buildWebSnapshot, diffWeb } = require('../src/web'); const page = (refs) => buildWebSnapshot({ url: 'https://shop.example/', title: 'Shop', refs: refs.map((r, k) => ({ ref: `@e${k + 1}`, bbox: { x: 0, y: 30 * k, w: 100, h: 20 }, ...r })) });
+  const two = [{ role: 'textbox', value: '12' }, { role: 'textbox', value: '34' }, { role: 'checkbox', name: 'Gift', checked: false }, { role: 'button', name: 'Pay', disabled: true }]; const d = (l) => { const x = diffWeb(page(two), page(l)); return [x.any, x.added.length, x.removed.length, x.changed.map((e) => e.id)]; };
+  assert.deepStrictEqual(d(two), [false, 0, 0, []]); assert.deepStrictEqual(d([two[0], { ...two[1], value: '35' }, two[2], two[3]]), [true, 0, 0, ['e2']]); assert.deepStrictEqual(d([two[0], two[1], { ...two[2], checked: true }, { ...two[3], disabled: false }]), [true, 0, 0, ['e3', 'e4']]);
+  assert.deepStrictEqual(d([...two, { role: 'textbox', value: '' }]), [true, 1, 0, []]); assert.deepStrictEqual(d(two.slice(1)), [true, 0, 1, ['e1']]);
+});
