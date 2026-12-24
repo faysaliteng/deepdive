@@ -89,7 +89,7 @@ test('voice: a model comes from the pinned address, is checked before it is unpa
 /** The app's side with a made-up engine: what it was told, and a way to say what it heard. */
 function desk({ settings = {}, busy = false, ...parts } = {}) {
   const x = { events: [], posts: [], mic: [], said: [], stops: 0, engines: 0, has: new Set(['quick', 'precise']), busy, shown: 0, t: 1000 };
-  x.store = createStore({ dir: temp() }); x.store.set({ voice: true, voiceStay: false, voiceWake: false, ...settings });
+  x.store = createStore({ dir: temp() }); x.store.set({ voice: true, voiceStay: false, voiceWake: false, talks: 'asked', ...settings });
   const models = { home: (id) => `/${id}`, has: (id) => x.has.has(id), config: (id) => ({ id }), vadFile: 'v', list: () => ['quick', 'precise'].map((id) => ({ id, has: x.has.has(id) })), busy: () => null, stop() {}, drop: (id) => x.has.delete(id), get: async (id) => { x.has.add(id); }, whoFile: 'w', hasWho: () => !!x.got, getWho: async () => { x.got = true; }, dropWho: () => { x.dropped = true; } };
   const service = { busy: () => x.busy, stop: async () => { x.stops++; x.busy = false; return { ok: true }; }, say: async (t) => { x.said.push(t); return x.answer || { ok: true, did: 'run' }; } };
   const spawn = () => { x.engines++; const on = {}; x.engine = { postMessage: (m) => x.posts.push(m), on: (k, f) => { on[k] = f; }, kill: () => { x.killed = (x.killed || 0) + 1; } }; x.hears = (m) => on.message(m); x.dies = () => on.exit(1); return x.engine; };
@@ -122,8 +122,8 @@ test('voice: a stop word stops the job, also when texts are shown first; hands-f
 });
 
 test('voice: results and questions are read aloud only when asked for, in their own language, and give way to the user', async () => {
-  const x = desk(); x.voice.aloud({ kind: 'ended', status: 'done', message: 'Tidy.' }); assert.strictEqual(x.kinds('speak').length, 0);
-  x.store.set({ speak: true }); x.voice.aloud({ kind: 'started', task: 't' }); x.voice.aloud({ kind: 'ended', status: 'done', message: 'Der Bericht ist fertig und liegt auf dem Schreibtisch, siehe https://www.example.com/a/b?c=1' });
+  const x = desk({ settings: { talks: 'off' } }); x.voice.aloud({ kind: 'ended', status: 'done', message: 'Tidy.' }); assert.strictEqual(x.kinds('speak').length, 0);
+  x.store.set({ talks: 'always' }); x.voice.aloud({ kind: 'started', task: 't' }); x.voice.aloud({ kind: 'ended', status: 'done', message: 'Der Bericht ist fertig und liegt auf dem Schreibtisch, siehe https://www.example.com/a/b?c=1' });
   assert.deepStrictEqual(x.kinds('speak'), [{ kind: 'speak', text: 'Der Bericht ist fertig und liegt auf dem Schreibtisch, siehe example.com', lang: 'de' }]);
   x.voice.begin(); assert.strictEqual(x.kinds('hush').length, 1); x.voice.aloud({ kind: 'say', text: 'I opened Notes' }); assert.strictEqual(x.kinds('speak').length, 1, 'only written while the user talks'); x.voice.aloud({ kind: 'confirm', reason: 'Send the email?' }); assert.strictEqual(x.kinds('speak').pop().text, 'Send the email?');
   x.voice.aloud({ kind: 'started', quick: true }); const n = x.kinds('speak').length; x.voice.aloud({ kind: 'ended', status: 'done', message: 'Done.' }); assert.strictEqual(x.kinds('speak').length, n, 'a simple command needs no words'); x.voice.aloud({ kind: 'ended', status: 'failed', message: 'There is no app named Nope.' }); assert.strictEqual(x.kinds('speak').length, n + 1); x.voice.close();
@@ -133,7 +133,7 @@ test('voice: results and questions are read aloud only when asked for, in their 
 test('voice: never silent: what was heard is shown, and why it cannot be done is shown and said', async () => {
   const x = desk(); x.answer = { ok: false, did: 'run', error: 'The OpenAI account has no credit left.' }; const hear = async (text) => { x.voice.begin({ from: 'bar' }); x.hears({ kind: 'final', id: x.posts.filter((p) => p.op === 'begin').pop().args[1], text }); await rest(); };
   await hear('open the thing'); assert.strictEqual(x.kinds('voice').pop().text, 'open the thing'); const d = x.kinds('voice_did').pop(); assert.deepStrictEqual([d.text, d.error, d.from], ['open the thing', 'The OpenAI account has no credit left.', 'bar']); assert.strictEqual(x.kinds('speak').pop().text, 'The OpenAI account has no credit left.');
-  await hear('open the thing'); assert.strictEqual(x.kinds('speak').length, 2, 'also the second time'); x.store.set({ voiceWhy: false }); await hear('open the thing'); assert.strictEqual(x.kinds('speak').length, 2); x.store.set({ voiceWhy: true });
+  await hear('open the thing'); assert.strictEqual(x.kinds('speak').length, 2, 'also the second time'); x.store.set({ talks: 'off' }); await hear('open the thing'); assert.strictEqual(x.kinds('speak').length, 2); x.store.set({ talks: 'asked' });
   await hear(''); assert.strictEqual(x.kinds('voice').pop().nothing, true, 'no words are said to be none');
   // A spoken job that fails later says so too; one that was typed only when everything is read aloud.
   x.answer = null; const n = x.kinds('speak').length; x.voice.aloud({ kind: 'ended', status: 'failed', message: 'It is not there.' }); assert.strictEqual(x.kinds('speak').length, n); x.busy = true; const say = x.said.length; x.voice.act('do it'); await rest(); assert.strictEqual(x.said.length, say + 1); x.voice.aloud({ kind: 'started' }); x.voice.aloud({ kind: 'ended', status: 'failed', message: 'It is not there.' }); assert.strictEqual(x.kinds('speak').pop().text, 'It is not there.');

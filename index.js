@@ -245,6 +245,7 @@ module.exports = {
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
   createAgent, defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
+  sending: require('./src/sending'), // "ask before sending" or "auto"
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked
   secrets: require('./src/secrets'), createVault, createSwoopDive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
 };

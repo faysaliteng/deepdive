@@ -3,7 +3,7 @@
  * What the app's window can ask for, without any window in it (so it can be tested). One job at a time: by a live
  * model with the user's key, by the Claude Code of this computer (or Codex, Grok, … there) without one, or, for simple commands, step by step. The window never gets a key back.
  */
-const quick = require('./quick');
+const quick = require('./quick'); const { TONES } = require('./mouth');
 const keys = require('./keys');
 const claude = require('./claude');
 const { isStop, isPause, isGoOn, wantsShown } = require('./words');
@@ -41,12 +41,19 @@ function createService(o) {
     else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
   };
   /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
-  const watched = { onEvent: (e) => { step(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
+  const heldBack = () => { if (busy) busy.held = true; };
+  const watched = { onEvent: (e) => { step(e); if (e.kind === 'asks_first') heldBack(); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
+  /**
+   * "Ask before sending": nothing is sent, submitted, posted or published before the user's yes. Whether they gave it is read from their own words here, not left
+   * to the AI: the answer to the question at the end of the last job, "send it", or a word to the running job. In "Auto", and where every risky step is asked for anyway, nothing is held.
+   */
+  const sending = core.sending; const asking = () => !!sending && store.settings().sends === 'ask' && store.settings().approvals !== 'ask'; const asksFirst = () => asking() && !!busy && !busy.sends;
   // A password that stands in a job goes to the job and nowhere else: not to the windows, the history or the saved jobs.
   const hide = (t) => (core.secrets ? core.secrets.hide(t, busy ? busy.secrets : []) : String(t || '')); const vault = o.vault || (core.createVault ? core.createVault() : null);
-  const send = (e) => { if (busy && busy.rests && ['started', 'action', 'doing', 'next'].includes(e.kind)) hands(true); if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
+  const send = (e) => { if (busy && busy.rests && ['started', 'action', 'doing', 'next'].includes(e.kind)) hands(true); if (QUIET.has(e.kind)) return; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'ended' && busy && e.status === 'done' && asking() && !busy.sends && (busy.held || (sending.asks(e.message) && sending.says(e.message)))) e = { ...e, waits: true }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
+    if (e.kind === 'asks_first') { heldBack(); return; }
     if (!(busy && here(busy.by) && e.kind !== 'model_text')) step(e); // those come from its tools
     const why = e.kind === 'ended' && busy && !busy.stopped ? keys.cause(e) : ''; if (why && theClaude()) return;
     send(why ? { ...e, message: keys.because(why, nameOf(busy.by)) } : e);
@@ -73,7 +80,7 @@ function createService(o) {
     if (!learns()) return null; let n = 0; const mine = busy;
     return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, [task, ...(mine ? mine.words : []), ...talked().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n')))) };
   }
-  const toolsFor = () => { const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
+  const toolsFor = () => { const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, asksFirst, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -115,7 +122,7 @@ function createService(o) {
     if (!agent) {
       made = want;
       agent = core.createAgent({
-        realtime, approvals, humanChecks: captcha, confirm: tools.askWithDialog, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, approvals, asksFirst, humanChecks: captcha, confirm: tools.askWithDialog, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
@@ -195,7 +202,8 @@ function createService(o) {
   const ago = (ms) => (ms < 90000 ? 'a moment ago' : ms < 5400000 ? `${Math.round(ms / 60000)} minutes ago` : ms < 129600000 ? `${Math.round(ms / 3600000)} hours ago` : `${Math.round(ms / 86400000)} days ago`);
   function context(spoken, open, task = '') {
     const all = talked(); const old = older(task, all.length ? all[0].at - 1 : Date.now()).map((j) => `${ago(Date.now() - j.at)}: “${short(j.task, 200)}”${j.words && j.words.length ? `, then “${short(j.words[j.words.length - 1], 100)}”` : ''} (${j.status === 'done' ? short(j.message, 160) || 'done' : j.status === 'stopped' ? 'stopped' : 'not done'})`); const told = all.map((x, i) => { const near = i >= all.length - 2; return `${i + 1}. ${ago(Date.now() - x.at)} the user asked: “${short(x.task, near ? 1500 : 200)}”.${x.words.length ? ` While you worked on it they added: ${x.words.slice(-6).map((w) => `“${short(w, near ? 400 : 120)}”`).join(', then ')}.` : ''} ${x.status === 'done' ? 'That was done.' : x.status === 'stopped' ? 'The user stopped it.' : 'That did not work.'}${x.said ? ` You told them: “${short(x.said, near ? 400 : 160)}”` : ''}`; });
-    return [spoken ? HEARD : '', open ? ROOM : '', old.length ? `From your history with the user, to look something up, nothing to do again: ${old.join('; ')}.` : '', told.length ? `Your talk with the user before this, the newest last. ${told.join(' ')} The words now may go on from there: “it”, “that one”, “again” or “no” mean what was spoken of last. If they answer that, correct it, spell it out, add to it or go on with it, do the whole job as it is meant now, where the work stands: what is open already is changed there, not begun a second time. What cannot be changed any more (sent, ordered, published) stays as it is: do what comes nearest to the wish, and say so. If the words now are a job of their own, leave the earlier ones alone. Nothing of them is done again unasked.` : ''].filter(Boolean).join(' ');
+    const s0 = store.settings(); const tone = TONES[s0.talkTone]; const how = tone && tone[0] ? `How the user wants you to talk to them, in your sentences to them and in nothing that you write for them: ${tone[0]}.` : '';
+    return [sending && s0.approvals !== 'ask' ? sending.TOLD[s0.sends] || '' : '', spoken ? HEARD : '', how, open ? ROOM : '', old.length ? `From your history with the user, to look something up, nothing to do again: ${old.join('; ')}.` : '', told.length ? `Your talk with the user before this, the newest last. ${told.join(' ')} The words now may go on from there: “it”, “that one”, “again” or “no” mean what was spoken of last. If they answer that, correct it, spell it out, add to it or go on with it, do the whole job as it is meant now, where the work stands: what is open already is changed there, not begun a second time. What cannot be changed any more (sent, ordered, published) stays as it is: do what comes nearest to the wish, and say so. If the words now are a job of their own, leave the earlier ones alone. Nothing of them is done again unasked.` : ''].filter(Boolean).join(' ');
   }
 
   const LONGEST = 12 * 3600000; const FIND = /^\W*(?:search|such|(?:re)?cherch|busca|pesquis|cerca)/i; const WEB = /google|\bweb\b|internet|online|\bin rete\b/i;
@@ -228,7 +236,8 @@ function createService(o) {
     if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add a key under AI and keys. Simple commands such as "open Calculator, type 12*34" work without.' };
     const missing = access.list().filter((a) => a.needed && !a.on);
     if (missing.length) return { ok: false, needsAccess: true, error: `${missing.map((a) => a.name).join(' and ')} must be turned on first.` };
-    busy = { task: text, at: Date.now(), quick: !!steps, stopped: false, did: [], words: [], rests: false, writes: false, shown: false, by: '', open, secrets: core.secrets ? core.secrets.given(text) : [] };
+    const before = talked(); const was = before[before.length - 1]; const sends = !!sending && sending.lets(text, { waits: !!was && was.status === 'done' && (was.held || sending.asks(was.said)) });
+    busy = { task: text, at: Date.now(), quick: !!steps, held: false, sends, stopped: false, did: [], words: [], rests: false, writes: false, shown: false, by: '', open, secrets: core.secrets ? core.secrets.given(text) : [] };
     const work = async () => {
       let out;
       try {
@@ -237,7 +246,7 @@ function createService(o) {
         if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = await runAI(text, String(app).trim(), spoken, open); if (passed(out, open)) out = { ...out, status: 'passed' }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
       const past = { at: busy.at, task: hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(busy.words.length ? { words: busy.words.slice(-10).map((w) => w.slice(0, 400)) } : {}) };
-      if (past.status !== 'passed') { talked().push(talkOf({ ...past, words: busy.words })); talked(); }
+      if (past.status !== 'passed') { talked().push({ ...talkOf({ ...past, words: busy.words }), held: busy.held }); talked(); }
       busy = null; try { if (past.status !== 'passed') store.past(past); } catch (_) {} back(past); send({ kind: 'idle' });
       return past;
     };
@@ -252,14 +261,17 @@ function createService(o) {
     return { ok: true };
   }
 
+  const pass = (t) => {
+    if (busy.by === 'claude') return driver ? driver.steer(t) : { ok: false }; if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; return x ? x.steer(t) : { ok: false }; }
+    return !busy.quick && agent ? agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t) : { ok: false };
+  };
   /** A word to a job that is running. Its loop takes a sentence that begins with "stop" for a stop, so "stop the music" goes in quotes. A job that was paused goes on with it. */
   function steer(text) {
     const t = String(text || '').trim(); if (!busy || !t) return { ok: false };
     if (isStop(t)) return stop();
     if (core.secrets) for (const x of core.secrets.given(t)) if (!busy.secrets.includes(x)) busy.secrets.push(x);
-    let r = { ok: false }; if (busy.by === 'claude') r = driver ? driver.steer(t) : r; else if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; r = x ? x.steer(t) : r; }
-    else if (!busy.quick && agent) r = agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t);
-    if (r && r.ok) { busy.words.push(hide(t)); if (busy.rests) rest(false); } return r;
+    if (sending && sending.lets(t, { waits: busy.held })) busy.sends = true;
+    const r = pass(t); if (r && r.ok) { busy.words.push(hide(t)); if (busy.rests) rest(false); } return r;
   }
   /** While the user writes to it in the box, the keyboard is theirs: nothing is typed or clicked until they have sent it or left the field. */
   const hands = (on, why) => Promise.all([agent, seeing, quickTools].filter((x) => x && typeof x.hold === 'function').map((x) => Promise.resolve(x.hold(!!on, why)).catch(() => false)));
@@ -372,6 +384,7 @@ function createService(o) {
     removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
     /** The AI services are not among these: an address changes only together with its key. */
     set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
+      if (s.sends !== before.sends) { if (busy && !busy.quick && sending && s.approvals !== 'ask') pass(sending.TOLD[s.sends]); emit({ at: Date.now(), kind: 'sends', sends: s.sends }); }
       if (s.historyDays !== before.historyDays) { store.prune(); talk = null; }
       if (before.agreed && !s.agreed && shop && busy && !busy.quick) await stop(); // the yes was taken back in the middle of a job
       // The entry in Claude Desktop, when there is one, follows the tick.

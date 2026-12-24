@@ -8,9 +8,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, history: true, historyDays: 2, memory: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
+const { VOICES, TONES } = require('./mouth');
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'ask', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, history: true, historyDays: 2, memory: true, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
 const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'plan' is another command-line program of this computer with the plan the user has there, the one that stands in `plan`; 'claude' is the Claude Code of this computer
-const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], historyDays: [1, 2, 7, 30, 90, 0], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
+const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], historyDays: [1, 2, 7, 30, 90, 0], sends: ['ask', 'auto'], talks: ['off', 'asked', 'always'], talkVoice: ['system', ...VOICES.map((v) => v.id)], talkSpeed: [0.8, 0.9, 1, 1.15, 1.3], talkTone: Object.keys(TONES), voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const PLANS = ['codex', 'grok', 'copilot', 'cursor', 'kimi', 'opencode'];
 const HISTORY = 500; const DAY = 86400000; // historyDays: how long a job stays in the history, 0: until the user clears it
 /** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
@@ -38,6 +39,8 @@ function createStore({ dir, cipher = null, shop = false }) {
     if (!Array.isArray(was.services) && was.serviceUrl && was.models && was.models.service) { was.services = [{ id: 'first', url: was.serviceUrl, model: was.models.service, format: 'openai', sees: true }]; was.service = 'first'; }
     // Up to version 0.9 standby ("Hey SwoopDive") was off at first. Whoever never turned the voice on never said no to it; with the voice on, no microphone opens by an update.
     if (was.voice !== true && !('captcha' in was)) delete was.voiceWake;
+    // Up to version 0.10.0 there were two ticks for reading aloud. Whoever heard it answer goes on hearing it.
+    if (!('talks' in was)) was.talks = was.speak ? 'always' : was.voice === true && was.voiceWhy !== false ? 'asked' : 'off';
     settings = clean({ ...DEFAULTS, ...was });
   } catch (_) {}
   let keys = readSealed('keys.bin', {}); if (keys.service) { const { service, ...rest } = keys; keys = { 'service:first': service, ...rest }; } let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) }; let print = null; const theirVoice = (v) => (Array.isArray(v) && v.length > 60 && v.length < 1100 && v.every(Number.isFinite) ? v : null);

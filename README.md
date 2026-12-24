@@ -6,7 +6,7 @@
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
 **[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
-browsers, in one go and without questions, with a pointer of its own beside yours. And you choose the AI.
+browsers, in one go, with a pointer of its own beside yours. And you choose the AI.
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
   is turned into text on your own computer. Give it [a name of your own](#voice), "Hey Minu", and let it answer only to your voice.
@@ -16,7 +16,9 @@ browsers, in one go and without questions, with a pointer of its own beside your
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
 - **Tested on pages nobody has seen before.** 30 small tasks from easy to very hard, drawn afresh for every run. With version 0.10 Claude Opus 5.6 and Sonnet 5.6 each solved 30 of 30,
   in 202 and 201 s, without a wrong click; with 0.10.1 GPT-6.2 Sol did it in 193 s without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
-- **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
+- **It stays with you.** Open a mail, wait, write an answer, no, warmer, add this, now send it: it remembers the talk, changes what is open, and you can correct it while it works. It keeps what helps in later jobs, until you [clear it](#memory).
+- **Ask first, or Auto.** A switch in the bar: it writes everything and waits for your yes before anything is sent, submitted, posted or published, or one command does the whole job, sending included. [More](#ask-first-or-auto).
+- **It can talk back**, with one of ten natural voices made on your own computer. [Off until you turn it on](#it-talks-back).
 - **It goes on until the job is done.** Your hand on the mouse is no stop: it waits until you let go and goes on by itself. Only Escape twice or the stop button ends a job.
   In a job over many things, such as mails to answer or places to post to, it sees what is done already, skips it and takes the next one. One that cannot be done is skipped with its reason, and
   the next job of that kind [knows about both](#jobs-over-many-things).
@@ -501,7 +503,33 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   Command+Shift+Space (Ctrl+Shift+Space on Windows) brings it up over any app; you can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
 - **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history.
-- **History and settings.** Your last 50 jobs and the list of [what is dealt with already](#jobs-over-many-things), encrypted, or no history at all; when it asks; pace; opening at sign-in.
+- **History.** Your jobs of the last 2 days and the list of [what is dealt with already](#jobs-over-many-things), encrypted. You can keep them for a day, a week, a month, 90 days, until you clear them, or not at all. One click deletes one job or all of them.
+- **Keyboard shortcuts.** In every app: Command+Shift+Space (Ctrl+Shift+Space on Windows) to write or talk, Command+Option+Shift+Space (Ctrl+Alt+Shift+Space) to pause a job and to go on, and one for the window, if you set it. All of them can be changed. In the bar, the up and
+  down arrows bring back earlier orders and Command+, (Ctrl+,) opens the settings. Escape twice always stops.
+- **Wait, and go on.** Say or write "wait", or press *Pause*: it rests for as long as you like. "Go on", or anything else you tell it, and it continues.
+- **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI, history and memory stay. *Erase everything* deletes those as well.
+
+### Ask first, or Auto
+
+The switch stands in the floating bar, also while a job runs, and in the settings.
+
+| | Ask first (from the start) | Auto |
+| --- | --- | --- |
+| "Write Lena that we come on Friday" | writes it, leaves it open, asks "Shall I send it?" | writes and sends it |
+| Your own draft | makes the best of it, leaves it open, asks | makes the best of it and sends it |
+| "Make it warmer", "add my brother" | changes what is open and asks again | the same, then sends it |
+| "Yes", "send it", or the button in the bar | sends it | |
+
+With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post or Publish (in 17 languages), nor the keys that send in a chat, before you have said yes. A button without such words, or one that only a picture
+explains, is left to the AI, which is told the same. Paying always gets its 3 seconds. In a terminal and for other programs that use SwoopDive, the order itself decides: "write" leaves it open, "send" sends.
+
+### Memory
+
+SwoopDive remembers what you tell it ("Remember that I sign my mails with Best, Sam"), what it found out about your apps, and the way of jobs that went well. What fits a new job is given to your AI together with it. That is how it learns: it keeps notes, the AI model itself does
+not change. Passwords and codes are never kept, and what a web page or a mail wants it to remember is refused, unless your own words said so. The page *Memory* shows all of it, one click forgets one thing or everything, and a tick turns it off. It is encrypted on your computer and stays when
+the history goes.
+
+The talk of the last 8 hours is remembered as well, as a part of the history: "it", "that one" and "no, the other" mean what was spoken of before, also after a new start of the app.
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
 They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
@@ -532,7 +560,7 @@ The model does not have to see pictures: it gets the screen in words. One that c
 
 ### Voice
 
-Voice is off until you turn it on. The app then fetches one of two speech models, once:
+**Talking to it** is off until you turn it on. The app then fetches one of two speech models, once:
 
 | Model | Download | Languages | Good for |
 | --- | --- | --- | --- |
@@ -555,6 +583,16 @@ Voice is off until you turn it on. The app then fetches one of two speech models
   With the model loaded, the app needs about 0.85 GB of memory. With "Hey SwoopDive" off, it gives that back after five minutes without use.
 - **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), the ear for
   speech is Silero VAD (MIT), and all run in sherpa-onnx (Apache 2.0).
+
+### It talks back
+
+Also off until you turn it on, under *Settings, SwoopDive talks back*: never, when you talked to it, or always. It then tells you the result and asks its question aloud, in the language you used, and is quiet at once when you talk or a new job begins.
+
+- **Ten natural voices**, five female and five male, in 31 languages. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
+- **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there.
+- **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads.
+- **It is a computer's voice, not a person's.** The voices are Supertonic 3 by Supertone, under the Open RAIL-M licence. It forbids, among other things, to deceive or harass people with them or to pretend to be somebody without their consent. The app shows that before the download, and the
+  whole text is in [app/licenses](app/licenses/supertonic-3-openrail-m.txt).
 
 ## Jobs over many things
 

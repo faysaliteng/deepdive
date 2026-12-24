@@ -26,7 +26,7 @@ exports.start = async ({ app, win, service, store, voice }) => {
   let next = Date.now(); const feed = setInterval(() => { while (next <= Date.now()) { next += (PIECE / RATE) * 1000; const p = queue.shift(); if (p && !queue.length) last = Date.now(); voice.hear(p || room()); } }, 20);
   const speak = async (s) => { for (let i = 0; i < s.length; i += PIECE) { const p = room(); s.subarray(i, i + PIECE).forEach((v, k) => { p[k] += v; }); queue.push(p); } while (queue.length) await sleep(20); return last; };
   try {
-    fs.mkdirSync(out, { recursive: true }); store.set({ voiceAuto: true, voiceStay: true, voiceWhy: false, speak: false, voiceWake: true });
+    fs.mkdirSync(out, { recursive: true }); store.set({ voiceAuto: true, voiceStay: true, talks: 'off', voiceWake: true });
     const got = await voice.get('quick'); say(`the model is there after ${Math.round((Date.now() - t0) / 1000)} s: ${JSON.stringify(got)}`); if (!got.ok) throw new Error('no model');
     if (!voice.handsFree()) { store.set({ voiceWake: true }); voice.apply(); }
     const order = speech('Hey SwoopDive. Open Calculator.', 1); const second = speech('Open Notepad.', 2); const bye = speech('Stop.', 3); await sleep(8000); // the engine loads

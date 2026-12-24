@@ -36,13 +36,20 @@ const SPOT = {
   file: 'sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20.tar.bz2', bytes: 32885699, sha256: '68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6',
   files: under('sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20', { 'encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx': 4599656, 'decoder-epoch-13-avg-2-chunk-16-left-64.onnx': 759829, 'joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx': 86629, 'tokens.txt': 1928, 'en.phone': 3330061 }),
 };
+/** SwoopDive's own voice: ten natural ones in 31 languages, downloaded when the user wants them. Their licence has rules for the use, so the window shows it before the download. */
+const TALK = {
+  name: 'Natural voices', credit: 'Natural voices: Supertonic 3 by Supertone, Open RAIL-M', host: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/', alone: true, licence: 'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE',
+  file: 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2', bytes: 128774318, sha256: '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427',
+  files: under('sherpa-onnx-supertonic-3-tts-int8-2026-05-11', { 'duration_predictor.int8.onnx': 3700147, 'text_encoder.int8.onnx': 36416150, 'vector_estimator.int8.onnx': 78400833, 'vocoder.int8.onnx': 25991073, 'tts.json': 8253, 'unicode_indexer.bin': 262144, 'voice.bin': 517168 }),
+  config: (d) => ({ supertonic: { durationPredictor: path.join(d, 'duration_predictor.int8.onnx'), textEncoder: path.join(d, 'text_encoder.int8.onnx'), vectorEstimator: path.join(d, 'vector_estimator.int8.onnx'), vocoder: path.join(d, 'vocoder.int8.onnx'), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } }),
+};
 const size = (f) => { try { return fs.statSync(f).size; } catch (_) { return -1; } };
 
 /** @param {object} o { dir, fetch, models?, vad?, who?, host? }: the last three only in a test */
-function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot = SPOT, host = HOST }) {
-  const all = { ...models, spot };
+function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot = SPOT, talk = TALK, host = HOST }) {
+  const all = { ...models, spot, talk };
   const home = (id) => path.join(dir, id); const vadFile = path.join(dir, vad.file); const whoFile = path.join(dir, who.file); let job = null;
-  const has = (id) => !!all[id] && size(vadFile) === vad.bytes && Object.entries(all[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
+  const has = (id) => !!all[id] && (all[id].alone || size(vadFile) === vad.bytes) && Object.entries(all[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
 
   /** One file, checked while it is written; it only gets its name when it is the right one. */
   async function get(item, to, signal, step) {
@@ -75,7 +82,7 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
       try {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
         try { const s = fs.statfsSync(dir); if (s.bavail * s.bsize < m.bytes + total + 2e8) throw Object.assign(new Error(`There is not enough free space: it needs ${((m.bytes + total + 2e8) / 1e9).toFixed(1)} GB while it is set up.`), { full: true }); } catch (e) { if (e.full) throw e; }
-        if (size(vadFile) !== vad.bytes) await get(vad, vadFile, stop.signal, () => {});
+        if (!m.alone && size(vadFile) !== vad.bytes) await get(vad, vadFile, stop.signal, () => {});
         await get(m, archive, stop.signal, (n) => at((n / m.bytes) * 0.8));
         fs.rmSync(fresh, { recursive: true, force: true }); fs.mkdirSync(fresh, { recursive: true, mode: 0o700 });
         await unpack({ archive, dir: fresh, files: m.files }, stop.signal, (n) => at(0.8 + (n / total) * 0.2));
@@ -90,7 +97,8 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
     dropWho: () => fs.rmSync(whoFile, { force: true }),
     stop: () => { if (job) job.stop.abort(); },
     drop(id) { if (!all[id]) return; fs.rmSync(home(id), { recursive: true, force: true }); if (!Object.keys(models).some((k) => fs.existsSync(home(k)))) { fs.rmSync(vadFile, { force: true }); fs.rmSync(home('spot'), { recursive: true, force: true }); } },
-    config: (id, hotwords) => models[id].config(home(id), hotwords),
+    talk: () => ({ has: has('talk'), bytes: talk.bytes, credit: talk.credit, licence: talk.licence }),
+    config: (id, hotwords) => all[id].config(home(id), hotwords),
   };
 }
-module.exports = { createModels, MODELS, VAD, WHO, SPOT, HOST };
+module.exports = { createModels, MODELS, VAD, WHO, SPOT, TALK, HOST };

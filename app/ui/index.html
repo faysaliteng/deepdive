@@ -119,11 +119,11 @@
     <h1>Settings</h1>
     <div class="card form">
       <label>When it asks<select id="approvals"><option value="task">Your job is the permission. It only stops for 3 seconds before paying, or before deleting what you never named</option><option value="ask">Ask for every app and every risky step</option></select></label>
+      <label id="sends-row">Before something goes out to others<select id="sends"><option value="ask">Ask before sending: it writes everything, and waits for your yes at every Send, Submit, Post or Publish button</option><option value="auto">Auto: one command does everything, sending included</option></select></label>
       <label>Mouse<select id="mode"><option value="drive">Uses the real mouse and keyboard</option><option value="background">Leaves the mouse to you where the app allows it</option></select></label>
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
       <label class="tick"><input type="checkbox" id="show-box"> While it works, the bar goes to the right side and shows what is done and what comes next</label>
       <label class="tick"><input type="checkbox" id="box-stays"> Keep the floating bar on the screen, to write or talk to</label>
-      <label class="tick"><input type="checkbox" id="speak"> Read its questions and results aloud</label>
       <label class="tick" id="login-row"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
       <label class="tick" id="captcha-row"><input type="checkbox" id="captcha"> Allow SwoopDive to solve CAPTCHAs (“I am not a robot”)</label>
       <p class="soft" id="captcha-note">When this is off, SwoopDive stops at such a check, you do it yourself, and it goes on. Many websites do not allow programs to do it. If SwoopDive is connected to Claude, restart Claude after a change.</p>
@@ -149,7 +149,6 @@
       <p id="voice-how"></p>
       <label>When you stop talking<select id="voiceAuto"><option value="yes">Send at once</option><option value="no">Show the text first</option></select></label>
       <label id="voice-language">Language you speak<select id="voiceLanguage"></select></label>
-      <label class="tick"><input type="checkbox" id="voiceWhy"> Answer me aloud when I talk to it</label>
       <label class="tick"><input type="checkbox" id="voiceStay"> After a job, stay open and listen for what I want next</label>
       <label class="tick"><input type="checkbox" id="voiceWake"> <span id="voice-wake-text">Always on standby: answer when I say “Hey SwoopDive”</span></label>
       <p class="soft">The microphone then stays on, also in the background and however long nobody speaks, until you turn this off. A red dot shows it. What is not for SwoopDive is forgotten at once.</p>
@@ -164,6 +163,22 @@
     <ul id="voice-models" class="list" aria-labelledby="voice-models-title"></ul>
     <div id="voice-get" hidden><div class="row"><span id="voice-get-text" class="grow" role="status"></span><button id="voice-get-stop">Stop</button></div><progress id="voice-get-bar" max="1" value="0" aria-label="Download"></progress></div>
     <p class="soft" id="voice-credit"></p>
+    <h2 id="talks-title">SwoopDive talks back</h2>
+    <p>It tells you the result and asks its questions aloud, in the language you used. The voice is made on this computer: nothing you hear is sent anywhere, and it is a computer’s voice, not a person’s.</p>
+    <div class="card form">
+      <label>When it talks<select id="talks"><option value="off">Never</option><option value="asked">When I talked to it</option><option value="always">Always</option></select></label>
+      <div id="talks-more">
+        <label>Voice<select id="talkVoice"></select></label>
+        <label>Way of talking<select id="talkTone"><option value="natural">Natural</option><option value="warm">Warm, like a good friend</option><option value="cheerful">Cheerful</option><option value="calm">Calm</option><option value="brief">Short and businesslike</option></select></label>
+        <label>Speed<select id="talkSpeed"><option value="0.8">Slow</option><option value="0.9">A little slower</option><option value="1">Normal</option><option value="1.15">A little faster</option><option value="1.3">Fast</option></select></label>
+        <div class="row"><button id="sample">Listen</button><button id="talk-drop" hidden>Remove the natural voices</button></div>
+      </div>
+      <div id="talk-get" hidden>
+        <p><b>Natural voices</b>: five female and five male ones, in 31 languages. Until they are here, the computer’s own voice reads.</p>
+        <p class="soft">They come with <a id="talk-licence" href="#" target="_blank" rel="noreferrer">a licence that has rules</a>. In short: do not use them to break the law, to harm, deceive or harass people, to pretend to be somebody without their consent, or to pass the voice off as a real person’s. By downloading them you agree to it.</p>
+        <button id="talk-load" class="main"></button>
+      </div>
+    </div>
     <h2>Factory settings</h2>
     <p>Puts every setting back to how it was on the first day. Your AI and its key, saved jobs, history and memory stay.</p>
     <div class="row" id="reset-row"></div>

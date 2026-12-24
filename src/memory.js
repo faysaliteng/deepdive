@@ -40,7 +40,7 @@ function createMemory({ read = null, write = null, now = Date.now } = {}) {
   const load = () => all || (all = tidy(read ? read() : null)); const save = () => { if (write) write(all); };
   /** One sentence. The same again is only made new; one that says all of an old one and more takes its place. */
   function add(text, { app = '', by = 'user' } = {}) {
-    const t = cut(String(text || '').replace(/^[\s"'“”„«»]+|[\s"'“”«»]+$/g, ''), LONG); if (t.length < 3) return { ok: false, why: 'There is nothing to remember in that.' };
+    const whole = /^\s*(["'“„«])([^"“”„«»]+)["'”“»]\s*$/.exec(String(text || '')); const t = cut(whole ? whole[2] : text, LONG); if (t.length < 3) return { ok: false, why: 'There is nothing to remember in that.' };
     if (given(t).length || (speaks(t) && /\d{3,}|•/.test(t)) || covered(t)) return { ok: false, why: 'Passwords and codes are not kept in the memory.' };
     const m = load(); const a = cut(app, 60); const w = wordsOf(t); const same = (f) => plain(f.app) === plain(a) && (plain(f.text) === plain(t) || ((x) => x.size > 1 && [...x].every((y) => w.has(y)))(wordsOf(f.text)));
     const old = m.facts.find(same); const f = { id: old ? old.id : idOf(), text: t, app: a, by: by === 'user' || (old && old.by === 'user') ? 'user' : 'job', at: now() };
