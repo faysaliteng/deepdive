@@ -94,6 +94,14 @@ test('loop: the same key is pressed again when something else was done in betwee
   assert.strictEqual((await press()).ok, true); const no = await press(); assert.strictEqual(no.ok, false); assert.match(no.reason, /same step/); assert.strictEqual(pc.calls.filter((c) => c[0] === 'key').length, 5); await pc.end();
 });
 
+test('loop: the same steps a third time are refused when the last of them brought nothing twice', async () => {
+  for (const [first, last] of [[['type', { text: 'one' }], ['key', { combo: 'return' }]], [['click', { x: 100, y: 100, target: 'Go' }], ['click', { x: 300, y: 100, target: 'Next' }]]]) {
+    const pc = computer({ controls: [button('Go', 100, 100), button('Next', 300, 100)], changes: false }); await pc.begin('go on'); const newest = () => ({ frame_id: (pc.results[pc.results.length - 1] || {}).newest_frame || pc.frames[pc.frames.length - 1].frameId });
+    const both = async () => { const r = await pc.do(first[0], { ...first[1], quick: 'fast', ...newest() }); assert.strictEqual(r.ok, true, r.reason); return pc.do(last[0], { ...last[1], ...newest() }); };
+    assert.strictEqual((await both()).unchanged, true); assert.strictEqual((await both()).unchanged, true); const no = await both(); assert.strictEqual(no.ok, false, `${last[0]} a third time`); assert.match(no.reason, /same step/); await pc.end();
+  }
+});
+
 test('loop: the same click counts as the same also when another next step comes with it', async () => {
   const pc = computer({ controls: [button('Go', 100, 100)], changes: false }); await pc.begin('go'); const go = (n) => pc.do('click', { x: 100, y: 100, target: 'Go', planned: n, thing: { label: 'Go', kind: 'button', of: n }, then: [300 + 40 * n, 300] });
   assert.strictEqual((await go(1)).unchanged, true); assert.strictEqual((await go(2)).unchanged, true); const no = await go(3); assert.strictEqual(no.ok, false); assert.match(no.reason, /same step/); assert.strictEqual(pc.clicks(), 2); await pc.end();
