@@ -163,3 +163,8 @@ test('found: after a field that could not be read nothing more of that answer is
   assert.deepStrictEqual([r.status, clicked(w), typed(w), f.asked.length], ['done', ['Seats', 'Book'], '5', 2]); assert.match(f.asked[1], /fill Seats 5/); assert.match(f.asked[1], /Nothing after it was done/);
   const e = createLineReader(); e.feed('click A\nPick the right one now.\nclick B\n', true); assert.strictEqual(e.steps.length, 2, 'a sentence in between stops nothing');
 });
+
+test('found: a service that sends the whole answer once more at the end of its stream: it is not done twice', async () => {
+  const text = 'click Add\n'; const w = k.screen([B('Add', 100, 100), T('Welcome to the shop', 300, 50)]); w.onDid = () => w.set([B('Add', 100, 100), T('Welcome to the shop', 300, 50), T(`In the basket: ${clicked(w).length}`, 300, 90)]);
+  const { r } = await drive(w, 'openai', [[data({ choices: [{ delta: { content: text } }] }), data({ choices: [{ message: { role: 'assistant', content: text }, finish_reason: 'stop' }] })], sent.openai(['done In the basket: 1 | It is in the basket.'], 'stop')], 'put it in the basket'); assert.deepStrictEqual([r.status, clicked(w)], ['done', ['Add']]);
+});
