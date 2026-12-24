@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createHash } = require('crypto');
+const { createSums } = require('./icon-math');
 
 const SIDE = 24; // the picture the network sees
 const FILL = 22; // the drawing in it: its longer side
@@ -108,13 +109,34 @@ function halve(src, side, n) {
   for (let c = 0; c < n; c++) for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) { const i = c * side * side + y * 2 * side + x * 2; out[(c * h + y) * h + x] = Math.max(src[i], src[i + 1], src[i + side], src[i + side + 1]); }
   return out;
 }
-/** One picture → how likely each meaning is; the last one is "none of them". */
-function classify(model, pic) {
+const up4 = (n) => (n + 3) & ~3;
+/** The same network laid out for the quick sums of icon-math.js; null where they are not to be had. */
+function quick(model) {
+  let side = SIDE; let at = 0; const plan = []; const room = (n) => { const o = at; at += up4(n); return o; }; const last = model.layers.length - 1;
+  model.layers.forEach((l, i) => { const [to, from] = l.shape; if (i === last) plan.push({ to, from, row: up4(to), w: room(from * up4(to)) }); else { plan.push({ to, from, side, row: side * side, k: up4(from * 9), w: room(to * up4(from * 9)) }); if (l.halve) side >>= 1; } });
+  const x = room(Math.max(...plan.map((q) => (q.side ? q.k * q.row : q.from)))); const out = room(Math.max(...plan.map((q) => (q.side ? q.to * q.row : q.row)))); const s = createSums(at); if (!s) return null; const F = s.floats;
+  model.layers.forEach((l, i) => { const q = plan[i]; if (q.side) for (let o = 0; o < q.to; o++) for (let k = 0; k < q.from * 9; k++) F[q.w + o * q.k + k] = l.w[o * q.from * 9 + k]; else for (let o = 0; o < q.to; o++) for (let k = 0; k < q.from; k++) F[q.w + k * q.row + o] = l.w[o * q.from + k]; });
+  return (pic) => {
+    let src = pic; let n = 1;
+    for (let i = 0; i < last; i++) {
+      const { to, from, side: d, row, k, w } = plan[i]; const { b, halve: half } = model.layers[i]; F.fill(0, out, out + to * row); if (k > from * 9) F.fill(0, x + from * 9 * row, x + k * row);
+      // Each row of x is the picture moved by one of the nine places of the window.
+      for (let c = 0, r = x; c < from; c++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (let y = 0; y < d; y++) { const v = y + dy; if (v < 0 || v >= d) { for (let e = r + d; r < e; r++) F[r] = 0; continue; } const o = (c * d + v) * d + dx; for (let u = 0; u < d; u++, r++) F[r] = u + dx < 0 || u + dx >= d ? 0 : src[o + u]; }
+      s.sum(w, x, out, to, k, row); const h = half ? d >> 1 : d; const next = new Float32Array(to * h * h);
+      for (let o = 0, j = 0; o < to; o++) { const a = out + o * row; const e = b[o]; if (half) for (let y = 0; y < h; y++) for (let u = 0; u < h; u++, j++) { const g = a + y * 2 * d + u * 2; const m = Math.max(F[g], F[g + 1], F[g + d], F[g + d + 1]) + e; next[j] = m > 0 ? m : 0; } else for (let g = a; g < a + row; g++, j++) { const m = F[g] + e; next[j] = m > 0 ? m : 0; } }
+      src = next; n = to * h * h;
+    }
+    const { to, row, w } = plan[last]; F.set(src, x); F.fill(0, out, out + row); s.sum(x, w, out, 1, n, row); const res = new Float32Array(to); for (let o = 0; o < to; o++) res[o] = F[out + o] + model.layers[last].b[o]; return res;
+  };
+}
+/** Scores → shares that make one. */
+function shares(out) { let max = -Infinity; for (const v of out) if (v > max) max = v; let sum = 0; for (let o = 0; o < out.length; o++) { out[o] = Math.exp(out[o] - max); sum += out[o]; } for (let o = 0; o < out.length; o++) out[o] /= sum; return out; }
+/** One picture → how likely each meaning is; the last one is "none of them". `plain`: without the quick sums. */
+function classify(model, pic, plain = false) {
+  if (!plain) { if (model.quick === undefined) model.quick = quick(model); if (model.quick) return shares(model.quick(pic)); }
   let x = pic; let side = SIDE; const last = model.layers.length - 1;
   for (let i = 0; i < last; i++) { const l = model.layers[i]; x = conv(x, side, l); if (l.halve) { x = halve(x, side, l.shape[0]); side >>= 1; } }
-  const { shape: [to, from], w, b } = model.layers[last]; const out = new Float32Array(to); let max = -Infinity;
-  for (let o = 0; o < to; o++) { let s = b[o]; for (let i = 0, k = o * from; i < from; i++, k++) s += x[i] * w[k]; out[o] = s; if (s > max) max = s; }
-  let sum = 0; for (let o = 0; o < to; o++) { out[o] = Math.exp(out[o] - max); sum += out[o]; } for (let o = 0; o < to; o++) out[o] /= sum; return out;
+  const { shape: [to, from], w, b } = model.layers[last]; const out = new Float32Array(to); for (let o = 0; o < to; o++) { let s = b[o]; for (let i = 0, k = o * from; i < from; i++, k++) s += x[i] * w[k]; out[o] = s; } return shares(out);
 }
 
 /** The most likely meaning of each drawing that may be meant: `[{ how, i, p }]`, `i` is the place in `model.names`. "None" only counts against the others. */
@@ -172,9 +194,11 @@ function wanted({ snapshot = null, shapes = null, marks = null } = {}) {
   const small = (e) => e.frame.w <= LARGEST * 1.5 && e.frame.h <= LARGEST; const own = (e) => PRESSED.test(e.kind) && !e.secure && wordless(e) && small(e);
   const named = all.filter((e) => !own(e) && !wordless(e)); const put = (f, of) => { if (fits(f) && free(f) && !out.some((o) => inside(...mid(f), o) && inside(...mid(o), f))) out.push({ x: f.x, y: f.y, w: f.w, h: f.h, of }); };
   // The picture on a named button is that button; the picture on one without a name is told by the button round it.
-  const pressed = all.filter(own).filter((e) => !named.some((n) => /button|link|item|check|radio|tab|cell|combo|field/.test(n.kind) && inside(...mid(e.frame), n.frame) && n.frame.w * n.frame.h >= e.frame.w * e.frame.h * 0.8)); const outer = pressed.filter((e) => !pressed.some((o) => o !== e && inside(...mid(e.frame), o.frame) && o.frame.w * o.frame.h > e.frame.w * e.frame.h && /button|link/.test(o.kind)));
+  const pressed = all.filter(own).filter((e) => !named.some((n) => /button|link|item|check|radio|tab|cell|combo|field/.test(n.kind) && inside(...mid(e.frame), n.frame) && n.frame.w * n.frame.h >= e.frame.w * e.frame.h * 0.8 && n.frame.w * n.frame.h < (box ? box.w * box.h * 0.2 : 160000))); const outer = pressed.filter((e) => !pressed.some((o) => o !== e && inside(...mid(e.frame), o.frame) && o.frame.w * o.frame.h > e.frame.w * e.frame.h && /button|link/.test(o.kind)));
   for (const e of outer) put(e.frame, 'control');
   const drawn = [...(shapes || []).filter((s) => fits(s)).map((s) => [s, 'shape']), ...(marks || []).map((s) => [s, 'mark'])]; const told = [...named, ...outer].map((e) => e.frame);
+  // Edge on Windows gives the page itself as one large field with a name: what lies in it is not told by it.
+  const page = (f) => f.w * f.h >= (box ? box.w * box.h * 0.2 : 160000); told.splice(0, Infinity, ...told.filter((f) => !page(f)));
   for (const [s, of] of drawn) { const [x, y] = mid(s); if (told.some((f) => inside(x, y, f)) || out.some((o) => o.of !== 'control' && inside(x, y, o) && o.w * o.h <= s.w * s.h * 5)) continue; put(s, of); }
   return out;
 }

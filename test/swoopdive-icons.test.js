@@ -61,6 +61,7 @@ test('icons: in a window that says nothing about itself the drawings are found o
   const s = screen(); s.draw(LINES.close, 600, 40, 18); s.draw(LINES.more, 560, 40, 18); s.draw(LETTER_A, 100, 40, 18); const mark = (x, y) => ({ x: x - 9, y: y - 9, w: 18, h: 18 }); s.marks = [mark(600, 40), { x: 552, y: 38, w: 16, h: 4 }, mark(100, 40)];
   const v = await readScreen({ agent: agentOf(s, null, {}, { ocr: async () => ({ lines: [{ text: 'Add a thing', x: 80, y: 30, w: 90, h: 20 }] }) }), frame: FRAME, before: new Set() });
   assert.match(v.text, /Shapes without a name:\nicon 16x4 560,40 \(looks like three dots in a row: more\?\)\nicon 18x18 600,40 \(looks like an x: close\?\)/); assert.doesNotMatch(v.text, /icon 18x18 100,40/);
+  const page = snap([el('text area', 'file:///page.html', 320, 200, 620, 380)]); const w = await readScreen({ agent: { see: async () => ({ snapshot: page }), native: s.native }, frame: FRAME, before: new Set() }); assert.match(w.text, /icon 18x18 600,40 \(looks like an x: close\?\)/, 'Edge on Windows gives the whole page as one large field with a name');
   const calm = icons.wanted({ snapshot: snap([el('button', 'Close', 600, 40)]), marks: s.marks }); assert.ok(!calm.some((b) => b.x > 580), 'where a control has a name there is nothing to guess');
 });
 
@@ -81,6 +82,11 @@ test('icons: a guess never makes a step allowed that was not', async () => {
   const s = screen(); s.draw(LINES.search, 100, 100, 17); const pc = computer({ controls: [button('', 100, 100)], native: { shapes: s.native.shapes }, deps: { approvals: 'ask', gate: { ...gate, decide: (i) => ({ verdict: 'confirm', rule: 'test', reason: 'asked anyway', category: i.element ? 'delete' : '' }) } } }); await pc.begin('look for it');
   await pc.do('click', { x: 100, y: 100 }); assert.strictEqual(pc.clicks(), 0); assert.strictEqual(pc.asked, 1); await pc.end();
   for (const w of Object.values(icons.CAREFUL)) assert.ok(gate.floorCategory(w), w); const names = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'icon-model.bin')).toString('latin1').split('\n')[0]).names.map((n) => n[0])); for (const k of Object.keys(icons.CAREFUL)) assert.ok(names.has(k), k);
+});
+
+test('icons: the quick sums say the same as plain arithmetic', () => {
+  const m = icons.readModel(fs.readFileSync(path.join(__dirname, '..', 'src', 'icon-model.bin'))); let seed = 3; const r = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let n = 0; n < 12; n++) { const pic = Float32Array.from({ length: icons.SIDE ** 2 }, () => (r() < 0.6 ? 0 : r())); const a = icons.classify(m, pic, true); const b = icons.classify(m, pic); assert.ok(m.quick, 'they are there'); for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-5); }
 });
 
 test('icons: the model is small, and every collection it learned from is named with its licence', () => {
