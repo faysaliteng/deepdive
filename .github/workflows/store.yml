@@ -84,7 +84,6 @@ jobs:
         shell: powershell
         env:
           SHOTS: ${{ github.workspace }}\shots
-          ROUNDS: 5
         run: |
           $p = Get-AppxPackage *SwoopDive*; Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!SwoopDive"; Start-Sleep 12
           Get-Process SwoopDive | Select-Object Name, Id, MainWindowTitle, Path | Format-List

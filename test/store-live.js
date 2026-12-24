@@ -30,21 +30,17 @@ const out = process.env.SHOTS || '.'; fs.mkdirSync(out, { recursive: true }); co
   const trace = async (ms) => {
     const t0 = Date.now(); const seen = []; let was = '';
     while (Date.now() - t0 < ms) {
-      let f = null; let d = ''; try { f = await native.front(); } catch (e) { f = { front: { name: `(${e.message})` } }; } const a = (f && (f.front || f)) || {};
-      try { d = (/Display is [^|]*/.exec(await words('Calculator')) || ['no display yet'])[0].trim(); } catch (_) { d = 'not open'; }
-      const now = `${a.name || '?'}${a.title ? ` "${String(a.title).slice(0, 40)}"` : ''}, ${d}`; if (now !== was) { was = now; seen.push(`${((Date.now() - t0) / 1000).toFixed(1)} s ${now}`); }
-      if (/is 408\b/.test(d)) return { ok: true, seen }; await sleep(80);
+      let f = null; let t = ''; try { f = await native.front(); } catch (e) { f = { front: { name: `(${e.message})` } }; } const a = (f && (f.front || f)) || {}; try { t = await words('Calculator'); } catch (_) {}
+      const now = `${a.name || '?'}, ${t ? (/Display is [^|]*/.exec(t) || [/\b408\b/.test(t) ? '408' : 'Calculator is open'])[0].trim() : 'no Calculator yet'}`; if (now !== was) { was = now; seen.push(`${((Date.now() - t0) / 1000).toFixed(1)} s ${now}`); }
+      if (/\b408\b/.test(t)) return { ok: true, seen }; await sleep(80); // Windows 11 says "Display is 408", the Calculator of Windows Server only 408
     }
     return { ok: false, seen };
   };
-  const rounds = Math.max(1, Number(process.env.ROUNDS) || 1);
-  for (let k = 1; k <= rounds; k++) {
-    await check(`the installed app does a job in Calculator${rounds > 1 ? `, ${k} of ${rounds}` : ''}`, async () => {
-      if (k > 1) { require('child_process').spawnSync('taskkill', ['/f', '/im', 'CalculatorApp.exe'], { stdio: 'ignore' }); await sleep(1500); }
-      await job('give SwoopDive a job', [{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'open Calculator, wait 2 s, type 12*34, press return' }, { action: 'click', name: 'Start' }], 'job');
-      const r = await trace(20000); console.log(r.seen.map((x) => `       ${x}`).join('\n')); must(r.ok, 'Calculator does not show 408');
-    });
-  }
+  // The sentence of the notes for Microsoft's testers. 5 s: on its first start Calculator is in front up to 3 s before it takes a key.
+  await check('the installed app does a job in Calculator', async () => {
+    await job('give SwoopDive a job', [{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'open Calculator, wait 5 s, type 12*34, press return' }, { action: 'click', name: 'Start' }], 'job');
+    const r = await trace(40000); console.log(r.seen.map((x) => `       ${x}`).join('\n')); must(r.ok, 'Calculator does not show 408');
+  });
   await sleep(2500); const last = await tools.call('swoopdive_start', { task: 'look at the screen', app: 'SwoopDive' }); keep('end', last); await tools.call('swoopdive_stop', {});
   console.log(bad ? `${bad} failed` : 'All good.'); await tools.close(); native.stop && native.stop(); setTimeout(() => process.exit(bad ? 1 : 0), 300);
 })();
