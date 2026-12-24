@@ -1176,10 +1176,10 @@ function createLiveLoop(deps = {}) {
         if (call.name === 'drag') {
           if (!native.drag) return finish({ ok: false, reason: 'dragging is not possible here' });
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
-          let done = false; const going = holding(Number(a.rest) > 0, () => native.drag({ x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(way.length ? { through: way.map((p) => [p.x, p.y]) } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) })).finally(() => { done = true; });
+          const lasts = Number(a.rest) > 0 || way.length > 0; let done = false; const going = holding(lasts, () => native.drag({ x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(way.length ? { through: way.map((p) => [p.x, p.y]) } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) })).finally(() => { done = true; });
           if (!way.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
           else { const all = [pt, ...way, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // SwoopDive's pointer draws the line along with the mouse
-          await going; if (Number(a.rest) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); // the rest was cut short
+          await going; if (lasts && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); // the rest or the line was cut short
           await follow(appInfo, false, !!inPage);
           return finish({ ok: true, via: 'drag', under });
         }
@@ -1221,7 +1221,7 @@ function createLiveLoop(deps = {}) {
           await holding(Number(a.ms) > 0, () => native.key({ combo: cmd.combo, pid, ...(Number(a.ms) > 0 ? { holdMs: Math.min(5000, Number(a.ms)) } : {}) })); if (Number(a.ms) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
           if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
         }
-        if (call.name === 'turn') { await native.turn({ dx: clampTo(a.dx, 20000), dy: clampTo(a.dy, 20000), ms: Math.max(0, Math.min(5000, Number(a.ms) || 0)) }); return finish({ ok: true, via: 'turn' }); }
+        if (call.name === 'turn') { await holding(true, () => native.turn({ dx: clampTo(a.dx, 20000), dy: clampTo(a.dy, 20000), ms: Math.max(0, Math.min(5000, Number(a.ms) || 0)) })); return finish(!stillGood() || r.paused ? { ok: false, reason: r.paused ? 'the user took over' : 'stopped' } : { ok: true, via: 'turn' }); }
         if (call.name === 'react') return finish(await reflex(a, { pt, to, fr, appInfo, under }));
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });

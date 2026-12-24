@@ -27,3 +27,12 @@ test('hands: a key that is held for seconds comes up with the stop and with the 
   // In the helpers themselves: a long hold listens; a tap does not, the reflex presses its keys from a thread of its own.
   assert.match(part(mac, 'func pressCombo', '\n}'), /holdOn\(holdMs\)/); const key = part(win, '> Key(', '\n  }'); assert.strictEqual(key.match(/Stay\(0, 0, hold, false\)/g).length, 2); assert.match(key, /hold > 30/);
 });
+
+test('hands: a long line that is drawn and a long turn of the mouse end with the stop and with the person\'s hand', async () => {
+  const lasts = (q) => (q.cmd === 'drag' && q.through && 2500) || (q.cmd === 'turn' && q.ms) || 0; const line = { x: 100, y: 100, x2: 700, y2: 400, path: [[200, 400], [300, 100], [400, 400]], target: 'Board' };
+  const got = await Promise.all([['drag', line], ['turn', { dx: 3000, dy: 0, ms: 2500 }]].flatMap(([name, a]) => ['stop', 'hand'].map(async (by) => [name, by, await cutShort(name, a, { lasts, by })])));
+  for (const [name, by, x] of got) { assert.ok(x.held < 1000, `${name}, ${by}: went on for ${x.held} ms`); if (by === 'hand') assert.ok(x.r && x.r.ok === false && /took over/.test(x.r.reason), `${name}: not reported as done`); }
+  // The helpers look between two points, and the button comes up where the line has ended, not at the far end of it.
+  const drag = part(mac, 'case "drag":', 'case "scroll":'); assert.match(drag, /if calledOff\(\) \{ end = [^}]*break line \}/); assert.match(drag, /postMouse\(t\.up, end,/); assert.match(part(mac, 'func turnMouse', '\n}'), /calledOff\(\)/);
+  assert.match(part(win, '> Drag(', '\n  }'), /off = Called\(\)/); assert.match(part(win, '> Turn(', '\n  }'), /!Called\(\)/);
+});

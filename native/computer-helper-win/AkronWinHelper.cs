@@ -819,7 +819,7 @@ public static class Helper {
         Mouse(down, 0, 0, 0); Thread.Sleep(40);
         try {
           if (way.Count == 2) for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); }
-          else for (int i = 1; i < way.Count; i++) { int m = Math.Max(1, (int)Math.Ceiling(Far(way[i - 1], way[i]) / pace)); for (int k = 1; k <= m; k++) { MoveTo((int)Math.Round(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / m), (int)Math.Round(way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / m)); Thread.Sleep(8); } }
+          else { bool off = false; for (int i = 1; i < way.Count && !off; i++) { int m = Math.Max(1, (int)Math.Ceiling(Far(way[i - 1], way[i]) / pace)); for (int k = 1; k <= m && !(off = Called()); k++) { MoveTo((int)Math.Round(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / m), (int)Math.Round(way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / m)); Thread.Sleep(8); } } } // called off, the line ends where it is
           int rest = (int)Clamp(Num(r, "restMs", 0), 0, 10000); if (rest > 40) Stay(x2, y2, rest, true); else Thread.Sleep(40);
         } finally { Mouse(down * 2, 0, 0, 0); }
       } finally { Hold(keys, true); Used(); Mark(); }
@@ -1306,7 +1306,7 @@ public static class Helper {
     Reachable(Native.GetForegroundWindow());
     lock (hand) {
       lent = false; // `Follow` would take these moves for the person's hand and put the mouse back, and the game would see that as a jerk. A game that holds the pointer leaves no place to bring it back to
-      for (int i = 1; i <= n; i++) { int x = (int)Math.Round(dx * i / n), y = (int)Math.Round(dy * i / n); Mouse(0x0001, x - ax, y - ay, 0); ax = x; ay = y; if (i < n) Thread.Sleep(8); }
+      for (int i = 1; i <= n && (i == 1 || !Called()); i++) { int x = (int)Math.Round(dx * i / n), y = (int)Math.Round(dy * i / n); Mouse(0x0001, x - ax, y - ay, 0); ax = x; ay = y; if (i < n) Thread.Sleep(8); }
       Native.GetCursorPos(out seen); Mark();
     }
     return D("ok", true);
