@@ -4,8 +4,8 @@ require('./helpers/seal');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
-const icons = require('../src/icons'); const gate = require('../src/gate'); const { screenWords, readScreen } = require('../src/screen-words'); const { createScreenStream } = require('../src/screen-stream');
-const { computer, button } = require('./helpers/computer');
+const icons = require('../src/icons'); const gate = require('../src/gate'); const { screenWords, readScreen } = require('../src/screen-words'); const { createScreenStream, HOW } = require('../src/screen-stream'); const { createWinNative } = require('../src/native'); const { createMacNative } = require('../src/native-mac');
+const { computer, button } = require('./helpers/computer'); const { ui, T } = require('./helpers/screen');
 
 // ------------------------------------------------------------------ a made-up screen: lines and dots with soft edges, one point is one pixel
 const LINES = { // in a square of 24, drawn for this test and for nothing else
@@ -84,7 +84,21 @@ test('icons: a guess never makes a step allowed that was not', async () => {
   for (const w of Object.values(icons.CAREFUL)) assert.ok(gate.floorCategory(w), w); const names = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'icon-model.bin')).toString('latin1').split('\n')[0]).names.map((n) => n[0])); for (const k of Object.keys(icons.CAREFUL)) assert.ok(names.has(k), k);
 });
 
-test('icons: the quick sums say the same as plain arithmetic', () => {
+test('icons: both helpers are asked for the drawings and the small parts of the picture, and the AI is told that a guess is one', async () => {
+  const asked = []; const helper = { call: async (c, a) => { asked.push([c, a]); return { ok: true }; } }; const cuts = [{ x: 1, y: 2, w: 30, h: 30 }];
+  for (const n of [createMacNative({ helper }), createWinNative({ helper })]) { asked.length = 0; await n.shapes({ marks: true }); await n.shapes({ cuts }); await n.shapes(); assert.deepStrictEqual(asked, [['shapes', { marks: true }], ['shapes', { cuts }], ['shapes', {}]]); }
+  assert.match(HOW, /"\(looks like \.\.\.\?\)".*own guess.*not its name/);
+});
+
+test('icons: a colored box that comes up at another place each time is worth a word, a sign with a meaning is not', async () => {
+  const go = async (box) => { let n = 0; const s = screen(); const at = () => 120 + (n % 5) * 90; const u = ui({ inWords: true, W: 640, H: 480, controls: () => [T('Hello', 20, 20)], onClick: () => { n++; u.changed(); } });
+    u.native.shapes = async (a = {}) => { if (a.cuts) return s.native.shapes(a); s.px.fill(255); s.draw(LINES.close, at(), 200, 18); return { ok: true, shapes: box ? [{ x: at() - 12, y: 188, w: 24, h: 24, fill: 1, color: [220, 40, 40] }] : [], ...(a.marks ? { marks: box ? [] : [boxAt(at(), 200, 18)] } : {}) }; };
+    await u.tools.call('swoopdive_start', { task: 'click what comes up' }); let r; for (let i = 0; i < 3; i++) { const l = u.tools.begin('swoopdive_steps', {}); l.push({ action: 'click', x: at(), y: 200 }); r = await l.end({}); assert.ok(!r.isError, JSON.stringify(r).slice(0, 300)); } await u.tools.close(); return r; };
+  const red = await go(true); assert.match(red.again.line, /red box/); const x = await go(false); assert.ok(!x.again, JSON.stringify(x.again)); assert.match(x.screen, /looks like an x: close/);
+});
+
+test('icons: the model is worked in ahead, and the quick sums say the same as plain arithmetic', async () => {
+  assert.strictEqual(await icons.ahead(2), true);
   const m = icons.readModel(fs.readFileSync(path.join(__dirname, '..', 'src', 'icon-model.bin'))); let seed = 3; const r = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   for (let n = 0; n < 12; n++) { const pic = Float32Array.from({ length: icons.SIDE ** 2 }, () => (r() < 0.6 ? 0 : r())); const a = icons.classify(m, pic, true); const b = icons.classify(m, pic); assert.ok(m.quick, 'they are there'); for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-5); }
 });

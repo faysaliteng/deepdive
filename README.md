@@ -426,7 +426,7 @@ npm run app
 | DeepSeek V4.1 Flash | Very quick. All 12 of our [whole jobs](#jobs-in-real-apps) came out right on 23 December, before jobs ran in one flow. On 24 December it did not finish the office job in 150 s, before the last repairs of 0.9.2 |
 | Other frontier models | They can be chosen. GPT-6.1 Sol, GPT-6.3 Astra, DeepSeek V4 Pro and Qwen4 Max did the office job 7 of 7, one run each; Grok 4.7 did not finish it in 150 s, before the last repairs of 0.9.2 |
 
-The model does not have to see pictures: it gets the screen in words. One that can see has an advantage where something is only a picture, such as a photo or a drawing.
+The model does not have to see pictures: it gets the screen in words. One that can see has an advantage where something is only a picture, such as a photo or a drawing. A button that carries only an icon and has no name comes with a guess made on your own computer, marked as one: `button 512,40 (looks like a gear: settings?)`.
 
 ### Voice
 

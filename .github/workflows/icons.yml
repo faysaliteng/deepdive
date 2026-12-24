@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\icons" | Out-Null
-          npm install --prefix "$env:RUNNER_TEMP\icons" --no-save --ignore-scripts --no-audit --no-fund bootstrap-icons@1.13.2 lucide-static@1.96.0
+          npm install --prefix "$env:RUNNER_TEMP\icons" --no-save --ignore-scripts --no-audit --no-fund heroicons@2.2.0 ionicons@8.1.1 "@primer/octicons@19.44.0" iconoir@7.12.2
           node test/icons-live.js "$env:RUNNER_TEMP\icons" icon-pictures
       - name: Unit tests
         if: always()

@@ -202,6 +202,15 @@ function wanted({ snapshot = null, shapes = null, marks = null } = {}) {
   for (const [s, of] of drawn) { const [x, y] = mid(s); if (told.some((f) => inside(x, y, f)) || out.some((o) => o.of !== 'control' && inside(x, y, o) && o.w * o.h <= s.w * s.h * 5)) continue; put(s, of); }
   return out;
 }
+/** Reads the model and works it in with a few made-up drawings, one at a time, so that the first look at a screen does not have to wait for it. */
+async function ahead(rounds = 24) {
+  const m = theNet(); if (!m) return false; const n = 34;
+  for (let i = 0; i < rounds; i++) {
+    const px = Buffer.alloc(n * n * 3, 250); for (let k = 0; k < 24; k++) for (let w = 0; w < 3; w++) for (const [x, y] of [[5 + k, 5 + ((k * (i + 1)) >> 2) % 24 + w], [5 + ((k * i) >> 1) % 22 + w, 5 + k]]) px.fill(40 + i, (y * n + x) * 3, (y * n + x) * 3 + 3);
+    votes(m, { w: n, h: n, px }, { x: 4, y: 4, w: 26, h: 26 }); await new Promise((r) => setImmediate(r));
+  }
+  return true;
+}
 /** Looks at them and keeps what came of it for the next click. Returns `[{ x, y, w, h, of, id, say }]`, only what was recognised. */
 async function lookAt(native, view, o) { const l = wanted(view); const said = l.length ? await nameIcons(native, l, o) : []; const got = l.map((b, i) => (said[i] ? { ...b, ...said[i] } : null)).filter(Boolean); if (native && typeof native === 'object') seen.set(native, got); return got; }
 
@@ -215,4 +224,4 @@ async function careAt(native, el, pt) {
   if (!g && el && el.frame && !el.secure && !has && Math.max(el.frame.w, el.frame.h) <= LARGEST && Math.max(el.frame.w, el.frame.h) >= LEAST) { const [n] = await nameIcons(native, [el.frame]); if (n) g = { ...el.frame, ...n }; }
   return g && CAREFUL[g.id] ? { word: CAREFUL[g.id], say: g.say, frame: { x: g.x, y: g.y, w: g.w, h: g.h } } : null;
 }
-module.exports = { nameIcons, lookAt, wanted, careAt, wordless, recognise, sayOf, CAREFUL, SURE, drawings, classify, votes, decide, readModel, SIDE };
+module.exports = { nameIcons, lookAt, ahead, wanted, careAt, wordless, recognise, sayOf, CAREFUL, SURE, drawings, classify, votes, decide, readModel, SIDE };

@@ -11,7 +11,7 @@ const { createJudge } = require('./judge');
 const { askWithDialog } = require('./dialog');
 const { createBadge, createSign } = require('./badge');
 const gate = require('./gate');
-const { readScreen } = require('./screen-words'); const inList = require('./rows'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early');
+const { readScreen } = require('./screen-words'); const inList = require('./rows'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
 const { deep } = require('./words');
 const { lastOfWay } = require('./live-loop');
 
@@ -350,7 +350,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   let ahead = null;
   function warm() {
     try {
-      const n = theAgent().native; if (!n || typeof n.ping !== 'function') return; Promise.resolve(n.ping()).then(() => (typeof n.loadReader === 'function' ? n.loadReader() : null)).catch(() => {});
+      const n = theAgent().native; if (!n || typeof n.ping !== 'function') return; Promise.resolve(n.ping()).then(() => (typeof n.loadReader === 'function' ? n.loadReader() : null)).then(() => iconsAhead()).catch(() => {});
       ahead = setTimeout(() => { const end = n.stop || n.restart; if (!prior && typeof end === 'function') end(); }, 600000); if (ahead.unref) ahead.unref();
     } catch (_) {}
   }

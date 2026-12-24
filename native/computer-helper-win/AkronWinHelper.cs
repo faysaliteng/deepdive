@@ -1163,14 +1163,15 @@ public static class Helper {
     for (int down = 0; down < 2; down++) foreach (Thing a in tiny) {
       if (Beside(tiny, a, down == 1, -1, unit) != null) continue; Thing b = Beside(tiny, a, down == 1, 1, unit); if (b == null) continue; Thing c = Beside(tiny, b, down == 1, 1, unit); if (c == null || Beside(tiny, c, down == 1, 1, unit) != null) continue;
       if (Math.Abs(down == 1 ? c.y0 - 2 * b.y0 + a.y0 : c.x0 - 2 * b.x0 + a.x0) > 1) continue;
+      if (Beside(tiny, b, down == 0, -1, unit) != null || Beside(tiny, b, down == 0, 1, unit) != null) continue; // two rows of dots are a handle to drag by, not "more"
       Thing d = new Thing(); d.x0 = Math.Min(a.x0, c.x0); d.y0 = Math.Min(a.y0, c.y0); d.x1 = Math.Max(a.x1, c.x1); d.y1 = Math.Max(a.y1, c.y1); d.n = 3; res.Add(d);
     }
     if (res.Count > 200) res.RemoveRange(200, res.Count - 200); return res;
   }
   static bool Fits(Thing b, double unit) { double bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, along = Math.Max(bw, bh); return along >= 9 * unit && along <= 48 * unit && Math.Min(bw, bh) >= along * 0.42; }
-  /// Do these two follow each other as letters do? What lies one above the other, or one in the other, is no word but one drawing: an arrow over a tray.
+  /// Do these two follow each other as letters do? What lies one above the other, or one in the other, is no word but one drawing: an arrow over a tray; so is a dot before a line, the picture of a list.
   static bool Letters(Thing b, Thing o, double unit) {
-    double oh = o.y1 - o.y0 + 1, bh = b.y1 - b.y0 + 1; return o != b && oh >= bh * 0.35 && oh <= bh * 2 && Math.Min(o.y1, b.y1) - Math.Max(o.y0, b.y0) + 1 > Math.Min(oh, bh) * 0.5 && Math.Max(o.x0 - b.x1, b.x0 - o.x1) - 1 < 4.5 * unit && Math.Min(o.x1, b.x1) - Math.Max(o.x0, b.x0) + 1 <= Math.Min(o.x1 - o.x0 + 1, b.x1 - b.x0 + 1) * 0.3;
+    double oh = o.y1 - o.y0 + 1, bh = b.y1 - b.y0 + 1; return o != b && oh >= bh * 0.35 && oh <= bh * 2 && Math.Max(oh, bh) >= 5 * unit && Math.Min(o.y1, b.y1) - Math.Max(o.y0, b.y0) + 1 > Math.Min(oh, bh) * 0.5 && Math.Max(o.x0 - b.x1, b.x0 - o.x1) - 1 < 4.5 * unit && Math.Min(o.x1, b.x1) - Math.Max(o.x0, b.x0) + 1 <= Math.Min(o.x1 - o.x0 + 1, b.x1 - b.x0 + 1) * 0.3;
   }
   /// The first one that begins at `x` or to the right of it.
   static int From(List<Thing> list, double x) { int a = 0, b = list.Count; while (a < b) { int c = (a + b) / 2; if (list[c].x0 < x) a = c + 1; else b = c; } return a; }

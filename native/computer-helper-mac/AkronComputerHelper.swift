@@ -1624,7 +1624,7 @@ func marksOn(_ m: UnsafeMutableBufferPointer<Int32>, _ sizes: [Int32], _ gw: Int
         var a = 0, b = list.count; while a < b { let c = (a + b) / 2; if Double(list[c].x0) < from { a = c + 1 } else { b = c } }; var e = a; while e < list.count && Double(list[e].x0) <= to { e += 1 }; return a..<e }
     // What lies one above the other, or one in the other, is no word but one drawing: an arrow over a tray.
     let letters = { (b: Mark, o: Mark) -> Bool in
-        if o.x0 == b.x0 && o.y0 == b.y0 || Double(o.h) < Double(b.h) * 0.35 || o.h > b.h * 2 { return false }
+        if o.x0 == b.x0 && o.y0 == b.y0 || Double(o.h) < Double(b.h) * 0.35 || o.h > b.h * 2 || Double(Swift.max(o.h, b.h)) < 5 * unit { return false } // a dot before a line is the picture of a list, no word
         let level = Swift.min(o.y1, b.y1) - Swift.max(o.y0, b.y0) + 1, over = Swift.min(o.x1, b.x1) - Swift.max(o.x0, b.x0) + 1
         return Double(level) > Double(Swift.min(o.h, b.h)) * 0.5 && Double(-over) < 4.5 * unit && Double(over) <= Double(Swift.min(o.w, b.w)) * 0.3
     }
@@ -1644,7 +1644,8 @@ func marksOn(_ m: UnsafeMutableBufferPointer<Int32>, _ sizes: [Int32], _ gw: Int
     for down in [false, true] {
         let along = { (b: Mark) in down ? b.y0 : b.x0 }, across = { (b: Mark) in down ? b.x0 : b.y0 }
         let next = { (a: Mark, way: Int) -> Mark? in tiny.filter { let d = (along($0) - along(a)) * way; return d > 0 && Double(d) <= 9 * unit && abs(across($0) - across(a)) <= 1 && abs($0.w - a.w) <= 1 && abs($0.h - a.h) <= 1 }.min { abs(along($0) - along(a)) < abs(along($1) - along(a)) } }
-        for a in tiny { if next(a, -1) == nil, let b = next(a, 1), let c = next(b, 1), next(c, 1) == nil, abs(along(c) - 2 * along(b) + along(a)) <= 1 { out.append(Mark(x0: Swift.min(a.x0, c.x0), y0: Swift.min(a.y0, c.y0), x1: Swift.max(a.x1, c.x1), y1: Swift.max(a.y1, c.y1), n: 3)) } }
+        let beside = { (a: Mark) -> Bool in tiny.contains { let d = abs(across($0) - across(a)); return d > 1 && Double(d) <= 9 * unit && abs(along($0) - along(a)) <= 1 && abs($0.w - a.w) <= 1 && abs($0.h - a.h) <= 1 } } // two rows of dots are a handle to drag by, not "more"
+        for a in tiny { if next(a, -1) == nil, let b = next(a, 1), let c = next(b, 1), next(c, 1) == nil, abs(along(c) - 2 * along(b) + along(a)) <= 1, !beside(b) { out.append(Mark(x0: Swift.min(a.x0, c.x0), y0: Swift.min(a.y0, c.y0), x1: Swift.max(a.x1, c.x1), y1: Swift.max(a.y1, c.y1), n: 3)) } }
     }
     return Array(out.prefix(200))
 }
