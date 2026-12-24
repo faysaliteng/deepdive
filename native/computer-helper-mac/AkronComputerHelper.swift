@@ -1618,18 +1618,33 @@ func marksOn(_ m: UnsafeMutableBufferPointer<Int32>, _ sizes: [Int32], _ gw: Int
         }
         if b.n >= 3 { all.append(b) }
     }
-    var out: [Mark] = []
-    for b in all {
-        let long = Double(Swift.max(b.w, b.h)) / unit; if long < 9 || long > 48 || Double(Swift.min(b.w, b.h)) < long * unit * 0.42 { continue }
-        let word = all.contains { o in (o.x0 != b.x0 || o.y0 != b.y0) && Double(o.h) >= Double(b.h) * 0.35 && o.h <= b.h * 2 && Double(Swift.min(o.y1, b.y1) - Swift.max(o.y0, b.y0) + 1) > Double(Swift.min(o.h, b.h)) * 0.5 && Double(Swift.max(o.x0 - b.x1, b.x0 - o.x1) - 1) < 4.5 * unit }
-        if !word { out.append(b) }
+    // Sorted from left to right, so that each one is compared only with what can be near it.
+    all.sort { ($0.x0, $0.y0) < ($1.x0, $1.y0) }; let most = 48 * unit, wide = all.filter { Double($0.w) > most }, part = all.filter { Double($0.w) <= most }
+    let near = { (_ list: [Mark], _ from: Double, _ to: Double) -> Range<Int> in
+        var a = 0, b = list.count; while a < b { let c = (a + b) / 2; if Double(list[c].x0) < from { a = c + 1 } else { b = c } }; var e = a; while e < list.count && Double(list[e].x0) <= to { e += 1 }; return a..<e }
+    // What lies one above the other, or one in the other, is no word but one drawing: an arrow over a tray.
+    let letters = { (b: Mark, o: Mark) -> Bool in
+        if o.x0 == b.x0 && o.y0 == b.y0 || Double(o.h) < Double(b.h) * 0.35 || o.h > b.h * 2 { return false }
+        let level = Swift.min(o.y1, b.y1) - Swift.max(o.y0, b.y0) + 1, over = Swift.min(o.x1, b.x1) - Swift.max(o.x0, b.x0) + 1
+        return Double(level) > Double(Swift.min(o.h, b.h)) * 0.5 && Double(-over) < 4.5 * unit && Double(over) <= Double(Swift.min(o.w, b.w)) * 0.3
+    }
+    let fits = { (b: Mark) -> Bool in let long = Double(Swift.max(b.w, b.h)); return long >= 9 * unit && long <= most && Double(Swift.min(b.w, b.h)) >= long * 0.42 }
+    let free = part.filter { b in Double(b.h) <= most && !wide.contains { letters(b, $0) } && !part[near(part, Double(b.x0) - most - 5 * unit, Double(b.x1) + 5 * unit)].contains { letters(b, $0) } }
+    var out: [Mark] = [], used = [Bool](repeating: false, count: free.count)
+    for a in free.indices where !used[a] {
+        var u = free[a], mine = [a], more = true
+        while more { more = false; for o in near(free, Double(u.x0) - most - 4 * unit, Double(u.x1) + 4 * unit) where !used[o] && !mine.contains(o) {
+            let q = free[o]; if Double(Swift.max(q.x0 - u.x1, u.x0 - q.x1) - 1) >= 3.5 * unit || Double(Swift.max(q.y0 - u.y1, u.y0 - q.y1) - 1) >= 3.5 * unit { continue }
+            let v = Mark(x0: Swift.min(u.x0, q.x0), y0: Swift.min(u.y0, q.y0), x1: Swift.max(u.x1, q.x1), y1: Swift.max(u.y1, q.y1), n: u.n + q.n); if Double(Swift.max(v.w, v.h)) > 32 * unit { continue }; u = v; mine.append(o); more = true
+        } }
+        if fits(u) { out.append(u); for o in mine { used[o] = true } } else { for o in mine where fits(free[o]) { out.append(free[o]); used[o] = true } }
     }
     // Three small dots of one size in a row are one drawing as well.
-    let tiny = all.filter { Double(Swift.max($0.w, $0.h)) <= 6 * unit && abs($0.w - $0.h) <= 2 }
+    let taken = Set(free.indices.filter { used[$0] }.map { free[$0].y0 * gw + free[$0].x0 }), tiny = all.filter { Double(Swift.max($0.w, $0.h)) <= 6 * unit && abs($0.w - $0.h) <= 2 && !taken.contains($0.y0 * gw + $0.x0) }
     for down in [false, true] {
         let along = { (b: Mark) in down ? b.y0 : b.x0 }, across = { (b: Mark) in down ? b.x0 : b.y0 }
-        let near = { (a: Mark, way: Int) -> Mark? in tiny.filter { let d = (along($0) - along(a)) * way; return d > 0 && Double(d) <= 9 * unit && abs(across($0) - across(a)) <= 1 && abs($0.w - a.w) <= 1 && abs($0.h - a.h) <= 1 }.min { abs(along($0) - along(a)) < abs(along($1) - along(a)) } }
-        for a in tiny { if near(a, -1) == nil, let b = near(a, 1), let c = near(b, 1), near(c, 1) == nil, abs(along(c) - 2 * along(b) + along(a)) <= 1 { out.append(Mark(x0: Swift.min(a.x0, c.x0), y0: Swift.min(a.y0, c.y0), x1: Swift.max(a.x1, c.x1), y1: Swift.max(a.y1, c.y1), n: 3)) } }
+        let next = { (a: Mark, way: Int) -> Mark? in tiny.filter { let d = (along($0) - along(a)) * way; return d > 0 && Double(d) <= 9 * unit && abs(across($0) - across(a)) <= 1 && abs($0.w - a.w) <= 1 && abs($0.h - a.h) <= 1 }.min { abs(along($0) - along(a)) < abs(along($1) - along(a)) } }
+        for a in tiny { if next(a, -1) == nil, let b = next(a, 1), let c = next(b, 1), next(c, 1) == nil, abs(along(c) - 2 * along(b) + along(a)) <= 1 { out.append(Mark(x0: Swift.min(a.x0, c.x0), y0: Swift.min(a.y0, c.y0), x1: Swift.max(a.x1, c.x1), y1: Swift.max(a.y1, c.y1), n: 3)) } }
     }
     return Array(out.prefix(200))
 }

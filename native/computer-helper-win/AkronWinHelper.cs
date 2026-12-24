@@ -1141,13 +1141,25 @@ public static class Helper {
       }
       if (b.n >= 3) all.Add(b);
     }
-    foreach (Thing b in all) {
-      double bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, along = Math.Max(bw, bh); if (along < 9 * unit || along > 48 * unit || Math.Min(bw, bh) < along * 0.42) continue; bool word = false;
-      foreach (Thing o in all) { double oh = o.y1 - o.y0 + 1; if (o != b && oh >= bh * 0.35 && oh <= bh * 2 && Math.Min(o.y1, b.y1) - Math.Max(o.y0, b.y0) + 1 > Math.Min(oh, bh) * 0.5 && Math.Max(o.x0 - b.x1, b.x0 - o.x1) - 1 < 4.5 * unit) { word = true; break; } }
-      if (!word) res.Add(b);
+    // Sorted from left to right, so that each one is compared only with what can be near it.
+    all.Sort(delegate (Thing p, Thing q) { return p.x0 != q.x0 ? p.x0.CompareTo(q.x0) : p.y0.CompareTo(q.y0); }); double most = 48 * unit; List<Thing> wide = all.FindAll(delegate (Thing b) { return b.x1 - b.x0 + 1 > most; }), part = all.FindAll(delegate (Thing b) { return b.x1 - b.x0 + 1 <= most; }), free = new List<Thing>();
+    foreach (Thing b in part) {
+      if (b.y1 - b.y0 + 1 > most) continue; bool word = false; foreach (Thing o in wide) if (Letters(b, o, unit)) { word = true; break; }
+      for (int k = From(part, b.x0 - most - 5 * unit); !word && k < part.Count && part[k].x0 <= b.x1 + 5 * unit; k++) word = Letters(b, part[k], unit); if (!word) free.Add(b);
+    }
+    Dictionary<Thing, bool> used = new Dictionary<Thing, bool>();
+    foreach (Thing a in free) {
+      if (used.ContainsKey(a)) continue; Thing u = new Thing(); u.x0 = a.x0; u.y0 = a.y0; u.x1 = a.x1; u.y1 = a.y1; u.n = a.n; List<Thing> mine = new List<Thing>(); mine.Add(a);
+      for (bool more = true; more;) {
+        more = false; int to = u.x1; for (int k = From(free, u.x0 - most - 4 * unit); k < free.Count && free[k].x0 <= to + 4 * unit; k++) {
+          Thing o = free[k]; if (used.ContainsKey(o) || mine.Contains(o) || Math.Max(o.x0 - u.x1, u.x0 - o.x1) - 1 >= 3.5 * unit || Math.Max(o.y0 - u.y1, u.y0 - o.y1) - 1 >= 3.5 * unit) continue;
+          int x0 = Math.Min(u.x0, o.x0), y0 = Math.Min(u.y0, o.y0), x1 = Math.Max(u.x1, o.x1), y1 = Math.Max(u.y1, o.y1); if (Math.Max(x1 - x0, y1 - y0) + 1 > 32 * unit) continue; u.x0 = x0; u.y0 = y0; u.x1 = x1; u.y1 = y1; u.n += o.n; mine.Add(o); more = true;
+        }
+      }
+      if (Fits(u, unit)) { res.Add(u); foreach (Thing o in mine) used[o] = true; } else foreach (Thing o in mine) if (Fits(o, unit)) { res.Add(o); used[o] = true; }
     }
     // Three small dots of one size in a row are one drawing as well.
-    List<Thing> tiny = all.FindAll(delegate (Thing b) { int bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1; return Math.Max(bw, bh) <= 6 * unit && Math.Abs(bw - bh) <= 2; });
+    List<Thing> tiny = all.FindAll(delegate (Thing b) { int bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1; return Math.Max(bw, bh) <= 6 * unit && Math.Abs(bw - bh) <= 2 && !used.ContainsKey(b); });
     for (int down = 0; down < 2; down++) foreach (Thing a in tiny) {
       if (Beside(tiny, a, down == 1, -1, unit) != null) continue; Thing b = Beside(tiny, a, down == 1, 1, unit); if (b == null) continue; Thing c = Beside(tiny, b, down == 1, 1, unit); if (c == null || Beside(tiny, c, down == 1, 1, unit) != null) continue;
       if (Math.Abs(down == 1 ? c.y0 - 2 * b.y0 + a.y0 : c.x0 - 2 * b.x0 + a.x0) > 1) continue;
@@ -1155,6 +1167,13 @@ public static class Helper {
     }
     if (res.Count > 200) res.RemoveRange(200, res.Count - 200); return res;
   }
+  static bool Fits(Thing b, double unit) { double bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, along = Math.Max(bw, bh); return along >= 9 * unit && along <= 48 * unit && Math.Min(bw, bh) >= along * 0.42; }
+  /// Do these two follow each other as letters do? What lies one above the other, or one in the other, is no word but one drawing: an arrow over a tray.
+  static bool Letters(Thing b, Thing o, double unit) {
+    double oh = o.y1 - o.y0 + 1, bh = b.y1 - b.y0 + 1; return o != b && oh >= bh * 0.35 && oh <= bh * 2 && Math.Min(o.y1, b.y1) - Math.Max(o.y0, b.y0) + 1 > Math.Min(oh, bh) * 0.5 && Math.Max(o.x0 - b.x1, b.x0 - o.x1) - 1 < 4.5 * unit && Math.Min(o.x1, b.x1) - Math.Max(o.x0, b.x0) + 1 <= Math.Min(o.x1 - o.x0 + 1, b.x1 - b.x0 + 1) * 0.3;
+  }
+  /// The first one that begins at `x` or to the right of it.
+  static int From(List<Thing> list, double x) { int a = 0, b = list.Count; while (a < b) { int c = (a + b) / 2; if (list[c].x0 < x) a = c + 1; else b = c; } return a; }
   /// The nearest dot of the same size in the same row, or, going down, in the same column.
   static Thing Beside(List<Thing> tiny, Thing a, bool down, int way, double unit) {
     Thing best = null; int least = int.MaxValue;
