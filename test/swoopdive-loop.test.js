@@ -1,7 +1,8 @@
 'use strict';
 /** The live loop between two steps: what moves, stops or is taken over while a step is on its way. */
 const test = require('node:test'); const assert = require('node:assert');
-const { computer, button, until, tick } = require('./helpers/computer');
+const fs = require('fs'); const os = require('os'); const path = require('path');
+const { computer, button, until, tick } = require('./helpers/computer'); const { takeTurn } = require('../src/one-at-a-time');
 
 const clicksOf = (pc) => pc.calls.filter((c) => c[0] === 'click').map((c) => [c[1].x, c[1].y]);
 
@@ -125,4 +126,9 @@ test('loop: an app that came up under another name, or not at all, does not leav
   pc = computer({ controls: [button('Blank page', 100, 100)], deps: { engine, openApp: async () => { pc.front = Writer; return { ok: true }; } } }); await pc.begin('write a letter');
   const o = await pc.do('open', { app: 'Writer' }); assert.strictEqual(o.ok, false); assert.match(o.reason, /did not open/);
   const c = await pc.do('click', { name: 'Blank page' }); assert.strictEqual(c.ok, true, c.reason); const w = await pc.do('type', { text: 'Dear Ana' }); assert.strictEqual(w.ok, true, w.reason); await pc.end();
+});
+
+test('loop: a turn left behind that cannot be taken away does not hang the next job', { skip: process.platform === 'win32' || (process.getuid && process.getuid() === 0) }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-turn-')); const file = path.join(dir, 'turn'); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, id: 'x', until: 1 })); fs.chmodSync(dir, 0o555);
+  try { let t = 1000; let asked = 0; const now = () => { if (++asked > 500) throw new Error('round and round without a wait'); return t; }; const back = await takeTurn({ file, waitMs: 600, now, sleep: async (ms) => { t += ms; } }); assert.ok(back, 'nobody else is at work'); back(); assert.ok(t >= 1600 && t < 2000, `${t}`); } finally { fs.chmodSync(dir, 0o755); }
 });
