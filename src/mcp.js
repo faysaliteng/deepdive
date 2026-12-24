@@ -378,7 +378,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   function warm() {
     try {
       const n = theAgent().native; if (!n || typeof n.ping !== 'function') return; Promise.resolve(n.ping()).then(() => (typeof n.loadReader === 'function' ? n.loadReader() : null)).then(() => iconsAhead()).catch(() => {});
-      ahead = setTimeout(() => { const end = n.stop || n.restart; if (!prior && typeof end === 'function') end(); }, 600000); if (ahead.unref) ahead.unref();
+      clearTimeout(ahead); ahead = setTimeout(() => { const end = n.stop || n.restart; if (!prior && typeof end === 'function') end(); }, 600000); if (ahead.unref) ahead.unref();
     } catch (_) {}
   }
   /** Do these words stand on the screen, as it was read last? */

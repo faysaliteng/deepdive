@@ -252,6 +252,12 @@ function createService(o) {
     try { if (by === 'claude' || (by && lean && theClaude())) theClaude().warm(); if (here(by)) at(by).warm(); else if (by && by !== 'claude') { const a = theAgent(); if (typeof a.warm === 'function') Promise.resolve(a.warm()).catch(() => {}); } } catch (_) {}
   }
 
+  /** The app has started: SwoopDive's hands and eyes come up now, so that the first job does not wait for them; Windows looks through a new program before it lets it run, which takes seconds. Nothing is looked at, nothing is sent, and no AI is started. */
+  function ready() {
+    if (busy || access.list().some((a) => a.needed && !a.on)) return;
+    try { if (['openai', 'gemini'].includes(who())) Promise.resolve(theAgent().native.ping()).catch(() => {}); else toolsFor().warm(); } catch (_) {}
+  }
+
   /** A saved service, or one that is being typed in. A saved key goes only to the address it was saved for. */
   const same = (a, b) => { try { return core.baseOf(a).replace(/\/v\d+$/, '') === core.baseOf(b).replace(/\/v\d+$/, ''); } catch (_) { return false; } };
   const savedAt = ({ id = '', url = '' }) => store.settings().services.find((x) => (id ? x.id === id : url && same(url, x.url))) || null;
@@ -343,7 +349,7 @@ function createService(o) {
       if (!Object.prototype.hasOwnProperty.call(ops, op)) return { ok: false, error: 'unknown request' };
       try { return await ops[op](payload || {}); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
     },
-    busy: () => !!busy, stop, say, warm, writing,
+    busy: () => !!busy, stop, say, warm, ready, writing,
     async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (plan) plan.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); badge.hide(); },
   };
 }

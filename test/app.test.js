@@ -67,7 +67,7 @@ function setup({ on = true, answer = null, chat = null, local = null, shop = fal
   if (plans) Object.assign(core, { AGENTS: { codex: 'Codex', grok: 'Grok', kimi: 'Kimi' }, findAgent: (k) => (plans[k] ? `/x/${k}` : ''), agentModels: async ({ kind }) => plans[kind].models, askAgent: async (o) => { x.asked = o; if (plans[o.kind].bad) throw new Error(plans[o.kind].bad); return 'ready'; },
     createCliLines: (o) => { const d = { o, busy: () => !!d.end, warm() { x.warm = o.kind; }, close() { d.closed = true; }, stop: () => d.end({ status: 'stopped', message: 'You stopped it.' }), steer: (t) => { x.word = t; return { ok: true }; }, run: ({ task, onEvent }) => new Promise((res) => { x.plan = d; onEvent({ kind: 'started', task }); d.end = (e) => { d.end = null; onEvent({ kind: 'ended', ...e }); res(e); }; }) }; return d; } });
   const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => ({ hud: {}, emit: f }), askWithDialog: async () => false,
-    createSwoopDiveTools: (o) => ({ ...(x.toolsFor = [...(x.toolsFor || []), o.approvals], {}), call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
+    createSwoopDiveTools: (o) => ({ ...(x.toolsFor = [...(x.toolsFor || []), o.approvals], {}), call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, warm: () => { x.warmed = (x.warmed || 0) + 1; }, close: async () => {} }) };
   x.service = createService({ shop, vault: x.vault, copy: (t) => x.copied.push(t), core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
   return x;
 }
@@ -85,6 +85,13 @@ test('app: a job needs a key and access; the engine runs it, the windows step as
   await c('set', { approvals: 'ask' }); await c('run', { task: 'with questions' }); await until(() => x.runs.length === 3); assert.strictEqual(x.made[1].approvals, 'ask'); await c('stop');
   assert.ok(!JSON.stringify(await c('state')).includes(KEY)); assert.strictEqual((await c('constructor')).ok, false);
   assert.strictEqual((await setup({ on: false }).service.call('run', { task: 'scroll down' })).needsAccess, true);
+});
+
+test('app: once started its hands are made ready for the first job, without a look, a word to an AI or a missing permission', async () => {
+  const mk = (on, key) => { const x = setup({ on }); if (key) x.store.setKey('openai', KEY); return { x, s: x.service }; };
+  const a = mk(true, false); a.s.ready(); assert.strictEqual(a.x.warmed, 1, 'the hands of this process'); assert.deepStrictEqual([a.x.calls.length, a.x.runs.length, a.x.events.length], [0, 0, 0]);
+  const b = mk(true, true); b.s.ready(); assert.deepStrictEqual([b.x.made.length, b.x.runs.length, b.x.events.length], [1, 0, 0], 'a live model has hands of its own');
+  const c = mk(false, false); c.s.ready(); assert.strictEqual(c.x.warmed, undefined, 'not before the system lets it');
 });
 
 test('app: simple commands run without a key through the tools Claude uses; a refusal ends them', async () => {

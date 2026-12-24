@@ -119,3 +119,10 @@ test('is it signed in, does the model answer? One word, and nothing of the scree
   assert.equal(await askAgent({ kind: 'grok', command: '/x/grok', env: {}, home: empty, spawnFn: acp(['ready']).spawnFn }), 'ready');
   await assert.rejects(askAgent({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: codex([], { 'account/read': () => ({ account: null, requiresOpenaiAuth: true }) }).spawnFn }), /Codex is not signed in/);
 });
+
+test('a program that starts and then hangs is given up on soon, in plain words, and nothing was pressed', async () => {
+  for (const [kind, f, name] of [['grok', acp([], { initialize: () => new Promise(() => {}) }), 'Grok'], ['codex', codex([], { 'thread/start': () => new Promise(() => {}) }), 'Codex']]) {
+    const w = screen(); const d = createCliLines({ kind, command: `/x/${kind}`, env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn, startMs: 60, slowMs: 20 }); const t0 = Date.now(); const out = await d.run({ task: 'Press Next.' }); d.close();
+    assert.deepEqual([out.status, out.code, out.message, w.did.length], ['failed', 'live_error', `${name} did not answer.`, 0]); assert.ok(Date.now() - t0 < 3000); assert.ok(f.made.every((c) => c.dead), 'and none is left running');
+  }
+});

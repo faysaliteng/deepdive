@@ -28,3 +28,11 @@ test('box: it can be taken hold of anywhere but on a button, goes with the mouse
   cursor = { x: 900, y: 900 }; await wait(30); assert.deepStrictEqual([at.x, at.y], [230, 382], 'let go, it stays');
   w.grab({ on: true }); w.grab({ moves: true }); cursor = { x: 1700, y: 1400 }; await wait(30); w.grab({ on: false }); await wait(300); assert.deepStrictEqual([at.x, at.y], [860, 740], 'past the edge it comes back whole');
 });
+
+test('box: a click anywhere on the bar begins writing, so nothing typed lands in the window behind; beside a job, or while it listens, only one on the field does', () => {
+  const js = app('ui/box.js'); const code = js.slice(js.indexOf('const letGo ='), js.indexOf('\n', js.indexOf('const letGo =')));
+  const click = (o) => { const x = { hold: { field: false, moves: false }, working: false, talking: false, ...o }; const said = []; new Function('x', 'api', '$', 'write', `let { hold, working, talking } = x; ${code} letGo();`)(x, { call: (op) => said.push(op) }, () => ({ classList: { remove() {} } }), (on) => said.push(`write ${on}`)); return said.join(', '); };
+  assert.strictEqual(click({}), 'grab, write true', 'on the line of words too'); assert.strictEqual(click({ hold: { field: true, moves: false } }), 'grab, write true');
+  assert.strictEqual(click({ hold: { field: true, moves: true } }), 'grab', 'it was dragged'); assert.strictEqual(click({ working: true }), 'grab', 'the list beside a job'); assert.strictEqual(click({ working: true, hold: { field: true, moves: false } }), 'grab, write true');
+  assert.strictEqual(click({ talking: true }), 'grab', 'it goes on listening'); assert.strictEqual(click({ talking: true, hold: { field: true, moves: false } }), 'grab, unlisten, write true');
+});

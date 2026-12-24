@@ -60,6 +60,16 @@ test('own name: "Hey David" is somebody else, and a name deep inside a sentence 
   } finally { W.nameIs('SwoopDive'); }
 });
 
+test('own name: when the moment of the call was misread, the whole sentence shows that somebody else was meant, and no job begins', async () => {
+  try {
+    const x = ears({ text: (s, n) => (n === 1 ? 'Hey Digley' : 'Hey David, how are you today?') }); x.hit = { when: ms(800), begin: ms(50), end: ms(700) }; await x.say(0.5, 2400); await x.say(0, 1500);
+    const end = x.out.find((e) => e.kind === 'final'); assert.deepStrictEqual([x.kinds().filter((k) => k === 'wake').length, end && end.why, end && end.text], [1, 'nothing', '']); assert.strictEqual(x.out.filter((e) => e.kind === 'final' && e.text).length, 0, 'what was said to David becomes no job');
+    const y = ears({ text: (s, n) => (n === 1 ? 'Hey Digley' : 'Hey David.') }); y.hit = { when: ms(700), begin: ms(50), end: ms(690) }; await y.say(0.5, 710); await y.say(0, 1500); assert.strictEqual((y.out.find((e) => e.kind === 'final') || {}).text, '', 'the name alone too');
+    const z = ears({ text: (s, n) => (n === 1 ? 'Hey Digley' : n === 2 ? 'Hey diver, open Calculator' : 'Open Calculator.') }); z.hit = { when: ms(800), begin: ms(50), end: ms(700) }; await z.say(0.5, 2400); await z.say(0, 1500); assert.strictEqual(z.out.find((e) => e.kind === 'final').text, 'Open Calculator.', 'its own name, misread, still counts');
+    const c = ears({ text: (s, n) => (n === 1 ? 'Hey Diva' : 'Open Calculator.') }); c.hit = { when: ms(800), begin: ms(50), end: ms(700) }; await c.say(0.5, 2400); await c.say(0, 1500); const first = c.wrote.slice(1); assert.ok(first.every((l) => l < ms(2400)), 'read clearly the first time: no second look'); assert.strictEqual(c.out.find((e) => e.kind === 'final').text, 'Open Calculator.');
+  } finally { W.nameIs('SwoopDive'); }
+});
+
 test('own name: with a voice of the user’s own, somebody else’s call does nothing', async () => {
   try {
     const x = ears({ text: () => 'Hey Diva', who: (s) => (s.reduce((n, v) => n + Math.abs(v), 0) / s.length > 0.35 ? [1, 0] : [0, 1]) }); x.ears.owner([1, 0]);

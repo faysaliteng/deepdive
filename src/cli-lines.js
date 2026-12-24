@@ -63,8 +63,8 @@ function rpc(c, { told, asked }) {
   return { tell: (method, params) => send({ jsonrpc: '2.0', method, ...(params ? { params } : {}) }), ask: (method, params) => new Promise((yes, no) => { const n = ++id; open.set(n, [yes, no]); send({ jsonrpc: '2.0', id: n, method, params }); }) };
 }
 
-/** What both kinds have in common: the real process `c` inside, the face of a Claude Code process outside. `talk(face)` → { begin, send, cut, think }. */
-function dressed(c, talk) {
+/** What both kinds have in common: the real process `c` inside, the face of a Claude Code process outside. `talk(face)` → { begin, send, cut, think }. One that has not begun after `startMs` hangs: it is said, not waited for. */
+function dressed(c, { kind, startMs }, talk) {
   const face = new EventEmitter(); const out = new EventEmitter(); out.setEncoding = () => {}; face.stdout = out; face.stderr = c.stderr; face.kill = (s) => c.kill(s); let used = {}; let text = false; let ended = true;
   const say = (o) => out.emit('data', `${JSON.stringify(o)}\n`); const event = (event1) => say({ type: 'stream_event', event: event1 });
   const me = {
@@ -74,7 +74,7 @@ function dressed(c, talk) {
     used(u) { used = u; },
     over(bad) { if (ended) return; ended = true; event({ type: 'message_start', message: { usage: { input_tokens: Math.max(0, (used.in || 0) - (used.cached || 0)), cache_read_input_tokens: used.cached || 0 } } }); event({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: used.out || 0 } }); say(bad ? { type: 'result', subtype: 'error', is_error: true, result: String(bad) } : { type: 'result', subtype: 'success' }); },
   };
-  const it = talk(me); const ready = it.begin(); ready.catch(() => {}); let line = Promise.resolve();
+  const it = talk(me); let slow = null; const ready = Promise.race([it.begin(), new Promise((_, no) => { slow = setTimeout(() => no(new Error(`${NAMES[kind]} did not answer.`)), startMs); })]).finally(() => clearTimeout(slow)); ready.catch(() => {}); let line = Promise.resolve();
   face.stdin = {
     on() {}, end() { try { c.stdin.end(); } catch (_) {} },
     write(l) {
@@ -88,8 +88,8 @@ function dressed(c, talk) {
   c.on('error', (e) => face.emit('error', e)); c.on('close', (code) => face.emit('close', code)); return face;
 }
 
-function codex(c, { dir, rules, model, effort, servers, sees }) {
-  return dressed(c, (me) => {
+function codex(c, { dir, rules, model, effort, servers, sees, ...o }) {
+  return dressed(c, o, (me) => {
     let thread = ''; let turn = ''; let done = null; let think = effort; let why = ''; let cut = false;
     const own = (x) => !thread || !x.threadId || x.threadId === thread;
     const { ask, tell } = rpc(c, {
@@ -124,8 +124,8 @@ function codex(c, { dir, rules, model, effort, servers, sees }) {
   });
 }
 
-function acp(c, { dir, rules, kind, model, effort, sees: may }) {
-  return dressed(c, (me) => {
+function acp(c, { dir, rules, kind, model, effort, sees: may, startMs }) {
+  return dressed(c, { kind, startMs }, (me) => {
     let session = ''; let sees = false; let first = true; let options = []; const own = (x) => !session || !x.sessionId || x.sessionId === session;
     const cancel = () => { if (session) tell('session/cancel', { sessionId: session }); };
     const { ask, tell } = rpc(c, {
@@ -218,9 +218,9 @@ async function agentModels({ kind, command, spawnFn = spawn, env = process.env, 
  * @param {string} [o.model]   one of its models; '' is its own choice
  * @param {boolean} [o.sees]   false: a model that takes no pictures
  */
-function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', sees = true, spawnFn = spawn, env = process.env, home = os.homedir(), ...rest }) {
+function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', sees = true, startMs = 45000, spawnFn = spawn, env = process.env, home = os.homedir(), ...rest }) {
   if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); const name = NAMES[kind]; allowed(kind, model);
-  const open = ({ dir, rules }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: dir }), { dir, rules, model, effort, kind, sees, servers: kind === 'codex' ? serversOf(env, home) : [] });
+  const open = ({ dir, rules }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: dir }), { dir, rules, model, effort, kind, sees, startMs, servers: kind === 'codex' ? serversOf(env, home) : [] });
   return createClaudeLines({ ...rest, command, model, effort, harder, env, open, name, plain: (t) => wordsFor(name, t) });
 }
 /** Does it answer, signed in and with this model? One word is asked for; nothing of the screen is sent. → what it said; throws what is wrong. */

@@ -24,6 +24,7 @@ const hint = () => { $('t').disabled = working && !steers; $('t').placeholder = 
 /** What is written already and comes next; while nothing is, it reads the screen. */
 const next = (list) => say('next', working ? (list && list.length ? `Next: ${list.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ')}` : 'Next: it reads the screen and decides') : '');
 function begin(task, can, at = Date.now()) {
+  if (heard && heard === task) told(''); // the job stands there itself now
   t0 = at; n = 0; working = true; steers = can; done = ''; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('now', 'Looking at the screen'); next(); say('thought', ''); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
 }
 
@@ -39,7 +40,8 @@ async function send() {
 }
 /**
  * The whole thing can be taken hold of and moved, wherever the mouse is on it, except on a button or in words the user is writing. A press that does not
- * move is a click: on the field it gives it the keyboard. The app itself follows the mouse, since this window moves along under it.
+ * move is a click: it gives the field the keyboard, wherever it was on the bar; beside a job, or while it listens, only on the field itself. The app itself
+ * follows the mouse, since this window moves along under it.
  */
 let hold = null;
 $('box').addEventListener('pointerdown', (e) => {
@@ -48,7 +50,7 @@ $('box').addEventListener('pointerdown', (e) => {
   hold = { x: e.screenX, y: e.screenY, field, moves: false }; $('box').setPointerCapture(e.pointerId); api.call('grab', { on: true });
 });
 $('box').addEventListener('pointermove', (e) => { if (!hold || hold.moves || Math.hypot(e.screenX - hold.x, e.screenY - hold.y) < 4) return; hold.moves = true; $('box').classList.add('held'); api.call('grab', { moves: true }); });
-const letGo = () => { if (!hold) return; const { field, moves } = hold; hold = null; $('box').classList.remove('held'); api.call('grab', { on: false }); if (field && !moves) { if (talking) api.call('unlisten'); write(true); } };
+const letGo = () => { if (!hold) return; const { field, moves } = hold; hold = null; $('box').classList.remove('held'); api.call('grab', { on: false }); if (moves || (!field && (working || talking))) return; if (talking) api.call('unlisten'); write(true); };
 for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').addEventListener(k, letGo);
 $('t').addEventListener('input', () => { typed = true; if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });

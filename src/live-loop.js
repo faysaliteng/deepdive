@@ -545,6 +545,19 @@ function createLiveLoop(deps = {}) {
       for (const from = now(); stillGood() && !r.paused && now() - from < tabMs;) { await sleep(60); const s = await appSnapshot(); const f = s && s.focus; const k = frontWindow(s); const t = ((s && s.windows) || [])[k ? k - 1 : 0]; if (f && !f.page && /field|text|combo/i.test(`${f.kind || ''} ${f.role || ''}`) && (!t || t.title !== w.title)) break; }
       return true;
     };
+    // Edge lays windows of its own over the page ("Use recommended settings", "Extensions were turned off"), and they keep the keyboard: an address
+    // would go nowhere, and Return would say yes to them. inBar: the address field has the keyboard, as far as Windows tells.
+    // barHeld: it is waited for, asked for once more, and then the answer is why nothing was typed; '' when all is well.
+    const inBar = async (f) => { if (f === undefined) { const v = await appSnapshot(); f = v && v.focus; } return !f || !f.role || /field|text|combo|edit|search/i.test(`${f.kind || ''} ${f.role || ''}`); };
+    const barHeld = async (f) => {
+      if (platform !== 'win32') return '';
+      for (let k = 0; k < 2; k++) {
+        for (const t1 = now(); stillGood() && !r.paused; f = undefined) { if (await inBar(f)) return ''; if (now() - t1 > 700) break; await sleep(60); }
+        if (!stillGood() || r.paused) return ''; if (!k) await native.key({ combo: 'ctrl+l' });
+      }
+      const v = await appSnapshot(); const w = v && v.focus; if (await inBar(w)) return '';
+      return `the address field did not take the keyboard: ${w.label ? `"${String(w.label).slice(0, 60)}"` : 'something else in the browser'} has it, so nothing was sent. Close what lies over the page first`;
+    };
     // After a password was sent Safari asks whether to keep it, in a sheet that takes the next keys: a Return would say yes. Nobody gave that order, so
     // it is answered with "Not Now", unless the step is a click on the question itself. It is there about 0.3 s after the form was sent, on a slow site later.
     // A sheet with a password field in it is no such question: it asks for a password.
@@ -566,7 +579,7 @@ function createLiveLoop(deps = {}) {
       // The list of controls carries only the beginning of a long text: that one is asked for as a whole, or judged by its beginning.
       // A document on Windows (Notepad) says nothing about its text there: it is asked, and one that does not tell is believed.
       const holds = async (v, e, t) => { const want = letters(t); if (letters(e.value).includes(want)) return true; if (/\n/.test(t) && !letters(e.value)) return true; if (/^[\d\s()+\/:.,-]+$/.test(t) && digits(e.value).includes(digits(t))) return true; const mute = platform === 'win32' && !e.value && /area|document/.test(e.kind); if (String(e.value).length < 78 && !mute) return false; if (typeof native.node === 'function') { const x = await native.node({ snap: v.snap, index: e.index, action: 'text' }).catch(() => null); if (x && typeof x.text === 'string') { if (mute && (!x.text.trim() || x.text.trim() === String(e.label || '').trim())) return true; e.value = x.text; return letters(x.text).includes(want); } } if (mute) return true; const head = letters(String(e.value).replace(/…$/, '')); return want.startsWith(head) || head.startsWith(want); };
-      for (const t1 = now(); stillGood() && !r.paused; await sleep(20)) { const v = await appSnapshot(); at = (w) => ((v && v.elements) || []).find((e) => e.frame && spot(e.frame) === spot(w.frame) && typeof e.value === 'string'); bad = []; for (const w of list) { const e = at(w); if (e && !e.secure && !(await holds(v, e, w.text))) bad.push(w); } if (!bad.length || now() - t1 > 300) break; }
+      for (const t1 = now(); stillGood() && !r.paused; await sleep(20)) { const v = await appSnapshot(); at = (w) => ((v && v.elements) || []).find((e) => e.frame && spot(e.frame) === spot(w.frame) && typeof e.value === 'string'); bad = []; for (const w of list) { const e = at(w); if (e && !e.secure && !(await holds(v, e, w.text))) bad.push(w); } if (!bad.length || now() - t1 > (platform === 'win32' ? 1200 : 300)) break; }
       for (const w of bad) {
         if (!stillGood() || r.paused) return 'the user took over'; if (w.app) r.lame.add(w.app.pid); log({ kind: 'letters_lost' });
         if (w.whole) { const c = { x: w.frame.x + w.frame.w / 2, y: w.frame.y + w.frame.h / 2 }; await native.clickAt({ ...c, button: 'left', clicks: 1 }); await sleep(60); await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a' }); await sleep(30); await native.type({ text: w.text.replace(/\n+$/, ''), keyDelayMs }); await sleep(120); const v = await appSnapshot(); const e = ((v && v.elements) || []).find((x) => x.frame && spot(x.frame) === spot(w.frame)); if (!e || await holds(v, e, w.text)) continue; at = () => e; }
@@ -1116,7 +1129,8 @@ function createLiveLoop(deps = {}) {
         const f = call.name === 'type' ? await frontNow() : null;
         if (f && f.secureInput && !focused) { r.endWith = { status: 'handover', message: 'A password prompt seems to have the keyboard. SwoopDive stops here: the keyboard is yours.' }; auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'handover', detail: { rule: 'secure-input' } }); if (await personDoes('type your password, then I go on')) { r.endWith = null; return finish({ ...THEIRS, under }); } return finish({ ok: false, handover: true, reason: r.endWith.message }); }
         // Terminal: only the window SwoopDive opened, never the user's.
-        if (openTerminal && gate.isTerminal(appInfo)) {
+        // Windows' own shortcuts (win+r, win+e) never reach a window, whatever is in front.
+        if (openTerminal && gate.isTerminal(appInfo) && !(call.name === 'key' && platform === 'win32' && /^(?:win|windows|super|meta)(?:\+|$)/i.test(String(a.combo || '').trim()))) {
           const w = view && view.windowFrame;
           if (!r.ownWindow || (r.ownWindow.w > 0 && w && (Math.abs(w.x - r.ownWindow.x) > 2 || Math.abs(w.y - r.ownWindow.y) > 2))) return finish({ ok: false, reason: r.ownWindow ? 'another Terminal window is in front; SwoopDive types only in the one it opened' : 'open Terminal first: SwoopDive types only in a window of its own' });
         }
@@ -1274,7 +1288,9 @@ function createLiveLoop(deps = {}) {
           const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signsIn(text, (pad.get('.') || {}).label), pad, text.length));
+          const held = goes && before === 'open' ? await barHeld(focused) : ''; if (held) return finish({ ok: false, typed: 0, reason: held });
           const fresh = bar && await newTab(appInfo); if (!stillGood() || r.paused) return finish({ ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
+          if (fresh && goes) { const why = await barHeld(); if (why) return finish({ ok: false, typed: 0, reason: why }); }
           await toCaret();
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           // Into a field that can be read again the letters go as fast as the computer takes them; whether all have arrived is looked at before anything is sent.
@@ -1291,7 +1307,11 @@ function createLiveLoop(deps = {}) {
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
-          if (goes) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++; } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
+          if (goes) {
+            // It came up while the address was being typed: the letters went to it. Once more into the field, and only then Return.
+            if (platform === 'win32' && stillGood() && !r.paused && !(await inBar())) { const why = await barHeld(); if (why) return finish({ ok: false, typed, reason: why }); await native.key({ combo: 'ctrl+l' }); await sleep(60); await native.type({ text: body, keyDelayMs: Math.min(keyDelayMs, longTextDelayMs), chunks: true }); log({ kind: 'address_again' }); }
+            if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++;
+          } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
           r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : {}) }); }
         if (call.name === 'key') {
