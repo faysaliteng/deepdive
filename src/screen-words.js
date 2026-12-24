@@ -90,7 +90,9 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   const out = []; const parts = []; const part = (kind, head, items, rest = '', full = items) => { if (items.length) { parts.push({ kind, head, items, full, rest: rest.trim() }); out.push(`${head}\n${items.map((i) => `${i.line} ${i.p.join(',')}${i.end || ''}`).join('\n')}${rest}`); } };
   const snap = snapshot && snapshot.elements ? snapshot : null; const box = snap && snap.windowFrame; const app = (snap && snap.app && snap.app.name) || '';
   const front = snap ? ((snap.elements.find((e) => box && e.windowIndex && inside(e.center.x, e.center.y, box)) || {}).windowIndex || 0) : 0;
-  const mine = snap ? snap.elements.filter((e) => !front || !e.windowIndex || e.windowIndex === front) : [];
+  // On Windows an open menu or list is a window of its own; it lies over the one in front and belongs to it.
+  const up = new Set(((snap && snap.windows) || []).filter((w) => w.popup).map((w) => w.n)); const here = (e) => !front || !e.windowIndex || e.windowIndex === front || up.has(e.windowIndex);
+  const mine = snap ? snap.elements.filter(here) : [];
   if (app) { const c = box ? [at(box.x, box.y), at(box.x + box.w, box.y + box.h)] : null; out.push(`In front: ${app}${snap.focusedWindow ? `, window "${cut(snap.focusedWindow, 80)}"` : ''}${c ? `, from ${c[0].join(',')} to ${c[1].join(',')}` : ''}.${snap.silent ? ' It does not answer: this program hangs.' : ''}`); parts.push({ kind: 'front', app, line: out[0] }); }
 
   // The controls. Of a browser's tabs only the one that is open: the others are nobody's business and only cost time. Tabs, a Close button or an address in the page itself are the page's.
@@ -154,7 +156,7 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   const all = new Set([...list, ...own, ...forms].map((i) => i.id)); // also what was too much to tell
   // What the page or the list still has where nobody sees it. It is told once, and it never counts as being on the screen.
   const far = []; if (snap) {
-    const mid = box ? box.y + box.h / 2 : 0; const some = [...hidden, ...(snap.away || []).filter((e) => (!front || !e.windowIndex || e.windowIndex === front) && e.center && !/^(group|image|web area|scroll|window|tab)/.test(e.kind))]; const byRow = new Map();
+    const mid = box ? box.y + box.h / 2 : 0; const some = [...hidden, ...(snap.away || []).filter((e) => here(e) && e.center && !/^(group|image|web area|scroll|window|tab)/.test(e.kind))]; const byRow = new Map();
     for (const e of some) { const w = cut(e.kind === 'text' ? e.value || e.label : e.label, 70); if (!w || (plain(w).length < 2 && e.row == null)) continue; const k = e.row != null && e.row >= 0 ? `r${e.row}` : `${plain(w)}@${Math.round(e.center.y / 10)}`; const g = byRow.get(k); if (!g) byRow.set(k, { y: e.center.y, w: [[e.center.x, w]] }); else if (e.row != null && e.row >= 0) g.w.push([e.center.x, w]); }
     const groups = [...byRow.values()].map((g) => ({ ...g, t: g.w.map((x) => plain(x[1])).join('') })); // a cell that its row says already is not said again
     for (const g of groups.filter((x) => !groups.some((q) => q !== x && Math.abs(q.y - x.y) <= 14 && q.t.length > x.t.length && x.w.every((c) => q.t.includes(plain(c[1]))))).sort((a, b) => a.y - b.y)) far.push({ down: g.y > mid, line: g.w.sort((a, b) => a[0] - b[0]).map((x) => x[1]).filter((x, i, l) => x !== l[i - 1]).join(' | ') });

@@ -28,3 +28,9 @@ test('a browser on Windows: a page that is there is not waited for', async () =>
   const a = await read('Order 12', page); assert.match(a.v.text, /"Pay" button 140,315/); assert.ok(a.slept <= 60, `waited ${a.slept} ms for a page that was there`);
   const b = await read('Order 13', []); assert.ok(b.slept >= 60, 'a page that has not come yet is waited for');
 });
+
+test('an open menu that is a window of its own (Windows) is told with its entries; another window of the app is not', () => {
+  const nodes = (popup) => [N(0, -1, 'AXWindow', 'Note', 0, 30, 900, 700), N(1, -1, 'AXWindow', '', 300, 300, 200, 600, popup ? { popup } : {}), N(2, 0, 'AXButton', 'File', 10, 60, 40, 20), N(3, 1, 'AXMenuItem', 'Copy', 300, 310, 200, 24), N(4, 1, 'AXMenuItem', 'Paste', 300, 334, 200, 24, { enabled: false }), N(5, 1, 'AXMenuItem', 'Rename', 300, 1000, 200, 24)];
+  const v = words(nodes(true)); assert.match(v, /"File" button 30,70\n"Copy" menu item 400,322\n"Paste" menu item 400,346 \(disabled\)/); assert.doesNotMatch(words(nodes(false)), /Copy|Rename/);
+  assert.deepStrictEqual(screenWords({ snapshot: buildSnapshot(raw(nodes(true))), frame: FRAME }).far.map((x) => x.line), ['Rename'], 'and what the list still has further down');
+});
