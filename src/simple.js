@@ -59,7 +59,7 @@ function stepsFor(m, at, { platform = process.platform, apps = null } = {}) {
   if (!m || !at) return null; const mac = platform === 'darwin'; const mod = mac ? 'cmd' : 'ctrl'; const key = (combo) => [{ action: 'key', combo }];
   const there = (w) => (at.names || []).find((n) => n.toLowerCase() === w.toLowerCase()); if (m.said && there(m.said)) return [{ action: 'click', name: there(m.said) }]; if (m.apps && m.apps.some(there)) return null;
   if (m.scroll) return [{ action: 'scroll', dy: m.scroll }];
-  if (m.apps) { const l = m.apps.map((n) => (/^browser$/i.test(n) ? 'browser' : (apps || installed({ platform })).get(n.toLowerCase()))); return l.every(Boolean) ? l.map((app) => ({ action: 'open', app })) : null; }
+  if (m.apps) { const l = m.apps.map((n) => { const all = apps || installed({ platform }); const k = n.toLowerCase(); return /^browser$/i.test(n) ? 'browser' : all.get(k) || all.get(k.replace(/\s+/g, '')); }); return l.every(Boolean) ? l.map((app) => ({ action: 'open', app })) : null; }
   if (m.web) return !at.browser ? null : key({ next: 'ctrl+tab', previous: 'ctrl+shift+tab', new: `${mod}+t`, reload: `${mod}+r`, back: mac ? 'cmd+[' : 'alt+left', forward: mac ? 'cmd+]' : 'alt+right', in: mac ? 'cmd+=' : 'ctrl+plus', out: `${mod}+-`, size: `${mod}+0` }[m.web]);
   if (m.edit) return key(`${mod}+${m.edit}`);
   if (m.sign) return (at.names || []).some((n) => n.toLowerCase() === m.sign.toLowerCase()) && !at.typing ? [{ action: 'click', name: m.sign }] : [{ action: 'type', text: m.sign }];

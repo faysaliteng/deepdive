@@ -126,3 +126,9 @@ test('every color name that the screen is told with can be said back', () => {
   assert.ok(said.has('light blue') && said.has('dark gray')); for (const n of said) { const c = colorOf(n); assert.ok(c, `"${n}" is no color`); assert.strictEqual(nameOfColor(c), n); }
   assert.deepStrictEqual([colorOf('light'), colorOf('dark black'), colorOf('light house'), colorOf('red'), colorOf('#abc')], [null, null, null, [220, 40, 40], [170, 187, 204]]);
 });
+
+test('"open text edit" opens TextEdit at once, also said in two words', () => {
+  const { meant, stepsFor, installed } = require('../src/simple'); const list = (d) => (d === '/System/Applications' ? ['TextEdit', 'FaceTime', 'System Settings'].map((n) => ({ name: `${n}.app`, isDirectory: () => true })) : []); const apps = installed({ platform: 'darwin', list });
+  for (const [t, app] of [['open text edit', 'TextEdit'], ['open Face Time', 'FaceTime'], ['open TextEdit', 'TextEdit'], ['open systemsettings', 'System Settings']]) assert.deepStrictEqual(stepsFor(meant(t), {}, { platform: 'darwin', apps }), [{ action: 'open', app }], t);
+  assert.strictEqual(stepsFor(meant('open text editor'), {}, { platform: 'darwin', apps }), null, 'something else is a job for the AI');
+});
