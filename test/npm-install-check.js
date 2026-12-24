@@ -23,7 +23,7 @@ function world(name) {
   const npm = { npm_config_cache: dir(`${name}-cache`), npm_config_update_notifier: 'false', npm_config_audit: 'false', npm_config_fund: 'false' };
   if (mac) return { PATH: [shims, path.dirname(process.execPath), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':'), HOME: dir(`${name}-home`), TMPDIR: dir(`${name}-tmp`), DEVELOPER_DIR: path.join(base, 'no-xcode-here'), LANG: 'en_US.UTF-8', ...npm };
   const own = { ...process.env }; for (const k of Object.keys(own)) if (/^(?:path|npm_.*|node_test_context)$/i.test(k)) delete own[k];
-  return { ...own, [win ? 'Path' : 'PATH']: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH || process.env.Path}`, npm_config_userconfig: path.join(base, 'none'), ...npm };
+  return { ...own, [win ? 'Path' : 'PATH']: process.env.PATH || process.env.Path, npm_config_userconfig: path.join(base, 'none'), ...npm };
 }
 const shell = win; const q = (a) => (win && /\s/.test(a) ? `"${a}"` : a); // npm and npx are .cmd files on Windows
 function run(cmd, args, o) { const r = spawnSync(cmd, args.map(q), { encoding: 'utf8', shell, timeout: 240000, ...o }); if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} ended with ${r.status}: ${(r.stderr || (r.error && r.error.message) || '').slice(-800)}`); return r.stdout; }
@@ -67,8 +67,8 @@ async function talk(what, args, { cwd, env }) {
 }
 
 (async () => {
-  told(`${process.platform} ${os.release()} ${process.arch}, node ${process.version}, npm ${run('npm', ['--version'], {}).trim()}; package ${path.basename(given)}, ${fs.statSync(given).size} bytes`);
   const env = world('a'); const home = dir('project');
+  told(`${process.platform} ${os.release()} ${process.arch}, node ${process.version}, npm ${run('npm', ['--version'], { env }).trim()}; package ${path.basename(given)}, ${fs.statSync(given).size} bytes`);
   if (mac) { const no = spawnSync('swiftc', ['--version'], { env, encoding: 'utf8' }); const sel = spawnSync('/usr/bin/xcrun', ['--find', 'swiftc'], { env, encoding: 'utf8' }); check(no.status === 97 && sel.status !== 0, `no compiler here: swiftc says "${no.stderr.trim()}", /usr/bin/xcrun ends with ${sel.status}`); fs.rmSync(called, { force: true }); }
   run('npm', ['install', tgz], { cwd: home, env }); const pkg = path.join(home, 'node_modules', 'swoopdive'); const before = listing(pkg); check(before.length > 50, `installed in an empty folder: ${before.length} files, beside it ${fs.readdirSync(path.join(home, 'node_modules')).filter((n) => !n.startsWith('.') && n !== 'swoopdive').join(', ')}`);
   if (mac) {

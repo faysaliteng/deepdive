@@ -497,7 +497,7 @@ SwoopDive needs *Accessibility* and *Screen Recording*. macOS gives them to a pr
 | You use | macOS lists |
 | --- | --- |
 | Claude Code in a terminal | your terminal app |
-| Claude Code inside the Claude app | `claude` |
+| Claude Code inside the Claude app | Claude Code, or `claude` |
 | Claude Desktop, with the entry above | `node`: Claude Desktop starts its servers as programs of their own |
 
 If macOS does not ask by itself at the first job, add that program in *System Settings > Privacy & Security*, under both names, and start Claude again. After an

@@ -59,16 +59,17 @@ jobs:
       - name: Installed in an empty folder, started with npx
         shell: bash
         run: node test/npm-install-check.js packed/swoopdive-*.tgz --real
-      - name: Claude Code connects to it
-        if: runner.os != 'Linux'
+      - name: The official MCP client starts it as `npx`, the way Claude does
         shell: bash
         run: |
-          npm install --global @anthropic-ai/claude-code
-          FILE=$(node -p "require('path').resolve(require('fs').readdirSync('packed').map((f) => 'packed/' + f)[0]).split('\\\\').join('/')")
-          cd "$RUNNER_TEMP"
-          claude mcp add --scope user swoopdive -- npx -y "file:$FILE" mcp
-          claude mcp list | tee list.txt
-          grep -q 'swoopdive.*Connected' list.txt
+          FILE=$(node -p "require('path').resolve('packed', require('fs').readdirSync('packed')[0]).split('\\\\').join('/')")
+          mkdir "$RUNNER_TEMP/client"; cd "$RUNNER_TEMP/client"; npm install --no-audit --no-fund @modelcontextprotocol/sdk@1.32.3
+          cat > client.mjs <<'END'
+          import { Client } from '@modelcontextprotocol/sdk/client/index.js'; import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+          const c = new Client({ name: 'check', version: '1' }); await c.connect(new StdioClientTransport({ command: 'npx', args: ['-y', `file:${process.argv[2]}`, 'mcp'] }));
+          const tools = (await c.listTools()).tools.map((t) => t.name); console.log(JSON.stringify(c.getServerVersion()), tools.join(' ')); await c.close(); if (tools.length !== 5) process.exit(1);
+          END
+          node client.mjs "$FILE"
       - name: Here no package can be made
         if: runner.os != 'macOS'
         shell: bash
