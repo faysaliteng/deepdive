@@ -101,3 +101,15 @@ test('rows whose words hold a number like 1,200 keep their place and their name,
   assert.deepStrictEqual(ofLines([...all.slice(0, 1).map((w) => `row: ${w} 100,300`), '"Net 12,5 kg" text 100,340', '"-1,5 °C" text -100,-340 (covered)']).map((i) => [i.words, i.y]), [['Ana | 1,200 points', 300], ['Net 12,5 kg', 340], ['-1,5 °C', -340]]);
   const me = { name: 'button remove', y: 140 }; const was = beside(screen(all), me); assert.ok(was, 'Bob\'s row has a name'); assert.strictEqual(otherRow(was, screen(all), me), ''); assert.match(otherRow(was, screen([all[0], all[2]]), me), /cem/);
 });
+
+test('the comma of thousands is no button of a calculator: 1,250 times 3 is not 3.75', () => {
+  const { signsIn } = require('../src/keypad'); const s = (t, p) => signsIn(t, p).join('');
+  assert.deepStrictEqual(['1,250*3', '1,000,000/4\n', '1.234,50+1', '1,234.50+1', '12.5*2', '1,5/2', '0,250*4', '.5+1', '5.', '1.250*2', '12,50+3'].map((t) => s(t, 'Point')), ['1250*3', '1000000/4=', '1234.50+1', '1234.50+1', '12.5*2', '1.5/2', '0.250*4', '.5+1', '5.', '1.250*2', '12.50+3']);
+  assert.strictEqual(s('1,250*3', 'Komma'), '1.250*3', 'where the button is a comma it stands before the decimals'); assert.strictEqual(s('1.000.000/4', 'Komma'), '1000000/4');
+});
+
+test('a sum with thousands is clicked on the calculator without its commas', async () => {
+  const { computer, button } = require('./helpers/computer'); const CALC = { name: 'Calculator', bundleId: 'com.apple.calculator', pid: 7 }; const labels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Multiply', 'Equals', 'Point'];
+  const keys = labels.map((l, i) => ({ ...button(l, 60 + 40 * (i % 5), 100 + 40 * Math.floor(i / 5)), app: CALC })); const pc = computer({ front: CALC, controls: keys, native: { front: async () => CALC } });
+  await pc.begin('1,250 times 3'); await pc.do('type', { text: '1,250*3\n' }); assert.deepStrictEqual(pc.calls.filter((c) => /click|type/.test(c[0])).map((c) => (keys.find((k) => k.x === c[1].x && k.y === c[1].y) || {}).label), ['1', '2', '5', '0', 'Multiply', '3', 'Equals']); await pc.end();
+});
