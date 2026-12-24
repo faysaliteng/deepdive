@@ -29,3 +29,16 @@ test('found: a job that ended because the hands had to stop is not told as done,
     const { r, asked } = await drive({ tools: desk([`Job ended (${status}): ${why} [2 actions, 1.0 s]`]) }, 'openai', [sent.openai(['click Pay\ndone Thank you | It is paid.\n'], 'stop')], 'pay it'); assert.deepStrictEqual([r.status, r.message, asked.length], ['failed', why, 1], status);
   }
 });
+
+test('found: a step that still waits for the user, and those after it, are not told as done', async () => {
+  const still = { content: [{ type: 'text', text: 'Step 2 of 4 (later ones were not done): Still going: an approval dialog is waiting for the user, or they are using the mouse or keyboard. Call swoopdive_step with "look" to wait on.' }], waiting: true };
+  const { r, asked, events } = await drive({ tools: desk([still, 'Done.', 'Job ended (done): Paid [1 actions, 1.0 s]']) }, 'openai', [['click Cart\nclick Pay\nclick Close\nclick Next\n', 'stop'], ['look\n', 'stop'], ['click Close\ndone Paid | It is paid.\n', 'stop']].map(([t, s]) => sent.openai([t], s)), 'pay it');
+  const steps = events.filter((e) => e.kind === 'action').map((e) => `${e.ok ? 'done' : 'not done'}: ${e.command}`); assert.deepStrictEqual(steps.slice(0, 2), ['done: click Cart', 'not done: click Pay']); assert.doesNotMatch(steps.join('\n'), /done: click Next/); assert.match(asked[1], /Not finished yet: click Pay \([^)]*Still going/); assert.match(asked[1], /Nothing after it was done/); assert.strictEqual(r.status, 'done', r.message);
+});
+test('found: the same with an AI that calls functions, and with Claude Code', async () => {
+  const text = 'Step 2 of 3 (later ones were not done): Still going: an approval dialog is waiting for the user. Call swoopdive_step with "look" to wait on.'; const steps = ['Cart', 'Pay', 'Next'].map((name) => ({ action: 'click', name })); const told = (events) => events.filter((e) => e.kind === 'action').map((e) => `${e.ok ? 'done' : 'not done'}: ${e.command}`);
+  const call = (name, a) => data({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: JSON.stringify(a) } }] }, finish_reason: 'tool_calls' }] }); const tools = { close: async () => {}, call: async (name) => ({ content: [{ type: 'text', text: name === 'swoopdive_steps' ? text : 'Job ended (failed): x [1 actions, 1.0 s]' }], ...(name === 'swoopdive_steps' ? { waiting: true } : {}) }) };
+  const one = await drive({ tools }, 'openai', [[call('swoopdive_steps', { steps })], [call('swoopdive_stop', {})], sent.openai(['Not paid.'], 'stop')], 'pay it', { hands: 'calls' }); assert.deepStrictEqual(told(one.events), ['done: click Cart', 'not done: click Pay']);
+  const events = []; const f = k.claude([async (q, c) => { const say = (m) => c.stdout.emit('data', `${JSON.stringify(m)}\n`); say({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__swoopdive__swoopdive_steps', input: { steps } }] } }); say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text }] }] } }); return 'Not paid yet.'; }]);
+  await k.createClaudeDriver({ entry: { command: '/x/swoopdive' }, bin: '/x/bin/claude', spawnFn: f.spawnFn }).run({ task: 'pay it', onEvent: (e) => events.push(e) }); assert.deepStrictEqual(told(events), ['done: click Cart', 'not done: click Pay']);
+});

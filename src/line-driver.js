@@ -42,7 +42,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
   let cut1 = null; const drop = () => { if (live) { cut1 = live; live.drop().catch(() => {}); live = null; } };
   // Lines that were carried out before the answer broke off or the job was stopped: who watches the job must hear of them too.
   const doneOf = async (run, reader, t1) => {
-    if (!run) return 0; let late = null; const r = await Promise.race([run.drop().catch(() => null), new Promise((res) => { late = setTimeout(res, 1500, null); })]); clearTimeout(late); const said = r ? split(r).said : ''; const m = r && r.isError ? /^Step (\d+) of/.exec(said) : null;
+    if (!run) return 0; let late = null; const r = await Promise.race([run.drop().catch(() => null), new Promise((res) => { late = setTimeout(res, 1500, null); })]); clearTimeout(late); const said = r ? split(r).said : ''; const m = r && (r.isError || r.waiting) ? /^Step (\d+) of/.exec(said) : null;
     const n = Math.min(run.begun ? run.begun() : 0, reader.steps.length); const bad = m ? Number(m[1]) - 1 : Infinity; let good = 0;
     for (let i = 0; i < n && i <= bad; i++) { const ok = i < bad; if (ok && reader.steps[i].action !== 'look') { acted++; good++; } onEvent({ kind: 'action', command: describe(reader.steps[i]), ms: i === n - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(said) }) }); }
     return good;
@@ -113,8 +113,8 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
       tell({ said: half || (last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : '(That was no action line. Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)') }, null, []); continue;
     }
     const told = []; const got = split(r); misses = r.isError ? misses + 1 : 0; const pic = got.pic;
-    const n = sent ? reader.steps.length : 0; const bad = r.isError && n ? Number((/^Step (\d+) of/.exec(got.said) || [0, n + 1])[1]) - 1 : Infinity;
-    if (n) did(reader.steps, r.isError);
+    const n = sent ? reader.steps.length : 0; const bad = (r.isError || r.waiting) && n ? Number((/^Step (\d+) of/.exec(got.said) || [0, n + 1])[1]) - 1 : Infinity; // waiting: that step is still going on, and nothing after it was begun
+    if (n) did(reader.steps, r.isError || bad < n);
     for (let i = 0; i < n && i <= bad; i++) { const s = reader.steps[i]; const ok = i < bad; if (ok && s.action !== 'look') acted++; onEvent({ kind: 'action', command: describe(s), ms: i === n - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(got.said) }) }); }
     const o = outcome(got.said);
     if (o && o.over) {
@@ -122,7 +122,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
       const say = lastWord(name, a, text); if (say && !words.length) return over(say); told.push(words.length ? 'That is on the screen now.' : 'That is on the screen now. Write done with the answer itself in the sentence.');
     } else {
       if (o) { open = true; proven = null; } nudged = 0; noted = 0;
-      if (bad < n) told.push(`This line did not work: ${reader.from[bad]} (${plain(got.said.replace(/^Step \d+ of \d+(?: \(later ones were not done\))?: /, '')).replace(/^Not done: /, '')})${bad < n - 1 ? ' Nothing after it was done.' : ''}`);
+      if (bad < n) told.push(`${r.waiting ? 'Not finished yet' : 'This line did not work'}: ${reader.from[bad]} (${plain(got.said.replace(/^Step \d+ of \d+(?: \(later ones were not done\))?: /, '')).replace(/^Not done: /, '')})${bad < n - 1 ? ' Nothing after it was done.' : ''}`);
       else { const s = plain(got.said); if (r.isError || !/^Done\.$/.test(s)) told.push(s); }
       if (last && last.how === 'stop' && stops++) return end('failed', last.say || 'It cannot be done.');
     }

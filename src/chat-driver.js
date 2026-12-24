@@ -4,7 +4,7 @@
  * functions. It may speak the OpenAI chat format or the Anthropic one. It looks and acts through the same tools as every
  * other client of SwoopDive, in this process: no port, no server. The key goes to that address only, and never into an error text.
  */
-const { RULES, lastWord, describe, outcome } = require('./claude-driver');
+const { RULES, lastWord, describe, outcome, goesOn } = require('./claude-driver');
 const { TOOLS, withSay } = require('./mcp');
 
 const formats = require('./formats'); const { createCallReader, MOST } = require('./early'); const { wayOf, likeIt, asHint, asWay } = require('./habits'); const { createUsed } = require('./used'); const { lineJob, TEACH } = require('./line-driver'); const { HOW } = require('./screen-stream');
@@ -218,8 +218,8 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
             // Words are enough as long as they say something; the picture goes along when it was asked for, when there is little to read, and after a second miss.
             misses = r.isError ? misses + 1 : 0; if (!r.screen || !r.rich || r.look || misses > 1 || (a && (a.action === 'look' || (Array.isArray(a.steps) && a.steps.some((s) => s && s.action === 'look'))))) wanted = true;
             const steps = a ? [...(/_start$/.test(c.name) && a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : /_step$/.test(c.name) ? [a] : [])] : [];
-            if (r.isError) smooth = false; went.push(...steps); if (a && a.app && !where) where = String(a.app);
-            const failedAt = r.isError ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
+            if (r.isError || goesOn(said)) smooth = false; went.push(...steps); if (a && a.app && !where) where = String(a.app);
+            const failedAt = r.isError || goesOn(said) ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
             for (const [i, s] of steps.entries()) { if (i > failedAt || !s) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; onEvent({ kind: 'action', command: describe(s), ms: i === steps.length - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(said) }) }); }
             const o = outcome(said);
             if (o && o.over) { open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return await end('stopped', 'You stopped it.'); const last = lastWord(c.name, a, text); if (o.over === 'done' && last) return await end('done', last); } else if (o) { open = true; proven = null; }

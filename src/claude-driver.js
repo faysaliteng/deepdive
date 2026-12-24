@@ -44,6 +44,9 @@ function outcome(said) {
   if (/^Stopped after/.test(said)) return { over: 'failed', message: '' }; return /Picture \d+/.test(said) ? { open: true } : null;
 }
 
+/** A step that goes on while its answer is given, because it waits for the user: it is not done yet, and nothing after it was begun. */
+const goesOn = (said) => /^(?:Step \d+ of .*)?Still going: /.test(said);
+
 /** Where the command line of Claude Code usually is: an app started from the Dock or the Start menu has no shell PATH. */
 function findClaude({ env = process.env, home = os.homedir(), platform = process.platform, exists = (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } } } = {}) {
   const p = platform === 'win32' ? path.win32 : path.posix;
@@ -149,7 +152,7 @@ function createClaudeDriver({ entry, tools = null, hands = 'calls', model = 'son
             if (p.type !== 'tool_result') continue;
             const said = (Array.isArray(p.content) ? p.content : [{ type: 'text', text: p.content }]).filter((x) => x && x.type === 'text').map((x) => x.text).join('\n');
             const q = asked.get(p.tool_use_id); asked.delete(p.tool_use_id);
-            const failedAt = p.is_error ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
+            const failedAt = p.is_error || goesOn(said) ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
             for (const [i, s] of ((q && q.list) || []).entries()) { if (i > failedAt) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; onEvent({ kind: 'action', command: describe(s), ms: i === q.list.length - 1 ? now() - q.at : null, ok, ...(ok ? {} : { why: said.replace(/\s+/g, ' ').trim().slice(0, 300) }) }); }
             const o = outcome(said);
             if (o && o.over) { open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return finish('stopped', 'You stopped it.'); if (o.over === 'done' && q && q.say) return finish('done', q.say); } else if (o) { open = true; proven = null; }
@@ -175,4 +178,4 @@ function createClaudeDriver({ entry, tools = null, hands = 'calls', model = 'son
 /** One step in a line of the terminal: when, what, and if it was not done, why. */
 const told = (e, ms) => `${(ms / 1000).toFixed(1).padStart(6)} s  ${e.ok ? '' : 'not done: '}${e.command}${!e.ok && e.why ? ` (${String(e.why).replace(/\s+/g, ' ').trim().slice(0, 200)})` : ''}`;
 
-module.exports = { answers, lastWord, outcome, createClaudeDriver, findClaude, envFor, plain, describe, told, RULES };
+module.exports = { answers, lastWord, outcome, goesOn, createClaudeDriver, findClaude, envFor, plain, describe, told, RULES };
