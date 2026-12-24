@@ -86,6 +86,12 @@ jobs:
           node test/store-live.js; $code = $LASTEXITCODE
           $kept = Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)"; Get-ChildItem $kept -Recurse -File -Filter settings.json -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName | Select-String 'agreed|captcha' }
           exit $code
+      - name: Pictures for the listing
+        if: always()
+        shell: powershell
+        env:
+          SHOTS: ${{ github.workspace }}\shots
+        run: node test/store-shots.js; exit 0
       - name: Its parts start from inside the package
         if: always()
         shell: powershell

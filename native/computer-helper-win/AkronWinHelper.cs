@@ -881,6 +881,14 @@ public static class Helper {
   /// writes the newest letter for every one it has not come to yet: "Shopping: milk" became "Shopping:aaaaa". An answer comes
   /// between two of its messages, so the third one says that the letter before is through.
   static void Taken() { IntPtr h = KeysGo(), res; if (h == IntPtr.Zero) return; for (int k = 0; k < 3; k++) if (Native.Nudge(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 400, out res) == IntPtr.Zero) return; }
+  /// Notepad of Windows 11 is in front a moment before its text field has the keyboard: until then letters go nowhere or come garbled.
+  /// Asked once for each window: later its own menus and fields may have the keyboard for as long as they like.
+  static IntPtr awake = IntPtr.Zero;
+  static void Awake() {
+    IntPtr f = Native.GetForegroundWindow(); if (f == IntPtr.Zero || f == awake || ClassOf(f) != "Notepad") return;
+    for (int k = 0; k < 150 && Native.GetForegroundWindow() == f; k++) { IntPtr h = KeysGo(); if (h != IntPtr.Zero && h != f) break; Thread.Sleep(10); }
+    awake = f;
+  }
   static bool allMarked = false; // Ctrl+A was the last thing sent
   /// The keys that write this letter on the keyboard of the window in front: { key, 1 with Shift }; null when it has none of its own
   /// (an accent key, AltGr, another script), or when what is typed is put together into signs first (Chinese, Japanese, Korean).
@@ -932,7 +940,7 @@ public static class Helper {
   static Dictionary<string, object> TypeText(Dictionary<string, object> r) {
     string s = Str(r, "text").Replace("\r\n", "\n"); int pid = (int)Num(r, "pid", 0), delay = (int)Clamp(Num(r, "keyDelayMs", 8), 0, 200);
     IntPtr h = pid > 0 ? Focused(pid) : IntPtr.Zero;
-    if (pid <= 0) Reachable(Native.GetForegroundWindow());
+    if (pid <= 0) { Reachable(Native.GetForegroundWindow()); Awake(); }
     bool whole = Yes(r, "chunks"); if (pid <= 0 && !whole && s != "\n" && s != "\t") whole = ClassOf(KeysGo()).StartsWith("RichEditD2D", StringComparison.OrdinalIgnoreCase); // Notepad of Windows 11: 5 ms for a sentence instead of a second
     if (pid <= 0 && whole) { try { if (Insert(s)) { Mark(); return D("ok", true, "via", "insert", "chars", s.Length); } } finally { allMarked = false; } if (Yes(r, "chunks")) return TypeChunks(s); }
     // PowerShell throws letters away that come without a key of their own: a terminal gets the real keys.
@@ -991,7 +999,7 @@ public static class Helper {
       IntPtr h = Focused(pid); Native.PostMessage(h, 0x100, new IntPtr(key), IntPtr.Zero); if (hold > 30) Stay(0, 0, hold, false); else if (hold > 0) Thread.Sleep(hold); Native.PostMessage(h, 0x101, new IntPtr(key), IntPtr.Zero);
       Mark(); return D("ok", true, "via", "post-message");
     }
-    Reachable(Native.GetForegroundWindow());
+    Reachable(Native.GetForegroundWindow()); Awake();
     foreach (int m in mods) Press(KeyInput(m, false));
     // Held for long it comes up as soon as it is called off. Not a tap: a reflex presses its keys from a thread of its own, while the next request may be there already.
     try { Press(KeyInput(key, false)); if (hold > 30) Stay(0, 0, hold, false); else Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }

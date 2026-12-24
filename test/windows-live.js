@@ -199,7 +199,10 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     try {
       const r = await tools.call('swoopdive_start', { task: 'show the endings of file names in File Explorer', app: 'File Explorer' }); must(!r.isError, say(r)); const t = Date.now();
       const s = buildSnapshot(await helper.tree({}), {}); const v = s.elements.find((e) => e.label === 'View'); must(v, await list()); const h = await helper.hit({ x: Math.round(v.center.x), y: Math.round(v.center.y) }); const n = h.node || {}; must(/view/i.test(`${n.title || ''} ${n.desc || ''}`), `at the button "View" stands ${JSON.stringify(n).slice(0, 300)}`); const ms = Date.now() - t;
-      pic('job-explorer', await click('View')); if (!/File name extensions/i.test(await list())) await click('Show'); pic('job-explorer-menu', await click('File name extensions')); await until(async () => (await hidden()) === '0', 6000, `the endings are still hidden: ${await hidden()}`); return `read and asked in ${ms} ms, done after ${Date.now() - t} ms`;
+      const menu = async () => { const x = await click('View'); if (!/File name extensions/i.test(await list())) await click('Show'); return x; }; pic('job-explorer', await menu());
+      // Explorer keeps its own copy of the setting: shown there already (an earlier run of this check), it is switched off by the menu first.
+      const item = buildSnapshot(await helper.tree({}), {}).elements.find((e) => /^File name extensions$/i.test(e.label) && /^[01]$/.test(String(e.value))); if (item && String(item.value) === '1') { await click('File name extensions'); await menu(); }
+      pic('job-explorer-menu', await click('File name extensions')); await until(async () => (await hidden()) === '0', 6000, `the endings are still hidden: ${await hidden()}`); return `read and asked in ${ms} ms, done after ${Date.now() - t} ms`;
     } finally { await tools.call('swoopdive_stop', {}); helper.stop(); } });
   // The shortcuts of Windows itself, from an empty desktop, as somebody who repairs a PC uses them. A refusal has to say why.
   await check('job: the Run box opens with win+r and starts a program by its name', async () => {

@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Jobs in the hand language through the other command-line agents of this computer: Codex (the user's ChatGPT plan) over its
- * app-server, and every agent that speaks the Agent Client Protocol (Grok, GitHub Copilot, Cursor, Kimi). These are the ways their makers
+ * app-server, and every agent that speaks the Agent Client Protocol (Grok, GitHub Copilot, Cursor, Kimi, OpenCode). These are the ways their makers
  * offer to other programs; the agent itself runs unchanged and with its own sign-in, which this program never reads.
  *
  * The agent only thinks here, as Claude Code does in claude-lines.js: its own tools are off, or refused when it asks. Each of them is
@@ -10,9 +10,9 @@
 const { spawn } = require('node:child_process'); const { EventEmitter } = require('node:events'); const fs = require('node:fs'); const path = require('node:path');
 const { createClaudeLines } = require('./claude-lines');
 
-const NAMES = { codex: 'Codex', grok: 'Grok', copilot: 'GitHub Copilot', cursor: 'Cursor', kimi: 'Kimi' };
-/** Codex's own tools and extras. Set as configuration: a version that does not know one of them ignores it. */
-const CODEX_OFF = ['shell_tool', 'unified_exec', 'apps', 'browser_use', 'browser_use_external', 'in_app_browser', 'computer_use', 'image_generation', 'multi_agent', 'plugins', 'hooks', 'goals', 'tool_suggest', 'skill_mcp_dependency_install', 'memories', 'shell_snapshot', 'workspace_dependencies'];
+const NAMES = { codex: 'Codex', grok: 'Grok', copilot: 'GitHub Copilot', cursor: 'Cursor', kimi: 'Kimi', opencode: 'OpenCode' };
+/** Codex's own tools and extras. They are handed over when the talk begins, where a version that does not know one of them passes over it; as an argument an unknown name would keep it from starting. */
+const CODEX_OFF = ['shell_tool', 'unified_exec', 'code_mode', 'code_mode_only', 'code_mode_host', 'apply_patch_freeform', 'view_image', 'apps', 'browser_use', 'browser_use_external', 'in_app_browser', 'computer_use', 'image_generation', 'multi_agent', 'multi_agent_v2', 'plugins', 'hooks', 'goals', 'tool_suggest', 'skill_mcp_dependency_install', 'memories', 'sleep_tool', 'shell_snapshot', 'workspace_dependencies', 'defer_async_user_messaging'];
 /** The user's own MCP servers would put tools into its hands: their names, from its configuration file. */
 function serversOf(env, home) {
   try {
@@ -20,18 +20,24 @@ function serversOf(env, home) {
     return [...new Set([...text.matchAll(/^\s*\[\s*mcp_servers\s*\.\s*(?:"([^"\n]+)"|'([^'\n]+)'|([\w-]+))/gm)].map((m) => m[1] || m[2] || m[3]))].filter((n) => /^[\w-]+$/.test(n));
   } catch (_) { return []; }
 }
-const codexArgs = (servers = []) => ['app-server', ...CODEX_OFF.flatMap((f) => ['-c', `features.${f}=false`]), '-c', 'web_search=disabled', '-c', 'project_doc_max_bytes=0', '-c', 'notify=[]', ...servers.flatMap((n) => ['-c', `mcp_servers.${n}.enabled=false`])];
-/** Ways to sign in that only take up what is there already. */
-const HAS_LOGIN = ['cached_token', 'cursor_login', 'xai.api_key'];
+const codexConfig = (servers = []) => ({ features: Object.fromEntries(CODEX_OFF.map((f) => [f, false])), web_search: 'disabled', project_doc_max_bytes: 0, notify: [], ...(servers.length ? { mcp_servers: Object.fromEntries(servers.map((n) => [n, { enabled: false }])) } : {}) });
+/** What a turn may hold: words, and what it thinks. Should a version still have a tool in its hands and reach for it, the turn is broken off. */
+const JUST_WORDS = /^(?:userMessage|agentMessage|reasoning|plan|contextCompaction|hookPrompt|error)$/;
+/** Ways to sign in that only take up what is there already. One that would open a page is never taken: that is for the person. */
+const HAS_LOGIN = ['cached_token', 'xai.api_key', 'cursor_login', 'login', 'opencode-login'];
 /** Grok without its shell, files, web and servers: a profile has to keep one tool, so it keeps the harmless list. */
 const GROK_BARE = { name: 'swoopdive', description: 'Answers in lines, without tools', tools: ['todo_write'], disallowedTools: ['search_tool', 'use_tool'], prompt: 'Answer in lines.', mcpInheritance: 'none' };
-/** How each agent is started as a server on its input and output. */
+/** How each agent is started as a server on its input and output, with as little in its hands as it lets itself be told. What it still asks for is refused. */
 const ACP_ARGS = {
   grok: ({ model, effort }) => ['agent', '--no-leader', ...(model ? ['--model', model] : []), ...(effort ? ['--reasoning-effort', effort] : []), 'stdio'],
-  copilot: ({ model, effort }) => ['--acp', ...(model ? ['--model', model] : []), ...(effort ? ['--reasoning-effort', effort] : []), '--disable-builtin-mcps', '--no-custom-instructions', '--no-ask-user', '--deny-tool=shell', '--deny-tool=write'],
-  cursor: ({ model }) => [...(model ? ['--model', model] : []), '--mode', 'ask', 'acp'],
-  kimi: ({ model }) => [...(model ? ['--model', model] : []), 'acp'],
+  copilot: ({ model, effort }) => ['--acp', ...(model ? ['--model', model] : []), ...(effort ? ['--reasoning-effort', effort] : []), '--disable-builtin-mcps', '--no-custom-instructions', '--deny-tool=shell', '--deny-tool=write'],
+  cursor: ({ model }) => [...(model ? ['--model', model] : []), 'acp'],
+  kimi: () => ['acp'], opencode: () => ['acp'],
 };
+/** OpenCode takes its settings from the environment: every tool denied, in the words of its first and of its second version. */
+const ENV_MORE = { opencode: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: { '*': 'deny' }, permissions: [{ action: '*', resource: '*', effect: 'deny' }] }), OPENCODE_DISABLE_AUTOUPDATE: '1' } };
+
+const NO_PICTURE = '(There is a picture of the screen, but you cannot be shown one: go by the text.)';
 
 /** A process that is spoken to in JSON lines: requests with answers, and what it tells by itself. */
 function rpc(c, { told, asked }) {
@@ -73,7 +79,7 @@ function dressed(c, talk) {
   c.on('error', (e) => face.emit('error', e)); c.on('close', (code) => face.emit('close', code)); return face;
 }
 
-function codex(c, { dir, rules, model, effort }) {
+function codex(c, { dir, rules, model, effort, servers, sees }) {
   return dressed(c, (me) => {
     let thread = ''; let turn = ''; let done = null; let think = effort; let why = ''; let cut = false;
     const own = (x) => !thread || !x.threadId || x.threadId === thread;
@@ -84,6 +90,7 @@ function codex(c, { dir, rules, model, effort }) {
         if (!own(x)) return;
         if (method === 'turn/started') { turn = (x.turn && x.turn.id) || turn; if (cut) stop(); me.alive(); }
         else if (method === 'item/started' && x.item && x.item.type === 'agentMessage') me.piece();
+        else if (method === 'item/started' && x.item && !JUST_WORDS.test(x.item.type)) { cut = true; stop(); }
         else if (method === 'item/agentMessage/delta') me.words(String(x.delta || ''));
         else if (/^item\/reasoning/.test(method)) me.alive();
         else if (method === 'thread/tokenUsage/updated') { const u = (x.tokenUsage && x.tokenUsage.last) || {}; me.used({ in: u.inputTokens, cached: u.cachedInputTokens, out: u.outputTokens }); }
@@ -95,11 +102,11 @@ function codex(c, { dir, rules, model, effort }) {
     return {
       async begin() {
         await ask('initialize', { clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } }); tell('initialized');
-        const r = await ask('thread/start', { ...(model ? { model } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules }); thread = (r.thread && r.thread.id) || '';
+        const r = await ask('thread/start', { ...(model ? { model } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules, config: codexConfig(servers) }); thread = (r.thread && r.thread.id) || '';
       },
       async send(content) {
         cut = false; const over = new Promise((r) => { done = r; });
-        const r = await ask('turn/start', { threadId: thread, ...(think ? { effort: think } : {}), input: content.map((p) => (p.type === 'image' ? { type: 'image', url: `data:${p.source.media_type};base64,${p.source.data}` } : { type: 'text', text: p.text })) });
+        const r = await ask('turn/start', { threadId: thread, ...(think ? { effort: think } : {}), input: content.map((p) => (p.type === 'image' && !sees ? { type: 'text', text: NO_PICTURE } : p.type === 'image' ? { type: 'image', url: `data:${p.source.media_type};base64,${p.source.data}` } : { type: 'text', text: p.text })) });
         turn = turn || (r.turn && r.turn.id) || ''; if (cut) stop(); await over;
       },
       cut() { cut = true; stop(); }, think(x) { think = x; },
@@ -107,41 +114,51 @@ function codex(c, { dir, rules, model, effort }) {
   });
 }
 
-function acp(c, { dir, rules, kind }) {
+function acp(c, { dir, rules, kind, model, effort, sees: may }) {
   return dressed(c, (me) => {
-    let session = ''; let sees = false; let first = true; const own = (x) => !session || !x.sessionId || x.sessionId === session;
+    let session = ''; let sees = false; let first = true; let options = []; const own = (x) => !session || !x.sessionId || x.sessionId === session;
+    const cancel = () => { if (session) tell('session/cancel', { sessionId: session }); };
     const { ask, tell } = rpc(c, {
-      asked: (method, x) => { if (method !== 'session/request_permission') return undefined; const no = (x.options || []).find((o) => /^reject/.test(o.kind)) || (x.options || []).find((o) => /reject|deny|no\b/i.test(`${o.optionId} ${o.name}`)); return { outcome: no ? { outcome: 'selected', optionId: no.optionId } : { outcome: 'cancelled' } }; },
+      asked: (method, x) => { if (method !== 'session/request_permission') return undefined; const no = (x.options || []).find((o) => /^reject/.test(o.kind)) || (x.options || []).find((o) => /reject|deny/i.test(`${o.optionId} ${o.name}`)); return { outcome: no ? { outcome: 'selected', optionId: no.optionId } : { outcome: 'cancelled' } }; },
       told: (method, x) => {
         if (method !== 'session/update' || !own(x)) return; const u = x.update || {};
-        if (u.sessionUpdate === 'agent_message_chunk') me.words(String((u.content && u.content.text) || '')); else me.alive();
+        if (u.sessionUpdate === 'agent_message_chunk') me.words(String((u.content && u.content.text) || ''));
+        else if (u.sessionUpdate === 'tool_call' && u.kind !== 'think' && !/todo|plan/i.test(String(u.title || ''))) cancel(); // it reaches for something of its own: the turn is broken off
+        else me.alive();
       },
     });
+    /** One of the choices the agent offers for a session, where it has this one. */
+    const choose = async (what, value) => {
+      const o = options.find((x) => x && (x.id === what[0] || what.includes(x.category))); const all = o ? (o.options || []).flatMap((x) => (x && x.options ? x.options : [x])).map((x) => x && x.value) : [];
+      if (o && all.includes(value) && o.currentValue !== value) { const r = await ask('session/set_config_option', { sessionId: session, configId: o.id, value }); if (Array.isArray(r.configOptions)) options = r.configOptions; return true; }
+      return !!o && o.currentValue === value;
+    };
     return {
       async begin() {
         const i = await ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } });
-        sees = !!(i.agentCapabilities && i.agentCapabilities.promptCapabilities && i.agentCapabilities.promptCapabilities.image);
-        const open = () => ask('session/new', { cwd: dir, mcpServers: [], ...(kind === 'grok' ? { _meta: { systemPromptOverride: rules, agentProfile: GROK_BARE } } : {}) });
-        // The sign-in it already has on this computer. A way that would open a page to sign in is never taken: that is for the person.
+        sees = may && !!(i.agentCapabilities && i.agentCapabilities.promptCapabilities && i.agentCapabilities.promptCapabilities.image);
         const have = (i.authMethods || []).find((m) => HAS_LOGIN.includes(m.id)); if (have) await ask('authenticate', { methodId: have.id });
-        session = (await open()).sessionId || '';
+        const r = await ask('session/new', { cwd: dir, mcpServers: [], ...(kind === 'grok' ? { _meta: { systemPromptOverride: rules, agentProfile: GROK_BARE } } : {}) }); session = r.sessionId || ''; options = Array.isArray(r.configOptions) ? r.configOptions : [];
+        if (kind === 'grok') return; // it has had both on its command line
+        if (model && !(await choose(['model'], model)) && r.models && (r.models.availableModels || []).some((x) => x.modelId === model) && r.models.currentModelId !== model) await ask('session/set_model', { sessionId: session, modelId: model });
+        if (effort) await choose(['effort', 'thought_level'], effort).catch(() => {});
       },
       async send(content) {
-        const prompt = content.map((p) => (p.type !== 'image' ? { type: 'text', text: p.text } : sees ? { type: 'image', mimeType: p.source.media_type, data: p.source.data } : { type: 'text', text: '(There is a picture of the screen, but you cannot be shown one: go by the text.)' }));
+        const prompt = content.map((p) => (p.type !== 'image' ? { type: 'text', text: p.text } : sees ? { type: 'image', mimeType: p.source.media_type, data: p.source.data } : { type: 'text', text: NO_PICTURE }));
         // Where the protocol has no place for the rules they stand before the first message.
         if (first && kind !== 'grok') prompt.unshift({ type: 'text', text: `${rules}\n\nYou have no tools of your own here, and you must not try any: no shell, no files, no web. Answer with lines of the hand language only.` }); first = false;
         const r = await ask('session/prompt', { sessionId: session, prompt }); const u = r.usage || (r._meta && r._meta.usage) || {}; me.used({ in: u.inputTokens || u.input_tokens, cached: u.cachedReadTokens || u.cachedInputTokens, out: u.outputTokens || u.output_tokens });
         me.over(r.stopReason === 'refusal' ? 'It refused to answer.' : '');
       },
-      cut() { if (session) tell('session/cancel', { sessionId: session }); },
-      think(x) { if (kind === 'grok' && session) ask('session/set_config_option', { sessionId: session, configId: 'reasoning_effort', value: { value: x } }).catch(() => {}); },
+      cut: cancel, think(x) { if (session) choose(['reasoning_effort', 'thought_level'], x).catch(() => {}); },
     };
   });
 }
 
 /** What the agent said went wrong, in words for the person. */
 function wordsFor(name, text) {
-  const t = String(text || '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
+  let t = String(text || '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
+  try { const o = JSON.parse(t); t = String((o.error && o.error.message) || o.message || t); } catch (_) {} // Codex hands the service's answer on as it is
   if (/not (?:logged|signed) in|log ?in (?:again|required|first)|\/login|unauthori[sz]ed|authentication|auth_required|\b401\b/i.test(t)) return `${name} is not signed in on this computer. Sign in to it, then try again.`;
   if (/usage limit|rate limit|limit reached|quota|\b429\b/i.test(t)) return `Your ${name} plan has reached its limit. ${t.slice(0, 160)}`;
   return t.slice(0, 300);
@@ -153,16 +170,17 @@ function wordsFor(name, text) {
  * @param {'codex'|'grok'|'copilot'|'cursor'|'kimi'} o.kind
  * @param {string} o.command   its command
  * @param {string} [o.model]   one of its models; '' is its own choice
+ * @param {boolean} [o.sees]   false: a model that takes no pictures
  */
-function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', spawnFn = spawn, env = process.env, home = require('node:os').homedir(), ...rest }) {
+function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', sees = true, spawnFn = spawn, env = process.env, home = require('node:os').homedir(), ...rest }) {
   if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); const name = NAMES[kind];
   const open = ({ dir, rules }) => {
-    const args = kind === 'codex' ? codexArgs(serversOf(env, home)) : ACP_ARGS[kind]({ model, effort });
-    const cmd = /\.(?:cmd|bat)$/i.test(command); const q = (a) => `"${String(a).replace(/"/g, '\\"')}"`; const clean = {}; for (const [k, v] of Object.entries(env)) if (!/^(?:ELECTRON_RUN_AS_NODE|NODE_OPTIONS)$/.test(k)) clean[k] = v;
+    const args = kind === 'codex' ? ['app-server'] : ACP_ARGS[kind]({ model, effort });
+    const cmd = /\.(?:cmd|bat)$/i.test(command); const q = (a) => `"${String(a).replace(/"/g, '\\"')}"`; const clean = {}; for (const [k, v] of Object.entries({ ...env, ...ENV_MORE[kind] })) if (!/^(?:ELECTRON_RUN_AS_NODE|NODE_OPTIONS)$/.test(k)) clean[k] = v;
     const p = Object.keys(clean).find((k) => k.toLowerCase() === 'path') || 'PATH'; clean[p] = [path.dirname(command), clean[p]].filter((x) => x && x !== '.').join(path.delimiter);
     const c = spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: clean, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
-    return (kind === 'codex' ? codex : acp)(c, { dir, rules, model, effort, kind });
+    return (kind === 'codex' ? codex : acp)(c, { dir, rules, model, effort, kind, sees, servers: kind === 'codex' ? serversOf(env, home) : [] });
   };
   return createClaudeLines({ ...rest, command, model, effort, harder, env, open, name, plain: (t) => wordsFor(name, t) });
 }
-module.exports = { createCliLines, NAMES, codexArgs, serversOf, wordsFor };
+module.exports = { createCliLines, NAMES, codexConfig, serversOf, wordsFor };
