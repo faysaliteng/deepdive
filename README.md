@@ -362,8 +362,8 @@ program judged the results. Medians of 24 repeats, for each tool the fastest way
 **SwoopDive is not the fastest here.** Part of it is on purpose: it goes to every button with a pointer you can see, where the others set a value directly. All of its 360 results were right.
 In a real job each call also costs an answer of the AI, about 1 s, so few calls matter more than tenths of a second. Not everything worked for the others: Cua Driver's general tool
 got the form wrong 72 of 72 times (its page tool, in the table, never) and one of its two ways to write text worked 3 of 24 times. In earlier runs with older versions
-SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page. The logs: [run 1](https://github.com/faysaliteng/swoopdive-windows-test/actions/runs/51339174957),
-[run 2](https://github.com/faysaliteng/swoopdive-windows-test/actions/runs/51339193874); [the script](https://github.com/faysaliteng/swoopdive-windows-test/tree/bench). The other projects were compared by reading, not by running.
+SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page. Every single result: [run 1](test/windows-bench/results-run-1.txt),
+[run 2](test/windows-bench/results-run-2.txt); [the script](test/windows-bench). The other projects were compared by reading, not by running.
 
 ## The app
 

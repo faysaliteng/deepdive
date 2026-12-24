@@ -1,0 +1,49 @@
+name: Bench
+# Compares computer-use tools without any model or key; see bench/README.md. Only pushes to the branch `bench` start it.
+on:
+  push:
+    branches: [bench]
+permissions: { contents: read }
+env:
+  DEEPDIVE_REF: 9cd6bd5d1b98e2961ff9ff370a88b5bc6eda4b73
+  CUA_DRIVER_RS_VERSION: 0.84.1
+  CUA_DRIVER_RS_TELEMETRY_ENABLED: '0'
+  CUA_TELEMETRY_ENABLED: '0'
+  STORMRIDER_VERSION: 0.8.0
+jobs:
+  bench:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: faysaliteng/deepdive, ref: '${{ env.DEEPDIVE_REF }}', path: deepdive, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: ./bench/install.ps1
+        shell: pwsh
+      - run: node bench/run.js out
+        shell: pwsh
+        env:
+          REPEATS: '12'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bench, path: out, retention-days: 30 }
+  excluded:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: New-Item -ItemType Directory -Force out | Out-Null; ./bench/excluded.ps1 | Tee-Object out/excluded.log
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: excluded, path: out, retention-days: 30 }

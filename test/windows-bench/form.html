@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Bench form</title>
+<style>body{font:18px Segoe UI,sans-serif;margin:24px}label,button,select,input{font:inherit}p{margin:12px 0}</style>
+<h1>Bench form</h1>
+<form id="f">
+<p><label>Name <input id="name" autocomplete="off"></label></p>
+<p><label>Colour <select id="colour"><option>Red<option>Green<option>Blue<option>Yellow</select></label></p>
+<p><label><input type="checkbox" id="news"> Newsletter</label></p>
+<p><label><input type="radio" name="size" value="Small" checked> Small</label> <label><input type="radio" name="size" value="Large"> Large</label></p>
+<p><button id="go">Submit</button></p>
+</form>
+<p id="result">Nothing yet</p>
+<script>
+const $ = (i) => document.getElementById(i); $('go').textContent = ['Submit', 'Ready'][new URLSearchParams(location.search).get('button') || 0];
+$('f').onsubmit = (e) => { e.preventDefault(); $('result').textContent = `Result: ${$('name').value} / ${$('colour').value} / newsletter ${$('news').checked ? 'yes' : 'no'} / ${document.querySelector('[name=size]:checked').value}`;
+  navigator.sendBeacon('/result', document.getElementById('result').textContent); };
+// Where the middle of the first field and of the button is on the screen, for a tool that points at the picture.
+const edge = (outerWidth - innerWidth) / 2; const spot = (i) => { const r = $(i).getBoundingClientRect(); return [screenX + edge + r.x + r.width / 2, screenY + outerHeight - innerHeight - edge + r.y + r.height / 2].map(Math.round); };
+navigator.sendBeacon('/loaded', JSON.stringify({ name: spot('name'), go: spot('go') }));
+</script>
