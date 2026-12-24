@@ -163,7 +163,8 @@ const FILM = 24; // more changes than this at one place are a film, not a messag
  * AI cut it into pieces: so when it goes on there, it is told again from its beginning. Another page is a new beginning.
  */
 function meanwhile(events, frame, kept = null, page = '', t = Date.now()) {
-  if (kept && kept.page !== page) { kept.page = page; kept.list = []; }
+  // `page` is the app and the address. An address that could not be read this time is no other page.
+  if (kept && kept.page !== page) { const [a, b] = [kept.page || '', page].map((x) => { const i = x.indexOf('|'); return i < 0 ? [x, x] : [x.slice(0, i), x.slice(i + 1)]; }); if (!(a[0] === b[0] && (!a[1] || !b[1]))) kept.list = []; if (b[1] || a[0] !== b[0]) kept.page = page; }
   // What stood there when it was told last counts only where one thing follows the other: "now yellow", and then it went out. Where nothing came before it, it may be the first of a row: it is kept, and told when something follows.
   const follows = (e) => kept.list.some((q) => Math.abs(q.c[0] - e.x - e.w / 2) <= Math.max(12, q.w * 0.35) && Math.abs(q.c[1] - e.y - e.h / 2) <= Math.max(10, q.h * 0.35) && Math.abs(t - e.ago - e.ms - q.all[q.all.length - 1].end) <= 800);
   events = (events || []).filter((e) => { if (!e.told) return true; if (!kept) return false; if (follows(e)) return true; if (e.ms <= PAUSE) kept.list.push({ c: [e.x + e.w / 2, e.y + e.h / 2], w: e.w, h: e.h, all: [{ ...e, end: t - e.ago, first: true }] }); return false; });

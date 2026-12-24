@@ -66,6 +66,18 @@ test('found: a pad that lights up in its own color, only brighter, is told', () 
   assert.equal(meanwhile([ev([44, 166, 74], dark, 500, 100)], f), '', 'a tremble is nothing'); const on = { page: 'a', list: [] }; meanwhile([{ ...ev(lit, dark, 500, 100), told: true }], f, on, 'a', 10000); assert.match(meanwhile([ev(dark, lit, 400, 700), ev(lit, dark, 500, 200)], f, on, 'a', 11000), /oldest first: lighter green 0\.5 s, green 0\.4 s, lighter green/);
 });
 
+test('found: a click that could not be done, or an address that was not read this time, does not cut a row of lights', async () => {
+  const rest = [238, 238, 238]; const C = { pink: [238, 106, 167], green: [40, 160, 70] }; const f = { scale: 1 }; const ev = (color, ms, ago) => ({ x: 100, y: 100, w: 130, h: 130, ms, ago, color, now: rest });
+  for (const [one, two, whole] of [['5|site.org/a', '5|', true], ['5|', '5|site.org/a', true], ['5|site.org/a', '5|site.org/b', false], ['5|', '6|', false]]) { const kept = { page: '', list: [] }; meanwhile([ev(C.pink, 900, 100)], f, kept, one, 10000); assert.equal(/pink/.test(meanwhile([ev(rest, 400, 900), ev(C.green, 900, 0)], f, kept, two, 11300)), whole, `${one} ${two}`); }
+  // The buttons are still off while the lights go on: "click green" is refused, and the row is told from its beginning all the same. After a click that was done it begins anew.
+  for (const [name, whole] of [['Nowhere', true], ['Next', false]]) {
+    const w = k.screen([B('Next', 100, 100), T('Remember the lights', 300, 50)]); w.onDid = () => w.set([B('Next', 100, 100), T('Remember the lights, go', 300, 50)]); let T0 = 0; let mark = 0; let row = [[300, 'pink'], [700, null], [900, 'green'], [1300, null]];
+    w.parts.native.diary = async ({ mark: m }) => { const t = Date.now() - T0; const events = []; for (let i = 0; T0 && i + 1 < row.length; i++) { const [b, c] = row[i]; const e = row[i + 1][0]; if (e > mark && e <= t) events.push({ x: 100, y: 200, w: 130, h: 130, ms: e - b, ago: t - e, color: c ? C[c] : rest, now: rest, told: b < mark }); } if (m) mark = t; return { ok: true, events }; };
+    await w.tools.call('swoopdive_start', { task: 'remember the lights' }); T0 = Date.now(); mark = 0; await sleep(750); const r1 = await w.tools.call('swoopdive_step', { action: 'look' }); assert.match(r1.screen, /Meanwhile at \d+,\d+: pink 0\.4 s/); const r2 = await w.tools.call('swoopdive_step', { action: 'click', name }); assert.equal(!!r2.isError, whole);
+    const at = Date.now() - T0; if (at < 1500) await sleep(1500 - at); if (!whole) { const g = Date.now() - T0; row = [...row, [g, 'green'], [g + 300, null]]; await sleep(400); } const r3 = await w.tools.call('swoopdive_step', { action: 'look' }); const said = `${r2.screen}\n${r3.screen}`; assert.equal(/from its beginning, oldest first: pink 0\.4 s, light gray 0\.2 s, green 0\.4 s/.test(said), whole, `${name}: ${said}`); await w.tools.close();
+  }
+});
+
 test('found: a heavy letter is no disc of its own, and one lit tile does not name the gray ones around it', () => {
   const el = (t, x, y, w = 10, h = 14) => ({ kind: 'text', label: '', value: t, center: { x, y }, frame: { x: x - w / 2, y: y - h / 2, w, h }, enabled: true, windowIndex: 0 }); const S = (x, y, w, h, fill, color) => ({ x, y, w, h, fill, color });
   const view = (shapes, els, lines = null) => screenWords({ lines, snapshot: { app: { name: 'X', pid: 5 }, windows: [{ title: 'X', focused: true, frame: { x: 0, y: 0, w: 1280, h: 800 } }], windowFrame: { x: 0, y: 0, w: 1280, h: 800 }, elements: els, away: [], secureFrames: [], stats: {} }, shapes, frame: { originX: 0, originY: 0, scale: 1, width: 1280, height: 800 } }).text;
