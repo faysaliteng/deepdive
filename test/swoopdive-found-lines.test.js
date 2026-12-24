@@ -175,3 +175,10 @@ test('found: keys pressed several times under a condition go wherever the keyboa
     const f = k.claude([`click City\nkey ${go}\nif Size: key down x3\n`, 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'order it' }); await w.tools.close(); const keys = w.did.filter((d) => d[0] === 'key'); assert.deepStrictEqual(keys.map((d) => d[2].combo), [go, 'down', 'down', 'down'], f.asked[1]); assert.ok(keys[3][3] - keys[0][3] < 600, `${keys[3][3] - keys[0][3]} ms`);
   }
 });
+test('found: a service that begins its answer and then falls silent before the first word is asked again, and the job does not end', async () => {
+  const begun = { openai: [data({ choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] }), data({ choices: [{ index: 0, delta: { reasoning_content: 'hm' }, finish_reason: null }] })], anthropic: [data({ type: 'message_start', message: {} })] };
+  for (const [format, end] of [['openai', 'stop'], ['anthropic', 'end_turn']]) {
+    const w = k.screen([B('Send', 100, 200), T('Order 77 confirmed', 300, 50)]); let n = 0; const fetchFn = async (u, q) => (n++ ? stream(sent[format](['done Order 77 confirmed | It is ordered.'], end)) : new Response(new ReadableStream({ start(c) { q.signal.addEventListener('abort', () => c.error(q.signal.reason)); for (const p of begun[format]) c.enqueue(enc.encode(p)); } }), SSE));
+    const { r } = await drive(w, format, [], 'write to Kim', { fetchFn, silentMs: 300 }); assert.deepStrictEqual([r.status, r.message, n], ['done', 'It is ordered.', 2], format);
+  }
+});
