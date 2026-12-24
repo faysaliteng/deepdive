@@ -11,7 +11,7 @@ browsers, in one go and without questions, with a pointer of its own beside your
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
-- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run: Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 each solved all 26, Opus in 176 and 180 s. [Run it yourself](#the-random-test): `npm run bench`.
+- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run: Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 solved all 26. Opus and Sonnet did it in every run of this version, in 164 to 191 s; Haiku, the smallest, in one run of three. [Run it yourself](#the-random-test): `npm run bench`.
 - **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
@@ -142,24 +142,31 @@ can read its log, and every change to SwoopDive is measured there again. For you
 26 small web pages, one after the other, in five levels from "click this button" to "nearly impossible". Which pages come, in which order, and every word, number, colour and place on them is drawn from a new
 seed just before the run. SwoopDive gets one sentence for all of them: *click Start and then do what each page asks*. The pages themselves judge: solved, out of time, and every click on a wrong thing.
 
-Version 0.9 as it is published here, 24 December 2026, on a Mac (M4) in Safari, with the least thinking (`--effort low`), on a Claude plan, without an API key:
+Version 0.9.1 as it is published here, 24 December 2026, on a Mac (M4) in Safari, with the least thinking (`--effort low`), on a Claude plan, without an API key. Every whole run of this version is in it:
 
 | The version published here | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
-| Claude Opus 5.6 | cf49d9be46 | 26 of 26 | 180.1 s | 1 |
-| Claude Opus 5.6 | 977d1d27d6 | 26 of 26 | 175.5 s | 1 |
-| Claude Sonnet 5.6 | 09c56426d6 | 26 of 26 | 185.8 s | 0 |
-| Claude Haiku 5.5 | 6dbf71301f | 26 of 26 | 265.4 s | 1 |
+| Claude Opus 5.6 | 7ba7d97df0 | 26 of 26 | 165.1 s | 2 |
+| Claude Opus 5.6 | 1637beb71c | 26 of 26 | 165.2 s | 1 |
+| Claude Opus 5.6 * | 0b8c3cdc65 | 26 of 26 | 190.5 s | 0 |
+| Claude Sonnet 5.6 | 4f6cdc67cf | 26 of 26 | 164.3 s | 1 |
+| Claude Haiku 5.5 | d11aef4a34 | 24 of 26 | 166.5 s | 0 |
+| Claude Haiku 5.5 | 7fa44aba96 | 25 of 26 | 353.5 s | 5 |
+| Claude Haiku 5.5 * | 811fd8ed55 | 26 of 26 | 249.6 s | 28 |
+
+What Haiku did not get in these runs is the sliding puzzle, and once the page after it: SwoopDive clicks what Haiku says, but Haiku, the smallest of the three, works out wrong moves or needs more than the two minutes the page gives. Tried alone on the two boards it had missed, it got 2 of 5.
+The runs with a star are on the very last state; after the others one thing was added, which only matters when the AI wants to give up (then it thinks harder). The AI did not want to in any other run but the first of Haiku.
 
 And one long job over a small office page with seven tasks (mail, table, board, settings, calendar, list), drawn the same way. The page compares its state with what it should be:
 
 | Seven tasks in one go | Draw | Right | Time |
 | --- | --- | --- | --- |
-| Claude Opus 5.6 | 2eef62deda | 7 of 7 | 50.5 s |
-| Claude Opus 5.6 | bfd109cece | 7 of 7 | 46.6 s |
-| Claude Haiku 5.5 | 165ac1f603 | 7 of 7 | 78.8 s |
+| Claude Opus 5.6 | 6401549a7d | 7 of 7 | 76.8 s |
+| Claude Opus 5.6 | 6f17f3a323 | 7 of 7 | 42.7 s |
+| Claude Sonnet 5.6 | 2b9e03c8ba | 7 of 7 | 39 s |
+| Claude Haiku 5.5 | 492d2757e2 | 7 of 7 | 58.9 s |
 
-**The night before it, run by run**, from 00:19 to 02:13. We repaired what went wrong between these runs, so they show how it got here. None is left out, except one office run in which the page itself judged wrongly:
+**The night before it, run by run**, from 00:19 to 06:01. We repaired what went wrong between these runs, so they show how it got here. None is left out, except one office run in which the page itself judged wrongly:
 
 | Model | Draw | Solved | Time | Wrong clicks | |
 | --- | --- | --- | --- | --- | --- |
@@ -178,9 +185,38 @@ And one long job over a small office page with seven tasks (mail, table, board, 
 | Opus 5.6 | 916e45e504 | 26 of 26 | 178.2 s | 0 | |
 | Haiku 5.5 | 121ae061af | 26 of 26 | 201.4 s | 6 | |
 | Sonnet 5.6, in Brave | 60f3265f90 (6 pages) | 6 of 6 | 31.0 s | 0 | |
+| Opus 5.6, version 0.9.0 | cf49d9be46 | 26 of 26 | 180.1 s | 1 | |
+| Opus 5.6, version 0.9.0 | 977d1d27d6 | 26 of 26 | 175.5 s | 1 | |
+| Sonnet 5.6, version 0.9.0 | 09c56426d6 | 26 of 26 | 185.8 s | 0 | |
+| Haiku 5.5, version 0.9.0 | 6dbf71301f | 26 of 26 | 265.4 s | 1 | |
+| Opus 5.6, inside Akron Code | 6c30296284 | 26 of 26 | 188.8 s | 22 | a reflex went on clicking on the next page; repaired |
+| Opus 5.6 | 6c30296284 | 26 of 26 | 152.8 s | 0 | the same draw after it |
+| Opus 5.6 | 9f90aab811 | 26 of 26 | 163.1 s | 0 |  |
+| Sonnet 5.6 | ad24214228 | 26 of 26 | 196.8 s | 0 |  |
+| Haiku 5.5 | 8919ecc14d | 19 of 26 | 221.9 s | 10 | broken off: several looks in one answer counted as doing nothing; repaired |
+| Haiku 5.5 | 8919ecc14d | 25 of 26 | 339.1 s | 2 | the same draw after it; one page out of time |
+| Haiku 5.5 | 9373221bdc | 26 of 26 | 254.1 s | 0 |  |
+| Opus 5.6 | 7747a13c15 | 26 of 26 | 168.3 s | 0 |  |
+| Opus 5.6 | b90b254717 | 26 of 26 | 193.1 s | 1 |  |
+| Sonnet 5.6 | ecbf73c30d | 26 of 26 | 192.2 s | 3 |  |
+| Haiku 5.5 | b4cb14038f | 11 of 26 | 419.8 s | 0 | stopped by us after 420 s, no page wrong: a light that was on during a look was lost; repaired |
+| Opus 5.6 | d1f725d684 | 26 of 26 | 218.4 s | 0 | other heavy work ran beside it on this Mac |
+| Opus 5.6 | d623327282 | 26 of 26 | 177.5 s | 0 |  |
+| Sonnet 5.6 | 69d1ee47c4 | 26 of 26 | 187.5 s | 0 |  |
+| Haiku 5.5 | d1d3b28b85 | 26 of 26 | 295.5 s | 0 |  |
+| Opus 5.6 | 4eb6a1052c | 26 of 26 | 145.6 s | 0 |  |
+| Haiku 5.5 | 82e3b0aca2 | 21 of 26 | 167.7 s | 1 | gave up at the sliding puzzle and left the four pages after it undone |
+| Opus 5.6 | ab799229f3 | 26 of 26 | 142.3 s | 0 |  |
+| Opus 5.6 | 7d564a5ecc | 26 of 26 | 190.5 s | 4 | probably a refused click that cut a row of lights; repaired |
+| Sonnet 5.6 | c2ee303fd2 | 26 of 26 | 158.1 s | 0 |  |
+| Opus 5.6 | 64b400c4b7 | 26 of 26 | 179 s | 0 |  |
+| Opus 5.6 | 00f98029e9 | 26 of 26 | 175.1 s | 0 |  |
+| Sonnet 5.6 | fe5468fd44 | 26 of 26 | 178.5 s | 0 |  |
+| Haiku 5.5 | c729558fc6 | 26 of 26 | 213.8 s | 0 |  |
+| Haiku 5.5 | 7e9eddaa98 | 25 of 26 | 366.3 s | 2 | the sliding puzzle ran out of time |
 
-The office page in the same night: 18 whole jobs, 17 of them with all seven tasks right, in 33.6 to 65.0 s. The one that was not (draw 2da0298795, 6 of 7) left an urgent card where it was: two cards side by side both said "urgent",
-and SwoopDive told the AI only one of them. That board alone, in the same window: wrong 7 times out of 7 before the repair, right 4 times out of 4 after it.
+The office page in the same night: 29 whole jobs, 27 of them with all seven tasks right, in 33.2 to 95.7 s (the slowest ones with Haiku). One that was not (draw 2da0298795, 6 of 7) left an urgent card where it was: two cards side by side both said "urgent",
+and SwoopDive told the AI only one of them. That board alone, in the same window: wrong 7 times out of 7 before the repair, right 4 times out of 4 after it. In the other one (Haiku, draw edff905a17, 6 of 7) two cards were dragged in one answer; the column moved up after the first, and the second drag took the card that had come to the old place. SwoopDive now looks for the thing itself.
 
 **What to keep in mind:** we wrote both the test and SwoopDive, so we knew the *kinds* of tasks, though never a draw. It has been run on a Mac only.
 
