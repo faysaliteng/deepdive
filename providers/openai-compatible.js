@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The generic adapter: any server that speaks the OpenAI chat-completions API (OpenAI itself, Ollama,
- * vLLM, LM Studio, OpenRouter, ullmapi and the like). Base URL + key + model id; streamed; tools as
+ * vLLM, LM Studio, OpenRouter and the like). Base URL + key + model id; streamed; tools as
  * `tools` / `tool_calls`. A base URL is normalised to end in one slash so `chat/completions` resolves.
  */
 const { ProviderError, sseEvents, postJson, toolCallCollector, parseArgs } = require('./base');

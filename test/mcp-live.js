@@ -1,7 +1,8 @@
 'use strict';
-/** An installed SwoopDive app, called the way Claude calls it: one real job in Calculator. Run: SWOOPDIVE_EXE=<SwoopDive.exe> node test/mcp-live.js */
+/** An installed SwoopDive app, called the way Claude calls it: one real job in Calculator. Run: SWOOPDIVE_EXE=<SwoopDive.exe, or SwoopDive.app/Contents/MacOS/SwoopDive> node test/mcp-live.js */
 const { spawn } = require('child_process'); const path = require('path');
-const exe = process.env.SWOOPDIVE_EXE; const core = path.join(path.dirname(exe), 'resources', 'app', 'core', 'bin', 'swoopdive.js');
+const exe = process.env.SWOOPDIVE_EXE; const parts = process.platform === 'darwin' ? path.join(path.dirname(exe), '..', 'Resources') : path.join(path.dirname(exe), 'resources');
+const core = path.join(parts, 'app', 'core', 'bin', 'swoopdive.js');
 const p = spawn(exe, [core, 'mcp'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
 const end = (code, why) => { console.log(why); p.stdin.end(); setTimeout(() => { p.kill(); process.exit(code); }, 1500); };
 const send = (m) => p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
