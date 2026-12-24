@@ -89,10 +89,10 @@ function readLine(line) {
   if (!s.trim() || /^```/.test(s)) return { steps: [] };
   if (/^(?:\[\s*)?\{/.test(s)) { const all = parts(s); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
   // The words of a condition may have a colon in them ("until Status: Ready: click Refresh"): they end where an action begins.
-  const cond = /^(if|unless|until)\s+(\S.*)$/i.exec(s); if (cond) { for (const m of cond[2].matchAll(/:\s+(?=\S)/g)) { const then = cond[2].slice(m.index + m[0].length); const x = m.index && !/^[a-z]+:\s/i.test(then) ? readLine(then) : null; if (x && x.steps && x.steps.length) return { steps: under(x.steps, { [cond[1].toLowerCase()]: bare(cond[2].slice(0, m.index)) }) }; } return null; }
+  const cond = /^(if|unless|until)\s+(\S.*)$/i.exec(s); if (cond) { for (const last of [false, true]) for (const m of cond[2].matchAll(/:\s+(?=\S)/g)) { const then = cond[2].slice(m.index + m[0].length); const x = m.index && (last || !/^[a-z]+:\s/i.test(then)) ? readLine(then) : null; if (x && x.steps && x.steps.length) return { steps: under(x.steps, { [cond[1].toLowerCase()]: bare(cond[2].slice(0, m.index)) }) }; } return null; }
   const every = /^each\s+(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?\s*:\s+(\S.*)$/i.exec(s); if (every) { const x = readLine(every[4]); return x && x.steps && x.steps.length === 1 ? { steps: [{ ...x.steps[0], each: [+every[1], +every[2]], times: every[3] ? +every[3] : 1 }] } : null; }
   if (/^\d{1,4}[ ,]+\d{1,4}$/.test(s.trim())) return readLine(`click ${s.trim()}`); // a place and nothing else: the word before it got lost
-  const m = /^([a-z]+)(?:[ \t]?(.*))?$/i.exec(s.replace(/^(double|right)[-_ ]?click\b/i, '$1')); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = rest.trim();
+  const m = /^([a-z]+)(?::?[ \t]?(.*))?$/i.exec(s.replace(/^(double|right)[-_ ]?click\b/i, '$1')); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = rest.trim();
   const pair = () => { const i = rest.search(/\s=(?:\s|$)|=/); if (i < 0) return null; const j = rest.indexOf('=', i); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };
   const step = (o) => (o ? { steps: [o] } : null); const at = (o, more = {}) => step(o && { action: 'click', ...o, ...more });
   switch (verb) {
