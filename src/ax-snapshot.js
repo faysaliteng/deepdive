@@ -91,6 +91,7 @@ function buildSnapshot(raw, o = {}) {
   const winRank = (n) => { const w = windowOf(n); if (!w) return windows.length + 1; return w === focusedWin ? 0 : windows.indexOf(w) + 1; };
   // What a page has scrolled away comes last: the list is short, and nobody can click it now.
   const picked = nodes.filter(isMarkable).sort((a, b) => (winRank(a) - winRank(b)) || (a.off ? 1 : 0) - (b.off ? 1 : 0) || readingOrder(a, b));
+  const inPage = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea' || q.url || q.nativeRole === 'Document') return true; return false; }; // of the page, not of the browser around it
   const rowOf = (n) => { for (let q = n, k = 0; q && k < 12; q = byIndex.get(q.p), k++) if (/^AX(Row|OutlineRow)$/.test(q.role)) return q.i; return -1; }; // the cells of one row belong together
   // Controls that are there, but scrolled out of view: nobody can click them now, but their app can bring them into view.
   const outside = (n) => { if (n.off || !hasFrame(n)) return true; const w = windowOf(n); const c = center(n); return !!w && hasFrame(w) && (c.x < w.x || c.y < w.y || c.x > w.x + w.w || c.y > w.y + w.h); };
@@ -128,7 +129,7 @@ function buildSnapshot(raw, o = {}) {
       frame: { x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h) },
       center: center(n),
       enabled: n.enabled !== false,
-      focused: n.focused === true, ...(onTop(n) ? { over: true } : {}),
+      focused: n.focused === true, ...(onTop(n) ? { over: true } : {}), ...(inPage(n) ? { page: true } : {}),
       secure,
       ...(secure ? { filled: isFilled(n) } : {}),
       actions: Array.isArray(n.actions) ? n.actions.slice() : [],
