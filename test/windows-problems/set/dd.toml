@@ -1,0 +1,25 @@
+version = 1
+
+[providers.race]
+kind = "openai-compat"
+endpoint = "http://127.0.0.1:47700/v1"
+model = "claude-sonnet-5.6"
+api_key_env = "ANTHROPIC_API_KEY"
+vision_max_edge = 1920
+
+[routing]
+speech = "disabled"
+brain = { provider = "race", model = "claude-sonnet-5.6" }
+decide = "local"
+motor = "direct"
+verify = "os"
+
+[control]
+execution_mode = "standard"
+model_timeout_secs = 3600
+action_block_enabled = false
+pacing = "fast"
+interrupt_on_external_input = false
+
+[ui]
+locale = "en"

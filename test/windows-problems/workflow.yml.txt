@@ -1,0 +1,49 @@
+name: Windows problems
+on:
+  push: { branches: [rivals] }
+  workflow_dispatch:
+    inputs:
+      draw: { type: string, default: win1 }
+      programs: { type: string, default: '["freefall","open-skydive","localdive","deskdive","opensky"]' }
+      tasks: { type: string, default: '' }
+      limit: { type: string, default: '180' }
+permissions: { contents: read }
+jobs:
+  judge:
+    if: github.event_name == 'push'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: ./prepare.ps1
+        shell: pwsh
+      - run: node run.js win0 dry
+        shell: pwsh
+  run:
+    if: github.event_name == 'workflow_dispatch'
+    environment: rival-test
+    strategy: { fail-fast: false, matrix: { program: '${{ fromJSON(inputs.programs) }}' } }
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: The program, as its makers publish it
+        shell: pwsh
+        run: ./get.ps1 ${{ matrix.program }}
+      - run: ./prepare.ps1
+        shell: pwsh
+      - name: The test
+        shell: pwsh
+        env:
+          TEST_AI_KEY: ${{ secrets.TEST_AI_KEY }}
+          LIMIT: ${{ inputs.limit }}
+        run: node run.js ${{ inputs.draw }} ${{ matrix.program }} ${{ inputs.tasks }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'out-${{ matrix.program }}', path: out, retention-days: 1 }

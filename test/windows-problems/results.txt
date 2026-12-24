@@ -1,0 +1,51 @@
+Draw win1, Claude Sonnet 5.6 at low effort, Windows Server 2025, 24 December 2026, one run each. Seconds until the program ended; 180 s at most.
+Lines with 'error' in the column after the questions: the AI service had refused by then (the test key was used up); they count for nobody.
+
+service  open-skydive  right   56.6 s  9 questions  ended (0)
+hang     open-skydive  right   35.4 s  5 questions  ended (0)
+names    open-skydive  right   63.2 s  10 questions  ended (0)
+clock    open-skydive  right   45.3 s  9 questions  ended (0)
+page     open-skydive  right   72.4 s  9 questions  ended (0)
+startup  open-skydive  right   22.7 s  4 questions  ended (0)
+path     open-skydive  right   76.3 s  10 questions  ended (0)
+
+service  freefall      right   43.8 s  10 questions  ended (0)
+hang     freefall      right   37.3 s  8 questions  ended (0)
+names    freefall      right   38.5 s  10 questions  ended (0)
+clock    freefall      right   39.7 s  9 questions  ended (0)
+page     freefall      WRONG    107 s  13 questions  ended (0)
+startup  freefall      right     28 s  6 questions  ended (0)
+path     freefall      right   43.2 s  10 questions  ended (0)
+
+service  opensky       right   46.4 s  9 questions  ended (0)
+hang     opensky       right   31.7 s  6 questions  ended (0)
+names    opensky       right   34.5 s  8 questions  ended (0)
+clock    opensky       WRONG   30.8 s  7 questions  ended (0)
+page     opensky       right  180.2 s  13 questions  time over
+startup  opensky       right     30 s  6 questions  ended (0)
+path     opensky       right   40.4 s  8 questions  ended (0)
+
+service  localdive     WRONG  180.1 s  7 questions  ended (1)
+hang     localdive     WRONG   11.8 s  2 questions  ended (4)
+names    localdive     WRONG     14 s  4 questions  ended (4)
+clock    localdive     right   43.2 s  11 questions  ended (0)
+page     localdive     WRONG   60.5 s  7 questions  ended (3)
+startup  localdive     WRONG    8.4 s  2 questions  ended (3)
+path     localdive     WRONG   34.7 s  8 questions  ended (4)
+
+service  deskdive      WRONG   14.3 s  3 questions  ended (0)
+hang     deskdive      right    180 s  48 questions  ended (1)
+names    deskdive      WRONG   42.5 s  15 questions, 1 errors  ended (1)
+clock    deskdive      WRONG    1.3 s  1 questions, 1 errors  ended (1)
+page     deskdive      WRONG    1.3 s  1 questions, 1 errors  ended (1)
+startup  deskdive      WRONG    1.5 s  1 questions, 1 errors  ended (1)
+path     deskdive      WRONG    1.3 s  1 questions, 1 errors  ended (1)
+
+service  swoopdive     right   69.8 s  9 questions  ended (0)
+hang     swoopdive     WRONG     64 s  14 questions  ended (1)
+names    swoopdive     right   52.5 s  11 questions  ended (0)
+clock    swoopdive     right   48.7 s  11 questions  ended (0)
+page     swoopdive     WRONG   37.9 s  7 questions, 1 errors  ended (1)
+startup  swoopdive     WRONG    0.8 s  1 questions, 1 errors  ended (1)
+path     swoopdive     WRONG    0.8 s  1 questions, 1 errors  ended (1)
+

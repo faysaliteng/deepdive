@@ -358,7 +358,10 @@ and so did everybody else. DeskDive's published Mac version refuses its own clic
 | Open port on your computer | none | local, with a secret path | local | none unless you want it | none unless you want it | local, with a token |
 | Licence | [MIT](LICENSE.md) | MIT | MIT | MIT | Apache 2.0 | MIT |
 
-**Where they are ahead:** OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
+**Seven everyday Windows problems**, such as a stopped service, a program that hangs or a wrong entry in the hosts file, with the same AI on fresh Windows Server 2025 machines, one run each: open-skydive solved 7 of 7, Freefall and
+OpenSky 6 of 7, localdive 1 of 7. SwoopDive solved 3 of the 4 that count, and DeskDive 1 of 2; then our test key was used up. SwoopDive's miss was the program that hangs; it is repaired in 0.10, but the test has not been run again. [The test and every result](test/windows-problems).
+
+**Where they are ahead:** open-skydive, in that Windows test. OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
 background mode work behind your window on Windows too; SwoopDive does that only on a Mac. localdive runs on your own computer, with no cloud at all.
 
 **Speed against two of them.** Cua Driver 0.84.1, Stormrider 0.8.0 and SwoopDive did the same jobs on the same machines (Windows Server 2025), sent by a script, without an AI. A separate
