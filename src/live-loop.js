@@ -1216,7 +1216,7 @@ function createLiveLoop(deps = {}) {
           // "sam.miller" looks like an address, but in a form it is a name.
           const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
-          if (pad) return finish(await onPad(signs, pad, text.length));
+          if (pad) return finish(await onPad(signsIn(text, (pad.get('.') || {}).label), pad, text.length));
           const fresh = bar && await newTab(appInfo); if (!stillGood() || r.paused) return finish({ ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
           await toCaret();
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
@@ -1609,8 +1609,7 @@ function closest(own, name) {
   const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); return same.length ? same : own;
 }
 function isNamed(el, target) {
-  const plain = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const name = plain(el && el.label);
+  const { plain } = rows; const name = plain(el && el.label);
   return name.length >= 2 && name === plain(target) && !/text|web ?area/i.test(String(el.kind || ''));
 }
 
@@ -1618,7 +1617,7 @@ function isNamed(el, target) {
 const SIGNS = { '×': 'multiply', '*': 'multiply', '÷': 'divide', '/': 'divide', '+': 'add', '−': 'subtract', '-': 'subtract', '=': 'equals' };
 function bears(el, target) {
   if (!el || !/button|menu item|menu bar item|link|check ?box|radio|tab|pop ?up|field|combo/i.test(el.kind)) return false;
-  const words = (t) => SIGNS[t] || t.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const words = (t) => SIGNS[t] || rows.plain(t);
   const raw = (t) => String(t || '').trim().replace(/["'“”‘’]/g, '').toLowerCase().replace(/^the\s+/, '');
   const plain = (t) => words(raw(t).replace(/\s+(key|button|link|icon|menu item|item|tab|field|box|checkbox|sign)$/, '').trim());
   // "Save button" may be called "Save", but the button "New Tab" is not "New": only a word that says what the control is may be left out of its name.
