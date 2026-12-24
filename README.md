@@ -15,7 +15,7 @@ browsers, in one go and without questions, with a pointer of its own beside your
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
 - **Tested on pages nobody has seen before.** 30 small tasks from easy to very hard, drawn afresh for every run. With version 0.10 Claude Opus 5.6 and Sonnet 5.6 each solved 30 of 30,
-  in 202 and 201 s, without a wrong click. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
+  in 202 and 201 s, without a wrong click; with 0.10.1 GPT-6.2 Sol did it in 193 s without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
 - **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
 - **It goes on until the job is done.** Your hand on the mouse is no stop: it waits until you let go and goes on by itself. Only Escape twice or the stop button ends a job.
   In a job over many things, such as mails to answer or places to post to, it sees what is done already, skips it and takes the next one. One that cannot be done is skipped with its reason, and
@@ -158,7 +158,17 @@ can read its log, and every change to SwoopDive is measured there again. For you
 seed just before the run. SwoopDive gets one sentence for all of them: *click Start and then do what each page asks*. The pages themselves judge: solved, out of time, and every click on a wrong thing.
 Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down, a menu that opens under the resting pointer, a crowded window with a dialog on top, and a page that is never still.
 
-Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
+Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others, where the table says nothing else, with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
+
+| Version 0.10.1 | Runs on | Draw | Solved | Time for all | Wrong clicks |
+| --- | --- | --- | --- | --- | --- |
+| GPT-6.2 Sol | a ChatGPT plan, through Codex | f100-12140662 | 30 of 30 | 193 s | 0 |
+| Grok 4.7 | a Grok plan, through Grok Build | f100-12140662 | 30 of 30 | 182.1 s | 1 |
+| GPT-6 Luna | a ChatGPT plan, through Codex | f100-12140662 | 27 of 30 | 618.3 s | 41 |
+| DeepSeek V4.1 Flash 1214, screen in words only | a key, through such a service | f100-12140662 | 26 of 30 | 625.8 s | 32 |
+| DeepSeek V4.1 Flash 1214, with pictures | a key, through such a service | f100-12140662 | 25 of 30 | 940.5 s | 36 |
+
+The same draw as below, one whole run each, in the days 0.10.1 was made. Two earlier runs with Grok solved only 4 and 3 of 30, and that was our fault: SwoopDive did Grok's lines twice. It is repaired, and the run in the table came after that. The two small models, Luna and Flash, can do easy jobs; for hard ones take a big model.
 
 | Version 0.10.0 | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
@@ -355,6 +365,8 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | **SwoopDive 0.10** | Claude Sonnet 5.6 | **30 of 30**, the longer test of today | 201 s | **0** | 8 of 9 in 169 s, the miss was [our mistake](#jobs-in-real-apps); a version shortly before: 9 of 9 in 238 s |
 | **SwoopDive 0.10** | Claude Opus 5.6 | **30 of 30**, the longer test of today | 202 s | **0** | 9 of 9 in 238 s |
 | **SwoopDive 0.9.2** | Claude Sonnet 5.6 | 25 of 26 | **236 s** | **0** | – |
+| **SwoopDive 0.10.1** | GPT-6.2 Sol, on a ChatGPT plan | **30 of 30**, the longer test | 193 s | **0** | – |
+| **SwoopDive 0.10.1** | Grok 4.7, on a Grok plan | **30 of 30**, the longer test | 182 s | 1 | – |
 | ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) 0.3.1 | Claude Sonnet 5.6 | 16 of 26 | 919 s | 49 | cannot use a Claude plan |
 | [open-skydive](https://github.com/Anil-matcha/open-skydive) 0.1.5 | Claude Sonnet 5.6 | 15 of 26 | 926 s | 44 | 9 of 9 in 732 s |
@@ -507,12 +519,14 @@ npm run app
 | --- | --- |
 | **Claude Sonnet 5.6** | Recommended. The quickest: all 26 random pages in 148 s and in 167 s, no wrong click |
 | **Claude Opus 5.6** | Recommended. 77 of 78 random pages in three runs, one wrong click |
-| **GPT-6.2 Sol** | Recommended. All 26 random pages in 232 s, no wrong click (one run) |
+| **GPT-6.2 Sol** | Recommended. All 30 random pages in 193 s on a ChatGPT plan through Codex, no wrong click; with a key all 26 in 232 s (one run each) |
+| **Grok 4.7** | Recommended. All 30 random pages in 182 s on a Grok plan through Grok Build, one wrong click (one run) |
+| GPT-6 Luna | 27 of 30 random pages, slow on the hard ones and 41 wrong clicks (one run). Fine for small jobs |
 | Gemini 4 Hydrogen | 25 of 26 random pages, no wrong click, but slower to answer (one run). The office job 7 of 7, twice |
 | GPT-5.6 Terra | The office job three times: 7, 6 and 7 of 7. Not yet measured on the 26 pages |
 | Claude Haiku 5.5 | Cheaper. 77 of 78 random pages in three runs, but slower on hard ones and with more wrong clicks |
-| DeepSeek V4.1 Flash | Very quick. All 12 of our [whole jobs](#jobs-in-real-apps) came out right on 23 December, before jobs ran in one flow. On 24 December it did not finish the office job in 150 s, before the last repairs of 0.9.2 |
-| Other frontier models | They can be chosen. GPT-6.1 Sol, GPT-6.3 Astra, DeepSeek V4 Pro and Qwen4 Max did the office job 7 of 7, one run each; Grok 4.7 did not finish it in 150 s, before the last repairs of 0.9.2 |
+| DeepSeek V4.1 Flash | For small jobs. The version called 1214 solved 26 of 30 random pages with the screen in words, 25 with pictures, with more than 30 wrong clicks each. All 12 of our [whole jobs](#jobs-in-real-apps) came out right on 23 December, before jobs ran in one flow. On 24 December it did not finish the office job in 150 s, before the last repairs of 0.9.2 |
+| Other frontier models | They can be chosen. GPT-6.1 Sol, GPT-6.3 Astra, DeepSeek V4 Pro and Qwen4 Max did the office job 7 of 7, one run each |
 
 The model does not have to see pictures: it gets the screen in words. One that can see has an advantage where something is only a picture, such as a photo or a drawing. A button that carries only an icon and has no name comes with a guess made on your own computer, marked as one: `button 512,40 (looks like a gear: settings?)`.
 
