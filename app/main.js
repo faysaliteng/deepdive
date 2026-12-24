@@ -52,11 +52,22 @@ function spotFor(kind) {
   const [x, y] = putAt[kind] || (kind === 'box' ? [a.x + a.width - w - GAP + 10, a.y + Math.max(0, (a.height - FULL) / 2)] : [a.x + (a.width - w) / 2, a.y + a.height - tall - 12]);
   return { x: Math.round(Math.max(a.x, Math.min(a.x + a.width - w, x))), y: Math.round(Math.max(a.y, Math.min(a.y + a.height - tall, y))), width: w, height: tall };
 }
+/** The user has taken hold of it: it goes with the mouse, everywhere, until they let go; there it stays. */
+let held = null;
+function grab({ on, moves } = {}) {
+  if (on) { const c = screen.getCursorScreenPoint(); const [x, y] = box.getPosition(); letDrop(); held = { dx: c.x - x, dy: c.y - y, moves: false, timer: null, at: Date.now() }; return; }
+  if (!held) return; if (!moves) { letDrop(); return; } if (held.moves) return; held.moves = true; clearTimeout(hiding); gliding++;
+  const follow = () => { if (!held || box.isDestroyed()) return; if (Date.now() - held.at > 60000) { letDrop(); return; } const c = screen.getCursorScreenPoint(); const b = box.getBounds(); const x = c.x - held.dx; const y = c.y - held.dy; if (x !== b.x || y !== b.y) set({ ...b, x, y }); }; follow(); held.timer = setInterval(follow, 8);
+}
+function letDrop() {
+  if (!held) return; const h = held; held = null; clearInterval(h.timer); if (!h.moves || box.isDestroyed()) return; putAt[shape] = box.getPosition(); const to = spotFor(shape); putAt[shape] = [to.x, to.y]; const b = box.getBounds();
+  if (b.x !== to.x || b.y !== to.y || b.width !== to.width || b.height !== to.height) glide(shape, 120); // never left half outside the screen
+}
 /** One swift way from here to there; it can be turned round in the middle. */
 function glide(kind, ms = 260) {
   const from = box.getBounds(); const t0 = Date.now(); const me = ++gliding; let calm = false; try { calm = require('electron').systemPreferences.getAnimationSettings().prefersReducedMotion; } catch (_) {}
   const step = () => {
-    if (me !== gliding || box.isDestroyed()) return; const to = spotFor(kind); const p = calm ? 1 : Math.min(1, (Date.now() - t0) / ms); const k = 1 - (1 - p) ** 3; const mix = (n) => from[n] + (to[n] - from[n]) * k;
+    if (me !== gliding || box.isDestroyed()) return; const to = spotFor(kind); if (held && held.moves) { set({ ...box.getBounds(), width: to.width, height: tall }); gliding = 0; return; } const p = calm ? 1 : Math.min(1, (Date.now() - t0) / ms); const k = 1 - (1 - p) ** 3; const mix = (n) => from[n] + (to[n] - from[n]) * k;
     set({ x: mix('x'), y: mix('y'), width: mix('width'), height: Math.max(tall, p < 1 ? mix('height') : tall) }); if (p < 1) setTimeout(step, 8); else gliding = 0;
   }; step();
 }
@@ -84,7 +95,7 @@ function toBox(e) {
 async function makeWay(points) {
   if (!box || box.isDestroyed() || !box.isVisible()) return; const at = mac ? points : points.map((p) => screen.screenToDipPoint({ x: Math.round(p.x), y: Math.round(p.y) }));
   const b = box.getBounds(); if (!at.some((p) => p.x > b.x - 14 && p.x < b.x + b.width + 14 && p.y > b.y - 14 && p.y < b.y + b.height + 14)) return;
-  const drags = points.length > 1; clearTimeout(clearing); clearing = setTimeout(solid, drags ? 5000 : 900);
+  if (held) return; const drags = points.length > 1; clearTimeout(clearing); clearing = setTimeout(solid, drags ? 5000 : 900);
   if (!clear) { clear = true; box.setOpacity(0.3); } if ((!mac || drags) && !passes) { passes = true; box.setIgnoreMouseEvents(true); await new Promise((r) => setTimeout(r, 40)); }
 }
 let clear = false; let passes = false; let clearing = null; // see-through; the mouse goes through it; until when
@@ -241,12 +252,13 @@ else {
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'stop', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (float && !['fit', 'stop', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab'].includes(op)) return { ok: false, error: 'not allowed' };
       if (['run', 'tell', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar';
       if (float) {
         if (op === 'window') { if (writes) write(false, true); showWindow(); return { ok: true }; }
         if (op === 'settings') { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page: 'settings' }); return { ok: true }; }
         if (op === 'hide') { hideBar(); return { ok: true }; }
+        if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
         if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'box' ? 560 : 420, Math.round(Number(payload && payload.height)) || 72), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }

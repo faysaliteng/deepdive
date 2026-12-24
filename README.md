@@ -5,7 +5,7 @@
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
-**The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
+**[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go and without questions, with a pointer of its own beside yours. And you choose the AI.
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
@@ -481,7 +481,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
 - **One floating bar.** Opening the app shows a small bar over your other apps, to write or talk to. When a job begins, it glides to the right side of the screen and tells what is done, what it is
   doing and what comes next. The field and the microphone stay in it: while you write there, SwoopDive's hands rest, and what you send goes to the running job. When the work is done, it is the bar again,
-  in its old place, with the result, a button for the settings and a cross to close it. Drag it wherever you like; at the next job it is back at the right side. It lies on top of everything, and SwoopDive works
+  in its old place, with the result, a button for the settings and a cross to close it. Take hold of it anywhere and drag it wherever you like, also while it works; at the next job it is back at the right side. It lies on top of everything, and SwoopDive works
   underneath it: the AI does not see it, and it turns see-through for a moment where SwoopDive clicks below.
   Command+Shift+Space (Ctrl+Shift+Space on Windows) brings it up over any app; you can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.

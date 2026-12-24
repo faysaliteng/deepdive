@@ -37,7 +37,19 @@ async function send() {
   if (was) { const r = await p; await write(false); if (r && r.ok) { if (r.did !== 'stop') told(`Told: “${text}”`); } else { $('t').value = text; told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
   await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess)) api.call('window'); }
 }
-$('t').addEventListener('pointerdown', () => { if (talking) api.call('unlisten'); write(true); });
+/**
+ * The whole thing can be taken hold of and moved, wherever the mouse is on it, except on a button or in words the user is writing. A press that does not
+ * move is a click: on the field it gives it the keyboard. The app itself follows the mouse, since this window moves along under it.
+ */
+let hold = null;
+$('box').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !e.isPrimary || e.target.closest('button') || e.offsetX > e.target.clientWidth + e.target.clientLeft) return; // a button, or a scroll bar
+  const field = e.target === $('t'); if (field && writing && $('t').value) return; if (!field || !writing) e.preventDefault();
+  hold = { x: e.screenX, y: e.screenY, field, moves: false }; $('box').setPointerCapture(e.pointerId); api.call('grab', { on: true });
+});
+$('box').addEventListener('pointermove', (e) => { if (!hold || hold.moves || Math.hypot(e.screenX - hold.x, e.screenY - hold.y) < 4) return; hold.moves = true; $('box').classList.add('held'); api.call('grab', { moves: true }); });
+const letGo = () => { if (!hold) return; const { field, moves } = hold; hold = null; $('box').classList.remove('held'); api.call('grab', { on: false }); if (field && !moves) { if (talking) api.call('unlisten'); write(true); } };
+for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').addEventListener(k, letGo);
 $('t').addEventListener('input', () => { typed = true; if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 $('stop').addEventListener('click', () => api.call('stop')); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));

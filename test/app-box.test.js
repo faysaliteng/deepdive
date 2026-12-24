@@ -16,3 +16,15 @@ test('box: it goes to the right when a job begins and back when it is over; it s
   const f = part('async function away()', 'function back()'); assert.ok(f.indexOf('win.hide()') > 0 && f.indexOf('win.hide()') < f.indexOf('await handBack()'), 'the window by itself first: showing the bar again would bring it back'); assert.match(part('async function handBack()', 'async function away()'), /app\.isActive\(\)[^\n]*app\.hide\(\);[^\n]*app\.isHidden\(\)[^\n]*box\.showInactive\(\)/, 'macOS hides the app a moment later: that is waited for');
   assert.match(part('function become(kind)', 'async function write(on'), /^[^/]*if \(kind === 'box' && was !== kind\) putAt\.box = null; toBoxWindow\(\{ kind: 'shape', shape: kind \}\);/m, 'where it was dragged to counts for that job, and the page is told its new shape');
 });
+
+test('box: it can be taken hold of anywhere but on a button, goes with the mouse, and stays where it was let go, whole on the screen', async () => {
+  const css = app('ui/style.css'); const own = css.split('\n').filter((l) => /#box|body\.box/.test(l)).join('\n'); assert.ok(!/app-region/.test(own), 'the page itself takes hold: a drag region leaves out the text and the field, and hides the press from the page');
+  let cursor = { x: 500, y: 800 }; let at = { x: 430, y: 782, width: 580, height: 160 }; const area = { x: 0, y: 33, width: 1440, height: 867 };
+  const box = { isDestroyed: () => false, isVisible: () => true, getPosition: () => [at.x, at.y], getBounds: () => ({ ...at }), setBounds: (b) => { at = { ...b }; } };
+  const screen = { getCursorScreenPoint: () => cursor, getDisplayMatching: () => ({ workArea: area }) }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const make = new Function('box', 'screen', 'store', `let hiding = null; ${part('const WIDE =', 'const toBoxWindow')} tall = 160; ${part('function spotFor(kind)', '/** From the bar to the box')} return { grab, putAt };`);
+  const w = make(box, screen, {}); w.grab({ on: true }); cursor = { x: 502, y: 801 }; await wait(30); assert.strictEqual(at.x, 430, 'a click does not move it'); w.grab({ on: false }); assert.strictEqual(w.putAt.bar, null, 'and is no new place');
+  cursor = { x: 500, y: 800 }; w.grab({ on: true }); w.grab({ moves: true }); cursor = { x: 300, y: 400 }; await wait(30); assert.deepStrictEqual([at.x, at.y], [230, 382], 'it goes with the mouse'); w.grab({ on: false }); assert.deepStrictEqual(w.putAt.bar, [230, 382]);
+  cursor = { x: 900, y: 900 }; await wait(30); assert.deepStrictEqual([at.x, at.y], [230, 382], 'let go, it stays');
+  w.grab({ on: true }); w.grab({ moves: true }); cursor = { x: 1700, y: 1400 }; await wait(30); w.grab({ on: false }); await wait(300); assert.deepStrictEqual([at.x, at.y], [860, 740], 'past the edge it comes back whole');
+});
