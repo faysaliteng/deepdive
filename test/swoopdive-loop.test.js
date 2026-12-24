@@ -92,3 +92,8 @@ test('loop: the same key is pressed again when something else was done in betwee
   for (const line of ['one', 'two', 'three', 'four']) { const w = await pc.do('type', { text: line, quick: 'settle', ...newest() }); assert.strictEqual(w.ok, true, w.reason); const r = await press(); assert.strictEqual(r.ok, true, `${line}: ${r.reason}`); assert.strictEqual(r.unchanged, true); }
   assert.strictEqual((await press()).ok, true); const no = await press(); assert.strictEqual(no.ok, false); assert.match(no.reason, /same step/); assert.strictEqual(pc.calls.filter((c) => c[0] === 'key').length, 5); await pc.end();
 });
+
+test('loop: the same click counts as the same also when another next step comes with it', async () => {
+  const pc = computer({ controls: [button('Go', 100, 100)], changes: false }); await pc.begin('go'); const go = (n) => pc.do('click', { x: 100, y: 100, target: 'Go', planned: n, thing: { label: 'Go', kind: 'button', of: n }, then: [300 + 40 * n, 300] });
+  assert.strictEqual((await go(1)).unchanged, true); assert.strictEqual((await go(2)).unchanged, true); const no = await go(3); assert.strictEqual(no.ok, false); assert.match(no.reason, /same step/); assert.strictEqual(pc.clicks(), 2); await pc.end();
+});

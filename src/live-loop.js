@@ -1533,9 +1533,9 @@ function createLiveLoop(deps = {}) {
   return { run, stop, steer, status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
-/** One step written so that the same step again reads the same: without its frame, and with a click's place to within a few pixels. */
+/** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
 function sameStep(call) {
-  const one = (name, a) => { const { frame_id: _f, reason: _r, expect: _e, quick: _q, proof: _p, ...rest } = a || {}; for (const k of ['x', 'y', 'x2', 'y2']) if (rest[k] != null) rest[k] = Math.round(Number(rest[k]) / 8); return [name, rest]; };
+  const one = (name, a) => { const { frame_id: _f, reason: _r, expect: _e, quick: _q, proof: _p, seen: _s, thing: _t, then: _n, ahead: _a, planned: _l, tail: _i, note: _o, more: _m, ...rest } = a || {}; for (const k of ['x', 'y', 'x2', 'y2']) if (rest[k] != null) rest[k] = Math.round(Number(rest[k]) / 8); return [name, rest]; };
   return JSON.stringify(call.name === 'do' ? (Array.isArray((call.args || {}).steps) ? call.args.steps : []).map((s) => one(s && s.action, s)) : one(call.name, call.args));
 }
 
