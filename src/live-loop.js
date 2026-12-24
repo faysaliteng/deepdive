@@ -790,7 +790,7 @@ function createLiveLoop(deps = {}) {
         return { ...res, ...(r.hint && res.ok !== false && !res.note ? { note: r.hint } : {}), ms: execMs, obsToCmdMs, queueMs };
       };
       const byName = (call.name === 'click' || call.name === 'point' || (call.name === 'drag' && (a.value != null || a.onto != null || a.x2 != null))) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
-      const needsFrame = !byName && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name);
+      const needsFrame = (!byName || (call.name === 'drag' && (a.x2 != null || Array.isArray(a.path)))) && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name); // a named thing that is let go at a point needs the picture of that point
       // Stale: the frame the command was based on is older than the user's last own input, or than SwoopDive's own last action.
       if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || fid < r.minFrame)) {
         r.timing.nacks++;

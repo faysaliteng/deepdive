@@ -1,7 +1,7 @@
 'use strict';
 /** The live loop between two steps: what moves, stops or is taken over while a step is on its way. */
 const test = require('node:test'); const assert = require('node:assert');
-const { computer, button } = require('./helpers/computer');
+const { computer, button, until } = require('./helpers/computer');
 
 const clicksOf = (pc) => pc.calls.filter((c) => c[0] === 'click').map((c) => [c[1].x, c[1].y]);
 
@@ -47,4 +47,15 @@ test('loop: a drag lets go where its goal stands when the pointer has arrived', 
   const pc = computer({ controls: [button('Next', 50, 50), button('Report', 700, 400), button('Archive', 300, 100)], deps: { hud }, onSleep: (me) => { if (!moved && to && to.x === 700) { moved = true; me.controls = [button('Next', 50, 50), button('Report', 700, 400), button('Trash', 300, 100), button('Archive', 300, 140)]; } } });
   await pc.begin('put the report into the archive'); await pc.do('click', { name: 'Next' }); const r = await pc.do('drag', { name: 'Report', onto: 'Archive' }); assert.ok(moved); assert.strictEqual(r.ok, true, r.reason);
   assert.deepStrictEqual(drags(pc), [[700, 400, 300, 140]]); await pc.end();
+});
+
+/** The input monitor of a test: `hand(kind)` is something the person does. */
+function person() { let cb = null; return { monitor: { start() {}, stop() {}, on: (f) => { cb = f; return () => {}; } }, hand: (kind = 'click') => cb({ type: 'input', kind }), stop: () => cb({ type: 'stop' }) }; }
+
+test('loop: a thing dragged by its name to a point of an old picture is not let go there', async () => {
+  const me = person(); const pc = computer({ controls: [button('Report', 100, 100), button('Archive', 600, 400)], deps: { monitor: me.monitor } }); await pc.begin('put the report into the archive');
+  const old = pc.frames[pc.frames.length - 1].frameId; me.hand('scroll'); await until(() => pc.events.some((e) => e.kind === 'resumed')); await until(() => pc.frames.length > 1);
+  const r = await pc.do('drag', { name: 'Report', x2: 600, y2: 400, frame_id: old }); assert.strictEqual(r.ok, false); assert.strictEqual(r.stale, true); assert.deepStrictEqual(drags(pc), []);
+  const p = await pc.do('drag', { name: 'Report', path: [[300, 300], [600, 400]], frame_id: undefined }); assert.strictEqual(p.ok, false); assert.match(p.reason, /frame/); assert.ok(pc.loop.status().running, 'and the job goes on');
+  const s = await pc.do('drag', { name: 'Report', x2: 600, y2: 400 }); assert.strictEqual(s.ok, true, s.reason); assert.strictEqual(drags(pc).length, 1); await pc.end();
 });
