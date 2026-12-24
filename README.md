@@ -3,6 +3,7 @@
 # SwoopDive
 
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+[![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
 **The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go and without questions, with a pointer of its own beside yours. And you choose the AI.
