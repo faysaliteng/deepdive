@@ -169,3 +169,20 @@ test('colors: a word painted in a color says so, black and gray ones and links d
   const s = createScreenStream(); s.next(at([40, 90, 220])); assert.match(s.next(at([220, 40, 40])).text, /~ text = "GREEN" in red letters 340,207/);
   const places = at(null, { lines: null, inks: [{ x: 320, y: 199, w: 40, h: 16, ink: [130, 60, 190] }] }); assert.match(places.text, /"GREEN" in purple letters/, 'by the places of the controls, where no word reader looks along');
 });
+
+test('stream: cards that are turned over say another word at the same place; nothing has moved, and a list whose first row went still moves up', () => {
+  const s = createScreenStream(); const X = [100, 300, 500, 700]; const cards = (l, more = []) => view([...many(12), ...l.map((w, i) => control(w, 'button', X[i], 600)), ...more]);
+  s.next(cards(['winter', 'candle', '?', '?'])); const two = s.next(cards(['?', '?', 'candle', 'meadow'])); assert.ok(!two.whole);
+  assert.deepStrictEqual(two.text.split('\n').slice(1).sort(), ['~ "?" button 100,600 (before: "winter")', '~ "?" button 300,600 (before: "candle")', '~ "candle" button 500,600 (before: "?")', '~ "meadow" button 700,600 (before: "?")'].sort());
+  const list = (l) => view([...many(12), ...l.map((w, i) => control(w, 'button', 500, 400 + i * 30))]); const r = createScreenStream(); r.next(list(['Milk', 'Bread', 'Eggs', 'Rice'])); const gone = r.next(list(['Bread', 'Eggs', 'Rice'])).text;
+  assert.match(gone, /- "Milk" button at 500,400/); assert.match(gone, /> "Bread" button 500,400, was at 500,430/); assert.doesNotMatch(gone, /before/);
+  const p = createScreenStream(); p.next(view([...many(12), control('Start', 'button', 500, 600)])); assert.match(p.next(view([...many(12), control('Stop', 'button', 500, 600)])).text, /^~ "Stop" button 500,600 \(before: "Start"\)$/m);
+});
+
+test('rows: a card beside this one that was just turned over does not make it another row; a row that moved up does', () => {
+  const rows = require('../src/rows'); const card = (label, x, y) => ({ kind: 'button', label, center: { x, y }, frame: { x: x - 65, y: y - 50, w: 130, h: 100 } }); const text = (label, x, y) => ({ kind: 'text', label, center: { x, y }, frame: { x: x - 30, y: y - 8, w: 60, h: 16 } });
+  const el = card('?', 300, 200); const was = { words: ['candle', 'meadow'], tol: 18 }; const me = { name: 'button ', y: 200 };
+  const after = rows.ofSnapshot({ elements: [card('winter', 100, 200), el, card('?', 500, 200), card('?', 100, 350)] }); assert.equal(rows.otherRow(was, rows.noPeers(after, el), me), '');
+  const small = { kind: 'button', label: 'Remove', center: { x: 500, y: 200 }, frame: { x: 480, y: 190, w: 40, h: 20 } }; const list = rows.ofSnapshot({ elements: [text('Eggs', 100, 200), small, text('Rice', 100, 240)] });
+  assert.equal(rows.otherRow({ words: ['bread'], tol: 12 }, rows.noPeers(list, small), { name: 'button remove', y: 200 }), 'eggs', 'the protection of lists stays');
+});

@@ -335,3 +335,11 @@ test('mcp: each: what stands at a place is read by this computer and the step do
   r = await s.tools.call('swoopdive_step', { action: 'type', text: '{text}', each: [170, 40], times: 2 }); assert.match(text(r), /0 of 2 times done, then nothing stood at that place\. /, 'a word beside the named place is not meant'); assert.strictEqual(typed().length, before + 2);
   r = await s.tools.call('swoopdive_step', { action: 'scroll', dy: 3, each: [100, 40], times: 2 }); assert.match(text(r), /each goes with click, type and key/); await s.tools.close();
 });
+
+test('mcp: many looks in one answer are one look; a model that only looks, answer after answer, is still stopped', async () => {
+  const s = setup(); await s.tools.call('swoopdive_start', { task: 'x', app: 'Calculator' }); const watch = Array.from({ length: 12 }, (_, i) => (i % 2 ? { action: 'wait', ms: 60 } : { action: 'look' }));
+  for (let i = 0; i < 3; i++) { const r = await s.tools.call('swoopdive_steps', { steps: watch }); assert.match(text(r), /^12 steps done/, text(r).slice(0, 200)); }
+  await s.tools.call('swoopdive_step', { action: 'type', text: '1' }); let last = ''; let n = 0;
+  for (; n < 14 && !/kept looking/.test(last); n++) last = text(await s.tools.call('swoopdive_steps', { steps: watch }));
+  assert.match(last, /kept looking at the screen without doing anything/); assert.equal(n, 10); await s.tools.close();
+});

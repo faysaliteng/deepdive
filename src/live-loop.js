@@ -233,7 +233,7 @@ function createLiveLoop(deps = {}) {
     /** The target app's snapshot (pid, name, password-field masks, front window) — cheap, read before a frame goes out. */
     const rowOf = (el, at) => ({ name: `${el.kind} ${rows.plain(el.label)}`, y: el.frame ? el.frame.y + el.frame.h / 2 : at.y });
     /** The same button is there, but in another row than the one it was meant in. */
-    const anotherRow = async (was, el, at) => { try { return rows.otherRow(was, rows.ofSnapshot(await appSnapshot()), rowOf(el, at)); } catch (_) { return ''; } };
+    const anotherRow = async (was, el, at) => { try { return rows.otherRow(was, rows.noPeers(rows.ofSnapshot(await appSnapshot()), el), rowOf(el, at)); } catch (_) { return ''; } };
     async function appSnapshot() {
       if (!engine) return null;
       try {
@@ -784,6 +784,7 @@ function createLiveLoop(deps = {}) {
       switch (call.name) {
         case 'look':
           if (a.x != null && a.y != null) { const at = toPoint(a.x, a.y, fr ? fr.meta : frameMeta); return finish(at ? { ok: true, zoom: true, closer: closerRegion(at, fr ? fr.meta : frameMeta), reason: 'The newest frame is the enlarged part around that point, with its own size and coordinates.' } : { ok: false, reason: 'that point is outside the picture' }); }
+          if (a.more) return finish({ ok: true }); // the same answer has looked already
           if (r.looks >= 9) { r.endWith = { status: 'failed', message: 'The model kept looking at the screen without doing anything, so the job was stopped. What was done so far is still there.' }; return finish({ ok: true }); }
           return finish(++r.looks > 2 ? { ok: true, reason: 'You have looked several times and nothing was done in between. Do the next step now, start over with other steps, or call ask.' } : { ok: true });
         case 'wait': {
@@ -1265,7 +1266,7 @@ function createLiveLoop(deps = {}) {
         if (aims && opened) return until(k, 'another app came to the front; look at the new frame first');
         if (action === 'click' && !named && r.session.closer === true) return until(k, 'send a click as a command of its own');
         if (k && (r.paused || r.lastUserInputAt !== began)) return { ...until(k, 'the user took over'), stale: true };
-        res = await execute({ id: call.id, name: action, at: call.at, chained: k > 0, args: { ...rest, frame_id: id, ahead: k === 0 && first >= 0 ? clicks : undefined, planned: clicks[k] ? k : undefined, quick: undefined, known: action === 'click' && !named && k > 0 } });
+        res = await execute({ id: call.id, name: action, at: call.at, chained: k > 0, args: { ...rest, frame_id: id, ahead: k === 0 && first >= 0 ? clicks : undefined, more: action === 'look' && list.slice(0, k).some((x) => x && x.action === 'look') ? true : undefined, planned: clicks[k] ? k : undefined, quick: undefined, known: action === 'click' && !named && k > 0 } });
         if (!stillGood() || r.endWith) return res;
         if (res.ok === false) return { ...res, ...until(k, res.reason || 'refused') };
         if (res.closer) return { ...res, reason: `${k ? `Steps 1 to ${k} are done, step ${k + 1} is not. ` : ''}${res.reason} The other steps can go into one do on that frame.` };

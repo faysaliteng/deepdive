@@ -18,7 +18,9 @@ function otherRow(was, items, me) {
   if (!was) return ''; const is = inRow(items.filter((i) => i.name !== me.name), me.y, was.tol); return is.length && !was.words.some((w) => is.includes(w)) ? is.slice(0, 3).join(', ') : '';
 }
 /** The rows of a snapshot (ax-snapshot.js), in screen points. */
-const ofSnapshot = (s) => ((s && s.elements) || []).filter((e) => e.center && !e.secure).map((e) => ({ name: `${e.kind} ${plain(e.label)}`, words: e.label || e.value || '', y: e.center.y }));
+const ofSnapshot = (s) => ((s && s.elements) || []).filter((e) => e.center && !e.secure).map((e) => ({ name: `${e.kind} ${plain(e.label)}`, words: e.label || e.value || '', y: e.center.y, kind: e.kind, w: e.frame ? e.frame.w : 0, h: e.frame ? e.frame.h : 0 }));
+/** Without what is of the same kind and size as this one but reads differently: cards or keys side by side are no names of a row, and they may say something else after a click. */
+const noPeers = (items, el) => { const f = el && el.frame; const own = f ? plain(el.label) : ''; return f && f.w > 0 ? items.filter((i) => !(i.kind === el.kind && Math.abs(i.w - f.w) <= 2 && Math.abs(i.h - f.h) <= 2 && plain(i.words) !== own)) : items; };
 /** The rows of the screen as it was told in words, in pixels of the picture. */
 const ofLines = (lines) => lines.map((l) => { const m = /^(row: )?(.*?) (-?\d+),(-?\d+)(?: [a-z(].*)?$/.exec(l); if (!m) return null; const q = m[1] ? null : /^(?:"(.*?)" )?([a-z][a-z -]*?)?(?: \([a-z ]+\))*(?: = "(.*?)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)?$/.exec(m[2]); return m[1] ? { name: 'row', words: m[2], y: +m[4] } : q ? { name: `${q[2] || 'text'} ${plain(q[1] || q[3])}`, words: q[1] || q[3] || '', y: +m[4] } : null; }).filter(Boolean);
-module.exports = { beside, otherRow, ofSnapshot, ofLines, plain };
+module.exports = { beside, otherRow, ofSnapshot, ofLines, plain, noPeers };

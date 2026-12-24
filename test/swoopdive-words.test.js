@@ -75,6 +75,19 @@ test('words: a word painted in a picture is told although a button elsewhere has
   assert.deepStrictEqual(v.match(/"(?:Delete|Send)"[^\n]*/g), ['"Delete" button 200,150', '"Send" button 200,220', '"Delete" 600,400']);
 });
 
+test('lights one after the other that were cut into pieces by the looks are told whole; also when a lot else changes at the end', () => {
+  const rest = [238, 238, 238]; const C = { gray: [154, 154, 154], black: [34, 34, 34], pink: [238, 106, 167] }; const ev = (ms, ago, color, now = rest, x = 100, w = 130) => ({ x, y: 100, w, h: 130, ms, ago, color, now }); const f = { scale: 1 }; const kept = { page: '', list: [] };
+  assert.equal(meanwhile([ev(900, 300, C.gray)], f, kept, 'a', 10000), 'Meanwhile at 165,165: gray 0.9 s; now light gray');
+  assert.equal(meanwhile([ev(400, 1300, rest, C.gray), ev(900, 400, C.black, C.gray)], f, kept, 'a', 11700), 'Meanwhile at 165,165, from its beginning, oldest first: gray 0.9 s, light gray 0.4 s, black 0.9 s; now gray');
+  const many = Array.from({ length: 8 }, (_, i) => ev(600, 100, C.pink, rest, 400 + i * 60, 40));
+  assert.equal(meanwhile([ev(900, 100, C.gray), ...many], f, kept, 'a', 12800), 'Meanwhile at 165,165, from its beginning, oldest first: gray 0.9 s, light gray 0.4 s, black 0.9 s, gray 0.9 s; now light gray', 'five buttons that light up do not hide the last one');
+  // What rested for long is over: the next lights are a new message. So they are on another page.
+  assert.equal(meanwhile([ev(20000, 950, rest, C.pink), ev(900, 50, C.pink)], f, kept, 'a', 40000), 'Meanwhile at 165,165, oldest first: light gray 20.0 s, pink 0.9 s; now light gray');
+  assert.equal(meanwhile([ev(900, 50, C.black)], f, kept, 'b', 41000), 'Meanwhile at 165,165: black 0.9 s; now light gray');
+  // A film at one place is not told again and again.
+  let last = ''; for (let i = 0; i < 40; i++) last = meanwhile([ev(300, 0, i % 2 ? C.black : C.pink)], f, kept, 'b', 41300 + i * 300); assert.doesNotMatch(last, /beginning/);
+});
+
 test('what a letter stands on: a black and a gray disc are told like the colored ones; an ordinary gray button and the page are not', () => {
   const at = (x, y, w, h) => ({ frame: { x: x - w / 2, y: y - h / 2, w, h } }); const S = (x, y, w, h, fill, color) => ({ x, y, w, h, fill, color }); const letter = (t, x, y) => el('text', '', x, y, { value: t, ...at(x, y, 10, 14) });
   const view = (shapes, els) => screenWords({ snapshot: snap(els), shapes, frame: { originX: 0, originY: 0, scale: 1, width: 1280, height: 800 } }).text;

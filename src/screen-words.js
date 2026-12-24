@@ -149,12 +149,29 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   return { text: out.join('\n\n'), parts, far, shapes: forms, elsewhere, news: elsewhere ? other.slice(0, 40) : [], outside, all, rich: lines ? list.length + own.length + open.length >= 8 : !browser && list.length >= 12 };
 }
 
-/** What came and went between two looks, from the diary of the eyes: a light, a number that stood there for a second, a message. Oldest first, with how long it stood. */
-function meanwhile(events, frame) {
+const PAUSE = 5000; // whatever rests longer than this has come to its end
+const FILM = 24; // more changes than this at one place are a film, not a message
+/**
+ * What came and went between two looks, from the diary of the eyes: a light, a number that stood there for a second, a message. Oldest first, with how long it stood.
+ * `kept` is what was told of this job so far. Lights that go on one after the other at the same place are one message, and the looks of the
+ * AI cut it into pieces: so when it goes on there, it is told again from its beginning. Another page is a new beginning.
+ */
+function meanwhile(events, frame, kept = null, page = '', t = Date.now()) {
+  if (kept && kept.page !== page) { kept.page = page; kept.list = []; }
   const k = Number(frame.scale) || 1; const groups = []; const said = (e) => (e.text ? `"${cut(e.text, 120)}"` : nameOfColor(e.color));
   for (const e of [...(events || [])].sort((a, b) => b.ago - a.ago)) {
     const c = [e.x + e.w / 2, e.y + e.h / 2]; const near = (g) => Math.abs(g.c[0] - c[0]) <= Math.max(12, Math.min(g.w, e.w) * 0.35) && Math.abs(g.c[1] - c[1]) <= Math.max(10, Math.min(g.h, e.h) * 0.35);
     const g = groups.find(near); if (g) { g.all.push(e); if (e.w * e.h > g.w * g.h) Object.assign(g, { w: e.w, h: e.h, c }); } else groups.push({ c, w: e.w, h: e.h, all: [e] });
+  }
+  if (kept) {
+    const same = (a, b) => Math.abs(a.c[0] - b.c[0]) <= Math.max(12, Math.min(a.w, b.w) * 0.35) && Math.abs(a.c[1] - b.c[1]) <= Math.max(10, Math.min(a.h, b.h) * 0.35) && Math.max(a.w, b.w) <= Math.min(a.w, b.w) * 2 + 8;
+    for (const g of groups) {
+      const fresh = g.all.map((e) => ({ ...e, end: t - e.ago })); const old = kept.list.find((k) => same(k, g)); let all = fresh;
+      if (old && fresh[0].end - fresh[0].ms - old.all[old.all.length - 1].end <= PAUSE) { all = [...old.all, ...fresh]; const rest = all.map((e) => e.ms > PAUSE).lastIndexOf(true); all = rest >= 0 && rest < all.length - 1 ? all.slice(rest + 1) : all; }
+      if (old) kept.list.splice(kept.list.indexOf(old), 1); kept.list.push({ c: g.c, w: g.w, h: g.h, all: all.slice(-FILM - 1) });
+      if (all.length > fresh.length && all.length <= FILM) { g.all = all; g.again = true; }
+    }
+    kept.list = kept.list.slice(-30);
   }
   const lines = []; const isWordy = (g) => g.all.some((e) => e.text && (e.text.match(/[\p{L}\p{N}]/gu) || []).length > 1); const wordyOnes = groups.filter(isWordy);
   for (const g of groups) {
@@ -164,9 +181,9 @@ function meanwhile(events, frame) {
     // A clock or a counter: where it began and how far it came says it all.
     if (wordy && l.length > 7 && l.filter((x) => /^"[-+\d.,:%\s]+"$/.test(x.n)).length >= l.length * 0.8) l.splice(1, l.length - 2, { n: `… (a running number, ${l.length} seen) …`, ms: 0 });
     const now = nameOfColor(g.all[g.all.length - 1].now); if (!l.length || (!wordy && l.every((x) => x.n === now))) continue;
-    lines.push({ wordy, line: `Meanwhile at ${Math.round((g.c[0] - (frame.originX || 0)) * k)},${Math.round((g.c[1] - (frame.originY || 0)) * k)}${l.length > 1 ? ', oldest first' : ''}: ${l.map((x) => (x.ms ? `${x.n} ${(x.ms / 1000).toFixed(1)} s` : x.n)).join(', ')}${wordy ? '' : `; now ${now}`}` });
+    lines.push({ wordy, again: g.again, line: `Meanwhile at ${Math.round((g.c[0] - (frame.originX || 0)) * k)},${Math.round((g.c[1] - (frame.originY || 0)) * k)}${g.again ? ', from its beginning' : ''}${l.length > 1 ? ', oldest first' : ''}: ${l.map((x) => (x.ms ? `${x.n} ${(x.ms / 1000).toFixed(1)} s` : x.n)).join(', ')}${wordy ? '' : `; now ${now}`}` });
   }
-  const told = lines.filter((x) => x.wordy); const plainly = lines.filter((x) => !x.wordy); return (plainly.length <= 6 ? lines : told).slice(-40).map((x) => x.line).join('\n'); // when everything moves, only words stand out
+  const told = lines.filter((x) => x.wordy || x.again); const plainly = lines.filter((x) => !x.wordy); return (plainly.length <= 6 ? lines : told).slice(-40).map((x) => x.line).join('\n'); // when everything moves, only words stand out, and what went on there before
 }
 
 /**
@@ -187,7 +204,7 @@ async function markCovered(native, snap, { most = 48, budgetMs = 120 } = {}) {
 /** Reads all three at the same time; what the computer cannot say is left out. */
 const inVain = new Set(); // windows of a browser that never said what is on their page
 const pageOf = (v) => { const s = v && v.snapshot; const n = s ? (s.elements || []).length : 0; return { n, page: !!s && s.elements.some((e) => e.kind === 'web area'), key: s ? `${(s.app || {}).pid}|${((s.windows || [])[0] || {}).title || ''}` : '' }; };
-async function readScreen({ agent, frame, before, told = false, isBrowser = () => false, budgetMs = 1200, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+async function readScreen({ agent, frame, before, told = false, kept = null, isBrowser = () => false, budgetMs = 1200, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const native = agent.native || {}; const began = Date.now(); const quiet = (p) => Promise.resolve(p).catch(() => null);
   const words = async () => { if (typeof native.ocr !== 'function') return null; const t0 = Date.now(); for (let fresh = true; Date.now() - t0 < budgetMs; fresh = false) { const r = await native.ocr(fresh ? { fresh, live: 10000 } : { fresh }); if (r && r.lines) return r.lines; if (!r || !r.pending) return null; await sleep(8); } return null; }; // read along from here on: the next time they are there already
   const forms = quiet(typeof native.shapes === 'function' ? native.shapes() : null);
@@ -208,6 +225,7 @@ async function readScreen({ agent, frame, before, told = false, isBrowser = () =
   // What came and went since the last time it was told.
   const past = typeof native.diary === 'function' ? await quiet(native.diary({ mark: told, ago: Date.now() - began, area: (snapshot && snapshot.windowFrame) || undefined, mask: hidden })) : null;
   const words1 = screenWords({ snapshot, lines: lines && lines.filter((l) => !hidden.some((f) => l.x < f.x + f.w && l.x + l.w > f.x && l.y < f.y + f.h && l.y + l.h > f.y)), menus: (m && m.items) || null, shapes: ((await forms) || {}).shapes || null, inks, frame, before, browser: isBrowser((snapshot && snapshot.app) || {}) });
-  words1.meanwhile = meanwhile(past && past.events, frame); return words1;
+  const web = snapshot && (snapshot.elements || []).find((e) => e.kind === 'web area' && e.frame && e.frame.w > 200); const bar = web && snapshot.elements.find((e) => /field/.test(e.kind) && e.center && e.center.y < web.frame.y && e.value);
+  words1.meanwhile = meanwhile(past && past.events, frame, kept, `${((snapshot && snapshot.app) || {}).pid || ''}|${bar ? bar.value : ''}`); return words1;
 }
 module.exports = { screenWords, markCovered, meanwhile, readScreen, shapesIn, standOut, groundOf };
