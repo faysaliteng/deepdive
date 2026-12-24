@@ -59,3 +59,15 @@ test('loop: a thing dragged by its name to a point of an old picture is not let 
   const p = await pc.do('drag', { name: 'Report', path: [[300, 300], [600, 400]], frame_id: undefined }); assert.strictEqual(p.ok, false); assert.match(p.reason, /frame/); assert.ok(pc.loop.status().running, 'and the job goes on');
   const s = await pc.do('drag', { name: 'Report', x2: 600, y2: 400 }); assert.strictEqual(s.ok, true, s.reason); assert.strictEqual(drags(pc).length, 1); await pc.end();
 });
+
+test('loop: while the person has the mouse, SwoopDive\'s pointer and sign stay as they are', async () => {
+  const me = person(); const seen = []; let pc = null; const hud = { cursor: (c) => seen.push(['pointer', c.x, c.y, pc.loop.status().paused]), label: (t) => seen.push(['sign', t, 0, pc.loop.status().paused]) };
+  let caret = 100; const field = { ...button('Note', 100, 100), kind: 'field', role: 'AXTextField' };
+  pc = computer({ controls: [field, button('Pay', 600, 400)], deps: { hud, monitor: me.monitor }, native: { caret: async () => ({ x: caret, y: 100, w: 2, h: 16, caret: true }) }, onSleep: () => { if (pauseAt && pc.now() > pauseAt) { pauseAt = 0; me.hand('key'); } } }); let pauseAt = 0;
+  await pc.begin('write a note and pay for it'); pc.after = (name) => { if (name === 'type') { caret += 60; if (pc.calls.filter((c) => c[0] === 'type').length === 2) me.hand('key'); } };
+  const r = await pc.do('type', { text: 'one two three four five six seven eight nine ten eleven' }); assert.strictEqual(r.ok, false); assert.match(r.reason, /took over/);
+  await until(() => pc.events.some((e) => e.kind === 'resumed')); assert.deepStrictEqual(seen.filter((x) => x[3]), [], 'nothing of SwoopDive moves while they are at it');
+  // The same in the moment before something is paid for: the sign goes on saying that it is paused.
+  pc.after = null; pauseAt = pc.now() + 500; const p = await pc.do('click', { x: 600, y: 400, target: 'Pay' }); assert.strictEqual(p.ok, false); assert.strictEqual(pc.clicks(), 0);
+  await until(() => pc.events.filter((e) => e.kind === 'resumed').length === 2); assert.deepStrictEqual(seen.filter((x) => x[3]), []); await pc.end();
+});

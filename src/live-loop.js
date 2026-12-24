@@ -159,7 +159,8 @@ function createLiveLoop(deps = {}) {
     fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, keyDelayMs = 20, swift = true, longTextDelayMs = 5, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, approvals = 'task', pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
-  const label = (t) => { try { hud.label && hud.label(t); } catch (_) {} };
+  let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
+  const label = (t) => { if (current && current.paused && !/^(your turn|waiting for your)/i.test(t)) { unsaid = t; return; } unsaid = null; try { hud.label && hud.label(t); } catch (_) {} };
   let menuUp = false; const menuOn = (items) => { if (!items.length && !menuUp) return; menuUp = items.length > 0; try { hud.menu && hud.menu(items); } catch (_) {} };
   const pulse = () => { try { hud.pulse && hud.pulse(); } catch (_) {} };
   /** A window of the host that floats over the screen goes out of the way of these points. */
@@ -168,6 +169,7 @@ function createLiveLoop(deps = {}) {
   /** The way of the pointer in ms: long enough to be followed with the eye, short enough not to be waited for. */
   const wayMs = (d) => (d < 3 ? 0 : Math.round(Math.min(170, 60 + d / 7)));
   const cursor = (x, y, text, ripple, ms) => {
+    if (current && current.paused) return; // they have the mouse, and their own arrow with it
     const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
     if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : 0; thereAt = now() + ms; }
     seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
@@ -1411,7 +1413,7 @@ function createLiveLoop(deps = {}) {
           if (e.type === 'input' && !r.asking && !fromCard) {
             r.lastUserInputAt = e.at || now();
             // Yield: what is queued was planned on frames older than this input; drop it (the nack path answers each).
-            if (!r.paused) { r.paused = true; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason: e.kind === 'key' ? 'you typed' : e.kind === 'scroll' ? 'you scrolled' : e.kind === 'click' ? 'you clicked' : 'you moved the mouse' }); log({ kind: 'pause', reason: e.kind }); for (const c of queue.splice(0, queue.length)) refuse(c); r.wakeUp(); }
+            if (!r.paused) { r.paused = true; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason: e.kind === 'key' ? 'you typed' : e.kind === 'scroll' ? 'you scrolled' : e.kind === 'click' ? 'you clicked' : 'you moved the mouse' }); log({ kind: 'pause', reason: e.kind }); for (const c of queue.splice(0, queue.length)) refuse(c); r.wakeUp(); }
           }
         };
         unsub = monitor.on(hand);
@@ -1431,7 +1433,7 @@ function createLiveLoop(deps = {}) {
           r.paused = false; r.timing.pausedMs += now() - t0;
           r.minFrame = r.seq + 1;
           emit({ type: 'swoopdive', kind: 'resumed', runId: r.runId, afterMs: now() - t0 });
-          log({ kind: 'resume', afterMs: now() - t0 });
+          if (unsaid != null) label(unsaid); log({ kind: 'resume', afterMs: now() - t0 });
           await sendFrame(true);
           try { r.session.sendText(`The user touched the mouse or keyboard; continue from frame ${lastSentFrame}.`); } catch (_) {}
         }
