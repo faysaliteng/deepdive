@@ -726,7 +726,10 @@ public static class Helper {
   }
   // The mouse is the person's. It is borrowed for the moment of a click, and it is back where they left it as soon as they
   // need it: at once while they are using it, otherwise at their first move, or when the job is over.
-  static readonly object hand = new object(); static bool beside = false, lent = false; static int handRun = 0; static Native.POINT theirs, seen; static long movedAt = -100000;
+  static readonly object hand = new object(); static bool beside = false, lent = false; static int handRun = 0; static Native.POINT theirs, seen, from, goal; static long movedAt = -100000, backAt = -100000;
+  /// A move of the hand that was on its way while the mouse was put back can land after it, at the place of the click: the pointer would stay there, as if they had gone there.
+  static bool Slipped(Native.POINT p) { return clock.ElapsedMilliseconds - backAt < 200 && Near(p, from, 40) && !Near(goal, from, 100); }
+  static bool Near(Native.POINT a, Native.POINT b, int d) { return Math.Abs(a.X - b.X) <= d && Math.Abs(a.Y - b.Y) <= d; }
   static Dictionary<string, object> Beside(bool on) {
     lock (hand) {
       if (on == beside) return D("ok", true);
@@ -743,13 +746,16 @@ public static class Helper {
       lock (hand) {
         if (run != handRun) return;
         Native.POINT p; if (!Native.GetCursorPos(out p)) continue;
-        int dx = p.X - seen.X, dy = p.Y - seen.Y; if (dx == 0 && dy == 0) continue;
+        int dx = p.X - seen.X, dy = p.Y - seen.Y; if (dx == 0 && dy == 0 && (lent || !Slipped(p))) continue;
+        if (!lent && Slipped(p)) { Native.SetCursorPos(goal.X, goal.Y); Native.GetCursorPos(out seen); movedAt = clock.ElapsedMilliseconds; continue; }
         movedAt = clock.ElapsedMilliseconds; if (lent) GiveBack(dx, dy); else seen = p;
       }
     }
   }
-  static void Borrow() { if (beside && !lent) { Native.GetCursorPos(out theirs); lent = true; } }
-  static void GiveBack(int dx, int dy) { if (!lent) return; lent = false; Native.SetCursorPos(theirs.X + dx, theirs.Y + dy); Native.GetCursorPos(out seen); }
+  static void Borrow() { if (beside && !lent) { Native.GetCursorPos(out theirs); if (Slipped(theirs)) theirs = goal; lent = true; } }
+  static void GiveBack(int dx, int dy) { if (!lent) return; lent = false; Native.GetCursorPos(out from); goal.X = theirs.X + dx; goal.Y = theirs.Y + dy; backAt = clock.ElapsedMilliseconds;
+    for (int k = 0; k < 5; k++) { Native.SetCursorPos(goal.X, goal.Y); Native.GetCursorPos(out seen); if (!Slipped(seen)) break; Thread.Sleep(1); }
+  }
   /// After a click, a drag or the wheel: the app has a moment to take it, then the mouse goes back to a hand that is on it.
   static void Used() {
     Native.GetCursorPos(out seen); if (!beside || clock.ElapsedMilliseconds - movedAt > 4000) return;
