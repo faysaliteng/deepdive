@@ -95,7 +95,7 @@ function readLine(line) {
   if (/^\d{1,4}[ ,]+\d{1,4}$/.test(s.trim())) return readLine(`click ${s.trim()}`); // a place and nothing else: the word before it got lost
   if (/^(?!done|stop)[a-z]+(?:[,!?…]|\.+)\s+\S/i.test(s)) return null; s = s.replace(/^([a-z]+)[.!…]+(?=\s|$)/i, '$1'); // "Wait, the list is not there yet." is talk; "wait." is not
   const m = /^([a-z]+)(?::?[ \t]?(.*))?$/i.exec(s.replace(/^(double|right)[-_ ]?click\b/i, '$1')); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = rest.trim();
-  const pair = () => { const i = rest.search(/\s=(?:\s|$)|=/); if (i < 0) return null; const j = rest.indexOf('=', i); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };
+  const pair = () => { let i = rest.search(/\s=(?:\s|$)/); if (i < 0) i = rest.indexOf('='); if (i < 0) return null; const j = rest.indexOf('=', i); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };
   const step = (o) => (o ? { steps: [o] } : null); const at = (o, more = {}) => step(o && { action: 'click', ...o, ...more });
   switch (verb) {
     case 'open': return t ? step({ action: 'open', app: bare(t) }) : null;

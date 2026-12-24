@@ -133,3 +133,7 @@ test('found: an answer written on the lines after "done Total |" is told, not lo
   for (const n of [1, 7]) { assert.deepStrictEqual(read('done Total |\nThe total is 42.', n).end, { how: 'done', proof: 'Total', say: 'The total is 42.' }); assert.strictEqual(read('done |\nMercury\nVenus\nMars', n).end.say, 'Mercury\nVenus\nMars'); assert.deepStrictEqual(read('stop\nIt is sold out.', n).end, { how: 'stop', say: 'It is sold out.' }); }
   assert.strictEqual(read('done Total\nI have looked at the page.').end.say, '', 'without the bar nothing is announced'); const r = read('done Total |\nclick Next'); assert.deepStrictEqual([r.end.say, r.steps.length], ['', 0]);
 });
+test('found: a field whose name has an equals sign in it is filled with what is behind the one between spaces', () => {
+  const f = (l) => one(l).map((s) => s.name || s.text); assert.deepStrictEqual(f('fill Filter (e.g. status=open) = status=closed'), ['Filter (e.g. status=open)', undefined, 'status=closed']); assert.deepStrictEqual(f('fill Search = a = b'), ['Search', undefined, 'a = b']); assert.deepStrictEqual(f('fill Name=Kim'), ['Name', undefined, 'Kim']); assert.deepStrictEqual(f('fill Code=a=b'), ['Code', undefined, 'a=b']);
+  assert.deepStrictEqual(f('fill Formula ==SUM(A1)'), ['Formula', undefined, '=SUM(A1)']); assert.deepStrictEqual(f('fill A1 = =SUM(B1:B4)'), ['A1', undefined, '=SUM(B1:B4)']);
+});
