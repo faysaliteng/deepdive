@@ -38,8 +38,8 @@ also where they win. It is also the computer use of [Akron Code](https://github.
 Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
-machines, where every change runs 40 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
-and it can make mistakes, so stay near the screen while it runs.
+machines, where every change runs 41 checks in real apps, and on Windows 11 in a virtual machine (ARM). Not yet on a Windows 10 PC, nor on a
+Windows 11 computer without a virtual machine. It does one job at a time, and it can make mistakes, so stay near the screen while it runs.
 
 ## See it work
 
@@ -316,7 +316,7 @@ Most of that time is the AI. In earlier rounds of the same day, with older versi
 that now and then. With Claude, the sum took 4.7 s (Haiku 5.5) and 5.6 s (Sonnet), on a Claude plan and without an API key.
 Try it: `node bin/swoopdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
 
-**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 40 checks with Calculator, Notepad, Edge, File Explorer and a terminal on both systems, with pictures.
+**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 41 checks with Calculator, Notepad, Edge, File Explorer and a terminal on both systems, with pictures.
 
 **One long job:** nine jobs in one prompt, one after the other without a stop, on the Mac: an appointment, a meeting with an invitation, a mail to answer, an app to install, a small program in VS Code, a mistake to find
 in another one, a Word document, a photo and a film. 24 December 2026, a version shortly before 0.10, on a Claude plan with the least thinking; everything made up, judged from the files and pages:
@@ -338,7 +338,7 @@ The same prompt for others, once each: open-skydive with Sonnet 9 of 9 in 732 s;
 
 **Long jobs as films:** [above](#see-it-work), with a real clock in the corner.
 
-The films are single runs, not averages. **Not proven yet:** it has never run on a Windows 10 or 11 PC, and nobody has run it through a large public test such as OSWorld yet.
+The films are single runs, not averages. **Not proven yet:** it has run on Windows 11 only in a virtual machine and never on Windows 10, and nobody has run it through a large public test such as OSWorld yet.
 
 ## How it compares
 
@@ -567,7 +567,7 @@ The name changed with version 0.8.0; the logo and the makers did not. "Deepdive"
 
 ### From npm
 
-> npm has SwoopDive from version 0.10.0 on. If the commands below end with "404 Not Found", that version is not published yet: take the
+> npm has SwoopDive from version 0.10.1 on. If the commands below end with "404 Not Found", that version is not published yet: take the
 > [app](#the-app), or install [from the source](#from-the-source).
 
 You need Node 20 or newer, and nothing else. On a Mac no Xcode: the helper that moves the mouse comes built in the package, for Apple and Intel chips. On Windows,
@@ -590,7 +590,7 @@ claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
 }
 ```
 
-**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.10.0` stays with that one.
+**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.10.1` stays with that one.
 On Linux it starts and lists its tools, but it cannot do jobs there yet.
 
 #### macOS permissions
@@ -815,9 +815,9 @@ npm test                              # every test, no network, no real home fol
 SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
-node test/windows-live.js pictures    # Windows only: 40 checks in real apps
+node test/windows-live.js pictures    # Windows only: 41 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.10.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.10.1.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.

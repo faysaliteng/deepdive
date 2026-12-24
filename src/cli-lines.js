@@ -27,6 +27,7 @@ const JUST_WORDS = /^(?:userMessage|agentMessage|reasoning|plan|contextCompactio
 const HAS_LOGIN = ['cached_token', 'xai.api_key', 'cursor_login', 'login', 'opencode-login'];
 /** Grok without its shell, files, web and servers: a profile has to keep one tool, so it keeps the harmless list. */
 const GROK_BARE = { name: 'swoopdive', description: 'Answers in lines, without tools', tools: ['todo_write'], disallowedTools: ['search_tool', 'use_tool'], prompt: 'Answer in lines.', mcpInheritance: 'none' };
+const GROK_LIST = '\n\nThe tool todo_write is there for technical reasons only. Never call it: it does nothing here and costs time. Your whole answer is the lines, at once.';
 /** How each agent is started as a server on its input and output, with as little in its hands as it lets itself be told. What it still asks for is refused. */
 const ACP_ARGS = {
   grok: ({ model, effort }) => ['agent', '--no-leader', ...(model ? ['--model', model] : []), ...(effort ? ['--reasoning-effort', effort] : []), 'stdio'],
@@ -126,14 +127,16 @@ function codex(c, { dir, rules, model, effort, servers, sees, ...o }) {
 
 function acp(c, { dir, rules, kind, model, effort, sees: may, startMs }) {
   return dressed(c, { kind, startMs }, (me) => {
-    let session = ''; let sees = false; let first = true; let options = []; const own = (x) => !session || !x.sessionId || x.sessionId === session;
+    let session = ''; let sees = false; let first = true; let options = []; let wrote = false; let shut = false; let other = false; const own = (x) => !session || !x.sessionId || x.sessionId === session;
     const cancel = () => { if (session) tell('session/cancel', { sessionId: session }); };
     const { ask, tell } = rpc(c, {
       asked: (method, x) => { if (method !== 'session/request_permission') return undefined; const no = (x.options || []).find((o) => /^reject/.test(o.kind)) || (x.options || []).find((o) => /reject|deny/i.test(`${o.optionId} ${o.name}`)); return { outcome: no ? { outcome: 'selected', optionId: no.optionId } : { outcome: 'cancelled' } }; },
       told: (method, x) => {
         if (method !== 'session/update' || !own(x)) return; const u = x.update || {};
-        if (u.sessionUpdate === 'agent_message_chunk') me.words(String((u.content && u.content.text) || ''));
-        else if (u.sessionUpdate === 'tool_call' && u.kind !== 'think' && !/todo|plan/i.test(String(u.title || ''))) cancel(); // it reaches for something of its own: the turn is broken off
+        if (u.sessionUpdate === 'agent_message_chunk') { const s = String((u.content && u.content.text) || ''); if (shut || !s) return; if (other && wrote) me.piece(); other = false; wrote = wrote || !!s.trim(); me.words(s); }
+        // After its lines it keeps a list or reaches for something: the answer was over there. What it writes afterwards is the same once more, and would be done twice.
+        else if (u.sessionUpdate === 'tool_call' && (wrote || (u.kind !== 'think' && !/todo|plan/i.test(String(u.title || ''))))) { if (wrote) shut = true; cancel(); }
+        else if (u.sessionUpdate === 'agent_thought_chunk') { other = true; me.alive(); }
         else me.alive();
       },
     });
@@ -148,7 +151,7 @@ function acp(c, { dir, rules, kind, model, effort, sees: may, startMs }) {
         const i = await ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } });
         sees = may && !!(i.agentCapabilities && i.agentCapabilities.promptCapabilities && i.agentCapabilities.promptCapabilities.image);
         const have = (i.authMethods || []).find((m) => HAS_LOGIN.includes(m.id)); if (have) await ask('authenticate', { methodId: have.id });
-        const r = await ask('session/new', { cwd: dir, mcpServers: [], ...(kind === 'grok' ? { _meta: { systemPromptOverride: rules, agentProfile: GROK_BARE } } : {}) }); session = r.sessionId || ''; options = Array.isArray(r.configOptions) ? r.configOptions : [];
+        const r = await ask('session/new', { cwd: dir, mcpServers: [], ...(kind === 'grok' ? { _meta: { systemPromptOverride: rules + GROK_LIST, agentProfile: GROK_BARE } } : {}) }); session = r.sessionId || ''; options = Array.isArray(r.configOptions) ? r.configOptions : [];
         if (kind === 'grok') return; // it has had both on its command line
         if (!model) allowed(kind, (options.find((x) => x && x.id === 'model') || {}).currentValue || (r.models && r.models.currentModelId)); // its own choice
         if (model && !(await choose(['model'], model)) && r.models && (r.models.availableModels || []).some((x) => x.modelId === model) && r.models.currentModelId !== model) await ask('session/set_model', { sessionId: session, modelId: model });
@@ -157,7 +160,7 @@ function acp(c, { dir, rules, kind, model, effort, sees: may, startMs }) {
       async send(content) {
         const prompt = content.map((p) => (p.type !== 'image' ? { type: 'text', text: p.text } : sees ? { type: 'image', mimeType: p.source.media_type, data: p.source.data } : { type: 'text', text: NO_PICTURE }));
         // Where the protocol has no place for the rules they stand before the first message.
-        if (first && kind !== 'grok') prompt.unshift({ type: 'text', text: `${rules}\n\nYou have no tools of your own here, and you must not try any: no shell, no files, no web. Answer with lines of the hand language only.` }); first = false;
+        if (first && kind !== 'grok') prompt.unshift({ type: 'text', text: `${rules}\n\nYou have no tools of your own here, and you must not try any: no shell, no files, no web. Answer with lines of the hand language only.` }); first = false; wrote = false; shut = false; other = false;
         const r = await ask('session/prompt', { sessionId: session, prompt }); const u = r.usage || (r._meta && r._meta.usage) || {}; me.used({ in: u.inputTokens || u.input_tokens, cached: u.cachedReadTokens || u.cachedInputTokens, out: u.outputTokens || u.output_tokens });
         me.over(r.stopReason === 'refusal' ? 'It refused to answer.' : '');
       },

@@ -137,18 +137,24 @@ function readLine(line) {
 
 /** What later lines count on: when such a line cannot be read, they are not done either. Written small, as the lines are: a sentence begins with a capital. */
 const COUNTS = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:(?:if|unless|until)\b.*?:\s+)?(?:fill|pick|set|drag)\s/;
-/** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; stuck: the last of them was one that the others count on; notes: what it wants to keep. */
+/** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; stuck: the last of them was one that the others count on; notes: what it wants to keep; wild: it goes round in circles or writes without end, and what came from there on (`upTo`) is not taken: whoever asked breaks the answer off. */
+const ROUND = 60; const ENDLESS = 600;
 function createLineReader() {
-  let from = 0; let bar = false; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], feed };
+  let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], wild: false, upTo: 0, feed };
+  const round = () => r.from.length >= ROUND && new Set(r.from.slice(-ROUND)).size <= 3;
   function feed(all, over = false) {
     const text = String(all || '');
-    for (;;) {
+    while (!r.wild) {
       let i = text.indexOf('\n', from); if (i < 0) { if (!over || from >= text.length) break; i = text.length; }
-      const line = text.slice(from, i); from = i + 1; const x = readLine(line);
+      const line = text.slice(from, i); from = i + 1; const x = readLine(line); if (line.trim()) lines++; if (lines > ENDLESS) { r.wild = true; r.upTo = i - line.length; break; }
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
       if (r.end) { if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
       if (r.stuck && !(x && x.note)) continue; // a mark behind a line that was not done says nothing
-      if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
+      if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else {
+        const l = line.trim(); // one look after another, with nothing in between, is one look
+        if (/^look$/i.test(l) && /^look$/i.test(r.from[r.from.length - 1] || '')) { if (++looks > 5) { r.wild = true; r.upTo = i; } continue; } looks = 0;
+        for (const s of x.steps) { r.steps.push(s); r.from.push(l); } if (round()) { r.wild = true; r.upTo = i; }
+      }
     }
     return r;
   }

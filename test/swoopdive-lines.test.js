@@ -149,3 +149,12 @@ test('lines: each time something new stands at a place, the line is done with it
   assert.deepStrictEqual(readLine('each 591 240 x10: click {text}').steps, [{ action: 'click', name: '{text}', each: [591, 240], times: 10 }]);
   assert.deepStrictEqual(readLine('each 30, 40: type {text}\\n').steps, [{ action: 'type', text: '{text}\n', each: [30, 40], times: 1 }]); assert.equal(readLine('each 30 40 x3: fill Name = {text}'), null, 'three strokes are not one step');
 });
+
+test('A reader takes no more of an answer that goes round in circles or has no end', () => {
+  const { createLineReader } = require('../src/hand-lines');
+  const looks = createLineReader().feed(`click "A"\n${'look\n'.repeat(500)}`); assert.deepEqual([looks.wild, looks.steps.length], [true, 2]);
+  const two = createLineReader().feed('look\nlook\nclick "A"\nlook\n'); assert.deepEqual([two.wild, two.steps.map((s) => s.action)], [false, ['look', 'click', 'look']], 'two looks running are one');
+  const pair = createLineReader().feed('look\nwait 500 ms\n'.repeat(400)); assert.equal(pair.wild, true); assert.ok(pair.steps.length <= 60);
+  const long = createLineReader().feed(Array.from({ length: 5000 }, (_, i) => `click ${i} 5\n`).join('')); assert.equal(long.wild, true); assert.equal(long.steps.length, 600);
+  const drawn = createLineReader().feed(Array.from({ length: 200 }, (_, i) => `drag ${i} 5 -> ${i} 90\n`).join('')); assert.deepEqual([drawn.wild, drawn.steps.length], [false, 200], 'a long drawing is no circle');
+});

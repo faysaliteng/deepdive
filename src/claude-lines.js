@@ -45,8 +45,9 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
     let done; let fail; const t = { text: '', stop: '', used: null }; me.free = new Promise((r) => { t.free = r; }); me.turn = t; let timer = null;
     const answer = new Promise((yes, no) => { done = yes; fail = no; });
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error(`${name === 'Claude Code' ? 'Claude' : name} did not answer.`)), silentMs); };
-    let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
-    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
+    const kept = () => !!(signal.reason && signal.reason.kept); // broken off, but what came until then was carried out
+    let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, kept() ? 0 : 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
+    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim() && !kept()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
     t.lost = (e) => { fail(e); rest(); };
     t.hear = (m) => {
       alive(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; } if (e && /^message/.test(e.type)) t.used = fromClaude(t.used, e);

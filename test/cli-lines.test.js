@@ -126,3 +126,25 @@ test('a program that starts and then hangs is given up on soon, in plain words, 
     assert.deepEqual([out.status, out.code, out.message, w.did.length], ['failed', 'live_error', `${name} did not answer.`, 0]); assert.ok(Date.now() - t0 < 3000); assert.ok(f.made.every((c) => c.dead), 'and none is left running');
   }
 });
+
+test('Grok writes its lines, ticks them off in a list of its own and writes them once more: they are done once', async () => {
+  const say = (c, x) => c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: x } } }); let cut = null;
+  const twice = (c) => new Promise((r) => { cut = () => r({ stopReason: 'cancelled' }); say(c, 'click "Next"\n'); say(c, 'click "Save"'); c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'tool_call', title: 'todo_write', kind: 'think' } }); setTimeout(() => { say(c, 'click "Next"\nclick "Save"'); r({ stopReason: 'end_turn' }); }, 60); });
+  const w = screen(); const f = acp([twice, JOB[1]]); const d = createCliLines({ kind: 'grok', command: '/x/grok', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn });
+  const out = await d.run({ task: 'Press Next, then Save.' }); d.close(); assert.equal(typeof cut, 'function');
+  assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save']); assert.match(f.said('session/new')[0]._meta.systemPromptOverride, /Never call it/);
+});
+
+test('A list of its own before the first line is no answer: the lines after it count', async () => {
+  const late = (c) => { const up = (u) => c.tell('session/update', { sessionId: 's1', update: u }); up({ sessionUpdate: 'tool_call', title: 'todo_write', kind: 'think' }); up({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'now' } }); up({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JOB[0] } }); return { stopReason: 'end_turn' }; };
+  const w = screen(); const f = acp([late, JOB[1]]); const d = createCliLines({ kind: 'grok', command: '/x/grok', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn }); const out = await d.run({ task: 'Press Next, then Save.' }); d.close();
+  assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save']); assert.equal(f.said('session/cancel').length, 0);
+});
+
+test('An answer that goes round in circles is broken off, and what stood before it counts', async () => {
+  let over = null; let wrote = 0; const endless = (c) => new Promise((r) => { const say = (x) => c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: x } } }); let t = null; over = () => { clearInterval(t); r({ stopReason: 'cancelled' }); }; say('click "Next"\n'); t = setInterval(() => { wrote++; say('look\n'); }, 2); });
+  const w = screen(); const f = acp([endless, 'click "Save"\n', JOB[1]]); const spawnFn = (...a) => { const c = f.spawnFn(...a); const write = c.stdin.write; c.stdin.write = (l) => { if (/"session\/cancel"/.test(l) && over) over(); return write(l); }; return c; };
+  const d = createCliLines({ kind: 'grok', command: '/x/grok', env: {}, home: empty, tools: () => w.tools, spawnFn }); const out = await d.run({ task: 'Press Next, then Save.' }); d.close();
+  assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save']); assert.ok(wrote < 200, `${wrote} lines`); assert.ok(out.ms < 20000);
+  const told = JSON.stringify(f.said('session/prompt')[1]); assert.match(told, /went round in circles/); assert.doesNotMatch(told, /not one line of it was carried out/);
+});

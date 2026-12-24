@@ -5,7 +5,7 @@
  * started the way an MCP client does it. Without --real nothing on the screen is touched: it only says hello, lists the tools and asks for the
  * helper's state. --real (for machines nobody works at) also starts a job in Notepad and wants a picture back; Windows only.
  *
- *   npm pack && node test/npm-install-check.js swoopdive-0.10.0.tgz [--real]
+ *   npm pack && node test/npm-install-check.js swoopdive-0.10.1.tgz [--real]
  */
 const { spawn, spawnSync, execFileSync } = require('child_process'); const crypto = require('crypto'); const fs = require('fs'); const os = require('os'); const path = require('path');
 
