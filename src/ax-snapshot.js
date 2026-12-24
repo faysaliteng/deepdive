@@ -120,17 +120,17 @@ function buildSnapshot(raw, o = {}) {
   let must = picked.length > maxElements ? picked.filter((n) => n.focused === true || onTop(n)).slice(0, maxElements) : []; const keep = new Set(must); must = must.length;
   // Areas that say nothing of what is in them: a photo, a map, a drawing.
   const box = focusedWin && hasFrame(focusedWin) ? focusedWin : null; const pictures = box ? nodes.filter((n) => /^AX(?:Image|Canvas|LayoutArea)$/.test(n.role) && hasFrame(n) && !n.off && n.w * n.h >= box.w * box.h * 0.2 && !outside(n)).slice(0, 4).map((n) => ({ x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h), ...(labelOf(n) ? { name: labelOf(n) } : {}) })) : [];
-  const seen = new Set();
+  const seen = new Set(); let more = false; // left out for lack of room; what is only merged is not missing
   const elements = [];
   for (const n of picked) {
-    const kept = keep.has(n); if (kept) must--; else if (keep.size && elements.length >= maxElements - must) continue;
+    const kept = keep.has(n); if (kept) must--; else if (keep.size && elements.length >= maxElements - must) { more = true; continue; }
     // Two nodes with the same words at the same spot (a row and its own text) show once; the
     // first in reading order (the container) keeps the id. Unlabelled nodes are never merged.
     const words = clip(n.title || n.desc || n.value || n.placeholder || '', 200).toLowerCase();
     const key = words ? `${words}@${Math.round(n.x / 4)},${Math.round(n.y / 4)}` : '';
     if (key && seen.has(key)) continue;
     if (key) seen.add(key);
-    if (elements.length >= maxElements) break;
+    if (elements.length >= maxElements) { more = true; break; }
     const win = windowOf(n);
     const secure = isSecureNode(n);
     elements.push({
@@ -206,7 +206,7 @@ function buildSnapshot(raw, o = {}) {
     focus,
     sheet,
     focusKnown,
-    stats: { nodes: nodes.length, inspected: Number(raw && raw.inspected) || nodes.length, timedOut: Boolean(raw && raw.timedOut), truncated: Boolean(raw && raw.truncated) || picked.length > elements.length, treeIncomplete: Boolean(raw && (raw.timedOut || raw.truncated)), elapsedMs: Number(raw && raw.elapsedMs) || 0 },
+    stats: { nodes: nodes.length, inspected: Number(raw && raw.inspected) || nodes.length, timedOut: Boolean(raw && raw.timedOut), truncated: Boolean(raw && raw.truncated) || more, treeIncomplete: Boolean(raw && (raw.timedOut || raw.truncated)), elapsedMs: Number(raw && raw.elapsedMs) || 0 },
     resolve(id) { return byId.get(String(id || '').trim().toLowerCase()) || null; },
     /**
      * The one element whose own label (else value) is exactly `label`, case-insensitively; a `kind` narrows twins

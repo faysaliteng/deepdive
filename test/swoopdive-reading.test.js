@@ -138,3 +138,9 @@ test('a window on a screen that stands above the one with the menu bar: its text
   const told = (top) => screenWords({ snapshot: buildSnapshot(raw([N(0, -1, 'AXWindow', 'Report', 0, top + 40, 1000, 700), N(1, 0, 'AXButton', 'Next', 20, top + 60, 60, 24)])), menus, frame: { ...FRAME, originY: top }, lines: [line('Total of all shops', top + 300), line('Battery', 4)] }).text;
   assert.match(told(-800), /"Next" button 50,72/); assert.match(told(-800), /"Total of all shops" 200,308/); assert.match(told(0), /"Total of all shops" 200,308/); assert.doesNotMatch(told(0), /Battery/);
 });
+
+test('"more elements exist" is only said when some were left out, not when a control and its own text were told as one', () => {
+  const { renderSnapshot } = require('../src/ax-snapshot'); const nodes = [N(0, -1, 'AXWindow', 'W', 0, 0, 900, 700), ...Array.from({ length: 12 }, (_, k) => [N(1 + 2 * k, 0, 'AXButton', `Key ${k}`, 10, 40 * k, 80, 30), T(2 + 2 * k, 1 + 2 * k, `Key ${k}`, 10, 40 * k)]).flat()];
+  const all = buildSnapshot(raw(nodes)); assert.strictEqual(all.elements.filter((e) => /Key/.test(e.label)).length, 12); assert.strictEqual(all.stats.truncated, false); assert.doesNotMatch(renderSnapshot(all), /more elements exist/);
+  const few = buildSnapshot(raw(nodes), { maxElements: 10 }); assert.strictEqual(few.stats.truncated, true); assert.match(renderSnapshot(few), /more elements exist/);
+});
