@@ -30,6 +30,13 @@ function made(answers, says = [], o = {}) {
 const unmarked = (m) => JSON.parse(JSON.stringify(m, (k, v) => (k === 'cache_control' ? undefined : v)));
 const START = ['swoopdive_start', { task: 't' }]; const NEXT = ['swoopdive_step', { action: 'click', name: 'Next' }]; const END = ['swoopdive_finish', { result: 'Ready', say: 'It is ready.' }]; const OVER = 'Job ended (done): Ready [3 actions, 1.0 s]';
 
+test('Claude with a key thinks harder as well once it wanted to give up', async () => {
+  const f = require('../src/formats'); assert.deepStrictEqual([f.anthropic.wish('claude-x'), f.anthropic.wish('claude-x', true)], [{ output_config: { effort: 'low' } }, { output_config: { effort: 'high' } }]); assert.deepStrictEqual(f.openai.wish('some-model', true), {});
+  const screen = (s) => ({ content: [{ type: 'text', text: 'Done.' }], screen: s, whole: true, rich: true }); const asked = []; const answers = ['stop I cannot find the way.', 'click Next', 'done Finished | It is finished.'];
+  const tools = { news: () => ({ done: Promise.resolve(null), quiet: async () => null }), anew() {}, begin: () => ({ push() {}, end: async () => screen('"Finished" text 9,9'), drop: async () => {} }), call: async (name) => (name === 'swoopdive_finish' ? { content: [{ type: 'text', text: 'Job ended (done): it is there. [1 actions, 0.1 s]' }] } : name === 'swoopdive_stop' ? { content: [{ type: 'text', text: 'Stopped.' }] } : screen('"Next" button 5,5')) };
+  const d = createChatDriver({ baseUrl: 'https://api.anthropic.com/v1', apiKey: KEY, model: 'claude-x', format: 'anthropic', hands: 'lines', tools: () => tools, retryMs: 1, fetchFn: async (u, q) => { asked.push(JSON.parse(q.body).output_config.effort); return stream([answers[Math.min(asked.length, 3) - 1]]); } });
+  const r = await d.run({ task: 'Go through it', onEvent() {} }); assert.strictEqual(r.status, 'done', r.message); assert.deepStrictEqual(asked, ['low', 'high', 'low']);
+});
 test('any AI: a job in the Anthropic format: address, key, tools, results and pictures as it wants them', async () => {
   const x = made([[{ think: 'sig1' }, 'I look.', ['swoopdive_start', { task: 't', app: 'Notes' }]], [['swoopdive_step', { action: 'type', text: 'héllo' }]], [END]], ['Started. Picture 1, 8×5 pixels.', { isError: true, content: [{ type: 'text', text: 'Not done: no field. Picture 2, 8×5 pixels.' }, PIC] }, OVER]);
   const r = await x.run('write hello', { context: 'This was spoken.' }); assert.deepStrictEqual([r.status, r.message], ['done', 'It is ready.']); assert.strictEqual(x.urls[0], 'https://api.anthropic.com/v1/messages'); const h = x.headers[0]; assert.deepStrictEqual([h['x-api-key'], h.authorization, h['anthropic-version']], [KEY, undefined, '2023-06-01']);

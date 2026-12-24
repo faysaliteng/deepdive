@@ -16,9 +16,10 @@ const FULL = 'The talk before this was closed because it had become long.';
  * @param {Function} o.tools    → SwoopDive's tools: { call, begin, news, anew }
  * @param {string} [o.model]    a Claude model or alias
  * @param {string} [o.effort]   low | medium | high
+ * @param {string} [o.harder]   how hard it thinks once it wanted to give up, until another page is there
  * @param {number} [o.slowMs]   nothing at all for so long: another process is asked as well (sooner, once it is known how fast this model begins)
  */
-function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, slowMs = 15000, maxRounds = 2000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now }) {
+function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, slowMs = 15000, maxRounds = 2000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now }) {
   let ready = null; let live = null; let kept = [];
 
   function start() {
@@ -54,6 +55,7 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
       const bad = m.is_error || (m.subtype && m.subtype !== 'success'); if (bad && !signal.aborted) fail(new Error(plain(String(m.result || (Array.isArray(m.errors) ? m.errors.join(' ') : '') || m.subtype || '')))); else done({ text: t.text || String(m.result || ''), calls: [], stop: t.stop, counts: () => { me.unused = false; } }); rest();
     };
     if (signal.aborted) { fail(signal.reason || new Error('broken off')); rest(); return answer; }
+    const want = me.want || effort; if (want !== (me.effort || effort)) { me.effort = want; say(me, { type: 'control_request', request_id: `e${now()}`, request: { subtype: 'apply_flag_settings', settings: { effortLevel: want } } }); } // the same talk goes on; a Claude Code that does not know this only says so
     signal.addEventListener('abort', off, { once: true }); alive(); say(me, { type: 'user', message: { role: 'user', content } }); return answer;
   }
 
@@ -101,7 +103,7 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
             for (const x of [soon, late]) if (x.unref) x.unref();
           };
           const begin = (who, what) => {
-            const r = { who, heard: false, over: false }; on.push(r);
+            const r = { who, heard: false, over: false }; on.push(r); who.want = talk.hard ? harder : effort;
             turn(who, what, signal, (x) => { take(r); if (won === r) grow(x); }, () => { r.heard = true; begins.push(now() - t1); if (begins.length > 15) begins.shift(); }, count)
               .then((m) => { take(r); if (won === r) yes(m); }, (e) => { r.over = true; if (won ? won !== r : !signal.aborted && on.some((o) => !o.over)) return; if (!won) take(on[0]); no(e); });
           };

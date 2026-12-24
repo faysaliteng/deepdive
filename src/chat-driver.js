@@ -64,7 +64,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
   const bend = {}; // what this service has refused once, it is not asked for again
   const clean = (t) => { let s = String(t || ''); if (apiKey) s = s.split(apiKey).join('(key)'); return s.replace(/\s+/g, ' ').trim().slice(0, 300); };
   const headers = () => ({ 'content-type': 'application/json', ...f.headers(apiKey, base) });
-  const wish = () => (bend.plain ? {} : f.wish(model));
+  const wish = (talk) => (bend.plain ? {} : f.wish(model, !!(talk && talk.hard)));
 
   let kept = []; // jobs that went well, when nobody else keeps them
   const firsts = []; // how long the first word took, the last times
@@ -77,7 +77,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
       const m = { text: '', calls: [], used: null }; const read = f.read(m); const t0 = Date.now(); let first = true; alive(wait);
       const take = (j) => { if (j.error || j.type === 'error') { const e = j.error || {}; const t = clean(e.message || (typeof e === 'string' ? e : JSON.stringify(e))); throw failure(t, { again: /overloaded|rate_limit/.test(e.type || '') && !x.begun, door: /endpoint|route/i.test(t) }); } read(j); };
       try {
-        const o = { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ ...f.body({ model, talk, tools, bend }), ...wish() }) }; const line = fetchFn === plainFetch ? steadyLine() : null; if (line) o.dispatcher = line;
+        const o = { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ ...f.body({ model, talk, tools, bend }), ...wish(talk) }) }; const line = fetchFn === plainFetch ? steadyLine() : null; if (line) o.dispatcher = line;
         const r = await fetchFn(`${base}${f.path}`, o);
         x.opened = true; alive(); const type = r.headers.get('content-type') || '';
         if (!r.ok) throw failure('refused', { answer: { status: r.status, t: clean(await r.text().catch(() => '')) } });

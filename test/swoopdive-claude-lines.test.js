@@ -37,6 +37,12 @@ test('a fault of Claude Code ends the job with a plain sentence, not with a faul
   assert.equal(r.status, 'failed'); assert.doesNotMatch(r.message, /is not a function|undefined/); assert.ok(r.message.length > 5);
   const g = fake([(c, say, gone) => { c.stderr.emit('data', 'Please run /login'); gone(); }]); const q = await make(g, desk(['"Next" button 5,5'])).run({ task: 'x' }); assert.equal(q.status, 'failed'); assert.doesNotMatch(q.message, /is not a function|undefined/);
 });
+test('it thinks harder only when it wants to give up, and only until another page is there', async () => {
+  const f = fake(['click Next\n', 'stop I cannot find the way.', 'click Next\n', 'click Next\n', 'done Finished | It is finished.\n']); const page = (s, whole) => ({ content: [{ type: 'text', text: 'Done.' }], screen: s, whole, rich: true }); const t = desk(['"Next" button 5,5']); let n = 0;
+  t.begin = () => ({ push() {}, end: async () => [page('A part is new.', false), page('A part is new again.', false), page('Another page.', true)][n++], drop: async () => {} });
+  const r = await make(f, t).run({ task: 'Go through it', onEvent() {} }); assert.equal(r.status, 'done', r.message); assert.equal(f.made.length, 1); assert.equal(f.made[0].args[f.made[0].args.indexOf('--effort') + 1], 'low');
+  const all = f.made[0].heard.map((m) => (m.type === 'user' ? 'asked' : m.request.settings.effortLevel)); assert.deepEqual(all, ['asked', 'asked', 'high', 'asked', 'asked', 'low', 'asked']); assert.ok(f.made[0].heard.filter((m) => m.type !== 'user').every((m) => m.type === 'control_request' && m.request.subtype === 'apply_flag_settings'));
+});
 test('a question that gets stuck goes to another process, with all that the first one knew', async () => {
   const f = fake(['click Next\n', () => {}, 'done Finished | It is finished.\n']); const t = desk(['"Next" button 5,5', '"Finished" text 9,9']); const t0 = Date.now(); const r = await make(f, t, { slowMs: 60 }).run({ task: 'Go on to the end' });
   assert.equal(r.status, 'done', r.message); assert.ok(Date.now() - t0 < 3000); assert.equal(f.made.length, 2); const said = f.made[1].heard.filter((m) => m.type === 'user').map(text); assert.equal(said.length, 1); assert.match(said[0], /Go on to the end/); assert.match(said[0], /The lines you wrote last:\nclick Next/); assert.match(said[0], /"Finished" text/); assert.ok(f.made[0].ended, 'the stuck one is closed');

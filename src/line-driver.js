@@ -35,7 +35,8 @@ const plain = (t) => String(t).replace(/Picture \S+, \d+×\d+ pixels\.?/g, '').r
 
 async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint = '', did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
   const talk = f.talk({ system: LINES + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
-  talk.quick = true; let open = true; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
+  // As little thinking as there is, for the flow. Only when the AI wants to give up does it think harder, until another page is there (`hard`).
+  talk.quick = true; talk.hard = false; let open = true; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
   let cut1 = null; const drop = () => { if (live) { cut1 = live; live.drop().catch(() => {}); live = null; } };
   // Lines that were carried out before the answer broke off or the job was stopped: who watches the job must hear of them too.
   const doneOf = async (run, reader, t1) => {
@@ -49,7 +50,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
   const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.');
   { const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); talk.told({ said: '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
-  let late = null; const tell = (o, pic, words) => { if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; talk.told(o, pic, words); };
+  let late = null; const tell = (o, pic, words) => { if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
   let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = '';
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
@@ -82,7 +83,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (!sent && last && last.how === 'done' && !last.proof && last.say && acted && t.shows) { const q = [...last.say.matchAll(/["“”„«»‘]([^"“”„«»‘’]{4,})["“”«»’]/g)].map((x) => x[1].trim()).filter((x) => x.length > 7 || /[\s\d]/.test(x)).sort((x, y) => y.length - x.length); last.proof = [...q, last.say].find((x) => t.shows(x)) || ''; }
     const over = async (say) => end('done', say || (proven && proven.message) || 'Done.');
     // One thing that cannot be done is not yet the end of the job: only somebody who stays with it gives up.
-    if (!sent && last && last.how === 'stop' && open && !words.length && stops++ < 1) { onEvent({ kind: 'model_text', text: last.say || '' }); tell({ said: '(Do not give up yet. Do the most likely thing, go round it, or go on with the rest: often the next part comes by itself. Write the next lines. Only when really nothing of the job can be done any more, write stop once again.)' }, null, []); continue; }
+    if (!sent && last && last.how === 'stop' && open && !words.length && stops++ < 1) { onEvent({ kind: 'model_text', text: last.say || '' }); talk.hard = true; tell({ said: '(Do not give up yet. Do the most likely thing, go round it, or go on with the rest: often the next part comes by itself. Write the next lines. Only when really nothing of the job can be done any more, write stop once again.)' }, null, []); continue; }
     if (!sent && last && last.how === 'stop' && !words.length) return end('failed', last.say || 'It cannot be done.'); if (sent) stops = 0;
     // The answer to something that needed no computer, or the closing sentence of a job that is proven already.
     if (!sent && last && last.how === 'done' && !words.length && ((!open && proven && proven.status === 'done') || (!acted && !last.proof))) return over(last.say);

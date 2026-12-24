@@ -131,7 +131,7 @@ const anthropic = {
       messages: talk.messages.map((m, i) => (i === last && m.role === 'user' ? { ...m, content: m.content.map((b, k) => (k === m.content.length - 1 ? { ...b, ...mark } : b)) } : m)),
     };
   },
-  wish: (model) => (/claude/i.test(model) ? { output_config: { effort: 'low' } } : openai.wish(model)),
+  wish: (model, hard = false) => (/claude/i.test(model) ? { output_config: { effort: hard ? 'high' : 'low' } } : openai.wish(model)),
   read(m) {
     m.blocks = []; const parts = []; m.first = () => { const i = m.blocks.findIndex((b) => b && b.type === 'tool_use'); return i < 0 ? null : { id: m.blocks[i].id, name: m.blocks[i].name, args: parts[i] || '' }; };
     const close = (i) => { const b = m.blocks[i]; if (!b || b.type !== 'tool_use' || b.closed) return; const raw = parts[i] || ''; b.closed = true; const c = { id: b.id, name: b.name, args: raw || JSON.stringify(b.input || {}) }; b.input = object(c.args) || {}; m.calls.push(c); };
