@@ -73,6 +73,11 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
   [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
   [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanEx(char c, IntPtr layout);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKeyEx(uint code, uint type, IntPtr layout);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, StringBuilder b, int size, uint flags, IntPtr layout);
+  [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
+  [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
   [StructLayout(LayoutKind.Sequential)] public struct GUITHREADINFO { public int cbSize, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public RECT rcCaret; }
   [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO i);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
@@ -341,7 +346,16 @@ public static class Helper {
     IntPtr f = Native.GetForegroundWindow();
     return f == h || Native.GetAncestor(f, 3) == h; // 3: the owner's root, so an app's dialog counts as the app
   }
+  /// The open Start menu, the search and the panels at the edge lie over every window and keep the keyboard, until Escape closes them.
+  static void CloseMenus() {
+    for (int k = 0; k < 3; k++) {
+      IntPtr f = Native.GetForegroundWindow(); if (f == IntPtr.Zero) return; string name = ProcOf(PidOf(f))[1].ToLowerInvariant();
+      if (name.IndexOf("searchhost") < 0 && name.IndexOf("startmenuexperiencehost") < 0 && name.IndexOf("shellexperiencehost") < 0 && name.IndexOf("searchapp") < 0 && name.IndexOf("shellhost") < 0) return;
+      Press(KeyInput(0x1B, false), KeyInput(0x1B, true)); Mark(); for (int i = 0; i < 40 && Native.GetForegroundWindow() == f; i++) Thread.Sleep(10);
+    }
+  }
   static bool Raise(IntPtr h) {
+    if (!Front(h)) try { CloseMenus(); } catch (HelperError) { }
     bool silent = Mute(h); if (Native.IsIconic(h)) { if (silent) Native.ShowWindowAsync(h, 9); else Native.ShowWindow(h, 9); }
     for (int k = 0; k < (silent ? 2 : 4) && !Front(h); k++) {
       if (k == 0) Native.SetForegroundWindow(h);
@@ -862,6 +876,27 @@ public static class Helper {
     throw new HelperError("not_target", "the focused window is not process " + pid);
   }
   static Native.INPUT CharInput(char c, bool up) { Native.INPUT a = new Native.INPUT(); a.type = 1; a.u.ki.wScan = c; a.u.ki.dwFlags = up ? 6u : 4u; a.u.ki.dwExtraInfo = MARK; return a; }
+  static IntPtr KeysGo() { Native.GUITHREADINFO g = new Native.GUITHREADINFO(); g.cbSize = Marshal.SizeOf(typeof(Native.GUITHREADINFO)); return !Native.GetGUIThreadInfo(0, ref g) ? IntPtr.Zero : g.focus != IntPtr.Zero ? g.focus : g.active; }
+  /// Waits until the window with the keyboard has taken what was sent. A window that is behind (Notepad of Windows 11) otherwise
+  /// writes the newest letter for every one it has not come to yet: "Shopping: milk" became "Shopping:aaaaa". An answer comes
+  /// between two of its messages, so the third one says that the letter before is through.
+  static void Taken() { IntPtr h = KeysGo(), res; if (h == IntPtr.Zero) return; for (int k = 0; k < 3; k++) if (Native.Nudge(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 400, out res) == IntPtr.Zero) return; }
+  static bool allMarked = false; // Ctrl+A was the last thing sent
+  /// The keys that write this letter on the keyboard of the window in front: { key, 1 with Shift }; null when it has none of its own
+  /// (an accent key, AltGr, another script), or when what is typed is put together into signs first (Chinese, Japanese, Korean).
+  static int[] KeyOf(char c, IntPtr layout, bool caps) {
+    if (c < ' ' || c > '~') return null; int lang = (int)(layout.ToInt64() & 0x3FF); if (lang == 0x04 || lang == 0x11 || lang == 0x12) return null;
+    short k = Native.VkKeyScanEx(c, layout); if (k == -1) return null; int vk = k & 0xFF;
+    for (int shift = 0; shift < 2; shift++) {
+      byte[] state = new byte[256]; if (shift == 1) state[0x10] = state[0xA0] = 0x80; if (caps) state[0x14] = 1; StringBuilder b = new StringBuilder(8);
+      if (Native.ToUnicodeEx((uint)vk, Native.MapVirtualKeyEx((uint)vk, 0, layout), state, b, 8, 4, layout) == 1 && b.Length > 0 && b[0] == c) return new int[] { vk, shift };
+    }
+    return null;
+  }
+  static bool Caps() {
+    uint p, mine = Native.GetCurrentThreadId(); IntPtr f = Native.GetForegroundWindow(); uint other = f == IntPtr.Zero || Mute(f) ? 0 : Native.GetWindowThreadProcessId(f, out p);
+    bool tied = other != 0 && other != mine && Native.AttachThreadInput(mine, other, true); try { return (Native.GetKeyState(0x14) & 1) != 0; } finally { if (tied) Native.AttachThreadInput(mine, other, false); }
+  }
   static string WholeText(IntPtr h) {
     IntPtr n; if (Native.AskText(h, 0x0E, IntPtr.Zero, null, 2, 1000, out n) == IntPtr.Zero || n.ToInt64() > 400000) return null;
     StringBuilder b = new StringBuilder((int)n + 2); IntPtr got; return Native.AskText(h, 0x0D, new IntPtr(b.Capacity), b, 2, 1000, out got) == IntPtr.Zero ? null : b.ToString();
@@ -875,7 +910,9 @@ public static class Helper {
     string c = ClassOf(g.focus).ToLowerInvariant(); if (c != "edit" && !c.StartsWith("richedit") && !c.StartsWith("windowsforms10.edit") && !c.StartsWith("windowsforms10.richedit")) return false;
     int style = Native.GetWindowLong(g.focus, -16); // password, read-only, digits only, upper or lower case, disabled: keys; a single line takes no line end
     if ((style & (0x20 | 0x800 | 0x2000 | 0x18 | 0x08000000)) != 0 || ((style & 4) == 0 && s.IndexOf('\n') >= 0)) return false;
-    string before = WholeText(g.focus); if (before == null) return false;
+    // A text handed over directly would overtake the keys still on their way: Ctrl+A, and then the text beside the old one.
+    Taken(); string before = WholeText(g.focus); if (before == null) return false;
+    if (allMarked && before.Trim().Length > 0) for (int k = 0; k < 40 && !Marked(g.focus); k++) Thread.Sleep(10); else if (posted && unchecked((int)(Native.GetTickCount() - lastPost)) < 60) { Thread.Sleep(30); Taken(); before = WholeText(g.focus); }
     bool marked = Marked(g.focus);
     IntPtr res; if (Native.SendText(g.focus, 0xC2, new IntPtr(1), s.Replace("\n", "\r\n"), 2, 3000, out res) == IntPtr.Zero) throw new HelperError("busy", "the app does not answer; look before typing again"); // it may still take the text: typing it again would write it twice
     return WholeText(g.focus) != before || (marked && !Marked(g.focus)); // the same text typed over itself: only the marking is gone
@@ -885,7 +922,7 @@ public static class Helper {
     List<Native.INPUT> part = new List<Native.INPUT>();
     for (int i = 0; i <= s.Length; i++) {
       char c = i < s.Length ? s[i] : '\0'; bool end = i == s.Length, key = !end && (c == '\n' || c == '\r' || c == '\t');
-      if (part.Count > 0 && (end || key || (part.Count >= 64 && !char.IsLowSurrogate(c)))) { Press(part.ToArray()); part.Clear(); lastPost = Native.GetTickCount(); posted = true; Thread.Sleep(8); }
+      if (part.Count > 0 && (end || key || (part.Count >= 64 && !char.IsLowSurrogate(c)))) { Press(part.ToArray()); part.Clear(); lastPost = Native.GetTickCount(); posted = true; Thread.Sleep(8); Taken(); }
       if (end) break;
       if (key) { int vk = c == '\t' ? 0x09 : 0x0D; Press(KeyInput(vk, false), KeyInput(vk, true)); Thread.Sleep(12); }
       else { part.Add(CharInput(c, false)); part.Add(CharInput(c, true)); }
@@ -896,18 +933,25 @@ public static class Helper {
     string s = Str(r, "text").Replace("\r\n", "\n"); int pid = (int)Num(r, "pid", 0), delay = (int)Clamp(Num(r, "keyDelayMs", 8), 0, 200);
     IntPtr h = pid > 0 ? Focused(pid) : IntPtr.Zero;
     if (pid <= 0) Reachable(Native.GetForegroundWindow());
-    if (pid <= 0 && Yes(r, "chunks")) { if (Insert(s)) { Mark(); return D("ok", true, "via", "insert", "chars", s.Length); } return TypeChunks(s); }
+    bool whole = Yes(r, "chunks"); if (pid <= 0 && !whole && s != "\n" && s != "\t") whole = ClassOf(KeysGo()).StartsWith("RichEditD2D", StringComparison.OrdinalIgnoreCase); // Notepad of Windows 11: 5 ms for a sentence instead of a second
+    if (pid <= 0 && whole) { try { if (Insert(s)) { Mark(); return D("ok", true, "via", "insert", "chars", s.Length); } } finally { allMarked = false; } if (Yes(r, "chunks")) return TypeChunks(s); }
+    // PowerShell throws letters away that come without a key of their own: a terminal gets the real keys.
+    IntPtr layout = IntPtr.Zero; bool caps = false, real = false;
+    if (pid <= 0) { uint p; IntPtr f = Native.GetForegroundWindow(); string kind = ClassOf(f); real = kind == "ConsoleWindowClass" || kind == "CASCADIA_HOSTING_WINDOW_CLASS"; if (real) { layout = Native.GetKeyboardLayout(Native.GetWindowThreadProcessId(f, out p)); caps = Caps(); } }
+    allMarked = false; if (pid <= 0) Native.timeBeginPeriod(1); try {
     foreach (char c in s) {
-      int vk = c == '\n' || c == '\r' ? 0x0D : c == '\t' ? 0x09 : 0;
+      int vk = c == '\n' || c == '\r' ? 0x0D : c == '\t' ? 0x09 : 0; int[] own;
       if (pid > 0) { if (vk != 0) { Native.PostMessage(h, 0x100, new IntPtr(vk), IntPtr.Zero); Native.PostMessage(h, 0x101, new IntPtr(vk), IntPtr.Zero); } else Native.PostMessage(h, 0x102, new IntPtr(c), IntPtr.Zero); }
       else if (vk != 0) Press(KeyInput(vk, false), KeyInput(vk, true));
+      else if (real && (own = KeyOf(c, layout, caps)) != null) { if (own[1] == 1) Press(KeyInput(0x10, false), KeyInput(own[0], false), KeyInput(own[0], true), KeyInput(0x10, true)); else Press(KeyInput(own[0], false), KeyInput(own[0], true)); }
       else {
         Native.INPUT d = new Native.INPUT(), u = new Native.INPUT(); d.type = u.type = 1; d.u.ki.wScan = u.u.ki.wScan = c; d.u.ki.dwFlags = 4; u.u.ki.dwFlags = 6; d.u.ki.dwExtraInfo = u.u.ki.dwExtraInfo = MARK;
         Press(d, u);
       }
       lastPost = Native.GetTickCount(); posted = true;
-      if (delay > 0) Thread.Sleep(delay);
+      if (delay > 0) Thread.Sleep(delay); if (pid <= 0) Taken();
     }
+    } finally { if (pid <= 0) Native.timeEndPeriod(1); }
     Mark(); return D("ok", true, "via", pid > 0 ? "post-message" : "send-input", "chars", s.Length);
   }
   static readonly Dictionary<string, int> VK = new Dictionary<string, int> {
@@ -952,6 +996,7 @@ public static class Helper {
     // Held for long it comes up as soon as it is called off. Not a tap: a reflex presses its keys from a thread of its own, while the next request may be there already.
     try { Press(KeyInput(key, false)); if (hold > 30) Stay(0, 0, hold, false); else Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }
     finally { mods.Reverse(); foreach (int m in mods) { try { Press(KeyInput(m, true)); } catch (HelperError) { } } Mark(); }
+    allMarked = key == 0x41 && mods.Count == 1 && mods[0] == 0x11;
     return D("ok", true, "via", "send-input");
   }
   static Dictionary<string, object> Activity(Dictionary<string, object> r) {

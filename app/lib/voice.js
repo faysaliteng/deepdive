@@ -56,7 +56,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   /** The name it answers to, and whose voice. */
   function known() {
     const { callName, nameSpelled, voiceOnly } = s(); nameIs(callName, nameSpelled); if (!engine) return; if (callName !== 'SwoopDive' || engine.named) { op('name', callName, nameSpelled); engine.named = true; } const v = voiceOnly && models.hasWho && models.hasWho() ? store.voice() : null;
+    const mine = callName !== 'SwoopDive' && models.has('spot'); if (mine || engine.spots) { post({ op: 'spot', ...(mine ? { dir: models.home('spot'), name: callName, tmp: require('os').tmpdir() } : {}) }); engine.spots = mine; }
     if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null); engine.owned = true; }
+  }
+  /** A name of the user's own is heard by its sound; the small part for that is downloaded when there is such a name. Without it (no network), the name is only looked for in what was written down. */
+  let fetching = false; let refused = '';
+  async function learnName() {
+    if (fetching || closed || !on() || s().callName === 'SwoopDive' || refused === s().callName || models.has('spot') || models.busy()) return; fetching = true; let told = 0;
+    try { await models.get('spot', (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id: 'spot', part }); } }); known(); emit({ kind: 'voice_get', id: 'spot', ended: true, ok: true }); } catch (e) { if (e.stopped) refused = s().callName; emit({ kind: 'voice_get', id: 'spot', ended: true, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }); } finally { fetching = false; }
   }
   function quit() { clearTimeout(idle); const e = engine; engine = null; ready = false; if (e) e.kill(); }
   /** Standby ends only when the user ends it: what broke is tried again, soon at first, later once a minute. They hear of it when it is not over at once, and once only. */
@@ -184,9 +191,9 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     /** After a change of settings, and at the start of the app. */
     apply() {
       if (engine && (engine.uses !== s().voiceModel || !on() || (engine.uses === 'precise' && engine.calls !== s().callName))) { if (turn) { turn = null; tell({ text: '' }); } quit(); } else if (engine) post({ op: 'language', precise: s().voiceModel === 'precise', lang: s().voiceLanguage });
-      clearTimeout(again); misses = 0; known(); if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
+      clearTimeout(again); misses = 0; known(); learnName(); if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
     },
-    info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), languages: LANGUAGES, name: s().callName, knowsMe: !!store.voice(), teaching: !!lesson }),
+    info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), languages: LANGUAGES, name: s().callName, hearsName: s().callName === 'SwoopDive' || models.has('spot'), knowsMe: !!store.voice(), teaching: !!lesson }),
     async get(id) {
       let told = 0; get = models.get(id, (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id, part }); } });
       try { await get; } catch (e) { emit({ kind: 'voice_get', id, ended: true }); return { ok: false, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }; }

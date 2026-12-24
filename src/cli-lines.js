@@ -1,0 +1,168 @@
+'use strict';
+/**
+ * Jobs in the hand language through the other command-line agents of this computer: Codex (the user's ChatGPT plan) over its
+ * app-server, and every agent that speaks the Agent Client Protocol (Grok, GitHub Copilot, Cursor, Kimi). These are the ways their makers
+ * offer to other programs; the agent itself runs unchanged and with its own sign-in, which this program never reads.
+ *
+ * The agent only thinks here, as Claude Code does in claude-lines.js: its own tools are off, or refused when it asks. Each of them is
+ * put into the shape of a Claude Code process (one JSON line in, one out), so that one and the same driver works with all.
+ */
+const { spawn } = require('node:child_process'); const { EventEmitter } = require('node:events'); const fs = require('node:fs'); const path = require('node:path');
+const { createClaudeLines } = require('./claude-lines');
+
+const NAMES = { codex: 'Codex', grok: 'Grok', copilot: 'GitHub Copilot', cursor: 'Cursor', kimi: 'Kimi' };
+/** Codex's own tools and extras. Set as configuration: a version that does not know one of them ignores it. */
+const CODEX_OFF = ['shell_tool', 'unified_exec', 'apps', 'browser_use', 'browser_use_external', 'in_app_browser', 'computer_use', 'image_generation', 'multi_agent', 'plugins', 'hooks', 'goals', 'tool_suggest', 'skill_mcp_dependency_install', 'memories', 'shell_snapshot', 'workspace_dependencies'];
+/** The user's own MCP servers would put tools into its hands: their names, from its configuration file. */
+function serversOf(env, home) {
+  try {
+    const text = fs.readFileSync(path.join(env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'), 'utf8');
+    return [...new Set([...text.matchAll(/^\s*\[\s*mcp_servers\s*\.\s*(?:"([^"\n]+)"|'([^'\n]+)'|([\w-]+))/gm)].map((m) => m[1] || m[2] || m[3]))].filter((n) => /^[\w-]+$/.test(n));
+  } catch (_) { return []; }
+}
+const codexArgs = (servers = []) => ['app-server', ...CODEX_OFF.flatMap((f) => ['-c', `features.${f}=false`]), '-c', 'web_search=disabled', '-c', 'project_doc_max_bytes=0', '-c', 'notify=[]', ...servers.flatMap((n) => ['-c', `mcp_servers.${n}.enabled=false`])];
+/** Ways to sign in that only take up what is there already. */
+const HAS_LOGIN = ['cached_token', 'cursor_login', 'xai.api_key'];
+/** Grok without its shell, files, web and servers: a profile has to keep one tool, so it keeps the harmless list. */
+const GROK_BARE = { name: 'swoopdive', description: 'Answers in lines, without tools', tools: ['todo_write'], disallowedTools: ['search_tool', 'use_tool'], prompt: 'Answer in lines.', mcpInheritance: 'none' };
+/** How each agent is started as a server on its input and output. */
+const ACP_ARGS = {
+  grok: ({ model, effort }) => ['agent', '--no-leader', ...(model ? ['--model', model] : []), ...(effort ? ['--reasoning-effort', effort] : []), 'stdio'],
+  copilot: ({ model, effort }) => ['--acp', ...(model ? ['--model', model] : []), ...(effort ? ['--reasoning-effort', effort] : []), '--disable-builtin-mcps', '--no-custom-instructions', '--no-ask-user', '--deny-tool=shell', '--deny-tool=write'],
+  cursor: ({ model }) => [...(model ? ['--model', model] : []), '--mode', 'ask', 'acp'],
+  kimi: ({ model }) => [...(model ? ['--model', model] : []), 'acp'],
+};
+
+/** A process that is spoken to in JSON lines: requests with answers, and what it tells by itself. */
+function rpc(c, { told, asked }) {
+  let buf = ''; let id = 0; const open = new Map(); c.stdout.setEncoding('utf8'); c.stdin.on('error', () => {});
+  const send = (o) => { try { c.stdin.write(`${JSON.stringify(o)}\n`); } catch (_) {} };
+  c.stdout.on('data', (d) => {
+    buf += d; let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const l = buf.slice(0, i); buf = buf.slice(i + 1); let m; try { m = JSON.parse(l); } catch (_) { continue; } if (!m || typeof m !== 'object') continue;
+      if (m.method && m.id !== undefined) { const r = asked(m.method, m.params || {}); send(r === undefined ? { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'This program has no such thing.' } } : { jsonrpc: '2.0', id: m.id, result: r }); } else if (m.method) told(m.method, m.params || {});
+      else if (open.has(m.id)) { const [yes, no] = open.get(m.id); open.delete(m.id); if (m.error) no(new Error(String(m.error.message || 'refused') + (m.error.data && typeof m.error.data === 'string' ? `: ${m.error.data}` : ''))); else yes(m.result || {}); }
+    }
+  });
+  return { tell: (method, params) => send({ jsonrpc: '2.0', method, ...(params ? { params } : {}) }), ask: (method, params) => new Promise((yes, no) => { const n = ++id; open.set(n, [yes, no]); send({ jsonrpc: '2.0', id: n, method, params }); }) };
+}
+
+/** What both kinds have in common: the real process `c` inside, the face of a Claude Code process outside. `talk(face)` → { begin, send, cut, think }. */
+function dressed(c, talk) {
+  const face = new EventEmitter(); const out = new EventEmitter(); out.setEncoding = () => {}; face.stdout = out; face.stderr = c.stderr; face.kill = (s) => c.kill(s); let used = {}; let text = false; let ended = true;
+  const say = (o) => out.emit('data', `${JSON.stringify(o)}\n`); const event = (event1) => say({ type: 'stream_event', event: event1 });
+  const me = {
+    alive: () => event({ type: 'ping' }),
+    piece() { if (!ended) { text = true; event({ type: 'content_block_start', content_block: { type: 'text', text: '' } }); } },
+    words(t) { if (ended || !t) return; if (!text) me.piece(); event({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } }); },
+    used(u) { used = u; },
+    over(bad) { if (ended) return; ended = true; event({ type: 'message_start', message: { usage: { input_tokens: Math.max(0, (used.in || 0) - (used.cached || 0)), cache_read_input_tokens: used.cached || 0 } } }); event({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: used.out || 0 } }); say(bad ? { type: 'result', subtype: 'error', is_error: true, result: String(bad) } : { type: 'result', subtype: 'success' }); },
+  };
+  const it = talk(me); const ready = it.begin(); ready.catch(() => {}); let line = Promise.resolve();
+  face.stdin = {
+    on() {}, end() { try { c.stdin.end(); } catch (_) {} },
+    write(l) {
+      const m = JSON.parse(l);
+      if (m.type === 'user') { const content = m.message.content; line = line.then(() => ready).then(() => { ended = false; text = false; used = {}; return it.send(content); }).catch((e) => { ended = false; me.over(String((e && e.message) || e)); }); }
+      if (m.type === 'control_request' && m.request.subtype === 'interrupt') it.cut();
+      if (m.type === 'control_request' && m.request.subtype === 'apply_flag_settings') it.think(m.request.settings.effortLevel);
+      return true;
+    },
+  };
+  c.on('error', (e) => face.emit('error', e)); c.on('close', (code) => face.emit('close', code)); return face;
+}
+
+function codex(c, { dir, rules, model, effort }) {
+  return dressed(c, (me) => {
+    let thread = ''; let turn = ''; let done = null; let think = effort; let why = ''; let cut = false;
+    const own = (x) => !thread || !x.threadId || x.threadId === thread;
+    const { ask, tell } = rpc(c, {
+      // Nothing it might want to do itself is allowed, and no question of its own is answered.
+      asked: (method) => (/requestApproval$/i.test(method) ? { decision: 'decline' } : /^(?:execCommandApproval|applyPatchApproval)$/.test(method) ? { decision: 'denied' } : undefined),
+      told: (method, x) => {
+        if (!own(x)) return;
+        if (method === 'turn/started') { turn = (x.turn && x.turn.id) || turn; if (cut) stop(); me.alive(); }
+        else if (method === 'item/started' && x.item && x.item.type === 'agentMessage') me.piece();
+        else if (method === 'item/agentMessage/delta') me.words(String(x.delta || ''));
+        else if (/^item\/reasoning/.test(method)) me.alive();
+        else if (method === 'thread/tokenUsage/updated') { const u = (x.tokenUsage && x.tokenUsage.last) || {}; me.used({ in: u.inputTokens, cached: u.cachedInputTokens, out: u.outputTokens }); }
+        else if (method === 'error' && !x.willRetry) why = String((x.error && x.error.message) || why);
+        else if (method === 'turn/completed') { const t = x.turn || {}; turn = ''; const bad = t.status === 'failed' ? String((t.error && t.error.message) || why || 'Codex did not finish its answer.') : ''; why = ''; me.over(bad); if (done) done(); }
+      },
+    });
+    const stop = () => { if (turn) ask('turn/interrupt', { threadId: thread, turnId: turn }).catch(() => {}); };
+    return {
+      async begin() {
+        await ask('initialize', { clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } }); tell('initialized');
+        const r = await ask('thread/start', { ...(model ? { model } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules }); thread = (r.thread && r.thread.id) || '';
+      },
+      async send(content) {
+        cut = false; const over = new Promise((r) => { done = r; });
+        const r = await ask('turn/start', { threadId: thread, ...(think ? { effort: think } : {}), input: content.map((p) => (p.type === 'image' ? { type: 'image', url: `data:${p.source.media_type};base64,${p.source.data}` } : { type: 'text', text: p.text })) });
+        turn = turn || (r.turn && r.turn.id) || ''; if (cut) stop(); await over;
+      },
+      cut() { cut = true; stop(); }, think(x) { think = x; },
+    };
+  });
+}
+
+function acp(c, { dir, rules, kind }) {
+  return dressed(c, (me) => {
+    let session = ''; let sees = false; let first = true; const own = (x) => !session || !x.sessionId || x.sessionId === session;
+    const { ask, tell } = rpc(c, {
+      asked: (method, x) => { if (method !== 'session/request_permission') return undefined; const no = (x.options || []).find((o) => /^reject/.test(o.kind)) || (x.options || []).find((o) => /reject|deny|no\b/i.test(`${o.optionId} ${o.name}`)); return { outcome: no ? { outcome: 'selected', optionId: no.optionId } : { outcome: 'cancelled' } }; },
+      told: (method, x) => {
+        if (method !== 'session/update' || !own(x)) return; const u = x.update || {};
+        if (u.sessionUpdate === 'agent_message_chunk') me.words(String((u.content && u.content.text) || '')); else me.alive();
+      },
+    });
+    return {
+      async begin() {
+        const i = await ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } });
+        sees = !!(i.agentCapabilities && i.agentCapabilities.promptCapabilities && i.agentCapabilities.promptCapabilities.image);
+        const open = () => ask('session/new', { cwd: dir, mcpServers: [], ...(kind === 'grok' ? { _meta: { systemPromptOverride: rules, agentProfile: GROK_BARE } } : {}) });
+        // The sign-in it already has on this computer. A way that would open a page to sign in is never taken: that is for the person.
+        const have = (i.authMethods || []).find((m) => HAS_LOGIN.includes(m.id)); if (have) await ask('authenticate', { methodId: have.id });
+        session = (await open()).sessionId || '';
+      },
+      async send(content) {
+        const prompt = content.map((p) => (p.type !== 'image' ? { type: 'text', text: p.text } : sees ? { type: 'image', mimeType: p.source.media_type, data: p.source.data } : { type: 'text', text: '(There is a picture of the screen, but you cannot be shown one: go by the text.)' }));
+        // Where the protocol has no place for the rules they stand before the first message.
+        if (first && kind !== 'grok') prompt.unshift({ type: 'text', text: `${rules}\n\nYou have no tools of your own here, and you must not try any: no shell, no files, no web. Answer with lines of the hand language only.` }); first = false;
+        const r = await ask('session/prompt', { sessionId: session, prompt }); const u = r.usage || (r._meta && r._meta.usage) || {}; me.used({ in: u.inputTokens || u.input_tokens, cached: u.cachedReadTokens || u.cachedInputTokens, out: u.outputTokens || u.output_tokens });
+        me.over(r.stopReason === 'refusal' ? 'It refused to answer.' : '');
+      },
+      cut() { if (session) tell('session/cancel', { sessionId: session }); },
+      think(x) { if (kind === 'grok' && session) ask('session/set_config_option', { sessionId: session, configId: 'reasoning_effort', value: { value: x } }).catch(() => {}); },
+    };
+  });
+}
+
+/** What the agent said went wrong, in words for the person. */
+function wordsFor(name, text) {
+  const t = String(text || '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
+  if (/not (?:logged|signed) in|log ?in (?:again|required|first)|\/login|unauthori[sz]ed|authentication|auth_required|\b401\b/i.test(t)) return `${name} is not signed in on this computer. Sign in to it, then try again.`;
+  if (/usage limit|rate limit|limit reached|quota|\b429\b/i.test(t)) return `Your ${name} plan has reached its limit. ${t.slice(0, 160)}`;
+  return t.slice(0, 300);
+}
+
+/**
+ * The same driver as createClaudeLines, over another agent.
+ * @param {object} o
+ * @param {'codex'|'grok'|'copilot'|'cursor'|'kimi'} o.kind
+ * @param {string} o.command   its command
+ * @param {string} [o.model]   one of its models; '' is its own choice
+ */
+function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', spawnFn = spawn, env = process.env, home = require('node:os').homedir(), ...rest }) {
+  if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); const name = NAMES[kind];
+  const open = ({ dir, rules }) => {
+    const args = kind === 'codex' ? codexArgs(serversOf(env, home)) : ACP_ARGS[kind]({ model, effort });
+    const cmd = /\.(?:cmd|bat)$/i.test(command); const q = (a) => `"${String(a).replace(/"/g, '\\"')}"`; const clean = {}; for (const [k, v] of Object.entries(env)) if (!/^(?:ELECTRON_RUN_AS_NODE|NODE_OPTIONS)$/.test(k)) clean[k] = v;
+    const p = Object.keys(clean).find((k) => k.toLowerCase() === 'path') || 'PATH'; clean[p] = [path.dirname(command), clean[p]].filter((x) => x && x !== '.').join(path.delimiter);
+    const c = spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: clean, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
+    return (kind === 'codex' ? codex : acp)(c, { dir, rules, model, effort, kind });
+  };
+  return createClaudeLines({ ...rest, command, model, effort, harder, env, open, name, plain: (t) => wordsFor(name, t) });
+}
+module.exports = { createCliLines, NAMES, codexArgs, serversOf, wordsFor };

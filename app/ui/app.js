@@ -98,6 +98,7 @@ function drawVoice(s, v) {
   $('talk').hidden = !v.usable; $('mic-on').hidden = !v.handsFree; const any = v.models.some((m) => m.has);
   $('voice-options').hidden = !any; $('voice').checked = s.voice; $('voiceAuto').value = s.voiceAuto ? 'yes' : 'no'; $('voiceWhy').checked = s.voiceWhy; $('voiceStay').checked = s.voiceStay; $('voiceWake').checked = s.voiceWake; $('voiceWake').disabled = !v.usable;
   $('voice-wake-text').textContent = `Always on standby: answer when I say “Hey ${s.callName}”`; if (document.activeElement !== $('callName')) $('callName').value = s.callName; $('voiceOnly').checked = s.voiceOnly && v.knowsMe; $('teach').textContent = v.knowsMe ? 'Teach it again' : 'Teach it my voice'; $('teach').disabled = !v.usable || !!v.teaching; $('forget-voice').hidden = !v.knowsMe; if (!v.teaching) $('teach-box').hidden = true;
+  const how = s.callName === 'SwoopDive' ? '' : !v.hearsName ? (v.getting && v.getting.id === 'spot' ? `The small part that hears “${s.callName}” is being downloaded.` : `The small part that hears “${s.callName}” well (33 MB) is not here yet. It is fetched the next time SwoopDive starts with an internet connection.`) : !s.voiceWake ? 'Tick “Always on standby” above, then call it.' : `Now say “Hey ${s.callName}”: the bar comes up and listens.`; if ($('name-how').textContent !== how) $('name-how').textContent = how;
   $('voice-how').textContent = s.shortcut ? `Hold ${pretty(s.shortcut)} and talk, or press it once and stop talking when you are done. Say “stop” to stop a job.` : 'Hold the microphone button and talk, or click it once and stop talking when you are done. Say “stop” to stop a job.';
   $('voice-language').hidden = s.voiceModel !== 'precise';
   if (!$('voiceLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('voiceLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'Find out by itself' }))); }
@@ -106,7 +107,7 @@ function drawVoice(s, v) {
   $('voice-models').replaceChildren(...v.models.map((m) => el('li', {}, el('div', {}, m.name, el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
     m.has && s.voiceModel === m.id ? el('span', { className: 'good', textContent: 'In use' }) : '', m.has && s.voiceModel !== m.id ? button('Use this one', () => act('set', { voiceModel: m.id, voice: true })) : '',
     m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting }))));
-  $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT. Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0.`;
+  $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT. Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0. Hearing your own name for it: keyword spotter by the k2-fsa project, Apache 2.0.`;
   getting(v.getting);
 }
 /** It learns the user's voice: one sentence after the other to read aloud. */
@@ -117,7 +118,7 @@ function lesson(e) {
 async function teach() { $('teach').disabled = true; const r = await api.call('teach'); if (!r.ok) { if (r.error) note(r.error, true); refresh(); } }
 function getting(g) {
   $('voice-get').hidden = !g; if (!g) return;
-  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading: ${Math.round((g.part / 0.8) * 100)} %` : 'Checked. Unpacking…'; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
+  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : ''}: ${Math.round((g.part / 0.8) * 100)} %` : 'Checked. Unpacking…'; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
 }
 const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 
@@ -134,7 +135,7 @@ function event(e) {
   if (e.kind === 'speak') return speak(e); if (e.kind === 'hush') return speechSynthesis.cancel();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
-  if (e.kind === 'voice_get') { if (e.ended) refresh(); else getting(e); return undefined; }
+  if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
   if (e.kind === 'voice_text' && e.from === 'win') { const box = S && S.busy ? $('steer') : $('task'); box.value = e.text; box.focus(); return undefined; }
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }

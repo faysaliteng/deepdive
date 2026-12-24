@@ -3,6 +3,7 @@
  * Words with a meaning of their own when they are spoken: "stop" in the languages of the speech models, and the name the
  * app answers to. A stop word only counts when nothing else is said: "stop the music" is a command.
  */
+const NAMES = require('./names');
 const STOP = [
   'stop', 'stop it', 'stop that', 'stop now', 'stop the job', 'stop everything', 'stop working', 'cancel', 'cancel it', 'cancel that', 'cancel the job', 'abort', 'halt', 'enough', "that's enough", // en
   'stopp', 'anhalten', 'aufhören', 'hör auf', 'abbrechen', 'abbruch', 'brich ab', 'genug', // de
@@ -88,6 +89,11 @@ function calledOwn(t) {
   for (const run of [/^[\s.…"“¿¡-]*(?:hey|hei|hej|hay|hé|he|hi|ey|ei)(?=\p{L}{2})/iu, /^[\s.…"“¿¡-]*(?:helly|hele|heli|hel|hen|ha|h)(?=\p{L}{2})/iu]) { const at = run.exec(t); const m = at && begins(t.slice(at[0].length)); if (m && (m.rest ? m.d <= 0.5 && NEXT.test(m.rest) : m.d <= (own.sound.length > 3 && /^\W*he[yi]/i.test(t) ? 0.5 : 0))) return m.rest; } // "Heymenu, open …"
   const bare = begins(t.replace(/^[\s.…"“-]*(?:(?:a|e|ei|et|hej)[\s,.]+)?/i, '')); return bare && bare.d <= 0.5 && COMMAND.test(bare.rest) ? bare.rest : null; // the name alone, right before a plain command
 }
+/** Somebody else is called: "Hey David, …". The part that listens for the own name by its sound is generous; what the speech model wrote settles it. */
+function calledOther(text) {
+  if (!own) return false; const t = String(text || ''); GREETS.lastIndex = 0; const g = GREETS.exec(t); GREETS.lastIndex = 0; const m = g && WORD.exec(t.slice(g.index + g[0].length)); if (!m) return false;
+  const w = flat(m[1]).replace(/'s?$/, ''); const s = sound(w); return NAMES.has(w) && !own.spelled.has(s) && apart(s, own.sound) > 0.5;
+}
 const COMMAND = /^(?:please |now )*(?:open|close|start|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\b(?! (?:to|of|in|into|on|and|is|was|for)\b)/i;
 /** What follows the name, or null when it was not called. */
 function called(text) {
@@ -126,4 +132,4 @@ function spelling(text, after) {
   const m = new RegExp(`^\\W*(?:${HEY})[\\s,.!-]+(.{2,30}?)[\\s,.!?-]+${after}\\b`, 'iu').exec(String(text || '')); if (!m || !own) return ''; const s = sound(m[1]);
   return s.length > 1 && flat(m[1]).split(' ').length <= own.words + 2 && !/^(?:you|there|man|guys|girl|boy|mom|mum|dad|it|the|what|how|so|and|or|no|yes|we|i|can|please|well|look|listen|wait|everyone|everybody|all|honey|baby|dude|bro)$/.test(flat(m[1])) && apart(s, own.sound) <= Math.max(1.5, own.sound.length * 0.5) ? flat(m[1]) : '';
 }
-module.exports = { nameIs, spelling, sound, apart, isBye, nearlyStop, isStop, hasStop, called, flat, langOf, wantsShown, STOP };
+module.exports = { nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, isStop, hasStop, called, flat, langOf, wantsShown, STOP };
