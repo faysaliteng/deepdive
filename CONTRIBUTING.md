@@ -23,7 +23,7 @@ a job that went wrong, told well, is worth as much as a repair.
 
 A picture or a film helps. **Look at it first:** no passwords, keys, addresses or messages of other people in it, please.
 
-**You found a security hole?** Do not describe it in public. Open an issue that only says that you found one, and we agree on a way to talk.
+**You found a security hole?** Do not describe it in public. Report it privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Change the code
 

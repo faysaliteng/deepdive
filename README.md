@@ -11,7 +11,7 @@ browsers, in one go and without questions, with a pointer of its own beside your
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
-- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run. With this version Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 together solved
+- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run. With version 0.9.1 Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 together solved
   128 of 130, and each of the three solved all 26 in at least one run: Sonnet in 148 s, Opus in 174 s, Haiku in 280 s. What was missed, twice, is the sliding puzzle, out of time. [Run it yourself](#the-random-test): `npm run bench`.
 - **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
@@ -283,10 +283,10 @@ Something wrong or out of date? Open an issue and we correct it.
 | AI | OpenAI's GPT-6.1 Terra, no choice | Claude, OpenAI Realtime, Gemini Live, any service with the OpenAI or the Anthropic format, or a model on your own computer |
 | Price | part of ChatGPT Pro and Business Premium: 5 to 25 hours a week, depending on the plan, then credits | free; you pay for the AI you use, for example your Claude plan |
 | How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | about 0.7 s (Claude Haiku and Sonnet) and 1.1 s (Opus) to the first line inside a job, measured here; each answer can hold many steps, and the first is carried out at once |
-| The same 26 random pages | 25 of 26, 251 s, 7 wrong clicks (our one run of it, on 23 December) | 26 of 26: 362 s with 26 wrong clicks at the first try, 223 s with none after repairs. New draws since: all 26 on every new draw with the published version, 176 and 180 s with Claude Opus, one wrong click each |
+| The same 26 random pages | 25 of 26, 251 s, 7 wrong clicks (our one run of it, on 23 December) | 26 of 26: 362 s with 26 wrong clicks at the first try, 223 s with none after repairs. Version 0.9.1 on new draws: Claude Opus 26 of 26 in 174 s and 25 of 26 in 271 s, no wrong click in either; [all five runs](#proof) |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | none for what your prompt names, sending included; 3 seconds before paying and before deleting something you never spoke of |
-| Passwords, one-time codes, "I'm not a robot" checks | – | filled in and answered by the AI itself, without asking you. How often it gets past a CAPTCHA has not been measured |
+| Passwords and one-time codes | – | filled in by SwoopDive itself, without asking you |
 | You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
@@ -456,9 +456,7 @@ API key is needed. This is one picture per step, not the live stream described b
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
   to save the password itself, SwoopDive answers "Not Now"; when the question comes late, the AI may answer it, or it is left to you.
-- **Passwords, codes and CAPTCHA are its own.** SwoopDive fills password fields itself (a password you gave, one it saved, or a new strong one it makes and keeps in the Keychain), types one-time and verification codes, and works on "I'm not a robot" checks (it clicks the checkbox, then the tiles and the verify button). For a new account it can use a temporary email address (`mail` tool/command) and read the verification code or link it sends. Card numbers are still the user's, and it holds no wallet.
-  Good to know: we have no measured rate for CAPTCHAs, and many sites do not allow programs to answer them or to open accounts; you decide where you use this. The temporary address is one of
-  Guerrilla Mail, a public service without a password, so use it for nothing that matters to you.
+- **One-time codes.** SwoopDive types one-time and verification codes itself. Card numbers stay yours to type, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
