@@ -43,8 +43,9 @@ test('pointer: on the Mac it sets out from where it is seen, also pale after a p
   assert.match(part(mac, 'func rest()', '\n    }'), /if beside && arrow\.opacity > 0 \{.*return \}/, 'after a pause it does not run over to the arrow of the person');
 });
 
-test('hands: while a file is dragged beside the person, their mouse is not held fast', () => {
-  const escort = part(mac, 'final class DragEscort', '\n}'); assert.match(escort, /CGWarpMouseCursorPosition\(p\); CGAssociateMouseAndMouseCursorPosition\(1\)/); assert.strictEqual(escort.match(/CGWarpMouseCursorPosition/g).length, 1, 'there and back the same way');
+test('hands: after a file was dragged beside the person their mouse is free at once, and not before it has landed', () => {
+  const escort = part(mac, 'final class DragEscort', '\n}'); const free = /CGAssociateMouseAndMouseCursorPosition\(1\)/; assert.match(part(escort, 'func back()', '\n'), /CGWarpMouseCursorPosition\(h\); CGAssociateMouseAndMouseCursorPosition\(1\)/);
+  assert.doesNotMatch(part(escort, 'func to(', '\n    }'), free, 'a hand that starts to move on the way would take the file along to another place');
 });
 
 test('pointer: on Windows it sets out from where it stands just now, also when the next place comes while it is on its way', () => {
