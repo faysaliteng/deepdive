@@ -619,7 +619,12 @@ public static class Helper {
   /// only the empty frame around it ("PopupHost" for an open menu): so it is looked for inside, from the topmost child down.
   static AutomationElement At(int x, int y) {
     AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return null; e = e.GetUpdatedCache(Ask(TreeScope.Element));
-    try { string role = RoleOf(e); if ((role != "Pane" && role != "Window") || !(ISLAND.IsMatch(e.Current.ClassName ?? "") || ISLAND.IsMatch(e.Current.Name ?? ""))) return e; int asks = 60; return Inside(e, x, y, ref asks) ?? e; } catch (Exception) { return e; }
+    try { string role = RoleOf(e); if ((role != "Pane" && role != "Window") || !(ISLAND.IsMatch(e.Current.ClassName ?? "") || ISLAND.IsMatch(e.Current.Name ?? ""))) return e; int asks = 60; AutomationElement d = Inside(e, x, y, ref asks); if (d != null) return d; } catch (Exception) { return e; }
+    // The frame that a point gives may know nothing of what is in it; the same window, asked for by its handle, does: that is how the menu was read.
+    try { Native.POINT p; p.X = x; p.Y = y; IntPtr h = Native.WindowFromPoint(p), root = h == IntPtr.Zero ? h : Native.GetAncestor(h, 2);
+      foreach (IntPtr w in new IntPtr[] { h, root }) { if (w == IntPtr.Zero) continue; int asks = 90; AutomationElement d = Inside(AutomationElement.FromHandle(w), x, y, ref asks); if (d != null) return d; if (h == root) break; }
+    } catch (Exception) { }
+    return e;
   }
   static AutomationElement Inside(AutomationElement e, int x, int y, ref int asks) {
     if (asks-- <= 0) return null; AutomationElementCollection ch = e.GetUpdatedCache(Ask(TreeScope.Element | TreeScope.Children)).CachedChildren; if (ch == null) return null;
@@ -793,11 +798,11 @@ public static class Helper {
     uint down = middle ? 0x20u : right != (Native.GetSystemMetrics(23) != 0) ? 0x08u : 0x02u; // 23: the user has swapped the buttons
     int[] keys = HoldKeys(Str(r, "hold"));
     lock (hand) {
-      Borrow(); MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds); Hold(keys, false);
+      Borrow(); MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds); Hold(keys, false); if (keys.Length > 0) Thread.Sleep(25); // a busy window has to have the key before the button, and the button before the key is let go
       try { for (int k = 0; k < clicks; k++) {
         if (k > 0) Thread.Sleep(50); if (beside) { Native.POINT c; if (Native.GetCursorPos(out c) && (c.X != x || c.Y != y)) { movedAt = clock.ElapsedMilliseconds; MoveTo(x, y); } } // their hand is moving it this very moment
         Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); try { if (k == clicks - 1 && press > 12) Stay(x, y, press, true); else Thread.Sleep(12); } finally { took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); }
-      } } finally { Hold(keys, true); }
+      } if (keys.Length > 0) Thread.Sleep(40); } finally { Hold(keys, true); }
       Used(); Mark();
     }
     return D("ok", true, "via", "send-input", "took", took);
@@ -814,14 +819,14 @@ public static class Helper {
     way.Add(new double[] { x2, y2 }); double length = 0; for (int i = 1; i < way.Count; i++) length += Far(way[i - 1], way[i]);
     double pace = Math.Max(10, length / 300); int[] keys = HoldKeys(Str(r, "hold"));
     lock (hand) {
-      Borrow(); MoveTo(x, y); Thread.Sleep(20); Hold(keys, false);
+      Borrow(); MoveTo(x, y); Thread.Sleep(20); Hold(keys, false); if (keys.Length > 0) Thread.Sleep(25);
       try {
         Mouse(down, 0, 0, 0); Thread.Sleep(40);
         try {
           if (way.Count == 2) for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); }
           else for (int i = 1; i < way.Count; i++) { int m = Math.Max(1, (int)Math.Ceiling(Far(way[i - 1], way[i]) / pace)); for (int k = 1; k <= m; k++) { MoveTo((int)Math.Round(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / m), (int)Math.Round(way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / m)); Thread.Sleep(8); } }
           int rest = (int)Clamp(Num(r, "restMs", 0), 0, 10000); if (rest > 40) Stay(x2, y2, rest, true); else Thread.Sleep(40);
-        } finally { Mouse(down * 2, 0, 0, 0); }
+        } finally { Mouse(down * 2, 0, 0, 0); if (keys.Length > 0) Thread.Sleep(40); }
       } finally { Hold(keys, true); Used(); Mark(); }
     }
     return D("ok", true, "via", "send-input");

@@ -51,6 +51,13 @@ test('hands: an open menu that is a window of its own (Windows 11) is found by n
   assert.deepStrictEqual(await run(false, 'Show', [show]), [false, null], 'another window is not in front');
 });
 
+test('hands: when Windows names only the frame of an open menu for a point in it, the entry is clicked all the same; a real cover still counts', async () => {
+  const M = { x: 300, y: 200, w: 160, h: 190 }; const run = async (title, popup) => {
+    const pc = computer({ controls: [button('Show', 360, 350, { windowIndex: 2, kind: 'menu item' })], native: { hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXGroup', title, ...M } }) } });
+    pc.window = { x: 0, y: 0, w: 800, h: 600 }; pc.popups = [{ n: 2, title: 'PopupHost', frame: M, popup }]; await pc.begin('show the endings'); const r = await pc.do('click', { name: 'Show' }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
+  assert.deepStrictEqual(await run('PopupHost', true), [true, 1]); assert.deepStrictEqual(await run('Please wait', true), [false, 0]);
+});
+
 test('hands: a window that is slow to tell its controls is read to its end once, before a name in it is given up', async () => {
   const pc = computer({ controls: [button('Top', 100, 100), button('Show', 300, 300)] }); pc.slow = ['Show']; await pc.begin('show the endings'); assert.strictEqual((await pc.do('click', { name: 'Top' })).ok, true); pc.reads = [];
   assert.strictEqual((await pc.do('click', { name: 'Show' })).ok, true); assert.ok(pc.reads[0] > 0 && pc.reads.includes(0), 'in short first, then whole'); pc.reads = [];
