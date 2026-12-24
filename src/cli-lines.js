@@ -137,7 +137,8 @@ function acp(c, { dir, rules, kind, model, effort, sees: may, startMs }) {
         // After its lines it keeps a list or reaches for something: the answer was over there. What it writes afterwards is the same once more, and would be done twice.
         else if (u.sessionUpdate === 'tool_call' && (wrote || (u.kind !== 'think' && !/todo|plan/i.test(String(u.title || ''))))) { if (wrote) shut = true; cancel(); }
         else if (u.sessionUpdate === 'agent_thought_chunk') { other = true; me.alive(); }
-        else me.alive();
+        else if (/^(?:tool_call|plan)/.test(String(u.sessionUpdate))) me.alive();
+        // Everything else, such as its list of commands or a count of tokens, says nothing about this answer: a stuck one can go on sending it for ever.
       },
     });
     /** One of the choices the agent offers for a session, where it has this one. */

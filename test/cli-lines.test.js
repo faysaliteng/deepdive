@@ -148,3 +148,15 @@ test('An answer that goes round in circles is broken off, and what stood before 
   assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save']); assert.ok(wrote < 200, `${wrote} lines`); assert.ok(out.ms < 20000);
   const told = JSON.stringify(f.said('session/prompt')[1]); assert.match(told, /went round in circles/); assert.doesNotMatch(told, /not one line of it was carried out/);
 });
+
+test('A program that only keeps talking about itself has not begun to answer: another one is asked, and it is not waited for', async () => {
+  let n = 0; const timers = []; const stuck = (c) => new Promise(() => { timers.push(setInterval(() => c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'available_commands_update', availableCommands: [] } }), 5)); });
+  const f = acp([], { 'session/prompt': (p, c) => { n++; if (n === 1) return stuck(c); const text = n === 2 ? JOB[0] : JOB[1]; c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } }); return { stopReason: 'end_turn' }; } });
+  try { const w = screen(); const d = createCliLines({ kind: 'grok', command: '/x/grok', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn, slowMs: 40 }); const out = await d.run({ task: 'Press Next, then Save.' }); d.close(); assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save']); } finally { timers.forEach(clearInterval); }
+});
+
+test('A program that thinks and thinks and never writes a word is given up on, and the reason is said', async () => {
+  const timers = []; const muses = (c) => new Promise(() => { timers.push(setInterval(() => c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'hm' } } }), 5)); });
+  const f = acp([muses, muses, muses, muses]); try { const w = screen(); const d = createCliLines({ kind: 'grok', command: '/x/grok', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn, silentMs: 1000, wordlessMs: 150 }); const out = await d.run({ task: 'Press Next.' }); d.close();
+    assert.deepEqual([out.status, out.code, w.did.length], ['failed', 'live_error', 0]); assert.match(out.message, /^Grok did not answer: it was busy for \d+ minutes without writing a word\.$/); assert.ok(out.ms < 3000); assert.ok(f.made.every((c) => c.dead)); } finally { timers.forEach(clearInterval); }
+});

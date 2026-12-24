@@ -19,10 +19,11 @@ const kept1 = (talk) => (talk.notes && talk.notes.length ? ` Your notes:\n${talk
  * @param {string} [o.model]    a Claude model or alias
  * @param {string} [o.effort]   low | medium | high
  * @param {string} [o.harder]   how hard it thinks once it wanted to give up, until another page is there
+ * @param {number} [o.wordlessMs]  signs of life, but not one written word for so long: it is stuck
  * @param {number} [o.slowMs]   nothing at all for so long: another process is asked as well (sooner, once it is known how fast this model begins)
  * @param {Function} [o.open]   ({ dir, rules }) → another agent in the shape of a Claude Code process (cli-lines.js), with `name` and `plain`, its errors in words
  */
-function createClaudeLines({ command, tools, humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, slowMs = 15000, maxRounds = 2000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
+function createClaudeLines({ command, tools, humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 4 * 3600000, silentMs = 90000, wordlessMs = 240000, slowMs = 15000, maxRounds = 2000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
   let ready = null; let live = null; let kept = [];
 
   function start() {
@@ -42,25 +43,26 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
 
   /** One question and its answer. An answer that nobody wants any more is broken off; the next question waits until that has happened. */
   function turn(me, content, signal, grow, begun = null, count = null) {
-    let done; let fail; const t = { text: '', stop: '', used: null }; me.free = new Promise((r) => { t.free = r; }); me.turn = t; let timer = null;
+    let done; let fail; const t = { text: '', stop: '', used: null }; me.free = new Promise((r) => { t.free = r; }); me.turn = t; let timer = null; let mute = null;
     const answer = new Promise((yes, no) => { done = yes; fail = no; });
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error(`${name === 'Claude Code' ? 'Claude' : name} did not answer.`)), silentMs); };
+    const word = () => { clearTimeout(mute); mute = setTimeout(() => t.lost(new Error(`${name === 'Claude Code' ? 'Claude' : name} did not answer: it was busy for ${Math.round(wordlessMs / 60000)} minutes without writing a word.`)), wordlessMs); };
     const kept = () => !!(signal.reason && signal.reason.kept); // broken off, but what came until then was carried out
     let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, kept() ? 0 : 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
-    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim() && !kept()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
+    const rest = () => { clearTimeout(timer); clearTimeout(mute); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim() && !kept()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
     t.lost = (e) => { fail(e); rest(); };
     t.hear = (m) => {
       alive(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; } if (e && /^message/.test(e.type)) t.used = fromClaude(t.used, e);
       if (e && e.type === 'content_block_start' && t.text && e.content_block && e.content_block.type === 'text' && !/\n$/.test(t.text)) t.text += '\n';
       if (e && e.type === 'content_block_start' && e.content_block && e.content_block.type === 'text' && e.content_block.text) t.text += e.content_block.text;
-      if (e && e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') { t.text += e.delta.text; if (grow && !signal.aborted) grow({ text: t.text }); }
+      if (e && e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') { t.text += e.delta.text; word(); if (grow && !signal.aborted) grow({ text: t.text }); }
       if (e && e.type === 'message_delta' && e.delta && e.delta.stop_reason) t.stop = e.delta.stop_reason;
       if (m.type !== 'result') return;
       const bad = m.is_error || (m.subtype && m.subtype !== 'success'); if (bad && !signal.aborted) fail(new Error(plain(String(m.result || (Array.isArray(m.errors) ? m.errors.join(' ') : '') || m.subtype || '')))); else done({ text: t.text || String(m.result || ''), calls: [], stop: t.stop, counts: () => { me.unused = false; } }); rest();
     };
     if (signal.aborted) { fail(signal.reason || new Error('broken off')); rest(); return answer; }
     const want = me.want || effort; if (want !== (me.effort || effort)) { me.effort = want; say(me, { type: 'control_request', request_id: `e${now()}`, request: { subtype: 'apply_flag_settings', settings: { effortLevel: want } } }); } // the same talk goes on; a Claude Code that does not know this only says so
-    signal.addEventListener('abort', off, { once: true }); alive(); say(me, { type: 'user', message: { role: 'user', content } }); return answer;
+    signal.addEventListener('abort', off, { once: true }); alive(); word(); say(me, { type: 'user', message: { role: 'user', content } }); return answer;
   }
 
   /** The talk of one job. The process keeps what has been said; here stands only what goes out next. */
