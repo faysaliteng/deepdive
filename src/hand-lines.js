@@ -84,6 +84,7 @@ const plainQuotes = (v) => { const q = /^"(.*)"$/.exec(v.trim()); return q && !q
 /** One line → { steps } or { end } or null when it is no action. */
 function readLine(line) {
   let s = String(line).replace(/\r$/, ''); const lead = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?/.exec(s)[0]; s = s.slice(lead.length);
+  const set = /^(`{1,2}|\*\*)([a-z{].*)\1\s*$/i.exec(s); if (set && !set[2].includes(set[1])) s = set[2]; // the whole line as code, or in bold type
   // Some services end a line with the sign of a web page for it. In what is to be typed, <br> may be meant; </br> is never.
   s = s.replace(/\s*<\/br\s*>\s*$/i, ''); if (!/^(?:(?:if|unless|until|each)\b.*?:\s+)?(?:type|fill|set)\b/i.test(s)) s = s.replace(/\s*<br\s*\/?\s*>\s*$/i, '');
   if (!s.trim() || /^```/.test(s)) return { steps: [] };

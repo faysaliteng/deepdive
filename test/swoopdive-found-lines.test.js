@@ -93,3 +93,7 @@ test('found: wait 3 is three seconds, not three thousandths, and wait 1.5 waits 
   const w = (l) => one(l)[0]; for (const [l, ms] of [['wait 3', 3000], ['wait 1.5', 1500], ['wait 0.5', 500], ['wait for 2 seconds', 2000], ['wait for 500 ms', 500], ['wait 700', 700], ['wait 100', 100], ['wait 2 s', 2000]]) assert.deepStrictEqual(w(l), { action: 'wait', ms, full: true }, l);
   assert.deepStrictEqual(w('wait 12.50'), { action: 'wait', text: '12.50', ms: 10000 }, 'a price is a text'); assert.deepStrictEqual(w('wait for 2 seats'), { action: 'wait', text: '2 seats', ms: 10000 });
 });
+test('found: a line set as code or in bold type is still that line', () => {
+  for (const l of ['`click Next`', '**click Next**', '- `click Next`', '1. **click Next**', '``click Next``']) assert.deepStrictEqual(one(l), [{ action: 'click', name: 'Next' }], l);
+  assert.deepStrictEqual(one('`type a * b`'), [{ action: 'type', text: 'a * b' }]); assert.deepStrictEqual(one('type `ls`'), [{ action: 'type', text: '`ls`' }]); assert.deepStrictEqual(readLine('`done Order 77 | It is ordered.`').end, { how: 'done', proof: 'Order 77', say: 'It is ordered.' }); assert.strictEqual(readLine('**Now the form is open**'), null);
+});
