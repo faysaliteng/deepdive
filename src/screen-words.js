@@ -4,10 +4,10 @@
  * text on the screen, each with its middle in the pixels of the newest picture. Controls come from the accessibility
  * tree, text from the word reader of the computer; both stay on it until the model gets them, like the picture.
  */
-const { nameOfColor } = require('./colors');
+const { nameOfColor } = require('./colors'); const { BETWEEN } = require('./rows');
 const CONTROLS = 90; const SHAPES = 24; const TEXTS = 110; const LONG = 170;
 const short = (n) => String(Math.round(n * 1000) / 1000);
-const plain = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const plain = (t) => String(t || '').toLowerCase().normalize('NFC').replace(BETWEEN, '');
 const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g; // an emoji cut in two: the services refuse the whole request because of it
 const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return (s.length > n ? `${s.slice(0, n - 1)}…` : s).replace(HALF, ''); };
 const ROUND = 40; // as far from a control its own words may stand: the name beside a box, under a picture
@@ -63,7 +63,7 @@ function groundOf(shapes, box) {
 
 /** Words of the windows behind: half covered and dim, they are read a little differently each time ("Search or enter", "arch or ent"). That is no news. What was there a moment ago is still known, also when one look missed it. */
 const letters = (t) => (String(t).match(/[\p{L}\p{N}]/gu) || []).length;
-const pairsOf = (t) => { const s = new Set(); const w = t.replace(/[^\p{L}\p{N}]+/gu, ''); for (let i = 0; i + 1 < w.length; i++) s.add(w.slice(i, i + 2)); return s; };
+const pairsOf = (t) => { const s = new Set(); const w = t.replace(BETWEEN, ''); for (let i = 0; i + 1 < w.length; i++) s.add(w.slice(i, i + 2)); return s; };
 function alike(before, t, cx, cy) {
   const mine = pairsOf(t); if (!mine.size) return true; const x = Math.round(cx / 12); const y = Math.round(cy / 12);
   for (const k of before) { const i = k.lastIndexOf('@'); const [bx, by] = k.slice(i + 1).split(',').map(Number); if (Math.abs(bx - x) > 10 || Math.abs(by - y) > 1) continue; const its = pairsOf(k.slice(0, i)); if (!its.size) continue; let n = 0; for (const p of mine) if (its.has(p)) n++; if (n / Math.min(mine.size, its.size) >= 0.5) return true; }

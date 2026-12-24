@@ -7,7 +7,7 @@
  * said it; passwords never. Where it is kept is the caller's business (the app: in its sealed history, or nowhere).
  */
 const plain = (t) => String(t || '').toLowerCase().normalize('NFKC');
-const wordsOf = (t) => new Set((plain(t).match(/[\p{L}]{2,}|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) || []));
+const wordsOf = (t) => new Set((plain(t).match(/\p{L}[\p{L}\p{M}]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) || []));
 const KEEP = ['action', 'app', 'name', 'combo', 'on', 'hold', 'clicks', 'button', 'hover', 'press', 'text', 'if', 'unless', 'until', 'ms', 'gone'];
 const MOST = 12; const LIKE = 0.6;
 

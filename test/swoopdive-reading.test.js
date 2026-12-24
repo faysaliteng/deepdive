@@ -67,7 +67,19 @@ test('an emoji at the place where a long text is cut is not cut in two: the serv
   const { renderSnapshot } = require('../src/ax-snapshot'); const long = (n) => `${'a'.repeat(n)}${'\u{1F600}'.repeat(400)}`;
   for (const k of [0, 1]) {
     const nodes = [N(0, -1, 'AXWindow', `${long(k)}`, 0, 30, 1200, 700), N(1, 0, 'AXButton', long(58 + k), 10, 60, 40, 20), T(2, 0, long(598 + k), 10, 100, 900), N(3, 0, 'AXTextField', 'Note', 10, 200, 300, 20, { value: long(78 + k) })];
-    const s = buildSnapshot(raw(nodes)); assert.ok(renderSnapshot(s).isWellFormed()); assert.ok(screenWords({ snapshot: s, frame: FRAME, lines: [{ t: long(158 + k), x: 10, y: 400, w: 600, h: 16 }], menus: [{ title: long(58 + k), x: 10, y: 0, w: 40, h: 20 }] }).text.isWellFormed());
+    const s = buildSnapshot(raw(nodes)); assert.ok(renderSnapshot(s).isWellFormed()); assert.ok(screenWords({ snapshot: s, frame: FRAME, lines: [{ text: long(158 + k), x: 10, y: 400, w: 600, h: 16 }], menus: [{ title: long(58 + k), x: 10, y: 0, w: 40, h: 20 }] }).text.isWellFormed());
     assert.ok(s.elements.every((e) => e.label.isWellFormed() && (!e.whole || e.whole.isWellFormed())));
   }
+});
+
+test('names with vowel signs (Hindi, Bengali, Thai) are not taken for one another: in a row that has moved up, on the screen, in a job like an earlier one', () => {
+  const { beside, otherRow, plain } = require('../src/rows'); const { likeIt } = require('../src/habits');
+  const rows = (l) => l.flatMap((w, k) => [{ name: `text ${plain(w)}`, words: w, y: 100 + 40 * k }, { name: 'button x', words: '', y: 100 + 40 * k }]);
+  for (const [a, b, c] of [['सीता', 'सोता', 'सूती'], ['রানা', 'রিনা', 'রেণু'], ['มานี', 'มาโน', 'มานะ']]) {
+    const was = beside(rows([a, b, c]), { name: 'button x', y: 140 }); assert.ok(was, `${b} has a name`); assert.strictEqual(otherRow(was, rows([a, b, c]), { name: 'button x', y: 140 }), ''); assert.strictEqual(otherRow(was, rows([b, c]), { name: 'button x', y: 140 }), plain(c));
+  }
+  const v = words([N(0, -1, 'AXWindow', 'W', 0, 30, 900, 700), N(1, 0, 'AXTextField', 'दिन', 100, 100, 200, 24, { value: 'दान' }), N(2, 0, 'AXButton', 'सीता', 100, 200, 80, 24)], { lines: [{ text: 'सोता', x: 110, y: 400, w: 60, h: 16 }] });
+  assert.match(v, /"दिन" field = "दान"/); assert.match(v, /"सोता"/);
+  const kept = [{ task: 'রানা কে মেইল পাঠাও', way: [{ action: 'open', app: 'Mail' }] }]; assert.ok(likeIt('রানা কে মেইল পাঠাও', kept)); assert.strictEqual(likeIt('নতুন ফোল্ডার বানাও', kept), null);
+  assert.deepStrictEqual([plain('❤️'), plain('Café'), plain('1️⃣ One')], ['', 'café', '1 one'], 'a sign is no word, and an accent is written in two ways');
 });

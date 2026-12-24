@@ -4,8 +4,9 @@
  * each of them. When the first row is taken away, the next one moves up under the pointer; a click that was planned for
  * the second row would then take the third one.
  */
-const plain = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const inRow = (items, y, tol) => [...new Set(items.filter((i) => Math.abs(i.y - y) <= tol).flatMap((i) => String(i.words || '').split(' | ').map(plain)).filter((w) => /\p{L}{2}|\p{N}{2}|\p{Script=Han}/u.test(w)))];
+const BETWEEN = /(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+/gu; // what is no word: a vowel sign belongs to its word, without it two Hindi, Bengali or Thai names read alike
+const plain = (t) => String(t || '').toLowerCase().normalize('NFC').replace(BETWEEN, ' ').trim();
+const inRow = (items, y, tol) => [...new Set(items.filter((i) => Math.abs(i.y - y) <= tol).flatMap((i) => String(i.words || '').split(' | ').map(plain)).filter((w) => /\p{L}[\p{L}\p{M}]|\p{N}{2}|\p{Script=Han}/u.test(w)))];
 const reach = (items, me) => { const d = items.filter((i) => i.name === me.name).map((i) => Math.abs(i.y - me.y)).filter((x) => x > 6); return d.length ? Math.min(18, Math.min(...d) * 0.45) : 0; };
 
 /** @returns {{ words: string[], tol: number } | null} the words beside this one that stand beside none of its twins; null: no twin, or nothing tells them apart */
@@ -28,4 +29,4 @@ const wentAway = (was, items, me) => !!was && items.some((i) => Math.abs(i.y - m
 const FINAL = /\b(?:delete|remove|erase|trash|discard|wipe|uninstall|revoke|unsubscribe|deactivate|cancel)\b/i;
 /** What stands beside this control now, when it is surely another row than the one it was meant in; otherwise ''. Where something is taken away for good, everything beside it counts as the name of its row. */
 const movedRow = (was, items, el, me) => otherRow(was, FINAL.test(String((el && el.label) || '')) || wentAway(was, items, me) ? items : noPeers(items, el), me);
-module.exports = { beside, otherRow, ofSnapshot, ofLines, plain, noPeers, movedRow };
+module.exports = { beside, otherRow, ofSnapshot, ofLines, plain, noPeers, movedRow, BETWEEN };
