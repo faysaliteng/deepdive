@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: false, voiceAuto: true, voiceWhy: true, voiceStay: true, welcomed: false, box: true };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, welcomed: false, box: true };
 const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'claude' is the Claude Code of this computer
 const ALLOWED = { backend: [...LIVE, 'service', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const HISTORY = 50;
@@ -32,6 +32,8 @@ function createStore({ dir, cipher = null }) {
     const was = JSON.parse(fs.readFileSync(at('settings.json'), 'utf8'));
     // Up to version 0.7 there was room for one service.
     if (!Array.isArray(was.services) && was.serviceUrl && was.models && was.models.service) { was.services = [{ id: 'first', url: was.serviceUrl, model: was.models.service, format: 'openai', sees: true }]; was.service = 'first'; }
+    // Up to version 0.9 standby ("Hey SwoopDive") was off at first. Whoever never turned the voice on never said no to it; with the voice on, no microphone opens by an update.
+    if (was.voice !== true && !('captcha' in was)) delete was.voiceWake;
     settings = clean({ ...DEFAULTS, ...was });
   } catch (_) {}
   let keys = readSealed('keys.bin', {}); if (keys.service) { const { service, ...rest } = keys; keys = { 'service:first': service, ...rest }; } let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) };

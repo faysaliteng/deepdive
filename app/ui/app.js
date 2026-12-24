@@ -129,7 +129,7 @@ function event(e) {
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }
   if (e.kind === 'voice_did') { if (e.did === 'steer' && e.ok) line(`You: ${e.text}`); if (e.error) { note(e.error, true); if (e.needsKey) page('ai'); if (e.needsAccess) page('access'); } return undefined; }
-  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: not done${e.why ? `, ${e.why}` : ''}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { line(`Paused: ${e.reason}`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); }
+  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: not done${e.why ? `, ${e.why}` : ''}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { if (!e.still) line(`Paused: ${e.reason}. Let go, and it goes on.`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); }
   if (['started', 'ended', 'idle'].includes(e.kind)) refresh();
   return undefined;
 }
@@ -162,7 +162,7 @@ function heard(e) {
   const mine = e.listening && e.from === 'win'; $('talk').setAttribute('aria-pressed', String(mine)); $('talk').setAttribute('aria-label', mine ? 'Done talking' : 'Talk'); $('talk').classList.toggle('hears', mine && e.hearing); $('mic-on').hidden = !e.handsFree;
   if (mine && !talking) { page('job'); $('talk').focus(); }
   if ((mine || talking) && e.text) (S && S.busy ? $('steer') : $('task')).value = e.text;
-  const t = mine ? (e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'Opening the microphone…') : e.error || (talking && e.nothing ? 'I did not hear any words. Try again.' : talking && e.final ? `I heard: “${e.text}”.` : ''); $('talk-note').hidden = !t; $('talk-note').textContent = t; $('talk-note').className = e.error ? 'bad' : 'soft';
+  const t = mine ? (e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'Opening the microphone…') : e.error || (talking && e.nothing ? `I did not hear any words. ${e.handsFree ? 'Say “Hey SwoopDive” when you want something.' : 'Try again.'}` : talking && e.final ? `I heard: “${e.text}”.` : ''); $('talk-note').hidden = !t; $('talk-note').textContent = t; $('talk-note').className = e.error ? 'bad' : 'soft';
   talking = mine; if (e.error) note(e.error, true);
 }
 /** Click: talk until you stop. Held, with the mouse or the space bar: talk until you let go. */
@@ -173,6 +173,7 @@ function talkButton(b) {
 }
 talkButton($('talk')); speechSynthesis.getVoices();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && talking) api.call('unlisten'); });
+navigator.mediaDevices.addEventListener('devicechange', () => api.call('micChanged'));
 $('mic-off').addEventListener('click', () => act('set', { voiceWake: false }, 'The microphone is off.'));
 $('voice-get-stop').addEventListener('click', () => api.call('stopGet'));
 $('voice').addEventListener('change', () => act('set', { voice: $('voice').checked })); $('voiceWake').addEventListener('change', () => act('set', { voiceWake: $('voiceWake').checked })); $('voiceWhy').addEventListener('change', () => act('set', { voiceWhy: $('voiceWhy').checked })); $('voiceStay').addEventListener('change', () => act('set', { voiceStay: $('voiceStay').checked })); $('voiceAuto').addEventListener('change', () => act('set', { voiceAuto: $('voiceAuto').value === 'yes' }, 'Saved.')); $('voiceLanguage').addEventListener('change', () => act('set', { voiceLanguage: $('voiceLanguage').value }, 'Saved.'));

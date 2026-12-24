@@ -117,10 +117,10 @@ function stand() { if (!stays()) return; const a = screen.getDisplayNearestPoint
 const PANES = { screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', control: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility', mic: mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone' : 'ms-settings:privacy-microphone' };
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
 function micSwitch() {
-  let want = false; const send = (on) => { if (win && !win.isDestroyed()) win.webContents.send('event', { kind: 'mic', on }); };
+  let want = false; let asks = null; const send = (on) => { if (win && !win.isDestroyed()) win.webContents.send('event', { kind: 'mic', on }); };
   return async (on) => {
     want = on; if (!on || !mac) return send(on);
-    let s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') { log('microphone: macOS asks the user now'); s = (await systemPreferences.askForMediaAccess('microphone').catch(() => false)) ? 'granted' : 'denied'; } else await null;
+    let s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') { log('microphone: macOS asks the user now'); asks = asks || systemPreferences.askForMediaAccess('microphone').catch(() => false); s = (await asks) ? 'granted' : 'denied'; asks = null; } else await null;
     log(`microphone: ${s}`); if (!want) return null;
     return s === 'granted' ? send(true) : voice.micFailed('macOS does not let SwoopDive use the microphone. Turn it on in System Settings, Privacy & Security, Microphone.');
   };
@@ -202,7 +202,7 @@ else {
       spawn: () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' }),
     });
     const talk = {
-      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), speaking: (p) => voice.spoken(p.text || ''),
+      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => voice.spoken(p.text || ''),
       getModel: (p) => voice.get(String(p.id)), stopGet: () => voice.stopGet(), dropModel: (p) => voice.drop(String(p.id)),
     };
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
@@ -224,7 +224,8 @@ else {
     const error = setShortcut(store.settings().shortcut); menus();
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     if (!process.argv.includes('--hidden')) { if (!testFile) showWindow(); else if (!fake.unseen) win.showInactive(); }
-    voice.apply();
+    voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
+    win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
     if (error) tell({ kind: 'note', text: `${error} (${store.settings().shortcut})` });
     if (fake && fake.start) fake.start({ app, win, bar, box, service, store, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });

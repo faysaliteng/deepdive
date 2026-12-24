@@ -87,13 +87,13 @@ test('voice: a model comes from the pinned address, is checked before it is unpa
 });
 
 /** The app's side with a made-up engine: what it was told, and a way to say what it heard. */
-function desk({ settings = {}, busy = false } = {}) {
+function desk({ settings = {}, busy = false, ...parts } = {}) {
   const x = { events: [], posts: [], mic: [], said: [], stops: 0, engines: 0, has: new Set(['quick', 'precise']), busy, shown: 0, t: 1000 };
-  x.store = createStore({ dir: temp() }); x.store.set({ voice: true, voiceStay: false, ...settings });
+  x.store = createStore({ dir: temp() }); x.store.set({ voice: true, voiceStay: false, voiceWake: false, ...settings });
   const models = { has: (id) => x.has.has(id), config: (id) => ({ id }), vadFile: 'v', list: () => ['quick', 'precise'].map((id) => ({ id, has: x.has.has(id) })), busy: () => null, stop() {}, drop: (id) => x.has.delete(id), get: async (id) => { x.has.add(id); } };
   const service = { busy: () => x.busy, stop: async () => { x.stops++; x.busy = false; return { ok: true }; }, say: async (t) => { x.said.push(t); return x.answer || { ok: true, did: 'run' }; } };
   const spawn = () => { x.engines++; const on = {}; x.engine = { postMessage: (m) => x.posts.push(m), on: (k, f) => { on[k] = f; }, kill: () => { x.killed = (x.killed || 0) + 1; } }; x.hears = (m) => on.message(m); x.dies = () => on.exit(1); return x.engine; };
-  x.voice = createVoice({ store: x.store, service, models, spawn, emit: (e) => x.events.push(e), mic: (on) => x.mic.push(on), show: () => { x.shown++; }, idleMs: 30, now: () => x.t }); x.kinds = (k) => x.events.filter((e) => e.kind === k); x.ops = () => x.posts.filter((p) => p.op).map((p) => p.op); return x;
+  x.voice = createVoice({ store: x.store, service, models, spawn, emit: (e) => x.events.push(e), mic: (on) => x.mic.push(on), show: () => { x.shown++; }, idleMs: 30, now: () => x.t, ...parts }); x.kinds = (k) => x.events.filter((e) => e.kind === k); x.ops = () => x.posts.filter((p) => p.op).map((p) => p.op); return x;
 }
 
 test('voice: the microphone is open for a turn only, and the engine gives its memory back', async () => {
@@ -267,4 +267,49 @@ test('voice: a goodbye as it is really said or heard', () => {
   const { isBye } = require('../app/lib/words');
   for (const t of ['Oh, thank you.', 'Great, thanks!', 'No, thank you.', 'Okay, bye.', "Alright, that's all.", 'Thank you, SwoopDive.']) assert.ok(isBye(t), t);
   for (const t of ['Good', 'Oh, open the second one.', 'Okay, no, the other tab.', 'Great, now send it.']) assert.ok(!isBye(t), t);
+});
+
+// On standby, like the assistants in a phone: only the user ends it, no silence and no fault.
+const standby = (o = {}) => { const x = desk({ settings: { voiceWake: true, voiceStay: true, ...o.settings }, waits: [20, 40, 40], watchMs: 10, ...o }); x.voice.apply(); x.hears({ kind: 'ready' }); return x; };
+const listens = (x) => x.mic[x.mic.length - 1] === true && x.voice.handsFree();
+
+test('standby: whoever turns the voice on has it on standby; an older installation that never used the voice too, one that said no does not', () => {
+  assert.strictEqual(createStore({ dir: temp() }).settings().voiceWake, true);
+  const from = (o) => { const dir = temp(); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(o)); return createStore({ dir }).settings(); };
+  assert.strictEqual(from({ voice: false, voiceWake: false }).voiceWake, true, 'it stood there only because it was the default'); assert.strictEqual(from({ voice: true, voiceWake: false }).voiceWake, false, 'no microphone opens by an update');
+  const dir = temp(); const s = createStore({ dir }); s.set({ voice: true }); s.set({ voiceWake: false, voice: false }); assert.strictEqual(createStore({ dir }).settings().voiceWake, false, 'a no stays a no');
+  const x = standby(); x.voice.drop('quick'); x.voice.drop('precise'); assert.ok(!x.voice.handsFree()); assert.strictEqual(x.store.settings().voiceWake, true, 'another model later, and it is back on standby');
+  x.voice.close();
+});
+
+test('standby: hours of silence, a talk that ends and a click without a word leave it listening for its name', async () => {
+  const x = standby(); const quiet = async () => { for (let i = 0; i < 6; i++) { x.t += 20 * 60000; x.voice.hear(new Float32Array(512)); await rest(12); } };
+  await quiet(); assert.ok(listens(x)); assert.deepStrictEqual([x.mic, x.killed, x.engines], [[true], undefined, 1]);
+  x.voice.begin({ from: 'bar' }); x.hears({ kind: 'final', id: 1, text: '' }); const none = x.kinds('voice').pop(); assert.ok(none.nothing && none.handsFree, 'the window can say that it still listens'); await quiet(); assert.ok(listens(x));
+  x.hears({ kind: 'wake', id: 'w1' }); x.hears({ kind: 'final', id: 'w1', text: 'new tab' }); x.busy = true; await rest(); x.voice.aloud({ kind: 'started', task: 'new tab', quick: true }); x.voice.aloud({ kind: 'ended', status: 'done', message: 'Done.' }); x.busy = false; x.voice.aloud({ kind: 'idle' });
+  x.hears({ kind: 'final', id: x.posts.filter((p) => p.op === 'begin').pop().args[1], text: '' }); await quiet(); assert.ok(listens(x), 'after the time for the next sentence it waits for its name'); assert.deepStrictEqual([x.mic, x.engines], [[true], 1]); x.voice.close();
+});
+
+test('standby: a speech engine that ends is started again, however often, and the user is told once', async () => {
+  const x = standby(); const errors = () => x.kinds('voice').filter((e) => e.error).length;
+  x.dies(); assert.strictEqual(errors(), 0); await rest(60); assert.ok(listens(x), 'back after the first time'); assert.strictEqual(x.engines, 2);
+  for (let i = 0; i < 6; i++) { x.dies(); await rest(70); } assert.strictEqual(x.engines, 8); assert.ok(listens(x)); assert.strictEqual(errors(), 1);
+  x.hears({ kind: 'broken', text: 'no file' }); assert.ok(!x.voice.handsFree(), 'the red dot tells the truth'); await rest(70); assert.ok(listens(x)); x.voice.close(); const n = x.engines; await rest(70); assert.strictEqual(x.engines, n, 'not after the end of the app');
+  const y = standby(); y.dies(); y.dies(); y.store.set({ voiceWake: false }); y.voice.apply(); await rest(70); assert.strictEqual(y.engines, 2, 'nor once the user has turned it off'); y.voice.close();
+});
+
+test('standby: a microphone that is unplugged, taken away or falls silent in the sleep of the computer is opened again', async () => {
+  const x = standby(); const errors = () => x.kinds('voice').filter((e) => e.error).map((e) => e.error);
+  x.voice.micFailed('The microphone was unplugged.'); assert.ok(!x.voice.handsFree()); assert.deepStrictEqual(errors(), []); await rest(50); assert.ok(listens(x)); assert.deepStrictEqual(x.mic, [true, false, true]);
+  for (let i = 0; i < 4; i++) { x.voice.micFailed('This computer has no microphone.'); await rest(60); } assert.deepStrictEqual(errors(), ['This computer has no microphone.'], 'told once'); assert.ok(listens(x));
+  x.voice.micFailed('no'); x.voice.reopen(); assert.ok(listens(x), 'a new device, or the computer woke up: at once');
+  const n = x.mic.length; x.voice.hear(new Float32Array(512)); await rest(40); assert.strictEqual(x.mic.length, n, 'while sound comes nothing is touched'); x.t += 8 * 3600000; await rest(40); assert.deepStrictEqual(x.mic.slice(n), [false, true], 'no sound at all, not even the quiet of a room: opened anew'); x.voice.close();
+  const y = desk(); y.voice.begin(); y.voice.micFailed('no microphone'); await rest(60); assert.deepStrictEqual(y.mic, [true, false], 'without standby it is not tried again'); y.voice.close();
+});
+
+test('standby: when the user has the mouse for a while, a job that was spoken asks for it aloud, once', async () => {
+  const x = standby(); x.hears({ kind: 'wake', id: 'w1' }); x.hears({ kind: 'final', id: 'w1', text: 'make a project' }); x.busy = true; await rest(); x.voice.aloud({ kind: 'started', task: 'make a project' }); const before = x.kinds('speak').length;
+  x.voice.aloud({ kind: 'paused', reason: 'you are using the mouse' }); assert.strictEqual(x.kinds('speak').length, before, 'a short grip needs no words'); for (let i = 0; i < 5; i++) x.voice.aloud({ kind: 'paused', still: true, reason: 'you are using the mouse' });
+  assert.deepStrictEqual(x.kinds('speak').slice(before).map((e) => /let go of the mouse/i.test(e.text)), [true]); x.voice.close();
+  const y = desk({ busy: true }); y.voice.aloud({ kind: 'started', task: 'typed' }); y.voice.aloud({ kind: 'paused', still: true }); assert.strictEqual(y.kinds('speak').length, 0, 'a typed job stays silent'); y.voice.close();
 });

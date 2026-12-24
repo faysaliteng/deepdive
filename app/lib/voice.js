@@ -3,10 +3,15 @@
  * Voice, seen from the app: starts and ends the speech engine, opens and closes the microphone (in the main window),
  * and gives what was said to the job service: a stop word stops, words during a job steer it, everything else is a job.
  * Sound passes through here from the window to the engine; it is never kept, written down or sent anywhere.
+ *
+ * Standby (`voiceWake`): it listens for its name until the user turns that off. No silence ends it, and a speech engine
+ * that ended, a microphone that was unplugged or a computer that slept only interrupts it: it comes back by itself.
  */
 const { isStop, isBye, nearlyStop, langOf } = require('./words');
 const NEXT = 45000; // after a job it listens this long for what comes next
 const IDLE = 5 * 60000; // the engine gives its memory back after this long without use
+const WAITS = [1000, 3000, 10000, 30000, 60000]; // on standby: when what broke is tried again
+const STEADY = 30000; // this long without a fault, and the next one is a new one
 const LANGUAGES = ['', 'en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'tr', 'ar', 'hi', 'bn', 'zh', 'ja', 'ko', 'sv', 'da', 'fi', 'cs', 'el', 'ro', 'hu', 'id', 'vi', 'th', 'fa'];
 
 /** The only thing a window may ever have: sound, for our own local page, while voice is on. */
@@ -27,8 +32,8 @@ function mayListen({ permission, details = {}, ours, on }) {
  * @param {function} [o.show]  bring up the small bar (when called by name)
  * @param {function} [o.warm]  a job is likely soon
  */
-function createVoice({ store, service, models, spawn, emit, mic, show = () => {}, warm = () => {}, changed = () => {}, platform = process.platform, idleMs = IDLE, now = Date.now }) {
-  let engine = null; let ready = false; let turn = null; let n = 0; let micOn = false; let speaking = false; let idle = null; let hush = null; let ended = null; let get = null; let closed = false; let falls = 0; let spokenJob = false; let asking = 0; let owed = ''; let place = '';
+function createVoice({ store, service, models, spawn, emit, mic, show = () => {}, warm = () => {}, changed = () => {}, platform = process.platform, idleMs = IDLE, waits = WAITS, watchMs = 5000, now = Date.now }) {
+  let engine = null; let ready = false; let turn = null; let n = 0; let micOn = false; let speaking = false; let idle = null; let hush = null; let ended = null; let get = null; let closed = false; let misses = 0; let again = null; let watch = null; let heardAt = 0; let since = 0; let flows = false; let dead = 0; let spokenJob = false; let asking = 0; let owed = ''; let place = '';
   const s = () => store.settings();
   const on = () => s().voice && models.has(s().voiceModel);
   const hands = () => on() && s().voiceWake;
@@ -41,14 +46,22 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (engine || closed) return; clearTimeout(idle);
     const { voiceModel: id, voiceLanguage: lang } = s(); const mine = spawn(); engine = mine; ready = false; mine.uses = id;
     mine.on('message', (m) => { if (engine === mine) heard(m); });
-    mine.on('exit', () => { if (engine !== mine) return; engine = null; ready = false; const was = turn; turn = null; falls++; if (hands() && falls < 3) start(); sound(); if (was || (hands() && !engine)) tell({ error: 'The speech engine ended. Try again.' }); });
+    mine.on('exit', () => { if (engine !== mine) return; engine = null; ready = false; const was = turn; turn = null; if (hands() && !misses) { misses = 1; since = now(); start(); sound(); if (was) tell({ error: 'The speech engine ended and starts again. Say it once more.' }); return; } sound(); broke(`The speech engine ended. ${hands() ? 'I start it again.' : 'Try again.'}`, was); });
     post({ op: 'load', model: models.config(id, HOTWORDS), precise: id === 'precise', vad: models.vadFile, platform, lang });
     if (hands()) op('wake', true); if (speaking) op('speaking', speaking);
   }
   function quit() { clearTimeout(idle); const e = engine; engine = null; ready = false; if (e) e.kill(); }
+  /** Standby ends only when the user ends it: what broke is tried again, soon at first, later once a minute. They hear of it when it is not over at once, and once only. */
+  function broke(error, was) {
+    if (closed) return; const stand = hands(); clearTimeout(again); since = now();
+    if (stand) { misses++; again = setTimeout(() => { if (!closed && hands()) { start(); sound(); } }, waits[Math.min(misses, waits.length) - 1]); if (again.unref) again.unref(); }
+    if (was || !stand || misses === 2) tell({ error }); else tell({});
+  }
+  /** Even a quiet room is sound. When none comes at all any more (the computer slept, the device went away without a word), the microphone is opened anew. */
+  function alive() { if (!micOn || closed || now() - heardAt < (flows ? 10000 : 60000) * 2 ** Math.min(dead, 3)) return; dead++; mic(false); mic(true); heardAt = now(); }
   /** The microphone is open for a turn, or all the time when hands-free is on: never otherwise. */
   function sound() {
-    const want = !closed && !!(turn || (hands() && engine)); if (want !== micOn) { micOn = want; mic(want); changed(); }
+    const want = !closed && !!(turn || (hands() && engine)); if (want !== micOn) { micOn = want; mic(want); changed(); heardAt = since = now(); flows = false; dead = 0; clearInterval(watch); if (want) { watch = setInterval(alive, watchMs); if (watch.unref) watch.unref(); } }
     clearTimeout(idle); if (!want && engine) { idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); }
   }
   let till = 0; let room = false; // the end of the time after a job; the last sentence in it was not meant for us
@@ -58,13 +71,13 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (!owed || speaking || asking) return; const from = owed; owed = ''; if (turn || closed || isBusy() || !stays()) return;
     // Talk in the room that was not for us does not make this time any longer.
     const ms = room ? till - now() : NEXT; room = false; if (ms < 1500) { tell({ text: '', final: true, rest: true, was: from }); return; }
-    till = now() + ms; falls = 0; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms); sound(); tell({ text: '', ready, next: true });
+    till = now() + ms; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms); sound(); tell({ text: '', ready, next: true });
   }
   function over() { clearTimeout(ended); turn = null; sound(); }
 
   function heard(m) {
-    if (m.kind === 'ready') { ready = true; falls = 0; if (turn) tell({ ready: true }); return; }
-    if (m.kind === 'broken') { quit(); over(); tell({ error: `The speech engine does not start: ${m.text}` }); return; }
+    if (m.kind === 'ready') { ready = true; if (turn) tell({ ready: true }); return; }
+    if (m.kind === 'broken') { const was = turn; quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
     if (m.kind === 'stop') { quiet(); if (isBusy() && isStop(m.text)) stop(m.text); return; }
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
     if (m.kind === 'wake') { quiet(); turn = { id: m.id, mode: 'tap', from: 'name', at: now() }; warm(); show(); sound(); tell({ text: '' }); return; }
@@ -95,12 +108,12 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (!speaking) return; hush = setTimeout(() => { speaking = false; op('speaking', null); next(); }, 400); if (hush.unref) hush.unref(); // the room is still for a moment longer
   }
 
-  let said = ''; let short = false;
+  let said = ''; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
   /** Reads aloud what the user has to know: the job's messages, its questions and its result. */
   function aloud(e) {
     if (e.kind === 'ended') room = !!e.passed;
     if (e.kind === 'started') { said = ''; short = !!e.quick; quiet(); return; }
-    if (e.kind === 'switched') short = false;
+    if (e.kind === 'switched') short = false; if (e.kind === 'paused') { if (e.still && (s().speak || (spokenJob && s().voiceWhy))) say(LET_GO); return; }
     const why = spokenJob && s().voiceWhy && e.kind === 'ended' && e.status !== 'stopped'; // spoken to, it answers
     if (e.kind === 'idle') { if (spokenJob) owed = place; if (!asking) spokenJob = false; next(); } if (!s().speak && !why) return;
     const t = e.kind === 'say' ? e.text : e.kind === 'confirm' ? e.reason || e.command : e.kind === 'confirm_pill' ? e.reason : e.kind === 'ended' && e.status !== 'stopped' && !(short && e.status === 'done') ? e.message : '';
@@ -117,12 +130,12 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     status, act, aloud,
     on, handsFree: () => !!hands() && micOn,
     /** Samples from the main window; only while the microphone is meant to be on. */
-    hear(samples) { if (micOn && samples instanceof Float32Array && samples.length && samples.length <= 16000) { post(samples); if (turn && !turn.heard) { turn.heard = true; tell({}); } } },
+    hear(samples) { if (micOn && samples instanceof Float32Array && samples.length && samples.length <= 16000) { post(samples); heardAt = now(); flows = true; dead = 0; if (misses && ready && heardAt - since > STEADY) misses = 0; if (turn && !turn.heard) { turn.heard = true; tell({}); } } },
     /** `tap` ends by itself, `hold` when let go. */
     begin({ mode = 'tap', from = '' } = {}) {
       if (!on()) return { ok: false, error: 'Voice is off. Turn it on in Settings.', off: true };
       if (turn) { this.done(); return { ok: true, ended: true }; }
-      quiet(); falls = 0; if (engine && engine.uses !== s().voiceModel) quit(); start();
+      quiet(); misses = 0; clearTimeout(again); if (engine && engine.uses !== s().voiceModel) quit(); start();
       turn = { id: ++n, mode: mode === 'hold' ? 'hold' : 'tap', from, at: now() }; op('begin', turn.mode, turn.id); sound(); warm(); tell({ text: '', ready }); return { ok: true };
     },
     /** The key or button is still down. */
@@ -131,12 +144,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     release() { if (!turn || turn.ending) return; if (turn.mode === 'tap' && now() - turn.at < (turn.spoke ? 350 : 900)) return; this.done(); },
     done() { if (!turn || turn.ending) return; const { id } = turn; turn.ending = true; op('release', id); tell({ ending: true }); clearTimeout(ended); ended = setTimeout(() => op('finish', id), 400); if (ended.unref) ended.unref(); },
     cancel() { owed = ''; if (!turn) return; op('cancel', turn.id); over(); tell({ text: '' }); },
-    micFailed(error) { if (!micOn) return; op('cancel'); turn = null; clearTimeout(ended); micOn = false; mic(false); changed(); tell({ error: String(error || 'The microphone cannot be opened.').slice(0, 200) }); },
+    micFailed(error) { if (!micOn) return; op('cancel'); const was = turn; turn = null; clearTimeout(ended); clearInterval(watch); micOn = false; mic(false); changed(); if (!hands()) sound(); broke(String(error || 'The microphone cannot be opened.').slice(0, 200), was); },
+    /** The computer woke up, or another microphone is there: not after the next wait, now. */
+    reopen() { if (closed || !(turn || hands())) return; clearTimeout(again); if (micOn) { mic(false); mic(true); heardAt = now(); } else { start(); sound(); tell({}); } },
     spoken,
     /** After a change of settings, and at the start of the app. */
     apply() {
       if (engine && (engine.uses !== s().voiceModel || !on())) { if (turn) { turn = null; tell({ text: '' }); } quit(); } else if (engine) post({ op: 'language', precise: s().voiceModel === 'precise', lang: s().voiceLanguage });
-      if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
+      clearTimeout(again); misses = 0; if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
     },
     info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), languages: LANGUAGES }),
     async get(id) {
@@ -147,9 +162,9 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     stopGet() { models.stop(); return { ok: true }; },
     drop(id) {
       if (s().voiceModel === id) { this.cancel(); quit(); }
-      models.drop(id); const other = models.list().find((m) => m.has); if (s().voiceModel === id) store.set(other ? { voiceModel: other.id } : { voice: false, voiceWake: false }); this.apply(); return { ok: true };
+      models.drop(id); const other = models.list().find((m) => m.has); if (s().voiceModel === id) store.set(other ? { voiceModel: other.id } : { voice: false }); this.apply(); return { ok: true };
     },
-    close() { closed = true; models.stop(); turn = null; quit(); sound(); clearTimeout(hush); clearTimeout(ended); },
+    close() { closed = true; models.stop(); turn = null; quit(); sound(); clearTimeout(again); clearInterval(watch); clearTimeout(hush); clearTimeout(ended); },
   };
 }
 /** What the precise model may expect to hear. A few words only: a long list makes it hear them everywhere. */
