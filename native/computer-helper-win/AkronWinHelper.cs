@@ -1189,7 +1189,7 @@ public static class Helper {
   static unsafe Dictionary<string, object> Cuts(Dictionary<string, object> r) {
     List<object> res = new List<object>(); IEnumerable boxes = r["cuts"] as IEnumerable; if (boxes == null) return D("ok", true, "cuts", res.ToArray());
     lock (watch) {
-      if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
+      if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(300); /* the picture the drawings were found on, not a new one */ if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
       int w = area.Width, h = area.Height; byte* p = (byte*)bits;
       foreach (object one in boxes) {
         if (res.Count >= 64) break; Dictionary<string, object> b = one as Dictionary<string, object>; if (b == null) { res.Add(null); continue; }
