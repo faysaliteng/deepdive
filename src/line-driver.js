@@ -83,16 +83,16 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (m && !fault && !mine.stopped) { close(); if (reader.steps.length || reader.end || reader.notes.length) go(); }
     if (watch) { const x = await watch.quiet(); if (gate) await gate; clearTimeout(lag); if (x && !clear) fresh = fresh || x; } mine.stop.signal.removeEventListener('abort', off);
     if (fresh && !sent && !mine.stopped) { turned++; const o = outcome(split(fresh).said); if (o && o.over) return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message); show(fresh, '', mine.words.splice(0)); continue; }
+    const tellDone = async () => { if (sent) { const run = live || cut1; live = null; await doneOf(run, reader, t1); } drop(); };
     if (fault && fault.broken && !mine.stopped && broke++ < 3) {
       if (!sent) continue;
       const run = live || cut1; const r = await run.drop(); live = null; const ran = await doneOf(run, reader, t1); did(reader.steps.slice(0, sent), true); if (mine.stopped) return end('stopped', 'You stopped it.'); const o = outcome(split(r).said); if (o && o.over && o.over !== 'done') return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message);
       if (!ran) acted++; show(r, `(The line to you broke off. You had written:\n${[...reader.notes.map((x) => `note ${x}`), ...new Set(reader.from)].join('\n')}\n${plain(split(r).said)})`, mine.words.splice(0)); continue;
     }
     if (fault) { // the lines that were carried out before it broke off are told and counted: whoever gets the job next must know of them
-      if (sent) { const run = live || cut1; live = null; await doneOf(run, reader, t1); }
-      drop(); throw fault;
+      await tellDone(); throw fault;
     } turned = 0; broke = 0; clear = true;
-    if (m.stop === 'refusal' || m.stop === 'content_filter') { drop(); return end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`); }
+    if (m.stop === 'refusal' || m.stop === 'content_filter') { await tellDone(); return end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`); }
     talk.answer(m); close(); push(); const last = reader.end; const words = mine.words.splice(0);
     // The proof stands behind the bar instead of before it: words in quotation marks, or the sentence itself. When they are on the screen, they are the proof.
     if (!sent && last && last.how === 'done' && !last.proof && last.say && acted && t.shows) { const q = [...last.say.matchAll(/["“”„«»‘]([^"“”„«»‘’]{4,})["“”«»’]/g)].map((x) => x[1].trim()).filter((x) => x.length > 7 || /[\s\d]/.test(x)).sort((x, y) => y.length - x.length); last.proof = [...q, last.say].find((x) => t.shows(x)) || ''; }

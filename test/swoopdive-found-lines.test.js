@@ -137,3 +137,8 @@ test('found: a field whose name has an equals sign in it is filled with what is 
   const f = (l) => one(l).map((s) => s.name || s.text); assert.deepStrictEqual(f('fill Filter (e.g. status=open) = status=closed'), ['Filter (e.g. status=open)', undefined, 'status=closed']); assert.deepStrictEqual(f('fill Search = a = b'), ['Search', undefined, 'a = b']); assert.deepStrictEqual(f('fill Name=Kim'), ['Name', undefined, 'Kim']); assert.deepStrictEqual(f('fill Code=a=b'), ['Code', undefined, 'a=b']);
   assert.deepStrictEqual(f('fill Formula ==SUM(A1)'), ['Formula', undefined, '=SUM(A1)']); assert.deepStrictEqual(f('fill A1 = =SUM(B1:B4)'), ['A1', undefined, '=SUM(B1:B4)']);
 });
+
+test('found: what was done before the AI declined in the middle of its answer is told and counted, so that nobody does it a second time', async () => {
+  for (const [format, stop] of [['openai', 'content_filter'], ['anthropic', 'refusal']]) { const w = k.screen([B('Add', 100, 100), T('Welcome to the shop', 300, 50)]); w.onDid = () => w.touch(); const parts = sent[format](['click Add\n', 'click Next\n'], stop); const { r, events } = await drive(w, format, [() => new Response(new ReadableStream({ async start(c) { for (const [i, p] of parts.entries()) { c.enqueue(enc.encode(p)); if (i === parts.findIndex((q) => q.includes('click Next')) - 1) await sleep(900); } c.close(); } }), SSE)]);
+    assert.deepStrictEqual(clicked(w), ['Add']); assert.strictEqual(r.status, 'failed'); assert.match(r.message, /declined/); assert.deepStrictEqual([r.actions, events.filter((e) => e.kind === 'action' && e.ok).map((e) => e.command)], [1, ['click Add']], format); }
+});
