@@ -56,10 +56,13 @@ test('hands: when Windows names only the frame of an open menu for a point in it
     const pc = computer({ controls: [button('Show', 360, 350, { windowIndex: 2, kind: 'menu item' })], native: { hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXGroup', title, ...M } }) } });
     pc.window = { x: 0, y: 0, w: 800, h: 600 }; pc.popups = [{ n: 2, title: 'PopupHost', frame: M, popup }]; await pc.begin('show the endings'); const r = await pc.do('click', { name: 'Show' }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
   assert.deepStrictEqual(await run('PopupHost', true), [true, 1]); assert.deepStrictEqual(await run('Please wait', true), [false, 0]);
-  // Now and then the menu's own window is the one in front: then it hangs over nothing, and it is still the menu that the entry stands in.
-  const front = async (host) => { const pc = computer({ controls: [button('Show', 360, 350, { windowIndex: 1, kind: 'menu item' })], native: { hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXGroup', title: 'PopupHost', ...M } }) } });
-    pc.window = M; pc.title = host; await pc.begin('show the endings'); const r = await pc.do('click', { name: 'Show' }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
-  assert.deepStrictEqual(await front('PopupHost'), [true, 1]); assert.deepStrictEqual(await front('Home'), [false, 0], 'a menu that lies over something else is a cover');
+  // The File Explorer of Windows 11 tells its open menu twice: as a window of its own, and once more inside its own window. The entry is the menu's in both.
+  const W = { x: 0, y: 0, w: 800, h: 600 }; const at = (i, p, role, title, f) => ({ i, p, d: 1, role, title, ...f, actions: ['Press'] }); const SHOW = { x: 320, y: 340, w: 80, h: 20 };
+  const twice = buildSnapshot({ snap: 's', app: {}, focusedWindow: 'Home', nodes: [{ i: 0, p: -1, d: 0, role: 'AXWindow', title: 'Home', ...W }, at(3, 0, 'AXWindow', 'Popup', M), at(4, 3, 'AXMenu', '', M), at(5, 4, 'AXMenuItem', 'Show', SHOW), at(6, 0, 'AXButton', 'Sort', { x: 20, y: 60, w: 60, h: 20 }),
+    { i: 1, p: -1, d: 0, role: 'AXWindow', title: 'PopupHost', popup: true, ...M }, at(7, 1, 'AXWindow', 'Popup', M), at(8, 7, 'AXMenu', '', M), at(9, 8, 'AXMenuItem', 'Show', SHOW)] }, {});
+  const front = async (name) => { const pc = computer({ controls: twice.elements.map((e) => ({ ...e, x: e.center.x, y: e.center.y })), native: { hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXGroup', title: 'PopupHost', ...M } }) } });
+    pc.window = W; pc.popups = twice.windows.slice(1); await pc.begin('show the endings'); const r = await pc.do('click', { name }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
+  assert.deepStrictEqual(await front('Show'), [true, 1]); assert.deepStrictEqual(await front('Sort'), [false, 0], 'for what is not in the menu it is a cover');
 });
 
 test('hands: a window that is slow to tell its controls is read to its end once, before a name in it is given up', async () => {
