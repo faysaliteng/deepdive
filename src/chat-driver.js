@@ -89,8 +89,9 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         const word = () => { if (!m.heard || !first) return; first = false; firsts.push(Date.now() - t0); if (firsts.length > 15) firsts.shift(); heard(x); };
         if (/json/.test(type)) { take(await r.json()); word(); } else {
           let buf = ''; let over = false; const dec = new TextDecoder();
-          for await (const c of r.body) {
-            alive(); buf += dec.decode(c, { stream: true }); let i; let some = false;
+          const bits = async function* () { for await (const c of r.body) yield dec.decode(c, { stream: true }); yield '\n'; }; // the last line may come without its end
+          for await (const c of bits()) {
+            alive(); buf += c; let i; let some = false;
             while ((i = buf.indexOf('\n')) >= 0) {
               const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^data:\s*\[DONE\]$/.test(l)) over = true; if (!l.startsWith('data:') || over) continue;
               let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); some = true; if (m.text || m.calls.length || (m.first && m.first())) x.begun = true; // from here on something may have been carried out
