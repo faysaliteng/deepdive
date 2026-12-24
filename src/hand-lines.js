@@ -72,7 +72,7 @@ function parts(s) {
 /** "tab", "cmd c" and "ctrl-c" for cmd+c and ctrl+c, "down x3": what is pressed, once or several times. */
 const MODS = '(?:cmd|command|ctrl|control|alt|option|shift|meta|win)';
 function keysOf(t) {
-  const n = /^(\S.*?)\s+(?:[x×]\s*(\d+)|(\d+)\s*(?:x|×|times))$/i.exec(t); const combo = (n ? n[1] : t).replace(/\s*\+\s*/g, '+').replace(new RegExp(`(^|[+\\s-])(${MODS})(?:\\s+|-)(?=\\S)`, 'gi'), '$1$2+').replace(new RegExp(`(\\+${MODS})-(?=\\S)`, 'gi'), '$1+');
+  const n = /^(\S.*?)\s+(?:[x×]\s*(\d+)|(\d+)\s*(?:x|×|times))$/i.exec(t); const combo = (n ? n[1] : t).replace(/\s*\+\s*/g, '+').replace(new RegExp(`(?<=^|[+\\s-])(${MODS})(?:\\s+|-)(?=\\S)`, 'gi'), '$1+');
   return { steps: Array.from({ length: n ? Math.max(1, Math.min(100, +(n[2] || n[3]))) : 1 }, () => ({ action: 'key', combo })) };
 }
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
