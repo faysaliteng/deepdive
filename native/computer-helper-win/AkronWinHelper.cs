@@ -1577,15 +1577,16 @@ public static class Helper {
     bool two = false; long hereSince = -1; // two pointers: the person's own arrow, and this one, which stays where SwoopDive works
     Action<Overlay> clear = delegate (Overlay o) { using (Bitmap e = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) o.Paint(e, 0, 0, 0); };
     System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); tick.Interval = 15; int beat = 0;
+    // Where the arrow is on its way at that moment.
+    Func<long, double[]> way = delegate (long when) { double k = glideAt >= 0 && when - glideAt < glide ? (when - glideAt) / (double)glide : 1; k = k * k * (3 - 2 * k); return new double[] { from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k }; };
     Action draw = delegate {
-      if (resting) return; long now = clock.ElapsedMilliseconds; bool gliding = glideAt >= 0 && now - glideAt < glide, moving = gliding;
-      double k = gliding ? (now - glideAt) / (double)glide : 1; k = k * k * (3 - 2 * k); int[] want = null;
+      if (resting) return; long now = clock.ElapsedMilliseconds; bool gliding = glideAt >= 0 && now - glideAt < glide, moving = gliding; int[] want = null;
       if (two) {
         // The mouse is lying where this pointer is, untouched: then they are one. When the person has it, both are seen.
         Native.POINT m; bool here = placed && !gliding && Native.GetCursorPos(out m) && Math.Abs(m.X - to[0]) + Math.Abs(m.Y - to[1]) <= 3; if (!here) hereSince = -1; else if (hereSince < 0) hereSince = now;
         bool one = here && now - hereSince >= 150; if (one != arrowIsOurs) OurArrow(one);
       }
-      if (gliding) want = new int[] { (int)Math.Round(from[0] + (to[0] - from[0]) * k), (int)Math.Round(from[1] + (to[1] - from[1]) * k), strong ? 255 : 150 };
+      if (gliding) { double[] w = way(now); want = new int[] { (int)Math.Round(w[0]), (int)Math.Round(w[1]), strong ? 255 : 150 }; }
       else if (arrowIsOurs) {
         Native.CURSORINFO c = new Native.CURSORINFO(); c.cbSize = Marshal.SizeOf(typeof(Native.CURSORINFO)); bool got = Native.GetCursorInfo(ref c);
         // A click without the mouse has its arrow where it clicks. An app with a pointer of its own, or none, gets ours drawn over it.
@@ -1618,7 +1619,7 @@ public static class Helper {
     Action<double[], long> ripples = delegate (double[] at2, long when) { int r = next; next = (next + 1) % rings.Length; ringTo[r] = at2; ringAt[r] = when; told[r] = false; };
     Action<double, double, bool, double> go = delegate (double x, double y, bool click, double over) {
       long now = clock.ElapsedMilliseconds; bool same = placed && Math.Abs(to[0] - x) < 1 && Math.Abs(to[1] - y) < 1; strong = click;
-      if (!same) { Native.POINT c; Native.GetCursorPos(out c); from = placed ? new double[] { to[0], to[1] } : new double[] { c.X, c.Y }; to = new double[] { x, y }; glide = calm ? 0 : (int)(over > 0 ? over : click ? 40 : Math.Min(240, 90 + Math.Sqrt(Math.Pow(x - from[0], 2) + Math.Pow(y - from[1], 2)) / 5)); glideAt = now; placed = true; }
+      if (!same) { Native.POINT c; Native.GetCursorPos(out c); double[] here = way(now); from = placed ? here : new double[] { c.X, c.Y }; to = new double[] { x, y }; glide = calm ? 0 : (int)(over > 0 ? over : click ? 40 : Math.Min(240, 90 + Math.Sqrt(Math.Pow(x - from[0], 2) + Math.Pow(y - from[1], 2)) / 5)); glideAt = now; placed = true; }
       if (click) { clickAt = now; ripples(new double[] { x, y, 1 }, Math.Max(now, glideAt + glide)); } else clickAt = -1; // three numbers: a click, and it is reported
       if (!two) OurArrow(true); tick.Interval = 15; draw();
     };

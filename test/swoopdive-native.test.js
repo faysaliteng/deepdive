@@ -46,3 +46,7 @@ test('pointer: on the Mac it sets out from where it is seen, also pale after a p
 test('hands: while a file is dragged beside the person, their mouse is not held fast', () => {
   const escort = part(mac, 'final class DragEscort', '\n}'); assert.match(escort, /CGWarpMouseCursorPosition\(p\); CGAssociateMouseAndMouseCursorPosition\(1\)/); assert.strictEqual(escort.match(/CGWarpMouseCursorPosition/g).length, 1, 'there and back the same way');
 });
+
+test('pointer: on Windows it sets out from where it stands just now, also when the next place comes while it is on its way', () => {
+  const go = part(win, 'go = delegate', '\n    };'); assert.doesNotMatch(go, /from = placed \? new double\[\] \{ to\[0\], to\[1\] \}/); assert.match(go, /double\[\] here = way\(now\); .*from = placed \? here : /); assert.match(part(win, 'Action draw = delegate', 'if (want == null)'), /way\(now\)/, 'drawn and set out by the same reckoning');
+});
