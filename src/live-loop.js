@@ -169,7 +169,7 @@ function createLiveLoop(deps = {}) {
   /** The way of the pointer in ms: long enough to be followed with the eye, short enough not to be waited for. */
   const wayMs = (d) => (d < 3 ? 0 : Math.round(Math.min(170, 60 + d / 7)));
   const cursor = (x, y, text, ripple, ms) => {
-    if (current && current.paused) return; // they have the mouse, and their own arrow with it
+    if (current && (current.paused || current.status !== 'running')) return; // they have the mouse, and their own arrow with it; and nothing moves any more after a stop
     ways++; const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
     if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : 0; thereAt = now() + ms; }
     seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };

@@ -141,3 +141,10 @@ test('loop: a wait for something new is not over with what the answered picture 
   const w = await pc.do('wait', { ms: 500 }); assert.ok(w.waitedMs >= 450, `it was over after ${w.waitedMs} ms with nothing new`); assert.strictEqual(pc.frame, n);
   pc.frame++; const v = await pc.do('wait', { ms: 500 }); assert.ok(v.waitedMs <= 60, `something new ends it: ${v.waitedMs}`); await pc.end();
 });
+
+test('loop: the pointer does not come back when the job is over', async () => {
+  const seen = []; const hud = { cursor: (c) => seen.push(['pointer', c.x]), clear: () => seen.push(['away']) }; let slow = false; let answered = false; const field = { ...button('Name', 100, 100), kind: 'field', role: 'AXTextField' };
+  const pc = computer({ controls: [field], deps: { hud }, native: { caret: async () => { if (slow) { for (let i = 0; i < 60; i++) await tick(); answered = true; return { x: 240, y: 92, w: 2, h: 16, caret: true }; } return { x: 140, y: 92, w: 2, h: 16, caret: true }; } } }); // an app that is slow to say where its caret is
+  await pc.begin('fill it in'); pc.after = (name) => { if (name === 'type') slow = true; }; assert.ok((await pc.do('type', { text: 'Ada' })).ok); await pc.end(); await until(() => answered); for (let i = 0; i < 5; i++) await tick();
+  assert.ok(answered); assert.deepStrictEqual(seen[seen.length - 1], ['away'], JSON.stringify(seen));
+});
