@@ -8,10 +8,12 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, welcomed: false, box: true };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, box: true, boxStays: true };
 const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'claude' is the Claude Code of this computer
 const ALLOWED = { backend: [...LIVE, 'service', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const HISTORY = 50;
+/** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
+const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey|hei|hi|hallo|hello|ok|okay) (?=\S)/i, '').slice(0, 24).trim(); return (n.match(/\p{L}/gu) || []).length > 1 ? n : 'SwoopDive'; };
 
 function createStore({ dir, cipher = null }) {
   const at = (f) => path.join(dir, f);
@@ -36,7 +38,7 @@ function createStore({ dir, cipher = null }) {
     if (was.voice !== true && !('captcha' in was)) delete was.voiceWake;
     settings = clean({ ...DEFAULTS, ...was });
   } catch (_) {}
-  let keys = readSealed('keys.bin', {}); if (keys.service) { const { service, ...rest } = keys; keys = { 'service:first': service, ...rest }; } let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) };
+  let keys = readSealed('keys.bin', {}); if (keys.service) { const { service, ...rest } = keys; keys = { 'service:first': service, ...rest }; } let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) }; let print = null; const theirVoice = (v) => (Array.isArray(v) && v.length > 60 && v.length < 1100 && v.every(Number.isFinite) ? v : null);
 
   function clean(s) {
     const out = {};
@@ -44,6 +46,7 @@ function createStore({ dir, cipher = null }) {
       const v = s[k];
       if (k === 'models') out.models = Object.fromEntries(LIVE.map((b) => [b, String((v && v[b]) || '').trim().slice(0, 120)]));
       else if (k === 'services') out.services = (Array.isArray(v) ? v : []).filter((x) => x && /^[a-z0-9]{1,40}$/.test(x.id) && /^https?:\/\//.test(x.url) && x.model).slice(0, 20).map((x) => ({ id: x.id, url: String(x.url).slice(0, 400), model: String(x.model).trim().slice(0, 120), format: x.format === 'anthropic' ? 'anthropic' : 'openai', sees: x.sees !== false }));
+      else if (k === 'callName') out.callName = nameOf(v); else if (k === 'nameSpelled') out.nameSpelled = (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x && x.length < 41).slice(0, 12);
       else out[k] = typeof v !== typeof d || (ALLOWED[k] && !ALLOWED[k].includes(v)) ? d : v;
     }
     if (!out.services.some((x) => x.id === out.service)) out.service = '';
@@ -52,7 +55,7 @@ function createStore({ dir, cipher = null }) {
   const keyed = (b) => LIVE.includes(b) || /^service:[a-z0-9]{1,40}$/.test(b);
   return {
     settings: () => ({ ...settings, models: { ...settings.models }, services: settings.services.map((x) => ({ ...x })) }),
-    set(patch) { settings = clean({ ...settings, ...patch, models: { ...settings.models, ...((patch && patch.models) || {}) } }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`); return this.settings(); },
+    set(patch) { if (patch && patch.callName !== undefined && !patch.nameSpelled && nameOf(patch.callName) !== settings.callName) patch = { ...patch, nameSpelled: [] }; settings = clean({ ...settings, ...patch, models: { ...settings.models, ...((patch && patch.models) || {}) } }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`); return this.settings(); },
     /** Only for the engine; the window gets `keyInfo`. */
     key: (backend) => String(keys[backend] || ''),
     setKey(backend, key) { if (!keyed(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
@@ -63,9 +66,12 @@ function createStore({ dir, cipher = null }) {
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); jobs.saved = [{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100); writeSealed('jobs.bin', jobs); return jobs.saved[0]; },
     unsave(id) { jobs.saved = jobs.saved.filter((j) => j.id !== id); writeSealed('jobs.bin', jobs); },
     past(entry) { if (!settings.history) return; jobs.past = [entry, ...jobs.past].slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
+    /** The user's voice as a row of numbers: encrypted, on this computer only, gone when they say so. */
+    voice: () => { if (!print) print = theirVoice(readSealed('voice.bin', null)); return print; },
+    setVoice(v) { print = theirVoice(v); if (print) writeSealed('voice.bin', print); else fs.rmSync(at('voice.bin'), { force: true }); },
     /** What is dealt with already in jobs over many things; it goes with the history. */
     marks: { read: () => (settings.history ? jobs.marks || [] : null), write: (all) => { if (!settings.history) return; jobs.marks = all; writeSealed('jobs.bin', jobs); } },
     forget() { jobs.past = []; jobs.marks = []; writeSealed('jobs.bin', jobs); },
   };
 }
-module.exports = { createStore, DEFAULTS };
+module.exports = { createStore, DEFAULTS, nameOf };

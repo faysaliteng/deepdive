@@ -3,17 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
-<title>SwoopDive at work</title>
+<title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="box">
-<div id="box" role="region" aria-label="What SwoopDive is doing">
-  <header><img src="logo.svg" alt="" width="22" height="22"><strong id="state">Working</strong><time id="time"></time><button type="button" id="hide" aria-label="Hide this box" title="Hide">×</button></header>
-  <p id="job"></p>
-  <p id="now" role="status"></p>
+<div id="box" class="bar" role="region" aria-label="SwoopDive: write or talk to it, and see what it does">
+  <form id="f">
+    <img src="logo.svg" alt="" width="24" height="24"><strong id="state">Working</strong><time id="time"></time><button type="button" id="stop" class="stop">Stop</button>
+    <input id="t" aria-label="Write to SwoopDive" placeholder="What should SwoopDive do?" autocomplete="off"><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk"></button>
+    <button type="button" id="set" class="small" aria-label="Settings and history" title="Settings and history"></button><button type="button" id="hide" class="small" aria-label="Close" title="Close">×</button>
+  </form>
+  <p id="told" role="status" hidden></p>
+  <p id="job" hidden></p>
+  <p id="now" role="status" hidden></p>
+  <p id="next" hidden></p>
   <p id="thought" hidden></p>
-  <ol id="done" aria-label="Done"></ol>
-  <footer><span id="count"></span><button type="button" id="stop" class="stop">Stop</button></footer>
+  <ol id="done" aria-label="Done" hidden></ol>
+  <footer id="foot"><span id="count"></span></footer>
 </div>
 <script src="box.js"></script>
 </body>

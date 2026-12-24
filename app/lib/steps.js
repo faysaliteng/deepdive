@@ -25,14 +25,4 @@ function inWords(command, { under = '', target = '', platform = process.platform
     default: return '';
   }
 }
-
-/**
- * Where a floating window goes so that none of `points` lies under it: where it is, or the first free one of `spots`
- * ([x, y] of its corner). null: nowhere, it has to go for a moment.
- */
-function freeSpot({ box, points, spots, edge = 14 }) {
-  const over = (x, y) => points.some((p) => p && p.x >= x - edge && p.x <= x + box.width + edge && p.y >= y - edge && p.y <= y + box.height + edge);
-  if (!over(box.x, box.y)) return [box.x, box.y];
-  return spots.find(([x, y]) => !over(x, y)) || null;
-}
-module.exports = { inWords, freeSpot };
+module.exports = { inWords };

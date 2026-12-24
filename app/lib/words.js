@@ -60,8 +60,38 @@ const CLEAR = /^\W*(?:(?:face|ace|case|hace|haze|hayes|hase|has|his|k|hay|a)\W*(
 const BARE = new RegExp(`^[\\s.…-]*(?:${SWOOP}[\\s-]?(?:${DIVE}|live|time|five|5|guy|i've)|so dive)[\\s,.!?…-]+((?:please |now )*(?:open|opened|close|closed|start|started|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\\b(?! (?:to|of|in|into|on|and|is|was|for)\\b).*)$`, 'isu');
 const NEXT = /^(?:$|(?:please |can you |could you |now )*(?:open|opened|close|closed|start|started|launch|stop|stopped|cancel|new|go|going|search|find|type|press|click|scroll|play|show|write|send|take|make|switch|turn|zoom|copy|paste|undo|redo|save|minimi[sz]e|again|repeat|what|how|tell|read|call|set|add|create|book|look)\b)/i;
 const hears = (s) => s.trim().replace(/^opened\b(?= (?:the|a|an|my|your)\b)/i, 'open').replace(/^(clos|start|stopp)ed\b/i, (x) => ({ closed: 'close', started: 'start', stopped: 'stop' })[x.toLowerCase()]);
+/* The name the user gave it ("Hey Minu"). The speech models write a name they do not know in their own way, "menu", "me new", "Minoo", so what counts is how it sounds. */
+const VOWEL = /[aeiou]/; const NEAR_BY = { b: 'p', d: 't', g: 'k', v: 'f', m: 'n', s: 'c' }; const near = (a, b) => NEAR_BY[a] === b || NEAR_BY[b] === a;
+/** A word by its sound, roughly: one letter for each sound, no matter how it is spelled. Other scripts stay as they are. */
+const sound = (s) => String(s).normalize('NFD').replace(/(?<=[a-z])\p{M}+/giu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '').replace(/x/g, 'ks').replace(/ph/g, 'f').replace(/qu/g, 'kv').replace(/c(?=[eiy])|z/g, 's').replace(/ck|[cq]/g, 'k').replace(/w(?=[aeiou])/g, 'v').replace(/^y(?=[aeiou])/, 'j')
+  .replace(/ee|ea|ie|y/g, 'i').replace(/oo|ou|ew|ue|eu/g, 'u').replace(/ai|ei|ey/g, 'e').replace(/au|aw|oa|ow/g, 'o').replace(/h/g, '').replace(/(.)\1+/gu, '$1').replace(/(?<=.{2}[^aeiou])e$/, '');
+/** How far two sounds are apart: a vowel for another counts half, a consonant whole. */
+function apart(a, b) {
+  const x = [...a]; const y = [...b]; const cost = (c) => (VOWEL.test(c) ? 0.5 : 1); let row = [0]; for (const c of y) row.push(row[row.length - 1] + cost(c));
+  for (const c of x) { const was = row; row = [was[0] + cost(c)]; y.forEach((d, j) => row.push(Math.min(was[j + 1] + cost(c), row[j] + cost(d), was[j] + (c === d ? 0 : (VOWEL.test(c) && VOWEL.test(d)) || near(c, d) ? 0.5 : 1)))); }
+  return row[y.length];
+}
+let own = null; // { sound, words, most, spelled }
+/** From now on it answers to this name as well as to "SwoopDive". `spelled`: how the speech model wrote it when the user said it. */
+function nameIs(name, spelled = []) { const n = String(name || '').trim(); const s = sound(n); own = !s || /^swoop ?dive$/i.test(n) ? null : { sound: s, words: n.split(/[\s-]+/).length, most: s.length < 3 ? 0 : Math.max(0.5, s.length * 0.2), spelled: new Set(spelled.map(sound)) }; }
+const WORD = /^[\s,.!-]*([\p{L}\p{M}\p{N}'’]+)/u;
+/** Does a text begin with the name? { d: how far it is off, rest, halt: a pause was heard after it }, the closest reading of its first words. Written as more words than it has ("my new") it is off by a little. */
+function begins(t) {
+  let end = 0; let said = ''; let best = null;
+  for (let i = 0; i < own.words + 2; i++) { const m = WORD.exec(t.slice(end)); if (!m || (i && /[,.!?]/.test(m[0].slice(0, -m[1].length)) && best)) break; end += m[0].length; said += m[1]; const s = sound(said); const d = Math.min(own.spelled.has(s) ? 0.2 : 9, apart(s, own.sound) + (i >= own.words ? 0.2 : 0)); if (d <= own.most && (!best || d < best.d)) best = { d, halt: /^\s*[,.!?…:;-]/.test(t.slice(end)), rest: t.slice(end).replace(/^[\s,.!?…:;"”-]+/, '') }; }
+  return best;
+}
+const GREETS = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])(${HEY}|hej|ei)(?=[\\s,.!-])`, 'giu');
+/** What follows the user's own name, or null. The further off it sounds, the more has to speak for it. */
+function calledOwn(t) {
+  for (const g of t.matchAll(GREETS)) { const m = begins(t.slice(g.index + g[0].length)); if (m && (!m.rest ? m.d <= 0.5 || own.sound.length > 5 : NEXT.test(m.rest) || ((!m.d || (m.d <= 0.5 && m.halt)) && !/^(?:hi|he|hello|hallo|ok|okay)$/i.test(g[1])))) return m.rest; }
+  for (const run of [/^[\s.…"“¿¡-]*(?:hey|hei|hej|hay|hé|he|hi|ey|ei)(?=\p{L}{2})/iu, /^[\s.…"“¿¡-]*(?:helly|hele|heli|hel|hen|ha|h)(?=\p{L}{2})/iu]) { const at = run.exec(t); const m = at && begins(t.slice(at[0].length)); if (m && (m.rest ? m.d <= 0.5 && NEXT.test(m.rest) : m.d <= (own.sound.length > 3 && /^\W*he[yi]/i.test(t) ? 0.5 : 0))) return m.rest; } // "Heymenu, open …"
+  const bare = begins(t.replace(/^[\s.…"“-]*(?:(?:a|e|ei|et|hej)[\s,.]+)?/i, '')); return bare && bare.d <= 0.5 && COMMAND.test(bare.rest) ? bare.rest : null; // the name alone, right before a plain command
+}
+const COMMAND = /^(?:please |now )*(?:open|close|start|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\b(?! (?:to|of|in|into|on|and|is|was|for)\b)/i;
 /** What follows the name, or null when it was not called. */
 function called(text) {
+  if (own) { const mine = calledOwn(String(text || '').replace(/[’`´]/g, "'")); if (mine != null) return mine; }
   const t = String(text || ''); if (/^\W*swoop ?dive\W*$/i.test(t)) return ''; const m = WAKE.exec(t); if (m) { const rest = t.slice(m.index + m[0].length).trim(); return /^hi\b|^he\b/i.test(m[0].trim()) && rest && !NEXT.test(rest) ? null : rest; }
   const s = t.replace(/[’`´]/g, "'"); const far = RUN_ON.exec(s); if (far && (far[1].trim() ? NEXT.test(far[1].trim()) : CLEAR.test(s))) return hears(far[1]); const bare = BARE.exec(s); if (bare) return hears(bare[1]);
   const n = NEAR.exec(s); if (!n) return null; const rest = n[2].trim(); if (rest && !n[1] && /^(?:how|what|can|could|call|look|tell|read|now|please)\b/i.test(rest)) return null; // someone of a name like it
@@ -89,5 +119,11 @@ const NEARLY = new Set(['stuck', 'stock', 'stock it', 'stob', 'stub', 'stopped',
 const nearlyStop = (text) => isStop(text) || NEARLY.has(flat(text));
 /** "What next?" – "nothing": the talk is over. */
 const BYES = new Set(['no', 'nope', 'no thanks', 'no thank you', 'nothing', 'nothing else', 'nothing more', 'thats all', "that's all", 'that is all', 'that was all', 'thats it', "that's it", 'thanks', 'thank you', 'thank you very much', 'ok thanks', 'okay thanks', 'ok thank you', 'okay thank you', 'bye', 'bye bye', 'goodbye', 'im done', "i'm done", 'we are done', 'nein', 'nein danke', 'danke', 'das wars', "das war's", 'das war alles', 'nichts', 'nichts mehr', 'tschüss', 'non', 'non merci', 'merci', "c'est tout", 'cest tout', 'rien', 'no gracias', 'gracias', 'eso es todo', 'nada', 'nada más', 'no grazie', 'grazie', 'è tutto', 'basta così', 'não', 'não obrigado', 'obrigado', 'obrigada', 'é tudo', 'nee', 'nee dank je', 'dank je', 'dat is alles', 'nie dziękuję', 'dziękuję', 'to wszystko', 'нет', 'нет спасибо', 'спасибо', 'это всё', 'это все', 'дякую', 'це все', 'hayır', 'teşekkürler', 'teşekkür ederim', 'hepsi bu', 'لا', 'شكرا', 'لا شكرا', 'नहीं', 'धन्यवाद', 'शुक्रिया', 'बस', 'না', 'ধন্যবাদ', 'আর কিছু না', '不用了', '没有了', '谢谢', 'いいえ', 'ありがとう', '以上です', '아니요', '감사합니다', '됐어요']);
-const isBye = (text) => { const t = flat(text).replace(/^(?:oh|ah|okay|ok|alright|all right|great|perfect|good|well|super|gut) (?=.)/, '').replace(/ s[wv]?(?:oo|ou|u|ee)p ?div?e$/, ''); return BYES.has(flat(text)) || BYES.has(t); };
-module.exports = { isBye, nearlyStop, isStop, hasStop, called, flat, langOf, wantsShown, STOP };
+const unnamed = (t) => { if (!own) return t; const w = t.split(' '); for (let n = own.words + 1; n > 0; n--) if (w.length > n) { const s = sound(w.slice(-n).join('')); if (own.spelled.has(s) || apart(s, own.sound) <= Math.min(0.5, own.most)) return w.slice(0, -n).join(' '); } return t; }; // "thanks, Minu"
+const isBye = (text) => { const t = unnamed(flat(text)).replace(/^(?:oh|ah|okay|ok|alright|all right|great|perfect|good|well|super|gut) (?=.)/, '').replace(/ s[wv]?(?:oo|ou|u|ee)p ?div?e$/, ''); return BYES.has(flat(text)) || BYES.has(t); };
+/** How the model wrote the name in a sentence that was read out ("Hey Minu, open the browser."), when that is worth remembering: what stands between the greeting and the known word. Never a word that people say after "hey" anyway. */
+function spelling(text, after) {
+  const m = new RegExp(`^\\W*(?:${HEY})[\\s,.!-]+(.{2,30}?)[\\s,.!?-]+${after}\\b`, 'iu').exec(String(text || '')); if (!m || !own) return ''; const s = sound(m[1]);
+  return s.length > 1 && flat(m[1]).split(' ').length <= own.words + 2 && !/^(?:you|there|man|guys|girl|boy|mom|mum|dad|it|the|what|how|so|and|or|no|yes|we|i|can|please|well|look|listen|wait|everyone|everybody|all|honey|baby|dude|bro)$/.test(flat(m[1])) && apart(s, own.sound) <= Math.max(1.5, own.sound.length * 0.5) ? flat(m[1]) : '';
+}
+module.exports = { nameIs, spelling, sound, apart, isBye, nearlyStop, isStop, hasStop, called, flat, langOf, wantsShown, STOP };

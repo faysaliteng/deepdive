@@ -85,7 +85,7 @@ function draw() {
   $('forget').hidden = !S.jobs.past.length;
 
   for (const k of ['approvals', 'mode', 'speed']) $(k).value = s[k];
-  $('shortcut').value = pretty(s.shortcut); $('show-box').checked = s.box; $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('keep-history').checked = s.history; $('captcha').checked = s.captcha;
+  $('shortcut').value = pretty(s.shortcut); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('speak').checked = s.speak; $('openAtLogin').checked = s.openAtLogin; $('keep-history').checked = s.history; $('captcha').checked = s.captcha;
   $('logins-note').textContent = `When you have it open an account, SwoopDive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
   $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, l.site.replace(/^app /, ''), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.')))));
   drawVoice(s, S.voice);
@@ -96,6 +96,7 @@ function drawVoice(s, v) {
   if (!v) return;
   $('talk').hidden = !v.usable; $('mic-on').hidden = !v.handsFree; const any = v.models.some((m) => m.has);
   $('voice-options').hidden = !any; $('voice').checked = s.voice; $('voiceAuto').value = s.voiceAuto ? 'yes' : 'no'; $('voiceWhy').checked = s.voiceWhy; $('voiceStay').checked = s.voiceStay; $('voiceWake').checked = s.voiceWake; $('voiceWake').disabled = !v.usable;
+  $('voice-wake-text').textContent = `Always on standby: answer when I say “Hey ${s.callName}”`; if (document.activeElement !== $('callName')) $('callName').value = s.callName; $('voiceOnly').checked = s.voiceOnly && v.knowsMe; $('teach').textContent = v.knowsMe ? 'Teach it again' : 'Teach it my voice'; $('teach').disabled = !v.usable || !!v.teaching; $('forget-voice').hidden = !v.knowsMe; if (!v.teaching) $('teach-box').hidden = true;
   $('voice-how').textContent = s.shortcut ? `Hold ${pretty(s.shortcut)} and talk, or press it once and stop talking when you are done. Say “stop” to stop a job.` : 'Hold the microphone button and talk, or click it once and stop talking when you are done. Say “stop” to stop a job.';
   $('voice-language').hidden = s.voiceModel !== 'precise';
   if (!$('voiceLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('voiceLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'Find out by itself' }))); }
@@ -104,9 +105,15 @@ function drawVoice(s, v) {
   $('voice-models').replaceChildren(...v.models.map((m) => el('li', {}, el('div', {}, m.name, el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
     m.has && s.voiceModel === m.id ? el('span', { className: 'good', textContent: 'In use' }) : '', m.has && s.voiceModel !== m.id ? button('Use this one', () => act('set', { voiceModel: m.id, voice: true })) : '',
     m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting }))));
-  $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT.`;
+  $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT. Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0.`;
   getting(v.getting);
 }
+/** It learns the user's voice: one sentence after the other to read aloud. */
+function lesson(e) {
+  $('teach-box').hidden = !!e.ended; if (e.ended) { if (e.ok) note(`It knows your voice now, and answers to “Hey ${S.settings.callName}”.`); else if (e.error) note(e.error, true); refresh(); return; }
+  $('teach-at').textContent = `Sentence ${e.at} of ${e.of}. Read it aloud, the way you always talk:`; $('teach-text').textContent = `“${e.text}”`; $('teach-why').hidden = !e.why; $('teach-why').textContent = e.why || ''; $('teach').disabled = true; $('teach-box').scrollIntoView({ block: 'nearest' });
+}
+async function teach() { $('teach').disabled = true; const r = await api.call('teach'); if (!r.ok) { if (r.error) note(r.error, true); refresh(); } }
 function getting(g) {
   $('voice-get').hidden = !g; if (!g) return;
   $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading: ${Math.round((g.part / 0.8) * 100)} %` : 'Checked. Unpacking…'; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
@@ -121,9 +128,11 @@ async function start(task, app = '') {
 function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), el('span', { textContent: text })); $('log').append(n); $('log').scrollTop = 1e6; }
 function event(e) {
   if (e.kind === 'note') return note(e.text, true);
+  if (e.kind === 'goto') { page(e.page); return refresh(); }
   if (e.kind === 'mic') return mic(e.on);
   if (e.kind === 'speak') return speak(e); if (e.kind === 'hush') return speechSynthesis.cancel();
   if (e.kind === 'voice') return heard(e);
+  if (e.kind === 'voice_teach') return lesson(e);
   if (e.kind === 'voice_get') { if (e.ended) refresh(); else getting(e); return undefined; }
   if (e.kind === 'voice_text' && e.from === 'win') { const box = S && S.busy ? $('steer') : $('task'); box.value = e.text; box.focus(); return undefined; }
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
@@ -134,7 +143,7 @@ function event(e) {
   return undefined;
 }
 
-// The microphone lives in this window, also for the small bar. It is open only when the app asks for it.
+// The microphone lives in this window, also for the floating bar. It is open only when the app asks for it.
 let sound = null; let stream = null; let wanted = 0;
 async function mic(on) {
   const mine = ++wanted; if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } if (sound && sound.from) { sound.from.disconnect(); sound.from = null; }
@@ -162,7 +171,7 @@ function heard(e) {
   const mine = e.listening && e.from === 'win'; $('talk').setAttribute('aria-pressed', String(mine)); $('talk').setAttribute('aria-label', mine ? 'Done talking' : 'Talk'); $('talk').classList.toggle('hears', mine && e.hearing); $('mic-on').hidden = !e.handsFree;
   if (mine && !talking) { page('job'); $('talk').focus(); }
   if ((mine || talking) && e.text) (S && S.busy ? $('steer') : $('task')).value = e.text;
-  const t = mine ? (e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'Opening the microphone…') : e.error || (talking && e.nothing ? `I did not hear any words. ${e.handsFree ? 'Say “Hey SwoopDive” when you want something.' : 'Try again.'}` : talking && e.final ? `I heard: “${e.text}”.` : ''); $('talk-note').hidden = !t; $('talk-note').textContent = t; $('talk-note').className = e.error ? 'bad' : 'soft';
+  const t = mine ? (e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'Opening the microphone…') : e.error || (talking && e.nothing ? `I did not hear any words. ${e.handsFree ? `Say “Hey ${S.settings.callName}” when you want something.` : 'Try again.'}` : talking && e.final ? `I heard: “${e.text}”.` : ''); $('talk-note').hidden = !t; $('talk-note').textContent = t; $('talk-note').className = e.error ? 'bad' : 'soft';
   talking = mine; if (e.error) note(e.error, true);
 }
 /** Click: talk until you stop. Held, with the mouse or the space bar: talk until you let go. */
@@ -176,6 +185,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && talking)
 navigator.mediaDevices.addEventListener('devicechange', () => api.call('micChanged'));
 $('mic-off').addEventListener('click', () => act('set', { voiceWake: false }, 'The microphone is off.'));
 $('voice-get-stop').addEventListener('click', () => api.call('stopGet'));
+$('callName').addEventListener('change', () => act('set', { callName: $('callName').value }, 'Saved.').then(() => { $('callName').value = S.settings.callName; })); $('teach').addEventListener('click', teach); $('teach-stop').addEventListener('click', () => api.call('stopTeach')); $('forget-voice').addEventListener('click', () => act('forgetVoice', {}, 'Your voice is forgotten. It answers to everybody again.'));
+$('voiceOnly').addEventListener('change', () => { if ($('voiceOnly').checked && !S.voice.knowsMe) { $('voiceOnly').checked = false; teach(); } else act('set', { voiceOnly: $('voiceOnly').checked }, 'Saved.'); });
 $('voice').addEventListener('change', () => act('set', { voice: $('voice').checked })); $('voiceWake').addEventListener('change', () => act('set', { voiceWake: $('voiceWake').checked })); $('voiceWhy').addEventListener('change', () => act('set', { voiceWhy: $('voiceWhy').checked })); $('voiceStay').addEventListener('change', () => act('set', { voiceStay: $('voiceStay').checked })); $('voiceAuto').addEventListener('change', () => act('set', { voiceAuto: $('voiceAuto').value === 'yes' }, 'Saved.')); $('voiceLanguage').addEventListener('change', () => act('set', { voiceLanguage: $('voiceLanguage').value }, 'Saved.'));
 
 for (const b of document.querySelectorAll('nav button[data-page]')) b.addEventListener('click', () => { page(b.dataset.page); refresh(); });
@@ -224,7 +235,7 @@ $('copy').addEventListener('click', () => { const r = document.createRange(); r.
 $('check').addEventListener('click', async () => { $('check').disabled = true; $('check').textContent = 'Checking…'; const list = await api.call('check'); $('check').disabled = false; $('check').textContent = 'Check my computer'; $('check-list').replaceChildren(...(Array.isArray(list) ? list : [{ name: 'Check', ok: false, note: list.error }]).map((c) => el('li', {}, el('div', {}, c.name, el('small', { textContent: [c.note, c.ms != null ? took(c.ms) : ''].filter(Boolean).join(' · ') })), el('span', { className: c.ok ? 'good' : c.soft ? 'soft' : 'bad', textContent: c.ok ? 'Works' : c.soft ? 'Not set' : 'Does not work' })))); refresh(); });
 $('forget').addEventListener('click', () => act('forget', {}, 'History cleared.'));
 for (const k of ['approvals', 'mode', 'speed']) $(k).addEventListener('change', () => act('set', { [k]: $(k).value }, 'Saved.'));
-$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('speak').addEventListener('change', () => act('set', { speak: $('speak').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('keep-history').addEventListener('change', () => act('set', { history: $('keep-history').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
+$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('box-stays').addEventListener('change', () => act('set', { boxStays: $('box-stays').checked })); $('speak').addEventListener('change', () => act('set', { speak: $('speak').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('keep-history').addEventListener('change', () => act('set', { history: $('keep-history').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
 $('shortcut').addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
   if (e.key === 'Backspace') { act('set', { shortcut: '' }, 'The shortcut is off.'); return; }

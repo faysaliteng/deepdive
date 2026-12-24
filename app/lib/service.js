@@ -12,7 +12,7 @@ const { createInstalled } = require('./installed');
 
 /** The speed setting, for Claude Code. */
 const CLAUDE = { fast: { model: 'haiku', effort: 'low' }, balanced: { model: 'sonnet', effort: 'low' }, deliberate: { model: 'opus', effort: 'low' } };
-const QUIET = new Set(['usage', 'frame', 'model_text', 'warm', 'warm_closed', 'turn', 'doing']);
+const QUIET = new Set(['next', 'usage', 'frame', 'model_text', 'warm', 'warm_closed', 'turn', 'doing']);
 const { inWords } = require('./steps');
 const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
 
@@ -36,6 +36,7 @@ function createService(o) {
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
   const step = (e) => {
     if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
+    else if (e.kind === 'next') emit({ at: Date.now(), kind: 'step', next: (e.commands || []).map((c) => inWords(c, { platform })).filter(Boolean).slice(0, 3) });
     else if (e.kind === 'action') { const did = inWords(e.command, { under: e.under, platform }); if (did) emit({ at: Date.now(), kind: 'step', did, ok: e.ok !== false, ...(e.ok === false ? { why: String(e.why || '').split(';')[0].slice(0, 120) } : {}) }); }
     else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
   };
@@ -219,6 +220,8 @@ function createService(o) {
     if (busy.by === 'claude') return driver ? driver.steer(t) : { ok: false }; if (busy.by === 'service') return chat ? chat.steer(t) : { ok: false };
     return busy.quick || !agent ? { ok: false } : agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t);
   }
+  /** While the user writes to it in the box, the keyboard is theirs: nothing is typed or clicked until they have sent it or left the field. */
+  async function writing(on) { const l = [agent, seeing, quickTools].filter((x) => x && typeof x.hold === 'function'); await Promise.all(l.map((x) => Promise.resolve(x.hold(!!on)).catch(() => false))); return { ok: true }; }
   /** What was said: a stop word, a word to the running job, or the next job. */
   async function say(text, { spoken = false, open = false } = {}) {
     const t = String(text || '').trim(); if (!t) return { ok: false, did: 'nothing' };
@@ -261,6 +264,8 @@ function createService(o) {
     run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick }; },
     stop,
     steer: ({ text } = {}) => steer(text),
+    /** From the box: a word to the job, a stop word, or the next job. */
+    tell: ({ text } = {}) => say(text),
     resume: () => ({ ok: !!(busy && agent && agent.resume()) }),
     whose: ({ key } = {}) => core.services.whose(key),
     /** Try the key; only one that works takes the place of the old one. */
@@ -313,7 +318,7 @@ function createService(o) {
       if (!Object.prototype.hasOwnProperty.call(ops, op)) return { ok: false, error: 'unknown request' };
       try { return await ops[op](payload || {}); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
     },
-    busy: () => !!busy, stop, say, warm,
+    busy: () => !!busy, stop, say, warm, writing,
     async close() { if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); badge.hide(); },
   };
 }

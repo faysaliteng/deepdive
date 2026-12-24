@@ -3,7 +3,7 @@ require('./helpers/seal');
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const { parse } = require('../app/lib/quick'); const keys = require('../app/lib/keys'); const claude = require('../app/lib/claude');
-const { createStore } = require('../app/lib/store'); const services = require('../src/services'); const { baseOf } = services; const { inWords, freeSpot } = require('../app/lib/steps'); const { createService } = require('../app/lib/service');
+const { createStore } = require('../app/lib/store'); const services = require('../src/services'); const { baseOf } = services; const { inWords } = require('../app/lib/steps'); const { createService } = require('../app/lib/service');
 
 const KEY = `sk-${'x'.repeat(20)}wxyz`; // made up
 const cipher = { encrypt: (s) => Buffer.from(s).reverse().toString('base64'), decrypt: (b) => Buffer.from(b, 'base64').reverse().toString() };
@@ -97,8 +97,8 @@ test('app: simple commands run without a key through the tools Claude uses; a re
 test('app: the check says what works, and the windows cannot run scripts from elsewhere', async () => {
   const x = setup(); x.store.setKey('openai', KEY); const list = await x.service.call('check'); assert.deepStrictEqual(list.map((l) => l.ok), [true, true, true, true]); assert.match(list[2].note, /2 controls in Notes/);
   const dir = path.join(__dirname, '..', 'app');
-  for (const f of ['index.html', 'bar.html', 'box.html']) { const t = fs.readFileSync(path.join(dir, 'ui', f), 'utf8'); assert.match(t, /default-src 'none'; script-src 'self'/); assert.ok(!/<script(?! src="(app|bar|box|picker)\.js")|\son\w+=/.test(t), f); }
-  for (const f of ['ui/app.js', 'ui/bar.js', 'ui/box.js', 'ui/picker.js']) assert.ok(!/innerHTML|insertAdjacentHTML|eval\(/.test(fs.readFileSync(path.join(dir, f), 'utf8')), f);
+  for (const f of ['index.html', 'box.html']) { const t = fs.readFileSync(path.join(dir, 'ui', f), 'utf8'); assert.match(t, /default-src 'none'; script-src 'self'/); assert.ok(!/<script(?! src="(app|box|picker)\.js")|\son\w+=/.test(t), f); }
+  for (const f of ['ui/app.js', 'ui/box.js', 'ui/picker.js']) assert.ok(!/innerHTML|insertAdjacentHTML|eval\(/.test(fs.readFileSync(path.join(dir, f), 'utf8')), f);
   const main = fs.readFileSync(path.join(dir, 'main.js'), 'utf8'); assert.match(main, /contextIsolation: true, nodeIntegration: false, sandbox: true/); assert.ok(!/createServer|\.listen\(/.test(main));
 });
 
@@ -137,18 +137,21 @@ test('app: steps are told in words, for the box beside the work and for the list
     ['Click “Save”', 'Click “Save as…”', 'Click “the blue one”', 'Click', 'Double-click “A "1"”', 'Type 24 characters', 'Type 1 character', 'Press ⌘Shift S', 'Press Return', 'Open Notes', 'Open browser', 'Scroll up', 'Scroll down', 'Wait for the screen', 'Point to “Print”', 'Drag', 'Draw', 'Click “b.txt” with ⌘Shift', '', '', '']); assert.strictEqual(inWords('key primary+s', { platform: 'win32' }), 'Press Ctrl S');
   const x = setup(); x.store.setKey('openai', KEY); await x.service.call('run', { task: 'write a note' }); await until(() => x.runs.length); const emit = x.made[0].emit; emit({ kind: 'doing', command: 'click 5 6', target: 'New' }); emit({ kind: 'model_text', text: ' I open  a new note ' }); emit({ kind: 'action', command: 'click 5 6', under: 'button "New"', ok: true }); emit({ kind: 'action', command: 'type (3 chars)', ok: false, why: 'the user took over' }); emit({ kind: 'action', command: 'done "x"', ok: true });
   assert.deepStrictEqual(x.events.filter((e) => e.kind === 'step').map(({ at, kind, ...e }) => e), [{ now: 'Click “New”' }, { thought: 'I open a new note' }, { did: 'Click “New”', ok: true }, { did: 'Type 3 characters', ok: false, why: 'the user took over' }]); assert.deepStrictEqual(x.events.filter((e) => e.kind === 'action').map((e) => e.text), ['Click “New”', 'Type 3 characters', '']);
+  x.events.length = 0; emit({ kind: 'next', commands: ['click New', 'type 3 characters', 'press return', 'click Save'] }); emit({ kind: 'next', commands: [] }); assert.deepStrictEqual(x.events.map((e) => e.next), [['Click “New”', 'Type 3 characters', 'Press Return'], []], 'the next moves, three at most');
   x.finish({ status: 'done', message: 'Written.', actions: 1 }); await until(() => !x.service.busy());
 });
 
-test('app: the box goes aside before a click there, takes no keyboard, is not in the pictures, and may only stop', () => {
-  const box = { x: 1000, y: 60, width: 330, height: 200 }; const spots = [[1000, 60], [1000, 700], [6, 60]]; const at = (...points) => freeSpot({ box, spots, points: points.map(([x, y]) => ({ x, y })) });
-  assert.deepStrictEqual([at([500, 500]), at([1100, 100]), at([1100, 100], [1100, 800]), at([1100, 100], [1100, 800], [100, 100])], [[1000, 60], [1000, 700], [6, 60], null]); assert.deepStrictEqual(at([992, 100]), [1000, 700], 'its edge counts too');
-  const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'); assert.match(main, /box = new BrowserWindow\(\{[^;]*focusable: false/); assert.match(main, /else box\.setContentProtection\(true\)/); assert.match(main, /e\.sender === box\.webContents && !\['fit', 'stop', 'hideBox'\]\.includes\(op\)/); assert.ok(!/setIgnoreMouseEvents/.test(main));
+test('app: the floating bar lies on top of everything and stays put, SwoopDive works underneath; it takes no keyboard by itself, is not in the pictures, and may do only what its buttons say', async () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'); assert.match(main, /box = new BrowserWindow\(\{[^;]*focusable: false/); assert.match(main, /else box\.setContentProtection\(true\)/); assert.match(main, /box\.setAlwaysOnTop\(true, 'pop-up-menu'\)/);
+  const code = main.slice(main.indexOf('async function makeWay'), main.indexOf('function showWindow() {')); const run = (mac) => { const did = []; const box = { isDestroyed: () => false, isVisible: () => true, getBounds: () => ({ x: 1000, y: 60, width: 330, height: 200 }), setOpacity: (n) => did.push(`seen ${n}`), setIgnoreMouseEvents: (x) => did.push(x ? 'lets pass' : 'takes') }; const o = new Function('box', 'mac', 'screen', `${code}; return { makeWay, solid };`)(box, mac, { screenToDipPoint: (p) => p }); return { did, ...o }; };
+  const m = run(true); await m.makeWay([{ x: 500, y: 500 }]); assert.deepStrictEqual(m.did, [], 'a click elsewhere does not touch it'); await m.makeWay([{ x: 1100, y: 100 }]); await m.makeWay([{ x: 1101, y: 100 }]); assert.deepStrictEqual(m.did, ['seen 0.3'], 'on a Mac the click goes to the window below by itself, so its own buttons keep working'); m.solid(); assert.deepStrictEqual(m.did, ['seen 0.3', 'seen 1']);
+  const w = run(false); await w.makeWay([{ x: 992, y: 100 }]); assert.deepStrictEqual(w.did, ['seen 0.3', 'lets pass'], 'its edge counts too; on Windows the click is the real mouse'); w.solid(); assert.deepStrictEqual(w.did.slice(2), ['seen 1', 'takes']); const d = run(true); await d.makeWay([{ x: 5, y: 5 }, { x: 1100, y: 100 }]); assert.deepStrictEqual(d.did, ['seen 0.3', 'lets pass'], 'a drag is the real mouse on a Mac too'); d.solid();
+  const may = /if \(float && !\[([^\]]*)\]\.includes\(op\)\) return \{ ok: false/.exec(main)[1]; assert.deepStrictEqual(may.match(/\w+/g), ['fit', 'stop', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten'], 'no key, no password, no setting');
 });
 
 test('app: the bar grows with a long answer, so that the question at its end is seen', () => {
   const dir = path.join(__dirname, '..', 'app'); const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-  assert.match(read('ui/bar.js'), /ResizeObserver\(\(\) => api\.call\('fit'/); assert.match(read('main.js'), /op === 'fit'.*e\.sender === box\.webContents \? box : bar.*payload && payload\.height.*w\.setBounds/); assert.match(read('ui/style.css'), /#bar p \{[^}]*overflow: auto/);
+  assert.match(read('ui/box.js'), /ResizeObserver\(\(\) => api\.call\('fit'/); assert.match(read('main.js'), /op === 'fit'.*payload && payload\.height.*set\(\{ \.\.\.b, height: h/); assert.match(read('ui/style.css'), /#box\.bar #now[^{]*\{[^}]*overflow: auto/);
 });
 
 test('app: a password in a job goes to the job only; the ones SwoopDive made are copied, never shown', async () => {

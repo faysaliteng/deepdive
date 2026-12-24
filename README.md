@@ -9,14 +9,13 @@
 browsers, in one go and without questions, with a pointer of its own beside yours. And you choose the AI.
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
-  is turned into text on your own computer.
+  is turned into text on your own computer. Give it [a name of your own](#voice), "Hey Minu", and let it answer only to your voice.
 - **Your AI.** Claude Code or Claude Desktop, without an API key. A key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek or any other service that speaks the OpenAI
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
-- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run. With version 0.9.2 Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5
-  solved all of them, 78 of 78 in three runs: Sonnet in 167 s, Opus in 192 s, Haiku in 248 s. With 0.9.1 before it: 128 of 130 in five runs. GPT-6.2 Sol solved 26 of 26 and
-  Gemini 4 Hydrogen 25 of 26, one run each, no wrong click. [Run it yourself](#the-random-test): `npm run bench`.
+- **Tested on pages nobody has seen before.** 30 small tasks from easy to very hard, drawn afresh for every run. With version 0.10 Claude Opus 5.6 and Sonnet 5.6 each solved 30 of 30,
+  in 202 and 201 s, without a wrong click. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
 - **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
 - **It goes on until the job is done.** Your hand on the mouse is no stop: it waits until you let go and goes on by itself. Only Escape twice or the stop button ends a job.
   In a job over many things, such as mails to answer or places to post to, it sees what is done already, skips it and takes the next one. One that cannot be done is skipped with its reason, and
@@ -24,15 +23,15 @@ browsers, in one go and without questions, with a pointer of its own beside your
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
   and runs along with the text it writes. A small sign stands at the top of the screen as long as it works,
-  and with the app a box at the right edge tells each step in words.
+  and with the app [a floating box](#the-app) at the right side tells what is done, what it is doing and what comes next.
 - **Go on working.** That pointer is its own; your mouse stays yours. On a Mac you can go to another window at any time, and SwoopDive carries on behind it.
   More [below](#its-own-pointer).
 - **It signs in for you.** A password you give it goes into the right field. For a new account it makes a strong one, keeps it in your Mac's Keychain (on Windows, sealed
   for your user) and types it only on that site.
 - **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry.
 
-Nothing here is a promise: [the proof](#proof) has the runs, and [how it compares](#how-it-compares) has the measured times against other free
-tools, also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
+Nothing here is a promise: [the proof](#proof) has the runs, and [who solved what](#who-solved-what) puts it side by side with ChatGPT Skydive and six free programs,
+also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
 
 **Free and open source**, under the [MIT licence](LICENSE.md). Come and help: [how to contribute](CONTRIBUTING.md), also without writing code.
 
@@ -46,7 +45,12 @@ and it can make mistakes, so stay near the screen while it runs.
 
 ### On a Mac
 
-Claude Opus 5.6 does each job below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
+**The floating bar.** An appointment is written into it, then a sum is spoken to it. When a job begins, the bar glides to the right side and tells every step; SwoopDive works with its own pointer, and the Mac's own arrow stays free.
+One run with version 0.10 and Claude Sonnet 5.6, in real time. The calendar and the names in it are made up, and the voice is one of the Mac's own.
+
+![The floating bar: a job is written into it, it glides to the right side, tells each step, and comes back with the result](assets/demo-bar.webp)
+
+Claude Opus 5.6 does each of the other jobs below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
 of the whole job, Claude's thinking included. Each film shows one run, not an average.
 
 **The random test, whole.** 26 pages drawn just before the run: sliders, a snake, a sliding puzzle, pairs to find, a ball to catch, a maze, windows that get in the way. All 26 solved, with no wrong click: 159 s on the pages, 175 s on the clock with the changes from page to page. Shown four times faster.
@@ -154,7 +158,14 @@ can read its log, and every change to SwoopDive is measured there again. For you
 seed just before the run. SwoopDive gets one sentence for all of them: *click Start and then do what each page asks*. The pages themselves judge: solved, out of time, and every click on a wrong thing.
 Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down, a menu that opens under the resting pointer, a crowded window with a dialog on top, and a page that is never still.
 
-Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of both versions is in the two tables:
+Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
+
+| Version 0.10.0 | Draw | Solved | Time for all | Wrong clicks |
+| --- | --- | --- | --- | --- |
+| Claude Sonnet 5.6 | f100-12140662 | 30 of 30 | 200.9 s | 0 |
+| Claude Opus 5.6 | f100-12140662 | 30 of 30 | 201.6 s | 0 |
+
+With four pages more than before; both got the same draw. One whole run each.
 
 | Version 0.9.2 | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
@@ -317,9 +328,13 @@ in another one, a Word document, a photo and a film. 24 December 2026, a version
 | Claude Sonnet 5.6 | 7 of 9 | 188 s |
 | Claude Sonnet 5.6 | 9 of 9 | 238 s |
 | Claude Opus 5.6 | 9 of 9 | 322 s |
+| **Claude Sonnet 5.6, version 0.10** | 8 of 9 | **169 s** |
+| **Claude Opus 5.6, version 0.10** | **9 of 9** | 238 s |
 
-In the run with 7 of 9, SwoopDive let the app it dragged go beside its folder; that has been repaired. The other miss was a mistake of our test: VS Code opened a folder of an earlier one. Two more runs are not in the
-table: one was disturbed by another check of ours on the same Mac (9 of 9, 255 s), and one with Opus we ended by mistake after 157 s, with 6 of the 9 done.
+In the run with 7 of 9, SwoopDive let the app it dragged go beside its folder; that has been repaired. In the run with 8 of 9, the miss was a mistake of our test: VS Code offered the folder of an earlier test, with the program already in it. Two more runs are not in the
+table: one was disturbed by another check of ours on the same Mac (9 of 9, 255 s), and one with Opus we ended by mistake after 157 s, with 6 of the 9 done. A third ended after 3 s: the AI asked for "the browser", and the usual browser came instead of the one in front; that has been repaired.
+
+The same prompt for others, once each: open-skydive with Sonnet 9 of 9 in 732 s; localdive with Sonnet 9 of 9 in 332 s, with a hint from us about one of its commands, and with Opus 9 of 9 in 216 s, faster than SwoopDive.
 
 **Long jobs as films:** [above](#see-it-work), with a real clock in the corner.
 
@@ -329,6 +344,29 @@ The films are single runs, not averages. **Not proven yet:** it has never run on
 
 As of 24 December 2026. What stands here about others comes from their own pages, from reading their code, or from our own runs of them where we say so; "–" means that we did not find it.
 Something wrong or out of date? Open an issue and we correct it.
+
+### Who solved what
+
+Our own hard test, 26 small pages from easy to very hard, drawn just before the run, and a long prompt with nine everyday jobs in real apps. All on the same Mac, 23 and 24 December 2026; the free programs got the same draw of the pages, Skydive another one the day before. **We wrote both tests, and SwoopDive was
+repaired with pages of this kind;** most programs ran once. The details stand below.
+
+| Program | AI | Random pages solved | Time | Wrong clicks | Nine jobs in one prompt |
+| --- | --- | --- | --- | --- | --- |
+| **SwoopDive 0.10** | Claude Sonnet 5.6 | **30 of 30**, the longer test of today | 201 s | **0** | 8 of 9 in 169 s, the miss was [our mistake](#jobs-in-real-apps); a version shortly before: 9 of 9 in 238 s |
+| **SwoopDive 0.10** | Claude Opus 5.6 | **30 of 30**, the longer test of today | 202 s | **0** | 9 of 9 in 238 s |
+| **SwoopDive 0.9.2** | Claude Sonnet 5.6 | 25 of 26 | **236 s** | **0** | – |
+| ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
+| [Freefall](https://github.com/walidboulanouar/freefall) 0.3.1 | Claude Sonnet 5.6 | 16 of 26 | 919 s | 49 | cannot use a Claude plan |
+| [open-skydive](https://github.com/Anil-matcha/open-skydive) 0.1.5 | Claude Sonnet 5.6 | 15 of 26 | 926 s | 44 | 9 of 9 in 732 s |
+| [OpenSky](https://github.com/saadkamal/opensky) 0.9.13 | Claude Sonnet 5.6 | 13 of 26 | 1,125 s | 29 | cannot use a Claude plan |
+| [localdive](https://github.com/EschatiaLabs/localdive) 0.2.5 | Claude Sonnet 5.6 | 4 of 26 | stopped by itself | 0 | 9 of 9 in 332 s; **with Opus 9 of 9 in 216 s, the fastest of all** |
+| [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | Claude Sonnet 5.6 | 0 of 26 | stopped by itself | 0 | waits for a person at every Return key |
+| [TipTour](https://github.com/milind-soni/tiptour-macos) | – | cannot take part: it does not type | – | – | – |
+
+**Where SwoopDive loses:** Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
+[seven Windows problems](#with-other-free-projects) open-skydive solved all 7. And it was localdive that finished the photo job first.
+
+**Try it yourself, with any program:** the pages and jobs are a repository of their own, the [AI Computer Use Benchmark Test](https://github.com/faysaliteng/ai-computer-use-benchmark-test).
 
 ### With ChatGPT Skydive
 
@@ -439,12 +477,15 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
-- **Voice.** Click the microphone, hold the keys of the small bar, or just say "Hey SwoopDive": with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
+- **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
-- **The small bar.** Command+Shift+Space (Ctrl+Shift+Space on Windows) opens it over any app. You can choose other keys.
+- **One floating bar.** Opening the app shows a small bar over your other apps, to write or talk to. When a job begins, it glides to the right side of the screen and tells what is done, what it is
+  doing and what comes next. The field and the microphone stay in it: while you write there, SwoopDive's hands rest, and what you send goes to the running job. When the work is done, it is the bar again,
+  in its old place, with the result, a button for the settings and a cross to close it. Drag it wherever you like; at the next job it is back at the right side. It lies on top of everything, and SwoopDive works
+  underneath it: the AI does not see it, and it turns see-through for a moment where SwoopDive clicks below.
+  Command+Shift+Space (Ctrl+Shift+Space on Windows) brings it up over any app; you can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
 - **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history.
-- **The box.** At the right edge: what it does now and what it has done, with a button to stop. It is not in the pictures the AI gets, and can be turned off.
 - **History and settings.** Your last 50 jobs and the list of [what is dealt with already](#jobs-over-many-things), encrypted, or no history at all; when it asks; pace; opening at sign-in.
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
@@ -490,6 +531,9 @@ Voice is off until you turn it on. The app then fetches one of two speech models
   order behind the name, but only 6 of 14 when the name stood alone. So say the order in the same breath, or take Precise. The older, robot-like voices were often not understood. In 128 other
   sentences neither ever thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's
   microphone: "Hey SwoopDive, open Calculator and work out 63 times 27", then "Now divide that by nine", each done about 4 s after it was heard.
+- **Whole jobs by voice.** On 24 December 2026 computer voices spoke five jobs into the app (Quick, Claude Sonnet 5.6, on a Mac), without a microphone: a sum, going on with its result, an appointment, a mail to answer, a meeting with two
+  guests. The first step came 1.2 to 1.3 s after the last word, and the jobs were done 4 to 12 s after it. The strict judge took three of the five. In the two others the substance was right as well: the mail named hall and stand in other words than expected, and
+  "Kick-off" was written "Kick Off", which nobody can hear. In between it was silent for 75 and 50 seconds, its speech engine was ended by force and its microphone taken away: each time it was back on standby by itself.
 - **Where it is weak.** A single stop word in one of 17 languages was understood 24 of 55 times with Quick and 36 of 55 with Precise. Escape twice always stops.
   With the model loaded, the app needs about 0.85 GB of memory. With "Hey SwoopDive" off, it gives that back after five minutes without use.
 - **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), the ear for
@@ -596,7 +640,7 @@ API key is needed. This is one picture per step, not the live stream described b
   at once), `swoopdive_finish`, `swoopdive_stop`. One job at a time; a job can move between browsers and apps with `open`.
 - **By name.** A click can name its control ("Save") instead of giving a point; it is then found by what is written on it, also in a
   menu that is just opening. `wait` waits for a text to come or to go, and `look` with a point enlarges small print.
-- **"The browser"** is the one you have set as your default.
+- **"The browser"** is the one your job names ("in Safari"), otherwise the one that is in front, otherwise your default.
 - **"Show me how".** Ask to be shown, and SwoopDive clicks nothing: its pointer goes to each thing with a few words, and waits until you did it.
 - **Few calls.** `swoopdive_start` can carry the keyboard steps, and with `expect` a job ends by itself once that text is
   on the screen, so a simple job is one call. In a group of clicks, each one first checks that the control under its
@@ -752,8 +796,9 @@ bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
 bin/swoopdive.js     the CLI demo
+site/               the website, swoopdive.com: `npm run site` puts the version in and writes it to site/dist/
 server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
-app/                the window and the small bar (Electron); it only calls the package above
+app/                the window and the floating bar (Electron); it only calls the package above
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
 

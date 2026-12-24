@@ -98,9 +98,10 @@
       <label>When it asks<select id="approvals"><option value="task">Your job is the permission. It only stops for 3 seconds before paying, or before deleting what you never named</option><option value="ask">Ask for every app and every risky step</option></select></label>
       <label>Mouse<select id="mode"><option value="drive">Uses the real mouse and keyboard</option><option value="background">Leaves the mouse to you where the app allows it</option></select></label>
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
-      <label>Shortcut for the small bar<input id="shortcut" readonly></label>
+      <label>Shortcut for the floating bar<input id="shortcut" readonly></label>
       <p class="soft">Click the field and press the keys. Backspace turns the shortcut off.</p>
-      <label class="tick"><input type="checkbox" id="show-box"> Show a box at the right edge with what SwoopDive does and has done</label>
+      <label class="tick"><input type="checkbox" id="show-box"> While it works, the bar goes to the right side and shows what is done and what comes next</label>
+      <label class="tick"><input type="checkbox" id="box-stays"> Keep the floating bar on the screen, to write or talk to</label>
       <label class="tick"><input type="checkbox" id="speak"> Read its questions and results aloud</label>
       <label class="tick"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
       <label class="tick"><input type="checkbox" id="keep-history"> Keep a history of jobs on this computer</label>
@@ -120,8 +121,14 @@
       <label id="voice-language">Language you speak<select id="voiceLanguage"></select></label>
       <label class="tick"><input type="checkbox" id="voiceWhy"> Answer me aloud when I talk to it</label>
       <label class="tick"><input type="checkbox" id="voiceStay"> After a job, stay open and listen for what I want next</label>
-      <label class="tick"><input type="checkbox" id="voiceWake"> Always on standby: answer when I say “Hey SwoopDive”</label>
+      <label class="tick"><input type="checkbox" id="voiceWake"> <span id="voice-wake-text">Always on standby: answer when I say “Hey SwoopDive”</span></label>
       <p class="soft">The microphone then stays on, also in the background and however long nobody speaks, until you turn this off. A red dot shows it. What is not for SwoopDive is forgotten at once.</p>
+      <label>Its name<input id="callName" maxlength="24" autocomplete="off" spellcheck="false" placeholder="SwoopDive"></label>
+      <p class="soft">Call it what you like. Two syllables or more are heard best. “Hey SwoopDive” always works as well.</p>
+      <label class="tick"><input type="checkbox" id="voiceOnly"> Answer only to my voice</label>
+      <p class="soft">You read four sentences aloud, and it knows your voice, and how you say its name. Only a row of numbers is kept, encrypted on this computer. When somebody else calls it, it stays quiet; “stop” works for everybody. This is for a busy room, it is no lock: a recording of you could fool it.</p>
+      <div class="row" id="teach-row"><button id="teach">Teach it my voice</button><button id="forget-voice" hidden>Forget my voice</button></div>
+      <div id="teach-box" hidden><p id="teach-at" class="soft"></p><p id="teach-text" role="status"></p><p id="teach-why" class="bad" hidden></p><button id="teach-stop">Cancel</button></div>
     </div>
     <h3 id="voice-models-title">Speech on this computer</h3>
     <ul id="voice-models" class="list" aria-labelledby="voice-models-title"></ul>

@@ -90,7 +90,7 @@ test('voice: a model comes from the pinned address, is checked before it is unpa
 function desk({ settings = {}, busy = false, ...parts } = {}) {
   const x = { events: [], posts: [], mic: [], said: [], stops: 0, engines: 0, has: new Set(['quick', 'precise']), busy, shown: 0, t: 1000 };
   x.store = createStore({ dir: temp() }); x.store.set({ voice: true, voiceStay: false, voiceWake: false, ...settings });
-  const models = { has: (id) => x.has.has(id), config: (id) => ({ id }), vadFile: 'v', list: () => ['quick', 'precise'].map((id) => ({ id, has: x.has.has(id) })), busy: () => null, stop() {}, drop: (id) => x.has.delete(id), get: async (id) => { x.has.add(id); } };
+  const models = { has: (id) => x.has.has(id), config: (id) => ({ id }), vadFile: 'v', list: () => ['quick', 'precise'].map((id) => ({ id, has: x.has.has(id) })), busy: () => null, stop() {}, drop: (id) => x.has.delete(id), get: async (id) => { x.has.add(id); }, whoFile: 'w', hasWho: () => !!x.got, getWho: async () => { x.got = true; }, dropWho: () => { x.dropped = true; } };
   const service = { busy: () => x.busy, stop: async () => { x.stops++; x.busy = false; return { ok: true }; }, say: async (t) => { x.said.push(t); return x.answer || { ok: true, did: 'run' }; } };
   const spawn = () => { x.engines++; const on = {}; x.engine = { postMessage: (m) => x.posts.push(m), on: (k, f) => { on[k] = f; }, kill: () => { x.killed = (x.killed || 0) + 1; } }; x.hears = (m) => on.message(m); x.dies = () => on.exit(1); return x.engine; };
   x.voice = createVoice({ store: x.store, service, models, spawn, emit: (e) => x.events.push(e), mic: (on) => x.mic.push(on), show: () => { x.shown++; }, idleMs: 30, now: () => x.t, ...parts }); x.kinds = (k) => x.events.filter((e) => e.kind === k); x.ops = () => x.posts.filter((p) => p.op).map((p) => p.op); return x;
@@ -138,7 +138,7 @@ test('voice: never silent: what was heard is shown, and why it cannot be done is
   // A spoken job that fails later says so too; one that was typed only when everything is read aloud.
   x.answer = null; const n = x.kinds('speak').length; x.voice.aloud({ kind: 'ended', status: 'failed', message: 'It is not there.' }); assert.strictEqual(x.kinds('speak').length, n); x.busy = true; const say = x.said.length; x.voice.act('do it'); await rest(); assert.strictEqual(x.said.length, say + 1); x.voice.aloud({ kind: 'started' }); x.voice.aloud({ kind: 'ended', status: 'failed', message: 'It is not there.' }); assert.strictEqual(x.kinds('speak').pop().text, 'It is not there.');
   x.voice.aloud({ kind: 'idle' }); x.voice.aloud({ kind: 'started' }); x.voice.aloud({ kind: 'ended', status: 'failed', message: 'Typed one.' }); assert.notStrictEqual(x.kinds('speak').pop().text, 'Typed one.'); x.voice.close();
-  const bar = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'bar.js'), 'utf8'); assert.match(bar, /I heard: “/); assert.match(bar, /I did not hear any words/);
+  const bar = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'box.js'), 'utf8'); assert.match(bar, /I heard: “/); assert.match(bar, /I did not hear any words/);
 });
 
 /** The job service with made-up tools and a made-up engine. */
@@ -322,4 +322,54 @@ test('standby: a job said in one long breath is heard from its name on, however 
   const b = room(); b.ears.wake(true); await b.play(500, ...Array.from({ length: 60 }, (_, i) => `word${i}`), 1500); assert.deepStrictEqual([b.of('wake').length, b.of('final').length, b.of('partial').length], [0, 0, 0], 'long talk that is not for it stays unheard'); assert.ok(b.calls <= 8, `${b.calls} looks`);
   const c = room(); c.ears.wake(true); await c.play(500, ...Array.from({ length: 50 }, (_, i) => `word${i}`), 'hey', 'SwoopDive,', ...long, 2500); assert.strictEqual((c.of('final')[0] || {}).text, long.join(' '), 'also when it is called in the middle of a talk');
   const d = room({ slow: 700 }); d.ears.wake(true); await d.play(500, 'Hey', 'SwoopDive.', ...long, 4000); assert.strictEqual((d.of('final')[0] || {}).text, long.join(' '), 'and on a slow computer');
+});
+
+test('voice: the user gives it a name of their own, and it is heard in the ways the models write it', () => {
+  const W = require('../app/lib/words'); const { called, isBye } = W; W.nameIs('Minu');
+  try {
+    // What the quick model wrote for "Hey Minu, open Calculator" in the computer's voices, and what a person may go on with.
+    for (const [t, rest] of [['Hey Minu, open calculator.', 'open calculator.'], ['Hey menu, open calculator', 'open calculator'], ['He menu, open calculator', 'open calculator'], ['Heymenu, open calculator', 'open calculator'], ['Heimenu, open calculator', 'open calculator'], ['A minu open calculator', 'open calculator'], ['Hey, Mino', ''], ['Hey Minu', ''], ['Hej menu', ''], ['Hey me new, what is this?', 'what is this?'], ['Ok Minu, close it', 'close it'], ['Hey Minu, öffne den Browser.', 'öffne den Browser.'], ['Hey menu, öffne den Browser.', 'öffne den Browser.'], ['Minu, open the browser', 'open the browser'], ['So I said: hey Minu, open Notes', 'open Notes'], ['Hey SwoopDive, open Notes', 'open Notes']]) assert.strictEqual(called(t), rest, t);
+    for (const t of ['Hey, many people came', 'Hey man', 'Hey man, open the door', 'The menu, please', 'The menu opens at nine', 'Can I see the menu', 'He knew that', 'Hey, menus are printed on Monday', 'Hey, wait a minute', 'Minu is a nice name', 'I like Minu', 'Hey you, open the door', 'He mentioned it', 'Hey, my new phone is here', 'Manu opened the window', 'Hey Mia, open the window', 'Hey Emma, stop it', 'Hello Nina']) assert.strictEqual(called(t), null, t);
+    assert.ok(isBye('Thanks, Minu.') && isBye('no thank you, Minnow')); assert.ok(!isBye('open Minu'));
+    // Learned while the user read a sentence aloud; what people say after "hey" anyway is never learned.
+    assert.strictEqual(called('Hey many, das Licht an'), null); assert.strictEqual(W.spelling('Hey many, open the browser and show me the news.', 'open'), 'many'); assert.strictEqual(W.spelling('Hey you, open the browser.', 'open'), ''); assert.strictEqual(W.spelling('Hey elephant, open the browser.', 'open'), ''); W.nameIs('Minu', ['many']); assert.strictEqual(called('Hey many, das Licht an'), 'das Licht an');
+    W.nameIs('Big Boss'); assert.strictEqual(called('Hey big boss, open Notes'), 'open Notes'); assert.strictEqual(called('Hey Bigboss, open Notes'), 'open Notes'); assert.strictEqual(called('Hey boss, open Notes'), null); W.nameIs('মিনু'); assert.strictEqual(called('হে মিনু, open Notes'), 'open Notes');
+  } finally { W.nameIs('SwoopDive'); }
+  assert.strictEqual(called('Hey Minu, open it'), null); assert.strictEqual(called('Hey SwoopDive, open it'), 'open it');
+  const { nameOf } = require('../app/lib/store'); assert.deepStrictEqual(['Hey Minu', '  minu ', 'Hey SwoopDive', '', '!', 'x', '<b>Max</b>', 'Heyden'].map(nameOf), ['Minu', 'minu', 'SwoopDive', 'SwoopDive', 'SwoopDive', 'SwoopDive', 'b Max b', 'Heyden']);
+});
+
+/** Ears whose voices are made up: the loudness of a sample says who speaks. */
+function voices(owner) {
+  const out = []; let words = 'Hey SwoopDive, open Notes'; const who = (s) => { const a = s.reduce((n, x) => n + Math.abs(x), 0) / s.length; return a > 0.35 ? [1, 0] : [0, 1]; };
+  const ears = createEars({ platform: 'darwin', emit: (e) => out.push(e), write: async () => words, who, vad: { accept: (s) => Math.abs(s[0]) > 0.01, reset() {} } }); if (owner) ears.owner(owner);
+  const say = async (level, ms, text) => { if (text !== undefined) words = text; for (let i = 0; i < ms / 32; i++) { ears.hear(new Float32Array(512).fill(level)); await rest(); } }; return { ears, out, say, kinds: () => out.map((e) => e.kind) };
+}
+const ME = 0.5; const OTHER = 0.2;
+test('voice: answers only to the voice it was taught, when the user wants that; a stop word counts from anybody', async () => {
+  const x = voices([1, 0]); x.ears.wake(true); await x.say(OTHER, 1500); await x.say(0, 900); assert.deepStrictEqual(x.kinds(), ['stranger'], 'called, but by somebody else');
+  await x.say(ME, 1500); await x.say(0, 1200); assert.ok(x.kinds().includes('wake')); assert.strictEqual(x.out.find((e) => e.kind === 'final').text, 'open Notes'); x.out.length = 0;
+  await x.say(OTHER, 700, 'Stop.'); await x.say(0, 900); assert.deepStrictEqual(x.kinds(), ['stop']); x.out.length = 0;
+  // After a job it listens on without a name: to the same voice.
+  x.ears.begin('tap', 7, 20000); await x.say(OTHER, 1500, 'close the window'); await x.say(0, 1500); assert.ok(!x.kinds().includes('final') && !x.kinds().includes('partial'), 'not even shown'); await x.say(ME, 1500, 'open the window'); await x.say(0, 1500); assert.strictEqual(x.out.find((e) => e.kind === 'final').text, 'open the window'); x.out.length = 0;
+  // Whoever presses the button is the one who may.
+  x.ears.begin('tap', 8); await x.say(OTHER, 1500, 'open Notes'); await x.say(0, 1500); assert.strictEqual(x.out.find((e) => e.kind === 'final').text, 'open Notes');
+  const y = voices(null); y.ears.wake(true); await y.say(OTHER, 1500); await y.say(0, 1200); assert.ok(y.kinds().includes('wake'), 'without a voice of its own it answers everybody');
+});
+
+test('voice: a sentence that is read out comes back as it was said, with its voice', async () => {
+  const x = voices(null); x.ears.teach(3); await x.say(0, 500); await x.say(ME, 2000, 'Hey Minnow, open the browser.'); await x.say(0, 600); assert.ok(!x.kinds().includes('final'), 'a pause in a sentence that is read is no end'); await x.say(0, 800); const f = x.out.find((e) => e.kind === 'final');
+  assert.strictEqual(f.text, 'Hey Minnow, open the browser.'); assert.deepStrictEqual(f.voice, [1, 0]); assert.ok(f.long > 1800 && f.long < 2300, String(f.long)); assert.ok(!('voice' in (await (async () => { const y = voices(null); y.ears.begin('tap', 1); await y.say(ME, 1500, 'open Notes'); await y.say(0, 1500); return y.out.find((e) => e.kind === 'final'); })())), 'otherwise the voice goes nowhere');
+});
+
+test('voice: four sentences teach it the voice and the name; it stays on this computer, encrypted, until the user takes it back', async () => {
+  const x = desk({ settings: { callName: 'Minu', voiceWake: true } }); assert.strictEqual((await desk({ settings: { voice: false } }).voice.teach()).ok, false); x.voice.apply(); const ids = () => x.posts.filter((p) => p.op === 'teach').pop().args[0]; const voice = (...n) => { const v = new Array(192).fill(0); n.forEach((q, i) => { v[i] = q; }); return v; };
+  assert.deepStrictEqual(x.posts.filter((p) => p.op === 'name').pop().args, ['Minu', []]); assert.ok((await x.voice.teach()).ok); assert.ok(x.got, 'the part that tells voices apart is fetched when it is wanted'); const asks = () => x.kinds('voice_teach'); assert.deepStrictEqual([asks()[0].at, asks()[0].of], [1, 4]); assert.match(asks()[0].text, /^Hey Minu, open the browser/);
+  const say = (text, v, long = 2500) => x.hears({ kind: 'final', id: ids(), text, voice: v, long }); say('', null); assert.match(asks().pop().why, /did not hear/); say('Hey Menu, open the browser and show me the news.', voice(1), 700); assert.match(asks().pop().why, /short/); say('Hey Menu, open the browser and show me the news.', voice(1)); assert.strictEqual(asks().pop().at, 2);
+  say('Hey Minnow, what is on my screen right now?', voice(0, 1)); assert.match(asks().pop().why, /different/); say('Hey Minnow, what is on my screen right now?', voice(0.9, 0.436)); say('Hey, many write a short mail', voice(1)); assert.deepStrictEqual(x.said, [], 'none of it is a job'); say('Hey Minu, close this window', voice(1));
+  assert.deepStrictEqual(asks().pop(), { kind: 'voice_teach', ended: true, ok: true }); assert.deepStrictEqual([x.store.settings().voiceOnly, x.store.settings().nameSpelled], [true, ['menu', 'minnow', 'many', 'minu']]); assert.strictEqual(x.posts.filter((p) => p.op === 'owner').pop().args[0].length, 192); assert.strictEqual(x.voice.info().knowsMe, true); assert.strictEqual(x.voice.status().listening, false);
+  x.hears({ kind: 'stranger' }); assert.strictEqual(x.kinds('voice').pop().stranger, true); x.store.set({ callName: 'Nova' }); assert.deepStrictEqual(x.store.settings().nameSpelled, [], 'another name is written in other ways'); x.voice.forgetVoice(); assert.deepStrictEqual([x.store.voice(), x.store.settings().voiceOnly, x.posts.filter((p) => p.op === 'owner').pop().args[0]], [null, false, null]); assert.ok(x.dropped);
+  await x.voice.teach(); x.voice.stopTeach(); assert.deepStrictEqual(asks().pop(), { kind: 'voice_teach', ended: true, error: '' }); assert.strictEqual(x.voice.status().listening, false); for (let i = 0; i < 3; i++) { if (!i) await x.voice.teach(); say('', null); } assert.match(asks().pop().error, /heard nothing/); x.voice.close(); require('../app/lib/words').nameIs('SwoopDive');
+  const dir = temp(); const cipher = { encrypt: (t) => Buffer.from(t).toString('hex'), decrypt: (t) => Buffer.from(t, 'hex').toString() }; const s = createStore({ dir, cipher }); s.setVoice(voice(1)); assert.ok(!fs.readFileSync(path.join(dir, 'voice.bin'), 'utf8').includes('[')); assert.strictEqual(createStore({ dir, cipher }).voice().length, 192); s.setVoice(null); assert.ok(!fs.existsSync(path.join(dir, 'voice.bin'))); assert.strictEqual(createStore({ dir, cipher }).voice(), null);
+  const m = createModels({ dir: temp(), fetch: async (u) => { assert.match(u, /^https:\/\/github\.com\/k2-fsa\/sherpa-onnx\/releases\/download\/speaker/); return new Response(Buffer.from('not it')); } }); assert.strictEqual(m.hasWho(), false); await assert.rejects(m.getWho(), /broke off|expected/); assert.strictEqual(m.hasWho(), false);
 });

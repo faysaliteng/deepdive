@@ -7,7 +7,10 @@
  * Standby (`voiceWake`): it listens for its name until the user turns that off. No silence ends it, and a speech engine
  * that ended, a microphone that was unplugged or a computer that slept only interrupts it: it comes back by itself.
  */
-const { isStop, isBye, nearlyStop, langOf } = require('./words');
+const { isStop, isBye, nearlyStop, langOf, nameIs, spelling } = require('./words');
+/** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
+const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
+const ALIKE = 0.42; // each sentence against the others: less, and somebody else spoke, or the room was too loud
 const NEXT = 45000; // after a job it listens this long for what comes next
 const IDLE = 5 * 60000; // the engine gives its memory back after this long without use
 const WAITS = [1000, 3000, 10000, 30000, 60000]; // on standby: when what broke is tried again
@@ -47,8 +50,13 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     const { voiceModel: id, voiceLanguage: lang } = s(); const mine = spawn(); engine = mine; ready = false; mine.uses = id;
     mine.on('message', (m) => { if (engine === mine) heard(m); });
     mine.on('exit', () => { if (engine !== mine) return; engine = null; ready = false; const was = turn; turn = null; if (hands() && !misses) { misses = 1; since = now(); start(); sound(); if (was) tell({ error: 'The speech engine ended and starts again. Say it once more.' }); return; } sound(); broke(`The speech engine ended. ${hands() ? 'I start it again.' : 'Try again.'}`, was); });
-    post({ op: 'load', model: models.config(id, HOTWORDS), precise: id === 'precise', vad: models.vadFile, platform, lang });
-    if (hands()) op('wake', true); if (speaking) op('speaking', speaking);
+    post({ op: 'load', model: models.config(id, s().callName === 'SwoopDive' ? HOTWORDS : `${s().callName}, ${HOTWORDS}`), precise: id === 'precise', vad: models.vadFile, platform, lang }); mine.calls = s().callName;
+    known(); if (hands()) op('wake', true); if (speaking) op('speaking', speaking);
+  }
+  /** The name it answers to, and whose voice. */
+  function known() {
+    const { callName, nameSpelled, voiceOnly } = s(); nameIs(callName, nameSpelled); if (!engine) return; if (callName !== 'SwoopDive' || engine.named) { op('name', callName, nameSpelled); engine.named = true; } const v = voiceOnly && models.hasWho && models.hasWho() ? store.voice() : null;
+    if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null); engine.owned = true; }
   }
   function quit() { clearTimeout(idle); const e = engine; engine = null; ready = false; if (e) e.kill(); }
   /** Standby ends only when the user ends it: what broke is tried again, soon at first, later once a minute. They hear of it when it is not over at once, and once only. */
@@ -80,14 +88,30 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'broken') { const was = turn; quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
     if (m.kind === 'stop') { quiet(); if (isBusy() && isStop(m.text)) stop(m.text); return; }
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
+    if (m.kind === 'stranger') { tell({ stranger: true }); return; } // called by its name, by another voice
     if (m.kind === 'wake') { quiet(); turn = { id: m.id, mode: 'tap', from: 'name', at: now() }; warm(); show(); sound(); tell({ text: '' }); return; }
     if (!turn || (m.id !== undefined && m.id !== turn.id)) return;
     if (m.kind === 'speech') { turn.spoke = true; warm(); return; }
-    if (m.kind === 'partial') { tell({ text: m.text }); return; }
+    if (m.kind === 'partial') { if (turn.from !== 'teach') tell({ text: m.text }); return; }
     if (m.kind === 'error') { tell({ error: m.text }); return; }
+    if (m.kind === 'final' && turn.from === 'teach') { over(); taught(m); return; }
     if (m.kind === 'final') { const { from, next: again } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) act(m.text, from, again); }
   }
   const isBusy = () => service.busy();
+  let lesson = null; // while it learns the user's voice: { voices, spelled, silent }
+  const line = () => LINES[lesson.voices.length];
+  /** The next sentence to read out. */
+  function read(why = '') { emit({ kind: 'voice_teach', at: lesson.voices.length + 1, of: LINES.length, text: `Hey ${s().callName}, ${line()[0]}`, why }); start(); turn = { id: ++n, mode: 'tap', from: 'teach', at: now() }; op('teach', turn.id); sound(); tell({ text: '', ready }); }
+  function taught(m) {
+    if (!lesson) return; const like = (a, b) => a.reduce((q, x, i) => q + x * b[i], 0); const mean = (l) => { const v = l[0].map((_, i) => l.reduce((q, x) => q + x[i], 0)); const len = Math.hypot(...v) || 1; return v.map((x) => x / len); };
+    if (!m.text || !m.voice || !m.voice.length) { if (++lesson.silent > 2) { unteach(m.text ? 'The part that tells voices apart did not answer. Try again.' : 'I heard nothing. Look whether the right microphone is on, and try again.'); return; } read('I did not hear that. Once more, please.'); return; }
+    if (m.long < 1200) { read('That was very short. Read the whole sentence, please.'); return; }
+    if (lesson.voices.length && like(m.voice, mean(lesson.voices)) < ALIKE && ++lesson.odd < 4) { read('That sounded different from the one before. Once more, a little closer to the microphone.'); return; }
+    if (lesson.odd > 3) { unteach('The sentences sounded too different from each other. Try it in a quieter room.'); return; }
+    const w = spelling(m.text, line()[1]); if (w) lesson.spelled.push(w); lesson.voices.push(m.voice); lesson.silent = 0; if (lesson.voices.length < LINES.length) { read(); return; }
+    store.setVoice(mean(lesson.voices)); store.set({ voiceOnly: true, nameSpelled: [...new Set([...s().nameSpelled, ...lesson.spelled])] }); lesson = null; known(); emit({ kind: 'voice_teach', ended: true, ok: true });
+  }
+  function unteach(error = '') { if (!lesson) return; lesson = null; if (turn && turn.from === 'teach') { op('cancel', turn.id); over(); tell({ text: '' }); } known(); emit({ kind: 'voice_teach', ended: true, error }); }
   const stop = async (text = '', from = '') => { await service.stop(); emit({ kind: 'voice_did', did: 'stop', text, from }); return { did: 'stop' }; };
   /** What was said becomes what is done. It is never silent: the windows show what was heard, and when it cannot be done, why; that is said aloud too. */
   async function act(text, from = '', again = false) {
@@ -143,17 +167,26 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     /** Key up: a short press, or a slow one before a word was said, was a tap, and goes on by itself. */
     release() { if (!turn || turn.ending) return; if (turn.mode === 'tap' && now() - turn.at < (turn.spoke ? 350 : 900)) return; this.done(); },
     done() { if (!turn || turn.ending) return; const { id } = turn; turn.ending = true; op('release', id); tell({ ending: true }); clearTimeout(ended); ended = setTimeout(() => op('finish', id), 400); if (ended.unref) ended.unref(); },
-    cancel() { owed = ''; if (!turn) return; op('cancel', turn.id); over(); tell({ text: '' }); },
-    micFailed(error) { if (!micOn) return; op('cancel'); const was = turn; turn = null; clearTimeout(ended); clearInterval(watch); micOn = false; mic(false); changed(); if (!hands()) sound(); broke(String(error || 'The microphone cannot be opened.').slice(0, 200), was); },
+    cancel() { owed = ''; if (!turn) return; if (turn.from === 'teach') { unteach(); return; } op('cancel', turn.id); over(); tell({ text: '' }); },
+    micFailed(error) { if (!micOn) return; if (lesson) { lesson = null; emit({ kind: 'voice_teach', ended: true, error: String(error || 'The microphone cannot be opened.').slice(0, 200) }); known(); } op('cancel'); const was = turn; turn = null; clearTimeout(ended); clearInterval(watch); micOn = false; mic(false); changed(); if (!hands()) sound(); broke(String(error || 'The microphone cannot be opened.').slice(0, 200), was); },
     /** The computer woke up, or another microphone is there: not after the next wait, now. */
     reopen() { if (closed || !(turn || hands())) return; clearTimeout(again); if (micOn) { mic(false); mic(true); heardAt = now(); } else { start(); sound(); tell({}); } },
     spoken,
+    /** Learns the user's voice from four sentences they read out. The sound is gone as soon as each is over; a row of numbers stays, on this computer. */
+    async teach() {
+      if (!on()) return { ok: false, error: 'Turn on voice first.' }; if (lesson) return { ok: false, error: 'It is listening to you already.' }; if (isBusy()) return { ok: false, error: 'SwoopDive is working. Do this when it is done.' };
+      if (!models.hasWho()) { let told = 0; try { await models.getWho((part) => { if (now() - told > 200) { told = now(); emit({ kind: 'voice_get', id: 'who', part }); } }); } catch (e) { emit({ kind: 'voice_get', id: 'who', ended: true }); return { ok: false, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }; } emit({ kind: 'voice_get', id: 'who', ended: true }); }
+      if (closed || lesson) return { ok: false, error: '' }; if (turn) { op('cancel', turn.id); over(); } quiet(); start(); post({ op: 'who', file: models.whoFile }); if (engine.owned) op('owner', null); lesson = { voices: [], spelled: [], silent: 0, odd: 0 }; read(); return { ok: true };
+    },
+    stopTeach() { unteach(); return { ok: true }; },
+    /** The voice is forgotten, and with it the part that tells voices apart. */
+    forgetVoice() { unteach(); store.setVoice(null); store.set({ voiceOnly: false }); known(); models.dropWho(); return { ok: true }; },
     /** After a change of settings, and at the start of the app. */
     apply() {
-      if (engine && (engine.uses !== s().voiceModel || !on())) { if (turn) { turn = null; tell({ text: '' }); } quit(); } else if (engine) post({ op: 'language', precise: s().voiceModel === 'precise', lang: s().voiceLanguage });
-      clearTimeout(again); misses = 0; if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
+      if (engine && (engine.uses !== s().voiceModel || !on() || (engine.uses === 'precise' && engine.calls !== s().callName))) { if (turn) { turn = null; tell({ text: '' }); } quit(); } else if (engine) post({ op: 'language', precise: s().voiceModel === 'precise', lang: s().voiceLanguage });
+      clearTimeout(again); misses = 0; known(); if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
     },
-    info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), languages: LANGUAGES }),
+    info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), languages: LANGUAGES, name: s().callName, knowsMe: !!store.voice(), teaching: !!lesson }),
     async get(id) {
       let told = 0; get = models.get(id, (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id, part }); } });
       try { await get; } catch (e) { emit({ kind: 'voice_get', id, ended: true }); return { ok: false, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }; }
@@ -164,7 +197,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       if (s().voiceModel === id) { this.cancel(); quit(); }
       models.drop(id); const other = models.list().find((m) => m.has); if (s().voiceModel === id) store.set(other ? { voiceModel: other.id } : { voice: false }); this.apply(); return { ok: true };
     },
-    close() { closed = true; models.stop(); turn = null; quit(); sound(); clearTimeout(again); clearInterval(watch); clearTimeout(hush); clearTimeout(ended); },
+    close() { closed = true; lesson = null; models.stop(); turn = null; quit(); sound(); clearTimeout(again); clearInterval(watch); clearTimeout(hush); clearTimeout(ended); },
   };
 }
 /** What the precise model may expect to hear. A few words only: a long list makes it hear them everywhere. */

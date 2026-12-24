@@ -4,5 +4,6 @@ build/
 .env*
 *.log
 dist-app/
+site/dist/
 __pycache__/
 *.tgz
