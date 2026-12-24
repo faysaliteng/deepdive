@@ -83,3 +83,9 @@ test('names with vowel signs (Hindi, Bengali, Thai) are not taken for one anothe
   const kept = [{ task: 'রানা কে মেইল পাঠাও', way: [{ action: 'open', app: 'Mail' }] }]; assert.ok(likeIt('রানা কে মেইল পাঠাও', kept)); assert.strictEqual(likeIt('নতুন ফোল্ডার বানাও', kept), null);
   assert.deepStrictEqual([plain('❤️'), plain('Café'), plain('1️⃣ One')], ['', 'café', '1 one'], 'a sign is no word, and an accent is written in two ways');
 });
+
+test('a click by name takes the control with that name, not one whose name differs in a vowel sign; a name written with a loose accent is found', async () => {
+  const { ui, text } = require('./helpers/screen'); const click = async (labels, name) => { const u = ui({ controls: labels.map((title, k) => ({ role: 'AXButton', title, x: 100, y: 100 + 60 * k, w: 90, h: 30 })) }); await u.tools.call('swoopdive_start', { task: `click ${name}` }); const r = await u.tools.call('swoopdive_step', { action: 'click', name }); await u.tools.call('swoopdive_stop', {}); return { did: u.did.filter((d) => d[0] === 'click').map((d) => d[1]), said: text(r) }; };
+  const wrong = await click(['রিনা', 'Help'], 'রানা'); assert.deepStrictEqual(wrong.did, [], wrong.said); assert.deepStrictEqual((await click(['রিনা', 'রানা'], 'রানা')).did, ['রানা']);
+  const loose = await click(['U\u0308bersicht.pdf', 'Help'], '\u00DCbersicht.pdf'); assert.deepStrictEqual(loose.did.map((x) => x.normalize('NFC')), ['\u00DCbersicht.pdf'], loose.said);
+});
