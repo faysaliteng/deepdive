@@ -127,3 +127,9 @@ test('found: a job that has ended by itself does not stand in the way of the nex
   const [w, a] = make(1200); await a.call('swoopdive_start', { task: 'one' }); await sleep(1700); const r = await a.call('swoopdive_start', { task: 'two' }); assert.ok(!r.isError, text(r)); assert.ok(!(await a.call('swoopdive_steps', { steps: [{ action: 'click', name: 'Next' }] })).isError); assert.deepStrictEqual(clicked(w), ['Next']); await a.close();
   const [, b] = make(60000); await b.call('swoopdive_start', { task: 'one' }); b.stop('esc2'); await sleep(100); const s = await b.call('swoopdive_start', { task: 'two' }); assert.match(text(s), /^Job ended \(stopped\)/, 'the AI hears once that the user stopped it'); assert.match(text(s), /Nothing of the new job/); assert.ok(!(await b.call('swoopdive_start', { task: 'two' })).isError); await b.close();
 });
+
+test('found: an answer written on the lines after "done Total |" is told, not lost', () => {
+  const read = (t, parts = 1) => { const r = createLineReader(); for (let i = 1; i <= parts; i++) r.feed(t.slice(0, Math.ceil(t.length * i / parts)), i === parts); return r; };
+  for (const n of [1, 7]) { assert.deepStrictEqual(read('done Total |\nThe total is 42.', n).end, { how: 'done', proof: 'Total', say: 'The total is 42.' }); assert.strictEqual(read('done |\nMercury\nVenus\nMars', n).end.say, 'Mercury\nVenus\nMars'); assert.deepStrictEqual(read('stop\nIt is sold out.', n).end, { how: 'stop', say: 'It is sold out.' }); }
+  assert.strictEqual(read('done Total\nI have looked at the page.').end.say, '', 'without the bar nothing is announced'); const r = read('done Total |\nclick Next'); assert.deepStrictEqual([r.end.say, r.steps.length], ['', 0]);
+});

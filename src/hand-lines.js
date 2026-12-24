@@ -127,15 +127,15 @@ function readLine(line) {
 
 /** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; notes: what it wants to keep. */
 function createLineReader() {
-  let from = 0; const r = { steps: [], from: [], end: null, odd: [], notes: [], feed };
+  let from = 0; let bar = false; const r = { steps: [], from: [], end: null, odd: [], notes: [], feed };
   function feed(all, over = false) {
     const text = String(all || '');
     for (;;) {
       let i = text.indexOf('\n', from); if (i < 0) { if (!over || from >= text.length) break; i = text.length; }
       const line = text.slice(from, i); from = i + 1; const x = readLine(line);
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
-      if (r.end) { if (r.end.say && line.trim() && (!x || x.note || /^\s*(?:[-*•]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `\n${line.trim()}`; continue; }
-      if (!x) r.odd.push(line.trim()); else if (x.end) r.end = x.end; else if (x.note) r.notes.push(x.note); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
+      if (r.end) { if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
+      if (!x) r.odd.push(line.trim()); else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
     }
     return r;
   }
