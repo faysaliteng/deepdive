@@ -144,3 +144,10 @@ test('"more elements exist" is only said when some were left out, not when a con
   const all = buildSnapshot(raw(nodes)); assert.strictEqual(all.elements.filter((e) => /Key/.test(e.label)).length, 12); assert.strictEqual(all.stats.truncated, false); assert.doesNotMatch(renderSnapshot(all), /more elements exist/);
   const few = buildSnapshot(raw(nodes), { maxElements: 10 }); assert.strictEqual(few.stats.truncated, true); assert.match(renderSnapshot(few), /more elements exist/);
 });
+
+test('a way that went well is told again as it was: with its held keys, a long text not as if it ended early, and not at all when one line stood for many', () => {
+  const { wayOf, asLines } = require('../src/habits'); const { readLine } = require('../src/hand-lines'); const steps = [{ action: 'click', name: 'A.txt' }, { action: 'click', name: 'B.txt', hold: 'cmd' }, { action: 'key', combo: 'cmd+c' }];
+  assert.deepStrictEqual(asLines(wayOf(steps, 'copy both')).flatMap((l) => readLine(l).steps), steps, 'without the held key only the second one is chosen');
+  const text = 'word '.repeat(40).trim(); assert.match(asLines(wayOf([{ action: 'type', text }], `write ${text}`))[0], /^type (?:word ){24}…$/); assert.deepStrictEqual(asLines(wayOf([{ action: 'type', text: 'hello\n' }], 'write hello')), ['type hello\\n']);
+  assert.strictEqual(wayOf(readLine('each 591 240 x10: click {text}').steps, 'play'), null, '"click {text}" alone says nothing');
+});
