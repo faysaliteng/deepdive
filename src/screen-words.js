@@ -158,6 +158,8 @@ const FILM = 24; // more changes than this at one place are a film, not a messag
  */
 function meanwhile(events, frame, kept = null, page = '', t = Date.now()) {
   if (kept && kept.page !== page) { kept.page = page; kept.list = []; }
+  // What stood there when it was told last counts only where one thing follows the other: "now yellow", and then it went out.
+  events = (events || []).filter((e) => !e.told || (kept && kept.list.some((q) => Math.abs(q.c[0] - e.x - e.w / 2) <= Math.max(12, q.w * 0.35) && Math.abs(q.c[1] - e.y - e.h / 2) <= Math.max(10, q.h * 0.35) && Math.abs(t - e.ago - e.ms - q.all[q.all.length - 1].end) <= 800)));
   const k = Number(frame.scale) || 1; const groups = []; const said = (e) => (e.text ? `"${cut(e.text, 120)}"` : nameOfColor(e.color));
   for (const e of [...(events || [])].sort((a, b) => b.ago - a.ago)) {
     const c = [e.x + e.w / 2, e.y + e.h / 2]; const near = (g) => Math.abs(g.c[0] - c[0]) <= Math.max(12, Math.min(g.w, e.w) * 0.35) && Math.abs(g.c[1] - c[1]) <= Math.max(10, Math.min(g.h, e.h) * 0.35);

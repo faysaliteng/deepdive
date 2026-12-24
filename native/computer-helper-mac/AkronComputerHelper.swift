@@ -1282,7 +1282,7 @@ final class WatchOutput: NSObject, SCStreamOutput, SCStreamDelegate {
 // known how long that which stood there had stood, and a small picture of it is kept. `diary` tells what came and went since the last
 // screen that was told, oldest first. All of it is in memory only, and for a moment only.
 final class Diary {
-    struct Event { let x0: Int, y0: Int, x1: Int, y1: Int; let began: Date, ended: Date; let color: (Int, Int, Int); var crop: [UInt8]; let w: Int, h: Int }
+    struct Event { let x0: Int, y0: Int, x1: Int, y1: Int; let began: Date, ended: Date; let color: (Int, Int, Int); var crop: [UInt8]; let w: Int, h: Int, told: Bool }
     var on = false, cells: [UInt8] = [], last: [Date] = [], gw = 0, gh = 0, cell = 0, events: [Event] = [], since = Date(), home = CGRect.zero // home: the window it is about
     static let short = 0.12 // what stands for less than that is a movement, nothing that came and went
 
@@ -1323,7 +1323,7 @@ final class Diary {
         }
     }
     private func note(_ p: UnsafePointer<UInt8>, _ stride: Int, _ old: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ a0: Int, _ b0: Int, _ a1: Int, _ b1: Int, _ began: Date, _ t: Date) {
-        if began < since { return } // it stood on the screen that was told: that it has left is told there
+        let told = began < since; if told, t.timeIntervalSince(began) > 5 { return } // it stood on the screen that was told: only of use where one light follows the other
         // Exactly where it changed. The caret that blinks in a field is thinner than any sign.
         var x0 = a1, x1 = a0, y0 = b1, y1 = b0; let s = (a1 - a0) * (b1 - b0) > 60000 ? 3 : 1
         var y = b0; while y <= b1 { var x = a0; while x <= a1 { let i = y * stride + x * 4, j = (y * w + x) * 4; if abs(Int(p[i]) - Int(old[j])) + abs(Int(p[i + 1]) - Int(old[j + 1])) + abs(Int(p[i + 2]) - Int(old[j + 2])) > 60 { x0 = Swift.min(x0, x); x1 = Swift.max(x1, x); y0 = Swift.min(y0, y); y1 = Swift.max(y1, y) }; x += s }; y += s }
@@ -1333,7 +1333,7 @@ final class Diary {
             let l = Swift.max(0, x0 - 8), m = Swift.max(0, y0 - 8); cw = Swift.min(w - 1, x1 + 8) - l + 1; ch = Swift.min(h - 1, y1 + 8) - m + 1; crop = [UInt8](repeating: 0, count: cw * ch * 4)
             crop.withUnsafeMutableBytes { d in for r in 0..<ch { memcpy(d.baseAddress! + r * cw * 4, old + ((m + r) * w + l) * 4, cw * 4) } }
         }
-        events.append(Event(x0: x0, y0: y0, x1: x1, y1: y1, began: began, ended: t, color: Diary.ground(old, w * 4, x0, y0, x1, y1), crop: crop, w: cw, h: ch))
+        events.append(Event(x0: x0, y0: y0, x1: x1, y1: y1, began: began, ended: t, color: Diary.ground(old, w * 4, x0, y0, x1, y1), crop: crop, w: cw, h: ch, told: told))
         if events.count > 200 { events.removeFirst(events.count - 200) }; var size = 0; for i in events.indices.reversed() { size += events[i].crop.count; if size > 24_000_000 { events[i].crop = [] } }
     }
     /// The words of something that stood there, or nothing when it is only a color.
@@ -1362,6 +1362,7 @@ final class Diary {
         let out: [[String: Any]] = list.enumerated().map { i, q in
             let c = now.withUnsafeBufferPointer { Diary.ground($0.baseAddress!, w * 4, q.x0, q.y0, Swift.min(w - 1, q.x1), Swift.min(h - 1, q.y1)) }
             var d: [String: Any] = ["x": Int(ox + Double(q.x0) * kx), "y": Int(oy + Double(q.y0) * ky), "w": Int(Double(q.x1 - q.x0) * kx), "h": Int(Double(q.y1 - q.y0) * ky), "ms": Int(q.ended.timeIntervalSince(q.began) * 1000), "ago": Int(t.timeIntervalSince(q.ended) * 1000), "color": [q.color.0, q.color.1, q.color.2], "now": [c.0, c.1, c.2]]
+            if q.told { d["told"] = true }
             if !said[i].isEmpty { d["text"] = String(said[i].prefix(200)) }; return d
         }
         return ["ok": true, "events": out]

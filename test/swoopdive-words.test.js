@@ -81,6 +81,10 @@ test('lights one after the other that were cut into pieces by the looks are told
   assert.equal(meanwhile([ev(400, 1300, rest, C.gray), ev(900, 400, C.black, C.gray)], f, kept, 'a', 11700), 'Meanwhile at 165,165, from its beginning, oldest first: gray 0.9 s, light gray 0.4 s, black 0.9 s; now gray');
   const many = Array.from({ length: 8 }, (_, i) => ev(600, 100, C.pink, rest, 400 + i * 60, 40));
   assert.equal(meanwhile([ev(900, 100, C.gray), ...many], f, kept, 'a', 12800), 'Meanwhile at 165,165, from its beginning, oldest first: gray 0.9 s, light gray 0.4 s, black 0.9 s, gray 0.9 s; now light gray', 'five buttons that light up do not hide the last one');
+  // The light that is on while it is told comes back marked, when it has gone out: it belongs to the row. Anywhere else what was told already is no news.
+  const on = { page: '', list: [] }; assert.match(meanwhile([ev(900, 1000, C.black, rest), ev(400, 600, rest, C.pink)], f, on, 'a', 10000), /now /); const old = (e) => ({ ...e, told: true });
+  assert.equal(meanwhile([old(ev(900, 700, C.pink)), old(ev(900, 700, C.gray, rest, 500))], f, on, 'a', 11000), 'Meanwhile at 165,165, from its beginning, oldest first: black 0.9 s, light gray 0.4 s, pink 0.9 s; now light gray');
+  assert.equal(meanwhile([old(ev(900, 700, C.pink))], f, null), ''); assert.equal(meanwhile([old(ev(900, 700, C.pink))], f, { page: 'a', list: [] }, 'a', 11000), '');
   // What rested for long is over: the next lights are a new message. So they are on another page.
   assert.equal(meanwhile([ev(20000, 950, rest, C.pink), ev(900, 50, C.pink)], f, kept, 'a', 40000), 'Meanwhile at 165,165, oldest first: light gray 20.0 s, pink 0.9 s; now light gray');
   assert.equal(meanwhile([ev(900, 50, C.black)], f, kept, 'b', 41000), 'Meanwhile at 165,165: black 0.9 s; now light gray');
