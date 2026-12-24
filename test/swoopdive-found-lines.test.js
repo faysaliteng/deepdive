@@ -105,3 +105,8 @@ test('found: a place in brackets, or behind a name with "at", is a place and not
 test('found: keys that no button is named after are pressed, not looked for on the screen', () => {
   for (const key of ['F5', 'space', 'backspace', 'pagedown', 'Enter', 'cmd+s']) assert.deepStrictEqual(one(`press ${key}`), [{ action: 'key', combo: key }], key); for (const name of ['Delete', 'Up', 'F', 'F500', 'Space Station']) assert.deepStrictEqual(one(`press ${name}`), [{ action: 'click', name }], name); assert.deepStrictEqual(one('click F5'), [{ action: 'click', name: 'F5' }]);
 });
+test('found: scroll 20 lines and drag Report.pdf to Archive are done, not left out', () => {
+  assert.deepStrictEqual(one('scroll 20 lines'), [{ action: 'scroll', dy: 20 }]); assert.deepStrictEqual(one('scroll up 5 lines at 300 400'), [{ action: 'scroll', dy: -5, x: 300, y: 400 }]); assert.strictEqual(readLine('scroll far'), null);
+  for (const l of ['drag Report.pdf to Archive', 'drag Report.pdf onto Archive', 'drag "Report.pdf" into "Archive"']) assert.deepStrictEqual(one(l), [{ action: 'drag', name: 'Report.pdf', onto: 'Archive' }], l); assert.deepStrictEqual(one('drag Report.pdf to 300 400'), [{ action: 'drag', name: 'Report.pdf', x2: 300, y2: 400 }]);
+  assert.deepStrictEqual(one('drag Things to do > Archive'), [{ action: 'drag', name: 'Things to do', onto: 'Archive' }]); assert.strictEqual(readLine('drag Things to do to Archive'), null, 'which "to" is meant nobody knows'); assert.deepStrictEqual(one('drag 100 200 to 300 400'), [{ action: 'drag', x: 100, y: 200, x2: 300, y2: 400 }]); assert.strictEqual(readLine('drag here'), null);
+});
