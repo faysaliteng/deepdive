@@ -61,9 +61,10 @@ function steadyLine() {
  * @param {string} [o.hands]    'lines': the model writes one action per line (see line-driver.js); 'calls': it calls functions
  * @param {string} [o.name]     how the service is called in an error
  */
-function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, humanChecks = false, tools, name = '', fetchFn = plainFetch, maxMs = 4 * 3600000, silentMs = 0, firstMs = 25000, maxRounds = 2000, now = Date.now, retryMs = 800, again = true, early: ahead = true, hands = 'calls' }) {
+function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, humanChecks = false, tools, name = '', fetchFn = plainFetch, maxMs = 4 * 3600000, silentMs = 0, wordlessMs = 0, firstMs = 25000, maxRounds = 2000, now = Date.now, retryMs = 800, again = true, early: ahead = true, hands = 'calls' }) {
   const base = baseOf(baseUrl); const who = name || nameOf(base); const own = where(base); const f = formats[format] || formats.openai; const list = withSay(TOOLS); let live = null;
   const quietMs = silentMs || (own ? 300000 : 60000); // a model on this computer may have to be loaded first
+  const muteMs = wordlessMs || (own ? 1200000 : 240000); // the line is alive, but no word is written: some services send a sign of life for ever
   const bend = {}; // what this service has refused once, it is not asked for again
   const clean = (t) => { let s = String(t || ''); if (apiKey) s = s.split(apiKey).join('(key)'); return s.replace(/\s+/g, ' ').trim().slice(0, 300); };
   const headers = () => ({ 'content-type': 'application/json', ...f.headers(apiKey, base) });
@@ -75,10 +76,11 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
   const usual = () => { const l = [...firsts].sort((x, y) => x - y); return l.length >= 3 ? l[l.length >> 1] : null; };
   /** One request. `heard` is told at the first word, and says whether this one still counts. */
   function request({ talk, tools, signal, wait, heard, grow, count }) {
-    const quiet = new AbortController(); let timer = null; const x = { opened: false, begun: false, late: () => quiet.signal.aborted && !quiet.signal.reason.lost, drop: () => quiet.abort(Object.assign(new Error('another one was faster'), { lost: true })) };
+    const quiet = new AbortController(); let timer = null; let mute = null; const x = { opened: false, begun: false, late: () => quiet.signal.aborted && !quiet.signal.reason.lost, drop: () => quiet.abort(Object.assign(new Error('another one was faster'), { lost: true })) };
     const alive = (ms = quietMs) => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('did not open in time')), ms); };
+    const wrote = () => { clearTimeout(mute); mute = setTimeout(() => quiet.abort(new Error(`did not answer: it was busy for ${Math.round(muteMs / 60000)} minutes without writing a word`)), muteMs); };
     x.done = (async () => {
-      const m = { text: '', calls: [], used: null }; const read = f.read(m); const t0 = Date.now(); let first = true; alive(wait);
+      const m = { text: '', calls: [], used: null }; const read = f.read(m); const t0 = Date.now(); let first = true; let size = 0; alive(wait); wrote();
       const take = (j) => { if (j.error || j.type === 'error') { const e = j.error || {}; const t = clean(e.message || (typeof e === 'string' ? e : JSON.stringify(e))); const soon = PASSES.test(`${e.type || ''} ${e.code || ''}`); throw failure(t, { again: soon && !x.begun, cut: soon, door: /endpoint|route/i.test(t) }); } read(j); };
       try {
         const o = { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ ...f.body({ model, talk, tools, bend }), ...wish(talk) }) }; const line = fetchFn === plainFetch ? steadyLine() : null; if (line) o.dispatcher = line;
@@ -96,14 +98,14 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
               const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^data:\s*\[DONE\]$/.test(l)) over = true; if (!l.startsWith('data:') || over) continue;
               let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); some = true; if (m.heard) x.spoke = true; if (m.text || m.calls.length || (m.first && m.first())) x.begun = true; // from here on something may have been carried out
             }
-            word();
+            word(); const long = m.text.length + (m.calls.length ? JSON.stringify(m.calls).length : 0); if (long !== size) { size = long; wrote(); }
             if (some && grow && m.heard) grow(m);
           }
           if (m.stop || over || !m.open) torn = 0; else if (++torn < 3) m.stop = 'cut'; // somebody on the way has closed the line, as if that were all
         }
         if (read.end) read.end(); if (!m.heard) throw failure('This address gave no answer that an AI service gives.', { door: true });
         m.calls = m.calls.filter((c) => c && c.name).map((c, i) => ({ ...c, id: c.id || `call_${now()}_${i}` })); return m;
-      } catch (e) { throw quiet.signal.aborted && !signal.aborted ? quiet.signal.reason : e; } finally { clearTimeout(timer); if (count && m.heard) count(m.used); }
+      } catch (e) { throw quiet.signal.aborted && !signal.aborted ? quiet.signal.reason : e; } finally { clearTimeout(timer); clearTimeout(mute); if (count && m.heard) count(m.used); }
     })();
     x.done.catch(() => {}); return x;
   }
