@@ -42,6 +42,10 @@ named right, 1.6 of 100 names being wrong. Simply taking the most similar learne
 Time: about half a millisecond for each picture on an Apple M-series processor, once it is worked in; a look at the screen spends at most 60 ms on it, the rest has its turn in the next look, and
 what was seen before costs nothing.
 
+On a real screen (Windows Server 2025 in GitHub's CI, Edge, 1024×768; five pages of 60 icons of the same four collections in 16 to 24 pixels): 203 of 300 named right, 3 wrong (1.5 of 100
+names), nothing named on a page of text, boxes and colors. A look took about 130 ms there instead of about 110, on a page that has just come up up to about 100 ms more; the names were complete after one to three looks.
+On 66 stored pictures of Mac, Windows and web screens 604 different drawings got a name; by eye about 15 of them were wrong.
+
 Seldom or never named: the bus, the train, the medal, two speech bubbles, the unlinked chain, the wine glass, the side bar in some drawings. Known mix-ups on real screens: the
 button that makes a Windows window smaller looks like "copy", a speech bubble with three dots like "more".
 
