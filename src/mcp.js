@@ -356,9 +356,14 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   }
   /** Do these words stand on the screen, as it was read last? */
   const shows = (t) => { const w = plainText(t); return w.length > 3 && stands(saidIn(read), w); };
+  /** Where the user is: is the app in front a browser, is the keyboard in a field, and what can be pressed there by name. */
+  const where = async () => {
+    const n = agent && agent.native; if (!n || typeof n.front !== 'function' || typeof n.tree !== 'function') return null;
+    try { const f = await n.front(); const app = (f && (f.front || f)) || {}; const v = await n.tree({ maxNodes: 300, budgetMs: 600 }); const k = v && v.focus; return { app: app.name || '', browser: gate.isBrowser(app), typing: !!k && !k.secure && !k.url && /TextField|TextArea|ComboBox|SearchField/.test(`${k.role} ${k.subrole || ''}`), names: ((v && v.nodes) || []).filter((x) => /Button|Link|Key/.test(x.role || '')).map((x) => String(x.title || x.desc || '').trim()).filter(Boolean) }; } catch (_) { return null; }
+  };
   /** The next screen is told as a whole. */
   const anew = () => stream.reset();
-  return { call, begin, news, anew, shows, warm, stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
+  return { call, begin, news, anew, shows, where, warm, stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
 }
 
 /** Newline-delimited JSON-RPC. `input`/`output` are streams; resolves when the client goes away. */

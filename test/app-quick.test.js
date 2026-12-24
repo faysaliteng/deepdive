@@ -40,7 +40,7 @@ test('quick: addresses, searches, words on the page and controls by name', () =>
 test('quick: the most common commands in five more languages', () => {
   const T = {
     'cmd+t': ['neuer Tab', 'Öffne einen neuen Tab.', 'ouvre un nouvel onglet', 'Abre una pestaña nueva.', 'nueva pestaña', 'abrir nova aba', 'Aprì una nuova scheda.', 'nuova scheda'], 'cmd+w': ['Tab schließen', 'schließe den Tab', "ferme l'onglet", 'cierra la pestaña', 'fechar a aba', 'chiudi la scheda'],
-    'cmd+[': ['zurück', 'geh zurück', 'retour', 'atrás', 'voltar', 'indietro'], 'cmd+r': ['Seite neu laden', 'actualise la page', 'recarga la página', 'recarregar a página', 'ricarica la pagina'], 'cmd+c': ['kopieren', 'copier', 'copiar', 'copia'], 'cmd+v': ['einfügen', 'coller', 'pegar', 'colar', 'incolla'], 'cmd+z': ['rückgängig', 'annuler', 'deshacer', 'desfazer', 'annulla'],
+    'cmd+[': ['zurück', 'geh zurück', 'retour', 'atrás', 'voltar', 'indietro'], 'cmd+r': ['Seite neu laden', 'actualise la page', 'recarga la página', 'recarregar a página', 'ricarica la pagina'], 'cmd+c': ['kopieren', 'copier', 'copiar', 'copia'], 'cmd+v': ['einfügen', 'coller', 'pegar', 'colar', 'incolla'], 'cmd+z': ['rückgängig', 'annule ça', 'deshacer', 'desfazer', 'annulla'],
     'cmd+a': ['alles auswählen', 'tout sélectionner', 'seleccionar todo', 'selecionar tudo', 'seleziona tutto'], 'cmd+s': ['speichern', 'enregistrer', 'guardar', 'salvar', 'salva'], 'cmd+n': ['neues Fenster', 'nouvelle fenêtre', 'nueva ventana', 'nova janela', 'nuova finestra'], return: ['drücke Enter', 'Drücke die Eingabetaste', 'appuie sur Entrée', 'pulsa Intro', 'pressione Enter', 'premi Invio'],
   };
   for (const [k, l] of Object.entries(T)) for (const t of l) assert.deepStrictEqual(parse(t, 'darwin'), key(k), t);

@@ -147,8 +147,9 @@ can read its log, and every change to SwoopDive is measured there again. For you
 
 ### The random test
 
-26 small web pages, one after the other, in five levels from "click this button" to "nearly impossible". Which pages come, in which order, and every word, number, colour and place on them is drawn from a new
+30 small web pages, one after the other, in five levels from "click this button" to "nearly impossible". Which pages come, in which order, and every word, number, colour and place on them is drawn from a new
 seed just before the run. SwoopDive gets one sentence for all of them: *click Start and then do what each page asks*. The pages themselves judge: solved, out of time, and every click on a wrong thing.
+Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down, a menu that opens under the resting pointer, a crowded window with a dialog on top, and a page that is never still.
 
 Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of both versions is in the two tables:
 
@@ -268,9 +269,10 @@ and SwoopDive told the AI only one of them. That board alone, in the same window
 From a line to the hand that moves: 0.02 s. Where the next thing can be foreseen there is no pause.
 
 ```bash
-npm run bench                      # 26 pages, a new draw, with the Claude Code on this computer
+npm run bench                      # 30 pages, a new draw, with the Claude Code on this computer
 npm run bench -- --office          # the office job
 npm run bench -- --seed abc        # the same draw again, to compare
+npm run bench -- --pages 26        # only the 26 pages of version 0.9.2 and before: old draws come out as they did then
 npm run bench -- --browser Safari  # in this browser instead of your default one
 npm run bench -- --by-hand         # only opens the page: try it yourself, or with another program
 ```
@@ -512,6 +514,10 @@ the app's menu, so that yours is never touched.
 - **A language for the hands.** The screen reaches the AI as a text that goes on: first everything, then only what is different ("`Next` is new, `Save` is gone, the ball moves right"), with the
   place of each thing. The AI answers in lines such as `click Save`, `drag Card 3 to Done` or `type Hello`, and each line is carried out as soon as it is written. While the hands still work, the AI already gets what changed. A
   model needs nothing for this but to write text, so it works without function calling and without eyes too.
+- **All that a hand can do.** Click, double click, drag, draw a line, scroll, type, hold a key; and since 0.10 let the pointer rest on something until a menu opens (`hover Products`), hold a button down
+  (`press Record = 1500`) and wait at the end of a drag before letting go. Stop, or your own hand on the mouse, lets go of a held button at once. In a long job the AI keeps what it will need later with `note`.
+- **Simple requests need no AI.** "Scroll down", "next tab", "open Notes", "zoom in", "press 7", said in English and partly in German, French and Spanish, are carried out at once, without a question to the AI. Anything that needs a thought goes to the AI.
+- **What it never guesses.** Which one of several is to be deleted, sent or paid for, when neither you nor the screen says it, and facts about you that are nowhere to be found: it leaves that undone and says what is missing.
 - **Reflexes.** Some things are too quick for any AI on the other end of a line. For those it writes what to watch for, once, and the computer does the rest: catch what moves, press at the right moment, steer round
   a board, click the same kind of thing each time a new one comes. These react in about 0.05 s.
 - **With a live model.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever

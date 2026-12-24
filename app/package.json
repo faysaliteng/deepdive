@@ -1,7 +1,7 @@
 {
   "name": "swoopdive-app",
   "productName": "SwoopDive",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "SwoopDive with a window: keys, permissions, jobs and settings.",
   "author": "AkronLogic",
   "license": "MIT",

@@ -5,12 +5,12 @@
  * sixth as long. The screen is there with the very first question: the job starts at once, without asking what to look at.
  */
 const { RULES, lastWord, describe, outcome } = require('./claude-driver');
-const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream');
+const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
 
 /** What the owner's rules say about passwords, codes and checks holds in this language word for word. */
 const OWN = RULES.split('\n').filter((l) => /^- (?:A password field is yours|See it through|Do only what the job says)/.test(l)).map((l) => l.replace(/call swoopdive_step with action mail/g, 'write a step with action mail')).join('\n');
 const LINES = `You are SwoopDive. You use the user's own computer for them, in any app and any browser. The screen comes to you as text and you answer with what the hands do next.
-- The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on.
+- The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on. Two things are never guessed: which one of several is to be deleted, sent or paid for when neither the job nor the screen says it, and facts about the user (name, address, email, dates) that are nowhere to be found. Then leave that undone and write stop with what is missing.
 - ${HOW} Every line of it is one thing: its name, its kind, the x,y of its middle.
 - Do not think it over first: the first line is written at once. Only a sum or an order that has to be worked out is thought about, and shortly.
 - Write at once, without a word before it, every action that is already clear, up to the point where you must read something that is not on the screen yet. The next screen comes by itself after your last line; when the job goes on, just go on. A form is filled in one answer, from its first field to its button.
@@ -51,6 +51,15 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
   const poor = (r) => { const fresh = !!r.unseen && r.unseen !== sawIt; if (r.unseen) sawIt = r.unseen; return !r.screen || !r.rich || r.look || misses > 1 || fresh || lost(r); };
   const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.');
   { const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); talk.told({ said: '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
+  // "Scroll down", "next tab", "open Notes": nobody has to think about that, so no AI is asked. What brings nothing, or does not fit here, goes to the AI like any other job.
+  const said0 = t.where && !mine.words.length ? meant(text) : null; const want = said0 && !(context && said0.edit) && !/NOTFORME/.test(context) ? said0 : null; const near = want && await Promise.race([t.where(), new Promise((r) => { const w = setTimeout(r, 900, null); mine.stop.signal.addEventListener('abort', () => { clearTimeout(w); r(null); }, { once: true }); })]).catch(() => null); const straight = want && stepsFor(want, near); if (mine.stopped) return end('stopped', 'You stopped it.');
+  if (straight) {
+    const t1 = now(); mine.touched = true; live = t.begin('swoopdive_steps', {}); for (const s of straight) live.push(s); const run = live; const r = await run.end({}); live = null; if (mine.stopped) { await doneOf(cut1, { steps: straight }, t1); return end('stopped', 'You stopped it.'); }
+    const said = split(r).said; const o = outcome(said); const undone = r.isError || r.waiting; const n = undone ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : straight.length; const moved = !/: nothing is different from screen \d+\.$/.test(String(r.screen || '').split('\n')[0].trim()); const silent = straight.every((s) => s.action === 'open' || (s.action === 'key' && /^(?:cmd|ctrl)\+[acrs]$/.test(s.combo)));
+    straight.slice(0, undone ? n + 1 : n).forEach((s, i) => { if (i < n) acted++; onEvent({ kind: 'action', command: describe(s), ms: now() - t1, ok: i < n, ...(i < n ? {} : { why: clean(said) }) }); });
+    if (o && o.over) return end(o.over, o.message); if (!undone && (moved || silent) && !mine.words.length) { await t.call('swoopdive_finish', { result: want.say }); return end('done', want.say); }
+    talk.told({ said: `(Done already, without you: ${straight.slice(0, n).map(describe).join(', ') || 'nothing'}.${undone ? ` Then: ${plain(said)}` : moved ? '' : silent ? ' That shows nothing on the screen; it is done.' : ' Nothing on the screen is different after it.'} Go on from there.)`, screen: r.screen || '', whole: r.whole }, null, mine.words.splice(0));
+  }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
   let late = null; const tell = (o, pic, words) => { if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
@@ -85,7 +94,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (!sent && last && last.how === 'done' && !last.proof && last.say && acted && t.shows) { const q = [...last.say.matchAll(/["“”„«»‘]([^"“”„«»‘’]{4,})["“”«»’]/g)].map((x) => x[1].trim()).filter((x) => x.length > 7 || /[\s\d]/.test(x)).sort((x, y) => y.length - x.length); last.proof = [...q, last.say].find((x) => t.shows(x)) || ''; }
     const over = async (say) => end('done', say || (proven && proven.message) || 'Done.');
     // One thing that cannot be done is not yet the end of the job: only somebody who stays with it gives up.
-    if (!sent && last && last.how === 'stop' && open && !words.length && stops++ < 1) { onEvent({ kind: 'model_text', text: last.say || '' }); talk.hard = true; tell({ said: '(Do not give up yet. Do the most likely thing, go round it, or go on with the rest: often the next part comes by itself. Write the next lines. Only when really nothing of the job can be done any more, write stop once again.)' }, null, []); continue; }
+    if (!sent && last && last.how === 'stop' && open && !words.length && stops++ < 1) { onEvent({ kind: 'model_text', text: last.say || '' }); talk.hard = true; tell({ said: '(Do not give up yet. Do the most likely thing, go round it, or go on with the rest: often the next part comes by itself. Write the next lines. Only when really nothing of the job can be done any more, or when what is missing only the user can know, write stop once again.)' }, null, []); continue; }
     if (!sent && last && last.how === 'stop' && !words.length) return end('failed', last.say || 'It cannot be done.'); if (sent) stops = 0;
     // The answer to something that needed no computer, or the closing sentence of a job that is proven already.
     if (!sent && last && last.how === 'done' && !words.length && ((!open && proven && proven.status === 'done') || (!acted && !last.proof))) return over(last.say);

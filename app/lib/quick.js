@@ -44,7 +44,7 @@ const T = [
   ['cmd+c', 'ctrl+c', String.raw`copy(?: (?:that|this|it|the selection))?|kopier(?:e|en)?(?: (?:das|es))?|copie[rz]?(?: (?:ca|cela|isso))?|copia(?:r|re|lo)?`],
   ['cmd+v', 'ctrl+v', String.raw`paste(?: (?:that|this|it))?(?: here)?|einfugen|fuge? (?:das |es )?ein|colle[rz]?(?: ca)?(?: ici)?|pega(?:r|lo)?(?: aqui)?|cola(?:r)?(?: aqui)?|cole(?: isso)?(?: aqui)?|incolla(?:re)?(?: qui)?`],
   ['cmd+x', 'ctrl+x', String.raw`cut(?: (?:that|this|it|the selection))?|ausschneiden|schneide (?:das |es )aus|coupe[rz]?(?: ca)?|(?:corta|recorta)(?:r|lo)?|taglia(?:re)?`],
-  ['cmd+z', 'ctrl+z', String.raw`undo(?: (?:that|this|it|the last (?:change|step|action)))?|(?:mach (?:das |es )?)?ruckgangig(?: machen)?|annule[rz]?(?: (?:ca|la derniere action))?|deshaz(?:lo)?|deshacer|desfaz(?:er)?|desfaca|annulla(?:re)?`],
+  ['cmd+z', 'ctrl+z', String.raw`undo(?: (?:that|this|it|the last (?:change|step|action)))?|(?:mach (?:das |es )?)?ruckgangig(?: machen)?|annule[rz]? (?:ca|la derniere action)|deshaz(?:lo)?|deshacer|desfaz(?:er)?|desfaca|annulla(?:re)?`],
   ['cmd+shift+z', 'ctrl+y', String.raw`redo(?: (?:that|this|it))?|wiederherstellen|retabli[rs]|refaire|rehaz(?:lo)?|rehacer|refaz(?:er)?|refaca|ripristina(?:re)?`],
   ['cmd+s', 'ctrl+s', String.raw`save(?: (?:it|this|that|(?:the |this )?(?:file|document)))?|speicher(?:e|n)?(?: (?:das|es|die datei|das dokument))?|(?:datei|dokument) speichern|(?:enregistre|sauvegarde)[rz]?(?: le (?:fichier|document))?|guarda(?:r|lo)?(?: el (?:archivo|documento))?|(?:salva|guarda)(?:r)? o (?:arquivo|documento|ficheiro)|salva(?:r|re)?|salve(?: o (?:arquivo|documento))?|salva(?:re)? il (?:file|documento)`],
   ['cmd+n', 'ctrl+n', String.raw`(?:(?:open|create|make) )?(?:a |another )?new window|open another window|(?:(?:offne|mach|mache) )?(?:ein )?neues fenster(?: offnen)?|(?:(?:ouvre|ouvrez|ouvrir) )?(?:une )?(?:nouvelle|autre) fenetre|(?:(?:abre|abrir) )?(?:una )?(?:nueva ventana|ventana nueva)|(?:(?:abre|abra|abrir) )?(?:uma )?(?:nova janela|janela nova)|(?:(?:apri|aprire) )?(?:una )?(?:nuova finestra|finestra nuova)`],
@@ -90,7 +90,7 @@ const bare = (s) => { const m = /^(?:"([^"]+)"|“([^”]+)”|„([^“”]+)[�
 function one(part, platform) {
   const mac = platform === 'darwin'; const raw = lead(part.trim()); let m;
   const type = /^(?:type|tippe|tape|teclea|digite|digita)\s+(.+)$/is.exec(raw);
-  if (type) { const q = bare(type[1]); return q ? { steps: [{ action: 'type', text: q }] } : /^(?:auf|sur|en|em|su)\s/i.test(type[1]) ? null : { free: 'type', steps: [{ action: 'type', text: type[1] }] }; }
+  if (type) { const q = bare(type[1]); if (!q && /^["“„«]/.test(type[1])) return null; return q ? { steps: [{ action: 'type', text: q }] } : /^(?:auf|sur|en|em|su)\s/i.test(type[1]) ? null : { free: 'type', steps: [{ action: 'type', text: type[1] }] }; }
   const own = raw.replace(THANKS, '').replace(/^¿|^¡/, '').trim(); // for commands that end in the user's own words: "click Buy now"
   const t = tail(own).trim(); const f = fold(t); if (!f) return null;
   // Several times: only for keys and scrolling, never for words.
