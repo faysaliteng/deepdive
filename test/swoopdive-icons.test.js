@@ -65,6 +65,13 @@ test('icons: in a window that says nothing about itself the drawings are found o
   const calm = icons.wanted({ snapshot: snap([el('button', 'Close', 600, 40)]), marks: s.marks }); assert.ok(!calm.some((b) => b.x > 580), 'where a control has a name there is nothing to guess');
 });
 
+test('icons: the whole drawing is looked at, not the space inside its ring; what is recognised on a colored box is told with the box', async () => {
+  const s = screen(); s.draw(LINES.search, 300, 60, 24); s.marks = [boxAt(300, 60, 20)]; s.shapes = [{ x: 293, y: 53, w: 10, h: 10, fill: 0.8, color: [252, 252, 252] }];
+  const go = async () => (await readScreen({ agent: agentOf(s, null), frame: FRAME, before: new Set() })).text; let t = await go(); assert.match(t, /icon 20x20 300,60 \(looks like a magnifier: search\?\)/); assert.doesNotMatch(t, /shape 10x10|box 10x10|round 10x10/, 'a piece of it is not told for itself');
+  const b = screen(); for (let y = 100; y < 140; y++) for (let x = 200; x < 240; x++) b.px.set([30, 90, 220], (y * b.w + x) * 3); b.draw(LINES.close, 220, 120, 20, [255, 255, 255]); b.marks = [boxAt(220, 120, 14)]; b.shapes = [{ x: 200, y: 100, w: 40, h: 40, fill: 0.95, color: [30, 90, 220] }];
+  t = (await readScreen({ agent: agentOf(b, null), frame: FRAME, before: new Set() })).text; assert.match(t, /blue \w+ 40x40 220,120 \(looks like an x: close\?\)/); assert.doesNotMatch(t, /icon /);
+});
+
 test('icons: password fields are never cut out, an older helper changes nothing, and the time is kept', async () => {
   const s = screen(); s.draw(LINES.delete, 100, 60); s.draw(LINES.close, 300, 200); s.marks = [boxAt(300, 200, 20)]; const l = [el('button', '', 100, 60), el('field', 'Password', 300, 200, 200, 30, { secure: true })];
   await readScreen({ agent: agentOf(s, l, { secureFrames: [{ x: 200, y: 185, w: 200, h: 30 }] }), frame: FRAME, before: new Set() }); assert.ok(s.asked.length > 0 && !s.asked.some((c) => c.x < 400 && c.x + c.w > 200 && c.y < 215 && c.y + c.h > 185));

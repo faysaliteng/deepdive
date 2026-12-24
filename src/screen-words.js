@@ -5,7 +5,7 @@
  * tree, text from the word reader of the computer; both stay on it until the model gets them, like the picture.
  */
 const { nameOfColor } = require('./colors'); const { lookAt, wordless } = require('./icons');
-const CONTROLS = 90; const SHAPES = 24; const ICONS = 24; const TEXTS = 110; const LONG = 170;
+const CONTROLS = 90; const SHAPES = 24; const ICONS = 48; const TEXTS = 110; const LONG = 170;
 const short = (n) => String(Math.round(n * 1000) / 1000);
 const plain = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
@@ -149,9 +149,13 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   // The words of controls that were left out come after the text nothing else tells.
   if (own.length > TEXTS && told !== list) { const left = new Set(list.filter((i) => !told.includes(i)).flatMap((i) => i.knows)); own.sort((a, b) => left.has(a.id.slice(2)) - left.has(b.id.slice(2))); }
   part('text', 'Text in it:', own.slice(0, TEXTS), own.length > TEXTS ? `\n(${own.length - TEXTS} more lines)` : '', own);
-  const forms = shapesIn({ shapes, elements: snap ? snap.elements : [], lines: lines || [], box, at, seen, most: Infinity }).map((f) => ({ ...f, end: looks(f.frame, 'shape') }));
+  const forms = shapesIn({ shapes, elements: snap ? snap.elements : [], lines: lines || [], box, at, seen, most: Infinity }); const alone = (guesses || []).filter((g) => g.of !== 'control'); const taken = new Set();
+  // What was recognised on a box is told with the box; a piece of a drawing that was recognised as a whole is not told for itself.
+  const holds = (a, b, by = 2) => b.x >= a.x - by && b.y >= a.y - by && b.x + b.w <= a.x + a.w + by && b.y + b.h <= a.y + a.h + by;
+  for (const f of forms) { const g = f.frame.w <= 96 && f.frame.h <= 64 ? alone.filter((q) => holds(f.frame, q)) : []; f.end = g.length === 1 && !taken.has(g[0]) ? ` (${g[0].say})` : ''; if (f.end) taken.add(g[0]); }
+  forms.splice(0, Infinity, ...forms.filter((f) => f.end || !alone.some((g) => holds(g, f.frame, 0))));
   // A drawing of thin lines is told only when it looks like something, and not where words are read.
-  const drawn = (guesses || []).filter((g) => g.of === 'mark' && !(lines || []).some((l) => String(l.text).length > 1 && inside(g.x + g.w / 2, g.y + g.h / 2, l) && l.w > g.w * 1.3)).map((g) => ({ id: `s:icon:${g.id}`, line: `icon ${Math.round(g.w)}x${Math.round(g.h)}`, p: at(g.x + g.w / 2, g.y + g.h / 2), size: [Math.round(g.w), Math.round(g.h)], end: ` (${g.say})` })).filter((f) => seen(f.p));
+  const drawn = alone.filter((g) => !taken.has(g) && !(lines || []).some((l) => String(l.text).length > 1 && inside(g.x + g.w / 2, g.y + g.h / 2, l) && l.w > g.w * 1.3)).map((g) => ({ id: `s:icon:${g.id}`, line: `icon ${Math.round(g.w)}x${Math.round(g.h)}`, p: at(g.x + g.w / 2, g.y + g.h / 2), size: [Math.round(g.w), Math.round(g.h)], end: ` (${g.say})` })).filter((f) => seen(f.p));
   const like = [...forms.filter((f) => f.end), ...drawn].sort((a, b) => a.p[1] - b.p[1] || a.p[0] - b.p[0]); const plainOnes = standOut(forms.filter((f) => !f.end)); forms.splice(0, Infinity, ...like, ...plainOnes);
   part('shapes', 'Shapes without a name:', [...like.slice(0, ICONS), ...plainOnes.slice(0, SHAPES)], '', forms);
   if (other.length && !first) out.push(`New elsewhere on the screen:\n${other.slice(0, 40).map((l) => `${l.line} ${l.p.join(',')}`).join('\n')}`);

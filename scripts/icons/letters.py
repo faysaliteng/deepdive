@@ -2,7 +2,7 @@
 #   python3 -I letters.py <folder of get.mjs> <out folder>
 import os, random, sys
 from PIL import Image, ImageFont, ImageDraw
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from draw import fit
+sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from draw import fit
 F = os.path.join(sys.argv[1], 'fonts', ''); rnd = random.Random(2)
 learn = {'Roboto': (400, 700), 'OpenSans': (400, 700), 'Lora': (400, 700), 'Montserrat': (400, 700), 'SourceCodePro': (400, 700), 'Oswald': (400, 600), 'NotoArabic': (400,), 'Hind': (None,)}
 test = {'Inter': (400, 700), 'Merriweather': (400, 700), 'Ubuntu': (None,), 'Poppins': (None,), 'NotoBengali': (400,)}

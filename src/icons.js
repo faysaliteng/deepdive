@@ -196,10 +196,11 @@ function wanted({ snapshot = null, shapes = null, marks = null } = {}) {
   // The picture on a named button is that button; the picture on one without a name is told by the button round it.
   const pressed = all.filter(own).filter((e) => !named.some((n) => /button|link|item|check|radio|tab|cell|combo|field/.test(n.kind) && inside(...mid(e.frame), n.frame) && n.frame.w * n.frame.h >= e.frame.w * e.frame.h * 0.8 && n.frame.w * n.frame.h < (box ? box.w * box.h * 0.2 : 160000))); const outer = pressed.filter((e) => !pressed.some((o) => o !== e && inside(...mid(e.frame), o.frame) && o.frame.w * o.frame.h > e.frame.w * e.frame.h && /button|link/.test(o.kind)));
   for (const e of outer) put(e.frame, 'control');
-  const drawn = [...(shapes || []).filter((s) => fits(s)).map((s) => [s, 'shape']), ...(marks || []).map((s) => [s, 'mark'])]; const told = [...named, ...outer].map((e) => e.frame);
+  // The whole drawing first: the shape in it may be only the space inside a ring.
+  const drawn = [...(marks || []).map((s) => [s, 'mark']), ...(shapes || []).filter((s) => fits(s)).map((s) => [s, 'shape'])]; const told = [...named, ...outer].map((e) => e.frame);
   // Edge on Windows gives the page itself as one large field with a name: what lies in it is not told by it.
   const page = (f) => f.w * f.h >= (box ? box.w * box.h * 0.2 : 160000); told.splice(0, Infinity, ...told.filter((f) => !page(f)));
-  for (const [s, of] of drawn) { const [x, y] = mid(s); if (told.some((f) => inside(x, y, f)) || out.some((o) => o.of !== 'control' && inside(x, y, o) && o.w * o.h <= s.w * s.h * 5)) continue; put(s, of); }
+  for (const [s, of] of drawn) { const [x, y] = mid(s); if (told.some((f) => inside(x, y, f)) || out.some((o) => o.of !== 'control' && inside(x, y, o))) continue; put(s, of); }
   return out;
 }
 /** Reads the model and works it in with a few made-up drawings, one at a time, so that the first look at a screen does not have to wait for it. */
