@@ -62,3 +62,12 @@ test('a list that goes on under the edge of its window: what is scrolled away is
   const sheet = [N(0, -1, 'AXWindow', 'Letter', 300, 100, 400, 300), N(1, 0, 'AXSheet', '', 200, 130, 700, 460), N(2, 1, 'AXButton', 'Save', 800, 560, 80, 24)]; assert.match(words(sheet), /"Save" button 840,572/); assert.deepStrictEqual(buildSnapshot(raw(sheet)).away, []);
   const long = words([N(0, -1, 'AXWindow', 'Letter', 0, 30, 800, 600), N(1, 0, 'AXScrollArea', '', 0, 80, 800, 550), N(2, 1, 'AXTextArea', 'Body', 0, 80, 800, 4000, { focused: true, value: 'Dear all' })]); assert.match(long, /Body.*400,355/, 'the place of a long text is the middle of what is seen of it');
 });
+
+test('an emoji at the place where a long text is cut is not cut in two: the services refuse such a request', () => {
+  const { renderSnapshot } = require('../src/ax-snapshot'); const long = (n) => `${'a'.repeat(n)}${'\u{1F600}'.repeat(400)}`;
+  for (const k of [0, 1]) {
+    const nodes = [N(0, -1, 'AXWindow', `${long(k)}`, 0, 30, 1200, 700), N(1, 0, 'AXButton', long(58 + k), 10, 60, 40, 20), T(2, 0, long(598 + k), 10, 100, 900), N(3, 0, 'AXTextField', 'Note', 10, 200, 300, 20, { value: long(78 + k) })];
+    const s = buildSnapshot(raw(nodes)); assert.ok(renderSnapshot(s).isWellFormed()); assert.ok(screenWords({ snapshot: s, frame: FRAME, lines: [{ t: long(158 + k), x: 10, y: 400, w: 600, h: 16 }], menus: [{ title: long(58 + k), x: 10, y: 0, w: 40, h: 20 }] }).text.isWellFormed());
+    assert.ok(s.elements.every((e) => e.label.isWellFormed() && (!e.whole || e.whole.isWellFormed())));
+  }
+});
