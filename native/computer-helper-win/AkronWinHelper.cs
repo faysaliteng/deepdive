@@ -137,7 +137,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.1.2";
+  public const string VERSION = "2.1.3";
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();

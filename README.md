@@ -314,7 +314,7 @@ in another one, a Word document, a photo and a film. 24 December 2026, a version
 | Claude Sonnet 5.6 | 7 of 9 | 188 s |
 | Claude Sonnet 5.6 | 9 of 9 | 238 s |
 | Claude Opus 5.6 | 9 of 9 | 322 s |
-LONGRIVALS
+
 In the run with 7 of 9, SwoopDive let the app it dragged go beside its folder; that has been repaired. The other miss was a mistake of our test: VS Code opened a folder of an earlier one. Two more runs are not in the
 table: one was disturbed by another check of ours on the same Mac (9 of 9, 255 s), and one with Opus we ended by mistake after 157 s, with 6 of the 9 done.
 
