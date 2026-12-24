@@ -2,6 +2,8 @@
 
 # SwoopDive
 
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 **The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go and without questions, with a pointer of its own beside yours. And you choose the AI.
 
@@ -11,8 +13,9 @@ browsers, in one go and without questions, with a pointer of its own beside your
   or the Anthropic format. Or a model on your own computer, with Ollama or LM Studio. You pick the model from the service's own list.
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
-- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run. With version 0.9.1 Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 together solved
-  128 of 130, and each of the three solved all 26 in at least one run: Sonnet in 148 s, Opus in 174 s, Haiku in 280 s. What was missed, twice, is the sliding puzzle, out of time. [Run it yourself](#the-random-test): `npm run bench`.
+- **Tested on pages nobody has seen before.** 26 small tasks from easy to very hard, drawn afresh for every run. With version 0.9.2 Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5
+  solved all of them, 78 of 78 in three runs: Sonnet in 167 s, Opus in 192 s, Haiku in 248 s. With 0.9.1 before it: 128 of 130 in five runs. GPT-6.2 Sol solved 26 of 26 and
+  Gemini 4 Hydrogen 25 of 26, one run each, no wrong click. [Run it yourself](#the-random-test): `npm run bench`.
 - **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
@@ -146,7 +149,17 @@ can read its log, and every change to SwoopDive is measured there again. For you
 26 small web pages, one after the other, in five levels from "click this button" to "nearly impossible". Which pages come, in which order, and every word, number, colour and place on them is drawn from a new
 seed just before the run. SwoopDive gets one sentence for all of them: *click Start and then do what each page asks*. The pages themselves judge: solved, out of time, and every click on a wrong thing.
 
-Version 0.9.1, measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking (`--effort low`), on a Claude plan, without an API key. Every whole run of this version is in it:
+Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of both versions is in the two tables:
+
+| Version 0.9.2 | Draw | Solved | Time for all | Wrong clicks |
+| --- | --- | --- | --- | --- |
+| Claude Opus 5.6 | cbb57f0878 | 26 of 26 | 192.2 s | 1 |
+| Claude Sonnet 5.6 | e073694dd1 | 26 of 26 | 167.2 s | 0 |
+| Claude Haiku 5.5 | b8a7b87241 | 26 of 26 | 247.8 s | 1 |
+| GPT-6.2 Sol | 981b7d19d2 | 26 of 26 | 232.2 s | 0 |
+| Gemini 4 Hydrogen | 5a251cc086 | 25 of 26 | 325.4 s | 0 |
+
+Five whole runs with 0.9.2, 130 pages, 129 solved. Gemini missed a page on which circles stay for one second each: its answer began after 6.4 s, and by then the first ones were gone.
 
 | Version 0.9.1 | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
@@ -156,18 +169,32 @@ Version 0.9.1, measured on 24 December 2026 on a Mac (M4) in Safari, with the le
 | Claude Haiku 5.5 | 1214145ffe | 26 of 26 | 280.2 s | 1 |
 | Claude Haiku 5.5 | 9ede394eae | 25 of 26 | 415.2 s | 8 |
 
-Five whole runs, 130 pages, 128 solved; no wrong click with Opus or Sonnet. Both pages that are missing are the same task, the sliding puzzle: the AI has to work out some
+Five whole runs with 0.9.1, 130 pages, 128 solved; no wrong click with Opus or Sonnet. Both pages that are missing are the same task, the sliding puzzle: the AI has to work out some
 20 to 40 moves in its head, and the page gives it 120 s. Opus gave up after 47 s of thinking, found 39 moves when it was asked once more, and the time was over while it was still clicking.
-Haiku tried several times. No run is left out. Version 0.9.2 came after these runs: it repairs what we found with the AIs of other companies, and has not been through the whole test yet.
+Haiku tried several times. No run is left out.
 
 And one long job over a small office page with seven tasks (mail, table, board, settings, calendar, list), drawn the same way. The page compares its state with what it should be:
 
 | Seven tasks in one go | Draw | Right | Time |
 | --- | --- | --- | --- |
-| Claude Opus 5.6 | aa23dc06d2 | 7 of 7 | 53.3 s |
-| Claude Opus 5.6 | d384db8e08 | 7 of 7 | 52.3 s |
-| Claude Sonnet 5.6 | 7fe920d5f2 | 7 of 7 | 46.8 s |
-| Claude Haiku 5.5 | 01c30865cd | 7 of 7 | 75.1 s |
+| Claude Sonnet 5.6 | e1878861cb | 7 of 7 | 42.2 s |
+| GPT-5.6 Terra | b82536de92 | 7 of 7 | 43.8 s |
+| GPT-6.2 Sol | m1224b | 7 of 7 | 48.1 s |
+| Claude Haiku 5.5 | c5ad78bbe0 | 7 of 7 | 56.5 s |
+| Claude Opus 5.6 | a4a0cc814c | 7 of 7 | 59.4 s |
+| Claude Opus 5.6, through that service | m1224b | 7 of 7 | 79.3 s |
+| Gemini 4 Hydrogen | m1224b | 7 of 7 | 97.8 s |
+| GPT-5.6 Terra | m1224b | 6 of 7 | 66.7 s |
+| Claude Opus 5.6, version 0.9.1 | aa23dc06d2 | 7 of 7 | 53.3 s |
+| Claude Opus 5.6, version 0.9.1 | d384db8e08 | 7 of 7 | 52.3 s |
+| Claude Sonnet 5.6, version 0.9.1 | 7fe920d5f2 | 7 of 7 | 46.8 s |
+| Claude Haiku 5.5, version 0.9.1 | 01c30865cd | 7 of 7 | 75.1 s |
+
+GPT and Gemini ran through that service. In the run with 6 of 7, GPT-5.6 Terra answered a mail with "1041" instead of "A1041": the page had asked for "only the number". The page now says "exactly as it
+stands under Orders"; the runs `e1878861cb`, `b82536de92`, `c5ad78bbe0` and `a4a0cc814c` already had that sentence.
+
+The same morning, before the last repairs of 0.9.2, one run each on the draw `m1224b`, the same way: GPT-6.2 Sol 7 of 7 in 49.3 s, GPT-6.1 Sol 51.1 s, GPT-6.3 Astra 61.4 s, GPT-5.6 Terra 66.7 s, Gemini 4 Hydrogen 91.8 s,
+DeepSeek V4 Pro 101.7 s and Qwen4 Max 105.7 s, all 7 of 7. Grok 4.7 and DeepSeek V4.1 Flash had not finished after 150 s; they have not been tried again since the repairs. Two more runs were broken off by our own time limit while we looked for those faults.
 
 **The night before it, run by run**, from 00:19 to 08:19. We repaired what went wrong between these runs, so they show how it got here. None is left out, except one office run in which the page itself judged wrongly:
 
@@ -283,7 +310,7 @@ Something wrong or out of date? Open an issue and we correct it.
 | AI | OpenAI's GPT-6.1 Terra, no choice | Claude, OpenAI Realtime, Gemini Live, any service with the OpenAI or the Anthropic format, or a model on your own computer |
 | Price | part of ChatGPT Pro and Business Premium: 5 to 25 hours a week, depending on the plan, then credits | free; you pay for the AI you use, for example your Claude plan |
 | How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | about 0.7 s (Claude Haiku and Sonnet) and 1.1 s (Opus) to the first line inside a job, measured here; each answer can hold many steps, and the first is carried out at once |
-| The same 26 random pages | 25 of 26, 251 s, 7 wrong clicks (our one run of it, on 23 December) | 26 of 26: 362 s with 26 wrong clicks at the first try, 223 s with none after repairs. Version 0.9.1 on new draws: Claude Opus 26 of 26 in 174 s and 25 of 26 in 271 s, no wrong click in either; [all five runs](#proof) |
+| The same 26 random pages | 25 of 26, 251 s, 7 wrong clicks (our one run of it, on 23 December) | 26 of 26: 362 s with 26 wrong clicks at the first try, 223 s with none after repairs. Version 0.9.2 on a new draw: Claude Opus 26 of 26 in 192 s, 1 wrong click. Version 0.9.1: 26 of 26 in 174 s and 25 of 26 in 271 s, no wrong click; [all runs](#proof) |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | none for what your prompt names, sending included; 3 seconds before paying and before deleting something you never spoke of |
 | Passwords and one-time codes | – | filled in by SwoopDive itself, without asking you |
@@ -369,11 +396,14 @@ npm run app
 
 | AI | What we can say |
 | --- | --- |
-| **Claude Sonnet 5.6** | Recommended. The quickest in our last test: all 26 random pages in 148 s, no wrong click |
-| **Claude Opus 5.6** | Recommended. 51 of 52 random pages, no wrong click |
-| Claude Haiku 5.5 | Cheaper. 51 of 52 random pages, but slower on hard ones and with more wrong clicks |
-| DeepSeek V4.1 Flash | Very quick. All 12 of our [whole jobs](#jobs-in-real-apps) came out right on 23 December; not yet measured since jobs run in one flow |
-| Other frontier models: GPT Sol and Terra, Gemini, Grok, DeepSeek's larger ones | They can be chosen and should do well, but we have not measured them yet |
+| **Claude Sonnet 5.6** | Recommended. The quickest: all 26 random pages in 148 s and in 167 s, no wrong click |
+| **Claude Opus 5.6** | Recommended. 77 of 78 random pages in three runs, one wrong click |
+| **GPT-6.2 Sol** | Recommended. All 26 random pages in 232 s, no wrong click (one run) |
+| Gemini 4 Hydrogen | 25 of 26 random pages, no wrong click, but slower to answer (one run). The office job 7 of 7, twice |
+| GPT-5.6 Terra | The office job three times: 7, 6 and 7 of 7. Not yet measured on the 26 pages |
+| Claude Haiku 5.5 | Cheaper. 77 of 78 random pages in three runs, but slower on hard ones and with more wrong clicks |
+| DeepSeek V4.1 Flash | Very quick. All 12 of our [whole jobs](#jobs-in-real-apps) came out right on 23 December, before jobs ran in one flow. On 24 December it did not finish the office job in 150 s, before the last repairs of 0.9.2 |
+| Other frontier models | They can be chosen. GPT-6.1 Sol, GPT-6.3 Astra, DeepSeek V4 Pro and Qwen4 Max did the office job 7 of 7, one run each; Grok 4.7 did not finish it in 150 s, before the last repairs of 0.9.2 |
 
 The model does not have to see pictures: it gets the screen in words. One that can see has an advantage where something is only a picture, such as a photo or a drawing.
 
