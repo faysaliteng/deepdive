@@ -80,6 +80,14 @@ test('loop: while the person has the mouse, SwoopDive\'s pointer and sign stay a
   await until(() => pc.events.filter((e) => e.kind === 'resumed').length === 2); assert.deepStrictEqual(seen.filter((x) => x[3]), []); await pc.end();
 });
 
+test('loop: the first click after the person was at the mouse waits for the pointer as well', async () => {
+  // Afterwards the pointer comes from their arrow, wherever that is: it has a way to go, and the click is made when it is there.
+  const me = person(); let way = null; const pc = computer({ controls: [button('Next', 100, 100), button('Save', 600, 400)], deps: { monitor: me.monitor, hud: { cursor: (c) => { if (c.ripple === false) way = { ms: c.ms, at: pc.now() }; } } } });
+  let clickedAt = 0; pc.after = (name) => { if (name === 'click') clickedAt = pc.now(); }; await pc.begin('save it'); await pc.do('click', { name: 'Next' });
+  me.hand('mouse'); await until(() => pc.events.some((e) => e.kind === 'resumed')); way = null; const r = await pc.do('click', { name: 'Save' }); assert.strictEqual(r.ok, true, r.reason);
+  assert.ok(way && way.ms >= 60 && way.ms <= 170, `${way && way.ms}`); assert.ok(clickedAt - way.at >= way.ms - 4, `clicked ${clickedAt - way.at} ms after it had set out for a way of ${way.ms}`); await pc.end();
+});
+
 test('loop: a pointer that has set out for the next place is not called back to the text just typed', async () => {
   const seen = []; const hud = { cursor: (c) => seen.push([c.x, c.y]) }; let slow = false; const field = { ...button('Name', 100, 100), kind: 'field', role: 'AXTextField' };
   const pc = computer({ controls: [field, button('Next', 600, 400)], deps: { hud }, native: { caret: async () => { if (slow) for (let i = 0; i < 6; i++) await tick(); return { x: 140, y: 92, w: 2, h: 16, caret: true }; } } });
