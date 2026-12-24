@@ -922,6 +922,8 @@ public static class Helper {
       string p = parts[i].Trim(), sign; int v; if (SIGNS.TryGetValue(p, out sign)) p = sign;
       if (MODS.TryGetValue(p, out v)) { if (i == parts.Count - 1 && v == 0x5B && parts.Count == 1) key = v; else if (!mods.Contains(v)) mods.Add(v); continue; }
       if (key != 0) throw new HelperError("bad_key", "more than one key in \"" + combo + "\"");
+      // The key of a digit is the same everywhere; on French or Czech keyboards the layout would add the Shift that types it, and Ctrl+Shift+1 is another shortcut than Ctrl+1.
+      if (mods.Count > 0 && p.Length == 1 && p[0] >= '0' && p[0] <= '9') { key = p[0]; continue; }
       if (VK.TryGetValue(p, out v)) key = v;
       else if (p.Length > 1 && p[0] == 'f' && int.TryParse(p.Substring(1), out v) && v >= 1 && v <= 24) key = 0x6F + v;
       else if (p == "plus" || p == "minus" || p.Length == 1) {

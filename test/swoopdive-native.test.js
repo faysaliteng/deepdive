@@ -54,3 +54,7 @@ test('pointer: on Windows it sets out from where it stands just now, also when t
 test('pointer: on Windows each arrow that is made for the system is freed again', () => {
   const arrow = part(win, 'static void OurArrow', '\n  }'); assert.match(win, /static extern bool DestroyIcon\(IntPtr \w+\);/); assert.match(arrow, /CreateIconIndirect[\s\S]*Native\.DestroyIcon\(cur\)/); assert.match(arrow, /SetSystemCursor\(Native\.CopyIcon\(cur\), id\)/, 'the system keeps a copy of its own');
 });
+
+test('hands: on Windows a shortcut with a digit is that shortcut on a keyboard that types digits with Shift too', () => {
+  const combo = part(win, 'static void Combo(', '\n  }'); assert.match(combo, /if \(mods\.Count > 0 && p\.Length == 1 && p\[0\] >= '0' && p\[0\] <= '9'\) \{ key = p\[0\]; continue; \}/); assert.ok(combo.indexOf("key = p[0]; continue;") < combo.indexOf('Native.VkKeyScan('), 'before the layout is asked');
+});
