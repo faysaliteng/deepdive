@@ -100,3 +100,8 @@ test('a goal on a colored patch of its own: the patch is neither a wall nor the 
   let at = [1, 3]; let once = true; const w = { shapes: () => [FIELD, put([13, 3], [255, 225, 150], 110), put([13, 3], EXIT, 24), put(at, DARK, 24)], key: (k) => { at = [at[0] + DIR[k][0], at[1] + DIR[k][1]]; if (once && at[0] === 9) { once = false; at = [1, 3]; } } };
   const x = live(w, { from: centre(put([1, 3], DARK, 24)), to: centre(put([13, 3], EXIT, 24)), looks: 'blue', goalLooks: 'green' }); assert.ok(x.ok && x.t < 9000, `${x.end} after ${x.t} ms`);
 });
+test('right before the last goal, with the last move a turn: the turn is told once, and then it waits for what comes', () => {
+  let at = [1, 2]; let d = [1, 0]; let on = false; let next = 0; let stood = 0; let late = 0; const goal = [5, 3]; const w = { shapes: (t) => (stood && t - stood > 1500 ? [FIELD, put([3, 6], DARK), put([12, 2], EXIT)] : [FIELD, put(goal, EXIT), put(at, DARK)]),
+    tick: (t) => { if (!on || t < next || stood) return; const q = [at[0] + d[0], at[1] + d[1]]; if (q.join() === goal.join()) { stood = t; return; } at = q; next = t + 400; }, key: (k, t) => { if (!on) { on = true; next = t + 400; } if (stood && t - stood > 120) late++; d = DIR[k]; } };
+  const x = live(w, { from: centre(put([1, 2], DARK)), to: centre(put(goal, EXIT)), looks: 'blue', goalLooks: 'green' }); assert.ok(x.ok && stood, x.end); assert.equal(d.join(), '0,1', 'its last move was a turn'); assert.equal(late, 0, `${late} keys while it stood still`);
+});
