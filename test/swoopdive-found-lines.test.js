@@ -49,3 +49,8 @@ test('found: the user stops the job while the computer waits for something to ha
   assert.deepStrictEqual([r.status, r.message, asked.length], ['stopped', 'You stopped it.', 1]);
   const e = desk([nothing, nothing, nothing, 'No job is running.'], {}); const call = e.call; e.call = async (name, a) => (name === 'swoopdive_step' ? gone : call(name, a)); const two = await drive({ tools: e }, 'openai', [sent.openai(['click Pay\n'], 'stop')], 'pay it'); assert.deepStrictEqual([two.r.status, two.asked.length], ['stopped', 3], 'also when it is seen while the whole screen is read again');
 });
+
+test('found: a number at the end of a name is no place on the screen', async () => {
+  const page = [B('Reviews 1,284', 300, 200), B('12,045', 300, 260), B('Edit', 511, 300), B('Edit', 511, 340), T('Welcome to the shop', 300, 50)]; const run = async (line) => { const w = k.screen(page); w.onDid = () => w.touch(); const f = k.claude([`${line}\n`, 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'read the reviews' }); await w.tools.close(); return w.did.filter((d) => d[0] === 'click').map((d) => [d[1], d[2].x, d[2].y]); };
+  assert.deepStrictEqual(await run('click Reviews 1,284'), [['Reviews 1,284', 300, 200]]); assert.deepStrictEqual(await run('click 12,045'), [['12,045', 300, 260]]); assert.deepStrictEqual(await run('click Edit 511,340'), [['Edit', 511, 340]], 'a name and its place');
+});

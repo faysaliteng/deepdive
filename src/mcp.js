@@ -110,6 +110,13 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const m = /^(?:the )?((?:light |dark )?[a-z]+) ([a-z]+)$/i.exec(name.trim()); const form = m && FORMS.find(([a]) => a.test(m[2])); if (!form || !colorOf(m[1].replace(/^(?:light|dark) /i, '')) || read.toLowerCase().includes(`"${name.trim().toLowerCase()}"`)) return null; // a control of that name comes first
     const l = shapes.filter((i) => i.size && new RegExp(`^(?:light |dark )?${m[1].toLowerCase()} `).test(i.line)); const own = l.filter((i) => form[1].test(i.line)); const one = own.length ? own : l; return one.length === 1 ? one[0].p : null;
   }
+  /** "click Reviews 1,284": the number belongs to the name when the screen has a thing of just that name and told nothing at that place. */
+  function numbered(s) {
+    if (!s || !['click', 'drag'].includes(s.action) || s.name || !Number.isInteger(s.x) || !(s.y >= 0 && s.y < 1000)) return s;
+    const all = [s.y, String(s.y).padStart(3, '0')].map((y) => `${s.target ? `${s.target} ` : ''}${s.x},${y}`); const name = all.find((n) => read.toLowerCase().includes(`"${n.toLowerCase()}"`)); if (!name) return s;
+    const place = new RegExp(`(?:^| )${s.x},${s.y}(?: |$)`); if (read.split('\n').some((l) => place.test(l.replace(/"[^"]*"/g, '')))) return s;
+    const { x: _x, y: _y, target: _t, ...rest } = s; return { ...rest, name };
+  }
   /** Only what is written on the screen: without places, sizes, kinds and headings. */
   const saidIn = (text) => plainText(String(text || '').replace(/^Menu bar: .*$/gm, '').split('\n').map((l) => (/^row: /.test(l) ? l.replace(/ -?\d+,-?\d+(?: .*)?$/, '').slice(5) : [...l.matchAll(/"([^"]*(?:"(?! (?:[a-z(=]|-?\d))[^"]*)*)"/g)].map((m) => m[1]).join(' \n '))).join(' \n '));
   /** A number counts only as a whole one: 10 is not on the screen because 2010 is. */
@@ -231,7 +238,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     let skipped = 0; let look = null; // what the screen says, as long as nothing was done since
     let looked = false; // several looks in one answer are one look: whoever watches a light asks so
     for (let i = 0; ; i++) {
-      const s = live ? await list.at(i) : i < list.length ? list[i] || {} : undefined; if (s === undefined) break; const next = live ? await list.at(i + 1) : list[i + 1];
+      const s = live ? numbered(await list.at(i)) : i < list.length ? list[i] || {} : undefined; if (s === undefined) break; const next = live ? numbered(await list.at(i + 1)) : list[i + 1];
       if (live) { if (lasting(s)) await list.all(); if (list.broken) break; list.start(i); }
       const at = `Step ${i + 1} of ${live ? '…' : list.length}`; const v = caller.view();
       if (s.if || s.unless) { const c = await holds(s, look); look = c.read; if (!c.ok) { skipped++; continue; } if (!job) break; }
