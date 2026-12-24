@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the macOS helper (native/computer-helper-mac/AkronComputerHelper.swift) into build/computer-helper/.
 # Universal (arm64 + x86_64) when both slices build, else the host architecture; ad-hoc signed.
+# With --release (the npm package, scripts/prepack.js) both slices and the signature are a must.
 # Needs the Xcode Command Line Tools (xcode-select --install).
 set -euo pipefail
 
@@ -8,6 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/native/computer-helper-mac/AkronComputerHelper.swift"
 OUT_DIR="$ROOT/build/computer-helper"
 OUT="$OUT_DIR/akron-computer-helper"
+RELEASE=0; [[ "${1:-}" == "--release" ]] && RELEASE=1
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "[computer-helper] not macOS: SwoopDive runs on macOS only for now"
@@ -36,11 +38,15 @@ if [[ ${#slices[@]} -eq 0 ]]; then
   echo "[computer-helper] build failed" >&2
   exit 1
 fi
+if [[ $RELEASE -eq 1 && ${#slices[@]} -lt 2 ]]; then
+  echo "[computer-helper] not universal: a release needs arm64 and x86_64" >&2
+  exit 1
+fi
 if [[ ${#slices[@]} -gt 1 ]]; then
   lipo -create "${slices[@]}" -output "$OUT"
 else
   cp "${slices[0]}" "$OUT"
 fi
 chmod 755 "$OUT"
-codesign --force --sign - "$OUT" >/dev/null 2>&1 || true
+codesign --force --sign - "$OUT" >/dev/null 2>&1 || [[ $RELEASE -eq 0 ]] || { echo "[computer-helper] could not be signed" >&2; exit 1; }
 echo "[computer-helper] built $OUT ($(lipo -archs "$OUT" 2>/dev/null || echo host)) version $("$OUT" --version)"

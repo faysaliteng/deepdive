@@ -462,6 +462,54 @@ The name changed with version 0.8.0; the logo and the makers did not. "Deepdive"
 
 ## Install
 
+### From npm
+
+> npm has SwoopDive from version 0.10.0 on. If the commands below end with "404 Not Found", that version is not published yet: take the
+> [app](#the-app), or install [from the source](#from-the-source).
+
+You need Node 20 or newer, and nothing else. On a Mac no Xcode: the helper that moves the mouse comes built in the package, for Apple and Intel chips. On Windows,
+its own PowerShell compiles the helper when SwoopDive starts. The commands are the same on both.
+
+**Claude Code:**
+
+```bash
+claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
+```
+
+**Claude Desktop:** open *Settings > Developer > Edit Config*, add this, then quit Claude and start it again. The file is
+`~/Library/Application Support/Claude/claude_desktop_config.json` on a Mac and `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
+
+```json
+{
+  "mcpServers": {
+    "swoopdive": { "command": "npx", "args": ["-y", "swoopdive", "mcp"] }
+  }
+}
+```
+
+**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.10.0` stays with that one.
+On Linux it starts and lists its tools, but it cannot do jobs there yet.
+
+#### macOS permissions
+
+SwoopDive needs *Accessibility* and *Screen Recording*. macOS gives them to a program, and with npm that is not SwoopDive but the one that started it:
+
+| You use | macOS lists |
+| --- | --- |
+| Claude Code in a terminal | your terminal app |
+| Claude Code inside the Claude app | Claude Code, or `claude` |
+| Claude Desktop, with the entry above | `node`: Claude Desktop starts its servers as programs of their own |
+
+If macOS does not ask by itself at the first job, add that program in *System Settings > Privacy & Security*, under both names, and start Claude again. After an
+update of Node or Claude it may have to be done once more.
+
+**Think about `node` first:** with these permissions, anything that is started with this Node in the same way can see your screen and use your mouse and keyboard too.
+If you do not want that, use the [app](#the-app): its *Connect* button enters SwoopDive's own program in Claude Desktop.
+
+The helper in the package is built from [`native/computer-helper-mac`](native/computer-helper-mac) and carries no certificate from Apple. If you would rather build it yourself:
+
+### From the source
+
 You need Node 20 or newer. On macOS also the Xcode Command Line Tools (`xcode-select --install`). Windows needs nothing more:
 its own PowerShell compiles the helper when SwoopDive starts, so skip `npm run build:helper`.
 
@@ -481,7 +529,7 @@ claude mcp add --scope user swoopdive -- node "$PWD/bin/swoopdive.js" mcp
 In Windows PowerShell, write `"$PWD\bin\swoopdive.js"` for the path.
 
 On macOS, the app that starts it (Claude, or your terminal) must be allowed under *System Settings → Privacy & Security →
-Accessibility* and *Screen Recording*.
+Accessibility* and *Screen Recording*. [Which program that is](#macos-permissions)
 
 ## Use it from Claude (MCP)
 
@@ -648,6 +696,7 @@ bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
 native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
 bin/swoopdive.js     the CLI demo
+server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
 app/                the window and the small bar (Electron); it only calls the package above
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
@@ -660,6 +709,8 @@ SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
 node test/windows-live.js pictures    # Windows only: 36 checks in real apps
+npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
+node test/npm-install-check.js swoopdive-0.10.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
