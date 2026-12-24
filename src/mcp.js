@@ -326,6 +326,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (name === 'swoopdive_start') {
       const first = a.steps;
       const live = !!first && first.live === true; if (first !== undefined && !live && !Array.isArray(first)) return say('steps must be a list of steps.', true);
+      // It may have ended by itself meanwhile: when nobody went on with it, the new one begins; when the user stopped it, that is said once.
+      if (job && job.over) { const lost = /no step came/.test(job.over.end.message || ''); const r = await answer(); if (!lost) { r.content[0].text += ' That was the job before. Nothing of the new job was begun.'; return r; } }
       if (job) return first && (live || first.length) && (!a.app || !prior || !prior.app || a.app === prior.app) ? steps(first, a.expect) : say('A job is already running. Go on with swoopdive_steps, or finish or stop it first.', true);
       if (!String(a.task || '').trim()) { if (goesOn()) a = { app: prior.app, ...a, task: prior.task }; else return say('task is missing.', true); }
       // A point needs a picture, and there is none yet: what comes before it is done, and the picture after that is the answer.

@@ -120,3 +120,10 @@ test('found: a service that breaks off its answer with an error of its own is as
   }
   const poor = await drive(k.screen([B('Name', 100, 100)]), 'openai', [[...sent.openai(['click Name\n'], ''), data({ error: { type: 'invalid_request_error', message: 'Your credit is used up' } })]]); assert.deepStrictEqual([poor.r.status, poor.asked.length], ['failed', 1], 'what no second question would change'); assert.match(poor.r.message, /credit is used up/);
 });
+
+test('found: a job that has ended by itself does not stand in the way of the next one', async () => {
+  const badge = { pointer() {}, move() {}, pulse() {}, show() {}, hide() {}, dim() {}, click() {}, pid: async () => 777 }; const text = (r) => r.content[0].text;
+  const make = (idleMs) => { const w = k.screen([B('Next', 100, 100), T('Welcome to the shop', 300, 50)]); w.onDid = () => w.touch(); return [w, require('../src/mcp').createSwoopDiveTools({ createAgent: require('..').createAgent, badge, hostBundle: 'com.example.host', confirm: async () => true, vault: null, idleMs, agentOptions: w.parts })]; };
+  const [w, a] = make(1200); await a.call('swoopdive_start', { task: 'one' }); await sleep(1700); const r = await a.call('swoopdive_start', { task: 'two' }); assert.ok(!r.isError, text(r)); assert.ok(!(await a.call('swoopdive_steps', { steps: [{ action: 'click', name: 'Next' }] })).isError); assert.deepStrictEqual(clicked(w), ['Next']); await a.close();
+  const [, b] = make(60000); await b.call('swoopdive_start', { task: 'one' }); b.stop('esc2'); await sleep(100); const s = await b.call('swoopdive_start', { task: 'two' }); assert.match(text(s), /^Job ended \(stopped\)/, 'the AI hears once that the user stopped it'); assert.match(text(s), /Nothing of the new job/); assert.ok(!(await b.call('swoopdive_start', { task: 'two' })).isError); await b.close();
+});
