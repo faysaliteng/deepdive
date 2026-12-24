@@ -48,6 +48,8 @@ function pagesOf(told) {
   }
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 }
+/** Is the test page the window in front, by the last thing it said of that? */
+function inFront(told) { const l = told.filter((x) => x.k === 'front' || x.k === 'behind'); return !!l.length && l[l.length - 1].k === 'front'; }
 /** Which task a wrong thing belongs to: four settings that were not saved are one task that went wrong. */
 const taskOf = (b) => (/^setting /.test(b) ? 'settings' : /^card /.test(b) ? 'board' : /^calendar /.test(b) ? 'meet' : /^total /.test(b) ? 'sum' : /^mail Prize/.test(b) ? 'spam' : /^mail /.test(b) ? 'reply' : b.split(':')[0]);
 /** The office page compares its own state with what it should be: `{ jobs, right, seconds, wrong: [names] }`, or null when Finish was not pressed. */
@@ -73,6 +75,8 @@ async function main(argv) {
   openPage(`http://127.0.0.1:${s.port}/${office ? 'work' : 'start'}.html?${q}`, own.browser); await new Promise((r) => setTimeout(r, 3000));
   const over = (x) => x.k === (office ? 'finish' : 'all'); let child = null; let said = '';
   if (!byHand) {
+    for (let i = 0; i < 60 && !inFront(s.told); i++) await new Promise((r) => setTimeout(r, 200));
+    if (!inFront(s.told)) { s.close(); throw new Error('The test page did not come to the front, so the test was not started: the AI would have seen another window. Close what lies over the browser and start again.'); }
     child = spawn(process.execPath, [path.join(__dirname, '..', 'bin', 'swoopdive.js'), 'run', TASKS[office ? 'office' : 'pages'], ...pass], { stdio: ['ignore', 'pipe', process.env.SWOOPDIVE_VERBOSE ? 'inherit' : 'pipe'] });
     // Whoever ends this command ends the job too, also by closing the window: nothing goes on using the mouse alone.
     const end = () => { try { child.kill('SIGINT'); } catch (_) {} }; for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(x, () => { end(); setTimeout(() => process.exit(130), 1500); }); process.once('exit', end);
@@ -93,5 +97,5 @@ async function main(argv) {
   if (process.env.BENCH_JSON) fs.writeFileSync(process.env.BENCH_JSON, `${JSON.stringify({ seed, ...result }, null, 1)}\n`);
   return good ? 0 : 1;
 }
-module.exports = { serve, pagesOf, officeOf, TASKS };
+module.exports = { serve, pagesOf, officeOf, inFront, TASKS };
 if (require.main === module) main(process.argv.slice(2)).then((c) => process.exit(c), (e) => { console.error(e.message); process.exit(2); });

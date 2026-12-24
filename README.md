@@ -341,8 +341,8 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 - **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
-- **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. A model must be able to
-  call functions; one that cannot see works from the words on the screen alone. While a job runs, that service receives those words, and pictures when words are not enough.
+- **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. A model only has to
+  write text; one that cannot see works from the words on the screen alone. Learning a job by watching you needs a model that can call functions. While a job runs, that service receives those words, and pictures when words are not enough.
 - **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With one of them, nothing leaves the computer. How good it is depends on the model.
 - **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.

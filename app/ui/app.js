@@ -194,7 +194,7 @@ function choose(id, { url = '', model = null } = {}) {
   $('ai-service').value = id; const x = inCatalog(id); const live = !!(x && x.live); $('ai-more').hidden = !id || live; $('ai-url-row').hidden = id !== 'other' && !(x && x.local);
   $('ai-url').value = url || (x && x.url) || (id === 'other' && !inCatalogUrl($('ai-url').value) ? $('ai-url').value : ''); newModel.forget(); newModel.set(model == null ? (x && x.model) || '' : model);
   $('ai-key').placeholder = x && x.local ? 'None is needed' : 'Paste a key of any AI service'; $('ai-get').hidden = !(x && x.get); if (x && x.get) { $('ai-get').href = x.get; $('ai-get').textContent = x.local ? `Get ${x.name}` : 'Get a key'; }
-  $('ai-note').textContent = !id ? '' : live ? 'The test opens a connection and closes it again. Nothing of your screen is sent.' : x && x.local ? 'The model needs to call functions, and it should see pictures. In Ollama and LM Studio, give it a context length of 32,000 or more. The test sends a red square.' : 'The model needs to call functions, and it should see pictures. The test sends a red square, nothing of your screen.';
+  $('ai-note').textContent = !id ? '' : live ? 'The test opens a connection and closes it again. Nothing of your screen is sent.' : x && x.local ? 'The model should see pictures; without eyes it works from the words on the screen. In Ollama and LM Studio, give it a context length of 32,000 or more. The test sends a red square.' : 'The model should see pictures; without eyes it works from the words on the screen. The test sends a red square, nothing of your screen.';
 }
 const inCatalogUrl = (u) => S.catalog.some((x) => x.url && x.url === u);
 $('ai-service').addEventListener('change', () => { picked = true; choose($('ai-service').value); });
@@ -214,7 +214,7 @@ $('ai-form').addEventListener('submit', async (e) => {
 $('find-local').addEventListener('click', async () => {
   const b = $('find-local'); b.disabled = true; b.textContent = 'Looking…'; const r = await api.call('findLocal'); b.disabled = false; b.textContent = 'Find AI on this computer'; const found = (r && r.found) || [];
   if (!found.length) note('No AI server answers on this computer. Start Ollama, LM Studio or another one, switch its server on, then look again.', true);
-  $('found').replaceChildren(...found.map((x) => el('li', {}, el('div', {}, x.name, el('small', { textContent: x.models.length ? `${x.models.length === 1 ? '1 model' : `${x.models.length} models`}: ${x.models.slice(0, 4).join(', ')}${x.models.length > 4 ? '…' : ''}` : 'It runs, but it has no model that can call functions.' })),
+  $('found').replaceChildren(...found.map((x) => el('li', {}, el('div', {}, x.name, el('small', { textContent: x.models.length ? `${x.models.length === 1 ? '1 model' : `${x.models.length} models`}: ${x.models.slice(0, 4).join(', ')}${x.models.length > 4 ? '…' : ''}` : 'It runs, but it has no model that writes text.' })),
     x.models.length ? button('Choose', () => { picked = true; choose(x.id, { url: x.url, model: x.models[0] }); $('ai-model').scrollIntoView({ block: 'center' }); }, 'main') : '')));
 });
 

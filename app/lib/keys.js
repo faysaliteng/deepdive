@@ -35,7 +35,7 @@ function cause(out) {
 const WHY = { credit: (n) => `The ${n} account has no credit left.`, key: (n) => `${n} does not accept the saved key.`, network: (n) => `${n} cannot be reached.`, busy: (n) => `${n} takes no more requests for the moment.` };
 const because = (c, backend) => (WHY[c] ? WHY[c](NAMES[backend] || backend) : '');
 
-/** Any other AI service: does it answer at that address, in which format, does it call functions, does it see? Only a red square is sent. */
+/** Any other AI service: does it answer at that address, in which format, does it see? Only a red square is sent. */
 async function testService({ url, key = '', model, core, tools }) {
   const k = String(key || '').trim(); const m = String(model || '').trim(); if (/\s/.test(k)) return { ok: false, error: 'This does not look like a key: there is a space in it.' }; if (!m) return { ok: false, error: 'Choose a model.' };
   const at = (() => { try { return { name: core.services.nameOf(core.baseOf(url)), own: core.services.where(url) }; } catch (e) { return { error: e.message }; } })(); if (at.error) return { ok: false, error: at.error };

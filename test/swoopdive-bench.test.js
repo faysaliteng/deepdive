@@ -1,6 +1,11 @@
 'use strict';
 /** The random test's own arithmetic and its little server; the pages themselves are tried with `npm run bench`. */
-const test = require('node:test'); const assert = require('node:assert'); const { serve, pagesOf, officeOf, TASKS } = require('../bench/run');
+const test = require('node:test'); const assert = require('node:assert'); const { serve, pagesOf, officeOf, inFront, TASKS } = require('../bench/run');
+
+test('bench: it begins only when its page is the window in front', () => {
+  assert.strictEqual(inFront([]), false, 'a page that says nothing is not in front'); assert.strictEqual(inFront([{ k: 'page' }, { k: 'behind' }]), false);
+  assert.strictEqual(inFront([{ k: 'behind' }, { k: 'front' }, { k: 'm' }]), true); assert.strictEqual(inFront([{ k: 'front' }, { k: 'behind' }]), false, 'what it said last counts');
+});
 
 test('bench: the pages come from this computer only, and what they tell is heard', async () => {
   const s = await serve();
