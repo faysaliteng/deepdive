@@ -7,6 +7,21 @@ test('bench: it begins only when its page is the window in front', () => {
   assert.strictEqual(inFront([{ k: 'behind' }, { k: 'front' }, { k: 'm' }]), true); assert.strictEqual(inFront([{ k: 'front' }, { k: 'behind' }]), false, 'what it said last counts');
 });
 
+test('bench: both pages a run can open with say whether they are in front', async () => {
+  const s = await serve(); const vm = require('node:vm');
+  try {
+    const at = `http://127.0.0.1:${s.port}`; const front = await (await fetch(`${at}/front.js`)).text();
+    for (const p of ['start', 'work']) {
+      const page = await (await fetch(`${at}/${p}.html?seed=a`)).text(); const own = page.search(/const tell =|<script src="common\.js">/); const i = page.indexOf('<script src="front.js"></script>');
+      assert.ok(own > 0 && i > own, `${p}.html loads front.js after its own tell`);
+    }
+    const told = []; let again; const document = { hidden: false, focus: false, hasFocus() { return this.focus; } };
+    vm.runInNewContext(front, { document, tell: (k) => told.push(k), setInterval: (f) => { again = f; } });
+    again(); document.focus = true; again(); again(); document.hidden = true; again();
+    assert.deepStrictEqual(told, ['behind', 'front', 'behind'], 'at once, and then only what changes');
+  } finally { s.close(); }
+});
+
 test('bench: the pages come from this computer only, and what they tell is heard', async () => {
   const s = await serve();
   try {
