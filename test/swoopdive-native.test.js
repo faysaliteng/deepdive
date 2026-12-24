@@ -58,3 +58,7 @@ test('pointer: on Windows each arrow that is made for the system is freed again'
 test('hands: on Windows a shortcut with a digit is that shortcut on a keyboard that types digits with Shift too', () => {
   const combo = part(win, 'static void Combo(', '\n  }'); assert.match(combo, /if \(mods\.Count > 0 && p\.Length == 1 && p\[0\] >= '0' && p\[0\] <= '9'\) \{ key = p\[0\]; continue; \}/); assert.ok(combo.indexOf("key = p[0]; continue;") < combo.indexOf('Native.VkKeyScan('), 'before the layout is asked');
 });
+
+test('hands: on the Mac a Windows line end in a short text is the Return key, as in a long one', () => {
+  const type = part(mac, 'func typeText', '\n}'); assert.match(type, /let str = ch == "\\r\\n" \? "\\n" : String\(ch\)/); assert.match(part(mac, 'func typeChunks', '\n}'), /ch == "\\r\\n"/);
+});

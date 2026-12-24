@@ -270,7 +270,7 @@ func typeText(_ s: String, keyDelay: Double, hold: Double = 12) -> [String: Any]
     var mapped = 0, unicodeOnly = 0
     var used: CGEventFlags = []
     for ch in s {
-        let str = String(ch)
+        let str = ch == "\r\n" ? "\n" : String(ch) // the two are one character to Swift, and no key has it
         if let k = layoutMap[str] {
             mapped += 1
             used.formUnion(k.flags)
