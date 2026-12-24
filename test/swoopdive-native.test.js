@@ -36,3 +36,9 @@ test('hands: a long line that is drawn and a long turn of the mouse end with the
   const drag = part(mac, 'case "drag":', 'case "scroll":'); assert.match(drag, /if calledOff\(\) \{ end = [^}]*break line \}/); assert.match(drag, /postMouse\(t\.up, end,/); assert.match(part(mac, 'func turnMouse', '\n}'), /calledOff\(\)/);
   assert.match(part(win, '> Drag(', '\n  }'), /off = Called\(\)/); assert.match(part(win, '> Turn(', '\n  }'), /!Called\(\)/);
 });
+
+test('pointer: on the Mac it sets out from where it is seen, also pale after a pause and from another display', () => {
+  const go = part(mac, 'func go(_ x: Double', '\n    }'); assert.match(go, /seen = arrow\.opacity > 0/); assert.match(go, /glide: Double = calm \|\| !seen \? 0/);
+  assert.match(go, /at\.x \+= win\.frame\.minX - on\.frame\.minX; at\.y \+= win\.frame\.minY - on\.frame\.minY/); assert.doesNotMatch(go, /shown = false/, 'a pointer on another display is still seen');
+  assert.match(part(mac, 'func rest()', '\n    }'), /if beside && arrow\.opacity > 0 \{.*return \}/, 'after a pause it does not run over to the arrow of the person');
+});

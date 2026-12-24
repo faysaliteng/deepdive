@@ -2649,6 +2649,7 @@ final class DivePointer {
     /// Where the mouse is now, from the start of a job on: the pointer is there also while SwoopDive only types.
     func rest() {
         if shown { return }
+        if beside && arrow.opacity > 0 { CATransaction.begin(); CATransaction.setDisableActions(true); arrow.opacity = 1; CATransaction.commit(); shown = true; return } // after a pause: where it was, the mouse is the person's
         guard let main = NSScreen.screens.first else { return }
         let m = NSEvent.mouseLocation
         let aside = beside ? 26.0 : 0 // next to the person's arrow, not on it
@@ -2658,14 +2659,17 @@ final class DivePointer {
     func go(_ x: Double, _ y: Double, wave: Bool, over: Double = 0) {
         guard let main = NSScreen.screens.first else { return }
         let global = NSPoint(x: CGFloat(x), y: main.frame.maxY - CGFloat(y))
+        // It sets out from where it is seen, also pale after a pause: it never jumps.
+        let seen = arrow.opacity > 0, now = CACurrentMediaTime()
+        var at = arrow.presentation()?.position ?? arrow.position, same = seen
         if let on = NSScreen.screens.first(where: { NSMouseInRect(global, $0.frame, false) }), on.frame != win.frame {
-            win.setFrame(on.frame, display: false); shown = false // a click on another display
+            at.x += win.frame.minX - on.frame.minX; at.y += win.frame.minY - on.frame.minY; same = false // on another display it comes in from the side of the one it was on
+            win.setFrame(on.frame, display: false)
         }
         let to = CGPoint(x: global.x - win.frame.minX, y: global.y - win.frame.minY)
         // Far takes longer than near, so that the eye can follow; on its way there already, it just goes on.
-        let at = arrow.presentation()?.position ?? arrow.position, now = CACurrentMediaTime()
-        let same = shown && hypot(arrow.position.x - to.x, arrow.position.y - to.y) < 1
-        var glide: Double = calm || !shown ? 0 : same ? Swift.max(0, arrives - now) : over > 0 ? over : Swift.min(0.24, 0.09 + Double(hypot(at.x - to.x, at.y - to.y)) / 5000)
+        same = same && hypot(arrow.position.x - to.x, arrow.position.y - to.y) < 1
+        var glide: Double = calm || !seen ? 0 : same ? Swift.max(0, arrives - now) : over > 0 ? over : Swift.min(0.24, 0.09 + Double(hypot(at.x - to.x, at.y - to.y)) / 5000)
         let hurry = wave && glide > 0.045 // the click happens now: the pointer is there with it, also when the next one follows at once
         if hurry { glide = 0.045 }
         arrives = now + glide
