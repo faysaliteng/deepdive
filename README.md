@@ -146,9 +146,9 @@ can read its log, and every change to SwoopDive is measured there again. For you
 26 small web pages, one after the other, in five levels from "click this button" to "nearly impossible". Which pages come, in which order, and every word, number, colour and place on them is drawn from a new
 seed just before the run. SwoopDive gets one sentence for all of them: *click Start and then do what each page asks*. The pages themselves judge: solved, out of time, and every click on a wrong thing.
 
-Version 0.9.1 as it is published here, 24 December 2026, on a Mac (M4) in Safari, with the least thinking (`--effort low`), on a Claude plan, without an API key. Every whole run of this version is in it:
+Version 0.9.1, measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking (`--effort low`), on a Claude plan, without an API key. Every whole run of this version is in it:
 
-| The version published here | Draw | Solved | Time for all | Wrong clicks |
+| Version 0.9.1 | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
 | Claude Opus 5.6 | e83ae394ea | 26 of 26 | 174.1 s | 0 |
 | Claude Opus 5.6 | 6a1973b744 | 25 of 26 | 271.1 s | 0 |
@@ -158,7 +158,7 @@ Version 0.9.1 as it is published here, 24 December 2026, on a Mac (M4) in Safari
 
 Five whole runs, 130 pages, 128 solved; no wrong click with Opus or Sonnet. Both pages that are missing are the same task, the sliding puzzle: the AI has to work out some
 20 to 40 moves in its head, and the page gives it 120 s. Opus gave up after 47 s of thinking, found 39 moves when it was asked once more, and the time was over while it was still clicking.
-Haiku tried several times. No run is left out. The one change after these runs concerns Windows only.
+Haiku tried several times. No run is left out. Version 0.9.2 came after these runs: it repairs what we found with the AIs of other companies, and has not been through the whole test yet.
 
 And one long job over a small office page with seven tasks (mail, table, board, settings, calendar, list), drawn the same way. The page compares its state with what it should be:
 
