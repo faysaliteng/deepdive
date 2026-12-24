@@ -16,7 +16,7 @@ const LINES = `You are SwoopDive. You use the user's own computer for them, in a
 - Write at once, without a word before it, every action that is already clear, up to the point where you must read something that is not on the screen yet. The next screen comes by itself after your last line; when the job goes on, just go on. A form is filled in one answer, from its first field to its button.
 - The user already has things open. Begin clean where something of before is in the way: key escape in Calculator before a sum, a new tab in the browser, a new document for a new text. A web address is typed in the address bar: key ${process.platform === 'darwin' ? 'cmd' : 'ctrl'}+l, then type it with \\n.
 ${OWN}
-- Write done only with words that prove the result and that stand on the screen, or will surely stand there after your lines. When the user wants to know something, read it first, then write done with the answer itself in the sentence. The sentence is in the user's language, short, without markup. A question that needs no computer is answered with done | and the sentence, nothing before the |.
+- Write done only with words that prove the result and that stand on the screen, or will surely stand there after your lines. When the user wants to know something, read it first, then write done with the answer itself in the sentence. The sentence is in the user's language, short, without markup; only when they asked for a list or a text it is as long as that, over several lines. A question that needs no computer is answered with done | and the sentence, nothing before the |.
 
 ${HANDS}
 
@@ -26,7 +26,7 @@ A step that has more to it is one line of JSON:
 {"action":"click","x":511,"y":413,"hold":"shift"}   {"action":"type","password":"new","user":"kim@site.org"}   {"action":"type","password":"saved"}   {"action":"mail","mail":"new"}`;
 const BLIND = '\n- You get no pictures in this job, only the screen in words. When something can only be seen and words do not get you there, write stop and say plainly what is missing. Never guess what a picture shows.';
 /** For somebody who wants to be shown how it is done, the other way of working is made. */
-const TEACH = /\b(?:show|teach|guide|walk) (?:me|us)\b|\bhow (?:do|can|to)\b|zeig|wie (?:kann|mache|geht)|montre|comment|mu[eé]stra|c[oó]mo/i;
+const TEACH = /\b(?:show|teach|guide|walk) (?:me|us)\b|\bhow (?:do|can|to)\b|zeig|wie (?:kann|mache|geht)|montre[- ](?:moi|nous)|\bcomment (?:puis|peut|peux|pouvons|faire|on fait|je fais)\b|mu[eé]stra(?:me|nos)|\bc[oó]mo (?:puedo|se|hago|hacer|podemos)\b/i;
 
 /** Thoughts that a model writes into its answer are no lines; as long as one is open, nothing counts. */
 const spoken = (t) => { const s = String(t || ''); const h = s.trimStart().toLowerCase(); if (!/^<think(?:ing)?>/.test(h)) return h && ('<think>'.startsWith(h) || '<thinking>'.startsWith(h)) ? '' : s; const e = /<\/think(?:ing)?>/i.exec(s); return e ? s.slice(e.index + e[0].length) : ''; };
@@ -34,7 +34,7 @@ const spoken = (t) => { const s = String(t || ''); const h = s.trimStart().toLow
 const plain = (t) => String(t).replace(/Picture \S+, \d+×\d+ pixels\.?/g, '').replace(/,? then call swoopdive_finish/g, ', then write done').replace(/Call swoopdive_step with "look" to wait(?: on| for it)?\.?/g, 'Write look to wait on.').replace(/swoopdive_finish/g, 'done').replace(/swoopdive_stop/g, 'stop').replace(/swoopdive_steps?|swoopdive_start/g, 'the next lines').replace(/\b\d+ steps? done\. (?=Done\.)/g, '').replace(/\s+/g, ' ').trim();
 
 async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint = '', did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
-  const talk = f.talk({ system: LINES + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 2000)})` : '', hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
+  const talk = f.talk({ system: LINES + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
   talk.quick = true; let open = true; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
   const drop = () => { if (live) { live.drop().catch(() => {}); live = null; } }; mine.stop.signal.addEventListener('abort', drop, { once: true });
   const split = (r) => ({ said: r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'), pic: r.content.find((x) => x.type === 'image') || null });
@@ -48,7 +48,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
     const reader = createLineReader(); let sent = 0; let t1 = now(); let gate = null; let clear = !t.news;
-    const push = () => { if (!clear) return; for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); t1 = now(); } live.push(reader.steps[sent]); } };
+    const push = () => { if (!clear) return; for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); mine.touched = true; t1 = now(); } live.push(reader.steps[sent]); } };
     // While the model thinks the screen goes on. When it becomes another one before the first line is there, that answer is about something that
     // has been: it is let go and asked for anew, with what is new. As soon as a line is there nobody looks any more.
     const cut = new AbortController(); const off = () => cut.abort(); mine.stop.signal.addEventListener('abort', off, { once: true }); if (mine.stop.signal.aborted) cut.abort();
@@ -65,7 +65,10 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
       const r = await live.drop(); live = null; did(reader.steps.slice(0, sent), true); if (mine.stopped) return end('stopped', 'You stopped it.'); const o = outcome(split(r).said); if (o && o.over && o.over !== 'done') return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message);
       acted++; show(r, `(The line to you broke off. You had written:\n${[...new Set(reader.from)].join('\n')}\n${plain(split(r).said)})`, mine.words.splice(0)); continue;
     }
-    if (fault) { drop(); throw fault; } turned = 0; broke = 0; clear = true;
+    if (fault) { // the lines that were carried out before it broke off are told and counted: whoever gets the job next must know of them
+      if (sent && live) { const run = live; await run.drop().catch(() => {}); live = null; const n = run.begun ? run.begun() : 0; for (let i = 0; i < n; i++) { acted++; onEvent({ kind: 'action', command: describe(reader.steps[i]), ms: i === n - 1 ? now() - t1 : null, ok: true }); } }
+      drop(); throw fault;
+    } turned = 0; broke = 0; clear = true;
     if (m.stop === 'refusal' || m.stop === 'content_filter') { drop(); return end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`); }
     talk.answer(m); reader.feed(spoken(m.text), true); push(); const last = reader.end; const words = mine.words.splice(0);
     const over = async (say) => end('done', say || (proven && proven.message) || 'Done.');
@@ -77,7 +80,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     let r = null; let name = 'swoopdive_steps'; let a = {};
     if (sent) { const run = live; a = { steps: reader.steps, ...(last && last.how === 'done' && last.proof && !words.length ? { expect: last.proof, say: last.say } : {}) }; r = await run.end({ ...a, steps: undefined }); live = null; } else if (last && last.how === 'done' && last.proof && !words.length) { name = 'swoopdive_finish'; a = { result: last.proof, say: last.say, ...(last.proof === claimed ? {} : { expect: last.proof }) }; r = await t.call(name, a); }
     claimed = last && last.how === 'done' && last.proof && !words.length ? last.proof : '';
-    if (mine.stopped) return end('stopped', 'You stopped it.');
+    if (mine.stopped) return end('stopped', 'You stopped it.'); words.push(...mine.words.splice(0)); // what the user said while the hands were still at work
     if (!r) {
       if (words.length) { tell({ said: '' }, null, words); continue; }
       const prose = reader.odd.join(' ').trim(); if (nudged++ >= 2) return end(!acted && prose ? 'done' : 'failed', prose || 'The job was not finished.');
@@ -90,7 +93,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     const o = outcome(got.said);
     if (o && o.over) {
       open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return end('stopped', 'You stopped it.'); if (o.over === 'failed') return end('failed', o.message || plain(got.said));
-      const say = lastWord(name, a, text); if (say) return over(say); told.push('That is on the screen now. Write done with the answer itself in the sentence.');
+      const say = lastWord(name, a, text); if (say && !words.length) return over(say); told.push(words.length ? 'That is on the screen now.' : 'That is on the screen now. Write done with the answer itself in the sentence.');
     } else {
       if (o) { open = true; proven = null; } nudged = 0;
       if (bad < n) told.push(`This line did not work: ${reader.from[bad]} (${plain(got.said.replace(/^Step \d+ of \d+(?: \(later ones were not done\))?: /, '')).replace(/^Not done: /, '')})${bad < n - 1 ? ' Nothing after it was done.' : ''}`);

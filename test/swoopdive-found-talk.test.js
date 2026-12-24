@@ -59,3 +59,29 @@ test('found: when the Claude process ends between two questions, the next one is
   w.onDid = (kind) => { if (kind === 'click') { w.set([...w.items, T('Kim says hello', 600, 90)]); setTimeout(() => f.made[0].kill(), 5); } }; const d = createClaudeLines({ command: '/x/bin/claude', tools: () => w.tools, spawnFn: f.spawnFn, slowMs: 500, silentMs: 8000 }); await d.run({ task: 'order it' });
   const last = f.asked[f.asked.length - 1]; assert.strictEqual(f.made.length, 2); assert.match(last, /Welcome to the shop/); assert.match(last, /Kim says hello/); await w.tools.close();
 });
+
+test('used: what a job has cost in tokens is told with its end, in both formats, and nobody is asked twice who does not know the question', async () => {
+  const { createUsed, fromClaude, fromOpenAI } = require('../src/used');
+  let c = fromClaude(null, { type: 'message_start', message: { usage: { input_tokens: 40, cache_read_input_tokens: 900, cache_creation_input_tokens: 60, output_tokens: 1 } } }); c = fromClaude(c, { type: 'message_delta', usage: { output_tokens: 25 } });
+  assert.deepStrictEqual(c, { in: 1000, cached: 900, written: 60, out: 25 });
+  let o = fromOpenAI(null, { prompt_tokens: 500, completion_tokens: 3 }); o = fromOpenAI(o, { prompt_tokens: 500, completion_tokens: 12, prompt_tokens_details: { cached_tokens: 384 } }); assert.deepStrictEqual(o, { in: 500, cached: 384, written: 0, out: 12 }, 'told with every piece: the last word counts, not the sum');
+  const u = createUsed(); u.add(c); u.add(o); u.add(null); assert.deepStrictEqual(u.sum(), { in: 1500, cached: 1284, written: 60, out: 37, asks: 3 });
+  // A service that refuses the question about the numbers is asked again without it, and stays without.
+  const bodies = []; const say = (l) => `data: ${JSON.stringify(l)}\n\n`; const { createChatDriver } = require('../src/chat-driver');
+  const d = createChatDriver({ baseUrl: 'https://ai.example/v1', apiKey: 'k', model: 'm', hands: 'lines', retryMs: 1, tools: () => T([]), fetchFn: async (url, x) => { const b = JSON.parse(x.body); bodies.push(b); if (b.stream_options) return new Response(JSON.stringify({ error: { message: 'Unknown field' } }), { status: 400, headers: { 'content-type': 'application/json' } });
+    return new Response(say({ choices: [{ delta: { content: 'done | Four.\n' } }], usage: { prompt_tokens: 70, completion_tokens: 6 } }) + 'data: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } }); } });
+  const r = await d.run({ task: 'What is two and two?' }); assert.strictEqual(r.status, 'done', r.message); assert.deepStrictEqual(r.used, { in: 70, cached: 0, written: 0, out: 6, asks: 1 }); assert.strictEqual(bodies.filter((b) => b.stream_options).length, 1);
+});
+
+test('a page that comes between the look and the question is seen all the same: the answer to the old page is not carried out', async () => {
+  const run = async (shows) => {
+    const w = k.screen([T('Round one', 200, 40), B('Alpha', 100, 100), B('Beta', 300, 100)]); const t = w.tools; let turned = false; const begin = t.begin; const at = {};
+    w.onDid = (kind, hit) => { if (shows && hit && hit.label === 'Alpha') w.set([T('Round one', 200, 40), T('One more to go', 200, 200), B('Alpha', 100, 100), B('Beta', 300, 100)]); };
+    t.begin = (n, a) => { const b = begin(n, a); return { ...b, end: async (x) => { const r = await b.end(x); if (!turned) { turned = true; at.turned = Date.now(); w.set([T('Round two', 200, 40), B('Delta', 300, 100), B('Gamma', 100, 100)]); } return r; } }; };
+    const seen = []; const old = async (q) => { seen.push(q); if (at.told) return 'done Ready.'; if (/Round two/.test(q)) { at.told = Date.now(); return 'click Gamma\ndone Ready.'; } await sleep(600); return 'key enter'; };
+    const f = k.claude([(q) => { seen.push(q); return 'click Alpha'; }, old, old, 'done Ready.']);
+    const r = await k.claudeDriver(f, t).run({ task: 'Do what each round asks', app: 'Shop' });
+    assert.ok(!w.did.some((x) => x[0] === 'key'), 'a key for the old page'); assert.deepStrictEqual(w.did.filter((x) => x[0] === 'click').map((x) => x[1]), ['Alpha', 'Gamma']); assert.strictEqual(r.status, 'done'); assert.ok(at.told - at.turned < 1500, `told after ${at.told - at.turned} ms`);
+  };
+  await run(true); await run(false);
+});

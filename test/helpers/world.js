@@ -21,7 +21,8 @@ module.exports = () => {
     const engine = { see: async () => { const s = snap(); return { snapshot: s, text: s.elements.map((e) => `${e.kind} "${e.label}" ${e.value}`).join('\n') }; }, last: snap };
     const monitor = { start() {}, stop() {}, on: () => () => {} };
     const badge = { pointer() {}, move() {}, pulse() {}, show() {}, hide() {}, dim() {}, click() {}, pid: async () => 777 };
-    const tools = createSwoopDiveTools({ createAgent: dd.createAgent, badge, inWords: true, hostBundle: 'com.example.host', confirm: async () => true, vault: null, agentOptions: { platform: 'darwin', native, watcher, engine, monitor, openApp: async () => {} } });
+    w.parts = { platform: 'darwin', native, watcher, engine, monitor, openApp: async () => {} }; // for a host that makes the tools itself
+    const tools = createSwoopDiveTools({ createAgent: dd.createAgent, badge, inWords: true, hostBundle: 'com.example.host', confirm: async () => true, vault: null, agentOptions: w.parts });
     // log of news waits by the driver
     w.waits = []; const news = tools.news; tools.news = (o = {}) => { const t0 = Date.now(); const r = news(o); if (o.ms) r.done.then((x) => w.waits.push([o.ms, Date.now() - t0, !!x])); return r; };
     w.calls = []; const call = tools.call; tools.call = async (n, a) => { const r = await call(n, a); w.calls.push([n, a, r && r.content && r.content[0].text, r && r.screen]); return r; };

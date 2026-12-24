@@ -5,7 +5,7 @@
  * out by this program while the lines are still being written.
  */
 const { spawn } = require('node:child_process'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { lineJob, LINES } = require('./line-driver'); const { wayOf, likeIt, asWay } = require('./habits'); const { envFor, plain } = require('./claude-driver');
+const { lineJob, LINES } = require('./line-driver'); const { wayOf, likeIt, asWay } = require('./habits'); const { envFor, plain } = require('./claude-driver'); const { createUsed, fromClaude } = require('./used');
 
 const LONG = 240000; // characters of a talk; after that it goes on in a new process, from the last whole screen on
 const FULL = 'The talk before this was closed because it had become long.';
@@ -37,15 +37,15 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
   const taken = () => { const me = ready && !ready.gone ? ready : start(); if (me === ready) ready = null; clearTimeout(me.timer); return me; };
 
   /** One question and its answer. An answer that nobody wants any more is broken off; the next question waits until that has happened. */
-  function turn(me, content, signal, grow, begun = null) {
-    let done; let fail; const t = { text: '', stop: '' }; me.free = new Promise((r) => { t.free = r; }); me.turn = t; let timer = null;
+  function turn(me, content, signal, grow, begun = null, count = null) {
+    let done; let fail; const t = { text: '', stop: '', used: null }; me.free = new Promise((r) => { t.free = r; }); me.turn = t; let timer = null;
     const answer = new Promise((yes, no) => { done = yes; fail = no; });
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error('Claude did not answer.')), silentMs); };
     let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
-    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim()) me.unused = true; t.free(); };
+    const rest = () => { clearTimeout(timer); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
     t.lost = (e) => { fail(e); rest(); };
     t.hear = (m) => {
-      alive(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; }
+      alive(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; } if (e && /^message/.test(e.type)) t.used = fromClaude(t.used, e);
       if (e && e.type === 'content_block_start' && t.text && e.content_block && e.content_block.type === 'text' && !/\n$/.test(t.text)) t.text += '\n';
       if (e && e.type === 'content_block_start' && e.content_block && e.content_block.type === 'text' && e.content_block.text) t.text += e.content_block.text;
       if (e && e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') { t.text += e.delta.text; if (grow && !signal.aborted) grow({ text: t.text }); }
@@ -73,10 +73,12 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
     warm() { if (ready || live) return; try { const me = start(); ready = me; me.timer = setTimeout(() => { if (ready === me) { ready = null; end(me); } }, warmMs); if (me.timer.unref) me.timer.unref(); } catch (_) {} },
     busy: () => !!live,
     async run({ task, context = '', onEvent = () => {}, before = null }) {
-      const t0 = now(); const text = String(task || '').trim(); const mine = { stop: new AbortController(), words: [], stopped: false }; live = mine; const t = tools(); let me = taken(); let spare = null; let falls = 0; const begins = []; let actions = 0; const went = []; let smooth = true; let where = '';
+      const t0 = now(); const text = String(task || '').trim(); const mine = { stop: new AbortController(), words: [], stopped: false, touched: false }; live = mine; let t = null; let me = null;
+      try { t = tools(); me = taken(); } catch (e) { live = null; const out = { status: 'failed', message: plain(String((e && e.message) || e)).slice(0, 300) || 'Claude Code could not be started.', actions: 0, touched: false, ms: 0, code: 'live_error' }; onEvent({ kind: 'ended', ...out }); return out; } // nothing was begun, so nothing stays open
+      let spare = null; let falls = 0; const begins = []; let actions = 0; const used = createUsed(); const count = (x) => { used.add(x); onEvent({ kind: 'usage', used: used.sum() }); }; const went = []; let smooth = true; let where = '';
       const limit = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs); if (limit.unref) limit.unref(); const clean = (x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       const finish = async (status, message, code) => {
-        clearTimeout(limit); try { await t.call('swoopdive_stop', {}); } catch (_) {} end(me); end(spare); live = null; const out = { status, message: String(message || '').trim().slice(0, 600), actions, ms: now() - t0, ...(code ? { code } : {}) };
+        clearTimeout(limit); try { await t.call('swoopdive_stop', {}); } catch (_) {} end(me); end(spare); live = null; const out = { status, message: String(message || '').trim().slice(0, 20000), actions, touched: !!mine.touched || actions > 0, ...(mine.words.length ? { unheard: mine.words.splice(0) } : {}), ms: now() - t0, used: used.sum(), ...(code ? { code } : {}) };
         const way = status === 'done' && smooth ? wayOf(went, text) : null; onEvent({ kind: 'ended', ...out }); if (way) { out.way = way; if (!before) kept = [{ task: text, app: where, way }, ...kept].slice(0, 20); } return out;
       };
       const ask = async (talk, signal, _, grow) => {
@@ -100,7 +102,7 @@ function createClaudeLines({ command, tools, model = 'sonnet', effort = 'low', w
           };
           const begin = (who, what) => {
             const r = { who, heard: false, over: false }; on.push(r);
-            turn(who, what, signal, (x) => { take(r); if (won === r) grow(x); }, () => { r.heard = true; begins.push(now() - t1); if (begins.length > 15) begins.shift(); })
+            turn(who, what, signal, (x) => { take(r); if (won === r) grow(x); }, () => { r.heard = true; begins.push(now() - t1); if (begins.length > 15) begins.shift(); }, count)
               .then((m) => { take(r); if (won === r) yes(m); }, (e) => { r.over = true; if (won ? won !== r : !signal.aborted && on.some((o) => !o.over)) return; if (!won) take(on[0]); no(e); });
           };
           begin(me, content); more();

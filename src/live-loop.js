@@ -1207,7 +1207,7 @@ function createLiveLoop(deps = {}) {
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
       let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 1500; let page = null; let over = '';
       const texts = async () => { try { const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined }) : null; const e = (v && v.snapshot && v.snapshot.elements) || []; return new Set(e.filter((x) => x.label && /text|heading/.test(x.kind) && !/field|area/.test(x.kind)).map((x) => String(x.label))); } catch (_) { return null; } };
-      const first = times > 1 && ms > 4000 ? texts().then((v) => { page = v; }) : null;
+      const first = ms > 4000 ? texts().then((v) => { page = v; }) : null;
       for (;;) {
         await sleep(25); st = await native.react.status(); if (!st || st.ok === false) return { ok: false, reason: 'the reflex could not be watched', under };
         const n = Number(st.done) || 0; if (n > shown && Array.isArray(st.spots) && st.spots.length) { shown = n; doneAt = now(); const p = st.spots[st.spots.length - 1]; if (!key) cursor(p[0], p[1], '', true); pulse(); }

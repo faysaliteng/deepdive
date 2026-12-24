@@ -101,7 +101,9 @@ function createLineReader() {
     const text = String(all || '');
     for (;;) {
       let i = text.indexOf('\n', from); if (i < 0) { if (!over || from >= text.length) break; i = text.length; }
-      const line = text.slice(from, i); from = i + 1; if (r.end) continue; const x = readLine(line);
+      const line = text.slice(from, i); from = i + 1; const x = readLine(line);
+      // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
+      if (r.end) { if (r.end.say && line.trim() && (!x || /^\s*(?:[-*•]|\d|\p{Lu})/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `\n${line.trim()}`; continue; }
       if (!x) r.odd.push(line.trim()); else if (x.end) r.end = x.end; else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
     }
     return r;

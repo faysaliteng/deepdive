@@ -9,6 +9,7 @@ const CONTROLS = 90; const SHAPES = 24; const TEXTS = 110; const LONG = 170;
 const short = (n) => String(Math.round(n * 1000) / 1000);
 const plain = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+const ROUND = 40; // as far from a control its own words may stand: the name beside a box, under a picture
 const inside = (x, y, b) => !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 const STATE = /segment|check|radio|switch|toggle|tab/;
 const HOLDS = /^(web area|group|window|scroll area|tab group|split group|splitter|application|layout area|list|table|outline|row|toolbar|canvas|unknown|sheet|dialog|article|section|main|region)$/; // what others lie in: a shape in it is not told by it
@@ -89,7 +90,7 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   const painted = (inks || lines || []).filter((l) => l.ink); const ink = (x, y, f) => { const l = painted.find((q) => (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) || (f && q.x + q.w / 2 >= f.x && q.x + q.w / 2 <= f.x + f.w && q.y + q.h / 2 >= f.y && q.y + q.h / 2 <= f.y + f.h && q.h > f.h * 0.3)); const c = l ? nameOfColor(l.ink) : ''; return c && !/black|white|gray/.test(c) ? ` in ${c} letters` : ''; };
   // What looks like a small box behind big words is one of their letters: then it says how they are painted.
   const skin = (e, t) => { const a = /^(?:text|heading.*|static text|button)$/.test(e.kind) ? ink(e.center.x, e.center.y, e.frame) : ''; const b = /^(?:text|heading|image|static text)$/.test(e.kind) ? ground(e.center.x, e.center.y) : ''; const m = / on ([a-z ]+) (?:disc|box) (\d+)x(\d+)$/.exec(b); const n = letters(t); if (!m || n < 2 || !e.frame || +m[3] < e.frame.h * 0.4 || +m[3] > e.frame.h * 1.1 || +m[2] >= m[3] * 0.45 * n) return a + b; return a || (/black|white|gray/.test(m[1]) ? '' : ` in ${m[1]} letters`); };
-  const known = new Set(); const list = []; const ground = groundOf(shapes, box); const single = []; // one letter alone may well stand there twice: it is the same only at the same place
+  const known = new Set(); const places = new Map(); const stands = (w, e) => { if (e.frame) places.set(w, [...(places.get(w) || []), e.frame]); }; const list = []; const ground = groundOf(shapes, box); const single = []; // one letter alone may well stand there twice: it is the same only at the same place
   // Words the tree puts where the word reader sees none are hidden: a list in a page goes on behind its edge.
   const read = (e) => lines.some((l) => l.x < e.frame.x + e.frame.w && l.x + l.w > e.frame.x && l.y < e.frame.y + e.frame.h * 0.8 && l.y + l.h > e.frame.y + e.frame.h * 0.2);
   const hid = (e) => browser && e.kind === 'text' && e.frame && e.frame.h >= 10 && lines && lines.length > 1 && plain(e.label || e.value).length > 2 && !read(e);
@@ -104,10 +105,11 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
     if (e.kind === 'value indicator') continue; // the knob of a slider: the slider says its value
     if (/^(tab group|ruler|group|scroll area|image|window|cell|row)$/.test(e.kind) && !e.label) continue; if (/^(close|minimize|zoom|full screen) button$/.test(e.kind) || beside(e) || (tabs.includes(e) && e.value !== '1') || (tabs.length && /^(mute tab|close)$/i.test(e.label))) continue;
     const p = at(e.center.x, e.center.y); if (!seen(p)) continue; const words = (e.label && e.whole) || e.label || ''; const v = e.secure || (/^heading/.test(e.kind) && /^[1-6]$/.test(String(e.value || ''))) ? '' : String((!e.label && e.whole) || e.value || '');
-    if (e.kind === 'text' && list.length && plain(words || v) && list[list.length - 1].said === plain(words || v) && Math.abs(list[list.length - 1].p[1] - p[1]) <= 6) continue; // a heading says its words itself
-    if (!words && !v && !/field|area|button|combo/.test(e.kind)) continue; for (const w of [words, v]) if (plain(w).length > 1) known.add(plain(w)); else if (plain(w)) single.push([plain(w), e.center.x, e.center.y]);
+    // A heading says its words itself: its text lies in it. The same word beside it, as "urgent" on two cards next to each other, is another one.
+    const last = list[list.length - 1]; if (e.kind === 'text' && last && plain(words || v) && last.said === plain(words || v) && Math.abs(last.p[1] - p[1]) <= 6 && (last.frame ? inside(e.center.x, e.center.y, last.frame) : Math.abs(last.p[0] - p[0]) <= 6)) continue;
+    if (!words && !v && !/field|area|button|combo/.test(e.kind)) continue; for (const w of [words, v]) if (plain(w).length > 1) { known.add(plain(w)); stands(plain(w), e); } else if (plain(w)) single.push([plain(w), e.center.x, e.center.y]);
     const state = STATE.test(e.kind) && /^[01]$/.test(v) ? (v === '1' ? ' (on)' : ' (off)') : v && plain(v) !== plain(words) ? ` = "${cut(v, e.whole ? 500 : 80)}"${e.max != null ? ` (${short(e.min)} to ${short(e.max)})` : ''}` : '';
-    list.push({ said: plain(words || v), id: words || !/text$/.test(e.kind) || /field|area/.test(e.kind) ? `c:${words}:${e.kind}` : `c:text:${plain(v)}`, line: `${words ? `"${cut(words, e.whole ? 500 : 60)}" ` : ''}${e.kind}${state}${skin(e, words || v)}`, p, left: e.frame ? at(e.frame.x, 0)[0] : undefined, end: `${e.focused ? ' has the keyboard' : ''}${e.enabled === false ? ' (disabled)' : ''}${e.covered ? ' (covered)' : ''}${e.secure ? ' (password: the user types it)' : ''}` });
+    list.push({ said: plain(words || v), frame: e.frame, id: words || !/text$/.test(e.kind) || /field|area/.test(e.kind) ? `c:${words}:${e.kind}` : `c:text:${plain(v)}`, line: `${words ? `"${cut(words, e.whole ? 500 : 60)}" ` : ''}${e.kind}${state}${skin(e, words || v)}`, p, left: e.frame ? at(e.frame.x, 0)[0] : undefined, end: `${e.focused ? ' has the keyboard' : ''}${e.enabled === false ? ' (disabled)' : ''}${e.covered ? ' (covered)' : ''}${e.secure ? ' (password: the user types it)' : ''}` });
   }
   part('controls', 'Controls:', list.slice(0, CONTROLS), list.length > CONTROLS ? `\n(${list.length - CONTROLS} more)` : '', list);
   const named = [...new Set(tools.map((e) => cut(e.label, 40)).filter((x) => !/^(?:stop|reload|refresh)\b|transla|reader/i.test(x)))]; if (named.length) out.push(`In the browser's bar: ${named.join(', ')}.`);
@@ -123,7 +125,9 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   const own = []; const other = []; const outside = lines ? [] : null; const now = new Set(); const barEnd = titles.length ? Math.max(...(menus || []).filter((m) => m.bar).map((m) => m.y + m.h)) : 0;
   for (const l of lines || []) {
     const cx = l.x + l.w / 2; const cy = l.y + l.h / 2; const t = plain(l.text); if (!t || (t.length <= 2 && /^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}]+$/u.test(t) && icons.some((f) => inside(cx, cy, f))) || (barEnd && cy <= barEnd) || (bar && inside(cx, cy, box || { x: -1e6, y: -1e6, w: 2e6, h: 2e6 }) && Math.abs(cy - bar.center.y) < 14)) continue; const p = at(cx, cy); const line = { id: `t:${t}`, line: `"${cut(l.text, LONG)}"${ink(cx, cy)}${ground(cx, cy, l.w, l.h)}`, p, left: at(l.x, cy)[0] };
-    if (!box || inside(cx, cy, box)) { if (!known.has(t) && !single.some(([w, x, y]) => w === t && Math.abs(x - cx) < 14 && Math.abs(y - cy) < 14)) own.push(line); } else { const key = `${t}@${Math.round(cx / 12)},${Math.round(cy / 12)}`; now.add(key); outside.push(line); if (!before.has(key) && letters(t) > 3 && !alike(before, t, cx, cy)) other.push(line); }
+    // The same word painted at another place, in a picture, is another one: only where a control says it, it is said already.
+    const there = places.get(t); const said = known.has(t) && !(there && letters(t) > 2 && !there.some((f) => cx >= f.x - ROUND && cx <= f.x + f.w + ROUND && cy >= f.y - ROUND && cy <= f.y + f.h + ROUND));
+    if (!box || inside(cx, cy, box)) { if (!said && !single.some(([w, x, y]) => w === t && Math.abs(x - cx) < 14 && Math.abs(y - cy) < 14)) own.push(line); } else { const key = `${t}@${Math.round(cx / 12)},${Math.round(cy / 12)}`; now.add(key); outside.push(line); if (!before.has(key) && letters(t) > 3 && !alike(before, t, cx, cy)) other.push(line); }
   }
   const first = !before.size; remember(before, now);
   part('text', 'Text in it:', own.slice(0, TEXTS), own.length > TEXTS ? `\n(${own.length - TEXTS} more lines)` : '', own);

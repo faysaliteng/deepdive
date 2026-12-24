@@ -62,3 +62,15 @@ test('words: a row is seen or hidden as a whole, and what its row says is not sa
   const cell = (label, x, y, row) => ({ ...el('text', label, x, y), row, frame: { x: x - 20, y: y - 6, w: 40, h: 12 } }); const s = snap([cell('5', 200, 200, 1), cell('Eli', 300, 200, 1), cell('Bergen', 400, 200, 1), cell('34', 500, 200, 1), cell('6', 200, 560, 2), cell('Olga', 300, 560, 2), cell('Oslo', 400, 560, 2), cell('77', 500, 560, 2)], { app: { name: 'Safari' }, away: [cell('7', 200, 700, null), cell('Tara', 300, 700, null), { ...el('row', '7 | Tara | 12', 350, 700) }] });
   const v = screenWords({ frame: FRAME, snapshot: s, lines: [line('5', 200, 200), line('Bergen', 400, 200), line('34', 500, 200)], browser: true, before: new Set() }); assert.match(v.text, /row: 5 \| Eli \| Bergen \| 34/); assert.doesNotMatch(v.text, /Olga/); assert.deepStrictEqual(v.far.map((x) => x.line), ['6 | Olga | Oslo | 77', '7 | Tara | 12']);
 });
+
+test('words: the same word on two cards side by side is told twice; a heading and its own text once', () => {
+  const at = (x, y, w = 40, h = 14) => ({ frame: { x: x - w / 2, y: y - h / 2, w, h } });
+  const v = screenWords({ snapshot: snap([el('heading', 'Board', 500, 180, at(500, 180, 780, 24)), el('text', '', 140, 180, { value: 'Board', ...at(140, 180, 60, 20) }), el('text', '', 200, 284, { value: 'Paint the wall', ...at(200, 284, 90) }), el('text', '', 160, 295, { value: 'urgent', ...at(160, 295) }), el('text', '', 480, 295, { value: 'urgent', ...at(480, 295) }), el('text', '', 640, 296, { value: 'urgent', ...at(640, 296) })]), frame: { originX: 0, originY: 0, scale: 1, width: 1280, height: 800 } }).text;
+  assert.strictEqual((v.match(/Board/g) || []).length, 1); assert.deepStrictEqual(v.match(/"urgent" \d+,\d+/g), ['"urgent" 160,295', '"urgent" 480,295', '"urgent" 640,296']);
+});
+
+test('words: a word painted in a picture is told although a button elsewhere has the same name; beside its own button it is not', () => {
+  const at = (x, y, w, h) => ({ frame: { x: x - w / 2, y: y - h / 2, w, h } });
+  const v = screenWords({ snapshot: snap([el('button', 'Delete', 200, 150, at(200, 150, 70, 24)), el('button', 'Send', 200, 220, at(200, 220, 24, 24))]), lines: [line('Delete', 200, 150, 40, 12), line('Delete', 600, 400, 40, 12), line('Send', 235, 220, 34, 12)], frame: { originX: 0, originY: 0, scale: 1, width: 1280, height: 800 } }).text;
+  assert.deepStrictEqual(v.match(/"(?:Delete|Send)"[^\n]*/g), ['"Delete" button 200,150', '"Send" button 200,220', '"Delete" 600,400']);
+});

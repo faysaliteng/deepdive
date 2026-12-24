@@ -280,15 +280,17 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     }
     if (restless.size > 400) restless.clear(); return n > 0;
   }
+  // The picture the screen was at when what was told last began to be read. Whatever is newer than that is news, also what came while it was read or on its way to the model.
+  let toldAt = null; const idOf = (s) => (s ? (s.changeId != null ? s.changeId : s.frameId) : null); const picture = async () => { const n = agent && agent.native; try { return n && typeof n.watchStatus === 'function' ? await n.watchStatus({}) : null; } catch (_) { return null; } };
   function news({ ms = 60000 } = {}) {
-    let off = false; const nap = (t) => new Promise((r) => setTimeout(r, t)); const n = agent && agent.native; const at = async () => { try { return await n.watchStatus({}); } catch (_) { return null; } }; const idOf = (s) => (s ? (s.changeId != null ? s.changeId : s.frameId) : null);
+    let off = false; const nap = (t) => new Promise((r) => setTimeout(r, t)); const n = agent && agent.native; const at = picture;
     const run = async () => {
-      if (!inWords || !job || !n || typeof n.watchStatus !== 'function') return null; let base = idOf(await at()); let from = 0;
+      if (!inWords || !job || !n || typeof n.watchStatus !== 'function') return null; let base = toldAt != null ? toldAt : idOf(await at()); let from = 0;
       for (const t0 = Date.now(); !off && job && Date.now() - t0 < ms; await nap(20)) {
         const s = await at(); if (!s || off) { if (!s) return null; break; } if (idOf(s) === base) continue; if (!from) from = Date.now(); if (Number(s.stillMs) < 50 && Date.now() - from < 350) continue;
         if (caller.pending()) return null; base = idOf(s); from = 0; const f = caller.view(); let w = null; const was = new Set(elsewhere); try { w = f && await readScreen({ agent, frame: f, before: was, isBrowser: gate.isBrowser }); } catch (_) {}
-        const d0 = w && w.text && job && stream.next(w, { only: true, try: true }); if (d0 && d0.text) stale = true; if (!d0 || !(d0.whole || tidings(d0.text))) continue; // the keyboard went elsewhere, a colour trembles, a clock goes on: no news
-        const out = await send('wait', { ms: 50 }); if (!job || out.waiting) return out; const g = caller.view(); try { w = await readScreen({ agent, frame: g, before: elsewhere, isBrowser: gate.isBrowser, told: true }); } catch (_) { return null; } const d = w.text && stream.next(w); if (!d) return null; read = w.text; keep(w); telling(d.text, d.whole); return Object.assign(out, { screen: [d.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: d.whole, rich: w.rich });
+        const d0 = w && w.text && job && stream.next(w, { only: true, try: true }); if (d0 && d0.text) stale = true; if (!d0 || !(d0.whole || tidings(d0.text))) { if (d0) toldAt = base; continue; } // the keyboard went elsewhere, a colour trembles, a clock goes on: no news
+        const out = await send('wait', { ms: 50 }); if (!job || out.waiting) return out; const g = caller.view(); const p = picture(); try { w = await readScreen({ agent, frame: g, before: elsewhere, isBrowser: gate.isBrowser, told: true }); } catch (_) { return null; } const d = w.text && stream.next(w); if (!d) return null; toldAt = idOf(await p); read = w.text; keep(w); telling(d.text, d.whole); return Object.assign(out, { screen: [d.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: d.whole, rich: w.rich });
       }
       return null;
     };
@@ -298,7 +300,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (glance) await glance;
     post = []; const out = await does(name, a); const f = caller.view(); if (post.length && out && out.content && out.content[0]) out.content[0].text += ` ${post.join(' ')}`;
     // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
-    if (inWords && out && job && f && !out.waiting) { try { const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich }); } } catch (_) {} }
+    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich }); } } catch (_) {} }
     return out;
   }
   const goesOn = () => !!prior && !prior.finished && prior.status === 'done' && Date.now() - prior.at < 120000;

@@ -1,4 +1,5 @@
 'use strict';
+const { fromClaude, fromOpenAI } = require('./used');
 /**
  * The two formats nearly every AI service speaks, behind one face: how a talk is written down, what a request looks
  * like, and how the answer is put together from the stream. An answer is { text, calls: [{ id, name, args }] } plus
@@ -58,12 +59,13 @@ const openai = {
       /** What can be put right after a refusal, so that the same question is asked again. */
       mend(status, why, bend) {
         if (status === 413 || (status === 400 && TOO_LONG.test(why))) return old.cut();
+        if (/stream_options|include_usage/i.test(why) && !bend.uncounted) return !!(bend.uncounted = true);
         return status === 400 && /'?user'? after (?:role )?'?tool'?/i.test(why) && !bend.between ? !!(bend.between = true) : false;
       },
     };
   },
   body: ({ model, talk, tools, bend }) => ({
-    model, stream: true, ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) } : {}),
+    model, stream: true, ...(bend.uncounted ? {} : { stream_options: { include_usage: true } }), ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) } : {}),
     // Some want the model to have a word between a result and the user's next one.
     messages: bend.between ? talk.messages.flatMap((m, i, all) => (m.role === 'user' && i && all[i - 1].role === 'tool' ? [{ role: 'assistant', content: 'I see.' }, m] : [m])) : talk.messages,
   }),
@@ -72,7 +74,7 @@ const openai = {
   read(m) {
     m.first = () => m.calls[0] || null; // the call that is being written, as far as it is there
     return (j) => {
-      const c = Array.isArray(j.choices) ? j.choices[0] : null; if (!Array.isArray(j.choices)) return; m.heard = true; if (!c) return; if (c.finish_reason) m.stop = c.finish_reason; const d = c.delta || c.message; if (!d) return;
+      if (j.usage) m.used = fromOpenAI(m.used, j.usage); const c = Array.isArray(j.choices) ? j.choices[0] : null; if (!Array.isArray(j.choices)) return; m.heard = true; if (!c) return; if (c.finish_reason) m.stop = c.finish_reason; const d = c.delta || c.message; if (!d) return;
       if (typeof d.content === 'string') m.text += d.content; if (typeof d.reasoning_content === 'string') m.thought = (m.thought || '') + d.reasoning_content; if (Array.isArray(d.reasoning_details)) m.details = [...(m.details || []), ...d.reasoning_details];
       for (const [i, x] of (d.tool_calls || []).entries()) {
         const at = Number.isInteger(x.index) ? x.index : i; const y = m.calls[at] || (m.calls[at] = { id: '', name: '', args: '' });
@@ -135,6 +137,7 @@ const anthropic = {
     const close = (i) => { const b = m.blocks[i]; if (!b || b.type !== 'tool_use' || b.closed) return; const raw = parts[i] || ''; b.closed = true; const c = { id: b.id, name: b.name, args: raw || JSON.stringify(b.input || {}) }; b.input = object(c.args) || {}; m.calls.push(c); };
     const end = () => { for (const i of m.blocks.keys()) close(i); for (const b of m.blocks) if (b) delete b.closed; m.blocks = m.blocks.filter(Boolean); };
     const take = (j) => {
+      if (/^message/.test(j.type)) m.used = fromClaude(m.used, j.type === 'message' ? { message: j } : j);
       if (j.type === 'message') { m.heard = true; m.stop = j.stop_reason; for (const b of j.content || []) { m.blocks.push({ ...b }); if (b.type === 'text') m.text += b.text; } return; }
       if (j.type === 'message_start') { m.heard = true; return; }
       if (j.type === 'content_block_start') { m.heard = true; m.blocks[j.index] = { ...j.content_block }; if (j.content_block.type === 'text') m.text += j.content_block.text || ''; return; }

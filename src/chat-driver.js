@@ -7,7 +7,7 @@
 const { RULES, lastWord, describe, outcome } = require('./claude-driver');
 const { TOOLS, withSay } = require('./mcp');
 
-const formats = require('./formats'); const { createCallReader, MOST } = require('./early'); const { wayOf, likeIt, asHint, asWay } = require('./habits'); const { lineJob, TEACH } = require('./line-driver'); const { HOW } = require('./screen-stream');
+const formats = require('./formats'); const { createCallReader, MOST } = require('./early'); const { wayOf, likeIt, asHint, asWay } = require('./habits'); const { createUsed } = require('./used'); const { lineJob, TEACH } = require('./line-driver'); const { HOW } = require('./screen-stream');
 const { baseOf, where, nameOf, doors } = require('./services');
 const zlib = require('zlib');
 /** 64 by 64 pixels, red: the only picture that is sent when the connection is tried. */
@@ -70,11 +70,11 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
   const firsts = []; // how long the first word took, the last times
   const usual = () => { const l = [...firsts].sort((x, y) => x - y); return l.length >= 3 ? l[l.length >> 1] : null; };
   /** One request. `heard` is told at the first word, and says whether this one still counts. */
-  function request({ talk, tools, signal, wait, heard, grow }) {
+  function request({ talk, tools, signal, wait, heard, grow, count }) {
     const quiet = new AbortController(); let timer = null; const x = { opened: false, begun: false, late: () => quiet.signal.aborted && !quiet.signal.reason.lost, drop: () => quiet.abort(Object.assign(new Error('another one was faster'), { lost: true })) };
     const alive = (ms = quietMs) => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('did not open in time')), ms); };
     x.done = (async () => {
-      const m = { text: '', calls: [] }; const read = f.read(m); const t0 = Date.now(); let first = true; alive(wait);
+      const m = { text: '', calls: [], used: null }; const read = f.read(m); const t0 = Date.now(); let first = true; alive(wait);
       const take = (j) => { if (j.error || j.type === 'error') { const e = j.error || {}; const t = clean(e.message || (typeof e === 'string' ? e : JSON.stringify(e))); throw failure(t, { again: /overloaded|rate_limit/.test(e.type || '') && !x.begun, door: /endpoint|route/i.test(t) }); } read(j); };
       try {
         const o = { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ ...f.body({ model, talk, tools, bend }), ...wish() }) }; const line = fetchFn === plainFetch ? steadyLine() : null; if (line) o.dispatcher = line;
@@ -97,7 +97,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         }
         if (read.end) read.end(); if (!m.heard) throw failure('This address gave no answer that an AI service gives.', { door: true });
         m.calls = m.calls.filter((c) => c && c.name).map((c, i) => ({ ...c, id: c.id || `call_${now()}_${i}` })); return m;
-      } catch (e) { throw quiet.signal.aborted && !signal.aborted ? quiet.signal.reason : e; } finally { clearTimeout(timer); }
+      } catch (e) { throw quiet.signal.aborted && !signal.aborted ? quiet.signal.reason : e; } finally { clearTimeout(timer); if (count && m.heard) count(m.used); }
     })();
     x.done.catch(() => {}); return x;
   }
@@ -105,10 +105,10 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
    * One answer of the model: its words and the calls it wants, put together from the stream; `grow` sees it while it is
    * written. When the first word is much later than usual, the question is asked a second time and the faster answer counts.
    */
-  async function ask(talk, signal, tools = list, grow = null) {
+  async function ask(talk, signal, tools = list, grow = null, count = null) {
     for (let k = 0, mended = 0, full = 0; ; k++) {
       const all = []; let best = null; let tell = null; const known = new Promise((r) => { tell = r; });
-      const send = () => { const x = request({ talk, tools, signal, wait: k || own ? quietMs : Math.min(Math.max(firstMs, (usual() || 0) * 2.5), quietMs), heard: (y) => { if (best) return; best = y; for (const z of all) if (z !== y) z.drop(); tell(); }, grow: grow && ((m) => { if (best === x) grow(m); }) }); all.push(x); return x; };
+      const send = () => { const x = request({ talk, tools, signal, count, wait: k || own ? quietMs : Math.min(Math.max(firstMs, (usual() || 0) * 2.5), quietMs), heard: (y) => { if (best) return; best = y; for (const z of all) if (z !== y) z.drop(); tell(); }, grow: grow && ((m) => { if (best === x) grow(m); }) }); all.push(x); return x; };
       const one = send(); const u = usual(); let timer = null;
       const slow = own || k || !again ? new Promise(() => {}) : new Promise((r) => { timer = setTimeout(r, u == null ? 6000 : talk.quick ? Math.max(450, u * 1.35) : Math.max(1500, u * 2.5)); }).then(() => 'slow'); // a request that hangs is sent once more: the next one mostly gets through
       let last = one;
@@ -120,7 +120,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         if (signal.aborted) throw e; const late = last.late(); const net = !e.again && !e.door && !e.answer && !late && (e.cause || e.name === 'TypeError');
         if (e.answer) {
           const { status, t } = e.answer; if (mended++ < 6 && talk.mend(status, t, bend)) { k--; continue; }
-          if ([400, 422].includes(status) && Object.keys(wish()).length) { bend.plain = true; k--; continue; }
+          if ([400, 422].includes(status) && (Object.keys(wish()).length || (f === formats.openai && !bend.uncounted))) { bend.plain = true; bend.uncounted = true; k--; continue; }
           const poor = /credit|quota|billing|balance/i.test(t);
           e = failure(`${status} ${/<html|<!doctype/i.test(t) ? '' : t}`.trim(), { status, again: status >= 500 || (status === 429 && !poor), door: ([404, 405, 501].includes(status) && !/model/i.test(t)) || /<html|<!doctype/i.test(t), final: status === 402 || status === 429 || poor, busy: !poor && [429, 503, 529].includes(status) });
         }
@@ -158,18 +158,18 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
     async run({ task, context = '', onEvent = () => {}, before = null } = {}) {
       const t0 = now(); const text = String(task || '').trim(); let actions = 0; let open = false; let proven = null; let nudged = 0; let misses = 0; const went = []; let smooth = true; let where = '';
       const none = (message) => ({ status: 'failed', message, actions: 0, ms: 0 }); if (live) return none('A job is already running.'); if (!text) return none('Say what SwoopDive should do.');
-      const mine = { stop: new AbortController(), words: [], stopped: false }; live = mine; const t = tools(); const long = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs);
+      const mine = { stop: new AbortController(), words: [], stopped: false, touched: false }; live = mine; const used = createUsed(); const asks = (a, b, c, d) => ask(a, b, c, d, (x) => { used.add(x); onEvent({ kind: 'usage', used: used.sum() }); }); let t = null; try { t = tools(); } catch (e) { live = null; return { ...none(clean(e && e.message)), touched: false, code: 'live_error' }; } const long = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs);
       let going = null; // the call that is carried out while it is written: { reader, name, open, run }
       const end = async (status, message, code) => {
         clearTimeout(long); const begun = !!(going && going.run); if (begun) going.run.drop().catch(() => {}); going = null; if (open || begun) { try { await t.call('swoopdive_stop', {}); } catch (_) {} } live = null;
-        const out = { status, message: String(message || '').trim().slice(0, 600), actions, ms: now() - t0, ...(code ? { code } : {}) }; const way = status === 'done' && smooth ? wayOf(went, text) : null; onEvent({ kind: 'ended', ...out }); if (way) { out.way = way; const k = { task: text, app: where, way }; if (!before) kept = [k, ...kept].slice(0, 20); } return out;
+        const out = { status, message: String(message || '').trim().slice(0, 20000), actions, touched: !!mine.touched || actions > 0, ...(mine.words.length ? { unheard: mine.words.splice(0) } : {}), ms: now() - t0, used: used.sum(), ...(code ? { code } : {}) }; const way = status === 'done' && smooth ? wayOf(went, text) : null; onEvent({ kind: 'ended', ...out }); if (way) { out.way = way; const k = { task: text, app: where, way }; if (!before) kept = [k, ...kept].slice(0, 20); } return out;
       };
       if (hands === 'lines' && !TEACH.test(text) && typeof t.begin === 'function') {
         onEvent({ kind: 'started', task: text }); open = true;
-        try { return await lineJob({ ask, f, t, text, context, mine, sees, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, early: ahead, limit: own ? 10000 : 0, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end, clean }); } catch (e) { return mine.stopped ? end('stopped', 'You stopped it.') : mine.late ? end('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : end('failed', `${who}: ${clean(e && e.message)}`, 'live_error'); }
+        try { return await lineJob({ ask: asks, f, t, text, context, mine, sees, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, early: ahead, limit: own ? 10000 : 0, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end, clean }); } catch (e) { return mine.stopped ? end('stopped', 'You stopped it.') : mine.late ? end('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : end('failed', `${who}: ${clean(e && e.message)}`, 'live_error'); }
       }
       const hint = asHint(likeIt(text, before ? before() : kept));
-      const talk = f.talk({ system: RULES + READING + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 2000)})` : '', hint].filter(Boolean).join('\n\n'), ...(own ? { limit: 10000 } : {}) }); onEvent({ kind: 'started', task: text });
+      const talk = f.talk({ system: RULES + READING + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', hint].filter(Boolean).join('\n\n'), ...(own ? { limit: 10000 } : {}) }); onEvent({ kind: 'started', task: text });
       try {
         for (let round = 0; round < maxRounds; round++) {
           going = ahead && typeof t.begin === 'function' ? { reader: null, name: '', run: null, off: false } : null;
@@ -180,13 +180,13 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
             if (!g.run) {
               const h = { ...x.head }; const s = x.steps[0] || {}; const starts = /_start$/.test(g.name);
               // What decides how the steps are meant has to be known: which app, and whether they are done or only shown.
-              if (h.show === true || (starts && !open && h.show == null && /\b(?:show|teach|guide|walk) (?:me|us)\b|\bhow (?:do|can|to)\b|zeig|wie (?:kann|mache|geht)|montre|comment|mu[eé]stra|c[oó]mo/i.test(text)) || s.action === 'point' || (starts && !h.app && s.action !== 'open')) { g.off = true; return; }
+              if (h.show === true || (starts && !open && h.show == null && TEACH.test(text)) || s.action === 'point' || (starts && !h.app && s.action !== 'open')) { g.off = true; return; }
               g.open = starts && open; if (starts && !open && !String(h.task || '').trim()) h.task = text; const app = h.app; if (g.open) { delete h.app; delete h.task; }
-              g.run = t.begin(g.open ? 'swoopdive_steps' : g.name, h); g.t0 = now(); if (g.open && app) g.run.push({ action: 'open', app });
+              g.run = t.begin(g.open ? 'swoopdive_steps' : g.name, h); mine.touched = true; g.t0 = now(); if (g.open && app) g.run.push({ action: 'open', app });
             }
             for (; g.sent < x.steps.length; g.sent++) g.run.push(x.steps[g.sent]);
           });
-          const m = await ask(talk, mine.stop.signal, list, grow); if (m.text.trim()) onEvent({ kind: 'model_text', text: m.text });
+          const m = await asks(talk, mine.stop.signal, list, grow); if (m.text.trim()) onEvent({ kind: 'model_text', text: m.text });
           talk.answer(m); if (m.stop === 'refusal' || m.stop === 'content_filter') return await end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`);
           if (!m.calls.length) {
             if (mine.words.length) { talk.user(mine.words.splice(0)); continue; }
@@ -203,7 +203,8 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
             // Another start in the middle of the job is its next part.
             if (a && open && c.name === 'swoopdive_start' && (a.app || Array.isArray(a.steps))) { c.name = 'swoopdive_steps'; a = { ...a, steps: [...(a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : [])].slice(0, MOST) }; delete a.app; delete a.task; }
             if (run && (!a || typeof a !== 'object' || Array.isArray(a))) { r = await run.drop(); open = true; } else if (!a || typeof a !== 'object' || Array.isArray(a) || !known) r = { isError: true, content: [{ type: 'text', text: known ? 'The arguments were no valid JSON object. Send the call again.' : `There is no function ${c.name}.` }] };
-            else r = await (run ? run.end({ ...a, steps: undefined }) : t.call(c.name, a)) || { isError: true, content: [{ type: 'text', text: 'Not done.' }] };
+            else if (/_steps?$/.test(c.name) || a.app || Array.isArray(a.steps)) mine.touched = true;
+            if (!r) r = await (run ? run.end({ ...a, steps: undefined }) : t.call(c.name, a)) || { isError: true, content: [{ type: 'text', text: 'Not done.' }] };
             if (mine.stopped) return await end('stopped', 'You stopped it.');
             const said = r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); const pic = r.content.find((x) => x.type === 'image'); if (pic) picture = pic;
             // Words are enough as long as they say something; the picture goes along when it was asked for, when there is little to read, and after a second miss.

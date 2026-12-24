@@ -36,7 +36,7 @@ test('any AI: a job in the Anthropic format: address, key, tools, results and pi
   const [a, b, c] = x.asked; assert.ok(a.stream && a.max_tokens > 1000 && !('temperature' in a) && !('tool_choice' in a)); assert.match(a.system[0].text, /SwoopDive/); assert.deepStrictEqual(a.output_config, { effort: 'low' }); assert.deepStrictEqual(a.tools.map((t) => [t.name, t.input_schema.type]).slice(0, 2), [['swoopdive_start', 'object'], ['swoopdive_step', 'object']]);
   assert.strictEqual(a.messages[0].content[0].text, 'write hello\n\n(This was spoken.)'); assert.deepStrictEqual(unmarked(b.messages[1]), { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'sig1' }, { type: 'text', text: 'I look.' }, { type: 'tool_use', id: 't2', name: 'swoopdive_start', input: { task: 't', app: 'Notes' } }] });
   const res = b.messages[2].content; assert.deepStrictEqual([res[0].type, res[0].tool_use_id, res[0].is_error, res[2].type, res[2].source], ['tool_result', 't2', undefined, 'image', { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' }]); assert.strictEqual(c.messages[4].content[0].is_error, true); assert.deepStrictEqual(x.calls[1], ['swoopdive_step', { action: 'type', text: 'héllo' }]);
-  assert.deepStrictEqual(x.events.map((e) => e.command || e.kind), ['started', 'model_text', 'open Notes', 'type 5 characters', 'ended']);
+  assert.deepStrictEqual(x.events.filter((e) => e.kind !== 'usage').map((e) => e.command || e.kind), ['started', 'model_text', 'open Notes', 'type 5 characters', 'ended']);
 });
 
 test('any AI: signed thoughts stay valid: nothing earlier is changed, and at most four places are marked for the cache', async () => {

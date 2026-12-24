@@ -12,7 +12,7 @@ const { createInstalled } = require('./installed');
 
 /** The speed setting, for Claude Code. */
 const CLAUDE = { fast: { model: 'haiku', effort: 'low' }, balanced: { model: 'sonnet', effort: 'low' }, deliberate: { model: 'opus', effort: 'low' } };
-const QUIET = new Set(['frame', 'model_text', 'warm', 'warm_closed', 'turn', 'doing']);
+const QUIET = new Set(['usage', 'frame', 'model_text', 'warm', 'warm_closed', 'turn', 'doing']);
 const { inWords } = require('./steps');
 const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
 

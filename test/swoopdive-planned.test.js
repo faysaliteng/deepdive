@@ -51,6 +51,12 @@ test('react xN means all there are: it ends when another page is there, or when 
   const b = await run(false); assert.ok(b.r.ok, b.r.reason); assert.match(b.r.note || '', /clicked 4 times, then nothing more came/); assert.ok(b.ms < 12000, `${b.ms}`);
 });
 
+test('a reflex that waits for one thing does not wait on when its page is gone', async () => {
+  const react = { start: async () => ({ ok: true }), status: async () => ({ ok: true, on: true, done: 0, spots: [] }), stop: async () => ({ ok: true, on: false, done: 0 }) };
+  const pc = computer({ controls: [{ kind: 'heading', label: 'Click the red square', x: 200, y: 50 }], native: { react }, onSleep: (c, t) => { if (t > 4000) c.controls = [{ kind: 'heading', label: 'Fill in the form', x: 200, y: 50 }]; } });
+  await pc.begin('Click the square'); const t = pc.now(); const r = await pc.do('react', { color: 'red', times: 1, ms: 22000 }); const ms = pc.now() - t; await pc.end(); assert.equal(r.ok, false); assert.match(r.reason, /another page came up/); assert.ok(ms < 8000, `${ms}`);
+});
+
 test('wait 6900 is exactly so long, whatever changes meanwhile; what does not go by itself is not waited for', async () => {
   const pc = computer({ controls: [button('Next', 100, 100), { kind: 'text', label: 'Task 1', x: 300, y: 50 }], onSleep: (c) => { c.frame++; } }); await pc.begin('Go on'); const w = await pc.do('wait', { ms: 6900, full: true }); assert.ok(w.ok); assert.ok(Math.abs(w.waitedMs - 6900) < 500, `${w.waitedMs}`);
   pc.still = 5000; const t = pc.now(); const r = await pc.do('wait', { text: 'Task 1', gone: true, ms: 15000 }); assert.equal(r.ok, false); assert.match(r.reason, /still on the screen, and nothing has moved for 3 s/); assert.ok(pc.now() - t < 4000, `${pc.now() - t}`); await pc.end();
