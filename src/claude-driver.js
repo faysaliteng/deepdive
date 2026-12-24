@@ -64,7 +64,7 @@ function envFor(env, bin) {
 
 const describe = (s = {}) => ({
   open: () => `open ${s.app || ''}`, type: () => (s.given === true || s.password ? 'type the password' : `type ${String(s.text || '').length} characters`), key: () => `${s.ms > 0 ? 'hold' : 'press'} ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
-  scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `click ${s.name || s.target || `${s.x} ${s.y}`}${s.hold ? ` holding ${s.hold}` : ''}`, drag: () => (Array.isArray(s.path) && s.path.length ? `drag ${s.x} ${s.y} through ${s.path.length} points` : 'drag'), look: () => 'look',
+  scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `${s.hover ? 'rest on' : s.press > 0 ? 'hold' : 'click'} ${s.name || s.target || `${s.x} ${s.y}`}${s.hold ? ` holding ${s.hold}` : ''}`, drag: () => (Array.isArray(s.path) && s.path.length ? `drag ${s.x} ${s.y} through ${s.path.length} points` : 'drag'), look: () => 'look',
   react: () => (s.combo ? `react with ${s.combo}` : 'react by itself'), turn: () => 'turn the view',
 }[s.action] || (() => String(s.action || 'step')))().slice(0, 80);
 

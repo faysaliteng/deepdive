@@ -720,14 +720,24 @@ public static class Helper {
     for (int i = 0; i < keys.Length; i++) a[i] = KeyInput(keys[up ? keys.Length - 1 - i : i], up);
     Press(a); Thread.Sleep(15);
   }
+  [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int n);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool PeekNamedPipe(IntPtr h, IntPtr b, uint n, IntPtr read, out uint there, IntPtr left);
+  /// Something came in (the user has stopped it), or the program that started this one is gone.
+  static bool Called() { uint n; IntPtr h = GetStdHandle(-10); if (PeekNamedPipe(h, IntPtr.Zero, 0, IntPtr.Zero, out n, IntPtr.Zero)) return n > 0; return Marshal.GetLastWin32Error() == 109; }
+  /// The wait of a long press or a rest: the mouse stays where it is, also when the person's hand moves it, and it ends early when it is called off.
+  static void Stay(int x, int y, int ms, bool hold) {
+    for (long end = clock.ElapsedMilliseconds + ms, left; (left = end - clock.ElapsedMilliseconds) > 0 && !Called();) {
+      Thread.Sleep((int)Math.Min(12, left)); Native.POINT q; if (hold && beside && Native.GetCursorPos(out q) && (q.X != x || q.Y != y)) { movedAt = clock.ElapsedMilliseconds; MoveTo(x, y); }
+    }
+  }
   static Dictionary<string, object> Click(Dictionary<string, object> r) {
-    int x = (int)Math.Round(Num(r, "x", 0)), y = (int)Math.Round(Num(r, "y", 0)), clicks = (int)Clamp(Num(r, "clicks", 1), 1, 3), pid = (int)Num(r, "pid", 0);
+    int x = (int)Math.Round(Num(r, "x", 0)), y = (int)Math.Round(Num(r, "y", 0)), clicks = (int)Clamp(Num(r, "clicks", 1), 1, 3), pid = (int)Num(r, "pid", 0), press = (int)Clamp(Num(r, "pressMs", 0), 0, 10000);
     bool right = Str(r, "button") == "right", middle = Str(r, "button") == "middle";
     if (pid > 0) {
       IntPtr h = Target(x, y, pid); Native.POINT c; c.X = x; c.Y = y; Native.ScreenToClient(h, ref c); IntPtr lp = LParam(c.X, c.Y);
       uint d = right ? 0x204u : middle ? 0x207u : 0x201u;
       Native.PostMessage(h, 0x200, IntPtr.Zero, lp);
-      for (int k = 0; k < clicks; k++) { Native.PostMessage(h, k == 1 ? d + 2 : d, new IntPtr(right ? 2 : middle ? 16 : 1), lp); Native.PostMessage(h, d + 1, IntPtr.Zero, lp); }
+      for (int k = 0; k < clicks; k++) { Native.PostMessage(h, k == 1 ? d + 2 : d, new IntPtr(right ? 2 : middle ? 16 : 1), lp); if (press > 0 && k == clicks - 1) Stay(x, y, press, false); Native.PostMessage(h, d + 1, IntPtr.Zero, lp); }
       Mark(); return D("ok", true, "via", "post-message", "pid", pid);
     }
     Stopwatch sw = Stopwatch.StartNew(); List<object> took = new List<object>(); Reachable(RootAt(x, y)); took.Add(sw.ElapsedMilliseconds);
@@ -737,7 +747,7 @@ public static class Helper {
       Borrow(); MoveTo(x, y); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(8); took.Add(sw.ElapsedMilliseconds); Hold(keys, false);
       try { for (int k = 0; k < clicks; k++) {
         if (k > 0) Thread.Sleep(50); if (beside) { Native.POINT c; if (Native.GetCursorPos(out c) && (c.X != x || c.Y != y)) { movedAt = clock.ElapsedMilliseconds; MoveTo(x, y); } } // their hand is moving it this very moment
-        Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); Thread.Sleep(12); took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds);
+        Mouse(down, 0, 0, 0); took.Add(sw.ElapsedMilliseconds); if (k == clicks - 1 && press > 12) Stay(x, y, press, true); else Thread.Sleep(12); took.Add(sw.ElapsedMilliseconds); Mouse(down * 2, 0, 0, 0); took.Add(sw.ElapsedMilliseconds);
       } } finally { Hold(keys, true); }
       Used(); Mark();
     }
@@ -761,7 +771,7 @@ public static class Helper {
         try {
           if (way.Count == 2) for (int k = 1; k <= n; k++) { MoveTo(x + (x2 - x) * k / n, y + (y2 - y) * k / n); Thread.Sleep(10); }
           else for (int i = 1; i < way.Count; i++) { int m = Math.Max(1, (int)Math.Ceiling(Far(way[i - 1], way[i]) / pace)); for (int k = 1; k <= m; k++) { MoveTo((int)Math.Round(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / m), (int)Math.Round(way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / m)); Thread.Sleep(8); } }
-          Thread.Sleep(40);
+          int rest = (int)Clamp(Num(r, "restMs", 0), 0, 10000); if (rest > 40) Stay(x2, y2, rest, true); else Thread.Sleep(40);
         } finally { Mouse(down * 2, 0, 0, 0); }
       } finally { Hold(keys, true); Used(); Mark(); }
     }

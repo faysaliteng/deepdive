@@ -3,9 +3,10 @@
 /**
  * The random test: pages drawn afresh for every run, so that nobody can know the questions or the answers beforehand.
  *
- *   npm run bench                              26 small pages, easy to very hard, one after the other
+ *   npm run bench                              30 small pages, easy to very hard, one after the other
  *   npm run bench -- --office                  one long job over a small office page: mails, a board, a list, a calendar …
  *   npm run bench -- --seed abc                the same draw again (the seed of a run is printed), to compare two programs or models
+ *   npm run bench -- --pages 26 --seed abc     the 26 pages the test had up to version 0.9.2: a draw of that time comes out as it did then
  *   npm run bench -- --count 10 --level 5      fewer pages; only one level (1 easy … 5 nearly impossible), or mix
  *   npm run bench -- --model sonnet            whatever `swoopdive run` takes: --model, --effort, --ai, --format …
  *   npm run bench -- --browser Safari          in this browser instead of the one that is your default (macOS and Linux)
@@ -21,6 +22,8 @@ const TASKS = {
   office: 'In the browser window "Test row", press Start, do everything the page asks for at its top, then press Finish. Use only that window.',
 };
 const PAGES = path.join(__dirname, 'pages');
+/** The tasks of the test up to version 0.9.2. The seed shuffles all there are, so with others among them an old draw would be another test. */
+const FIRST = ['button', 'odd colour', 'type', 'choose', 'form', 'moving square', 'drag', 'boxes', 'surprise', 'do and leave', 'table', 'painted word', 'sliders', 'menu', 'pairs', 'moving ball', 'way through walls', 'order', 'thinking', 'in the picture', 'interruptions', 'tiles', 'snake', 'nearly the same', 'stop at', 'remember'];
 
 /** Serves the pages on this computer only and hears what they tell: `{ port, told, wait(test), close }`. */
 function serve() {
@@ -66,11 +69,12 @@ const help = () => fs.readFileSync(__filename, 'utf8').split('/**')[1].split('*/
 
 async function main(argv) {
   if (argv.some((a) => /^(?:--?h|--?help|help)$/.test(a))) { console.log(help()); return 0; }
-  const own = { seed: '', count: '26', level: 'mix', jobs: '7', browser: '' }; const pass = []; let office = false; let byHand = false;
+  const own = { seed: '', count: '', level: 'mix', jobs: '7', browser: '', pages: '30' }; const pass = []; let office = false; let byHand = false;
   for (let i = 0; i < argv.length; i++) { const a = argv[i]; const n = a.replace(/^--/, ''); if (a === '--office') office = true; else if (a === '--by-hand') byHand = true; else if (a.startsWith('--') && n in own) own[n] = String(argv[++i] || ''); else pass.push(a); }
+  own.count = own.count || own.pages; if (!/^(?:26|30)$/.test(own.pages)) throw new Error('--pages takes 30 (all of them) or 26 (those of version 0.9.2 and before). For fewer pages: --count.');
   if (own.browser && process.platform === 'win32') throw new Error('--browser works on macOS and Linux; on Windows the test opens in your default browser.');
   if (!/^[\w-]*$/.test(own.seed) || !/^\d+$/.test(own.count) || !/^\d+$/.test(own.jobs) || !/^(?:mix|[1-5])$/.test(own.level)) throw new Error('--seed takes letters and digits, --count and --jobs a number, --level 1 to 5 or mix.');
-  const seed = own.seed || crypto.randomBytes(5).toString('hex'); const s = await serve(); const q = new URLSearchParams({ run: 'bench', seed, ...(office ? { jobs: own.jobs } : { count: own.count, level: own.level }) });
+  const seed = own.seed || crypto.randomBytes(5).toString('hex'); const s = await serve(); const q = new URLSearchParams({ run: 'bench', seed, ...(office ? { jobs: own.jobs } : { count: own.count, level: own.level, ...(own.pages === '26' ? { only: FIRST.join(',') } : {}) }) });
   console.log(`Draw ${seed}${office ? `, an office job of ${own.jobs} tasks` : `, ${own.count} pages`}. Hands off the browser until it is over; Escape twice stops SwoopDive.`);
   openPage(`http://127.0.0.1:${s.port}/${office ? 'work' : 'start'}.html?${q}`, own.browser); await new Promise((r) => setTimeout(r, 3000));
   const over = (x) => x.k === (office ? 'finish' : 'all'); let child = null; let said = '';
@@ -97,5 +101,5 @@ async function main(argv) {
   if (process.env.BENCH_JSON) fs.writeFileSync(process.env.BENCH_JSON, `${JSON.stringify({ seed, ...result }, null, 1)}\n`);
   return good ? 0 : 1;
 }
-module.exports = { serve, pagesOf, officeOf, inFront, TASKS };
+module.exports = { serve, pagesOf, officeOf, inFront, TASKS, FIRST };
 if (require.main === module) main(process.argv.slice(2)).then((c) => process.exit(c), (e) => { console.error(e.message); process.exit(2); });

@@ -27,6 +27,7 @@ const INTERACTIVE_ROLES = new Set([
 const TEXT_ROLES = new Set(['AXStaticText', 'AXHeading', 'AXTextField', 'AXTextArea', 'AXValueIndicator']);
 const PRESS_LIKE = new Set(['Press', 'Confirm', 'Pick', 'Open', 'ShowMenu', 'Increment', 'Decrement']);
 const SECURE_ROLES = new Set(['AXSecureTextField']);
+const OVER = /\bAX(?:Sheet|Popover|Menu|Dialog|SystemDialog|ApplicationDialog|ApplicationAlertDialog)\b/; // these lie on top of the rest
 
 /** `AXPopUpButton` → `pop-up button`; `AXStaticText` → `text`. */
 function roleWord(role, subrole) {
@@ -92,9 +93,15 @@ function buildSnapshot(raw, o = {}) {
   // Controls that are there, but scrolled out of view: nobody can click them now, but their app can bring them into view.
   const outside = (n) => { if (n.off || !hasFrame(n)) return true; const w = windowOf(n); const c = center(n); return !!w && hasFrame(w) && (c.x < w.x || c.y < w.y || c.x > w.x + w.w || c.y > w.y + w.h); };
   const away = nodes.filter((n) => n.role !== 'AXWindow' && (INTERACTIVE_ROLES.has(n.role) || TEXT_ROLES.has(n.role) || isPressable(n)) && !isSecureNode(n) && (labelOf(n) || n.value) && outside(n)).slice(0, 600).map((n) => { const w = windowOf(n); return { index: n.i, kind: TEXT_ROLES.has(n.role) ? 'text' : roleWord(n.role, n.subrole), label: labelOf(n) || clip(n.value, 60), windowIndex: w ? windows.indexOf(w) + 1 : 0, center: hasFrame(n) ? center(n) : null, row: rowOf(n) }; });
+  // What lies on top (a sheet, a dialog of the page, an open list) and what has the keyboard is never what is left out when there is too much.
+  const over = new Map(); const onTop = (n) => { if (!n) return false; if (over.has(n.i)) return over.get(n.i); over.set(n.i, false); const is = n.role !== 'AXWindow' && (OVER.test(`${n.role} ${n.subrole || ''}`) || (n.p >= 0 && onTop(byIndex.get(n.p)))); over.set(n.i, is); return is; };
+  let must = picked.length > maxElements ? picked.filter((n) => n.focused === true || onTop(n)).slice(0, maxElements) : []; const keep = new Set(must); must = must.length;
+  // Areas that say nothing of what is in them: a photo, a map, a drawing.
+  const box = focusedWin && hasFrame(focusedWin) ? focusedWin : null; const pictures = box ? nodes.filter((n) => /^AX(?:Image|Canvas|LayoutArea)$/.test(n.role) && hasFrame(n) && !n.off && n.w * n.h >= box.w * box.h * 0.2 && !outside(n)).slice(0, 4).map((n) => ({ x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h), ...(labelOf(n) ? { name: labelOf(n) } : {}) })) : [];
   const seen = new Set();
   const elements = [];
   for (const n of picked) {
+    const kept = keep.has(n); if (kept) must--; else if (keep.size && elements.length >= maxElements - must) continue;
     // Two nodes with the same words at the same spot (a row and its own text) show once; the
     // first in reading order (the container) keeps the id. Unlabelled nodes are never merged.
     const words = clip(n.title || n.desc || n.value || n.placeholder || '', 200).toLowerCase();
@@ -119,7 +126,7 @@ function buildSnapshot(raw, o = {}) {
       frame: { x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h) },
       center: center(n),
       enabled: n.enabled !== false,
-      focused: n.focused === true,
+      focused: n.focused === true, ...(onTop(n) ? { over: true } : {}),
       secure,
       ...(secure ? { filled: isFilled(n) } : {}),
       actions: Array.isArray(n.actions) ? n.actions.slice() : [],
@@ -169,6 +176,7 @@ function buildSnapshot(raw, o = {}) {
     // The front window's rectangle in screen points (the live capture is cropped to it when a target app is named).
     windowFrame: focusedWin && Number(focusedWin.w) > 0 ? { x: Number(focusedWin.x), y: Number(focusedWin.y), w: Number(focusedWin.w), h: Number(focusedWin.h) } : null,
     elements,
+    ...(pictures.length ? { pictures } : {}),
     away,
     secureFrames,
     webSoon: Number(raw && raw.webSoon) || 0, // ms until this browser shows what is on its pages

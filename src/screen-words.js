@@ -12,6 +12,8 @@ const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); r
 const ROUND = 40; // as far from a control its own words may stand: the name beside a box, under a picture
 const inside = (x, y, b) => !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 const STATE = /segment|check|radio|switch|toggle|tab/;
+/** What is left out last when there are more controls than are told: what lies on top or has the keyboard, then what can be used, then what is only text (the word reader still tells that), then what is under something else. */
+const rankOf = (e) => (e.covered ? 4 : e.over || e.focused ? 0 : e.enabled === false ? 3 : /^(?:text$|heading|static text)/.test(e.kind) ? 2 : 1);
 const HOLDS = /^(web area|group|window|scroll area|tab group|split group|splitter|application|layout area|list|table|outline|row|toolbar|canvas|unknown|sheet|dialog|article|section|main|region)$/; // what others lie in: a shape in it is not told by it
 
 const PALE = /white|gr[ae]y|black/;
@@ -107,8 +109,8 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   // The buttons of a browser's own bar are named once, in one line: that it loads or offers a translation is nobody's news.
   const tools = bar ? mine.filter((e) => e !== bar && e.label && !tabs.includes(e) && !beside(e) && Math.abs(e.center.y - bar.center.y) < 16 && /button|segment|pop-up|check|toggle/.test(e.kind)) : [];
   for (const e of mine) {
-    if (hidden.includes(e) || tools.includes(e)) continue; if (e === bar) { const p = at(box ? box.x + box.w / 2 : e.center.x, e.center.y); const v = String(e.value || e.label || ''); known.add(plain(v)); known.add(plain(e.label || '')); list.push({ said: '', id: 'c:address', line: `address field${v ? ` = "${cut(v, 80)}"` : ''}`, p: e.frame && Math.abs(p[0] - at(e.center.x, 0)[0]) < e.frame.w * k * 0.4 ? p : at(e.center.x, e.center.y), end: e.focused ? ' has the keyboard' : '' }); continue; }
-    const mates = e.kind === 'text' && e.row != null ? rows.get(e.row) : null; if (mates && mates.length > 1) { if (mates[0] !== e) continue; const all = [...mates].sort((a, b) => a.center.x - b.center.x); const p = at(all[0].center.x, all[0].center.y); if (!seen(p)) continue; const w = all.map((x) => cut(x.value || x.label, 60)); for (const x of w) { if (plain(x).length > 1) known.add(plain(x)); } known.add(plain(w.join(''))); list.push({ id: `c:row:${plain(w.join(''))}`, line: `row: ${w.join(' | ')}`, p, end: '' }); continue; }
+    if (hidden.includes(e) || tools.includes(e)) continue; if (e === bar) { const p = at(box ? box.x + box.w / 2 : e.center.x, e.center.y); const v = String(e.value || e.label || ''); known.add(plain(v)); known.add(plain(e.label || '')); list.push({ rank: 0, knows: [plain(v), plain(e.label || '')], said: '', id: 'c:address', line: `address field${v ? ` = "${cut(v, 80)}"` : ''}`, p: e.frame && Math.abs(p[0] - at(e.center.x, 0)[0]) < e.frame.w * k * 0.4 ? p : at(e.center.x, e.center.y), end: e.focused ? ' has the keyboard' : '' }); continue; }
+    const mates = e.kind === 'text' && e.row != null ? rows.get(e.row) : null; if (mates && mates.length > 1) { if (mates[0] !== e) continue; const all = [...mates].sort((a, b) => a.center.x - b.center.x); const p = at(all[0].center.x, all[0].center.y); if (!seen(p)) continue; const w = all.map((x) => cut(x.value || x.label, 60)); for (const x of w) { if (plain(x).length > 1) known.add(plain(x)); } known.add(plain(w.join(''))); list.push({ rank: mates.some((x) => x.over || x.focused) ? 0 : 1, knows: [...w.map(plain).filter((x) => x.length > 1), plain(w.join(''))], id: `c:row:${plain(w.join(''))}`, line: `row: ${w.join(' | ')}`, p, end: '' }); continue; }
     if (e.kind === 'value indicator') continue; // the knob of a slider: the slider says its value
     if (/^(tab group|ruler|group|scroll area|image|window|cell|row)$/.test(e.kind) && !e.label) continue; if (/^(close|minimize|zoom|full screen) button$/.test(e.kind) || beside(e) || (tabs.includes(e) && e.value !== '1') || (tabs.length && /^(mute tab|close)$/i.test(e.label))) continue;
     const p = at(e.center.x, e.center.y); if (!seen(p)) continue; const words = (e.label && e.whole) || e.label || ''; const v = e.secure || (/^heading/.test(e.kind) && /^[1-6]$/.test(String(e.value || ''))) ? '' : String((!e.label && e.whole) || e.value || '');
@@ -116,9 +118,14 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
     const last = list[list.length - 1]; if (e.kind === 'text' && last && plain(words || v) && last.said === plain(words || v) && Math.abs(last.p[1] - p[1]) <= 6 && (last.frame ? inside(e.center.x, e.center.y, last.frame) : Math.abs(last.p[0] - p[0]) <= 6)) continue;
     if (!words && !v && !/field|area|button|combo/.test(e.kind)) continue; for (const w of [words, v]) if (plain(w).length > 1) { known.add(plain(w)); stands(plain(w), e); } else if (plain(w)) single.push([plain(w), e.center.x, e.center.y]);
     const state = STATE.test(e.kind) && /^[01]$/.test(v) ? (v === '1' ? ' (on)' : ' (off)') : v && plain(v) !== plain(words) ? ` = "${cut(v, e.whole ? 500 : 80)}"${e.max != null ? ` (${short(e.min)} to ${short(e.max)})` : ''}` : '';
-    list.push({ said: plain(words || v), frame: e.frame, id: words || !/text$/.test(e.kind) || /field|area/.test(e.kind) ? `c:${words}:${e.kind}` : `c:text:${plain(v)}`, line: `${words ? `"${cut(words, e.whole ? 500 : 60)}" ` : ''}${e.kind}${state}${skin(e, words || v)}`, p, left: e.frame ? at(e.frame.x, 0)[0] : undefined, end: `${e.focused ? ' has the keyboard' : ''}${e.enabled === false ? ' (disabled)' : ''}${e.covered ? ' (covered)' : ''}${e.secure ? ' (password: the user types it)' : ''}` });
+    list.push({ rank: !lines && rankOf(e) === 2 ? 1 : rankOf(e), signs: [words, v].map(plain).filter((w) => w.length === 1).map((w) => [w, e.center.x, e.center.y]), knows: [words, v].map(plain).filter((w) => w.length > 1), said: plain(words || v), frame: e.frame, id: words || !/text$/.test(e.kind) || /field|area/.test(e.kind) ? `c:${words}:${e.kind}` : `c:text:${plain(v)}`, line: `${words ? `"${cut(words, e.whole ? 500 : 60)}" ` : ''}${e.kind}${state}${skin(e, words || v)}`, p, left: e.frame ? at(e.frame.x, 0)[0] : undefined, end: `${e.focused ? ' has the keyboard' : ''}${e.enabled === false ? ' (disabled)' : ''}${e.covered ? ' (covered)' : ''}${e.secure ? ' (password: the user types it)' : ''}` });
   }
-  part('controls', 'Controls:', list.slice(0, CONTROLS), list.length > CONTROLS ? `\n(${list.length - CONTROLS} more)` : '', list);
+  // Too many to tell them all: the order on the screen stays, but what matters least is left out. Its words are not known then: they come with the text.
+  let told = list; if (list.length > CONTROLS) {
+    const best = new Set([...list.keys()].sort((a, b) => list[a].rank - list[b].rank || a - b).slice(0, CONTROLS)); told = list.filter((_, i) => best.has(i));
+    known.clear(); places.clear(); single.splice(0, Infinity, ...told.flatMap((i) => i.signs || [])); for (const i of told) for (const w of i.knows) { known.add(w); if (i.frame) stands(w, i); }
+  }
+  part('controls', 'Controls:', told, list.length > CONTROLS ? `\n(${list.length - CONTROLS} more)${list.some((i) => /\(covered\)/.test(i.end) && !told.includes(i)) ? '\n(Something lies over the page: some of these are (covered).)' : ''}` : '', list);
   const named = [...new Set(tools.map((e) => cut(e.label, 40)).filter((x) => !/^(?:stop|reload|refresh)\b|transla|reader/i.test(x)))]; if (named.length) out.push(`In the browser's bar: ${named.join(', ')}.`);
   if (tabs.length > 1) out.push(`(${tabs.length} tabs are open.)`); if (browser) parts.push({ kind: 'tabs', line: `(${tabs.length} tabs are open.)`, n: tabs.length });
 
@@ -137,6 +144,8 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
     if (!box || inside(cx, cy, box)) { if (!said && !single.some(([w, x, y]) => w === t && Math.abs(x - cx) < 14 && Math.abs(y - cy) < 14)) own.push(line); } else { const key = `${t}@${Math.round(cx / 12)},${Math.round(cy / 12)}`; now.add(key); outside.push(line); if (!before.has(key) && letters(t) > 3 && !alike(before, t, cx, cy)) other.push(line); }
   }
   const first = !before.size; remember(before, now);
+  // The words of controls that were left out come after the text nothing else tells.
+  if (own.length > TEXTS && told !== list) { const left = new Set(list.filter((i) => !told.includes(i)).flatMap((i) => i.knows)); own.sort((a, b) => left.has(a.id.slice(2)) - left.has(b.id.slice(2))); }
   part('text', 'Text in it:', own.slice(0, TEXTS), own.length > TEXTS ? `\n(${own.length - TEXTS} more lines)` : '', own);
   const forms = shapesIn({ shapes, elements: snap ? snap.elements : [], lines: lines || [], box, at, seen, most: Infinity }); forms.splice(0, Infinity, ...standOut(forms));
   part('shapes', 'Shapes without a name:', forms.slice(0, SHAPES), '', forms);
@@ -150,7 +159,9 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
     const groups = [...byRow.values()].map((g) => ({ ...g, t: g.w.map((x) => plain(x[1])).join('') })); // a cell that its row says already is not said again
     for (const g of groups.filter((x) => !groups.some((q) => q !== x && Math.abs(q.y - x.y) <= 14 && q.t.length > x.t.length && x.w.every((c) => q.t.includes(plain(c[1]))))).sort((a, b) => a.y - b.y)) far.push({ down: g.y > mid, line: g.w.sort((a, b) => a[0] - b[0]).map((x) => x[1]).filter((x, i, l) => x !== l[i - 1]).join(' | ') });
   }
-  return { text: out.join('\n\n'), parts, far, shapes: forms, elsewhere, news: elsewhere ? other.slice(0, 40) : [], outside, all, rich: lines ? list.length + own.length + open.length >= 8 : !browser && list.length >= 12 };
+  // A large picture, a map or a drawing about which hardly a word was said: whoever has eyes should look at it once.
+  const dumb = ((snap && snap.pictures) || []).filter((f) => (!box || inside(f.x + f.w / 2, f.y + f.h / 2, box)) && [...told, ...own, ...forms].filter((i) => { const x = i.p[0] / k + (frame.originX || 0); const y = i.p[1] / k + (frame.originY || 0); return inside(x, y, f); }).length < 3);
+  return { ...(dumb.length ? { unseen: `${app}|${dumb.map((f) => [f.name || '', Math.round(f.w / 8), Math.round(f.h / 8)].join(',')).join('|')}` } : {}), text: out.join('\n\n'), parts, far, shapes: forms, elsewhere, news: elsewhere ? other.slice(0, 40) : [], outside, all, rich: lines ? list.length + own.length + open.length >= 8 : !browser && list.length >= 12 };
 }
 
 /** The name of a color beside the one that is there at rest: a green lamp that is on is green as well, only lighter. */

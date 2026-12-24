@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.13.2" // 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.14.0" // 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -110,7 +110,12 @@ func glide(_ req: [String: Any]) {
         sleepMs(11)
     }
 }
-func clickAt(_ p: CGPoint, button: CGMouseButton, clicks: Int) {
+/// The wait of a long press or a rest. It ends early when anything comes in (the user has stopped it) or when the program that started this one is gone, so the button never stays down.
+func holdOn(_ ms: Double) {
+    var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0)
+    _ = poll(&p, 1, Int32(Swift.min(ms, 10000)))
+}
+func clickAt(_ p: CGPoint, button: CGMouseButton, clicks: Int, press: Double = 0) {
     let t = mouseTypes(button)
     // Arrive on the target, press long enough for an app that draws 60 pictures a second to see it, release.
     postMouse(.mouseMoved, p, .left)
@@ -118,7 +123,7 @@ func clickAt(_ p: CGPoint, button: CGMouseButton, clicks: Int) {
     let n = max(1, min(clicks, 3))
     for c in 1...n {
         postMouse(t.down, p, button, clicks: Int64(c))
-        sleepMs(c == n && n == 1 ? 20 : 30)
+        sleepMs(c == n && n == 1 ? 20 : 30); if c == n && press > 30 { holdOn(press - (n == 1 ? 20 : 30)) } // `press`: a long press
         postMouse(t.up, p, button, clicks: Int64(c))
         if c < n { sleepMs(30) }
     }
@@ -2339,7 +2344,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         glide(req)
         held = holdKeys(text(req["hold"])); defer { held = [] }
         let menus = openMenuWindows(), onMenu = menus.contains { $0.box.contains(point(req)) }
-        clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)))
+        clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)), press: num(req["pressMs"], 0))
         // A menu blinks and fades after a choice, and until it is gone it swallows the next click. A submenu opening is the end of the wait too.
         if onMenu { for _ in 0..<35 { let now = openMenuWindows(); if now.isEmpty || now.count > menus.count { break }; sleepMs(16) } }
         return ["ok": true]
@@ -2387,7 +2392,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             postMouse(t.drag, CGPoint(x: (p1.x + (p2.x - p1.x) * k).rounded(), y: (p1.y + (p2.y - p1.y) * k).rounded()), b, clicks: 1)
             sleepMs(12)
         }
-        sleepMs(40) // the app has to see the end point before the button comes up
+        sleepMs(40); if num(req["restMs"], 0) > 40 { holdOn(num(req["restMs"], 0) - 40) } // the app has to see the end point before the button comes up; what opens or snaps in there needs longer
         postMouse(t.up, p2, b, clicks: 1)
         return ["ok": true]
     case "scroll":
@@ -2740,6 +2745,8 @@ if CommandLine.arguments.contains("--monitor") { runMonitor() }
 if CommandLine.arguments.contains("--badge") { runBadge() }
 if CommandLine.arguments.contains("--reader") { runReader() }
 if let i = CommandLine.arguments.firstIndex(of: "--web") { if i + 1 < CommandLine.arguments.count, let pid = pid_t(CommandLine.arguments[i + 1]) { runWebGuard(pid) }; exit(2) }
+// Ctrl-C in the terminal reaches this process too: it ends when its input is closed, with no button left down.
+Darwin.signal(SIGINT, SIG_IGN); Darwin.signal(SIGHUP, SIG_IGN)
 setvbuf(stdout, nil, _IOLBF, 0)
 while let line = readLine(strippingNewline: true) {
     if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }

@@ -65,6 +65,14 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     const t = Date.now(); for (const re of [/^(7|seven)$/i, /^multiply( by)?$|^\*$/i, /^(8|eight)$/i, /^equals$|^=$/i]) { const p = key(re); const h = await native.hit(p); must(h.hit && re.test(h.node.title), `${re} -> ${JSON.stringify(h.node || h)}`); await native.clickAt(p); }
     const ms = Date.now() - t; await until(async () => /\b56\b/.test(words(await view('Calculator'))), 3000, 'no 56'); return `4 clicks in ${ms} ms`; });
 
+  await check('a long press holds the button, a drag can rest before it lets go, and the button is up again', async () => {
+    const up = async (why) => { const r = await ps(`Add-Type -Namespace K -Name S -MemberDefinition '[DllImport("user32.dll")] public static extern short GetAsyncKeyState(int k);'; [K.S]::GetAsyncKeyState(1) -band 0x8000`); must(/^\s*0\s*$/.test(r), `${why}: the button is still down (${r})`); };
+    await native.open('Calculator'); await native.key({ combo: 'escape' }); const s = await view('Calculator'); const seven = s.elements.find((x) => x.kind === 'button' && /^(7|seven)$/i.test(x.label)); must(seven, 'no key 7');
+    let t = Date.now(); await native.clickAt({ ...seven.center, pressMs: 900 }); const press = Date.now() - t; must(press >= 900 && press < 2500, `the press took ${press} ms`); await up('after the press');
+    await native.type({ text: '*9=', keyDelayMs: 25 }); await until(async () => /\b63\b/.test(words(await view('Calculator'))), 3000, 'no 63: the long press did not press the key once');
+    await native.open('Notepad'); await sleep(300); const a = (await view('Notepad')).windowFrame; const x = a.x + Math.round(a.w * 0.45), y = a.y + 14;
+    t = Date.now(); await native.drag({ x, y, x2: x - 40, y2: y + 30, restMs: 700 }); const drag = Date.now() - t; must(drag >= 700 && drag < 5000, `the drag took ${drag} ms`); await up('after the drag'); await sleep(400);
+    const b = (await view('Notepad')).windowFrame; must(Math.abs(b.x - a.x + 40) <= 12 && Math.abs(b.y - a.y - 30) <= 12, `${JSON.stringify(a)} -> ${JSON.stringify(b)}`); return `press ${press} ms, drag ${drag} ms`; });
   await check('the default browser is known', async () => { const b = await native.browser(); must(/^[\w .-]+$/.test(b.name), JSON.stringify(b)); return b.name; });
   await check('a small window is read in one question, with the same result', async () => {
     const list = (t) => t.nodes.map((n) => [n.role, n.title, n.ident, n.d, n.x, n.y, n.w, n.h].join('|')).join('\n'); const a = await native.tree({ app: 'Calculator', plain: true }); const b = await native.tree({ app: 'Calculator' }); const c = await native.tree({ app: 'Calculator' });

@@ -56,9 +56,11 @@ function createScreenStream() {
     const out = []; let moved = 0; let last = ''; const list = []; const news = []; const shown = new Set(); for (const p of things) { const cap = new Set(p.items); for (const i of p.full || p.items) { const x = fresh(i, p.kind); news.push(x); if (cap.has(i)) shown.add(x); } }
     const say = (sign, i, more = '') => { if (i.kind !== 'controls' && i.kind !== last) out.push(i.kind === 'menu' ? 'Open menu:' : i.kind === 'shapes' ? 'Shapes:' : 'Text:'); last = i.kind; out.push(`${sign} ${i.line} ${i.p.join(',')}${i.end}${more}`); };
     const { was, used } = paired(known, news); const { before, taken } = inPlace(known, news.filter((i) => shown.has(i)), was, used);
-    for (const o of known) if (!used.has(o) && !taken.has(o)) out.push(`- ${o.line} at ${o.p.join(',')}`);
+    // Of a list that is cut another part may be told now: a word that stands there as a control and as text by turns has neither come nor gone.
+    const word = (i) => (/"([^"]*)"/.exec(i.line) || [])[1]; const twin = (x, l) => x.kind === 'text' && !!(count.controls || notes.controls) && l.some((c) => c.kind === 'controls' && far(c.p, x.p) <= 40 && word(c) === word(x)); const stays = known.filter((o) => used.has(o));
+    for (const o of known) if (!used.has(o) && !taken.has(o) && !twin(o, news)) out.push(`- ${o.line} at ${o.p.join(',')}`);
     for (const i of news) {
-      const o = was.get(i); if (before.has(i)) { say('~', i, ` (before: "${before.get(i)}")`); list.push(i); continue; } if (!o) { if (shown.has(i)) { say('+', i); list.push(i); } continue; } // what never was told and is too much now is only counted
+      const o = was.get(i); if (before.has(i)) { say('~', i, ` (before: "${before.get(i)}")`); list.push(i); continue; } if (!o) { if (shown.has(i)) { if (!twin(i, stays)) say('+', i); list.push(i); } continue; } // what never was told and is too much now is only counted
       list.push(i); const far1 = far(o.p, i.p) > NEAR; const from = far1 ? `, was at ${o.p.join(',')}` : '';
       if (o.line !== i.line || o.end !== i.end) say('~', i, from); else if (far1) { moved++; say('>', i, from); } else i.p = o.p;
     }

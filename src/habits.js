@@ -8,7 +8,7 @@
  */
 const plain = (t) => String(t || '').toLowerCase().normalize('NFKC');
 const wordsOf = (t) => new Set((plain(t).match(/[\p{L}]{2,}|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) || []));
-const KEEP = ['action', 'app', 'name', 'combo', 'on', 'hold', 'clicks', 'button', 'text', 'if', 'unless', 'until', 'ms', 'gone'];
+const KEEP = ['action', 'app', 'name', 'combo', 'on', 'hold', 'clicks', 'button', 'hover', 'press', 'text', 'if', 'unless', 'until', 'ms', 'gone'];
 const MOST = 12; const LIKE = 0.6;
 
 /** The steps of a job as something to go by, or null when they say nothing without the picture they were made on. */
@@ -39,7 +39,7 @@ function asLines(way) {
   for (let i = 0; i < way.length; i++) {
     const s = way[i]; const next = way[i + 1]; const last = way[i + 2]; const when = s.if ? `if ${s.if}: ` : s.unless ? `unless ${s.unless}: ` : s.until ? `until ${s.until}: ` : '';
     if (s.action === 'click' && s.name && next && next.action === 'key' && /^(cmd|ctrl)\+a$/.test(next.combo || '') && last && last.action === 'type' && !/\n/.test(last.text || '')) { out.push(`${when}fill ${s.name} = ${last.text}`); i += 2; continue; }
-    if (s.action === 'open') out.push(`${when}open ${s.app}`); else if (s.action === 'click') out.push(`${when}${s.on === true ? 'on' : s.on === false ? 'off' : s.button === 'right' ? 'right' : s.clicks === 2 ? 'double' : 'click'} ${s.name}`);
+    if (s.action === 'open') out.push(`${when}open ${s.app}`); else if (s.action === 'click') out.push(`${when}${s.on === true ? 'on' : s.on === false ? 'off' : s.button === 'right' ? 'right' : s.clicks === 2 ? 'double' : s.hover ? 'hover' : s.press ? 'press' : 'click'} ${s.name}${s.press ? ` = ${s.press}` : ''}`);
     else if (s.action === 'key') out.push(`${when}key ${s.combo}`); else if (s.action === 'type') out.push(`${when}type ${sure(s.text)}`); else if (s.action === 'wait' && s.text) out.push(`${when}${s.gone ? 'gone' : 'wait'} ${s.text}`);
   }
   return out;

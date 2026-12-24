@@ -46,8 +46,8 @@ function timeoutFor(cmd, args = {}) {
   if (cmd === 'ax_find' || cmd === 'ax_press') return 5000 + Math.min(15000, Number(args.budgetMs) || 4000);
   if (cmd === 'ax_tree') return 5000 + Math.min(15000, Number(args.budgetMs) || 2500); // SwoopDive: a whole-tree read
   if (cmd === 'ax_node' || cmd === 'hit') return 6000;
-  if (cmd === 'drag') return 10000;
-  if (cmd === 'click' || cmd === 'move') return 6000;
+  if (cmd === 'drag') return 10000 + Math.min(10000, Number(args.restMs) || 0);
+  if (cmd === 'click' || cmd === 'move') return 6000 + Math.min(10000, Number(args.pressMs) || 0);
   if (cmd === 'activate') return 5000 + Math.min(8000, Number(args.waitMs) || 0) * 1.5;
   if (cmd === 'open') return 40000; // starts an app and waits for its window
   if (cmd === 'watch_start') return 14000; // the helper itself gives up after 5 s (window list) + 8 s (first frame)
@@ -192,6 +192,9 @@ function createHelperClient(o = {}) {
     try { start(); } catch (_) {} // ready before it is asked for
   }
 
+  /** Ends a long press or a rest that is going on: the helper lets go as soon as anything comes in. An empty line is no request. */
+  function letGo() { if (child && inflight && /^(?:click|drag)$/.test(inflight.cmd)) { try { child.stdin.write('\n'); return true; } catch (_) {} } return false; }
+
   /** Raw call: resolves the helper's JSON answer (ok true or false); rejects HelperUnavailable. */
   function request(cmd, args = {}, { timeoutMs, renew: fresh } = {}) {
     if (!available()) return Promise.reject(new HelperUnavailable(disabled ? `helper disabled after repeated failures (${lastError})` : 'helper not available'));
@@ -243,7 +246,7 @@ function createHelperClient(o = {}) {
 
   function stop() { teardown('stopped'); }
 
-  return { available, request, call, tryCall, ping, status, stop, _reset: () => { disabled = false; failures = []; lastError = ''; } };
+  return { available, request, call, tryCall, ping, status, stop, letGo, _reset: () => { disabled = false; failures = []; lastError = ''; } };
 }
 
 let shared = null;

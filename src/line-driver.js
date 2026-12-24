@@ -46,13 +46,15 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     return good;
   }; mine.stop.signal.addEventListener('abort', drop, { once: true });
   const split = (r) => ({ said: r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'), pic: r.content.find((x) => x.type === 'image') || null });
-  const poor = (r) => !r.screen || !r.rich || r.look || misses > 1;
+  // A picture goes along when the words do not get it there: too few of them, a look that was asked for, a second miss, a name that is not there or not the only one, or a large picture that is new.
+  let sawIt = ''; const lost = (r) => misses > 0 && r.isError && /can be clicked in the front window|is there \d+ times/.test(split(r).said);
+  const poor = (r) => { const fresh = !!r.unseen && r.unseen !== sawIt; if (r.unseen) sawIt = r.unseen; return !r.screen || !r.rich || r.look || misses > 1 || fresh || lost(r); };
   const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.');
   { const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); talk.told({ said: '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
   let late = null; const tell = (o, pic, words) => { if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
-  let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = '';
+  let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = '';
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
     const reader = createLineReader(); let sent = 0; cut1 = null; let t1 = now(); let gate = null; let clear = !t.news;
@@ -65,13 +67,13 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (watch) watch.done.then((x) => { if (!x || clear) return; fresh = x; if (turns(x)) cut.abort(); else lag = setTimeout(() => { if (!clear) cut.abort(); }, 2500); }); else clear = true;
     const go = () => { if (clear || gate || mine.stopped) return; if (cut.signal.aborted) return; gate = watch.quiet().then((x) => { const n = fresh || x; if (cut.signal.aborted || (n && (turns(n) || (reader.steps[0] && /^(?:type|key|react|turn)$/.test(reader.steps[0].action))))) { fresh = n; cut.abort(); return; } clearTimeout(lag); late = n; fresh = null; clear = true; push(); }); };
     let m = null; let fault = null; try { m = await ask(talk, cut.signal, [], early ? (x) => { if (mine.stopped) return; reader.feed(spoken(x.text)); if (reader.steps.length || reader.end) go(); push(); } : null); } catch (e) { fault = e; }
-    if (m && !fault && !mine.stopped) { reader.feed(spoken(m.text), true); if (reader.steps.length || reader.end) go(); }
+    if (m && !fault && !mine.stopped) { reader.feed(spoken(m.text), true); if (reader.steps.length || reader.end || reader.notes.length) go(); }
     if (watch) { const x = await watch.quiet(); if (gate) await gate; clearTimeout(lag); if (x && !clear) fresh = fresh || x; } mine.stop.signal.removeEventListener('abort', off);
     if (fresh && !sent && !mine.stopped) { turned++; const o = outcome(split(fresh).said); if (o && o.over) return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message); show(fresh, '', mine.words.splice(0)); continue; }
     if (fault && fault.broken && !mine.stopped && broke++ < 3) {
       if (!sent) continue;
       const run = live || cut1; const r = await run.drop(); live = null; const ran = await doneOf(run, reader, t1); did(reader.steps.slice(0, sent), true); if (mine.stopped) return end('stopped', 'You stopped it.'); const o = outcome(split(r).said); if (o && o.over && o.over !== 'done') return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message);
-      if (!ran) acted++; show(r, `(The line to you broke off. You had written:\n${[...new Set(reader.from)].join('\n')}\n${plain(split(r).said)})`, mine.words.splice(0)); continue;
+      if (!ran) acted++; show(r, `(The line to you broke off. You had written:\n${[...reader.notes.map((x) => `note ${x}`), ...new Set(reader.from)].join('\n')}\n${plain(split(r).said)})`, mine.words.splice(0)); continue;
     }
     if (fault) { // the lines that were carried out before it broke off are told and counted: whoever gets the job next must know of them
       if (sent) { const run = live || cut1; live = null; await doneOf(run, reader, t1); }
@@ -91,6 +93,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     if (sent) { const run = live; a = { steps: reader.steps, ...(last && last.how === 'done' && last.proof && !words.length ? { expect: last.proof, say: last.say } : {}) }; r = await run.end({ ...a, steps: undefined }); live = null; } else if (last && last.how === 'done' && last.proof && !words.length) { name = 'swoopdive_finish'; a = { result: last.proof, say: last.say, ...(last.proof === claimed ? {} : { expect: last.proof }) }; r = await t.call(name, a); }
     claimed = last && last.how === 'done' && last.proof && !words.length ? last.proof : '';
     if (mine.stopped) { if (sent) await doneOf(cut1, reader, t1); return end('stopped', 'You stopped it.'); } words.push(...mine.words.splice(0)); // what the user said while the hands were still at work
+    if (!r && reader.notes.length && !last && !reader.odd.length && !words.length && noted++ < 5) { tell({ said: '(Kept. Go on with the next lines.)' }, null, []); continue; }
     if (!r) {
       if (words.length) { tell({ said: '' }, null, words); continue; }
       const prose = reader.odd.join(' ').trim(); if (nudged++ >= 2) return end(!acted && prose ? 'done' : 'failed', prose || 'The job was not finished.');
@@ -105,7 +108,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
       open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return end('stopped', 'You stopped it.'); if (o.over === 'failed') return end('failed', o.message || plain(got.said));
       const say = lastWord(name, a, text); if (say && !words.length) return over(say); told.push(words.length ? 'That is on the screen now.' : 'That is on the screen now. Write done with the answer itself in the sentence.');
     } else {
-      if (o) { open = true; proven = null; } nudged = 0;
+      if (o) { open = true; proven = null; } nudged = 0; noted = 0;
       if (bad < n) told.push(`This line did not work: ${reader.from[bad]} (${plain(got.said.replace(/^Step \d+ of \d+(?: \(later ones were not done\))?: /, '')).replace(/^Not done: /, '')})${bad < n - 1 ? ' Nothing after it was done.' : ''}`);
       else { const s = plain(got.said); if (r.isError || !/^Done\.$/.test(s)) told.push(s); }
       if (last && last.how === 'stop' && stops++) return end('failed', last.say || 'It cannot be done.');
