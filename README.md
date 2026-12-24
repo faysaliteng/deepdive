@@ -464,7 +464,7 @@ The name changed with version 0.8.0; the logo and the makers did not. "Deepdive"
 
 ### From npm
 
-> **Not on npm yet.** This part holds from the day `swoopdive` 0.10.0 is published there. Until then the commands below end with "404 Not Found": take the
+> npm has SwoopDive from version 0.10.0 on. If the commands below end with "404 Not Found", that version is not published yet: take the
 > [app](#the-app), or install [from the source](#from-the-source).
 
 You need Node 20 or newer, and nothing else. On a Mac no Xcode: the helper that moves the mouse comes built in the package, for Apple and Intel chips. On Windows,

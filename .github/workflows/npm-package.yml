@@ -58,7 +58,9 @@ jobs:
           path: packed
       - name: Installed in an empty folder, started with npx
         shell: bash
-        run: node test/npm-install-check.js packed/swoopdive-*.tgz --real
+        run: |
+          node test/npm-install-check.js packed/swoopdive-*.tgz --real | tee said.txt
+          grep -q ', npm ${{ matrix.npm }}' said.txt
       - name: The official MCP client starts it as `npx`, the way Claude does
         shell: bash
         run: |

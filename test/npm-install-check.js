@@ -22,7 +22,7 @@ if (mac) for (const t of TOOLS) fs.writeFileSync(path.join(shims, t), `#!/bin/sh
 function world(name) {
   const npm = { npm_config_cache: dir(`${name}-cache`), npm_config_update_notifier: 'false', npm_config_audit: 'false', npm_config_fund: 'false' };
   if (mac) return { PATH: [shims, path.dirname(process.execPath), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':'), HOME: dir(`${name}-home`), TMPDIR: dir(`${name}-tmp`), DEVELOPER_DIR: path.join(base, 'no-xcode-here'), LANG: 'en_US.UTF-8', ...npm };
-  const own = { ...process.env }; for (const k of Object.keys(own)) if (/^(?:path|npm_.*|node_test_context)$/i.test(k)) delete own[k];
+  const own = { ...process.env }; for (const k of Object.keys(own)) if (/^(?:path|npm_(?!config_prefix$).*|node_test_context)$/i.test(k)) delete own[k]; // the prefix says which npm it is
   return { ...own, [win ? 'Path' : 'PATH']: process.env.PATH || process.env.Path, npm_config_userconfig: path.join(base, 'none'), ...npm };
 }
 const shell = win; const q = (a) => (win && /\s/.test(a) ? `"${a}"` : a); // npm and npx are .cmd files on Windows
