@@ -4,7 +4,7 @@
  * is carried out as soon as the line ends. No functions, so every model that can write can work, and a question is a
  * sixth as long. The screen is there with the very first question: the job starts at once, without asking what to look at.
  */
-const { RULES, lastWord, describe, outcome } = require('./claude-driver');
+const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
 
 /** What the owner's rules say about passwords, codes and checks holds in this language word for word. */
@@ -33,8 +33,8 @@ const spoken = (t) => { const s = String(t || ''); const h = s.trimStart().toLow
 /** What the tools say, for somebody who knows no tools. */
 const plain = (t) => String(t).replace(/Picture \S+, \d+×\d+ pixels\.?/g, '').replace(/,? then call swoopdive_finish/g, ', then write done').replace(/Call swoopdive_step with "look" to wait(?: on| for it)?\.?/g, 'Write look to wait on.').replace(/swoopdive_finish/g, 'done').replace(/swoopdive_stop/g, 'stop').replace(/swoopdive_steps?|swoopdive_start/g, 'the next lines').replace(/\b\d+ steps? done\. (?=Done\.)/g, '').replace(/\s+/g, ' ').trim();
 
-async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint = '', did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
-  const talk = f.talk({ system: LINES + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
+async function lineJob({ ask, f, t, text, context = '', mine, humanChecks = false, sees = true, hint = '', did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
+  const talk = f.talk({ system: checksFor(LINES, humanChecks) + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
   // As little thinking as there is, for the flow. Only when the AI wants to give up does it think harder, until another page is there (`hard`).
   talk.quick = true; talk.hard = false; let open = true; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
   let cut1 = null; const drop = () => { if (live) { cut1 = live; live.drop().catch(() => {}); live = null; } };

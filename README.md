@@ -36,7 +36,7 @@ tools, also where they win. It is also the computer use of [Akron Code](https://
 Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
-machines, where every change runs 36 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
+machines, where every change runs 40 checks in real apps; not yet on a Windows 10 or 11 PC. It does one job at a time,
 and it can make mistakes, so stay near the screen while it runs.
 
 ## See it work
@@ -294,7 +294,7 @@ Most of that time is the AI. In earlier rounds of the same day, with older versi
 that now and then. With Claude, the sum took 4.7 s (Haiku 5.5) and 5.6 s (Sonnet), on a Claude plan and without an API key.
 Try it: `node bin/swoopdive.js run "work out 63 times 27 in Calculator" --model haiku` (from a terminal, add about 3 s until Claude Code has started).
 
-**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 36 checks with Calculator, Notepad, Edge and a terminal on both systems, with pictures.
+**It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 40 checks with Calculator, Notepad, Edge, File Explorer and a terminal on both systems, with pictures.
 
 **Long jobs:** [the films above](#see-it-work), with a real clock in the corner.
 
@@ -343,6 +343,24 @@ service, in Safari, one run each, at most 20 minutes. A program that stopped by 
 
 **Read this with care.** We wrote these pages, and SwoopDive was built and repaired with pages of this kind, though never with this draw; the others saw them for the first time. It is one run each. SwoopDive missed one page, "do and leave",
 and so did everybody else. DeskDive's published Mac version refuses its own clicks, which is why it could not start; localdive ends a job at the first action that has no visible effect. TipTour cannot take part: it does not type.
+
+**Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
+with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
+
+| Job | SwoopDive 0.10, a version shortly before | open-skydive 0.1.5 | localdive 0.2.5 | DeskDive 0.5.0, one line repaired |
+| --- | --- | --- | --- | --- |
+| Book an appointment in a calendar | **10.9** | 35.9 | 26.0 | wrong |
+| Find a time when two people are free, and invite them | **9.3** | 55.2 | 30.8 | wrong |
+| Answer a mail with what stands in another one | **11.2** | not in 180 s | 18.6 | wrong |
+| Install an app from a disk image | **7.5** | 16.0 | 12.5 | wrong |
+| Word: a heading, a new name everywhere, save | **24.2** | 28.9 | 49.0 | wrong |
+| Preview: turn a photo, make it smaller, save | 29.8 | 27.0 | **20.7** | wrong |
+| QuickTime Player: cut off the start of a film, save | **67.3** | 107.1 | 170.5 | wrong |
+| Write a small program in VS Code | 65.9 | – | – | – |
+| Find and mend a mistake in VS Code | 25.5 | – | – | – |
+
+The two jobs in VS Code do not count for the others: a mistake in our test, a folder left open from the run before, got in their way. Freefall and OpenSky have no way to use a Claude plan and were left out here.
+The same care is needed as above: our jobs, our program, one run each.
 
 | | SwoopDive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -558,6 +576,8 @@ API key is needed. This is one picture per step, not the live stream described b
 - **One-time codes.** SwoopDive types one-time and verification codes itself. Card numbers stay yours to type, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
+- An "I am not a robot" check is your part: SwoopDive stops there, says so on its sign, and goes on when you have done it. Whether it may answer such checks itself is up to you:
+  a tick in the settings of the app, or `--allow-captcha` after `swoopdive mcp` and `swoopdive run`. It is off unless you turn it on, and many websites do not allow programs to do it.
 - **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
   and SwoopDive's own pointer, which goes to every place it clicks or types and makes a wave there. Neither is in Claude's pictures, and clicks go through both.
 - Nothing is written to disk and no port is opened. On macOS the host app needs Accessibility and Screen Recording.
@@ -708,7 +728,7 @@ npm test                              # every test, no network, no real home fol
 SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
-node test/windows-live.js pictures    # Windows only: 36 checks in real apps
+node test/windows-live.js pictures    # Windows only: 40 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
 node test/npm-install-check.js swoopdive-0.10.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```

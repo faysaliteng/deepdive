@@ -4,7 +4,7 @@
  * functions. It may speak the OpenAI chat format or the Anthropic one. It looks and acts through the same tools as every
  * other client of SwoopDive, in this process: no port, no server. The key goes to that address only, and never into an error text.
  */
-const { RULES, lastWord, describe, outcome } = require('./claude-driver');
+const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { TOOLS, withSay } = require('./mcp');
 
 const formats = require('./formats'); const { createCallReader, MOST } = require('./early'); const { wayOf, likeIt, asHint, asWay } = require('./habits'); const { createUsed } = require('./used'); const { lineJob, TEACH } = require('./line-driver'); const { HOW } = require('./screen-stream');
@@ -58,7 +58,7 @@ function steadyLine() {
  * @param {string} [o.hands]    'lines': the model writes one action per line (see line-driver.js); 'calls': it calls functions
  * @param {string} [o.name]     how the service is called in an error
  */
-function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, tools, name = '', fetchFn = plainFetch, maxMs = 4 * 3600000, silentMs = 0, firstMs = 25000, maxRounds = 2000, now = Date.now, retryMs = 800, again = true, early: ahead = true, hands = 'calls' }) {
+function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = true, humanChecks = false, tools, name = '', fetchFn = plainFetch, maxMs = 4 * 3600000, silentMs = 0, firstMs = 25000, maxRounds = 2000, now = Date.now, retryMs = 800, again = true, early: ahead = true, hands = 'calls' }) {
   const base = baseOf(baseUrl); const who = name || nameOf(base); const own = where(base); const f = formats[format] || formats.openai; const list = withSay(TOOLS); let live = null;
   const quietMs = silentMs || (own ? 300000 : 60000); // a model on this computer may have to be loaded first
   const bend = {}; // what this service has refused once, it is not asked for again
@@ -172,10 +172,10 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
       };
       if (hands === 'lines' && !TEACH.test(text) && typeof t.begin === 'function') {
         onEvent({ kind: 'started', task: text }); open = true;
-        try { return await lineJob({ ask: asks, f, t, text, context, mine, sees, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, early: ahead, limit: own ? 10000 : 0, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end, clean }); } catch (e) { return mine.stopped ? end('stopped', 'You stopped it.') : mine.late ? end('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : end('failed', `${who}: ${clean(e && e.message)}`, 'live_error'); }
+        try { return await lineJob({ ask: asks, f, t, text, context, mine, humanChecks, sees, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, early: ahead, limit: own ? 10000 : 0, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end, clean }); } catch (e) { return mine.stopped ? end('stopped', 'You stopped it.') : mine.late ? end('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : end('failed', `${who}: ${clean(e && e.message)}`, 'live_error'); }
       }
       const hint = asHint(likeIt(text, before ? before() : kept));
-      const talk = f.talk({ system: RULES + READING + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', hint].filter(Boolean).join('\n\n'), ...(own ? { limit: 10000 } : {}) }); onEvent({ kind: 'started', task: text });
+      const talk = f.talk({ system: checksFor(RULES, humanChecks) + READING + (sees ? '' : BLIND), text: [text, context ? `(${String(context).trim().slice(0, 16000)})` : '', hint].filter(Boolean).join('\n\n'), ...(own ? { limit: 10000 } : {}) }); onEvent({ kind: 'started', task: text });
       try {
         for (let round = 0; round < maxRounds; round++) {
           going = ahead && typeof t.begin === 'function' ? { reader: null, name: '', run: null, off: false } : null;
