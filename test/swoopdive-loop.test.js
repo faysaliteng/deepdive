@@ -1,7 +1,7 @@
 'use strict';
 /** The live loop between two steps: what moves, stops or is taken over while a step is on its way. */
 const test = require('node:test'); const assert = require('node:assert');
-const { computer, button, until } = require('./helpers/computer');
+const { computer, button, until, tick } = require('./helpers/computer');
 
 const clicksOf = (pc) => pc.calls.filter((c) => c[0] === 'click').map((c) => [c[1].x, c[1].y]);
 
@@ -70,4 +70,11 @@ test('loop: while the person has the mouse, SwoopDive\'s pointer and sign stay a
   // The same in the moment before something is paid for: the sign goes on saying that it is paused.
   pc.after = null; pauseAt = pc.now() + 500; const p = await pc.do('click', { x: 600, y: 400, target: 'Pay' }); assert.strictEqual(p.ok, false); assert.strictEqual(pc.clicks(), 0);
   await until(() => pc.events.filter((e) => e.kind === 'resumed').length === 2); assert.deepStrictEqual(seen.filter((x) => x[3]), []); await pc.end();
+});
+
+test('loop: a pointer that has set out for the next place is not called back to the text just typed', async () => {
+  const seen = []; const hud = { cursor: (c) => seen.push([c.x, c.y]) }; let slow = false; const field = { ...button('Name', 100, 100), kind: 'field', role: 'AXTextField' };
+  const pc = computer({ controls: [field, button('Next', 600, 400)], deps: { hud }, native: { caret: async () => { if (slow) for (let i = 0; i < 6; i++) await tick(); return { x: 140, y: 92, w: 2, h: 16, caret: true }; } } });
+  await pc.begin('fill it in'); pc.after = (name) => { if (name === 'type') slow = true; }; await pc.do('type', { text: 'Ada', then: [600, 400] }); for (let i = 0; i < 20; i++) await tick();
+  assert.deepStrictEqual(seen, [[143, 105], [600, 400]]); await pc.end();
 });

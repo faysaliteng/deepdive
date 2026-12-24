@@ -165,12 +165,12 @@ function createLiveLoop(deps = {}) {
   const pulse = () => { try { hud.pulse && hud.pulse(); } catch (_) {} };
   /** A window of the host that floats over the screen goes out of the way of these points. */
   const makeWay = async (points) => { try { if (hud.makeWay) await hud.makeWay(points.filter(Boolean)); } catch (_) {} };
-  let seenAt = null; let thereAt = 0; // where SwoopDive's pointer is, or is going, and when it will be there
+  let seenAt = null; let thereAt = 0; let ways = 0; // where SwoopDive's pointer is, or is going, and when it will be there
   /** The way of the pointer in ms: long enough to be followed with the eye, short enough not to be waited for. */
   const wayMs = (d) => (d < 3 ? 0 : Math.round(Math.min(170, 60 + d / 7)));
   const cursor = (x, y, text, ripple, ms) => {
     if (current && current.paused) return; // they have the mouse, and their own arrow with it
-    const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
+    ways++; const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
     if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : 0; thereAt = now() + ms; }
     seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
   /** A click happens when the pointer is there, as with a hand, not while it is still on its way. */
@@ -731,13 +731,14 @@ function createLiveLoop(deps = {}) {
     };
     /** Where the keys go is where the pointer is seen: at the caret, else in the field that has the keyboard, else at least in the window. */
     const toCaret = async () => {
-      let p = null; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
+      let p = null; const before = ways; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
       const inside = (q, f) => !!(q && f && q.x >= f.x && q.y >= f.y && q.x <= f.x + f.w && q.y <= f.y + f.h);
       try { const c = typeof native.caret === 'function' ? await native.caret() : null; if (c && c.h > 0) p = c.caret ? { x: c.x + 3, y: c.y + c.h * 0.8 } : { x: c.x + Math.min(c.w / 2, 40), y: c.y + Math.min(c.h / 2, 40) }; } catch (_) {}
       const f = win && snap.focus && snap.focus.frame; if (!p && f && f.w > 0 && f.h > 0) p = { x: f.x + Math.min(f.w / 2, 40), y: f.y + Math.min(f.h / 2, 40) };
       if (!p && win && !inside(seenAt, win)) p = { x: win.x + win.w / 2, y: win.y + win.h / 2 };
       if (!p || (win && !inside(p, win)) || (seenAt && Math.hypot(seenAt.x - p.x, seenAt.y - p.y) < 4)) return;
-      cursor(Math.round(p.x), Math.round(p.y), '', false);
+      if (ways !== before) return; // it has set out for the next place meanwhile
+      cursor(Math.round(p.x), Math.round(p.y), '', false); ways = before;
     };
     const thePad = async () => { try { const v = await engine.see({ app: r.app || undefined }); return padOf(v.snapshot, frontWindow(v.snapshot)); } catch (_) { return null; } };
     /** A sum on the buttons of the calculator, one after the other. */
