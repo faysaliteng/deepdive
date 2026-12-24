@@ -57,6 +57,10 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr HungWindowFromGhostWindow(IntPtr h);
+  [DllImport("user32.dll", SetLastError = true, EntryPoint = "SendMessageTimeoutW")] public static extern IntPtr Nudge(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr res);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
@@ -132,7 +136,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.1.0";
+  public const string VERSION = "2.1.1";
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
@@ -245,10 +249,23 @@ public static class Helper {
   static Native.RECT RectOf(IntPtr h) { Native.RECT r; try { if (Native.DwmGetWindowRect(h, 9, out r, 16) == 0 && r.R > r.L) return r; } catch (Exception) { } Native.GetWindowRect(h, out r); return r; }
   /// A Store app's window belongs to Windows' frame host; the app itself is the process of the window inside.
   static uint RealPid(IntPtr h) {
+    // Over a window that hangs Windows lays a picture of it, which belongs to Windows itself: what counts is the window beneath.
+    if (ClassOf(h) == "Ghost") { try { IntPtr under = Native.HungWindowFromGhostWindow(h); if (under != IntPtr.Zero) h = under; } catch (Exception) { } }
     uint outer = PidOf(h), found = 0;
     if (ClassOf(h) != "ApplicationFrameWindow") return outer;
     Native.EnumChildWindows(h, delegate (IntPtr c, IntPtr l) { uint p = PidOf(c); if (p != outer && ClassOf(c) == "Windows.UI.Core.CoreWindow") { found = p; return false; } return true; }, IntPtr.Zero);
     return found != 0 ? found : outer;
+  }
+  static readonly Dictionary<uint, long> mute = new Dictionary<uint, long>();
+  /// Does the program behind this window answer nobody? Then nothing may wait for it: UI Automation would, for as long as it hangs.
+  static bool Mute(IntPtr h) {
+    if (h == IntPtr.Zero) return false;
+    if (Native.IsHungAppWindow(h)) return true;
+    uint pid, thread = Native.GetWindowThreadProcessId(h, out pid); if (thread == 0 || thread == Native.GetCurrentThreadId()) return false;
+    long until; lock (mute) if (mute.TryGetValue(thread, out until)) { if (clock.ElapsedMilliseconds < until) return true; mute.Remove(thread); }
+    IntPtr res; if (Native.Nudge(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 2500, out res) != IntPtr.Zero || Marshal.GetLastWin32Error() != 1460) return false; // 1460: no answer in time
+    lock (mute) { if (mute.Count > 200) mute.Clear(); mute[thread] = clock.ElapsedMilliseconds + 3000; }
+    return true;
   }
   static readonly Dictionary<uint, string[]> procs = new Dictionary<uint, string[]>();
   /// { the program's own name for itself, its file name }
@@ -324,13 +341,14 @@ public static class Helper {
     return f == h || Native.GetAncestor(f, 3) == h; // 3: the owner's root, so an app's dialog counts as the app
   }
   static bool Raise(IntPtr h) {
-    if (Native.IsIconic(h)) Native.ShowWindow(h, 9);
-    for (int k = 0; k < 4 && !Front(h); k++) {
+    bool silent = Mute(h); if (Native.IsIconic(h)) { if (silent) Native.ShowWindowAsync(h, 9); else Native.ShowWindow(h, 9); }
+    for (int k = 0; k < (silent ? 2 : 4) && !Front(h); k++) {
       if (k == 0) Native.SetForegroundWindow(h);
       else if (k == 1) { Mouse(0, 0, 0, 0); Native.SetForegroundWindow(h); } // Windows lets the process that made the last input do this
       else {
         uint other = 0, mine = Native.GetCurrentThreadId(), p; IntPtr f = Native.GetForegroundWindow();
         if (f != IntPtr.Zero) other = Native.GetWindowThreadProcessId(f, out p);
+        if (Mute(f)) other = 0; // tied to a program that hangs, this one would hang with it
         if (other != 0 && other != mine) Native.AttachThreadInput(mine, other, true);
         Native.BringWindowToTop(h); Native.ShowWindow(h, 5); Native.SetForegroundWindow(h);
         if (other != 0 && other != mine) Native.AttachThreadInput(mine, other, false);
@@ -543,11 +561,12 @@ public static class Helper {
       wins.Add(h); return true;
     }, IntPtr.Zero);
     AutomationElement fe = null; int[] fid = null; Dictionary<string, object> focus = null; CacheRequest one = Ask(TreeScope.Element), kids = Ask(TreeScope.Element | TreeScope.Children), all = null;
-    try { fe = AutomationElement.FocusedElement; if (fe != null) { fe = fe.GetUpdatedCache(one); fid = Cached(fe, AutomationElement.RuntimeIdProperty) as int[]; } } catch (Exception) { fe = null; }
+    HashSet<IntPtr> silent = new HashSet<IntPtr>(); foreach (IntPtr h in wins) if (Mute(h)) silent.Add(h);
+    if (!Mute(fg)) try { fe = AutomationElement.FocusedElement; if (fe != null) { fe = fe.GetUpdatedCache(one); fid = Cached(fe, AutomationElement.RuntimeIdProperty) as int[]; } } catch (Exception) { fe = null; }
     List<AutomationElement> els = new List<AutomationElement>(); List<int> parents = new List<int>(), depths = new List<int>();
     List<bool> whole = new List<bool>(); List<int> roots = new List<int>(); bool plain = Yes(r, "plain"); if (sizes.Count > 200) sizes.Clear();
     List<IntPtr> there = new List<IntPtr>(); // a window that closed in between is left out, so the lists stay in step
-    foreach (IntPtr h in wins) { try { els.Add(AutomationElement.FromHandle(h)); parents.Add(-1); depths.Add(0); whole.Add(false); roots.Add(els.Count - 1); there.Add(h); } catch (Exception) { } }
+    foreach (IntPtr h in wins) { try { els.Add(silent.Contains(h) ? null : AutomationElement.FromHandle(h)); parents.Add(-1); depths.Add(0); whole.Add(false); roots.Add(els.Count - 1); there.Add(h); } catch (Exception) { } }
     if (there.Count > 0) wins = there;
     int[] count = new int[els.Count];
     List<object> nodes = new List<object>(), secure = new List<object>();
@@ -555,6 +574,9 @@ public static class Helper {
     for (; head < els.Count; head++) {
       if (clock.ElapsedMilliseconds > deadline) { timedOut = true; break; }
       if (head >= maxNodes) { truncated = true; break; }
+      if (els[head] == null) { // a window of a program that hangs: its name and its place, from Windows
+        Native.RECT w = RectOf(wins[head]); nodes.Add(D("i", head, "p", -1, "d", 0, "role", "Window", "title", Clip(TextOf(wins[head]), 120), "x", w.L, "y", w.T, "w", w.R - w.L, "h", w.B - w.T)); if (head == 0) deadline = clock.ElapsedMilliseconds + budget; continue;
+      }
       try {
         AutomationElement e = els[head]; int known;
         if (parents[head] < 0 && !plain && sizes.TryGetValue(wins[head], out known) && known <= 400) { if (all == null) all = Ask(TreeScope.Subtree); e = e.GetUpdatedCache(all); whole[head] = true; }
@@ -576,6 +598,7 @@ public static class Helper {
     if (!timedOut && !truncated) for (int k = 0; k < count.Length && k < wins.Count; k++) if (count[k] > 0) sizes[wins[k]] = count[k];
     Dictionary<string, object> res = D("ok", true, "snap", Keep(els), "nodes", nodes, "inspected", head, "timedOut", timedOut, "truncated", truncated, "elapsedMs", (int)(clock.ElapsedMilliseconds - t0),
       "app", app, "secureFrames", secure, "focusKnown", fe != null, "focusedWindow", focusedWindow);
+    if (silent.Contains(wins[0])) res["silent"] = true;
     if (fe != null) {
       focus = Node(fe, -1, -1, 0, null); focus["inTree"] = inTree; focus["secure"] = Secure(focus); foreach (string k in new string[] { "i", "p", "d", "actions", "value" }) focus.Remove(k);
       if (!focus.ContainsKey("subrole")) focus["subrole"] = "";
@@ -587,7 +610,7 @@ public static class Helper {
     Native.POINT p; p.X = (int)Num(r, "x", 0); p.Y = (int)Num(r, "y", 0);
     IntPtr h = Native.WindowFromPoint(p), root = h == IntPtr.Zero ? h : Native.GetAncestor(h, 2);
     AutomationElement e = null;
-    try { e = AutomationElement.FromPoint(new System.Windows.Point(p.X, p.Y)); if (e != null) e = e.GetUpdatedCache(Ask(TreeScope.Element)); } catch (Exception) { e = null; }
+    if (!Mute(root)) try { e = AutomationElement.FromPoint(new System.Windows.Point(p.X, p.Y)); if (e != null) e = e.GetUpdatedCache(Ask(TreeScope.Element)); } catch (Exception) { e = null; }
     Dictionary<string, object> app = AppOf(root != IntPtr.Zero ? root : Native.GetForegroundWindow());
     if (e == null) return D("ok", true, "hit", false, "app", app, "pid", app["pid"]);
     List<AutomationElement> one = new List<AutomationElement>(); one.Add(e); string snap = Keep(one);
@@ -599,7 +622,7 @@ public static class Helper {
     string snap = Str(r, "snap"); List<AutomationElement> els; int i = (int)Num(r, "index", -1);
     if (!snaps.TryGetValue(snap, out els)) throw new HelperError("snap_gone", "snapshot " + snap + " is no longer held (take a new one)");
     if (i < 0 || i >= els.Count) throw new HelperError("bad_index", "no element " + i + " in snapshot " + snap);
-    AutomationElement e;
+    AutomationElement e; if (els[i] == null) throw new HelperError("busy", "the program does not answer");
     try { e = els[i].GetUpdatedCache(Ask(TreeScope.Element)); } catch (Exception) { throw new HelperError("stale", "element " + i + " of " + snap + " is gone"); }
     Dictionary<string, object> n = Node(e, i, -1, 0, null), res = D("ok", true, "snap", snap, "index", i, "node", n);
     string action = Str(r, "action"); object p;
@@ -802,7 +825,7 @@ public static class Helper {
   }
   static void Press(params Native.INPUT[] a) { if (Native.SendInput((uint)a.Length, a, INPUT_SIZE) != a.Length) throw new HelperError("blocked", "Windows did not take the keys (is the screen locked, or an administrator window in front?)"); }
   static IntPtr Focused(int pid) {
-    try { AutomationElement fe = AutomationElement.FocusedElement; if (fe != null) { IntPtr h = new IntPtr(fe.Current.NativeWindowHandle); if (h != IntPtr.Zero && PidOf(h) == pid) return h; } } catch (Exception) { }
+    if (!Mute(Native.GetForegroundWindow())) try { AutomationElement fe = AutomationElement.FocusedElement; if (fe != null) { IntPtr h = new IntPtr(fe.Current.NativeWindowHandle); if (h != IntPtr.Zero && PidOf(h) == pid) return h; } } catch (Exception) { }
     IntPtr fg = Native.GetForegroundWindow(); if (fg != IntPtr.Zero && RealPid(fg) == pid) return fg;
     throw new HelperError("not_target", "the focused window is not process " + pid);
   }

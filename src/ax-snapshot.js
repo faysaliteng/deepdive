@@ -172,6 +172,7 @@ function buildSnapshot(raw, o = {}) {
     at,
     app: { name: String(app.name || app.localizedName || ''), bundleId: String(app.bundleId || app.bundle || ''), pid: Number(app.pid) || 0 },
     focusedWindow: String((raw && raw.focusedWindow) || ''),
+    ...(raw && raw.silent ? { silent: true } : {}), // the program in front answers nobody: it hangs
     windows: windows.map((w, i) => ({ n: i + 1, title: clip(w.title || '', 80), frame: { x: Number(w.x), y: Number(w.y), w: Number(w.w), h: Number(w.h) } })),
     // The front window's rectangle in screen points (the live capture is cropped to it when a target app is named).
     windowFrame: focusedWin && Number(focusedWin.w) > 0 ? { x: Number(focusedWin.x), y: Number(focusedWin.y), w: Number(focusedWin.w), h: Number(focusedWin.h) } : null,
@@ -212,6 +213,7 @@ function renderSnapshot(snapshot, { maxLines = 150, coordinates = true } = {}) {
   const head = [snapshot.app.name || 'App'];
   if (snapshot.focusedWindow) head.push(`window "${clip(snapshot.focusedWindow, 60)}"`);
   if (snapshot.windows.length > 1) head.push(`${snapshot.windows.length} windows`);
+  if (snapshot.silent) head.push('it does not answer: it hangs');
   out.push(head.join(' · '));
   let lines = 0;
   for (const e of snapshot.elements) {

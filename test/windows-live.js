@@ -188,6 +188,20 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     for (const k of ['5', '4', '5']) { await sleep(400); list = []; t0 = performance.now(); await own.call('swoopdive_step', { action: 'click', name: names[k] }); lines.push(`${Math.round(performance.now() - t0)} ms: ${list.map((e) => `${e[0]}@${Math.round(e[1])}+${Math.round(e[2] || 0)}`).join(' ')}`); }
     await own.call('swoopdive_stop', {}); await sleep(400); list = []; t0 = performance.now(); await own.call('swoopdive_start', { task: 'compute 125*8', app: 'Calculator', steps: [{ action: 'key', combo: 'escape' }, { action: 'type', text: '125*8=' }], expect: '1000' }); must(list.filter((e) => /^clickAt/.test(e[0])).length === 6, `the sum was not clicked on its six buttons: ${list.map((e) => e[0]).join(' ')}`); lines.push(`a sum, ${Math.round(performance.now() - t0)} ms: ${list.map((e) => `${e[0]}@${Math.round(e[1])}+${Math.round(e[2] || 0)}`).join(' ')}`);
     await own.close(); inner.stop(); return `\n  ${lines.join('\n  ')}`; });
+  await check('a program that hangs is looked at and worked around, not waited for', async () => {
+    const exe = path.join(OUT, 'hanging.exe'); const cs = `${exe}.cs`; fs.writeFileSync(cs, 'using System; using System.Drawing; using System.Threading; using System.Windows.Forms; static class P { [STAThread] static void Main() { var f = new Form { Text = "Hanging Program", ClientSize = new Size(420, 220) }; f.Controls.Add(new Button { Text = "Entry", Location = new Point(28, 90) }); var t = new System.Windows.Forms.Timer { Interval = 1200 }; t.Tick += delegate { Thread.Sleep(Timeout.Infinite); }; t.Start(); Application.Run(f); } }');
+    const built = require('child_process').spawnSync('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/target:winexe', `/out:${exe}`, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', cs], { encoding: 'utf8' }); must(fs.existsSync(exe), built.stdout);
+    const p = spawn(exe, [], { stdio: 'ignore' }); const helper = createWinNative(); const took = []; const time = async (what, limit, fn) => { const t = Date.now(); const r = await fn(); const ms = Date.now() - t; took.push(`${what} ${ms}`); must(ms < limit, `${what} took ${ms} ms`); return r; };
+    try {
+      await until(async () => /Hanging/.test(((await helper.front()).front || {}).title || ''), 10000, 'its window did not come'); await sleep(2500);
+      const s = await time('first look', 4500, () => helper.tree({ app: 'Hanging Program' })); must(s.silent && s.nodes.length === 1 && s.nodes[0].title === 'Hanging Program', JSON.stringify(s).slice(0, 400));
+      const w = s.nodes[0]; await time('click', 5000, () => helper.clickAt({ x: Math.round(w.x + w.w / 2), y: Math.round(w.y + w.h / 2) })); await sleep(5500); // now Windows itself calls it hanging
+      const v = await time('second look', 1500, () => helper.tree({})); must(v.silent || /Not Responding/i.test(JSON.stringify(v)), JSON.stringify(v).slice(0, 400)); must(!/Window Manager/i.test(v.app.name), `the wrong program: ${JSON.stringify(v.app)}`);
+      await time('point', 4500, () => helper.hit({ x: Math.round(w.x + 40), y: Math.round(w.y + 110) })); await helper.watchStart({}); save('hanging', await helper.frame({ quality: 0.7 }));
+      const n = await time('another program', 9000, () => helper.open('Notepad')); must(n.front && /notepad/i.test(n.app.name), JSON.stringify(n));
+      await helper.key({ combo: 'ctrl+shift+escape' }); await until(async () => /task manager/i.test(JSON.stringify((await helper.front()).front)), 8000, 'the Task Manager did not come'); save('hanging-tasks', await helper.frame({ quality: 0.7 }));
+      return took.map((x) => `${x} ms`).join(', ');
+    } finally { try { p.kill(); } catch (_) {} await ps('Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue'); helper.stop(); } });
   await tools.close();
   native.stop();
   const bad = results.filter((r) => !r[0]); console.log(`\n${results.length - bad.length} of ${results.length} checks passed${bad.length ? `; failed: ${bad.map((r) => r[1]).join('; ')}` : ''}`);
