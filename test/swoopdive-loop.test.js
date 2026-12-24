@@ -132,3 +132,12 @@ test('loop: a turn left behind that cannot be taken away does not hang the next 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-turn-')); const file = path.join(dir, 'turn'); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, id: 'x', until: 1 })); fs.chmodSync(dir, 0o555);
   try { let t = 1000; let asked = 0; const now = () => { if (++asked > 500) throw new Error('round and round without a wait'); return t; }; const back = await takeTurn({ file, waitMs: 600, now, sleep: async (ms) => { t += ms; } }); assert.ok(back, 'nobody else is at work'); back(); assert.ok(t >= 1600 && t < 2000, `${t}`); } finally { fs.chmodSync(dir, 0o755); }
 });
+
+test('loop: a wait for something new is not over with what the answered picture showed already', async () => {
+  // The page comes up while the controls are being read for the picture: the picture has it. The answer to it is to wait for what comes next.
+  let late = 0; const engine = { last: () => null, see: async () => { if (late) { pc.frame += late; late = 0; } return { snapshot: { snap: 's1', app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, windowFrame: { x: 0, y: 0, w: 800, h: 500 }, windows: [], away: [], stats: {}, secureFrames: [], elements: [] }, text: '' }; } };
+  let t = 1000; const sleep = async (ms) => { if (ms === 1000) for (let i = 0; i < 200; i++) await tick(); else t += ms; await tick(); }; // the watch loop beside it (once a second here) does not move this clock
+  const pc = computer({ deps: { engine, sleep, now: () => t, fps: 1 } }); await pc.begin('see what comes'); late = 1; await pc.do('look'); const n = pc.frame;
+  const w = await pc.do('wait', { ms: 500 }); assert.ok(w.waitedMs >= 450, `it was over after ${w.waitedMs} ms with nothing new`); assert.strictEqual(pc.frame, n);
+  pc.frame++; const v = await pc.do('wait', { ms: 500 }); assert.ok(v.waitedMs <= 60, `something new ends it: ${v.waitedMs}`); await pc.end();
+});

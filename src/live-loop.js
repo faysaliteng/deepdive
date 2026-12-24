@@ -236,6 +236,7 @@ function createLiveLoop(deps = {}) {
     const wide = view !== 'app' && mode !== 'background';
     let frameMeta = { width: 0, height: 0, scale: 1, pointsWidth: 0, pointsHeight: 0, originX: 0, originY: 0 };
     let lastSentFrame = 0; let lastSentAt = now(); let lastSeen = -1; let sending = Promise.resolve();
+    let lastPic = 0; const isNew = (id, seen0 = lastSeen) => id !== seen0 && !(id > seen0 && id <= lastPic); // what changed while the controls were read is in that picture already
     let coords = 'px';
 
     const stillGood = () => r.status === 'running';
@@ -305,7 +306,7 @@ function createLiveLoop(deps = {}) {
       const w = await watcher.start({ fps: 30, scale, maxSide: captureSide, excludeBundle, ...(excludePid ? { excludePid } : {}), pid, crop: crop || undefined, near: win || undefined });
       if (!w || w.ok === false) throw streamError((w && w.error) || watcher.lastError());
       r.scope = { pid, crop, near: win, area: !crop && w && w.pointsWidth > 0 ? { x: Number(w.originX) || 0, y: Number(w.originY) || 0, w: w.pointsWidth, h: w.pointsHeight } : null };
-      lastSeen = -1;
+      lastSeen = -1; lastPic = 0;
       for (let k = 0; k < 40 && stillGood(); k++) { const st = await watcher.status(); if (st && st.frameId) break; await sleep(25); }
       return w;
     }
@@ -319,7 +320,7 @@ function createLiveLoop(deps = {}) {
       if (!stillGood() || !r.session) return 0;
       let st = status || await watcher.status(force ? undefined : { maxAge: 60 }); // `status`: just known from waiting for the action's effect
       const seen = (x) => (x.changeId != null ? x.changeId : x.frameId);
-      if (!st || !st.frameId || (!force && seen(st) === lastSeen)) return 0;
+      if (!st || !st.frameId || (!force && !isNew(seen(st)))) return 0;
       const snap = await appSnapshot();
       noteApp(snap);
       // A password field with focus: no picture at all until focus moves (frame hold).
@@ -339,7 +340,7 @@ function createLiveLoop(deps = {}) {
       r.frames.set(id, { asOf, meta, closer: !!region, pic: fr.frameId });
       if (r.frames.size > 60) r.frames.delete(r.frames.keys().next().value);
       r.session.sendFrame(fr.jpeg, { frameId: id, capturedAt: fr.capturedAt, width: meta.width, height: meta.height, originX: meta.originX, originY: meta.originY, scale: meta.scale });
-      lastSentFrame = id; lastSentAt = now(); lastSeen = seen(st); r.framesSent++; r.timing.frames++;
+      lastSentFrame = id; lastSentAt = now(); lastSeen = seen(st); lastPic = region ? 0 : Number(fr.frameId) || 0; r.framesSent++; r.timing.frames++;
       emit({ type: 'swoopdive', kind: 'frame', runId: r.runId, frameId: id, masked: mask.length });
       if (region && !r.session.pictureFirst) { try { r.session.sendText(`Frame ${id} is the enlarged part (${meta.width}×${meta.height} pixels, its own coordinates).`, { respond: false }); } catch (_) {} }
       if (respond && r.session.respond) { try { r.session.respond({ frameId: id }); } catch (_) {} }
@@ -850,7 +851,7 @@ function createLiveLoop(deps = {}) {
           if (a.tail && ms <= 1500) ms = Math.min(ms, 800); // nothing has come: the next screen says so, and what comes later comes with it
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
-          const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && (st.changeId != null ? st.changeId : st.frameId) !== c0) { changed = true; break; } }
+          const whole = a.full && !a.tail; while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && isNew(st.changeId != null ? st.changeId : st.frameId, c0)) { changed = true; break; } }
           if (goesOn && changed && !whole) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
           return finish({ ok: true, waitedMs: now() - t1 });
         }
