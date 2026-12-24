@@ -235,13 +235,14 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const thing = (x, y, later) => { for (const l of told) { const m = /^(?:"([^"]+)" )?([a-z][a-z -]*?)(?: \([a-z ]+\))*(?: = "([^"]*)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)? (-?\d+),(-?\d+)(?: |$)/.exec(l); if (m && (m[1] || m[3]) && +m[4] === Number(x) && +m[5] === Number(y)) { const p = `${x},${y}`; const again = used.has(p); used.add(p); return { label: m[1] || m[3], kind: m[2], again, of: told.filter((k) => k.includes(`"${m[1] || m[3]}"`)).length, waited: waited || shifted === Number(x), ...(later && shifted == null ? { beside: inList.beside(inRows || (inRows = inList.ofLines(told)), { name: `${m[2]} ${inList.plain(m[1] || m[3])}`, y: +m[5] }) } : {}) }; } } return undefined; };
     let shifted = null; // the column a card was just moved within: whoever goes on moving there has counted on the others making room
     let first = true; const lead = () => { if (!first) return {}; first = false; return { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }; };
-    let skipped = 0; let look = null; // what the screen says, as long as nothing was done since
+    let skipped = 0; let out = null; const along = (a, b) => !!a && !!b && b.fill != null && a.fill === b.fill; // strokes of one line: its condition is asked before the first of them, and holds for all
+    let last = null; let look = null; // what the screen says, as long as nothing was done since
     let looked = false; // several looks in one answer are one look: whoever watches a light asks so
     for (let i = 0; ; i++) {
       const s = live ? numbered(await list.at(i)) : i < list.length ? list[i] || {} : undefined; if (s === undefined) break; const next = live ? numbered(await list.at(i + 1)) : list[i + 1];
       if (live) { if (lasting(s)) await list.all(); if (list.broken) break; list.start(i); }
       const at = `Step ${i + 1} of ${live ? '…' : list.length}`; const v = caller.view();
-      if (s.if || s.unless) { const c = await holds(s, look); look = c.read; if (!c.ok) { skipped++; continue; } if (!job) break; }
+      if ((s.if || s.unless) && !along(last, s)) { const c = await holds(s, look); look = c.read; out = c.ok ? null : s; if (c.ok && !job) break; } last = s; if (along(out, s) || out === s) { skipped++; continue; }
       look = null;
       if (i && ['click', 'drag', 'scroll'].includes(s.action) && s.x != null && ['width', 'height', 'originX', 'originY'].some((k) => (v || {})[k] !== (from || {})[k])) { r.content[0].text = `${at} and later were not done: the window moved or changed since your picture. ${r.content[0].text}`; r.isError = true; return r; }
       if (Array.isArray(s.each)) {
@@ -255,8 +256,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       if (s.action === 'wait') waited = true; const column = s.action === 'drag' && s.x != null && s.x2 != null && Math.abs(s.x - s.x2) <= 20 ? Number(s.x) : null;
       const twice = next && nameOf(s) && nameOf(s) === nameOf(next) ? await looksLike() : null;
       const more = looked && s.action === 'look'; if (s.action === 'look') looked = true;
-      const there = next && !next.if && !next.unless && s.action !== 'open' && ['click', 'drag'].includes(next.action) && next.x != null && next.y != null ? [next.x, next.y] : null;
-      r = await step(s, { ...lead(), ...(there ? { then: there } : {}), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 3000 ? { tail: true } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && (next.if || next.unless) ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
+      const free = next && (!(next.if || next.unless) || along(s, next)); const there = free && s.action !== 'open' && ['click', 'drag'].includes(next.action) && next.x != null && next.y != null ? [next.x, next.y] : null;
+      r = await step(s, { ...lead(), ...(there ? { then: there } : {}), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 3000 ? { tail: true } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && !free ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
       if (twice && !r.isError && !r.waiting && job && !(await turned(twice))) { r = await send('look', {}); r.isError = true; r.content[0].text = `“${s.name || s.target}” was clicked and nothing on the screen changed, so it was not clicked again. ${r.content[0].text}`; }
       shifted = column;
       if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }

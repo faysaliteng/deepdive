@@ -68,3 +68,10 @@ test('found: a condition may have a colon in it, as many labels do', async () =>
   const page = (s) => [B('Refresh', 100, 100), B('Download', 100, 200), T(s, 300, 50), T('Your files', 300, 90)]; const w = k.screen(page('Status: Busy')); let n = 0; w.onDid = () => w.set(page(++n < 3 ? `Status: Busy ${n}` : 'Status: Ready')); const f = k.claude(['until Status: Ready: click Refresh\nclick Download\n', 'stop x']);
   await k.claudeDriver(f, w.tools).run({ task: 'download the file' }); await w.tools.close(); assert.deepStrictEqual(clicked(w), ['Refresh', 'Refresh', 'Refresh', 'Download'], 'the line is not left out, and the next one is not done too early');
 });
+test('found: the condition of a line is asked once, not again between its strokes', async () => {
+  const run = async (line, page, after) => { const w = k.screen(page); w.onDid = (kind, hit) => { const p = after(kind, hit); if (p) w.set(p); else w.touch(); }; const f = k.claude([`${line}\nclick Done here\n`, 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'order it' }); await w.tools.close(); return w; };
+  const rest = [B('Done here', 100, 300), T('Welcome to the shop', 300, 50)]; const shut = [B('Size', 100, 100), ...rest]; const open = [...shut, B('Large', 100, 160), B('Small', 100, 190)];
+  assert.deepStrictEqual(clicked(await run('unless Large: pick Size = Large', shut, (kind, hit) => (hit && hit.label === 'Size' ? open : hit && hit.label === 'Large' ? shut : null))), ['Size', 'Large', 'Done here'], 'the list is open now, and shows the word');
+  const form = [{ kind: 'field', role: 'AXTextField', label: 'Code', x: 100, y: 100 }, ...rest]; const f = await run('if Enter it: fill Code = 47', [...form, T('Enter it', 300, 100)], (kind) => (kind === 'click' ? form : null)); assert.strictEqual(typed(f), '47', 'the hint goes away as soon as the field is clicked');
+  const no = await run('if Voucher: fill Code = 47', form, () => null); assert.deepStrictEqual([clicked(no), typed(no), no.did.length], [['Done here'], '', 1], 'and when it does not hold, no stroke is done');
+});
