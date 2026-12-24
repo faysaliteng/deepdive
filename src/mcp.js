@@ -170,9 +170,9 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (point(next) || next.action === 'scroll') return point(s) && point(next) ? { quick: 'fast' } : {};
     return { quick: next.action === 'type' ? 'read' : 'settle' }; // before typing, the field with the focus is looked at: read it while waiting
   }
-  /** Is the text of a step's `if` on the screen, or that of its `unless` not? With ms it is waited for that long. Read by this computer, so that no question to the model is needed for it. */
+  /** Is the text of a step's `if` on the screen, or that of its `unless` not? With ms it is waited for that long (the ms of a wait or a reflex are its own). Read by this computer, so that no question to the model is needed for it. */
   async function holds(s, last) {
-    const want = [].concat(s.if || []).map(plainText).filter(Boolean); const not = [].concat(s.unless || []).map(plainText).filter(Boolean); const end = Date.now() + (s.if ? Math.max(0, Math.min(10000, Number(s.ms) || 0)) : 0);
+    const want = [].concat(s.if || []).map(plainText).filter(Boolean); const not = [].concat(s.unless || []).map(plainText).filter(Boolean); const end = Date.now() + (s.if && !['wait', 'react'].includes(s.action) ? Math.max(0, Math.min(10000, Number(s.ms) || 0)) : 0);
     for (let read = last; ; read = null) {
       if (read == null) { const f = caller.view(); let w = null; try { w = f && await readScreen({ agent, frame: f, before: new Set(), isBrowser: gate.isBrowser }); } catch (_) {} read = saidIn(w && w.text); }
       const ok = (!want.length || want.some((t) => stands(read, t))) && !not.some((t) => stands(read, t)); if (ok || Date.now() >= end || !job) return { ok, read }; await new Promise((r) => setTimeout(r, 40));

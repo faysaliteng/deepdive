@@ -54,3 +54,9 @@ test('found: a number at the end of a name is no place on the screen', async () 
   const page = [B('Reviews 1,284', 300, 200), B('12,045', 300, 260), B('Edit', 511, 300), B('Edit', 511, 340), T('Welcome to the shop', 300, 50)]; const run = async (line) => { const w = k.screen(page); w.onDid = () => w.touch(); const f = k.claude([`${line}\n`, 'stop x']); await k.claudeDriver(f, w.tools).run({ task: 'read the reviews' }); await w.tools.close(); return w.did.filter((d) => d[0] === 'click').map((d) => [d[1], d[2].x, d[2].y]); };
   assert.deepStrictEqual(await run('click Reviews 1,284'), [['Reviews 1,284', 300, 200]]); assert.deepStrictEqual(await run('click 12,045'), [['12,045', 300, 260]]); assert.deepStrictEqual(await run('click Edit 511,340'), [['Edit', 511, 340]], 'a name and its place');
 });
+
+test('found: a wait that only holds under a condition is left out at once when the condition does not hold', async () => {
+  const page = [B('Next', 100, 100), T('Welcome to the shop', 300, 50)];
+  for (const [line, most] of [['if Loading: wait gone Loading', 1200], ['if Loading: wait 9000', 1200], ['if Loading: react 300 300 x2', 1200]]) { const w = k.screen(page); w.onDid = () => w.touch(); const f = k.claude([`${line}\nclick Next\n`, 'stop x']); const t0 = Date.now(); await k.claudeDriver(f, w.tools).run({ task: 'go on' }); await w.tools.close(); const c = w.did.find((d) => d[0] === 'click'); assert.ok(c[3] - t0 < most, `${line}: ${c[3] - t0} ms`); }
+  const w = k.screen(page); setTimeout(() => w.set([...page, B('Not now', 300, 200)]), 700); await w.tools.call('swoopdive_start', { task: 'x' }); await w.tools.call('swoopdive_steps', { steps: [{ action: 'click', name: 'Not now', if: 'Not now', ms: 3000 }] }); await w.tools.close(); assert.deepStrictEqual(clicked(w), ['Not now'], 'a click with ms still waits for what may come');
+});
