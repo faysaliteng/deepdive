@@ -26,10 +26,25 @@ const out = process.env.SHOTS || '.'; fs.mkdirSync(out, { recursive: true }); co
     must(!/CAPTCHA/i.test(t), 'a CAPTCHA tick'); must(!/Open when I sign in/.test(t), 'opens at sign-in'); for (const w of ['Take it back', 'Privacy', 'Help']) must(t.includes(w), `no ${w}: ${t}`);
   });
   await check('history: a bad answer can be reported', async () => { await job('open the history of SwoopDive', [{ action: 'click', name: 'History' }, { action: 'wait', ms: 1200 }], 'history'); must(/Report it/.test(await words('SwoopDive')), await words('SwoopDive')); });
-  await check('the installed app does a job in Calculator', async () => {
-    await job('give SwoopDive a job', [{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'open Calculator, wait 2 s, type 12*34, press return' }, { action: 'click', name: 'Start' }], 'job');
-    const t = await until('Calculator', /\b408\b/, 40000); must(/\b408\b/.test(t), t);
-  });
+  // Who has the keyboard while it works, and what Calculator shows: a job that types into nothing looks like one that is done.
+  const trace = async (ms) => {
+    const t0 = Date.now(); const seen = []; let was = '';
+    while (Date.now() - t0 < ms) {
+      let f = null; let d = ''; try { f = await native.front(); } catch (e) { f = { front: { name: `(${e.message})` } }; } const a = (f && (f.front || f)) || {};
+      try { d = (/Display is [^|]*/.exec(await words('Calculator')) || ['no display yet'])[0].trim(); } catch (_) { d = 'not open'; }
+      const now = `${a.name || '?'}${a.title ? ` "${String(a.title).slice(0, 40)}"` : ''}, ${d}`; if (now !== was) { was = now; seen.push(`${((Date.now() - t0) / 1000).toFixed(1)} s ${now}`); }
+      if (/is 408\b/.test(d)) return { ok: true, seen }; await sleep(80);
+    }
+    return { ok: false, seen };
+  };
+  const rounds = Math.max(1, Number(process.env.ROUNDS) || 1);
+  for (let k = 1; k <= rounds; k++) {
+    await check(`the installed app does a job in Calculator${rounds > 1 ? `, ${k} of ${rounds}` : ''}`, async () => {
+      if (k > 1) { require('child_process').spawnSync('taskkill', ['/f', '/im', 'CalculatorApp.exe'], { stdio: 'ignore' }); await sleep(1500); }
+      await job('give SwoopDive a job', [{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'open Calculator, wait 2 s, type 12*34, press return' }, { action: 'click', name: 'Start' }], 'job');
+      const r = await trace(20000); console.log(r.seen.map((x) => `       ${x}`).join('\n')); must(r.ok, 'Calculator does not show 408');
+    });
+  }
   await sleep(2500); const last = await tools.call('swoopdive_start', { task: 'look at the screen', app: 'SwoopDive' }); keep('end', last); await tools.call('swoopdive_stop', {});
   console.log(bad ? `${bad} failed` : 'All good.'); await tools.close(); native.stop && native.stop(); setTimeout(() => process.exit(bad ? 1 : 0), 300);
 })();

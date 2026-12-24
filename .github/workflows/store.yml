@@ -66,7 +66,10 @@ jobs:
         shell: pwsh
         run: |
           $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k DisablePrivacyExperience 1 -Type DWord
-          Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5; exit 0
+          Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5
+          # Windows on GitHub's ARM machine opens a console of its own every 30 seconds (wsl.exe --update --confirm), which takes the keyboard in the middle of a check. It is kept from starting.
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger 'C:\Windows\System32\systray.exe'
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0
       - name: Signed and installed
         shell: powershell
         run: |
@@ -76,10 +79,12 @@ jobs:
           $tool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object FullName -match '\\(x64|arm64)\\' | Sort-Object FullName -Descending | Select-Object -First 1
           & $tool.FullName sign /fd SHA256 /sha1 $c.Thumbprint $pkg; if ($LASTEXITCODE) { exit 1 }
           Add-AppxPackage $pkg; Get-AppxPackage *SwoopDive* | Format-List Name, Version, Architecture, PackageFamilyName, InstallLocation
+          if ((Get-AppxPackage *SwoopDive*).Version -notmatch '^[1-9]\d*\.\d+\.\d+\.0$') { throw 'the Store takes no such number' }
       - name: It opens, asks, and does a job
         shell: powershell
         env:
           SHOTS: ${{ github.workspace }}\shots
+          ROUNDS: 5
         run: |
           $p = Get-AppxPackage *SwoopDive*; Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!SwoopDive"; Start-Sleep 12
           Get-Process SwoopDive | Select-Object Name, Id, MainWindowTitle, Path | Format-List
@@ -91,13 +96,17 @@ jobs:
         shell: powershell
         env:
           SHOTS: ${{ github.workspace }}\shots
-        run: node test/store-shots.js; exit 0
+        run: |
+          node test/store-shots.js
+          cmd /c "npm ci --prefix app --no-audit --no-fund 2>&1 & node app\node_modules\electron\install.js 2>&1"; $env:SWOOPDIVE_APP_TEST = Resolve-Path test\store-shots.js; $env:SWOOPDIVE_STORE = '1'; $env:SWOOPDIVE_APP_DATA = "$env:RUNNER_TEMP\box"; $env:SWOOPDIVE_APP_LOG = '1'
+          $e = Start-Process (Resolve-Path app\node_modules\electron\dist\electron.exe) app -PassThru -NoNewWindow; if (-not $e.WaitForExit(150000)) { $e.Kill() }; exit 0
       - name: Its parts start from inside the package
         if: always()
         shell: powershell
         run: |
           # As the job of a Claude Code on this computer needs it: another program of the package's own session starts SwoopDive's tools.
           $p = Get-AppxPackage *SwoopDive*; $exe = Join-Path $p.InstallLocation 'app\SwoopDive.exe'; $core = Join-Path $p.InstallLocation 'app\resources\app\core\bin\swoopdive.js'; Test-Path $exe, $core
+          if (Select-String -Path $core -SimpleMatch "argv.includes('--allow-captcha')" -Quiet) { throw 'the Store copy has the switch' }
           Set-Content in.txt '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' -Encoding ascii
           Set-Content try.cmd "@set ELECTRON_RUN_AS_NODE=1`r`n@`"$exe`" `"$core`" mcp < `"$PWD\in.txt`" > `"$PWD\out.txt`" 2>&1" -Encoding ascii
           Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId SwoopDive -Command cmd.exe -Args "/c `"$PWD\try.cmd`""; Start-Sleep 10
