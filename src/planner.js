@@ -115,7 +115,7 @@ function createLineReader() {
 
 /** The planner's contract. `chain` (Balanced / Fast) lets the model queue several steps whose targets are already on screen. */
 function systemPrompt({ maxCommands = MAX_COMMANDS_PER_TURN, chain = false } = {}) {
-  return `You are SwoopDive, the desktop agent inside Akron Code. You see one app's controls, or one web page's, as numbered elements and act on them.
+  return `You are SwoopDive, a desktop agent. You see one app's controls, or one web page's, as numbered elements and act on them.
 Rules:
 - Answer with commands only, one per line, at most ${maxCommands} per turn, no prose, no markdown.
 - Name controls by id (press e12, type e7 "text") or by their exact label (press "Save"). Prefer labels for keypads and lists of similar buttons; use ids when labels repeat. Use coordinates only for canvases with no elements.

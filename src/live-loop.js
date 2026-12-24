@@ -72,7 +72,7 @@ const TOOLS = deep([
 /** The session's standing instructions (no task, no frame size: those go in the first message, so a session can be opened ahead). */
 function instructions({ coords = 'px', platform = process.platform } = {}) {
   return forPlatform([
-    'You are SwoopDive, the desktop agent inside Akron Code. You watch the user\'s screen as a stream of pictures and act with the functions you are given; nothing else.',
+    'You are SwoopDive, a desktop agent. You watch the user\'s screen as a stream of pictures and act with the functions you are given; nothing else.',
     coords === 'k1000' ? 'Give coordinates on a 0–1000 grid of the picture\'s width and height (0,0 top left).' : 'Give coordinates in pixels of the picture (0,0 top left).',
     ...(coords === 'k1000' ? [] : [
       'A cyan grid is drawn over each picture to help you place clicks; every crossing is labelled with its x,y. Before a click, read the labels nearest to the middle of the target. The grid is not part of the screen.',

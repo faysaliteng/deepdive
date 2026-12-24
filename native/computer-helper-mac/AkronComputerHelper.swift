@@ -812,7 +812,7 @@ func targetApp(_ req: [String: Any]) throws -> NSRunningApplication {
     return ra
 }
 func requireTrust() throws {
-    if !AXIsProcessTrusted() { throw bad("not_trusted", "Akron Code is not trusted for Accessibility (System Settings › Privacy & Security › Accessibility).") }
+    if !AXIsProcessTrusted() { throw bad("not_trusted", "this program may not use the mouse and keyboard yet: allow it under Accessibility (System Settings › Privacy & Security › Accessibility).") }
 }
 func makeQuery(_ req: [String: Any]) -> AXQuery {
     let role = text(req["role"]).trimmingCharacters(in: .whitespaces)
