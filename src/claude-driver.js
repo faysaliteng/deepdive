@@ -172,4 +172,7 @@ function createClaudeDriver({ entry, tools = null, hands = 'calls', model = 'son
     close() { if (lines) lines.close(); if (live) this.stop(); const r = ready; ready = null; end(r); },
   };
 }
-module.exports = { answers, lastWord, outcome, createClaudeDriver, findClaude, envFor, plain, describe, RULES };
+/** One step in a line of the terminal: when, what, and if it was not done, why. */
+const told = (e, ms) => `${(ms / 1000).toFixed(1).padStart(6)} s  ${e.ok ? '' : 'not done: '}${e.command}${!e.ok && e.why ? ` (${String(e.why).replace(/\s+/g, ' ').trim().slice(0, 200)})` : ''}`;
+
+module.exports = { answers, lastWord, outcome, createClaudeDriver, findClaude, envFor, plain, describe, told, RULES };

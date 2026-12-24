@@ -88,7 +88,7 @@ function printEvent(e) {
 async function drive(driver, tools) {
   const app = String(flag('app', '') || ''); const t0 = Date.now(); const s = (ms) => (ms / 1000).toFixed(1);
   process.on('SIGINT', () => { driver.stop(); setTimeout(() => process.exit(130), 1500); });
-  const out = await driver.run({ task: app && app !== 'true' ? `${positional[0]} (in ${app})` : positional[0], onEvent: (e) => { if (e.kind === 'action') console.error(`${s(Date.now() - t0).padStart(6)} s  ${e.ok ? '' : 'not done: '}${e.command}`); } });
+  const out = await driver.run({ task: app && app !== 'true' ? `${positional[0]} (in ${app})` : positional[0], onEvent: (e) => { if (e.kind === 'action') console.error(require('../src/claude-driver').told(e, Date.now() - t0)); } });
   if (flag('json', false)) console.log(JSON.stringify(out, null, 2)); else { console.log(out.message); console.error(`${out.status}: ${out.actions} actions, ${s(out.ms)} s`); }
   driver.close(); if (tools) await tools.close(); setTimeout(() => process.exit(out.status === 'done' ? 0 : 1), 1600);
 }
