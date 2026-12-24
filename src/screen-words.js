@@ -92,7 +92,7 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   const front = snap ? ((snap.elements.find((e) => box && e.windowIndex && inside(e.center.x, e.center.y, box)) || {}).windowIndex || 0) : 0;
   // On Windows an open menu or list is a window of its own; it lies over the one in front and belongs to it.
   const up = new Set(((snap && snap.windows) || []).filter((w) => w.popup).map((w) => w.n)); const here = (e) => !front || !e.windowIndex || e.windowIndex === front || up.has(e.windowIndex);
-  const mine = snap ? snap.elements.filter(here) : [];
+  const mine = snap ? snap.elements.filter((e) => here(e) && !e.off) : []; // what a list has scrolled away has a place as well, but something else is seen there
   if (app) { const c = box ? [at(box.x, box.y), at(box.x + box.w, box.y + box.h)] : null; out.push(`In front: ${app}${snap.focusedWindow ? `, window "${cut(snap.focusedWindow, 80)}"` : ''}${c ? `, from ${c[0].join(',')} to ${c[1].join(',')}` : ''}.${snap.silent ? ' It does not answer: this program hangs.' : ''}`); parts.push({ kind: 'front', app, line: out[0] }); }
 
   // The controls. Of a browser's tabs only the one that is open: the others are nobody's business and only cost time. Tabs, a Close button or an address in the page itself are the page's.

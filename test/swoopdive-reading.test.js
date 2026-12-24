@@ -53,3 +53,12 @@ test('a heading or a cell that only holds a link of the same name: the link is t
   assert.deepStrictEqual(u.did.map((d) => d.slice(0, 4)), [['click', 'Rain in Oslo', 180, 218]], text(r));
   const below = buildSnapshot(raw([N(0, -1, 'AXWindow', 'News', 0, 30, 1200, 700), N(1, 0, 'AXHeading', 'Snow', 100, 900, 900, 30, { value: '2' }), N(2, 1, 'AXLink', 'Snow', 100, 906, 60, 24)])); assert.deepStrictEqual(below.away.map((e) => `${e.kind} ${e.label}`), ['link Snow'], 'out of sight it is one thing as well, and can be brought into view by its name');
 });
+
+test('a list that goes on under the edge of its window: what is scrolled away is not told as if it stood there; an open menu, a sheet larger than its window and a long text are', () => {
+  const list = (top, h) => [N(0, -1, 'AXWindow', 'Docs', 100, 100, 600, 300), N(1, 0, 'AXScrollArea', '', 100, 140, 600, top), N(2, 1, 'AXTable', '', 100, 140, 600, h), ...Array.from({ length: 12 }, (_, k) => [N(10 + 2 * k, 2, 'AXRow', '', 100, 140 + 30 * k, 600, 30), T(11 + 2 * k, 10 + 2 * k, `file${k}.txt`, 120, 147 + 30 * k)]).flat()];
+  const v = words([...list(180, 360), N(3, 0, 'AXButton', 'New', 110, 340, 60, 24)]); for (let k = 0; k < 12; k++) assert.strictEqual(v.includes(`file${k}.txt`), k < 6, `file${k}\n${v}`); assert.match(v, /"New" button/);
+  const s = buildSnapshot(raw(list(180, 360))); assert.ok(s.away.some((e) => e.label === 'file9.txt'), 'it can still be brought into view by its name');
+  const menu = words([...list(180, 360), N(50, 2, 'AXPopUpButton', 'Kind', 600, 300, 80, 20), N(51, 50, 'AXMenu', '', 600, 320, 120, 200), N(52, 51, 'AXMenuItem', 'Folders', 600, 440, 120, 22)]); assert.match(menu, /"Folders" menu item 660,451/);
+  const sheet = [N(0, -1, 'AXWindow', 'Letter', 300, 100, 400, 300), N(1, 0, 'AXSheet', '', 200, 130, 700, 460), N(2, 1, 'AXButton', 'Save', 800, 560, 80, 24)]; assert.match(words(sheet), /"Save" button 840,572/); assert.deepStrictEqual(buildSnapshot(raw(sheet)).away, []);
+  const long = words([N(0, -1, 'AXWindow', 'Letter', 0, 30, 800, 600), N(1, 0, 'AXScrollArea', '', 0, 80, 800, 550), N(2, 1, 'AXTextArea', 'Body', 0, 80, 800, 4000, { focused: true, value: 'Dear all' })]); assert.match(long, /Body.*400,355/, 'the place of a long text is the middle of what is seen of it');
+});

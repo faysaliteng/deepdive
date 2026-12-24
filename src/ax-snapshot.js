@@ -101,7 +101,17 @@ function buildSnapshot(raw, o = {}) {
   const inPage = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea' || q.url || q.nativeRole === 'Document') return true; return false; }; // of the page, not of the browser around it
   const rowOf = (n) => { for (let q = n, k = 0; q && k < 12; q = byIndex.get(q.p), k++) if (/^AX(Row|OutlineRow)$/.test(q.role)) return q.i; return -1; }; // the cells of one row belong together
   // Controls that are there, but scrolled out of view: nobody can click them now, but their app can bring them into view.
-  const outside = (n) => { if (n.off || !hasFrame(n)) return true; const w = windowOf(n); const c = center(n); return !!w && hasFrame(w) && (c.x < w.x || c.y < w.y || c.x > w.x + w.w || c.y > w.y + w.h); };
+  // What can be seen of something: the part inside every list or page that scrolls round it, and inside its window. A sheet or a popover may be larger than the window it hangs on.
+  const seenOf = (n) => { const r = { x: Number(n.x), y: Number(n.y), x2: Number(n.x) + Number(n.w), y2: Number(n.y) + Number(n.h), all: true }; const c = center(n);
+    for (let q = byIndex.get(n.p), k = 0; q && k < 200; q = byIndex.get(q.p), k++) {
+      if (q.role === 'AXMenu' && !inPage(q)) break; // an open menu lies over everything
+      const f = q.role === 'AXWindow' ? windowOf(n) : q; const last = /^AX(?:Window|Sheet|Popover)$/.test(q.role) || (q.role === 'AXScrollArea' && (byIndex.get(q.p) || {}).role === 'AXComboBox');
+      if ((last || q.role === 'AXScrollArea') && hasFrame(f)) { if (c.x < f.x || c.y < f.y || c.x > f.x + f.w || c.y > f.y + f.h) r.all = false; r.x = Math.max(r.x, f.x); r.y = Math.max(r.y, f.y); r.x2 = Math.min(r.x2, f.x + f.w); r.y2 = Math.min(r.y2, f.y + f.h); }
+      if (last) break;
+    } return r; };
+  // The middle of a long text or a large picture can lie far below its window: then the middle of what is seen of it is its place.
+  const partly = (n) => { const r = seenOf(n); return !r.all && r.x2 - r.x >= 40 && r.y2 - r.y >= 40 ? { x: Math.round((r.x + r.x2) / 2), y: Math.round((r.y + r.y2) / 2) } : null; };
+  const outside = (n) => n.off || !hasFrame(n) || (!seenOf(n).all && !partly(n));
   const away = nodes.filter((n) => n.role !== 'AXWindow' && !doubled.has(n) && (INTERACTIVE_ROLES.has(n.role) || TEXT_ROLES.has(n.role) || isPressable(n)) && !isSecureNode(n) && (labelOf(n) || n.value) && outside(n)).slice(0, 600).map((n) => { const w = windowOf(n); return { index: n.i, kind: TEXT_ROLES.has(n.role) ? 'text' : roleWord(n.role, n.subrole), label: labelOf(n) || clip(n.value, 60), windowIndex: w ? windows.indexOf(w) + 1 : 0, center: hasFrame(n) ? center(n) : null, row: rowOf(n) }; });
   // What lies on top (a sheet, a dialog of the page, an open list) and what has the keyboard is never what is left out when there is too much.
   const over = new Map(); const onTop = (n) => { if (!n) return false; if (over.has(n.i)) return over.get(n.i); over.set(n.i, false); const is = n.popup === true || (n.role !== 'AXWindow' && OVER.test(`${n.role} ${n.subrole || ''}`)) || (n.p >= 0 && onTop(byIndex.get(n.p))); over.set(n.i, is); return is; };
@@ -134,7 +144,7 @@ function buildSnapshot(raw, o = {}) {
       placeholder: n.placeholder || '',
       ident: n.ident || '',
       frame: { x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h) },
-      center: center(n),
+      center: partly(n) || center(n), ...(outside(n) ? { off: true } : {}),
       enabled: n.enabled !== false,
       focused: n.focused === true, ...(onTop(n) ? { over: true } : {}), ...(inPage(n) ? { page: true } : {}),
       secure,
