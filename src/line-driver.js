@@ -116,6 +116,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     const n = sent ? reader.steps.length : 0; const bad = (r.isError || r.waiting) && n ? Number((/^Step (\d+) of/.exec(got.said) || [0, n + 1])[1]) - 1 : Infinity; // waiting: that step is still going on, and nothing after it was begun
     if (n) did(reader.steps, r.isError || bad < n);
     for (let i = 0; i < n && i <= bad; i++) { const s = reader.steps[i]; const ok = i < bad; if (ok && s.action !== 'look') acted++; onEvent({ kind: 'action', command: describe(s), ms: i === n - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(got.said) }) }); }
+    if (r.waiting) acted++; // what waits for the user was begun all the same: an end needs its proof
     const o = outcome(got.said);
     if (o && o.over) {
       open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return end('stopped', 'You stopped it.'); if (o.over !== 'done') return end('failed', o.message || plain(got.said)); // also when the keyboard is the user's now, an app is not allowed, or the time is over

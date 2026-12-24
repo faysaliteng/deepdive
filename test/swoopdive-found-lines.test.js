@@ -187,3 +187,7 @@ test('found: a call that comes only with the whole answer at the end of the stre
   const m = { text: '', calls: [], used: null }; const read = require('../src/formats').openai.read(m); const call = { id: 'c1', type: 'function', function: { name: 'swoopdive_start', arguments: '{"task":"x"}' } };
   read({ choices: [{ delta: { content: 'I begin.' }, finish_reason: null }] }); read({ choices: [{ message: { role: 'assistant', content: 'I begin.', tool_calls: [call] }, finish_reason: 'tool_calls' }] }); assert.deepStrictEqual(m.calls.map((c) => [c.name, c.args]), [['swoopdive_start', '{"task":"x"}']]);
 });
+test('found: after a step that waited for the user the end needs its proof, as after any other step', async () => {
+  const still = { content: [{ type: 'text', text: 'Step 1 of 1: Still going: an approval dialog is waiting for the user. Call swoopdive_step with "look" to wait on.' }], waiting: true };
+  const { asked } = await drive({ tools: desk([still, 'Done.']) }, 'openai', ['click Pay\n', 'look\n', 'done | It is paid.\n', 'stop x\n'].map((t) => sent.openai([t], 'stop')), 'pay it'); assert.match(asked[3] || '', /Before the \| belong the words/);
+});
