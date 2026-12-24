@@ -63,7 +63,9 @@ function createStore({ dir, cipher = null }) {
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); jobs.saved = [{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100); writeSealed('jobs.bin', jobs); return jobs.saved[0]; },
     unsave(id) { jobs.saved = jobs.saved.filter((j) => j.id !== id); writeSealed('jobs.bin', jobs); },
     past(entry) { if (!settings.history) return; jobs.past = [entry, ...jobs.past].slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
-    forget() { jobs.past = []; writeSealed('jobs.bin', jobs); },
+    /** What is dealt with already in jobs over many things; it goes with the history. */
+    marks: { read: () => (settings.history ? jobs.marks || [] : null), write: (all) => { if (!settings.history) return; jobs.marks = all; writeSealed('jobs.bin', jobs); } },
+    forget() { jobs.past = []; jobs.marks = []; writeSealed('jobs.bin', jobs); },
   };
 }
 module.exports = { createStore, DEFAULTS };

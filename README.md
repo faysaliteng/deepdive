@@ -18,6 +18,9 @@ browsers, in one go and without questions, with a pointer of its own beside your
   solved all of them, 78 of 78 in three runs: Sonnet in 167 s, Opus in 192 s, Haiku in 248 s. With 0.9.1 before it: 128 of 130 in five runs. GPT-6.2 Sol solved 26 of 26 and
   Gemini 4 Hydrogen 25 of 26, one run each, no wrong click. [Run it yourself](#the-random-test): `npm run bench`.
 - **No questions.** Your prompt is the permission. What it names is done at once, sending included. Only before paying, and before deleting something for good that you never spoke of, it waits 3 seconds so you can stop it.
+- **It goes on until the job is done.** Your hand on the mouse is no stop: it waits until you let go and goes on by itself. Only Escape twice or the stop button ends a job.
+  In a job over many things, such as mails to answer or places to post to, it sees what is done already, skips it and takes the next one. One that cannot be done is skipped with its reason, and
+  the next job of that kind [knows about both](#jobs-over-many-things).
 - **It checks its own work.** "Done" counts only when the result stands on the screen or the file is there.
 - **You see everything it does.** The app it works in comes to the front. Its pointer goes to every place it clicks, presses the buttons of a calculator one by one
   and runs along with the text it writes. A small sign stands at the top of the screen as long as it works,
@@ -436,13 +439,13 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
-- **Voice.** Click the microphone, hold the keys of the small bar, or turn on "Hey SwoopDive" and just say it. When a job is done it keeps listening for a while, so you
+- **Voice.** Click the microphone, hold the keys of the small bar, or just say "Hey SwoopDive": with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
 - **The small bar.** Command+Shift+Space (Ctrl+Shift+Space on Windows) opens it over any app. You can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
 - **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history.
 - **The box.** At the right edge: what it does now and what it has done, with a button to stop. It is not in the pictures the AI gets, and can be turned off.
-- **History and settings.** Your last 50 jobs, encrypted, or no history at all; when it asks; pace; opening at sign-in.
+- **History and settings.** Your last 50 jobs and the list of [what is dealt with already](#jobs-over-many-things), encrypted, or no history at all; when it asks; pace; opening at sign-in.
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
 They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
@@ -479,6 +482,8 @@ Voice is off until you turn it on. The app then fetches one of two speech models
 | Precise | 560 MB | 45, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish | single words and names |
 
 - **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
+- **Always on standby.** With voice on, SwoopDive waits in the background for "Hey SwoopDive" as long as the app runs. Silence does not turn it off, and when the microphone or the speech engine goes away for
+  a moment, it takes it up again by itself. A red dot shows that the microphone is open. One tick in the settings turns the standby off.
 - **After a job it listens on**, for 45 seconds, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
   SwoopDive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
 - **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an
@@ -489,6 +494,16 @@ Voice is off until you turn it on. The app then fetches one of two speech models
   With the model loaded, the app needs about 0.85 GB of memory. With "Hey SwoopDive" off, it gives that back after five minutes without use.
 - **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), the ear for
   speech is Silero VAD (MIT), and all run in sherpa-onnx (Apache 2.0).
+
+## Jobs over many things
+
+"Answer all mails", "publish this in 20 directories", "rename these files": such a job goes on until everything is through, and no single thing ends it.
+
+- **Done is done.** As soon as one thing is through, SwoopDive puts it on a list: done, skipped or for later, with the reason. The next job of that kind starts with that list, so nothing is done twice.
+- **What cannot be done is skipped**, not fought with: it costs money you did not offer, the site wants no entries from programs, or something is missing that only you have. At the end you hear how many are done, how many were skipped and why.
+- **A number counts.** Asked for 20, it does not stop at 7 without looking for more.
+- **Where the list is.** On your computer only, names and reasons, no page text, for 90 days. In the app it is part of the encrypted history and goes with it. For Claude and the terminal it is `marks.json` in the folder
+  `.swoopdive`; `npx swoopdive marks` shows it and `npx swoopdive marks clear` empties it. The part a job needs goes to your AI together with the job.
 
 ## From Deepdive to SwoopDive
 
@@ -601,7 +616,7 @@ API key is needed. This is one picture per step, not the live stream described b
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
   and SwoopDive's own pointer, which goes to every place it clicks or types and makes a wave there. Neither is in Claude's pictures, and clicks go through both.
-- Nothing is written to disk and no port is opened. On macOS the host app needs Accessibility and Screen Recording.
+- No port is opened. The only thing written to disk is the short list of [what is dealt with already](#jobs-over-many-things) in jobs over many things. On macOS the host app needs Accessibility and Screen Recording.
 
 ## Its own pointer
 

@@ -14,6 +14,7 @@ const LIMITS = { whole: 280, open: 650, more: 1000 }; // ms of silence
 const HANG = 100; // the detector says "silent" this long after the last sound
 const BEFORE = 300; const AFTER = 300; // silence kept or added around speech: the models miss words without it
 const LOOK = 250; // hands-free: the pause after which a sentence is looked at
+const PEEK = 3000; // hands-free: a sentence that goes on longer is also looked at while it goes on, so that a name at its beginning is heard however long it gets
 const NOTHING = 7000; const LONGEST = 60000; const WINDOW = 12000; // no word at all; one turn; what is kept of a sentence nobody called us in
 
 /**
@@ -73,7 +74,15 @@ function createEars({ vad, write, emit, platform = process.platform, clock = () 
       if (!t.on && covers(t)) turn = null; else if (!running && (!t.on || at - Math.max(t.asked, t.first) > ms(800))) ask(t);
       return;
     }
-    if (t.on || quiet < LOOK) return;
+    if (t.on) {
+      if (t.upto > (t.peeked || 0)) { // the look from a moment ago is there: called by name? Then the sentence goes on as a turn of ours, from what follows the name.
+        t.peeked = t.upto; const so = called(t.text);
+        if (so != null) { t.id = `w${++made}`; t.mode = 'tap'; t.called = true; t.start = at; t.text = so; emit({ kind: 'wake', id: t.id }); emit({ kind: 'speech', id: t.id }); if (so) emit({ kind: 'partial', id: t.id, text: so }); return; }
+      }
+      if (!running && at - Math.max(t.asked, t.first) > ms(Math.max(PEEK, cost * 15))) ask(t);
+      return;
+    }
+    if (quiet < LOOK) return;
     if (!covers(t)) { if (!running) ask(t); return; }
     const { text } = t; const rest = called(text);
     if (isStop(text)) { turn = null; emit({ kind: 'stop', text }); return; }

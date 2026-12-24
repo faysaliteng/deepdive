@@ -12,6 +12,7 @@
  *
  * A step that has more to it may be written as JSON, with the fields of swoopdive_step.
  */
+const { readMark } = require('./marks');
 const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 
 const HANDS = `You write only lines like these, one action per line, no other words, no markdown:
@@ -38,6 +39,7 @@ wait Your order            until these words stand on the screen
 wait gone Loading          until they have left (wait: until something changes, comes or goes away again, 1.5 s at most: the best one between lines when you do not know how long it takes; wait 700: exactly so many ms, only for what goes by the clock). Before a click by name no wait is needed, and after your last line neither wait nor look: the next screen comes by itself as soon as it shows what you did
 look                       you get a picture of the screen (look 300 400: that place enlarged)
 note Shop A 12.50          keeps something you will need later: in a long job what you read before is no longer there
+mark done Uneed            in a job over many things: this one is through (mark skip SaaSHub | takes no entries from AI agents   it cannot be done, and why; mark later Fazier | waits for a mail)
 done Order 77 | It is ordered.   every part of the job is done, and it is over when the words before | stand on the screen; the sentence after it is read aloud to the user
 stop It is sold out.       it cannot be done`;
 
@@ -77,13 +79,14 @@ function keysOf(t) {
 }
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
 function fromJson(a) {
-  if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note) ? { steps: all.flatMap((x) => x.steps) } : null; }
+  if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note && !x.mark) ? { steps: all.flatMap((x) => x.steps) } : null; }
   if (!a || typeof a !== 'object' || typeof a.action !== 'string') return null; const pt = (p) => (Array.isArray(p) ? p : p && typeof p === 'object' ? [p.x, p.y] : null); const from = pt(a.from); const to = pt(a.to);
   if (ACTIONS.test(a.action)) { if (a.action === 'drag' && a.x == null && from && to) { const { from: _f, to: _t, ...rest } = a; return { steps: [{ ...rest, x: from[0], y: from[1], x2: to[0], y2: to[1] }] }; } return { steps: [a.action === 'wait' && a.ms != null && !a.text ? { ...a, full: true } : a] }; }
   const held = /^(?:press|longpress)$/i.test(a.action) && (a.x != null || a.name != null) ? Number(a.press != null ? a.press : a.ms != null ? a.ms : a.x != null ? a.value : NaN) : 0;
   if (held > 0) { const { action: _a, value: _v, ms: _m, ...rest } = a; return { steps: [{ ...rest, action: 'click', press: Math.max(50, Math.min(10000, held)) }] }; }
   const c = Object.fromEntries(['if', 'unless', 'until'].filter((k) => a[k]).map((k) => [k, a[k]])); const text = a.value != null ? a.value : a.text;
   if (/^fill$/i.test(a.action) && text != null && (a.name != null || a.x != null)) { const x = fillIn(a.x != null ? { x: a.x, y: a.y } : { name: String(a.name) }, real(text)); return { steps: under(x.steps, c) }; }
+  if (/^mark$/i.test(a.action)) return readLine(`mark ${a.state || 'done'} ${a.item || a.name || a.text || ''}${a.why ? ` | ${a.why}` : ''}`);
   const more = a.name != null && (a.value != null || a.text != null) ? `${a.name} = ${a.value != null ? a.value : a.text}` : a.name != null ? a.name : a.x != null ? `${a.x} ${a.y}` : a.text != null ? a.text : a.app != null ? a.app : ''; const x = readLine(`${a.action} ${/^(?:note|done|stop)$/i.test(a.action) ? String(more).replace(/\s*\n\s*/g, '; ') : more}`.trim()); return x && x.steps && x.steps.length ? { steps: under(x.steps, c) } : x && (x.end || x.note) ? x : null;
 }
 const plainQuotes = (v) => { const q = /^"(.*)"$/.exec(v.trim()); return q && !q[1].includes('"') ? q[1] : v; };
@@ -124,6 +127,7 @@ function readLine(line) {
     case 'look': { const p = AT.exec(t.replace(/^at\s+/i, '')); return step({ action: 'look', ...(p ? { x: +p[1], y: +p[2] } : {}) }); }
     case 'react': { const m2 = /^(?:(change)\s+)?(?:(-?\d+)[ ,]+(-?\d+)|([a-z]+(?: [a-z]+)?))?(?:\s*(?:x|×|times)\s*(\d+))?(?:\s+key\s+(\S+))?$/i.exec(t); if (!m2 || (!m2[2] && !m2[4])) return null; const times = m2[5] ? +m2[5] : 1; return step({ action: 'react', ...(m2[2] ? { x: +m2[2], y: +m2[3] } : { color: m2[4].toLowerCase() }), times, ms: Math.min(120000, 20000 + times * 2000), ...(m2[1] ? { when: 'change' } : {}), ...(m2[6] ? { combo: m2[6] } : {}) }); }
     case 'steer': { const q = /^(-?\d+)[ ,]+(-?\d+)\s*(?:->|→|>|\bto\b)\s*(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?(?:\s+keys?\s+(\w+))?$/i.exec(t); if (!q) return null; const n = q[5] ? +q[5] : 1; const w = /^wasd$/i.test(q[6] || ''); return step({ action: 'react', when: 'steer', x: +q[1], y: +q[2], x2: +q[3], y2: +q[4], combo: w ? 'w' : 'up', times: n, ms: Math.min(120000, 30000 + n * 10000), ...(w ? { keys: 'wasd' } : {}) }); }
+    case 'mark': { const k = readMark(t); return k ? { steps: [], mark: k } : null; }
     case 'note': { const n = t.replace(/^:\s*/, ''); return n ? { steps: [], note: n.slice(0, 300) } : null; }
     case 'done': { const d = rest.replace(/^\s*\|(?=[^|]*[^|\s][^|]*\|)/, ''); const i = d.indexOf('|'); return { end: { how: 'done', proof: bare(i < 0 ? d.trim() : d.slice(0, i)), say: i < 0 ? '' : d.slice(i + 1).trim() } }; } // "done | words | sentence" as well
     case 'stop': return { end: { how: 'stop', say: t } };
@@ -135,7 +139,7 @@ function readLine(line) {
 const COUNTS = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:(?:if|unless|until)\b.*?:\s+)?(?:fill|pick|set|drag)\s/;
 /** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; stuck: the last of them was one that the others count on; notes: what it wants to keep. */
 function createLineReader() {
-  let from = 0; let bar = false; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], feed };
+  let from = 0; let bar = false; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], feed };
   function feed(all, over = false) {
     const text = String(all || '');
     for (;;) {
@@ -143,8 +147,8 @@ function createLineReader() {
       const line = text.slice(from, i); from = i + 1; const x = readLine(line);
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
       if (r.end) { if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
-      if (r.stuck && !(x && x.note)) continue;
-      if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
+      if (r.stuck && !(x && x.note)) continue; // a mark behind a line that was not done says nothing
+      if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else for (const s of x.steps) { r.steps.push(s); r.from.push(line.trim()); }
     }
     return r;
   }

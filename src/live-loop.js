@@ -689,6 +689,26 @@ function createLiveLoop(deps = {}) {
     };
     /** The words and controls of the last look, to tell later what has come up since. */
     const wordsNow = () => new Set((((r.lastView && r.lastView.v && r.lastView.v.snapshot) || {}).elements || []).filter((e) => e.label && /text|heading|button|link|alert|dialog/.test(e.kind) && !/field|area/.test(e.kind)).map((e) => String(e.label)));
+    /**
+     * An entry of an open list that lies past the edge of the screen, as in a long list of times: the list is rolled until it is in view, as a person
+     * does. The wheel does it where SwoopDive has the real pointer; an open menu does not listen to a wheel of its own pointer, but it goes to the entry whose first letters are typed.
+     */
+    const rollList = async (name, e) => {
+      const m = frameMeta || {}; const h = m.pointsHeight || (m.height ? m.height / (m.scale || 1) : 0); if (!h || !e.frame || !(e.frame.h > 0)) return e;
+      const top = (m.originY || 0) + 50, bottom = (m.originY || 0) + h - 26; const inView = (y) => y >= top && y <= bottom; if (inView(e.center.y) || (r.scope && r.scope.crop)) return e; // a picture of one window only says nothing about where the screen ends
+      const again = async () => { r.changedAt = now(); const all = ((await appSnapshot().catch(() => null)) || {}).elements || []; const own = all.filter((x) => /menu item/.test(x.kind) && x.center && (bears(x, name) || isNamed(x, name))); return own.length === 1 ? own[0] : null; };
+      const done = (by) => { r.scrolled++; log({ kind: 'rolled', name, by }); return e; };
+      let per = e.frame.h; // how far one turn of the wheel takes the list
+      for (let k = 0, still = 0; !r.beside && typeof native.scroll === 'function' && k < 40 && still < 3 && stillGood() && !r.paused; k++) {
+        const y = e.center.y; const down = y > bottom; const n = Math.max(1, Math.min(12, Math.ceil((down ? y - bottom : top - y) / per))); const at = { x: Math.round(e.center.x), y: Math.round(down ? bottom - e.frame.h * 2 : top + e.frame.h * 2) };
+        try { if (!k && native.move) await native.move(at); await native.scroll({ dx: 0, dy: down ? -n : n }); } catch (_) { break; }
+        await sleep(60); const n2 = await again(); if (!n2) return null; const went = Math.abs(n2.center.y - y); if (went < 1) still++; else { still = 0; per = Math.max(2, went / n); } e = n2; if (inView(e.center.y)) return done('wheel');
+      }
+      const label = String(e.label || '').trim(); if (!label || label.length > 60 || !stillGood() || r.paused) return null;
+      try { await native.type({ text: label, keyDelayMs: 0 }); } catch (_) { return null; }
+      for (let k = 0; k < 6 && stillGood() && !r.paused; k++) { await sleep(60); const n2 = await again(); if (!n2) return null; e = n2; if (inView(e.center.y)) return done('letters'); }
+      return null;
+    };
     const byItsName = async (name) => {
       let near = []; let many = 0; let covers = null; let count = 0; let grewAt = now(); let shown = false; let whole = 0; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
       for (const t1 = now(); stillGood() && !r.paused;) {
@@ -702,6 +722,7 @@ function createLiveLoop(deps = {}) {
         // It is there but greyed out: something is still going on, or still missing. A person waits a moment, and does not press it for nothing.
         const gray = own.length ? [] : ((snap && snap.elements) || []).filter((e) => e.enabled === false && e.label && e.center && hereabouts(e) && (bears(e, name) || isNamed(e, name)));
         if (gray.length === 1) { const st = now() - t1 > 1500 ? await watcher.status() : null; if (now() - t1 > 5000 || (st && st.stillMs >= 1500)) return { why: `"${name}" is there, but greyed out: something is still missing before it can be used` }; await sleep(80); continue; }
+        if (own.length === 1 && /menu item/.test(own[0].kind)) { const there = await rollList(name, own[0]); if (!there) return { why: `"${name}" is in the open list, but ${own[0].center.y < (frameMeta.originY || 0) + 60 ? 'above' : 'below'} the edge of the screen, and the list did not roll there. Go to it with the arrow keys or its first letters, then Return` }; own[0] = there; }
         if (own.length === 1) {
           const c = own[0].center; const hit = await elementAt(c); const el = elFromHit(hit);
           if (!hit || !hit.hit || bears(el, name) || isNamed(el, name) || sameRect(el.frame, own[0].frame) || caption(el, own[0])) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el, state: /segment|check|radio|switch|toggle/.test(own[0].kind) && /^[01]$/.test(String(own[0].value)) ? own[0].value === '1' : null };

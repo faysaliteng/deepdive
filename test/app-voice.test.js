@@ -313,3 +313,13 @@ test('standby: when the user has the mouse for a while, a job that was spoken as
   assert.deepStrictEqual(x.kinds('speak').slice(before).map((e) => /let go of the mouse/i.test(e.text)), [true]); x.voice.close();
   const y = desk({ busy: true }); y.voice.aloud({ kind: 'started', task: 'typed' }); y.voice.aloud({ kind: 'paused', still: true }); assert.strictEqual(y.kinds('speak').length, 0, 'a typed job stays silent'); y.voice.close();
 });
+
+test('standby: a job said in one long breath is heard from its name on, however long it gets', async () => {
+  const long = 'Schedule a meeting of thirty minutes called Kick-off with Mia Brandt and Erik Lindqvist on Tuesday the twelfth of January twenty twenty-seven at the first time from nine on when both of them are free and tell me when it is please thank you'.split(' ');
+  const a = room(); a.ears.wake(true); await a.play(20000, 'Hey', 'SwoopDive.', ...long, 2500);
+  assert.ok(long.length * 300 > 12500, 'longer than what is kept of talk that is not for us'); assert.strictEqual(a.of('wake').length, 1); assert.strictEqual(a.of('final').length, 1); assert.strictEqual(a.of('final')[0].text, long.join(' ')); assert.strictEqual(a.of('passed').length, 0);
+  assert.ok(a.of('final')[0].t > a.of('wake')[0].t + 8000, 'its bar is there while the user still speaks');
+  const b = room(); b.ears.wake(true); await b.play(500, ...Array.from({ length: 60 }, (_, i) => `word${i}`), 1500); assert.deepStrictEqual([b.of('wake').length, b.of('final').length, b.of('partial').length], [0, 0, 0], 'long talk that is not for it stays unheard'); assert.ok(b.calls <= 8, `${b.calls} looks`);
+  const c = room(); c.ears.wake(true); await c.play(500, ...Array.from({ length: 50 }, (_, i) => `word${i}`), 'hey', 'SwoopDive,', ...long, 2500); assert.strictEqual((c.of('final')[0] || {}).text, long.join(' '), 'also when it is called in the middle of a talk');
+  const d = room({ slow: 700 }); d.ears.wake(true); await d.play(500, 'Hey', 'SwoopDive.', ...long, 4000); assert.strictEqual((d.of('final')[0] || {}).text, long.join(' '), 'and on a slow computer');
+});
