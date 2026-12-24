@@ -277,6 +277,14 @@ npm run bench -- --browser Safari  # in this browser instead of your default one
 npm run bench -- --by-hand         # only opens the page: try it yourself, or with another program
 ```
 
+### Test it yourself, or test your own program
+
+These tests are a repository of their own, for any program that uses a computer with mouse and keyboard: **[AI Computer Use Benchmark Test](https://github.com/faysaliteng/ai-computer-use-benchmark-test)**.
+The random pages, the office job, nine everyday jobs in real Mac apps (Word, VS Code, Preview, QuickTime Player, Safari) and seven faults of a Windows PC to be mended. Every run is drawn from a seed, a
+referee outside the program judges, and nothing but Node has to be installed.
+
+If you make such a program, run it and show the result, good or bad: [how to share one](https://github.com/faysaliteng/ai-computer-use-benchmark-test#share-a-result). Results of other people on new draws are worth more than ours, for SwoopDive too.
+
 ### Jobs in real apps
 
 **Whole jobs with an AI**, from the prompt to the checked result: DeepSeek V4.1 Flash on the same Mac, 23 December 2026, everything run in one go. All 12 came out right.
@@ -296,7 +304,21 @@ Try it: `node bin/swoopdive.js run "work out 63 times 27 in Calculator" --model 
 
 **It works on Windows:** [every change](https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml) goes through 40 checks with Calculator, Notepad, Edge, File Explorer and a terminal on both systems, with pictures.
 
-**Long jobs:** [the films above](#see-it-work), with a real clock in the corner.
+**One long job:** nine jobs in one prompt, one after the other without a stop, on the Mac: an appointment, a meeting with an invitation, a mail to answer, an app to install, a small program in VS Code, a mistake to find
+in another one, a Word document, a photo and a film. 24 December 2026, a version shortly before 0.10, on a Claude plan with the least thinking; everything made up, judged from the files and pages:
+
+| AI | Right | Time |
+| --- | --- | --- |
+| Claude Sonnet 5.6 | 9 of 9 | 224 s |
+| Claude Sonnet 5.6 | 9 of 9 | 220 s |
+| Claude Sonnet 5.6 | 7 of 9 | 188 s |
+| Claude Sonnet 5.6 | 9 of 9 | 238 s |
+| Claude Opus 5.6 | 9 of 9 | 322 s |
+LONGRIVALS
+In the run with 7 of 9, SwoopDive let the app it dragged go beside its folder; that has been repaired. The other miss was a mistake of our test: VS Code opened a folder of an earlier one. Two more runs are not in the
+table: one was disturbed by another check of ours on the same Mac (9 of 9, 255 s), and one with Opus we ended by mistake after 157 s, with 6 of the 9 done.
+
+**Long jobs as films:** [above](#see-it-work), with a real clock in the corner.
 
 The films are single runs, not averages. **Not proven yet:** it has never run on a Windows 10 or 11 PC, and nobody has run it through a large public test such as OSWorld yet.
 
