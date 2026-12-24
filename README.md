@@ -577,8 +577,6 @@ API key is needed. This is one picture per step, not the live stream described b
 - **One-time codes.** SwoopDive types one-time and verification codes itself. Card numbers stay yours to type, and it holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
-- An "I am not a robot" check is your part: SwoopDive stops there, says so on its sign, and goes on when you have done it. Whether it may answer such checks itself is up to you:
-  a tick in the settings of the app, or `--allow-captcha` after `swoopdive mcp` and `swoopdive run`. It is off unless you turn it on, and many websites do not allow programs to do it.
 - **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
   and SwoopDive's own pointer, which goes to every place it clicks or types and makes a wave there. Neither is in Claude's pictures, and clicks go through both.
 - Nothing is written to disk and no port is opened. On macOS the host app needs Accessibility and Screen Recording.
