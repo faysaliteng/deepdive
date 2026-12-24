@@ -8,14 +8,15 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, box: true, boxStays: true };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', approvals: 'task', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', openAtLogin: false, history: true, speak: false, captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceWhy: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
 const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'claude' is the Claude Code of this computer
 const ALLOWED = { backend: [...LIVE, 'service', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], voiceModel: ['quick', 'precise'], voiceLanguage: require('./voice').LANGUAGES };
 const HISTORY = 50;
 /** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
 const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey|hei|hi|hallo|hello|ok|okay) (?=\S)/i, '').slice(0, 24).trim(); return (n.match(/\p{L}/gu) || []).length > 1 ? n : 'SwoopDive'; };
 
-function createStore({ dir, cipher = null }) {
+/** `shop`: the copy from the Microsoft Store. It has no tick for CAPTCHAs, whatever stands in its file. */
+function createStore({ dir, cipher = null, shop = false }) {
   const at = (f) => path.join(dir, f);
   const write = (f, data) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${at(f)}.new`; fs.writeFileSync(tmp, data, { mode: 0o600 }); fs.renameSync(tmp, at(f)); };
   let refused = false; const unread = new Set();
@@ -49,7 +50,7 @@ function createStore({ dir, cipher = null }) {
       else if (k === 'callName') out.callName = nameOf(v); else if (k === 'nameSpelled') out.nameSpelled = (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x && x.length < 41).slice(0, 12);
       else out[k] = typeof v !== typeof d || (ALLOWED[k] && !ALLOWED[k].includes(v)) ? d : v;
     }
-    if (!out.services.some((x) => x.id === out.service)) out.service = '';
+    if (!out.services.some((x) => x.id === out.service)) out.service = ''; if (shop) out.captcha = false;
     return out;
   }
   const keyed = (b) => LIVE.includes(b) || /^service:[a-z0-9]{1,40}$/.test(b);

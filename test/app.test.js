@@ -55,9 +55,9 @@ test('app: Claude gets one more tool, keeps its other settings and a copy of the
   assert.strictEqual(claude.commandLine(entry, 'darwin'), "claude mcp add --scope user swoopdive --env ELECTRON_RUN_AS_NODE=1 -- '/a b/SwoopDive' '/x/swoopdive.js' 'mcp'");
 });
 
-function setup({ on = true, answer = null, chat = null, local = null } = {}) {
+function setup({ on = true, answer = null, chat = null, local = null, shop = false } = {}) {
   const x = { events: [], calls: [], runs: [], stops: [], made: [], away: 0, back: 0, dir: temp() };
-  x.store = createStore({ dir: x.dir, cipher });
+  x.store = createStore({ dir: x.dir, cipher, shop });
   const kept = new Map([['shop.example|sam', 'S3cret-of-sam']]); x.copied = []; x.vault = { list: () => [...kept.keys()].map((k) => ({ site: k.split('|')[0], user: k.split('|')[1], at: 1, old: false })), reveal: async (a, b) => kept.get(`${a}|${b}`) || null, remove: async (a, b) => kept.delete(`${a}|${b}`) };
   const core = { secrets: require('../src/secrets'), services: { ...services, ...(local ? { findLocal: async () => local } : {}) },
     createRealtime: (o) => ({ ...o, model: o.model || 'usual', available: () => true, open: async () => { if (/bad/.test(o.apiKey)) throw new Error('invalid api key'); return { close() {} }; } }),
@@ -66,7 +66,7 @@ function setup({ on = true, answer = null, chat = null, local = null } = {}) {
   if (chat) Object.assign(core, { baseOf, listModels: async (o) => { x.asked = o; return ['b', 'a']; }, findDoor: async (o) => ({ base: baseOf(o.baseUrl), format: /claude|anthropic/.test(o.baseUrl) ? 'anthropic' : 'openai', sees: !/words/.test(o.model), model: o.model, ms: 5, ok: true, ...(await chat(o)) }), createChatDriver: (o) => { baseOf(o.baseUrl); const d = { o, name: services.nameOf(o.baseUrl), model: o.model, busy: () => !!d.end, warm() {}, close() {}, stop: () => { d.end({ status: 'stopped', message: 'You stopped it.' }); }, steer: (t) => { x.word = t; return { ok: true }; }, test: async () => chat(o), run: ({ task, onEvent }) => new Promise((res) => { x.chat = d; onEvent({ kind: 'started', task }); d.end = (e) => { d.end = null; onEvent({ kind: 'ended', ...e }); res(e); }; }) }; x.chat = x.chat || d; return d; } });
   const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => ({ hud: {}, emit: f }), askWithDialog: async () => false,
     createSwoopDiveTools: (o) => ({ ...(x.toolsFor = [...(x.toolsFor || []), o.approvals], {}), call: async (name, a) => { x.calls.push([name, a]); return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 3, 1000×600 pixels.' }] }; }, close: async () => {} }) };
-  x.service = createService({ vault: x.vault, copy: (t) => x.copied.push(t), core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
+  x.service = createService({ shop, vault: x.vault, copy: (t) => x.copied.push(t), core, tools, store: x.store, cipher, dir: temp(), emit: (e) => x.events.push(e), away: async () => { x.away++; }, back: () => { x.back++; }, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on, why: 'why' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') });
   return x;
 }
 const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(f()); };
@@ -181,6 +181,20 @@ test('app: a password of the job is covered in what the AI says at the end, on t
   const back = x.back; x.store.past = () => { throw new Error('ENOSPC'); }; await x.service.call('run', { task: 'scroll down' }); await until(() => !x.service.busy() && x.back === back + 1);
 });
 
+test('app: the version from the Microsoft Store asks once before an AI sees the screen, the yes can be taken back, and it has no CAPTCHA tick', async () => {
+  const x = setup({ shop: true }); const c = x.service.call; let s = await c('state'); assert.deepStrictEqual([s.shop, s.agreed, s.who], [true, false, '']);
+  assert.strictEqual((await c('saveKey', { key: KEY })).ok, true); assert.strictEqual((await c('state')).who, '', 'a key alone is no yes');
+  let r = await c('run', { task: 'tidy my desktop' }); assert.deepStrictEqual([r.ok, r.needsYes, r.needsKey], [false, true, undefined]); assert.match(r.error, /say yes/);
+  r = await c('tell', { text: 'tidy my desktop' }); assert.strictEqual(r.needsYes, true, 'nor from the bar'); assert.strictEqual(x.runs.length + x.away, 0);
+  r = await c('run', { task: 'open Calculator, type 12*34' }); assert.deepStrictEqual([r.ok, r.quick], [true, true], 'a simple command needs no AI'); await until(() => !x.service.busy()); assert.strictEqual(x.runs.length, 0);
+  await c('set', { agreed: 'yes' }); assert.strictEqual((await c('state')).agreed, false, 'only a real yes counts');
+  await c('set', { agreed: true }); s = await c('state'); assert.deepStrictEqual([s.agreed, s.who], [true, 'openai']); assert.strictEqual((await c('run', { task: 'tidy my desktop' })).ok, true); await until(() => x.runs.length);
+  await c('set', { agreed: false }); await until(() => !x.service.busy()); assert.strictEqual(x.stops.length, 1, 'the running job stops'); assert.strictEqual((await c('run', { task: 'tidy my desktop' })).needsYes, true);
+  await c('set', { captcha: true }); assert.strictEqual(x.store.settings().captcha, false); fs.writeFileSync(path.join(x.dir, 'settings.json'), JSON.stringify({ captcha: true })); assert.strictEqual(createStore({ dir: x.dir, cipher, shop: true }).settings().captcha, false, 'also not from an older file');
+  assert.match((await c('connect')).error, /cannot be connected/);
+  const usual = await setup().service.call('state'); assert.deepStrictEqual([usual.shop, usual.agreed], [false, true], 'the other downloads are as before');
+});
+
 test('app: the CAPTCHA tick is off until the user sets it; then every way of working has it, and the entry in Claude follows', async () => {
   const x = setup(); const c = x.service.call; assert.strictEqual(x.store.settings().captcha, false); assert.strictEqual(createStore({ dir: temp(), cipher: null }).settings().captcha, false);
   await c('connect'); let s = await c('state'); assert.strictEqual(s.claude.connected, true); assert.ok(!s.claude.line.includes('--allow-captcha'));
@@ -189,4 +203,12 @@ test('app: the CAPTCHA tick is off until the user sets it; then every way of wor
   await c('set', { captcha: false }); s = await c('state'); assert.ok(!s.claude.line.includes('--allow-captcha')); assert.strictEqual(s.claude.current, true);
   const page = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'index.html'), 'utf8'); assert.match(page, /<input type="checkbox" id="captcha">/); assert.ok(!/id="captcha"[^>]*checked/.test(page));
   assert.match(page.match(/id="captcha">([^<]*)/)[1], /CAPTCHA/, 'with this word in it SwoopDive hands the tick to the user instead of setting it itself');
+});
+
+test('the package for the Microsoft Store: the same files, its own identity, all three names or none', () => {
+  const { storeConfig } = require('../app/store.cjs'); const { build } = require('../app/package.json'); const c = storeConfig({});
+  assert.deepStrictEqual(c.files, build.files); assert.strictEqual(c.afterPack, build.afterPack); assert.deepStrictEqual(c.win.target, [{ target: 'appx', arch: ['x64', 'arm64'] }]); assert.match(c.appx.identityName, /Test$/); assert.deepStrictEqual(c.appx.capabilities, ['runFullTrust', 'microphone']);
+  const all = { SWOOPDIVE_STORE_IDENTITY: 'A.B', SWOOPDIVE_STORE_PUBLISHER: 'CN=1', SWOOPDIVE_STORE_PUBLISHER_NAME: 'A' }; assert.deepStrictEqual([storeConfig(all).appx.identityName, storeConfig(all).appx.publisher], ['A.B', 'CN=1']);
+  assert.throws(() => storeConfig({ ...all, SWOOPDIVE_STORE_PUBLISHER: '' }), /not complete/); assert.throws(() => storeConfig({ ...all, SWOOPDIVE_STORE_PUBLISHER: '1' }), /CN=/);
+  for (const f of ['StoreLogo', 'Square150x150Logo', 'Square44x44Logo', 'Wide310x150Logo', 'SplashScreen']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'app', 'icons', 'appx', `${f}.png`)), f);
 });

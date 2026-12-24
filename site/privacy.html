@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwoopDive: privacy</title>
+<meta name="description" content="What SwoopDive sends to the AI you choose, what stays on your computer, and what its maker gets: nothing.">
+<link rel="canonical" href="https://swoopdive.com/privacy.html">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#eef8f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#071a2c" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="brand" href="index.html"><img src="logo.svg" alt="" width="34" height="34">SwoopDive</a>
+  <nav aria-label="Page">
+    <a class="git" href="https://github.com/faysaliteng/swoopdive">GitHub</a>
+  </nav>
+</header>
+<main id="main" class="text">
+  <section>
+    <h1>Privacy</h1>
+    <p class="fine">For the SwoopDive app and this website. Last changed on 24 December 2026.</p>
+    <p class="lead">SwoopDive's maker gets nothing from you: no account, no statistics, no crash reports. The AI you choose does get to see your screen while a job runs. That is how it works, so here it is in detail.</p>
+
+    <h2>What goes to the AI you choose</h2>
+    <p>While a job runs, these go to the AI service that you have set up, and to no other:</p>
+    <ul>
+      <li>the words of your job, and what you write or say to SwoopDive while it works. A password that you put into a job is among them;</li>
+      <li>the names of the windows, buttons and texts on your screen, and pictures of the whole screen when words are not enough;</li>
+      <li>what SwoopDive did, so that the AI knows what comes next.</li>
+    </ul>
+    <p>Password fields are blacked out in the pictures. Everything else that stands on the screen can be seen, private things of yours and of other people too. Close what the AI must not see before you start a job.</p>
+    <p>Which service it is, you decide, for example Anthropic, OpenAI or Google, with your own key or plan. What it keeps, and for how long, stands in its own privacy policy. With a model on your own computer (Ollama, LM Studio and others) nothing leaves the computer.</p>
+    <p>When no job runs, nothing is sent. Simple commands such as "open Calculator" run without any AI.</p>
+
+    <h2>Your yes, and how to take it back</h2>
+    <p>The version from the Microsoft Store asks you once, before the first job with an AI, whether the AI may see your screen. You take that back in Settings with one click; a job that is running then stops. In every version you can remove your AI's key under "AI and keys", and end a job with Escape twice.</p>
+
+    <h2>Your voice</h2>
+    <p>Voice is off until you turn it on. Your computer turns the sound into text by itself. The sound is not stored and not sent. The text of a job goes to the AI like a typed one. With "Always on standby" the microphone stays on and waits for the name; a red dot shows it, and what is not meant for SwoopDive is forgotten at once.</p>
+    <p>If you teach it your voice, a row of numbers that describes the voice is kept, encrypted, on your computer only. "Forget my voice" removes it. It is used for nothing but telling whether it is you who calls.</p>
+
+    <h2>What stays on your computer</h2>
+    <ul>
+      <li>Settings, and the keys of your AI services. Keys are encrypted by your system (Keychain on a Mac, Windows' own protection on a PC).</li>
+      <li>Your last 50 jobs and a list of what is dealt with already, encrypted. The list forgets after 90 days. You can clear the history or turn it off.</li>
+      <li>Passwords that SwoopDive made for a new account you asked for, encrypted, until you remove them in Settings.</li>
+    </ul>
+    <p>None of it is sent to SwoopDive's maker.</p>
+
+    <h2>Other connections</h2>
+    <ul>
+      <li><b>GitHub:</b> when you download a speech model in Settings, it comes from github.com, which sees your internet address as with any download.</li>
+      <li><b>Guerrilla Mail:</b> only when you ask for a temporary email address, it is made at guerrillamail.com, and the mails sent to it are read there. Such an address is not private; do not use it for anything that matters.</li>
+      <li><b>Websites and apps</b> that a job opens see what they would see if you had opened them yourself.</li>
+    </ul>
+
+    <h2>This website</h2>
+    <p>It sets no cookies and has no statistics. Cloudflare delivers it and handles your internet address to do so. The start page asks GitHub for the number of the newest version.</p>
+
+    <h2>Children</h2>
+    <p>SwoopDive is not made for children under 13, and many AI services ask for a higher age.</p>
+
+    <h2>Who is responsible, and how to ask</h2>
+    <p>SwoopDive is made by AkronLogic. Because we hold no data of yours, there is nothing at our side to look up, correct or delete; for what your AI service holds, ask that service. For any question write to <a href="mailto:hello@akroncode.dev">hello@akroncode.dev</a>.</p>
+    <p>If this text changes, the date at the top changes with it. Earlier versions can be read in the <a href="https://github.com/faysaliteng/swoopdive/commits/main/site/privacy.html">source code</a>.</p>
+  </section>
+</main>
+<footer>
+  <p><a href="index.html">Home</a> <a href="privacy.html">Privacy</a> <a href="support.html">Help</a> <a href="https://github.com/faysaliteng/swoopdive">Source code</a></p>
+  <p>This page sets no cookies and counts nobody. SwoopDive is an independent project and does not belong to OpenAI, Anthropic, Apple or Microsoft.</p>
+</footer>
+</body>
+</html>

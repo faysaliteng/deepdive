@@ -122,7 +122,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     spokenJob = true; asking++; said = ''; let r;
     try { r = await service.say(text, { spoken: true, open: again }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false;
-    emit({ kind: 'voice_did', from, ...r, text }); if (r.error && s().voiceWhy) say(r.error); if (!isBusy() && !r.needsKey && !r.needsAccess && r.did !== 'stop') { owed = place; next(); } return r;
+    emit({ kind: 'voice_did', from, ...r, text }); if (r.error && s().voiceWhy) say(r.error); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
   }
   /** Our own voice stops the moment the user has something to say. */
   function quiet() { if (speaking) { emit({ kind: 'hush' }); spoken(''); } }

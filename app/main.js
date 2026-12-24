@@ -18,6 +18,8 @@ const sealedAs = testFile ? '' : require('./lib/moved').takeAlong(app.getPath('u
 app.setName(sealedAs || 'SwoopDive'); // the Keychain looks for the key under the name the app has before it is ready
 if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdive');
 
+/** The copy from the Microsoft Store: updates come from there, and it asks once before an AI sees the screen. */
+const SHOP = !!process.windowsStore || (!app.isPackaged && process.env.SWOOPDIVE_STORE === '1');
 let win = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null;
 
 function secure(w) {
@@ -232,9 +234,9 @@ else {
     session.defaultSession.setPermissionRequestHandler((w, permission, cb, details) => cb(allowed(w, permission, details)));
     session.defaultSession.setPermissionCheckHandler((w, permission, _origin, details) => allowed(w, permission, details));
     const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
-    store = require('./lib/store').createStore({ dir, cipher: seal });
+    store = require('./lib/store').createStore({ dir, cipher: seal, shop: SHOP });
     service = require('./lib/service').createService({
-      core: require(CORE), store, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
+      core: require(CORE), store, shop: SHOP, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
       entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),

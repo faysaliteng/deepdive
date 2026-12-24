@@ -29,7 +29,7 @@ const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
  * @param {object} o.entry     how Claude starts SwoopDive: { command, args, env }
  */
 function createService(o) {
-  const { core, tools, store, emit = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform } = o;
+  const { core, tools, store, emit = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
   let agent = null; let made = ''; let busy = null; let quickTools = null; let quickFor = ''; let hand = null; let last = null; let before = null; let running = Promise.resolve(); let next = 0;
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
   const badge = o.badge || tools.createBadge();
@@ -76,8 +76,10 @@ function createService(o) {
   const nameOf = (by) => (by === 'service' && chat ? chat.name : keys.NAMES[by] || by);
   const has = (b) => (b === 'service' ? !!theService() : !!store.key(b));
   /** Who does the jobs: the one chosen; without its key, Claude Code; '' is nobody. */
+  /** The copy from the Microsoft Store shows nothing of the screen to an AI before the user has said yes to that once, and no longer after they took it back. */
+  const agreed = () => !shop || store.settings().agreed;
   function who() {
-    const s = store.settings(); if (s.backend !== 'claude' && has(s.backend)) return s.backend;
+    if (!agreed()) return ''; const s = store.settings(); if (s.backend !== 'claude' && has(s.backend)) return s.backend;
     if (theClaude()) return 'claude';
     return ['openai', 'gemini', 'service'].find(has) || '';
   }
@@ -187,6 +189,7 @@ function createService(o) {
     if (busy) return { ok: false, error: 'SwoopDive is already working. Stop that job first.' };
     if (!app && quick.isAgain(text)) { if (last) text = last; else if (!who()) return { ok: false, error: 'There is no simple command to repeat. A job can be started again from History.' }; }
     const steps = app || wantsShown(lead(text)) ? null : quick.parse(text, platform);
+    if (!steps && !agreed()) return { ok: false, needsYes: true, error: 'First say yes, in SwoopDive\'s window, that your AI may see your screen while a job runs.' };
     if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add a key under AI and keys. Simple commands such as "open Calculator, type 12*34" work without.' };
     const missing = access.list().filter((a) => a.needed && !a.on);
     if (missing.length) return { ok: false, needsAccess: true, error: `${missing.map((a) => a.name).join(' and ')} must be turned on first.` };
@@ -229,7 +232,7 @@ function createService(o) {
     if (!busy && isStop(t) && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: 'Nothing is running.' };
     if (busy && !busy.quick) { const r = steer(t); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
     if (busy) { const mine = ++next; await running; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
-    const r = await run({ task: t, spoken, open }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick };
+    const r = await run({ task: t, spoken, open }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick };
   }
   /** While the user is still talking: the helper and the session with the AI come up, so the first step is not a cold start. No picture is sent. */
   function warm() {
@@ -260,8 +263,8 @@ function createService(o) {
   }
 
   const ops = {
-    state: () => ({ settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
-    run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, quick: r.quick }; },
+    state: () => ({ shop, agreed: agreed(), settings: store.settings(), who: who(), claudeCode: !!theClaude(), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: chat.name, model: chat.model, own: core.services.where(chosen().url) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.where(x.url), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: store.jobs(), logins: vault ? vault.list() : [], busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
+    run: async (p) => { const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick }; },
     stop,
     steer: ({ text } = {}) => steer(text),
     /** From the box: a word to the job, a stop word, or the next job. */
@@ -298,12 +301,13 @@ function createService(o) {
     removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
     /** The AI services are not among these: an address changes only together with its key. */
     set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
+      if (before.agreed && !s.agreed && shop && busy && !busy.quick) await stop(); // the yes was taken back in the middle of a job
       // The entry in Claude Desktop, when there is one, follows the tick.
       if (s.captcha !== before.captcha) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (e) { return { ok: false, error: e.message }; } }
       return { ok: true }; },
     access: ({ id } = {}) => { access.open(id); return { ok: true }; },
     check,
-    connect: () => { try { claude.connect(entered(), o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
+    connect: () => { if (shop) return { ok: false, error: 'The version from the Microsoft Store cannot be connected to Claude Desktop.' }; try { claude.connect(entered(), o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     disconnect: () => { try { claude.disconnect(o.claudeFile); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     save: (job) => { if (!String((job || {}).task || '').trim()) return { ok: false, error: 'There is no job to save.' }; return { ok: true, job: store.save({ ...job, task: hide(job.task), ...(job.name ? { name: hide(job.name) } : {}) }) }; },
     unsave: ({ id } = {}) => { store.unsave(id); return { ok: true }; },

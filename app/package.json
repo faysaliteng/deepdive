@@ -9,7 +9,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --publish never"
+    "dist": "electron-builder --publish never",
+    "dist:store": "electron-builder --win --config store.cjs --publish never"
   },
   "devDependencies": {
     "electron": "43.8.11",
