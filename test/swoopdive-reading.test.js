@@ -120,3 +120,9 @@ test('a page with two fields that have no name is still when nothing happens on 
   assert.deepStrictEqual(d(two), [false, 0, 0, []]); assert.deepStrictEqual(d([two[0], { ...two[1], value: '35' }, two[2], two[3]]), [true, 0, 0, ['e2']]); assert.deepStrictEqual(d([two[0], two[1], { ...two[2], checked: true }, { ...two[3], disabled: false }]), [true, 0, 0, ['e3', 'e4']]);
   assert.deepStrictEqual(d([...two, { role: 'textbox', value: '' }]), [true, 1, 0, []]); assert.deepStrictEqual(d(two.slice(1)), [true, 0, 1, ['e1']]);
 });
+
+test('every color name that the screen is told with can be said back', () => {
+  const { colorOf, nameOfColor } = require('../src/colors'); const said = new Set(); for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) said.add(nameOfColor([r, g, b]));
+  assert.ok(said.has('light blue') && said.has('dark gray')); for (const n of said) { const c = colorOf(n); assert.ok(c, `"${n}" is no color`); assert.strictEqual(nameOfColor(c), n); }
+  assert.deepStrictEqual([colorOf('light'), colorOf('dark black'), colorOf('light house'), colorOf('red'), colorOf('#abc')], [null, null, null, [220, 40, 40], [170, 187, 204]]);
+});
