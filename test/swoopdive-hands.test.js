@@ -56,6 +56,10 @@ test('hands: when Windows names only the frame of an open menu for a point in it
     const pc = computer({ controls: [button('Show', 360, 350, { windowIndex: 2, kind: 'menu item' })], native: { hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXGroup', title, ...M } }) } });
     pc.window = { x: 0, y: 0, w: 800, h: 600 }; pc.popups = [{ n: 2, title: 'PopupHost', frame: M, popup }]; await pc.begin('show the endings'); const r = await pc.do('click', { name: 'Show' }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
   assert.deepStrictEqual(await run('PopupHost', true), [true, 1]); assert.deepStrictEqual(await run('Please wait', true), [false, 0]);
+  // Now and then the menu's own window is the one in front: then it hangs over nothing, and it is still the menu that the entry stands in.
+  const front = async (host) => { const pc = computer({ controls: [button('Show', 360, 350, { windowIndex: 1, kind: 'menu item' })], native: { hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXGroup', title: 'PopupHost', ...M } }) } });
+    pc.window = M; pc.title = host; await pc.begin('show the endings'); const r = await pc.do('click', { name: 'Show' }); const n = pc.clicks(); await pc.end(); return [r.ok, n]; };
+  assert.deepStrictEqual(await front('PopupHost'), [true, 1]); assert.deepStrictEqual(await front('Home'), [false, 0], 'a menu that lies over something else is a cover');
 });
 
 test('hands: a window that is slow to tell its controls is read to its end once, before a name in it is given up', async () => {
