@@ -774,7 +774,18 @@ public static class Helper {
     if (myLevel == -2) myLevel = Integrity((uint)Process.GetCurrentProcess().Id);
     uint pid = PidOf(h); int other = Integrity(pid);
     if (myLevel > 0 && other > myLevel) throw new HelperError("elevated", ProcOf(pid)[0] + " runs as administrator, and Windows keeps other programs from controlling it");
+    Repay();
   }
+  /// Alt+F4 or a click can bring an administrator's window or Windows' own question to the front, and "key up" is then dropped without a word: Alt
+  /// would stay down for the person too, and every letter after it would be a shortcut. Such a key is let go as soon as Windows takes input again.
+  static readonly HashSet<int> owed = new HashSet<int>(); static bool collector = false;
+  static bool Shut() { IntPtr h = Native.GetForegroundWindow(); if (h == IntPtr.Zero) return true; if (myLevel == -2) myLevel = Integrity((uint)Process.GetCurrentProcess().Id); return myLevel > 0 && Integrity(PidOf(h)) > myLevel; }
+  static void LetGo(int vk) {
+    bool sure = !Shut(); try { Press(KeyInput(vk, true)); } catch (HelperError) { sure = false; } if (sure && !Shut()) return;
+    lock (owed) { owed.Add(vk); if (collector) return; collector = true; }
+    Thread t = new Thread(delegate () { for (int k = 0; ; k++) { Thread.Sleep(k < 60 ? 50 : 250); lock (owed) if (Repay() || k > 14000) { owed.Clear(); collector = false; return; } } }); t.IsBackground = true; t.Start();
+  }
+  static bool Repay() { lock (owed) { if (owed.Count == 0) return true; if (Shut()) return false; try { foreach (int vk in owed) Press(KeyInput(vk, true)); } catch (HelperError) { return false; } owed.Clear(); return true; } }
   static IntPtr RootAt(int x, int y) { Native.POINT p; p.X = x; p.Y = y; IntPtr h = Native.WindowFromPoint(p); return h; }
   static IntPtr Target(int x, int y, int pid) {
     IntPtr h = RootAt(x, y); if (h == IntPtr.Zero) throw new HelperError("no_window", "no window at " + x + "," + y);
@@ -790,7 +801,7 @@ public static class Helper {
   static void Hold(int[] keys, bool up) {
     if (keys.Length == 0) return; Native.INPUT[] a = new Native.INPUT[keys.Length];
     for (int i = 0; i < keys.Length; i++) a[i] = KeyInput(keys[up ? keys.Length - 1 - i : i], up);
-    Press(a); Thread.Sleep(15);
+    if (up) for (int i = keys.Length - 1; i >= 0; i--) LetGo(keys[i]); else Press(a); Thread.Sleep(15);
   }
   [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int n);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool PeekNamedPipe(IntPtr h, IntPtr b, uint n, IntPtr read, out uint there, IntPtr left);
@@ -1025,10 +1036,9 @@ public static class Helper {
       Mark(); return D("ok", true, "via", "post-message");
     }
     Reachable(Native.GetForegroundWindow()); if (!mods.Contains(0x5B) && key != 0x5B && !(mods.Contains(0x12) && key == 0x09)) Awake(); // the shortcuts of Windows itself need no app
-    foreach (int m in mods) Press(KeyInput(m, false));
     // Held for long it comes up as soon as it is called off. Not a tap: a reflex presses its keys from a thread of its own, while the next request may be there already.
-    try { Press(KeyInput(key, false)); if (hold > 30) Stay(0, 0, hold, false); else Thread.Sleep(Math.Max(8, hold)); Press(KeyInput(key, true)); }
-    finally { mods.Reverse(); foreach (int m in mods) { try { Press(KeyInput(m, true)); } catch (HelperError) { } } Mark(); }
+    try { foreach (int m in mods) Press(KeyInput(m, false)); Press(KeyInput(key, false)); if (hold > 30) Stay(0, 0, hold, false); else Thread.Sleep(Math.Max(8, hold)); }
+    finally { LetGo(key); mods.Reverse(); foreach (int m in mods) LetGo(m); Mark(); }
     allMarked = key == 0x41 && mods.Count == 1 && mods[0] == 0x11;
     return D("ok", true, "via", "send-input");
   }
