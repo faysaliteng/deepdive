@@ -26,16 +26,17 @@ class HelperUnavailable extends Error {
   constructor(msg, { sent = false } = {}) { super(msg); this.name = 'HelperUnavailable'; this.transport = true; this.sent = sent; }
 }
 
-/** Where the helper binary lives: env override, the packaged app, a host-named folder, then the repo build. */
-function locateHelper({ env = process.env, resourcesPath = process.resourcesPath, exists = fs.existsSync, helperDir = '' } = {}) {
+/** Where the helper binary lives: env override, the packaged app, a host-named folder, then the repo build. Installed by npm, only the one that came in the package. */
+function locateHelper({ env = process.env, resourcesPath = process.resourcesPath, exists = fs.existsSync, helperDir = '', here = path.join(__dirname, '..') } = {}) {
   const override = String(env.AKRON_COMPUTER_HELPER || '').trim();
   if (/^(0|off|false|none|jxa)$/i.test(override)) return null;
   const candidates = [];
   if (override) candidates.push(override);
   if (resourcesPath) candidates.push(path.join(resourcesPath, 'computer-helper', BIN_NAME));
   if (helperDir) candidates.push(path.join(helperDir, BIN_NAME));
-  candidates.push(path.join(__dirname, '..', '..', 'build', 'computer-helper', BIN_NAME));
-  candidates.push(path.join(__dirname, '..', 'build', 'computer-helper', BIN_NAME)); // the package built on its own
+  // SwoopDive as a folder of Akron Code. In node_modules the same path would be another package, the one called "build".
+  if (path.basename(path.join(here, '..')) !== 'node_modules') candidates.push(path.join(here, '..', 'build', 'computer-helper', BIN_NAME));
+  candidates.push(path.join(here, 'build', 'computer-helper', BIN_NAME)); // the package's own: shipped with it, or built in a clone
   return candidates.find((p) => { try { return exists(p); } catch (_) { return false; } }) || null;
 }
 

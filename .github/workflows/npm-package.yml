@@ -1,0 +1,79 @@
+name: npm package
+# Packs the npm package on a Mac, as it would be published, and installs that very file on clean machines: Macs with an Apple and an
+# Intel chip (every tool of Xcode is taken away), Windows, and Linux (there it only starts). Nothing is published here.
+on:
+  push:
+    branches: [npm-ready]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm pack
+      - run: node --test test/swoopdive-package.test.js
+      - name: What is in it
+        run: |
+          shasum -a 256 swoopdive-*.tgz; tar -tvzf swoopdive-*.tgz
+          H=build/computer-helper/akron-computer-helper; lipo -info $H; for a in arm64 x86_64; do vtool -arch $a -show-build $H | grep minos; done; codesign -dv $H
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: swoopdive-*.tgz
+          if-no-files-found: error
+          retention-days: 14
+  install:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+          - os: macos-15-intel
+          - os: windows-2022
+          - os: windows-2025
+          - os: windows-2025
+            npm: '12'
+          - os: ubuntu-latest
+    name: ${{ matrix.os }}${{ matrix.npm && format(', npm {0}', matrix.npm) || '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: matrix.npm
+        run: npm install --global npm@${{ matrix.npm }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: packed
+      - name: Installed in an empty folder, started with npx
+        shell: bash
+        run: node test/npm-install-check.js packed/swoopdive-*.tgz --real
+      - name: Claude Code connects to it
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          npm install --global @anthropic-ai/claude-code
+          FILE=$(node -p "require('path').resolve(require('fs').readdirSync('packed').map((f) => 'packed/' + f)[0]).split('\\\\').join('/')")
+          cd "$RUNNER_TEMP"
+          claude mcp add --scope user swoopdive -- npx -y "file:$FILE" mcp
+          claude mcp list | tee list.txt
+          grep -q 'swoopdive.*Connected' list.txt
+      - name: Here no package can be made
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          if npm pack; then echo 'a package without the macOS helper'; exit 1; fi
+          test -z "$(ls swoopdive-*.tgz 2>/dev/null)"
+          node --test test/swoopdive-package.test.js
