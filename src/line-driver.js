@@ -59,7 +59,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     const t1 = now(); mine.touched = true; live = t.begin('swoopdive_steps', {}); for (const s of straight) live.push(s); const run = live; const r = await run.end({}); live = null; if (mine.stopped) { await doneOf(cut1, { steps: straight }, t1); return end('stopped', 'You stopped it.'); }
     const said = split(r).said; const o = outcome(said); const undone = r.isError || r.waiting; const n = undone ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : straight.length; const moved = !/: nothing is different from screen \d+\.$/.test(String(r.screen || '').split('\n')[0].trim()); const silent = straight.every((s) => s.action === 'open' || (s.action === 'key' && /^(?:cmd|ctrl)\+[acrs]$/.test(s.combo)));
     straight.slice(0, undone ? n + 1 : n).forEach((s, i) => { if (i < n) acted++; onEvent({ kind: 'action', command: describe(s), ms: now() - t1, ok: i < n, ...(i < n ? {} : { why: clean(said) }) }); });
-    if (o && o.over) return end(o.over, o.message); if (!undone && (moved || silent) && !mine.words.length) { await t.call('swoopdive_finish', { result: want.say }); return end('done', want.say); }
+    if (o && o.over) return end(/^(?:done|stopped)$/.test(o.over) ? o.over : 'failed', o.message); if (!undone && (moved || silent) && !mine.words.length) { await t.call('swoopdive_finish', { result: want.say }); return end('done', want.say); }
     talk.told({ said: `(Done already, without you: ${straight.slice(0, n).map(describe).join(', ') || 'nothing'}.${undone ? ` Then: ${plain(said)}` : moved ? '' : silent ? ' That shows nothing on the screen; it is done.' : ' Nothing on the screen is different after it.'} Go on from there.)`, screen: r.screen || '', whole: r.whole }, null, mine.words.splice(0));
   }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
@@ -118,7 +118,7 @@ async function lineJob({ ask, f, t, text, context = '', mine, sees = true, hint 
     for (let i = 0; i < n && i <= bad; i++) { const s = reader.steps[i]; const ok = i < bad; if (ok && s.action !== 'look') acted++; onEvent({ kind: 'action', command: describe(s), ms: i === n - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(got.said) }) }); }
     const o = outcome(got.said);
     if (o && o.over) {
-      open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return end('stopped', 'You stopped it.'); if (o.over === 'failed') return end('failed', o.message || plain(got.said));
+      open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return end('stopped', 'You stopped it.'); if (o.over !== 'done') return end('failed', o.message || plain(got.said)); // also when the keyboard is the user's now, an app is not allowed, or the time is over
       const say = lastWord(name, a, text); if (say && !words.length) return over(say); told.push(words.length ? 'That is on the screen now.' : 'That is on the screen now. Write done with the answer itself in the sentence.');
     } else {
       if (o) { open = true; proven = null; } nudged = 0; noted = 0;

@@ -19,3 +19,13 @@ for (const [format, long, end] of [['openai', 'length', 'stop'], ['anthropic', '
 test('found: a last sentence that became too long is still the last sentence', async () => {
   const w = k.screen([B('Send', 100, 200), T('Order 77 confirmed', 300, 50)]); const { r, asked } = await drive(w, 'openai', [sent.openai(['done Order 77 confirmed | It is ordered, and it will be th'], 'length')]); assert.deepStrictEqual([r.status, r.message, asked.length], ['done', 'It is ordered, and it will be th', 1]);
 });
+
+/** Tools that only answer: what the steps bring is given, one after the other; `news` likewise. */
+const desk = (ends, { news = [], start = 'Started.' } = {}) => { const d = { calls: [], begun: 0 }; const say = (t) => ({ content: [{ type: 'text', text: t }] }); const view = (n) => ({ screen: `Screen ${n}, all of it:\n"Pay" button 5,5`, whole: true, rich: true }); let n = 1;
+  return Object.assign(d, { anew() {}, close: async () => {}, news: ({ ms } = {}) => (ms ? { done: Promise.resolve(news.shift() || null), quiet: async () => null } : { done: new Promise(() => {}), quiet: async () => null }), call: async (name, a) => { d.calls.push([name, a]); return name === 'swoopdive_start' ? { ...say(start), ...view(1) } : say('Stopped after 0 actions.'); }, begin: () => { d.begun++; const r = ends.shift(); const out = typeof r === 'string' ? { ...say(r), isError: !/^(?:Done|Job ended \(done\))/.test(r), ...(/^Job ended|^No job/.test(r) ? {} : view(++n)) } : r; return { push() {}, begun: () => 9, end: async () => out, drop: async () => out }; } }); };
+
+test('found: a job that ended because the hands had to stop is not told as done, whatever sentence the AI had ready', async () => {
+  for (const [status, why] of [['handover', 'A password prompt seems to have the keyboard. SwoopDive stops here: the keyboard is yours.'], ['denied', 'No grant for Shop.'], ['max_turns', 'Stopped after 900 s.']]) {
+    const { r, asked } = await drive({ tools: desk([`Job ended (${status}): ${why} [2 actions, 1.0 s]`]) }, 'openai', [sent.openai(['click Pay\ndone Thank you | It is paid.\n'], 'stop')], 'pay it'); assert.deepStrictEqual([r.status, r.message, asked.length], ['failed', why, 1], status);
+  }
+});
