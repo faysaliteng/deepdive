@@ -39,6 +39,9 @@ const BLIND = `
 /** An error of the service keeps what is known about it: the wrong place at this address, or a reason that no other place would change. */
 const failure = (message, o) => Object.assign(new Error(message), o);
 
+/** What a service says of itself in the middle of an answer, and what is over soon: like a connection that broke. */
+const PASSES = /overloaded|rate_limit|\bapi_error|server_error|timeout|unavailable|\b(?:408|429|50[0234]|529)\b/i;
+
 const plainFetch = (...a) => fetch(...a);
 /** The line to the service stays open between two questions, also when the steps take a while: a new one costs half a second each time. */
 let line = null; let made = null; // one for all; null: this program has its own way to the net, and that is left alone
@@ -76,7 +79,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
     const alive = (ms = quietMs) => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('did not open in time')), ms); };
     x.done = (async () => {
       const m = { text: '', calls: [], used: null }; const read = f.read(m); const t0 = Date.now(); let first = true; alive(wait);
-      const take = (j) => { if (j.error || j.type === 'error') { const e = j.error || {}; const t = clean(e.message || (typeof e === 'string' ? e : JSON.stringify(e))); throw failure(t, { again: /overloaded|rate_limit/.test(e.type || '') && !x.begun, door: /endpoint|route/i.test(t) }); } read(j); };
+      const take = (j) => { if (j.error || j.type === 'error') { const e = j.error || {}; const t = clean(e.message || (typeof e === 'string' ? e : JSON.stringify(e))); const soon = PASSES.test(`${e.type || ''} ${e.code || ''}`); throw failure(t, { again: soon && !x.begun, cut: soon, door: /endpoint|route/i.test(t) }); } read(j); };
       try {
         const o = { method: 'POST', redirect: 'error', headers: headers(), signal: AbortSignal.any([signal, quiet.signal]), body: JSON.stringify({ ...f.body({ model, talk, tools, bend }), ...wish(talk) }) }; const line = fetchFn === plainFetch ? steadyLine() : null; if (line) o.dispatcher = line;
         const r = await fetchFn(`${base}${f.path}`, o);
@@ -90,7 +93,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
             alive(); buf += dec.decode(c, { stream: true }); let i; let some = false;
             while ((i = buf.indexOf('\n')) >= 0) {
               const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^data:\s*\[DONE\]$/.test(l)) over = true; if (!l.startsWith('data:') || over) continue;
-              let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); some = true; if (m.heard) x.begun = true;
+              let j; try { j = JSON.parse(l.slice(5)); } catch (_) { continue; } take(j); some = true; if (m.text || m.calls.length || (m.first && m.first())) x.begun = true; // from here on something may have been carried out
             }
             word();
             if (some && grow && m.heard) grow(m);
@@ -129,7 +132,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         if (late && !last.opened && !k && !own) continue;
         if (e.busy && !last.begun && full++ < 6) { await new Promise((r) => { const t = setTimeout(r, Math.min(8000, retryMs * 2 ** (full - 1))); signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); }); if (signal.aborted) throw e; k--; continue; }
         if (k < 2 && !last.begun && (e.again || net)) { await new Promise((r) => { const t = setTimeout(r, net && !k ? Math.min(60, retryMs) : retryMs * (k + 1)); signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); }); if (signal.aborted) throw e; continue; } // a line that was closed while nobody spoke: at once
-        throw failure(clean(net && e.cause ? e.cause.code || e.cause.message : e.message), { status: e.status, door: e.door, final: e.final || late || net, broken: last.begun && !!(net || late) });
+        throw failure(clean(net && e.cause ? e.cause.code || e.cause.message : e.message), { status: e.status, door: e.door, final: e.final || late || net, broken: last.begun && !!(net || late || e.cut) });
       } finally { clearTimeout(timer); for (const z of all) if (z !== last) z.drop(); }
     }
   }

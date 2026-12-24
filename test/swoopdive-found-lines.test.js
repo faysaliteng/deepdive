@@ -110,3 +110,13 @@ test('found: scroll 20 lines and drag Report.pdf to Archive are done, not left o
   for (const l of ['drag Report.pdf to Archive', 'drag Report.pdf onto Archive', 'drag "Report.pdf" into "Archive"']) assert.deepStrictEqual(one(l), [{ action: 'drag', name: 'Report.pdf', onto: 'Archive' }], l); assert.deepStrictEqual(one('drag Report.pdf to 300 400'), [{ action: 'drag', name: 'Report.pdf', x2: 300, y2: 400 }]);
   assert.deepStrictEqual(one('drag Things to do > Archive'), [{ action: 'drag', name: 'Things to do', onto: 'Archive' }]); assert.strictEqual(readLine('drag Things to do to Archive'), null, 'which "to" is meant nobody knows'); assert.deepStrictEqual(one('drag 100 200 to 300 400'), [{ action: 'drag', x: 100, y: 200, x2: 300, y2: 400 }]); assert.strictEqual(readLine('drag here'), null);
 });
+
+test('found: a service that breaks off its answer with an error of its own is asked again, like after a broken connection', async () => {
+  const busy = { anthropic: { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }, openai: { error: { code: 502, message: 'Provider disconnected' }, choices: [{ index: 0, delta: { content: '' }, finish_reason: 'error' }] } };
+  for (const [format, end] of [['openai', 'stop'], ['anthropic', 'end_turn']]) {
+    const page = [B('Name', 100, 100), T('A letter to a friend', 300, 50)]; const w = k.screen(page); w.onDid = (kind) => { if (kind === 'type') w.set([...page, T(`It says ${typed(w)}`, 300, 90)]); else w.touch(); }; const last = [sent[format](['type Dear Kim\n'], end), sent[format](['done It says Dear Kim | It is written.'], end)];
+    const { r, asked } = await drive(w, format, [[...sent[format](['click Name\n', 'type Dear'], ''), data(busy[format])], ...last]); assert.deepStrictEqual([r.status, r.message, typed(w), asked.length], ['done', 'It is written.', 'Dear Kim', 3], format);
+    const v = k.screen([B('Name', 100, 100), T('It says Dear Kim', 300, 50)]); const two = await drive(v, format, [[...sent[format]([], ''), data(busy[format])], sent[format](['done It says Dear Kim | It is written.'], end)]); assert.deepStrictEqual([two.r.status, two.asked.length], ['done', 2], `${format}: before the first word`);
+  }
+  const poor = await drive(k.screen([B('Name', 100, 100)]), 'openai', [[...sent.openai(['click Name\n'], ''), data({ error: { type: 'invalid_request_error', message: 'Your credit is used up' } })]]); assert.deepStrictEqual([poor.r.status, poor.asked.length], ['failed', 1], 'what no second question would change'); assert.match(poor.r.message, /credit is used up/);
+});
