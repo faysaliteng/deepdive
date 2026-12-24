@@ -62,17 +62,30 @@ Get-Process CalculatorApp, Calculator, Notepad, ApplicationFrameHost -ErrorActio
   await tools.close(); cover.kill(); await ps('Get-Process SwoopDive -ErrorAction SilentlyContinue | Stop-Process -Force');
 }
 
-/** The floating box at work, from the source. */
+/**
+ * The floating box at work, from the source. The job is a real one, done by the app in the real Notepad; only the AI is a small server on this
+ * machine that writes the same lines each time, since no key belongs here.
+ */
+const LINES = ['open Notepad', 'wait 2500', 'type Packing list for Friday\\n', 'wait 1200', 'type Rain coat, boots, camera\\n', 'wait 2500', 'type Train at 9.40, platform 4\\n', 'wait 2500', 'type Hotel by the harbor, two nights\\n', 'wait 2500', 'done Packing list | The packing list, the train and the hotel are in Notepad.'];
+function scripted() {
+  let asked = 0;
+  const server = require('http').createServer((req, res) => {
+    let body = ''; req.on('data', (d) => { body += d; }); req.on('end', () => {
+      if (req.method !== 'POST') { res.writeHead(404); res.end(); return; }
+      const lines = asked++ ? LINES.slice(-1) : LINES; const part = (x) => `data: ${JSON.stringify(x)}\n\n`; console.log(`asked ${asked}: ${body.length} characters`);
+      res.writeHead(200, { 'content-type': 'text/event-stream' }); for (const l of lines) res.write(part({ choices: [{ index: 0, delta: { content: `${l}\n` }, finish_reason: null }] })); res.write(part({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })); res.end('data: [DONE]\n\n');
+    });
+  });
+  return new Promise((r) => server.listen(0, '127.0.0.1', () => r(server)));
+}
 exports.unseen = true;
 exports.start = async ({ app, box, service, store }) => {
   try {
-    const cover = await backdrop(); box.setContentProtection(false); store.set({ history: false }); await sleep(1500);
-    const done = service.call('run', { task: 'open Notepad, wait 5 s, type "Packing list: rain coat, boots, camera", press return, type "Train on Friday at 9.40, platform 4", press return, wait 3 s, type "Hotel by the harbor, two nights", wait 4 s' }); console.log(JSON.stringify(await done).slice(0, 200));
-    for (let i = 0; i < 9; i++) { if (i === 1) await place('Notepad', 110, 70, 1180, 820); await shot('works'); console.log(JSON.stringify(box.getBounds()), box.isVisible()); await sleep(500); }
-    await sleep(3000); await shot('done'); await ps('Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force');
-    console.log(JSON.stringify(await service.call('run', { task: 'open Calculator, wait 4 s, type 12*34, press return, wait 5 s' })).slice(0, 200));
-    for (let i = 0; i < 5; i++) { if (i === 1) await place('ApplicationFrameHost', 330, 90, 620, 830); await shot('calculator'); await sleep(500); }
-    cover.kill();
+    const cover = await backdrop(); const server = await scripted(); box.setContentProtection(false);
+    store.setKey('service:demo', 'none'); store.set({ history: false, agreed: true, services: [{ id: 'demo', url: `http://127.0.0.1:${server.address().port}/v1`, model: 'demo', format: 'openai', sees: false }], service: 'demo', backend: 'service' }); await sleep(1500);
+    console.log(JSON.stringify(await service.call('run', { task: 'Put my packing list into Notepad: rain coat, boots, camera. Then the train at 9.40 from platform 4, and the hotel by the harbor' })).slice(0, 300));
+    for (let i = 0; i < 16 && (i < 3 || service.busy()); i++) { if (i === 1) await place('Notepad', 110, 70, 1180, 820); await shot('works'); console.log(JSON.stringify(box.getBounds()), box.isVisible()); }
+    await sleep(1500); await shot('done'); server.close(); cover.kill(); await ps('Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force');
   } catch (e) { console.log(`FAIL ${e.stack}`); }
   await Promise.race([service.close(), sleep(3000)]).catch(() => {}); app.exit(0);
 };
