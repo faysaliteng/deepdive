@@ -151,3 +151,8 @@ test('a way that went well is told again as it was: with its held keys, a long t
   const text = 'word '.repeat(40).trim(); assert.match(asLines(wayOf([{ action: 'type', text }], `write ${text}`))[0], /^type (?:word ){24}…$/); assert.deepStrictEqual(asLines(wayOf([{ action: 'type', text: 'hello\n' }], 'write hello')), ['type hello\\n']);
   assert.strictEqual(wayOf(readLine('each 591 240 x10: click {text}').steps, 'play'), null, '"click {text}" alone says nothing');
 });
+
+test('an app whose file name has a sign nobody sees or a loose accent is opened by the name one says', () => {
+  const { meant, stepsFor, installed } = require('../src/simple'); const names = ['\u200EWhatsApp', 'U\u0308bersicht']; const apps = installed({ platform: 'darwin', list: (d) => (d === '/Applications' ? names.map((n) => ({ name: `${n}.app`, isDirectory: () => true })) : []) });
+  assert.deepStrictEqual(['open WhatsApp', 'open Whatsapp', '\u00F6ffne \u00DCbersicht'].map((t) => (stepsFor(meant(t), {}, { platform: 'darwin', apps }) || [{}])[0].app), [names[0], names[0], names[1]]);
+});

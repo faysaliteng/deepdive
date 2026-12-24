@@ -47,7 +47,7 @@ let known = null; let knownAt = 0;
 /** The apps of this computer: { "text edit" as said: the name it is opened by }. */
 function installed({ platform = process.platform, env = process.env, list = fs.readdirSync } = {}) {
   if (known && Date.now() - knownAt < 60000 && list === fs.readdirSync) return known;
-  const { join } = platform === 'win32' ? path.win32 : path.posix; const out = new Map(); const add = (n) => { const k = n.toLowerCase(); if (!out.has(k)) out.set(k, n); const s = k.replace(/\s+/g, ''); if (!out.has(s)) out.set(s, n); };
+  const { join } = platform === 'win32' ? path.win32 : path.posix; const out = new Map(); const add = (n) => { const k = n.normalize('NFC').replace(/[\u200B-\u200F\u2066-\u2069]/g, '').toLowerCase(); if (!out.has(k)) out.set(k, n); const s = k.replace(/\s+/g, ''); if (!out.has(s)) out.set(s, n); };
   const look = (dir, end, deep = 0) => { let l = []; try { l = list(dir, { withFileTypes: true }); } catch (_) { return; } for (const f of l) { if (f.name.toLowerCase().endsWith(end)) add(f.name.slice(0, -end.length)); else if (deep && f.isDirectory()) look(join(dir, f.name), end, deep - 1); } };
   if (platform === 'darwin') { for (const d of ['/Applications', '/System/Applications', join(os.homedir(), 'Applications')]) look(d, '.app', 1); add('Finder'); if (list !== fs.readdirSync || fs.existsSync('/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app')) add('Safari'); }
   else if (platform === 'win32') { for (const d of [env.ProgramData, env.APPDATA]) if (d) look(join(d, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), '.lnk', 2); for (const n of ['Calculator', 'Notepad', 'Paint', 'File Explorer']) add(n); }
