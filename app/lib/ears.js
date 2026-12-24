@@ -7,7 +7,7 @@
  * A turn is `tap` (ends by itself at the end of speech) or `hold` (ends when the key is let go). The pause that ends a
  * tap depends on what was said so far: a stop word or a whole simple command needs none to speak of, a sentence more.
  */
-const { isStop, hasStop, called, calledOther, nameIs } = require('./words');
+const { isStop, nearlyStop, hasStop, called, calledOther, nameIs } = require('./words');
 const { heard } = require('./quick');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
 const LIMITS = { whole: 280, open: 650, more: 1000 }; // ms of silence
@@ -51,7 +51,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   /** One recognition at a time; the newest wish waits. */
   async function ask(t) {
     if (running) { t.again = true; return; }
-    if (t.call && (t.first == null || !t.on || at - t.first > ms(900)) && await other(t)) return;
+    if (t.call && (t.first == null || !t.on || (!t.call.read && at - t.first > ms(900))) && await other(t)) return;
     const to = at; t.asked = at; t.again = false; const t0 = clock();
     running = (async () => { try { return String((await write(sound(t, to))) || '').trim(); } catch (e) { emit({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); return ''; } })();
     const text = await running; running = null; cost = Math.round(cost * 0.5 + (clock() - t0) * 0.5);
@@ -61,13 +61,14 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     if (t.mode !== 'wake' && t.text && !(t.follows && !theirs(t))) emit({ kind: 'partial', id: t.id, text: t.text });
     if (t.again && t.on) ask(t); else settle();
   }
-  /** Woken by a sound that could not be read as a name for certain: with more of the sentence the speech model writes whom it was for. Nothing is done for "Hey David, …". */
+  /** Woken by a sound that could not be read as a name for certain: with more of the sentence the speech model writes whom it was for. Nothing is done for "Hey David, …". Still unclear in the middle, it is read once more at the end. */
   async function other(t) {
-    const { frames, from, first } = t.call; t.call = null;
+    const { call } = t; const { frames, from, first } = call; t.call = null; const whole = t.first != null && !t.on;
     running = (async () => { try { return String((await write(sound({ ...t, frames: [...frames, ...t.frames], from, first }, at))) || '').trim(); } catch (_) { return ''; } })();
     const text = await running; running = null; if (turn !== t) { if (turn && turn.again) ask(turn); return true; }
-    if (called(text) == null && calledOther(text)) { done(t, 'nothing'); return true; }
-    return false;
+    if (called(text) != null) return false;
+    if (calledOther(text)) { done(t, 'nothing'); return true; }
+    if (!whole) t.call = { ...call, read: true }; return false;
   }
   const covers = (t) => t.upto >= 0 && (t.last == null || t.upto >= t.last); // the text has everything that was said
   function done(t, why) { turn = null; ring = []; kept = 0; vad.reset(); emit({ kind: 'final', id: t.id, text: why === 'nothing' ? '' : t.text, why, quiet: t.last == null ? null : Math.round(((at - t.last) * 1000) / RATE), ms: t.ms || 0, ...(t.teach && t.first != null ? { voice: Array.from(voice(t, true) || []), long: Math.round(((t.last - t.first) * 1000) / RATE) } : {}) }); }
@@ -77,7 +78,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     if (t.mode === 'wake') { overheard(t, quiet); return; }
     if (t.end && at >= t.end) t.closed = true; // what comes now is no longer part of it
     if (t.closed) { if (t.first == null) done(t, 'nothing'); else if (covers(t)) done(t, 'released'); else if (!running) ask(t); return; }
-    if (t.first == null) { if (at - t.start > ms(t.patience) && t.mode === 'tap') done(t, 'nothing'); else if (t.call && !running && at - t.start > ms(500)) other(t); return; }
+    if (t.first == null) { if (at - t.start > ms(t.patience) && t.mode === 'tap') done(t, 'nothing'); else if (t.call && !t.call.read && !running && at - t.start > ms(500)) other(t); return; }
     if (at - t.start > ms(LONGEST)) { t.end = at; settle(); return; }
     if (t.on || t.mode === 'hold' || t.end) return;
     if (!covers(t)) { if (!running) ask(t); return; }
@@ -104,7 +105,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     if (quiet < LOOK) return;
     if (!covers(t)) { if (!running) ask(t); return; }
     const { text } = t; const rest = called(text);
-    if (isStop(text)) { turn = null; emit({ kind: 'stop', text }); return; }
+    if (nearlyStop(text)) { turn = null; emit({ kind: 'stop', text }); return; } // "Stock it": while a job runs it can mean nothing else
     if (rest == null) { turn = null; if (text) emit({ kind: 'passed' }); return; } // that someone spoke, never what
     if (!theirs(t)) { turn = null; emit({ kind: 'stranger' }); return; } // called by name, but not by the voice it answers to
     const id = `w${++made}`; emit({ kind: 'wake', id });

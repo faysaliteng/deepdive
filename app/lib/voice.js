@@ -93,7 +93,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   function heard(m) {
     if (m.kind === 'ready') { ready = true; if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
-    if (m.kind === 'stop') { quiet(); if (isBusy() && isStop(m.text)) stop(m.text); return; }
+    if (m.kind === 'stop') { quiet(); if (isBusy() && nearlyStop(m.text)) stop(m.text); return; }
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
     if (m.kind === 'stranger') { tell({ stranger: true }); return; } // called by its name, by another voice
     if (m.kind === 'wake') { quiet(); turn = { id: m.id, mode: 'tap', from: 'name', at: now() }; warm(); show(); sound(); tell({ text: '' }); return; }
