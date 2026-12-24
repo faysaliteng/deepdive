@@ -193,7 +193,7 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     const built = require('child_process').spawnSync('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/target:winexe', `/out:${exe}`, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', cs], { encoding: 'utf8' }); must(fs.existsSync(exe), built.stdout);
     const p = spawn(exe, [], { stdio: 'ignore' }); const helper = createWinNative(); const took = []; const time = async (what, limit, fn) => { const t = Date.now(); const r = await fn(); const ms = Date.now() - t; took.push(`${what} ${ms}`); must(ms < limit, `${what} took ${ms} ms`); return r; };
     try {
-      await until(async () => /Hanging/.test(((await helper.front()).front || {}).title || ''), 10000, 'its window did not come'); await sleep(2500);
+      await until(async () => { try { return (await helper.open('Hanging Program')).front; } catch (_) { return false; } }, 10000, 'its window did not come'); await sleep(2500);
       const s = await time('first look', 4500, () => helper.tree({ app: 'Hanging Program' })); must(s.silent && s.nodes.length === 1 && s.nodes[0].title === 'Hanging Program', JSON.stringify(s).slice(0, 400));
       const w = s.nodes[0]; await time('click', 5000, () => helper.clickAt({ x: Math.round(w.x + w.w / 2), y: Math.round(w.y + w.h / 2) })); await sleep(5500); // now Windows itself calls it hanging
       const v = await time('second look', 1500, () => helper.tree({})); must(v.silent || /Not Responding/i.test(JSON.stringify(v)), JSON.stringify(v).slice(0, 400)); must(!/Window Manager/i.test(v.app.name), `the wrong program: ${JSON.stringify(v.app)}`);

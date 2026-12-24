@@ -302,7 +302,7 @@ The films are single runs, not averages. **Not proven yet:** it has never run on
 
 ## How it compares
 
-As of 24 December 2026. What stands here about others comes from their own pages or from reading their code; "–" means that we did not find it.
+As of 24 December 2026. What stands here about others comes from their own pages, from reading their code, or from our own runs of them where we say so; "–" means that we did not find it.
 Something wrong or out of date? Open an issue and we correct it.
 
 ### With ChatGPT Skydive
@@ -328,6 +328,21 @@ because it gives many steps in one answer and lets the computer itself do what c
 repaired it on those very pages. The pages are [in this repository](bench/); try both yourself.
 
 ### With other free projects
+
+**The same 26 random pages, the same AI, the same Mac.** On 24 December 2026 each of these programs got the same draw of [the random test](#the-random-test), with Claude Sonnet 5.6 at low effort through the same
+service, in Safari, one run each, at most 20 minutes. A program that stopped by itself was started again, up to five times:
+
+| Program | Pages solved | Time | Wrong clicks | Questions to the AI |
+| --- | --- | --- | --- | --- |
+| **SwoopDive 0.9.2** | **25 of 26** | **236 s** | **0** | **46** |
+| [Freefall](https://github.com/walidboulanouar/freefall) 0.3.1 | 16 | 919 s | 49 | 118 |
+| [open-skydive](https://github.com/Anil-matcha/open-skydive) 0.1.5 | 15 | 926 s | 44 | 129 |
+| [OpenSky](https://github.com/saadkamal/opensky) 0.9.13 | 13 | 1,125 s | 29 | 235 |
+| [localdive](https://github.com/EschatiaLabs/localdive) 0.2.5 | 4 | 213 s; stopped by itself five times | 0 | 78 |
+| [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | 0; with one line of it repaired by us 1 | stopped by itself five times; repaired 438 s | 0; repaired 6 | 2; repaired 94 |
+
+**Read this with care.** We wrote these pages, and SwoopDive was built and repaired with pages of this kind, though never with this draw; the others saw them for the first time. It is one run each. SwoopDive missed one page, "do and leave",
+and so did everybody else. DeskDive's published Mac version refuses its own clicks, which is why it could not start; localdive ends a job at the first action that has no visible effect. TipTour cannot take part: it does not type.
 
 | | SwoopDive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -363,7 +378,7 @@ program judged the results. Medians of 24 repeats, for each tool the fastest way
 In a real job each call also costs an answer of the AI, about 1 s, so few calls matter more than tenths of a second. Not everything worked for the others: Cua Driver's general tool
 got the form wrong 72 of 72 times (its page tool, in the table, never) and one of its two ways to write text worked 3 of 24 times. In earlier runs with older versions
 SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page. Every single result: [run 1](test/windows-bench/results-run-1.txt),
-[run 2](test/windows-bench/results-run-2.txt); [the script](test/windows-bench). The other projects were compared by reading, not by running.
+[run 2](test/windows-bench/results-run-2.txt); [the script](test/windows-bench). Cua Driver and Stormrider were run only for this table; what else stands here about them was read.
 
 ## The app
 
