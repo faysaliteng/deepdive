@@ -96,6 +96,7 @@ test('found: wait 3 is three seconds, not three thousandths, and wait 1.5 waits 
 test('found: a line set as code or in bold type is still that line', () => {
   for (const l of ['`click Next`', '**click Next**', '- `click Next`', '1. **click Next**', '``click Next``']) assert.deepStrictEqual(one(l), [{ action: 'click', name: 'Next' }], l);
   assert.deepStrictEqual(one('`type a * b`'), [{ action: 'type', text: 'a * b' }]); assert.deepStrictEqual(one('type `ls`'), [{ action: 'type', text: '`ls`' }]); assert.deepStrictEqual(readLine('`done Order 77 | It is ordered.`').end, { how: 'done', proof: 'Order 77', say: 'It is ordered.' }); assert.strictEqual(readLine('**Now the form is open**'), null);
+  const r = createLineReader(); r.feed('done | In the terminal, type:\n`open .`\nand press Return.', true); assert.strictEqual(r.end.say, 'In the terminal, type:\n`open .`\nand press Return.', 'in an answer it belongs to what is told');
 });
 test('found: a place in brackets, or behind a name with "at", is a place and not a part of the name', () => {
   for (const l of ['click [511, 413]', 'click (511, 413)', 'click [511 413]', 'click at 511 413']) assert.deepStrictEqual(one(l), [{ action: 'click', x: 511, y: 413 }], l);
