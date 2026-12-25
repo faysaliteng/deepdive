@@ -7,14 +7,14 @@ const { EventEmitter } = require('events'); const { createHelperClient } = requi
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const NO = { encrypt() { throw new Error('denied'); }, decrypt() { throw new Error('denied'); } };
 
 /** A job with a live service that takes its time to open, on a made-up computer without a Keychain. */
-async function live({ openMs = 0, turnMs = 0, warm = false, stopAt, under = null, more = {} }) {
+async function live({ openMs = 0, turnMs = 0, warm = false, stopAt, under = null, role = 'AXButton', args = { x: 100, y: 100, frame_id: 1 }, elements = [], more = {} }) {
   const APP = { name: 'Fake', bundleId: 'com.fake', pid: 7 }; let clicks = 0; let frame = 1; const events = [];
-  const native = { ping: async () => ({ version: 1 }), hit: async () => (under ? { ok: true, hit: true, snap: 's1', pid: 7, app: APP, node: { i: 0, role: 'AXButton', title: under, enabled: true, actions: ['AXPress'], x: 60, y: 80, w: 80, h: 40 } } : { ok: true, hit: false, app: APP }), front: async () => APP, activate: async () => ({ ok: true }), clickAt: async () => { clicks++; frame++; return { ok: true }; }, type: async () => ({ ok: true }), key: async () => ({ ok: true }), scroll: async () => ({ ok: true }), move: async () => ({ ok: true }) };
+  const native = { ping: async () => ({ version: 1 }), hit: async () => (under ? { ok: true, hit: true, snap: 's1', pid: 7, app: APP, node: { i: 0, role, title: under, enabled: true, actions: ['AXPress'], x: 60, y: 80, w: 80, h: 40 } } : { ok: true, hit: false, app: APP }), front: async () => APP, activate: async () => ({ ok: true }), clickAt: async () => { clicks++; frame++; return { ok: true }; }, type: async () => ({ ok: true }), key: async () => ({ ok: true }), scroll: async () => ({ ok: true }), move: async () => ({ ok: true }) };
   const watcher = { start: async () => ({ ok: true, pointsWidth: 800, pointsHeight: 500 }), stop: async () => ({}), lastError: () => '', status: async () => ({ frameId: frame, stillMs: 5000 }), frame: async () => ({ jpeg: 'QUJD', width: 800, height: 500, scale: 1, pointsWidth: 800, pointsHeight: 500, frameId: frame }), settle: async () => ({ settled: true, changed: true }) };
-  const engine = { see: async () => ({ snapshot: { app: APP, windowFrame: { x: 0, y: 0, w: 800, h: 500 }, windows: [], elements: [], stats: {}, secureFrames: [] }, text: '' }) };
+  const engine = { see: async () => ({ snapshot: { app: APP, windowFrame: { x: 0, y: 0, w: 800, h: 500 }, windows: [], elements, stats: {}, secureFrames: [] }, text: '' }) };
   const open = async ({ onEvent }) => {
     await sleep(openMs); let on = onEvent; let is = true; let told = false; const call = (ms, id, name, args) => setTimeout(() => on && on({ kind: 'toolCall', id, name, args }), ms);
-    return { backend: 'fake', isOpen: () => is, setHandler: (f) => { on = f; }, sendFrame() {}, sendToolResult() {}, sendToolResults() {}, respond() {}, close() { is = false; }, sendText(t) { if (told || !/Task/.test(t)) return; told = true; call(20, 'c1', 'click', { x: 100, y: 100, frame_id: 1 }); call(500, 'c2', 'done', { text: 'ok' }); } };
+    return { backend: 'fake', isOpen: () => is, setHandler: (f) => { on = f; }, sendFrame() {}, sendToolResult() {}, sendToolResults() {}, respond() {}, close() { is = false; }, sendText(t) { if (told || !/Task/.test(t)) return; told = true; call(20, 'c1', 'click', args); call(500, 'c2', 'done', { text: 'ok' }); } };
   };
   const agent = createAgent({ ...more, native, watcher, engine, monitor: null, platform: 'darwin', realtime: { available: () => true, backend: 'fake', open }, hud: {}, openApp: async () => null, vault: null, emit: (e) => events.push(e.kind), turn: async ({ stop }) => { for (const t = Date.now(); Date.now() - t < turnMs && !stop();) await sleep(10); return () => {}; }, journalDir: fs.mkdtempSync(path.join(os.homedir(), 'j-')), cipher: NO });
   if (warm) agent.warm().catch(() => {}); await sleep(10); const t0 = Date.now(); const job = agent.run({ task: 'click it' }); let stopped = null; if (stopAt) { await sleep(stopAt); stopped = agent.stop('user'); } const out = await job; const ms = Date.now() - t0; await agent.close(); return { out, clicks, stopped, ms, events };
@@ -28,6 +28,12 @@ test('found: “Ask first” reaches the hands through the way in that the app t
     if (goes === 'send') { r = await live({ stopAt: 700, under, more: { asksFirst: () => false } }); assert.strictEqual(r.clicks, 1, 'after the yes'); }
   }
   const r = await live({ stopAt: 700, under: 'Reply', more: { asksFirst: () => true } }); assert.strictEqual(r.clicks, 1, 'what only opens something is free');
+});
+test('found: an entry of an open list is found by its name also when that is one sign, as the 2 of a quantity', async () => {
+  const elements = ['1', '2', '3'].map((label, i) => ({ index: i, kind: 'row', role: 'AXRow', label, value: '', enabled: true, windowIndex: 0, frame: { x: 60, y: 80 + i * 20, w: 80, h: 20 }, center: { x: 100, y: 90 + i * 20 } }));
+  const one = (o) => live({ stopAt: 2600, under: '2', role: 'AXRow', args: { name: '2' }, ...o });
+  assert.strictEqual((await one({ elements })).clicks, 1);
+  assert.strictEqual((await one({ elements: elements.map((e) => ({ ...e, kind: 'image' })) })).clicks, 0, 'a picture called 2 says too little');
 });
 test('found: who says no to the Keychain can still run a job; nothing is written in the open', async () => {
   const r = await live({ stopAt: 700 }); assert.strictEqual(r.out.status, 'stopped', r.out.message); assert.strictEqual(r.clicks, 1);

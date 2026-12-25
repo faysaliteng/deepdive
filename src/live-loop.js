@@ -1742,8 +1742,9 @@ function closest(own, name) {
   const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); return same.length ? same : own;
 }
 function isNamed(el, target) {
-  const { plain } = rows; const name = plain(el && el.label);
-  return name.length >= 2 && name === plain(target) && !/text|web ?area/i.test(String(el.kind || ''));
+  const { plain } = rows; const name = plain(el && el.label); const kind = String((el && el.kind) || '');
+  // One sign alone says too little about a picture or a group, but an entry of a list may be called just "2": Windows names the entries of an open list "row".
+  return (name.length >= 2 || (name.length === 1 && kind === 'row')) && name === plain(target) && !/text|web ?area/i.test(kind);
 }
 
 /** Does the control under the point have the name the model gave its target ("the 7 key", "Save button")? Only says that no closer look is needed. */

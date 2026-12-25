@@ -163,3 +163,9 @@ test('done with two proofs before the sentence: only the sentence is said', () =
   const { readLine } = require('../src/hand-lines'); const say = (l) => readLine(l).end.say;
   assert.strictEqual(say('done Table | Cube | The table now has a brown top.'), 'The table now has a brown top.'); assert.strictEqual(say('done Sent | It is sent.'), 'It is sent.'); assert.strictEqual(say('done News | You now see the page News | BBC in the browser.'), 'You now see the page News | BBC in the browser.');
 });
+
+test('a search is not kept as a way, with all its detours; doing the same thing several times is none', () => {
+  const { wayOf, returns } = require('../src/habits'); const c = (l) => l.split(' ').map((name) => ({ action: 'click', name }));
+  const search = c('Partners Overview Back Upper Lower Partners Hall Back Upper Lower Partners Scales Back Upper'); assert.ok(returns(search) > 1); assert.strictEqual(wayOf(search, 'how many tiles'), null);
+  assert.ok(wayOf(c('Partners Scales Upper'), 'how many tiles')); assert.strictEqual(returns(c('Next Next Next Next Next')), 0); assert.ok(wayOf(c('File Next Next Next Next Next Next Next Next Next Next Next Save'), 'go on to the end'));
+});
