@@ -158,3 +158,8 @@ test('A reader takes no more of an answer that goes round in circles or has no e
   const long = createLineReader().feed(Array.from({ length: 5000 }, (_, i) => `click ${i} 5\n`).join('')); assert.equal(long.wild, true); assert.equal(long.steps.length, 600);
   const drawn = createLineReader().feed(Array.from({ length: 200 }, (_, i) => `drag ${i} 5 -> ${i} 90\n`).join('')); assert.deepEqual([drawn.wild, drawn.steps.length], [false, 200], 'a long drawing is no circle');
 });
+
+test('done with two proofs before the sentence: only the sentence is said', () => {
+  const { readLine } = require('../src/hand-lines'); const say = (l) => readLine(l).end.say;
+  assert.strictEqual(say('done Table | Cube | The table now has a brown top.'), 'The table now has a brown top.'); assert.strictEqual(say('done Sent | It is sent.'), 'It is sent.'); assert.strictEqual(say('done News | You now see the page News | BBC in the browser.'), 'You now see the page News | BBC in the browser.');
+});

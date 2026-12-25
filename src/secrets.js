@@ -52,6 +52,7 @@ function cards(text) {
     for (let i = 0; i < starts.length && !hit; i++) for (const n of [16, 15, 14, 19, 13, 18, 17]) { const e = r.ends.find(([k]) => k === starts[i][0] + n); const d = r.digits.slice(starts[i][0], starts[i][0] + n); if (e && CARD.test(d) && luhn(d)) { hit = { from: starts[i][1], to: e[1], digits: d, row: r.to }; break; } }
     if (hit) { while (/[^\p{L}\p{N}]/u.test(String(text)[hit.from] || '')) hit.from++; out.push(hit); } } return out;
 }
+const CARD_WORD = /\b(?:card|karte|kreditkarte|tarjeta|carte|cart[aã]o?|carta|kaart|karta|kart|visa|mastercard)\b|карт|कार्ड|কার্ড|بطاقة|کارت|カード|카드|卡/iu;
 const CVV = /(?<![\p{L}\p{M}])(?:cvv2?|cvc2?|csc|(?:card|check|verification) (?:code|number|digits)|code on the back|prüf(?:nummer|ziffer|code)|kartenprüfnummer|cryptogramme|c[oó]digo de seguridad|सी ?वी ?(?:वी|सी)|সি ?ভি ?(?:ভি|সি))(?![\p{L}\p{M}])/giu;
 /** The three or four digits behind "CVV": [{ from, to }]. */
 const checks = (text) => { const t = String(text || ''); const all = rows(t); return [...t.matchAll(CVV)].map((m) => all.find((r) => r.from >= m.index + m[0].length && r.from <= m.index + m[0].length + 30 && /^\d{3,4}$/.test(r.digits))).filter(Boolean); };
@@ -70,6 +71,8 @@ function hide(words, known = []) {
   let out = String(words == null ? '' : words);
   for (const r of checks(out).reverse()) out = `${out.slice(0, r.from)}•••${out.slice(r.to)}`;
   for (const c of cards(out).reverse()) out = `${out.slice(0, c.from)}${DOTS} ${c.digits.slice(-4)}${c.row > c.to ? ` ${DOTS}` : ''}${out.slice(c.row)}`;
+  // A card number that was misheard has a digit too many or too few and passes no test; where a card is spoken of, a long row of digits is one all the same.
+  if (CARD_WORD.test(out)) for (const r of rows(out).filter((x) => x.digits.length >= 12 && x.digits.length <= 21).reverse()) out = `${out.slice(0, r.from)}${DOTS}${out.slice(r.to)}`;
   for (const k of known) if (k && k.length >= 3) out = /^\d{3,6}$/.test(k) ? out.replace(new RegExp(`(?<!\\d)${k}(?!\\d)`, 'g'), DOTS) : out.split(k).join(DOTS); // a short code is not looked for inside longer numbers
   return out.replace(GIVEN, (all, kind, link, quote, value) => {
     const tail = (/[.,;)]+$/.exec(value) || [''])[0]; const v = tail ? value.slice(0, -tail.length) : value;

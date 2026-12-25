@@ -7,20 +7,27 @@ const { EventEmitter } = require('events'); const { createHelperClient } = requi
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const NO = { encrypt() { throw new Error('denied'); }, decrypt() { throw new Error('denied'); } };
 
 /** A job with a live service that takes its time to open, on a made-up computer without a Keychain. */
-async function live({ openMs = 0, turnMs = 0, warm = false, stopAt }) {
+async function live({ openMs = 0, turnMs = 0, warm = false, stopAt, under = null, more = {} }) {
   const APP = { name: 'Fake', bundleId: 'com.fake', pid: 7 }; let clicks = 0; let frame = 1; const events = [];
-  const native = { ping: async () => ({ version: 1 }), hit: async () => ({ ok: true, hit: false, app: APP }), front: async () => APP, activate: async () => ({ ok: true }), clickAt: async () => { clicks++; frame++; return { ok: true }; }, type: async () => ({ ok: true }), key: async () => ({ ok: true }), scroll: async () => ({ ok: true }), move: async () => ({ ok: true }) };
+  const native = { ping: async () => ({ version: 1 }), hit: async () => (under ? { ok: true, hit: true, snap: 's1', pid: 7, app: APP, node: { i: 0, role: 'AXButton', title: under, enabled: true, actions: ['AXPress'], x: 60, y: 80, w: 80, h: 40 } } : { ok: true, hit: false, app: APP }), front: async () => APP, activate: async () => ({ ok: true }), clickAt: async () => { clicks++; frame++; return { ok: true }; }, type: async () => ({ ok: true }), key: async () => ({ ok: true }), scroll: async () => ({ ok: true }), move: async () => ({ ok: true }) };
   const watcher = { start: async () => ({ ok: true, pointsWidth: 800, pointsHeight: 500 }), stop: async () => ({}), lastError: () => '', status: async () => ({ frameId: frame, stillMs: 5000 }), frame: async () => ({ jpeg: 'QUJD', width: 800, height: 500, scale: 1, pointsWidth: 800, pointsHeight: 500, frameId: frame }), settle: async () => ({ settled: true, changed: true }) };
   const engine = { see: async () => ({ snapshot: { app: APP, windowFrame: { x: 0, y: 0, w: 800, h: 500 }, windows: [], elements: [], stats: {}, secureFrames: [] }, text: '' }) };
   const open = async ({ onEvent }) => {
     await sleep(openMs); let on = onEvent; let is = true; let told = false; const call = (ms, id, name, args) => setTimeout(() => on && on({ kind: 'toolCall', id, name, args }), ms);
     return { backend: 'fake', isOpen: () => is, setHandler: (f) => { on = f; }, sendFrame() {}, sendToolResult() {}, sendToolResults() {}, respond() {}, close() { is = false; }, sendText(t) { if (told || !/Task/.test(t)) return; told = true; call(20, 'c1', 'click', { x: 100, y: 100, frame_id: 1 }); call(500, 'c2', 'done', { text: 'ok' }); } };
   };
-  const agent = createAgent({ native, watcher, engine, monitor: null, platform: 'darwin', realtime: { available: () => true, backend: 'fake', open }, hud: {}, openApp: async () => null, vault: null, emit: (e) => events.push(e.kind), turn: async ({ stop }) => { for (const t = Date.now(); Date.now() - t < turnMs && !stop();) await sleep(10); return () => {}; }, journalDir: fs.mkdtempSync(path.join(os.homedir(), 'j-')), cipher: NO });
+  const agent = createAgent({ ...more, native, watcher, engine, monitor: null, platform: 'darwin', realtime: { available: () => true, backend: 'fake', open }, hud: {}, openApp: async () => null, vault: null, emit: (e) => events.push(e.kind), turn: async ({ stop }) => { for (const t = Date.now(); Date.now() - t < turnMs && !stop();) await sleep(10); return () => {}; }, journalDir: fs.mkdtempSync(path.join(os.homedir(), 'j-')), cipher: NO });
   if (warm) agent.warm().catch(() => {}); await sleep(10); const t0 = Date.now(); const job = agent.run({ task: 'click it' }); let stopped = null; if (stopAt) { await sleep(stopAt); stopped = agent.stop('user'); } const out = await job; const ms = Date.now() - t0; await agent.close(); return { out, clicks, stopped, ms, events };
 }
 test('found: a stop while the job is still starting ends it, and nothing is clicked', async () => {
   for (const [o, within] of [[{ openMs: 600, warm: true, stopAt: 60 }, 300], [{ turnMs: 600, stopAt: 60 }, 300], [{ openMs: 300, stopAt: 60 }, 600]]) { const r = await live(o); assert.strictEqual(r.stopped, true); assert.strictEqual(r.out.status, 'stopped'); assert.strictEqual(r.clicks, 0); assert.ok(r.ms < within, `${r.ms} ms`); assert.strictEqual(r.events.filter((k) => k === 'ended').length, 1); }
+});
+test('found: “Ask first” reaches the hands through the way in that the app takes: a button that sends or buys stays unpressed until the yes', async () => {
+  for (const [under, goes] of [['Send', 'send'], ['Place order', 'pay']]) {
+    const asked = []; let r = await live({ stopAt: 700, under, more: { asksFirst: (g) => { asked.push(g); return true; } } }); assert.strictEqual(r.clicks, 0, under); assert.deepStrictEqual(asked, [goes]); assert.ok(r.events.includes('asks_first'));
+    if (goes === 'send') { r = await live({ stopAt: 700, under, more: { asksFirst: () => false } }); assert.strictEqual(r.clicks, 1, 'after the yes'); }
+  }
+  const r = await live({ stopAt: 700, under: 'Reply', more: { asksFirst: () => true } }); assert.strictEqual(r.clicks, 1, 'what only opens something is free');
 });
 test('found: who says no to the Keychain can still run a job; nothing is written in the open', async () => {
   const r = await live({ stopAt: 700 }); assert.strictEqual(r.out.status, 'stopped', r.out.message); assert.strictEqual(r.clicks, 1);
