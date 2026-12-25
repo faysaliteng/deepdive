@@ -35,7 +35,7 @@ function desk({ settings = {} } = {}) {
   const core = { sending: require('../src/sending'), secrets: require('../src/secrets'), memory: require('../src/memory'), gate: { isBrowser: () => false }, createAgent: (o) => { agent = o; return { native: {}, close: async () => {}, hold: async () => true }; },
     createClaudeDriver: (o1) => ({ installed: () => true, here: () => true, warm() {}, close() {}, busy: () => !!end, steer: (t) => { x.steers.push(t); return { ok: true }; }, stop: () => true, run: (o) => { o1.tools(); x.runs.push(o); on = o.onEvent; on({ kind: 'started', task: o.task }); return new Promise((r) => { end = r; }); } }) };
   x.press = (goes = 'send') => { const v = agent.asksFirst(goes); if (v === true) { watch({ kind: 'asks_first', goes }); return false; } return v || true; }; x.said = () => agent.saidBefore(); x.ai = (e) => on(e);
-  x.finish = (message) => { const f = end; end = null; const r = { actions: 2, ms: 900, status: 'done', message }; on({ kind: 'ended', ...r }); f(r); };
+  x.finish = (message, status = 'done') => { const f = end; end = null; const r = { actions: 2, ms: 900, status, message }; on({ kind: 'ended', ...r }); f(r); };
   const tools = { createBadge: () => ({ hide() {} }), createSign: () => ({ hud: {} }), askWithDialog: async () => false, createSwoopDiveTools: (o) => { o.createAgent({}); watch = o.onEvent; return { hold: async () => true, call: async () => ({ content: [] }), close: async () => {} }; } };
   x.service = createService({ core, tools, store: x.store, cipher: null, dir, platform: 'darwin', installed: async () => true, emit: (e) => x.events.push(e), access: { list: () => [], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(dir, 'c.json') });
   x.job = async (t) => { const n = x.runs.length; const r = await x.service.say(t); assert.ok(r.ok, r.error); while (x.runs.length === n) await rest(2); return x.runs[n]; };
@@ -120,4 +120,17 @@ test('shopping goes on over several sentences: a cart is no payment, a page\'s t
 test('cards: what was given a moment ago is still known in the next sentences, and gone after the purchase; it is written down nowhere', async () => {
   const x = desk(); await x.job('buy the tea'); x.finish('How do you want to pay?'); await x.idle(); await x.job('by card, 4242 4242 4242 4242, 08/29, cvv 123'); x.finish('The page was slow. Shall I try again?'); await x.idle(); const said = await x.job('yes'); assert.ok(said.context.includes('4242 4242 4242 4242') && said.context.includes('cvv 123'), said.context.slice(-900)); x.finish('I typed 4242 4242 4242 4242.'); await x.idle();
   const past = JSON.stringify(x.store.jobs().past); assert.ok(!/4242 4242|cvv 123/.test(past), past);
+});
+
+test('what only the user can know is asked for: that is a question, not a job that failed; an error stays one', async () => {
+  const x = desk(); await x.job('sign in to the shop'); x.finish('The sign-in page is open. Which e-mail and password?', 'failed'); await x.idle(); assert.deepStrictEqual([x.last().status, x.last().question, x.store.jobs().past[0].status], ['done', true, 'done']);
+  await x.job('open the shop'); x.finish('The page did not open.', 'failed'); await x.idle(); assert.deepStrictEqual([x.last().status, x.last().question], ['failed', undefined]);
+});
+
+test('buying in a language that no list knows: the way to the checkout is free, and the AI says that the user wants to buy, in words of theirs', async () => {
+  const { needs } = require('../src/live-loop'); const app = { name: 'Safari', url: 'https://shop.example/tea' }; const judge = (label, before) => { const el = button(label); return needs(gate.decide({ command: { cmd: 'click' }, element: el, app }), { cmd: 'click' }, 'nataka chai mbili', { el, before, app }); };
+  for (const t of ['Checkout', 'Proceed to checkout', 'Go to checkout', 'Zur Kasse']) assert.strictEqual(judge(t, []), 'allow', t); assert.strictEqual(judge('Place order', []), 'refuse');
+  for (const t of ['ঠিক আছে, এটা আমি কিনতে চাই', 'मुझे यह ख़रीदना है', 'اشتره لي', 'saya mau beli ini', 'αγόρασέ το']) assert.strictEqual(judge('Place order', [t]), 'pause', t);
+  const x = desk({ settings: { sends: 'auto' } }); await x.job('ninunulie chai mbili'); x.ai({ kind: 'yes', what: 'pay', words: 'buy me two teas' }); assert.ok(!x.said().includes('buy it'), 'not the words of the user'); x.ai({ kind: 'yes', what: 'pay', words: 'ninunulie chai mbili' }); assert.strictEqual(judge('Place order', x.said()), 'pause'); x.finish('Done.'); await x.idle();
+  const y = desk(); await y.job('ninunulie chai mbili'); y.ai({ kind: 'yes', what: 'pay', words: 'ninunulie chai mbili' }); assert.strictEqual(y.press('pay'), false, '“Ask first” still asks before it buys'); y.finish('Ninunue?'); await y.idle();
 });

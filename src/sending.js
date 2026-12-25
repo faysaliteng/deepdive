@@ -27,6 +27,9 @@ const MAILS = /\b(?:mail|outlook|spark|airmail|mimestream|thunderbird)\b/i; cons
 const TO_IT = /^(?:zur kasse|afrekenen|结账|結帳|شراء|ऑर्डर|অর্ডার|abonnieren|abonneren|assinar)$/u; const money = [...LOCAL_FLOOR.pay.filter((w) => !TO_IT.test(w)), 'zahlungspflichtig bestellen', 'realizar el pago', 'fazer pedido', 'effettua ordine', 'ऑर्डर करें', 'ऑर्डर दें', 'भुगतान करें', 'अभी खरीदें', 'পেমেন্ট করুন', 'অর্ডার করুন', '提交订单', '提交訂單'];
 const PAYS = new RegExp(`(?<![\\p{L}\\p{N}])(?:pay|buy|purchase|donate|(?:place|submit|send|confirm|complete|finish)(?: (?:your|the|my|an?|this))? (?:order|purchase|payment|booking)|order (?:now|it|and pay)|book (?:now|and pay|it)|transfer|send money|withdraw|deposit|${money.filter((w) => !CJK.test(w)).map(esc).join('|')})(?![\\p{L}\\p{M}\\p{N}])|${money.filter((w) => CJK.test(w)).map(esc).join('|')}`, 'iu');
 const NO_PAY = /\b(?:history|details?|track\w*|options?|methods?|later|again|orders|cart|basket|bag|guide|with confidence|how|why|terms)\b|मेरे|আমার|\?/iu; const CHOICE = /radio|check ?box|option|tab\b|menu|list|text|heading|image|switch|slider/i;
+/** The way to the checkout. It only opens the page where the address and the card are asked for. */
+const WAY = /^\W*(?:(?:proceed|go|continue|on) to (?:the )?)?(?:secure )?check ?out\W*$|^\W*(?:(?:weiter )?zur kasse(?: gehen)?|naar de kassa|afrekenen|passer (?:à|a) la caisse|aller (?:à|a) la caisse|ir a (?:la )?caja|vai alla cassa|ir para o caixa|przejdź do kasy|перейти к оформлению|去结账|去結帳|结账|結帳|レジに進む|चेकआउट(?: पर जाएं| करें)?|চেকআউট(?: করুন)?)\W*$/iu;
+const toCheckout = (label, app) => WAY.test(String(label || '').trim()) && !/checkout|payment|\/pay\b/i.test(String((app && app.url) || ''));
 /** Words about buying or paying, or a price: in a question of ours, or in what the user says. */
 const COSTS = /[$€£¥₹৳₽₩₺]\s?\d|\d\s?(?:[$€£¥₹৳₽₩₺]|(?:usd|eur|inr|bdt|rs|rupees?|euros?|dollars?|pounds?|taka)\b)|\b(?:buy|pay|purchase|order|book)\b|(?<!\p{L})(?:kauf\w*|bestell\w*|bezahl\w*|zahl(?:e|en|t)|achet\w*|ach[eè]t\w*|pay(?:er|ez|e)|command(?:e|er|ez)|compr\w*|pag(?:a|ar|ue|o|are)|acquist\w*|ordin\w*|koop|kopen|betal\w*|kup\w*|zapła\w*|zamów\w*|куп\w*|оплат\w*|закаж\w*|заказ\w*|satın|öde\w*|sipariş)(?!\p{L})|खरीद|ख़रीद|ऑर्डर|भुगतान|पेमेंट|रुपये|रुपए|কিন|কেন|অর্ডার|পেমেন্ট|টাকা|شراء|اشتر|ادفع|دفع|买|購|付款|支付|下单|買|払|注文|사\s?줘|구매|결제|주문/iu;
 
@@ -82,4 +85,4 @@ const YESES = { en: ['Yes, send it', 'Yes, buy it', 'Yes, do it'], hi: ['हा�
 const yes = (kind, lang = 'en') => (YESES[lang] || YESES.en)[kind === 'pay' ? 1 : kind === 'send' ? 0 : 2];
 /** Did it end with a question? */
 const asks = (text) => /[?？؟]["”’»)\s]*$/.test(String(text || ''));
-module.exports = { TOLD, LINES, agrees, HELD, HELD_PAY, GO, goesOut, lets, buys, yes, asks, says: (t) => GOES.test(String(t || '')), costs: (t) => COSTS.test(String(t || '')) };
+module.exports = { toCheckout, TOLD, LINES, agrees, HELD, HELD_PAY, GO, goesOut, lets, buys, yes, asks, says: (t) => GOES.test(String(t || '')), costs: (t) => COSTS.test(String(t || '')) };
