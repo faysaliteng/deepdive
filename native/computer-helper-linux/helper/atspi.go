@@ -98,10 +98,9 @@ func a11yBus() (*Bus, error) {
 			}
 			addr, _ = r[0].(string)
 		}
-		if v, err := s.Get(2*time.Second, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Status", "IsEnabled"); err == nil {
-			if on, _ := v.(bool); !on {
-				s.Call(2*time.Second, "org.a11y.Bus", "/org/a11y/bus", aProps, "Set", "ssv", "org.a11y.Status", "IsEnabled", Variant{"b", true})
-			}
+		v, _ := s.Get(2*time.Second, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Status", "IsEnabled")
+		if on, _ := v.(bool); !on { // it is off, or did not say
+			s.Call(2*time.Second, "org.a11y.Bus", "/org/a11y/bus", aProps, "Set", "ssv", "org.a11y.Status", "IsEnabled", Variant{"b", true})
 		}
 		return dialBus(addr, true)
 	}()
