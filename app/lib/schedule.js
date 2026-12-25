@@ -15,14 +15,19 @@ const line = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
  * @param {object} o { core, keep: { read, write }, emit, run({ task, planned }) → { ok, error, done }, busy() → does something else work, ask or call now?, calls() → is the user in a call?, hands() → the hands that need no AI,
  *   speak({ text, lang, call }), asksFirst(), zone(), locale(), days(), awake(on), publicOf, namesPublic, saysAI, asksBack(text) → does it end with a question?, now?, sleep?, timer? }
  */
+/** How a planned job came out, for the raw log. */
+const HOWS = { failed: 'was not done', missed: 'was missed', asks: 'waits for the yes of the user', unclear: 'may or may not have been done', stopped: 'was stopped', cancelled: 'was cancelled for this time', asked: 'has a question', handover: 'was left to the user' };
+const DONE = { add: 'was written down', change: 'was changed', set: 'was changed', later: 'was put off', clear: 'All planned jobs were deleted', yes: 'was agreed to', pause: 'was paused', go: 'goes on', now: 'was started by hand', skip: 'was left out once', delete: 'was deleted', back: 'was put back' };
 function createSchedule(o) {
+  const log = (said, t, more = {}, whole = false) => { try { if (o.log) o.log({ text: whole ? said : `${t ? `“${P.inShort(t)}”` : 'A planned job'} ${said}`, ...more }); } catch (_) {} }; // for the raw log
+  const did = (op, t, all = false) => { if (op === 'clear' || all) log(op === 'clear' ? DONE.clear : `All planned jobs: ${op}`, null, {}, true); else if (Object.hasOwn(DONE, op)) log(DONE[op], t); };
   const { core, emit } = o; const now = o.now || Date.now; const sleep = o.sleep || ((ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); })); const timer = o.timer || { set: (f, ms) => { const t = setTimeout(f, ms); if (t.unref) t.unref(); return t; }, clear: clearTimeout };
   const P = core.plans; const S = core.schedule; const zone = o.zone || (() => new Intl.DateTimeFormat().resolvedOptions().timeZone); const locale = o.locale || (() => 'en');
   const book = createBook({ core, keep: o.keep, now, zone, locale, asksFirst: o.asksFirst, publicOf: o.publicOf, saysAI: o.saysAI, days: o.days, soon: () => soon() });
   let cur = null; let ticked = 0; let clock = null; let locked = false; let closed = false; let inCall = false; let shown = ''; let cut = 0; const held = new Map(); const seen = new WeakMap(); let awake = false;
   const say = (at) => S.say(at, { locale: S.localeOf('en', locale()), zone: zone(), short: true }); const hour = (at) => new Intl.DateTimeFormat(S.localeOf('en', locale()), { hour: 'numeric', minute: '2-digit', timeZone: zone() }).format(new Date(at));
   const due = (t) => { const k = `${t.last} ${zone()}`; const s = seen.get(t); if (s && s.k === k && s.rule === t.rule) return s.x; const x = book.next(t); seen.set(t, { k, rule: t.rule, x }); return x; };
-  const over = (t) => { if (!due(t) && !t.later && t.state === 'on') t.state = 'over'; }; const often = (t) => t.rule.kind === 'minutes'; const noted = (t, how, at, said = '') => { t.runs.unshift({ at, began: now(), how, said: line(said, 300) }); t.runs.length = Math.min(t.runs.length, RUNS); };
+  const over = (t) => { if (!due(t) && !t.later && t.state === 'on') t.state = 'over'; }; const often = (t) => t.rule.kind === 'minutes'; const noted = (t, how, at, said = '') => { t.runs.unshift({ at, began: now(), how, said: line(said, 300) }); t.runs.length = Math.min(t.runs.length, RUNS); const ok = how === 'done'; log(ok ? 'was done' : HOWS[how] || how, t, { ok, ...(said ? { why: line(said, 200) } : {}) }); };
 
   /** What the bar shows of it now: what is about to begin, then what asks something, then what waits for its turn. */
   function show() {
@@ -85,7 +90,7 @@ function createSchedule(o) {
   function begin(c) {
     const t = c.t; const was = { last: t.last, later: t.later, now: t.now }; if (!c.asked) t.last = c.key; delete t.later; delete t.now; if (c.asked) delete t.card; t.open = { key: c.key, at: c.at, begun: now() }; const bad = safe();
     if (bad) { Object.assign(t, was); delete t.open; delete t.now; t.last = c.asked ? was.last : c.key; delete t.later; card(t, 'failed', c.at, { why: `not done, because it could not be written down on this computer that it begins (${bad})` }); cur = null; tell({ text: textOf(t), lang: 'en' }); return; }
-    cur = { ...c, phase: 'run' }; tell(); work(t, c).catch((e) => ({ how: 'unclear', said: line((e && e.message) || e, 200) })).then((r) => ended(t, c, r));
+    cur = { ...c, phase: 'run' }; log('begins', t); tell(); work(t, c).catch((e) => ({ how: 'unclear', said: line((e && e.message) || e, 200) })).then((r) => ended(t, c, r));
   }
   function ended(t, c, r) {
     if (closed) return; cur = null; delete t.open; noted(t, r.how, c.at, r.said); if (r.how === 'failed') card(t, 'failed', c.at, { why: r.said || 'it did not work' }); else if (r.how === 'unclear') card(t, 'unclear', c.at); over(t); const bad = safe();
@@ -133,9 +138,9 @@ function createSchedule(o) {
     // What the user has to be asked is not answered by the AI: it wrote the missing word itself, and they have said nothing since.
     if (asked && said.length <= asked.n && p.x && ['clear', 'short', 'second'].some((k) => p.x[k])) return asked.r;
     if (asked && said.length <= asked.n && !asked.again && ['add', 'change'].includes(p.op)) { asked.again = true; return { ok: false, why: 'this has to be asked first; only when their own words have said it already, write that line once more instead', ask: asked.r.ask }; }
-    const r = book.take(p, [...said, ...heard()]); asked = !r.ok && r.ask ? { n: said.length, r } : r.ok ? null : asked; if (r.ok) { if (cur && cur.phase === 'notice' && (!book.get(cur.t.n) || book.get(cur.t.n) !== cur.t || cur.t.state !== 'on')) cur = null; soon(); changed(); } return r; } }; };
+    const was = p.op === 'delete' && p.n !== 'all' ? book.get(p.n) : null; const r = book.take(p, [...said, ...heard()]); asked = !r.ok && r.ask ? { n: said.length, r } : r.ok ? null : asked; if (r.ok) { did(p.op, was || book.get(r.n), p.n === 'all'); if (cur && cur.phase === 'notice' && (!book.get(cur.t.n) || book.get(cur.t.n) !== cur.t || cur.t.state !== 'on')) cur = null; soon(); changed(); } return r; } }; };
   /** A plain yes right after a plan was read back needs no AI. */
-  const agree = (list) => { const all = list.map(book.get).filter((t) => t && book.waits(t)); if (!all.length) return null; all.forEach(book.yes); soon(); changed(); return all.map((t) => `✓ ${book.facts(t)}`).join('\n\n'); };
-  return { book, tick, wake, press, forJob, agree, show, soon, running: () => !!cur && cur.phase === 'run', calling: () => inCall, waiting: () => book.waiting().map((t) => t.n), lock(on) { locked = !!on; soon(); }, stop() { cut++; }, forget() { cur = null; held.clear(); book.clear(); shown = ''; }, close() { closed = true; cut++; timer.clear(clock); if (awake && o.awake) o.awake(false); }, how: P.HOW };
+  const agree = (list) => { const all = list.map(book.get).filter((t) => t && book.waits(t)); if (!all.length) return null; all.forEach((t) => { book.yes(t); did('yes', t); }); soon(); changed(); return all.map((t) => `✓ ${book.facts(t)}`).join('\n\n'); };
+  return { book, tick, wake, press: (q = {}) => { const t = q && q.n ? book.get(q.n) : null; const r = press(q); if (r && r.ok && q) did(q.action, t || (r.n ? book.get(r.n) : null)); return r; }, forJob, agree, show, soon, running: () => !!cur && cur.phase === 'run', calling: () => inCall, waiting: () => book.waiting().map((t) => t.n), lock(on) { locked = !!on; soon(); }, stop() { cut++; }, forget() { cur = null; held.clear(); book.clear(); shown = ''; }, close() { closed = true; cut++; timer.clear(clock); if (awake && o.awake) o.awake(false); }, how: P.HOW };
 }
 module.exports = { createSchedule, NOTICE, GRACE, HOLD, SNOOZE };
