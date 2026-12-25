@@ -29,6 +29,8 @@ const sending = (how) => { auto = how === 'auto'; $('ask').setAttribute('aria-pr
 const state = (text, cls = '') => { $('state').textContent = text; mood(cls); };
 /** The ring around the sign: works, talks, listens, hears you, or is only waiting for its name. */
 const ring = () => { const c = $('box').classList; const on = { talks: aloud, hears: !aloud && talking && !!mic.hearing, listens: !aloud && talking && !mic.hearing, busy: (working || checking) && !rests && !aloud && !talking, ears: ears && !calm }; for (const k of Object.keys(on)) c.toggle(k, on[k]); };
+/** What it has just learned from a correction, with the way to take that back. It stays a little longer than other lines and goes with the next job. */
+let notes = null; const noted = (text) => { clearTimeout(notes); say('learned', text ? `Noted: \u2068${text}\u2069` : ''); $('noted').hidden = !text; if (text) notes = setTimeout(() => noted(''), 12000); };
 /** A short word under the field: what was heard, or that it was told. It goes by itself. */
 const told = (text, bad = false, ms = 6000) => { clearTimeout(clears); say('told', text); $('told').className = bad ? 'bad' : ''; if (text && ms) clears = setTimeout(() => say('told', ''), ms); };
 const iHeard = (text, why = '') => { heard = text; return `I heard: “${text}”.${why ? ` ${why}` : ''}`; };
@@ -75,7 +77,7 @@ const next = (list) => say('next', working ? (list && list.length ? `Next: ${lis
 const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) told(r.why || r.error, true, 12000); if (r.ok !== false) write(true); } });
 function begin(task, can, at = Date.now()) {
   if (heard && heard === task) told(''); // the job stands there itself now
-  if (!checking) noFacts(); $('answer').hidden = true; t0 = at; n = 0; working = true; reins(true); steers = can; done = ''; calm = false; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('skill', ''); say('now', 'Looking at the screen'); next(); say('thought', ''); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
+  if (!checking) noFacts(); $('answer').hidden = true; t0 = at; n = 0; working = true; reins(true); steers = can; done = ''; calm = false; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('skill', ''); noted(''); say('now', 'Looking at the screen'); next(); say('thought', ''); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
 }
 
 /** The field gets the keyboard only when it is wanted, and SwoopDive's hands rest for as long as it has it. */
@@ -105,6 +107,7 @@ for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').a
 $('t').addEventListener('input', () => { typed = true; if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => { if (auto === (how === 'auto')) return; const r = await api.call('sends', { how }); if (r && r.ok) { sending(how); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
+$('unnote').addEventListener('click', async () => { noted(''); const r = await api.call('unnote'); told(r && r.ok ? 'Forgotten.' : (r && r.error) || 'That did not work.', !(r && r.ok)); });
 $('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); });
 $('stop').addEventListener('click', () => (working ? api.call('stop') : api.call('facts', { on: false }))); $('keepList').addEventListener('click', async () => { const r = await api.call('saveFacts'); if (r && !r.no) told(r.ok ? `Saved as ${r.name}.` : r.error || 'That did not work.', !r.ok, 12000); }); $('rest').addEventListener('click', () => api.call('rest', { on: !rests })); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));
 /** Enter sends, Shift and Enter begin a new line. The arrows bring back earlier orders as long as one line stands there; in several lines they move in the text. */
@@ -160,7 +163,7 @@ api.on((e) => {
   if (e.kind === 'sends') { sending(e.sends); return; }
   if (e.kind === 'facts') { facts(e); return; }
   if (e.kind === 'talks' || e.kind === 'speak' || e.kind === 'hush') { aloud = e.kind === 'speak' || (e.kind === 'talks' && !!e.on); ring(); return; }
-  if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return; else if (e.kind === 'skills') { if (e.use && working) say('skill', `Skill: ${e.use}`); return; }
+  if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return; else if (e.kind === 'noted') { noted(e.text); return; } else if (e.kind === 'skills') { if (e.use && working) say('skill', `Skill: ${e.use}`); return; }
   else if (e.kind === 'rests') resting(!!e.on);
   else if (e.kind === 'idle') { heard = ''; look(); }
   else if (e.kind === 'ended') {

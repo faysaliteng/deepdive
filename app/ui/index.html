@@ -109,10 +109,11 @@
 
   <section id="memory" hidden>
     <h1>Memory</h1>
-    <p>SwoopDive keeps what helps in later jobs: what you told it, what it found out about your apps, and the way of jobs that went well.</p>
+    <p>SwoopDive keeps what helps in later jobs: what you told it, what a correction of yours says for the next time, what it found out about your apps, and the way of jobs that went well.</p>
     <p class="soft" id="memory-note"></p>
     <div class="card form">
       <label class="tick"><input type="checkbox" id="memory-on"> Remember what I tell it, and learn from my jobs</label>
+      <div id="known-row"><label class="tick"><input type="checkbox" id="known-on" aria-describedby="known-say"> Start known jobs at once</label><p class="soft" id="known-say">When a job went well twice in the same way, its first clicks are done while the AI still reads the new one. Nothing is sent, bought, deleted or closed in advance.</p></div>
       <form id="remember-form" class="row"><input id="remember" class="grow" maxlength="240" autocomplete="off" aria-label="Something it should remember" placeholder="I sign my mails with Best, Sam"><button>Remember</button></form>
       <p class="soft">You can also write or say it at any time: “Remember that …”, “Forget that …”, “What do you remember?”</p>
     </div>

@@ -105,7 +105,7 @@ async function write(on, gone = false) {
 }
 function toBox(e) {
   if (e.kind === 'facts') { if (e.starts) become('box'); toBoxWindow(e.ready && voice && voice.on() && store.settings().voiceWake ? { ...e, name: store.settings().callName } : e); if (e.starts || e.over || e.failed) menus(); return; }
-  if ((e.kind === 'started' && !e.quick) || e.kind === 'switched') become('box'); toBoxWindow(e);
+  if ((e.kind === 'started' && !e.quick) || e.kind === 'switched') become('box'); toBoxWindow(e); if (e.kind === 'noted' && !service.busy()) hideSoon(12000);
   if (e.kind === 'ended') { clearTimeout(turning); turning = setTimeout(() => { if (service.facts()) return; become('bar'); hideSoon(e.passed ? 1500 : e.status === 'done' ? 8000 : 15000); }, shape === 'box' ? 500 : 0); } // "Done" is seen where one was looking
 }
 /**
@@ -307,7 +307,7 @@ else {
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'facts', 'saveFacts'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'facts', 'saveFacts', 'unnote'].includes(op)) return { ok: false, error: 'not allowed' };
       if (float && ['watch', 'standby'].includes(op) && !['ok', 'help', 'stop', 'state'].includes(payload && payload.action)) return { ok: false, error: 'not allowed' }; // it answers and ends, the setting up is in the window
       if (['run', 'tell', 'yes', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar';
       if (float) {

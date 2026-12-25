@@ -8,7 +8,7 @@ const keys = require('./keys');
 const claude = require('./claude');
 const { isStop, isPause, isGoOn, wantsShown, langOf } = require('./words');
 const { isBrowserName, lead } = require('./wording');
-const { createSkillDesk } = require('./skills'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
+const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
 const { createAbsent, LAW } = require('./absent'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
 
 /** The speed setting, for Claude Code. */
@@ -108,6 +108,8 @@ function createService(o) {
   const memory = core.memory ? core.memory.createMemory(store.memory || {}) : null; const learns = () => !!memory && store.settings().memory;
   /** The user's skills (skills.js). What they say in a job, and shortly before it, is theirs; the talk with others while they were away is not. */
   const desk = core.skills ? createSkillDesk({ core, store, emit: (e) => emit(e), thinks: () => thinks(), hide: (t) => hide(t) }) : null;
+  /** What a correction says for later jobs too (noted.js). */
+  const noted = createNoted({ core, memory, thinks: () => thinks(), learns, hide: (t) => hide(t), emit: (e) => emit(e) });
   const saidBy = (task, mine) => [task, ...(mine ? mine.words : []), ...own1().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n');
   function skilled(task) {
     if (!desk || !busy || busy.away) return null; const mine = busy; const careful = (s) => { if (s && s.from === 'file') mine.careful = true; };
@@ -117,7 +119,7 @@ function createService(o) {
   /** For one job: what it is told, and where what it writes down goes. */
   function remembers(task) {
     if (!learns()) return null; let n = 0; const mine = busy; if (mine && mine.away) return { shut: true, told: memory.told(mine.away.title), known: memory.told(mine.away.title), keep: () => ({ ok: false, why: 'while the user is away nothing is learned from what others write' }) };
-    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, saidBy(task, mine), [task, ...(mine ? mine.words : [])].join('\n')))) };
+    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; if (r.ok && !k.lesson && !k.app && mine) mine.noted = true; return r; })(memory.keep({ ...k, text: hide(k.text) }, saidBy(task, mine), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
   const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, asksFirst, saidBefore, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
@@ -312,7 +314,7 @@ function createService(o) {
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
       const past = { at: busy.at, task: absent1 ? hide(absent1.title) : hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(busy.words.length ? { words: busy.words.slice(-10).map((w) => w.slice(0, 400)) } : {}), ...(busy.files.length ? { files: busy.files.map(files.light) } : {}), ...(absent1 ? { away: true } : {}) };
       if (past.status !== 'passed' && !(absent1 && absent1.quiet)) { talked().push({ ...talkOf({ ...past, words: busy.words }), files: busy.files, held: still(), asks: busy.asks, bought: busy.bought, raw: absent1 || busy.bought || !core.secrets || !core.secrets.paysWith([text, ...busy.raw].join('\n')) ? null : { at: Date.now(), task: text, words: busy.raw, secrets: busy.secrets } }); if (busy.bought) for (const x of talked()) x.raw = null; for (const x of talked().slice(0, -2)) for (const f of x.files || []) { delete f.pictures; delete f.text; } } else if (busy.files.length) files.putBack(busy.files);
-      if (desk && !absent1 && busy.did.length) desk.ended({ task: hide(text), words: busy.words, steps: busy.did, message: hide(out.message) }); silent = busy.quiet ? { at: Date.now() } : null; busy = null; try { if (past.status !== 'passed' && !(absent1 && absent1.quiet)) store.past(past); } catch (_) {} back(past); send({ kind: 'idle' });
+      if (desk && !absent1 && busy.did.length) desk.ended({ task: hide(text), words: busy.words, steps: busy.did, message: hide(out.message) }); silent = busy.quiet ? { at: Date.now() } : null; const learn = noted && !absent1 && !busy.quick && past.status === 'done' ? { kept: !!busy.noted } : null; busy = null; try { if (past.status !== 'passed' && !(absent1 && absent1.quiet)) store.past(past); } catch (_) {} back(past); send({ kind: 'idle' }); if (learn) { const l = talked(); const end = l[l.length - 1]; noted.after(l, { ...learn, open: !!end && !!sending && !!waitsFor(end) }); }
       return past;
     };
     const done = work(); running = done;
@@ -505,12 +507,14 @@ function createService(o) {
     unpast: ({ at: when } = {}) => { talk = null; const ok = store.unpast(when); if (files) files.sweep(); return { ok }; },
     memory: ({ action, id, text } = {}) => {
       if (!memory) return { ok: false, error: 'There is no memory here.' };
-      if (action === 'add') { const r = memory.add(text); return r.ok ? { ok: true } : { ok: false, error: r.why }; } if (action === 'drop') return { ok: memory.drop(String(id)) }; if (action === 'clear') { memory.clear(); return { ok: true }; } return { ok: true, ...memory.list() };
+      if (action === 'add') { const r = memory.add(text); return r.ok ? { ok: true } : { ok: false, error: r.why }; } if (action === 'drop') return { ok: memory.drop(String(id)) }; if (action === 'clear') { if (noted) noted.forget(); memory.clear(); return { ok: true }; } return { ok: true, ...memory.list() };
     },
+    /** "Forget" beside what it has just noted from a correction: that one and nothing else. */
+    unnote: () => (noted ? noted.undo() : { ok: false, error: 'There is nothing to forget.' }),
     skills: (p) => (desk ? desk.op(p || {}) : { ok: false, error: 'There are no skills here.' }),
     /** Factory settings. `all`: everything that was collected goes too; the passwords SwoopDive made stay, since nobody else has them. */
     reset: async ({ all = false } = {}) => {
-      if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; const before = store.settings(); if (all) { talk = []; if (absent) absent.forget(); if (memory) memory.clear(); if (desk) desk.clear(); wipe(); try { require('fs').rmSync(require('path').join(o.dir, 'grants.json'), { force: true }); } catch (_) {} if (agent) { await agent.close(); agent = null; } }
+      if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; const before = store.settings(); if (all) { talk = []; if (absent) absent.forget(); if (noted) noted.forget(); if (memory) memory.clear(); if (desk) desk.clear(); wipe(); try { require('fs').rmSync(require('path').join(o.dir, 'grants.json'), { force: true }); } catch (_) {} if (agent) { await agent.close(); agent = null; } }
       const s = store.reset({ all }); if (files) files.sweep(); const r = o.onSettings ? await o.onSettings(s, before) : null; if (s.captcha !== before.captcha) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (_) {} }
       return r && r.error ? { ok: true, note: r.error } : { ok: true };
     },
