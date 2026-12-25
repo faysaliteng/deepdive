@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.16.0" // 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.16.1" // 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -453,7 +453,8 @@ func isApp(_ pid: pid_t) -> Bool {
     return is_
 }
 /// The app SwoopDive was started from is not in the pictures, so nothing is clicked in it either.
-func isHidden(_ pid: pid_t) -> Bool { !watchBundle.isEmpty && pid != ownApp && NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == watchBundle }
+var hostPid: pid_t = 0 // the program that floats a window of its own over everything (`host`): no click is meant for that window
+func isHidden(_ pid: pid_t) -> Bool { if pid == hostPid && pid > 0 && pid != ownApp { return true }; return !watchBundle.isEmpty && pid != ownApp && NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == watchBundle }
 /// The windows of others that lie over the front window of `ownApp`: left out of the picture, and out of the way of a click.
 /// With them goes what they hide from the person now: no picture shows more of their other windows than they see themselves.
 func covering(_ all: [ScreenWindow]) -> Set<Int> {
@@ -2388,7 +2389,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     if let n = req["pid"] as? NSNumber, n.intValue > 0 { targetPid = pid_t(n.intValue) } else { targetPid = nil }
     // `beside`: the app SwoopDive worked in, for a helper that has just taken over from another; 0 is the one in front.
     aimed = nil; defer { if cmd != "down" { arrow.back() } }
-    if let b = req["beside"] as? NSNumber { if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
+    if let b = req["beside"] as? NSNumber { hostPid = pid_t((req["host"] as? NSNumber)?.int32Value ?? 0); if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
     if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
     var onBar = false // a click at a point of the menu bar, while that is the one of SwoopDive's app
     if beside, targetPid == nil, ["click", "down", "up", "drag", "scroll", "move", "type", "key"].contains(cmd) {

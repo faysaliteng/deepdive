@@ -7,12 +7,12 @@
 const { publicOf } = require('./public-lines');
 const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 
-/** @param {object} o { core, make: () → an agent, sleep?, now?, open?(url) } */
-function createHands({ core, make, sleep = wait, now = Date.now, open = null }) {
+/** @param {object} o { core, make: () → an agent, sleep?, now?, open?(url), makeWay?(points): the own floating window lets the click through, host?: its process } */
+function createHands({ core, make, sleep = wait, now = Date.now, open = null, makeWay = null, host = 0 }) {
   const { rowOf, openChat, callState, calls, text, isField, finds, under, named, plain } = core.people; const { hostOf } = core.fence;
   let agent = null; let beside = ''; let line = Promise.resolve(); const the = () => agent || (agent = make());
   /** With a pointer of their own where the system has that: the keys go to the app they are meant for, whichever window has the keyboard, our own question too. */
-  const aside = (f) => async () => { const n = the().native; const on = typeof n.beside === 'function' && typeof n.person === 'function'; if (on) await n.beside(true); try { return await f(); } finally { beside = ''; if (on) { try { await n.beside(false); } catch (_) {} } } };
+  const aside = (f) => async () => { const n = the().native; const on = typeof n.beside === 'function' && typeof n.person === 'function'; if (on) await n.beside(true, { host }); try { return await f(); } finally { beside = ''; if (on) { try { await n.beside(false); } catch (_) {} } } };
   /** One thing at a time: what is pressed belongs to the last look. */
   const one = (f) => { const r = line.then(f, f); line = r.catch(() => {}); return r; };
   const no = (why) => ({ ok: false, why });
@@ -23,7 +23,10 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
       if (place.page && !at(place, url)) return { ...no(`${place.page} is not the page that is open in ${place.app}`), elements: [], url }; return { ok: true, elements: s.elements || [], url, app: s.app || {} };
     } catch (e) { return { ...no(/not running|no_app|not found/i.test(String(e && (e.code || e.message))) ? `${place.app} is not open` : `${place.app} cannot be read (${String((e && e.message) || e).slice(0, 80)})`), elements: [] }; }
   }
-  const press = async (el, how = 'press') => { await the().act(el.id, { action: how }); };
+  /** Our own window lies over everything, at the lower edge, where a chat has its field: it lets the click through, and what was clicked is known, so that our own "I am OK" is never pressed by us. */
+  let last = null; const over = async (x, y) => { last = { x, y, at: now() }; if (makeWay) { try { await makeWay([{ x, y }]); } catch (_) {} } last.at = now(); };
+  const mine = (x, y) => !!last && now() - last.at < 1200 && Math.abs(x - last.x) <= 4 && Math.abs(y - last.y) <= 4;
+  const press = async (el, how = 'press') => { if (el.frame) await over(Math.round(el.frame.x + el.frame.w / 2), Math.round(el.frame.y + el.frame.h / 2)); await the().act(el.id, { action: how }); };
   /** The app in front, and the right page in it. */
   async function front(place) {
     const n = the().native; if (n.activate) { try { const a = await n.activate(place.app, { waitMs: 3000 }); beside = a && a.beside ? place.app : ''; } catch (_) { return no(`${place.app} cannot be brought to the front`); } } await sleep(250);
@@ -46,7 +49,7 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
   /** Nearly all the words of the text: a spelling that the system "corrects" does not stop a call for help. A look cuts a long value and ends it with "…": then its beginning counts. */
   const holds = (value, words) => { const cut = /(?:…|\.\.\.)\s*$/.test(String(value || '')); const a = plain(value).split(' ').filter(Boolean); let b = plain(words).split(' ').filter(Boolean); if (cut && a.length > 6 && a.length < b.length) { a.pop(); b = b.slice(0, a.length); } return b.length > 0 && b.filter((x) => a.includes(x)).length >= Math.ceil(b.length * 0.8); };
   /** The keyboard into this field: with a pointer of its own a real click, which works whichever window is in front. */
-  const into = async (field, second) => { const n = the().native; if (beside && n.clickAt && !second) await n.clickAt({ button: 'left', clicks: 1, x: Math.round(field.frame.x + Math.min(field.frame.w / 2, 120)), y: Math.round(field.frame.y + field.frame.h / 2) }); else await press(field, 'click'); };
+  const into = async (field, second) => { const n = the().native; if (beside && n.clickAt && !second) { const x = Math.round(field.frame.x + Math.min(field.frame.w / 2, 120)); const y = Math.round(field.frame.y + field.frame.h / 2); await over(x, y); await n.clickAt({ button: 'left', clicks: 1, x, y }); } else await press(field, 'click'); };
   /** Writes this text to this person and sends it. It says "sent" only when the text stood in the field, and then stands in the chat. */
   async function write(place, person, words) {
     const r = await chat(place, person); if (!r.ok) return r; const one1 = String(words).replace(/\s*\n+\s*/g, ' ').trim(); const key = process.platform === 'darwin' ? 'cmd' : 'ctrl'; const inChat = (v) => { const c = openChat(v.elements || [], [person]); return { c, times: c.lines.filter((l) => holds(l, one1)).length }; };
@@ -81,6 +84,8 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
     look: (place) => one(() => see(place)), chat: (p, who) => one(aside(() => chat(p, who))), write: (p, who, t) => one(aside(() => write(p, who, t))), call: (p, who, o) => one(aside(() => call(p, who, o))), state: (p, folk) => one(() => state(p, folk)), answer: (p, folk) => one(aside(() => answer(p, folk))), hangUp: (p, folk) => one(aside(() => hangUp(p, folk))),
     /** The user's own keys, clicks and mouse, as they happen; what SwoopDive does itself is not among them. */
     input(fn) { const m = the().monitor; if (!m) return () => {}; m.start(); return m.on((e) => { if (e.type === 'input' || e.type === 'stop') fn(e.type === 'stop' ? 'key' : e.kind); }) || (() => {}); },
+    /** Was it our own hands that clicked there just now? */
+    mine,
     warm: () => Promise.resolve().then(() => the().native.ping()).catch(() => {}), async close() { const a = agent; agent = null; if (a) await a.close(); },
   };
 }

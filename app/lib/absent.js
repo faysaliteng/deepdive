@@ -47,7 +47,7 @@ function theTurn({ heard, last, config, person, bye, not = '' }) {
  */
 function createAbsent(o) {
   const { core, store, emit, run, busy, stop } = o; const now = o.now || Date.now; const keep = store.absent;
-  const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
+  const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null, makeWay: o.makeWay || null, host: process.pid }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
   const speaker = createSpeaker({ make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
   const ear = o.ear || { able: () => false, start: async () => ({ ok: false, error: 'nothing here can hear' }), own() {}, close() {} };
   const on = new Set(); const awake = (who) => (is) => { const all = on; const was = all.size; if (is) all.add(who); else all.delete(who); if (!!was !== !!all.size && o.awake) o.awake(!!all.size); if (mouth && mouth.stay) mouth.stay(!!all.size); };
@@ -93,7 +93,7 @@ function createAbsent(o) {
     },
     ops: {
       standby: ({ action, config } = {}) => (action === 'start' ? standby.start(config) : action === 'stop' ? { ok: true, report: standby.end('you ended it') } : action === 'set' ? { ok: true, config: standby.set(config) } : { ok: true, ...standby.state(), lacks: standby.lacks(), needs: needs(), calls: CALLS }),
-      watch: ({ action, config, text } = {}) => (action === 'start' ? watch.start(config) : action === 'stop' ? watch.stop() : action === 'practise' ? watch.practise(config) : action === 'set' ? { ok: true, config: watch.set(config), setup: watch.setup() } : action === 'ok' ? { ok: true, did: watch.alive('button') } : action === 'help' ? watch.call() : action === 'say' ? { ok: true, did: watch.alive('word', text) } : { ok: true, ...watch.state(), ...watch.setup(), lacks: watch.lacks(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS }),
+      watch: ({ action, config, text, at } = {}) => (action === 'start' ? watch.start(config) : action === 'stop' ? watch.stop() : action === 'practise' ? watch.practise(config) : action === 'set' ? { ok: true, config: watch.set(config), setup: watch.setup() } : action === 'ok' ? (Array.isArray(at) && hands.mine && hands.mine(Number(at[0]), Number(at[1])) ? { ok: false, own: true } : { ok: true, did: watch.alive('button') }) : action === 'help' ? watch.call() : action === 'say' ? { ok: true, did: watch.alive('word', text) } : { ok: true, ...watch.state(), ...watch.setup(), lacks: watch.lacks(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS }),
     },
     forget() { standby.forget(); watch.forget(); ready = null; keep.clear(); }, async close() { talk.stop(); standby.close(); watch.close(); await hands.close(); },
   };

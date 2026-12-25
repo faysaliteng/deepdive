@@ -434,7 +434,7 @@ function createService(o) {
   }
 
   const wipe = () => { for (const f of ['journal.jsonl', 'journal.jsonl.1']) try { require('fs').rmSync(require('path').join(runs(), f), { force: true }); } catch (_) {} };
-  const absent = !core.people || !core.fence || !store.absent ? null : createAbsent({ core, store, emit, run, busy: () => !!busy, stop, agent: () => core.createAgent({ realtime: () => null, hud: {}, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), ...(o.absent || {}) });
+  const absent = !core.people || !core.fence || !store.absent ? null : createAbsent({ core, store, emit, run, busy: () => !!busy, stop, agent: () => core.createAgent({ realtime: () => null, hud: {}, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), makeWay: o.makeWay || null, ...(o.absent || {}) });
   const ops = {
     ...(absent ? absent.ops : {}),
     /** The user talks with somebody, or listens to something it opened: it says nothing and hears only its name. */

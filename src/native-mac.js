@@ -13,12 +13,12 @@ function createMacNative({ helper, helperDir = '', side = null } = {}) {
   const hc = require('./helper-client');
   const base = helper || (helperDir ? hc.createHelperClient({ platform: 'darwin', binPath: hc.locateHelper({ helperDir }) }) : hc.getHelper());
   // Beside the person: every request says so, and which app SwoopDive works in (a fresh helper has to be told); every answer says which it is now.
-  let own = null;
-  const h = Object.create(base, { call: { value: (cmd, args = {}, o) => (own == null ? base.call(cmd, args, o) : base.call(cmd, { ...args, beside: own }, o).then((r) => { if (own != null && r && r.own > 0) own = r.own; return r; })) } });
+  let own = null; let host = 0; // `host`: the program whose floating window lies over everything; no click is meant for that
+  const h = Object.create(base, { call: { value: (cmd, args = {}, o) => (own == null ? base.call(cmd, args, o) : base.call(cmd, { ...args, beside: own, ...(host ? { host } : {}) }, o).then((r) => { if (own != null && r && r.own > 0) own = r.own; return r; })) } });
   return {
     platform: 'darwin',
     /** Work with a pointer of its own beside the person (`on`), or with theirs. */
-    beside: (on) => { const was = own != null; own = on ? (was ? own : 0) : null; if (was && !on) return base.call('person', {}).catch(() => null); return null; },
+    beside: (on, { host: h0 = 0 } = {}) => { const was = own != null; host = on ? h0 : 0; own = on ? (was ? own : 0) : null; if (was && !on) return base.call('person', {}).catch(() => null); return null; },
     isBeside: () => own != null,
     /** The app the person has in front. While a button is held the helper answers nothing else, so then a second one is asked: their hand has to end a long press at once. */
     person: () => (base.holds && base.holds() ? (side = side || hc.createHelperClient({ platform: 'darwin', binPath: hc.locateHelper(helperDir ? { helperDir } : undefined) })) : h).call('person', {}),

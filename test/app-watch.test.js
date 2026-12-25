@@ -110,3 +110,18 @@ test('hands: "sent" is said only when the text stood in the field and then stand
   x = made((w) => { w.send = () => { w.field = ''; }; }); r = await x.h.write(...at); assert.strictEqual(r.ok, false); assert.ok(r.unsure); x = made((w) => { w.send = () => {}; }); r = await x.h.write(...at); assert.match(r.why, /still stands in its field/);
   x = made((w) => { const el = w.elements; w.elements = () => el().map((e) => (e.id === 'msg' ? { ...e, value: e.value.replace('address', 'adress') } : e)); }); assert.ok((await x.h.write(...at)).ok, 'a spelling that the system changed does not stop it');
 });
+
+test('hands: our own window lies over the field of the chat: the click is not meant for it, it is let through, and our own click never says "I am OK"', async () => {
+  const { createHands } = require('../app/lib/hands'); const help = require('./helpers/chat'); const w = help.world({ chats: { 'Mr. Weber': ['Hello'] } }); const agent = w.agent(); const did = []; let t = 1000; let own = false; const act = agent.act; agent.act = async (id, o) => { did.push(`act ${o.action}`); return act.call(agent, id, o); };
+  agent.native.person = async () => ({}); agent.native.beside = async (on, o) => { own = on; did.push(`beside ${on} ${o && o.host}`); }; agent.native.activate = async () => ({ ok: true, beside: own }); agent.native.clickAt = async (p) => { did.push(`click ${p.x},${p.y}`); w.focus = 'msg'; if (w.focused !== undefined) w.focused = 'msg'; };
+  const h = createHands({ core: help.core, make: () => agent, sleep: async () => {}, now: () => t, makeWay: async (ps) => { did.push(`way ${ps[0].x},${ps[0].y}`); }, host: 4711 });
+  await h.write({ app: 'Safari', page: '127.0.0.1:4791' }, { name: 'Mr. Weber' }, 'Please come.'); assert.strictEqual(did[0], 'beside true 4711'); const c = did.findIndex((x) => x.startsWith('click')); assert.ok(c > 0, did.join(' | ')); assert.strictEqual(did[c - 1], did[c].replace('click', 'way'), 'the window lets it through first');
+  for (let i = 0; i < did.length; i++) if (did[i].startsWith('act')) assert.match(did[i - 1], /^way /, did.join(' | ')); const last = did.filter((x) => x.startsWith('way')).pop().slice(4).split(',').map(Number);
+  assert.ok(h.mine(last[0] + 2, last[1] - 1)); assert.ok(!h.mine(last[0] + 40, last[1])); t += 1300; assert.ok(!h.mine(last[0], last[1]), 'a moment later it is the user again');
+});
+test('emergency: "I am OK" counts from the user, by mouse and by key, and not from the place where our own hands have just clicked', async () => {
+  const { createAbsent } = require('../app/lib/absent'); const alive = []; const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app/lib/absent.js'), 'utf8'); assert.strictEqual(typeof createAbsent, 'function');
+  const line = src.match(/action === 'ok' \? (\(.*?\{ ok: true, did: watch\.alive\('button'\) \}\))/)[1]; const ok = new Function('at', 'hands', 'watch', `return ${line}`); const watch = { alive: (how) => { alive.push(how); return 'back'; } }; const hands = { mine: (x, y) => x === 438 && y === 766 };
+  assert.deepStrictEqual(ok([438, 766], hands, watch), { ok: false, own: true }); assert.deepStrictEqual(alive, []); assert.ok(ok([700, 766], hands, watch).ok); assert.ok(ok(undefined, hands, watch).ok, 'a key has no place'); assert.deepStrictEqual(alive, ['button', 'button']);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'app/ui/box.js'), 'utf8'), /\$\('watch-fine'\)\.addEventListener\('click', \(e\) => api\.call\('watch', \{ action: 'ok', \.\.\.\(e\.detail \? \{ at: \[e\.screenX, e\.screenY\] \} : \{\}\) \}\)\)/);
+});
