@@ -493,6 +493,14 @@ let NAMED: [String: CGKeyCode] = [
 /// Signs that are said by name, the plus above all: it is what stands between the keys of a combination.
 let SIGN_NAMES: [String: String] = ["plus": "+", "minus": "-", "hyphen": "-", "equals": "=", "equal": "=", "comma": ",", "period": ".", "slash": "/"]
 
+/// macOS switches the keyboard a moment after the keys: as soon as it has, the one that was chosen before is chosen again.
+func keepKeyboard(_ was: TISInputSource) {
+    let id = inputSourceString(was, kTISPropertyInputSourceID), end = Date().addingTimeInterval(0.35)
+    while Date() < end {
+        sleepMs(15)
+        if let now = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(), inputSourceString(now, kTISPropertyInputSourceID) != id { TISSelectInputSource(was); return }
+    }
+}
 func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
     refreshLayout()
     var flags: CGEventFlags = []
@@ -532,6 +540,9 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
     } else {
         throw bad("bad_request", "unknown key: \(main)")
     }
+    // Control and the space bar make an area large in one app and choose the next word in another, and macOS takes the same keys to switch the person's keyboard. The app gets them; the keyboard stays theirs.
+    let theirs = main == "space" && flags.contains(.maskControl) ? TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() : nil
+    defer { if let theirs { keepKeyboard(theirs) } }
     pressModifiers(flags)
     if main.hasPrefix("numpad") { flags.insert(.maskNumericPad) }
     postKey(code, down: true, flags: flags, unicode: unicode)

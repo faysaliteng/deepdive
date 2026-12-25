@@ -142,8 +142,8 @@ test('A list of its own before the first line is no answer: the lines after it c
   assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save']); assert.equal(f.said('session/cancel').length, 0);
 });
 
-test('An answer that goes round in circles is broken off, and what stood before it counts', async () => {
-  let over = null; let wrote = 0; const endless = (c) => new Promise((r) => { const say = (x) => c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: x } } }); let t = null; over = () => { clearInterval(t); r({ stopReason: 'cancelled' }); }; say('click "Next"\n'); t = setInterval(() => { wrote++; say('look\n'); }, 2); });
+for (const [how, more] of [['goes round in circles', 'look\n'], ['goes on with empty lines only', '     \n']]) test(`An answer that ${how} is broken off, and what stood before it counts`, async () => {
+  let over = null; let wrote = 0; const endless = (c) => new Promise((r) => { const say = (x) => c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: x } } }); let t = null; over = () => { clearInterval(t); r({ stopReason: 'cancelled' }); }; say('click "Next"\n'); t = setInterval(() => { wrote++; say(more); }, 2); });
   const w = screen(); const f = acp([endless, 'click "Save"\n', JOB[1]]); const spawnFn = (...a) => { const c = f.spawnFn(...a); const write = c.stdin.write; c.stdin.write = (l) => { if (/"session\/cancel"/.test(l) && over) over(); return write(l); }; return c; };
   const d = createCliLines({ kind: 'grok', command: '/x/grok', env: {}, home: empty, tools: () => w.tools, spawnFn }); const out = await d.run({ task: 'Press Next, then Save.' }); d.close();
   assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save']); assert.ok(wrote < 200, `${wrote} lines`); assert.ok(out.ms < 20000);
