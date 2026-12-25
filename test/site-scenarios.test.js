@@ -76,5 +76,5 @@ test('a film of another run needs the same result, and the page says so', () => 
 
 test('the list and the table in the repository belong together', () => {
   const f = path.join(ROOT, 'site', 'scenarios.json'); if (!fs.existsSync(f)) { assert.ok(!fs.existsSync(path.join(ROOT, 'docs', 'scenarios.md'))); return; }
-  assert.equal(fs.readFileSync(path.join(ROOT, 'docs', 'scenarios.md'), 'utf8'), paper(JSON.parse(fs.readFileSync(f, 'utf8'))), 'run: node scripts/site-scenarios.js --docs'); assert.match(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8'), /^site\/films\/s\/$/m);
+  assert.equal(fs.readFileSync(path.join(ROOT, 'docs', 'scenarios.md'), 'utf8').replace(/\r\n/g, '\n'), paper(JSON.parse(fs.readFileSync(f, 'utf8'))), 'run: node scripts/site-scenarios.js --docs'); assert.match(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8'), /^site\/films\/s\/$/m);
 });

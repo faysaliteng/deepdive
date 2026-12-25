@@ -131,12 +131,14 @@ The second number is kinder than the first, because the jobs that had missed got
 
 ### On Windows
 
-**Whole talks on Windows 11,** in a virtual machine (ARM) on a Mac, version 0.10.1 with Claude Sonnet 5.6; Claude Code ran on the Mac beside it. A test program gave the orders. One filmed run each on 25 December 2026, after repairs:
+**Whole talks on Windows 11,** in a virtual machine (ARM) on a Mac, with Claude Sonnet 5.6; Claude Code ran on the Mac beside it. Hindi and Bengali with version 0.10.1, the others with a state shortly before it. A test program gave the orders. One filmed run each on 25 December 2026, after repairs:
 
 | The talk | Checks | Time, all orders |
 | --- | --- | --- |
 | **Mail**, the same talk as on the Mac | 18 of 18 | 220 s |
-| **Seven invoices** from a page into a list in Notepad | 7 of 7 | 75 s |
+| **In Hindi**, given as text: the call, the message and the purchase | 25 of 25 | 171 s |
+| **In Bengali:** the same | 26 of 26 | 182 s |
+| **Seven invoices** from a page into a list in Notepad, with "wait" and "go on" | 7 of 7 | 116 s |
 | **A poster in Paint**, with a change of mind | 5 of 5 | 116 s |
 
 The films are on [swoopdive.com](https://swoopdive.com/windows.html). The next ones are older. Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes
