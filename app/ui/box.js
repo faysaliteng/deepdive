@@ -161,7 +161,7 @@ async function look() {
   gifts.show(s.files || {}); if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint(); const [a, b] = await Promise.all(['standby', 'watch'].map((op) => api.call(op, { action: 'state' }))); if (a && a.config) standing({ on: a.on, until: a.config.until, first: true }); if (b && b.phase) watching(b); const p = await api.call('schedule', { action: 'state' }); if (p && p.ok) planned(p.show);
 }
 api.on((e) => {
-  if (e.kind === 'fade') { document.documentElement.classList.toggle('fades', !!e.on); return; }
+  if (e.kind === 'fade') { document.documentElement.style.setProperty('--seen', String(e.to)); return; }
   if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); return; }
   if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
