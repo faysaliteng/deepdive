@@ -82,4 +82,7 @@ function hide(words, known = []) {
 /** The passwords, codes and card numbers that stand in these words. */
 const given = (words) => { const t = String(words || ''); return [...[...t.matchAll(GIVEN)].filter(([all]) => hide(all) !== all).map((m) => m[4].replace(/[.,;)]+$/, '')), ...cards(t).map((c) => c.digits), ...checks(t).flatMap((r) => [...new Set([t.slice(r.from, r.to), r.digits])])]; };
 
-module.exports = { speaks, holds, given, hide, covered, cards, rows, answered, DOTS };
+/** Do these words give a card, its number or the code on it? */
+const paysWith = (words) => cards(words).length > 0 || checks(words).length > 0;
+
+module.exports = { paysWith, speaks, holds, given, hide, covered, cards, rows, answered, DOTS };
