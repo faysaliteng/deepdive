@@ -16,6 +16,8 @@
   <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
   <button data-page="history">History</button>
   <button data-page="memory">Memory</button>
+  <button data-page="standby">Standby<i class="dot" id="standby-dot" hidden title="It is on"></i></button>
+  <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" hidden title="It is on"></i></button>
   <button data-page="settings">Settings</button>
   <div id="mic-on" role="status" hidden><span id="mic-on-text">Microphone on. Say “Hey SwoopDive”.</span><button id="mic-off">Turn off</button></div>
   <p id="version"></p>
@@ -115,6 +117,74 @@
     <div class="row"><button id="clear-memory" hidden>Clear memory</button></div>
   </section>
 
+  <section id="standby" hidden>
+    <h1>Standby</h1>
+    <p>For the time when you are away: SwoopDive watches the chats you choose, answers the people you name, and tells you afterwards what came. While nobody writes, it looks by itself and no AI is used.</p>
+    <div id="standby-now" class="card"><div class="row"><strong class="grow" id="standby-state">Standby is off</strong><button id="standby-end" class="stop" hidden>End it</button><button id="standby-start" class="main">Start standby</button></div><p class="soft" id="standby-what"></p></div>
+    <div id="standby-report" hidden><h2>What came</h2><p class="soft" id="standby-when"></p><ul id="standby-waits" class="list report"></ul><ul id="standby-items" class="list report"></ul><p class="soft" id="standby-rest"></p></div>
+    <form id="standby-form">
+      <h2>Who, and where</h2>
+      <div class="card form">
+        <label>People I may answer <span class="soft">(one in a line, as the name stands in the app)</span><textarea id="sb-people" rows="2" spellcheck="false" placeholder="Rahul Mehra"></textarea></label>
+        <p class="soft">Everybody else is left alone. So is somebody who only writes that they are one of these people.</p>
+        <label>Where they write</label>
+        <ul id="sb-places" class="people"></ul>
+        <div class="row"><button type="button" id="sb-more">Add an app or a website</button></div>
+        <label>Your name, as I say it<input id="sb-me" maxlength="60" autocomplete="off" placeholder="Sam"></label>
+      </div>
+      <h2>What I may do</h2>
+      <div class="card form">
+        <label class="tick"><input type="checkbox" id="sb-answer"> Answer their messages in your way of writing. The first answer says that your AI assistant writes.</label>
+        <label class="tick"><input type="checkbox" id="sb-calls"> Take their calls and talk for you</label>
+        <p class="soft how" id="sb-calls-how"></p>
+        <label class="tick"><input type="checkbox" id="sb-work"> Do the work that you name below, when they ask for it</label>
+        <label class="tick"><input type="checkbox" id="sb-files"> Send the files that you name below, when they ask for them</label>
+        <label>What I should know and do <span class="soft">(facts, wishes, work, files)</span><textarea id="sb-how" rows="4" maxlength="4000" placeholder="The figures come tomorrow at ten. If he asks for a meeting, I am free until noon."></textarea></label>
+        <label>Apps and websites for this work <span class="soft">(one in a line; empty: only the chat itself)</span><textarea id="sb-apps" rows="2" spellcheck="false" placeholder="Numbers"></textarea></label>
+        <label>Until<select id="sb-until"><option value="0">You are back</option><option value="1">In 1 hour</option><option value="2">In 2 hours</option><option value="4">In 4 hours</option><option value="8">In 8 hours</option><option value="12">In 12 hours</option></select></label>
+      </div>
+      <p class="warns">Never alone, whoever asks: paying, ordering, gift cards, passwords, PINs and codes, deleting, opening links, writing to or calling anybody else. SwoopDive itself refuses these steps, not only the AI. It answers that it passes the wish on, and puts it on your list.</p>
+      <p class="soft">It stops at a locked screen, when the computer sleeps, and when SwoopDive is closed. While standby is on, the computer is kept awake and unlocked: anybody who comes by can use it. Any key, click or word of yours ends standby.</p>
+    </form>
+  </section>
+
+  <section id="emergency" hidden>
+    <h1>Emergency</h1>
+    <p>SwoopDive asks “Are you OK?” when it has not seen a sign of you for a while. When you do not answer, it calls the people you choose, one after the other, says your text and sends it as a message too.</p>
+    <p class="warns" id="em-limits"></p>
+    <div id="watch-now" class="card"><div class="row"><strong class="grow" id="watch-state">The emergency mode is off</strong><button id="watch-stop" class="stop" hidden>Turn off</button><button id="watch-try">Practice run</button><button id="watch-start" class="main">Turn on</button></div><p class="soft" id="watch-what"></p><ul id="watch-log" class="list report"></ul></div>
+    <form id="emergency-form">
+      <h2>Whom to call</h2>
+      <div class="card form">
+        <p class="soft">In this order. The app has to be open and signed in. For a page in a browser, write its address too.</p>
+        <ul id="em-people" class="people"></ul>
+        <div class="row"><button type="button" id="em-more">Add a person</button></div>
+        <div id="em-notes"></div>
+        <p class="soft" id="em-calls"></p>
+      </div>
+      <h2>What I say</h2>
+      <div class="card form">
+        <label>Your name<input id="em-name" maxlength="80" autocomplete="off" placeholder="Meera Mehra"></label>
+        <label>Language of the call and of the question<select id="em-lang"></select></label>
+        <label>Your address<input id="em-address" maxlength="300" autocomplete="off" placeholder="12 Lake Road, second floor"></label>
+        <label>What helpers should know<textarea id="em-helpers" rows="2" maxlength="600" placeholder="The key is with the neighbour on the ground floor."></textarea></label>
+        <label>More words of your own <span class="soft">(optional)</span><textarea id="em-text" rows="2" maxlength="800"></textarea></label>
+        <label>They hear and read</label><p class="words" id="em-words"></p>
+        <p class="soft">It always begins with who calls: an automatic call by an AI assistant. The text is kept encrypted on this computer and goes nowhere but into the call and the message.</p>
+      </div>
+      <h2>The voice</h2>
+      <div class="card" id="em-voice"></div>
+      <h2>When</h2>
+      <div class="card form">
+        <label>Ask after this time without a sign of you<select id="em-every"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="720">12 hours</option></select></label>
+        <label>Wait this long for an answer<select id="em-wait"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
+        <label>Then ask once more, louder, and count down<select id="em-loud"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
+        <label class="tick" id="em-up-row"><input type="checkbox" id="em-up"> Turn the sound of this computer up for the last question and the calls</label>
+        <p class="soft" id="em-answer"></p>
+      </div>
+    </form>
+  </section>
+
   <section id="settings" hidden>
     <h1>Settings</h1>
     <div class="card form">
@@ -192,5 +262,6 @@
 <div id="note" role="status" hidden></div>
 <script src="picker.js"></script>
 <script src="app.js"></script>
+<script src="absent.js"></script>
 </body>
 </html>

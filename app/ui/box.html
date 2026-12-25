@@ -17,6 +17,13 @@
     <button type="button" id="set" class="small" aria-label="Settings and history" title="Settings and history"></button><button type="button" id="hide" class="small" aria-label="Close" title="Close">×</button>
   </form>
   <p id="told" role="status" hidden></p>
+  <p id="away" role="status" hidden></p>
+  <div id="watch" role="alertdialog" aria-labelledby="watch-title" aria-describedby="watch-any" hidden>
+    <p id="watch-title"></p>
+    <p id="watch-left" aria-hidden="true"></p>
+    <p id="watch-any"></p>
+    <div id="watch-row"><button type="button" id="watch-fine" class="yes">I am OK</button><button type="button" id="watch-help" class="stop">I need help</button></div>
+  </div>
   <div id="what">
     <p id="job" hidden></p>
     <p id="now" role="status" hidden></p>

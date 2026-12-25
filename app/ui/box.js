@@ -89,12 +89,32 @@ $('stop').addEventListener('click', () => api.call('stop')); $('rest').addEventL
 /** Enter sends, Shift and Enter begin a new line. The arrows bring back earlier orders as long as one line stands there; in several lines they move in the text. */
 const single = () => { const c = getComputedStyle($('t')); return $('t').scrollHeight < 2 * parseFloat(c.lineHeight) + parseFloat(c.paddingTop); };
 $('t').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) $('f').requestSubmit(); return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && lines.length && (line >= 0 || single())) { e.preventDefault(); recall(e.key === 'ArrowUp' ? 1 : -1); } });
+// While it asks whether the user is OK, every key is the answer.
+document.addEventListener('keydown', (e) => { if (!big) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) api.call('watch', { action: 'ok' }); }, true);
+$('watch-fine').addEventListener('click', () => api.call('watch', { action: 'ok' })); $('watch-help').addEventListener('click', () => api.call('watch', { action: 'help' }));
 document.addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); api.call('settings'); return; } if (e.key === 'Escape') { e.preventDefault(); if (working) write(false); else api.call('hide'); return; } if (talking && e.repeat && !e.target.closest('button')) { e.preventDefault(); api.call('held'); } });
 // The keys of the shortcut were pressed before this window was in front; the first one let go ends a held sentence.
 document.addEventListener('keyup', (e) => { if (talking && !typed && e.key !== 'Escape') api.call('release'); }); window.addEventListener('blur', () => { if (talking) api.call('release'); });
 const down = () => { if (!voiceOn) { api.call('settings'); return; } api.call('listen', { from: 'bar' }); }; const up = () => { if (voiceOn) api.call('release'); };
 $('talk').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; $('talk').setPointerCapture(e.pointerId); write(false); down(); }); $('talk').addEventListener('pointerup', up); $('talk').addEventListener('pointercancel', up);
 $('talk').addEventListener('keydown', (e) => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (e.repeat) api.call('held'); else down(); });
+
+/** What goes on while the user is away stands under the field. When standby is over, what came of it stands there like the answer of a job. */
+let stands = null; let watches = null; let big = false; const at = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function away() {
+  const list = [stands ? (stands.now ? `Standby: ${stands.now.text === 'a call' ? `I talk with ${stands.now.who}` : `I answer ${stands.now.who}`}` : `Standby${stands.until ? ` until ${at(stands.until)}` : ''}. A key or a click ends it.`) : '', watches && watches.on && watches.phase === 'quiet' ? `Emergency mode: after ${watches.everyMin} min without a sign of you I ask whether you are OK.` : ''].filter(Boolean); say('away', list.join(' '));
+}
+function standing(e) {
+  if (!e.on) { const was = !!stands; stands = null; away(); if (e.text && !working && (was || e.report)) { say('job', ''); say('now', e.text); state('Done'); } return; }
+  stands = { ...(stands || {}), ...(e.until !== undefined ? { until: e.until } : {}), now: e.now || (e.item ? null : (stands && stands.now) || null) }; away();
+}
+/** "Are you OK?": the title, the seconds and the buttons, nothing else. While it calls, the same stands small in the bar. */
+function watching(e) {
+  watches = e; big = !!e.on && ['asks', 'loud'].includes(e.phase); const small = !!e.on && ['calls', 'over'].includes(e.phase); const a = e.ask || {}; const reached = e.phase === 'over' ? ((e.log || []).filter((l) => l.what === 'over').pop() || {}).reached || [] : [];
+  $('watch').hidden = !big && !small; $('watch').lang = big ? a.lang || '' : ''; $('watch').classList.toggle('loud', e.phase === 'loud');
+  $('watch-title').textContent = big ? a.title || '' : e.phase === 'over' ? (reached.length ? `I called for help. Reached: ${reached.join(', ')}.` : 'I called for help and reached nobody.') : small ? `I am calling ${e.who || 'for help'}` : '';
+  $('watch-any').textContent = big ? a.any || '' : small ? 'A key, a click or a word from you stops this.' : ''; $('watch-left').textContent = big ? String(e.left) : ''; $('watch-left').hidden = !big; $('watch-fine').textContent = big ? a.fine || 'I am OK' : 'I am OK'; $('watch-help').textContent = a.help || 'I need help'; $('watch-help').hidden = !big; away();
+}
 
 function voice(e) {
   const on = e.listening && e.from !== 'win'; const was = talking; talking = on; mic = e; ears = !!e.handsFree; if (on && !was) typed = false;
@@ -104,10 +124,11 @@ function voice(e) {
 }
 async function look() {
   const s = await api.call('state'); if (!s) return; voiceOn = !!(s.voice && s.voice.usable); ears = !!(s.voice && s.voice.handsFree); name = (s.settings && s.settings.callName) || name; if (s.settings && s.settings.sends) sending(s.settings.sends); $('sends').hidden = !!s.settings && s.settings.approvals === 'ask'; pauseKey = s.settings ? keysOf(s.settings.pauseKey, s.platform) : ''; $('talk').title = !voiceOn ? 'Turn on voice' : ears ? `The microphone is on: say “Hey ${name}”, or click and talk` : 'Click and talk, or hold while you talk'; $('talk').classList.toggle('off', !voiceOn);
-  if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint();
+  if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint(); const [a, b] = await Promise.all(['standby', 'watch'].map((op) => api.call(op, { action: 'state' }))); if (a && a.config) standing({ on: a.on, until: a.config.until, first: true }); if (b && b.phase) watching(b);
 }
 api.on((e) => {
-  if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape !== 'bar'); return; }
+  if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); return; }
+  if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
   if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; if (!talking) $('t').focus(); } look(); return; }
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
