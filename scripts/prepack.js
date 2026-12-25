@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Runs before `npm pack` and `npm publish`: builds the macOS helper that goes into the npm package, so that nobody who installs it
- * needs Xcode, and looks it over. Whatever is wrong with it ends the packing: there is no package without a good helper. The Windows
+ * Runs before `npm pack` and `npm publish`: builds the macOS helper and the two Linux helpers (x64, arm64) that go into the npm package, so
+ * that nobody who installs it needs Xcode or Go, and looks them over. Whatever is wrong with it ends the packing: there is no package without a good helper. The Windows
  * helper needs nothing here; it goes along as source, and Windows' own compiler builds it when it starts.
  */
 const { execFileSync } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path');
@@ -28,9 +28,26 @@ function prepack({ platform = process.platform, build = () => execFileSync('bash
   try { build(); } catch (_) { throw new Error('the macOS helper did not build (see above). It needs the Xcode Command Line Tools: xcode-select --install'); }
   const wrong = check(file); if (wrong.length) throw new Error(`the macOS helper may not go out: ${wrong.join('; ')}.`);
 }
-module.exports = { prepack, faults, HELPER, ARCHS };
+const LINUX = { x64: 62, arm64: 183 }; /** The number each processor has in the head of a program. */
+const linuxHelper = (arch) => path.join(ROOT, 'build', 'computer-helper-linux', arch, 'akron-linux-helper');
+/** What is wrong with a built Linux helper: not there, for another processor, needing libraries of its own, or with a path of this computer in it. */
+function linuxFaults(file, arch, { home = os.homedir(), root = ROOT } = {}) {
+  if (!fs.existsSync(file)) return ['it is not there']; const b = fs.readFileSync(file); const wrong = [];
+  if (process.platform !== 'win32' && (fs.statSync(file).mode & 0o111) !== 0o111) wrong.push('it is not executable');
+  if (b.length < 64 || b.toString('latin1', 0, 4) !== '\x7fELF') return [...wrong, 'it is no Linux program'];
+  if (b.readUInt16LE(18) !== LINUX[arch]) wrong.push(`it is not for ${arch}`);
+  const at = Number(b.readBigUInt64LE(32)); const size = b.readUInt16LE(54); for (let i = 0; i < b.readUInt16LE(56); i++) if (b.readUInt32LE(at + i * size) === 3) { wrong.push('it needs libraries of the system it was built on'); break; }
+  if (['/Users/', home, root].some((t) => t.length > 3 && b.includes(t))) wrong.push('a path of this computer stands in it');
+  return wrong;
+}
+function prepackLinux({ build = () => execFileSync('bash', [path.join(__dirname, 'build-helper-linux.sh')], { stdio: ['ignore', 2, 2] }), check = linuxFaults, fileOf = linuxHelper } = {}) {
+  for (const a of Object.keys(LINUX)) fs.rmSync(fileOf(a), { force: true });
+  try { build(); } catch (_) { throw new Error('the Linux helper did not build (see above). It needs Go: https://go.dev/dl/'); }
+  for (const a of Object.keys(LINUX)) { const wrong = check(fileOf(a), a); if (wrong.length) throw new Error(`the Linux helper for ${a} may not go out: ${wrong.join('; ')}.`); }
+}
+module.exports = { prepack, faults, HELPER, ARCHS, prepackLinux, linuxFaults, linuxHelper };
 
 if (require.main === module) {
-  try { prepack(); console.error(`[prepack] the macOS helper is in: ${ARCHS.join(' and ')}, macOS ${OLDEST} or newer`); }
+  try { prepack(); prepackLinux(); console.error(`[prepack] the helpers are in: macOS ${OLDEST} or newer (${ARCHS.join(' and ')}), Linux (${Object.keys(LINUX).join(' and ')})`); }
   catch (e) { console.error(`[prepack] NO PACKAGE: ${e.message}`); process.exit(1); }
 }

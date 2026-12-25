@@ -1,6 +1,7 @@
 name: npm package
 # Packs the npm package on a Mac, as it would be published, and installs that very file on clean machines: Macs with an Apple and an
-# Intel chip (every tool of Xcode is taken away), Windows, and Linux (there it only starts). Nothing is published here.
+# Intel chip (every tool of Xcode is taken away), Windows, and Linux with an
+# Intel and an ARM chip, where it also does a job on a small desktop. Nothing is published here.
 on:
   push:
     branches: [npm-ready]
@@ -16,6 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/computer-helper-linux/helper/go.mod
+          cache-dependency-path: native/computer-helper-linux/helper/go.sum
       - run: npm ci --no-audit --no-fund
       - run: npm pack
       - run: node --test test/swoopdive-package.test.js
@@ -23,6 +28,7 @@ jobs:
         run: |
           shasum -a 256 swoopdive-*.tgz; tar -tvzf swoopdive-*.tgz
           H=build/computer-helper/akron-computer-helper; lipo -info $H; for a in arm64 x86_64; do vtool -arch $a -show-build $H | grep minos; done; codesign -dv $H
+          file build/computer-helper-linux/*/akron-linux-helper
       - uses: actions/upload-artifact@v4
         with:
           name: npm-package
@@ -41,7 +47,8 @@ jobs:
           - os: windows-2025
           - os: windows-2025
             npm: '12'
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
+          - os: ubuntu-24.04-arm
     name: ${{ matrix.os }}${{ matrix.npm && format(', npm {0}', matrix.npm) || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -59,7 +66,8 @@ jobs:
       - name: Installed in an empty folder, started with npx
         shell: bash
         run: |
-          node test/npm-install-check.js packed/swoopdive-*.tgz --real | tee said.txt
+          desk=; if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -q; sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils mousepad; desk='sh scripts/linux-desk.sh'; fi
+          $desk node test/npm-install-check.js packed/swoopdive-*.tgz --real | tee said.txt
           grep -q ', npm ${{ matrix.npm }}' said.txt
       - name: The official MCP client starts it as `npx`, the way Claude does
         shell: bash

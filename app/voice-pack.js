@@ -27,6 +27,7 @@ function untgz(tgz) {
 function archOf(b) {
   if (b.length > 8 && b.readUInt32LE(0) === 0xfeedfacf) return { 0x0100000c: 'arm64', 0x01000007: 'x64' }[b.readUInt32LE(4)] || '?';
   if (b.length > 64 && b.toString('latin1', 0, 2) === 'MZ') { const at = b.readUInt32LE(60); return at + 6 <= b.length ? { 0xaa64: 'arm64', 0x8664: 'x64', 0x014c: 'ia32' }[b.readUInt16LE(at + 4)] || '?' : '?'; }
+  if (b.length > 20 && b.readUInt32BE(0) === 0x7f454c46) return { 183: 'arm64', 62: 'x64', 3: 'ia32' }[b.readUInt16LE(18)] || '?'; // ELF
   return '?';
 }
 async function filesOf(name, { app = APP, get = fetch, log = console.log } = {}) {
@@ -43,10 +44,10 @@ async function filesOf(name, { app = APP, get = fetch, log = console.log } = {})
 async function put({ modules, platform, arch, ...o }) {
   const name = nameFor(platform, arch); const files = await filesOf(name, o);
   if (!files['sherpa-onnx.node']) throw new Error(`${name}: sherpa-onnx.node is missing`);
-  for (const [f, b] of Object.entries(files)) if (/\.(?:node|dylib|dll)$/.test(f) && archOf(b) !== arch) throw new Error(`${name}: ${f} is for ${archOf(b)}, not ${arch}`);
+  for (const [f, b] of Object.entries(files)) if (/\.(?:node|dylib|dll|so)$/.test(f) && archOf(b) !== arch) throw new Error(`${name}: ${f} is for ${archOf(b)}, not ${arch}`);
   if (!fs.existsSync(path.join(modules, 'sherpa-onnx-node', 'package.json'))) throw new Error('sherpa-onnx-node is not in the built app');
   const other = fs.readdirSync(modules).filter((d) => /^sherpa-onnx-(?:darwin|win|linux)/.test(d) && d !== name); if (other.length) throw new Error(`the built app also holds ${other.join(', ')}`);
-  const to = path.join(modules, name); fs.mkdirSync(to, { recursive: true }); for (const [f, b] of Object.entries(files)) fs.writeFileSync(path.join(to, f), b, { mode: /\.(?:node|dylib)$/.test(f) ? 0o755 : 0o644 });
+  const to = path.join(modules, name); fs.mkdirSync(to, { recursive: true }); for (const [f, b] of Object.entries(files)) fs.writeFileSync(path.join(to, f), b, { mode: /\.(?:node|dylib|so)$/.test(f) ? 0o755 : 0o644 });
   return name;
 }
 exports.default = async (c) => {

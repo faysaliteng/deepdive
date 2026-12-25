@@ -10,13 +10,13 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-html { background: #061a3a; } html.solid { --pane: #0b326c; --pane-low: #051a40; --glow: rgba(70, 185, 250, .14); --gleam: rgba(205, 238, 255, .04); } html.clear, html:has(body.box) { background: none; }
+html { background: #061a3a; } html.solid { --pane: #0b326c; --pane-low: #051a40; --glow: rgba(70, 185, 250, .14); --gleam: rgba(205, 238, 255, .04); } html.clear, html:has(body.box) { background: none; } html.solid:has(body.box) { background: var(--solid); } html[style*="--seen"]:not(.solid) #box { opacity: var(--seen); }
 body { display: grid; grid-template-columns: 212px 1fr; color: var(--ink); font: 14px/1.5 system-ui, "Segoe UI", "Nirmala UI", sans-serif; scrollbar-color: rgba(150, 215, 255, .38) transparent;
   background: linear-gradient(118deg, transparent 34%, var(--gleam) 46%, var(--gleam) 52%, transparent 53%, transparent 58%, var(--gleam) 60%, transparent 68%), radial-gradient(90% 70% at 12% 0%, var(--glow), transparent 70%), radial-gradient(80% 70% at 100% 100%, var(--glow), transparent 70%), linear-gradient(165deg, var(--pane), var(--pane-low)); }
 nav { display: flex; flex-direction: column; gap: 3px; margin: 10px 0 10px 10px; padding: 16px 10px 14px; color: var(--ink); background: var(--rail); border: 1px solid var(--line); border-radius: 16px; box-shadow: inset 0 1px 0 var(--light); overflow: hidden auto; -webkit-app-region: drag; }
 html.mac nav { padding-top: 46px; }
 /* Windows: the glass goes up to the edge. Its three buttons lie on a strip of their own, by which the window is moved; the page scrolls below it. */
-html.win32 body { grid-template-rows: 36px minmax(0, 1fr); } html.win32 body::before { content: ""; grid-column: 1 / -1; -webkit-app-region: drag; } html.win32 nav { margin-top: 0; } html.win32 main { padding-top: 8px; }
+html.win32 body { grid-template-rows: 36px minmax(0, 1fr); } html.linux body { grid-template-rows: 36px minmax(0, 1fr); } html.linux body::before, html.win32 body::before { content: ""; grid-column: 1 / -1; -webkit-app-region: drag; } html:is(.win32, .linux) nav { margin-top: 0; } html:is(.win32, .linux) main { padding-top: 8px; }
 nav button { -webkit-app-region: no-drag; border: 1px solid transparent; background: none; color: inherit; font: inherit; text-align: left; padding: 7px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; }
 #page-list { display: contents; } nav #pages { display: none; }
 nav button:hover { background: rgba(110, 205, 255, .09); }
@@ -175,7 +175,7 @@ main .picker-button { display: flex; align-items: center; width: 100%; margin-to
 @media (max-width: 800px) { body { grid-template-columns: 184px 1fr; } main { padding: 26px 22px 40px; } nav { padding-left: 8px; padding-right: 8px; } }
 /* A narrow window, or a large magnification: the pages are one strip above, with a list that opens. */
 @media (max-width: 620px) {
-  body, html.win32 body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } html.win32 body { grid-template-rows: 36px auto minmax(0, 1fr); }
+  body, html:is(.win32, .linux) body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } html:is(.win32, .linux) body { grid-template-rows: 36px auto minmax(0, 1fr); }
   nav, html.mac nav { position: relative; z-index: 6; flex-flow: row wrap; align-items: center; gap: 8px; margin: 10px 10px 0; padding: 8px 10px; overflow: visible; } html.mac nav { padding-left: 78px; }
   .brand { gap: 8px; padding: 0; font-size: 15px; } .brand .orb { flex-basis: 34px; } nav #version { display: none; } #mic-on { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: 0; padding: 4px 10px; } html.mac #mic-on { flex-basis: calc(100% + 68px); margin-left: -68px; }
   nav #pages { display: flex; margin-left: auto; padding: 5px 12px; border-color: var(--edge); font-weight: 600; } #pages::after { content: ""; width: 12px; height: 12px; margin-left: 10px; background: url(down.svg) center / contain no-repeat; } nav:has(.dot:not([hidden])) #pages::before { content: ""; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #ffc857; }
