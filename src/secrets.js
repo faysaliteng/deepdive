@@ -98,6 +98,8 @@ const DENIES = /(?:^|[^\p{L}\p{M}])(?:no|not|never|without|don['’]?t|didn['’
 /** The same words with every password, code and card number in them covered; `known`: ones that were typed, covered wherever they stand. */
 function hide(words, known = []) {
   let out = String(words == null ? '' : words);
+  // The date on a card, "valid until 08/29", goes with its number; without a number in the same words a date is a date.
+  if (cards(out).length) out = out.replace(/(?<![\p{Nd}/.-])(\p{Nd}{1,2})(\s?[/.-]\s?)(\p{Nd}{4}|\p{Nd}{2})(?![\p{Nd}]|[/.-]\p{Nd})/gu, (all, m, _, y) => { const [a, b] = [Number(ascii(m)), Number(ascii(y)) % 100]; return a >= 1 && a <= 12 && b >= 25 && b <= 50 ? '••/••' : all; });
   for (const r of checks(out).reverse()) out = `${out.slice(0, r.from)}•••${out.slice(r.to)}`;
   for (const c of cards(out).reverse()) out = `${out.slice(0, c.from)}${DOTS} ${c.digits.slice(-4)}${c.row > c.to ? ` ${DOTS}` : ''}${out.slice(c.row)}`;
   // A card number that was misheard has a digit too many or too few and passes no test; where a card is spoken of, a long row of digits is one all the same.
