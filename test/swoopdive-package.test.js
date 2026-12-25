@@ -2,7 +2,7 @@
 /** The npm package and the entry for the MCP Registry: they agree with each other, and nothing goes out that should not. */
 const test = require('node:test'); const assert = require('node:assert'); const { spawnSync } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { builtinModules } = require('module');
 const root = path.join(__dirname, '..'); const json = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')); const pkg = json('package.json'); const server = json('server.json');
-const { prepack, faults, HELPER } = require('../scripts/prepack'); const { locateHelper, BIN_NAME } = require('../src/helper-client');
+const { prepack, faults, HELPER, prepackLinux, linuxFaults, linuxHelper } = require('../scripts/prepack'); const { locateHelper, BIN_NAME } = require('../src/helper-client');
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'package-')); const SHIPPED = path.relative(root, HELPER).split(path.sep).join('/');
 
 /** What `npm pack` would take, asked of npm itself; its scripts do not run, so nothing is built here. */
@@ -34,7 +34,7 @@ test('package: server.json starts `npx swoopdive mcp` over stdio and keeps to th
 test('package: what a user needs is in it, and nothing else', () => {
   const files = packed().map((f) => f.path); const has = (f) => assert.ok(files.includes(f), `${f} is missing`);
   ['package.json', 'README.md', 'LICENSE.md', 'TRADEMARKS.md', 'index.js', 'bin/swoopdive.js', 'src/mcp.js', 'src/icon-model.bin', 'src/icon-model.NOTICES.md', 'src/helper-client.js', 'src/native-mac.js', 'src/win-helper.js', 'providers/index.js', 'native/computer-helper-win/AkronUiaHelper.ps1', 'native/computer-helper-win/AkronWinHelper.cs', 'native/computer-helper-mac/AkronComputerHelper.swift'].forEach(has);
-  const allowed = /^(?:package\.json|README\.md|LICENSE\.md|TRADEMARKS\.md|index\.js|bin\/[\w-]+\.js|src\/[\w-]+\.js|src\/icon-model\.(?:bin|NOTICES\.md)|providers\/[\w-]+\.js|guides\/[a-z0-9-]+\.md|native\/computer-helper-(?:mac\/(?:\w+\.swift|Info\.plist)|win\/\w+\.(?:ps1|cs)|linux\/\w+\.py)|build\/computer-helper\/akron-computer-helper)$/;
+  const allowed = /^(?:package\.json|README\.md|LICENSE\.md|TRADEMARKS\.md|index\.js|bin\/[\w-]+\.js|src\/[\w-]+\.js|src\/icon-model\.(?:bin|NOTICES\.md)|providers\/[\w-]+\.js|guides\/[a-z0-9-]+\.md|native\/computer-helper-(?:mac\/(?:\w+\.swift|Info\.plist)|win\/\w+\.(?:ps1|cs)|linux\/\w+\.py)|build\/computer-helper\/akron-computer-helper|build\/computer-helper-linux\/(?:x64|arm64)\/akron-linux-helper)$/;
   assert.deepStrictEqual(files.filter((f) => !allowed.test(f)), [], 'no tests, films, pictures, build leftovers, workflows, notes or anything of the desktop app');
 });
 
@@ -63,6 +63,16 @@ test('package: without a good macOS helper there is no package', () => {
   fs.writeFileSync(file, 'old'); assert.throws(() => prepack({ platform: 'darwin', file, check: () => [], build: () => { throw new Error('swiftc'); } }), /did not build/); assert.ok(!fs.existsSync(file), 'the one from an earlier build does not slip in');
   assert.throws(() => prepack({ platform: 'darwin', file, build: built, check: () => ['no x86_64 in it'] }), /may not go out: no x86_64 in it/); assert.throws(() => prepack({ platform: 'darwin', file, build: () => {} }), /it is not there/);
   prepack({ platform: 'darwin', file, build: built, check: () => [] });
+});
+
+test('package: the Linux helpers are for both processors, need nothing of the system, and bear no path of this computer', () => {
+  const dir = temp(); const fileOf = (a) => path.join(dir, a); const elf = (machine, { needs = 1, text = '' } = {}) => { const b = Buffer.alloc(200); b.write('\x7fELF', 0, 'latin1'); b.writeUInt16LE(machine, 18); b.writeBigUInt64LE(64n, 32); b.writeUInt16LE(56, 54); b.writeUInt16LE(1, 56); b.writeUInt32LE(needs, 64); b.write(text, 130); return b; };
+  const put = (a, b) => fs.writeFileSync(fileOf(a), b, { mode: 0o755 }); const said = (a) => linuxFaults(fileOf(a), a, { home: '/home/of/sam', root: '/nowhere/else' });
+  assert.deepStrictEqual(said('x64'), ['it is not there']); put('x64', elf(62)); put('arm64', elf(183)); assert.deepStrictEqual([said('x64'), said('arm64')], [[], []]);
+  put('x64', elf(183)); assert.deepStrictEqual(said('x64'), ['it is not for x64']); put('x64', elf(62, { needs: 3 })); assert.match(said('x64').join(), /needs libraries/); put('x64', elf(62, { text: '/home/of/sam/go' })); assert.match(said('x64').join(), /a path of this computer/); put('x64', 'no program at all, only words, and enough of them to be longer than the head of one'); assert.deepStrictEqual(said('x64'), ['it is no Linux program']);
+  put('x64', 'old'); assert.throws(() => prepackLinux({ fileOf, build: () => { throw new Error('go'); } }), /did not build/); assert.ok(!fs.existsSync(fileOf('x64')), 'the one from an earlier build does not slip in'); assert.throws(() => prepackLinux({ fileOf, build: () => {} }), /x64 may not go out: it is not there/); prepackLinux({ fileOf, build: () => { put('x64', elf(62)); put('arm64', elf(183)); } });
+  fs.rmSync(dir, { recursive: true, force: true });
+  for (const a of ['x64', 'arm64']) if (fs.existsSync(linuxHelper(a))) assert.deepStrictEqual(linuxFaults(linuxHelper(a), a), [], a);
 });
 
 test('package: a helper for one chip, for a newer macOS, without a signature or with a path of this computer is found out', (t) => {
