@@ -1,4 +1,10 @@
+import java.util.Properties
+
 plugins { id("com.android.application") }
+
+// The key that signs the real app is its owner's alone. Where it lies and its passwords stand in android/keystore.properties (storeFile, storePassword, keyAlias,
+// keyPassword), a file that git leaves out. Without it the release is built unsigned.
+val signing = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 android {
     namespace = "com.swoopdive.app"
@@ -12,10 +18,13 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    if (signing != null) signingConfigs.create("owner") {
+        storeFile = rootProject.file(signing.getProperty("storeFile")); storePassword = signing.getProperty("storePassword"); keyAlias = signing.getProperty("keyAlias"); keyPassword = signing.getProperty("keyPassword")
+    }
     buildTypes {
         // The test build has a name of its own, so it stands beside the real one. The AI that only reads from a script is in src/debug and in no other build.
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-test" }
-        release { isMinifyEnabled = false }
+        release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("owner") }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { buildConfig = true }
