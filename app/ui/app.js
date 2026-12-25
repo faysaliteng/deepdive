@@ -312,4 +312,4 @@ for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventLi
 $('sample').addEventListener('click', () => api.call('sampleVoice')); $('talk-drop').addEventListener('click', () => act('dropModel', { id: 'talk' }, 'The natural voices are removed.'));
 $('talk-load').addEventListener('click', async () => { getting({ id: 'talk', part: 0 }); const r = await api.call('getModel', { id: 'talk' }); if (r.ok) { note('The natural voices are here.'); api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
 window.addEventListener('focus', refresh);
-api.on(event); page('job'); refresh();
+window.addEventListener('DOMContentLoaded', () => { api.on(event); page('job'); refresh(); }); // the pages of absent.js are there then; an answer that comes at once would not find them
