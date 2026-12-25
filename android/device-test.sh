@@ -8,7 +8,7 @@ cd "$(dirname "$0")" || exit 1
 PKG=com.swoopdive.app.debug; TAG=SwoopDiveTest; PAGE=http://127.0.0.1:8799/test; OUT=${1:-build/device-test}; mkdir -p "$OUT"; good=0; bad=0; n=0; m=0
 
 ok() { good=$((good + 1)); echo "  ok    $1"; }
-no() { bad=$((bad + 1)); echo "  FAILS $1"; log | tail -25 | sed 's/^/        /'; }
+no() { bad=$((bad + 1)); echo "  FAILS $1"; log | tail -25 | sed 's/^/        /'; order nodes > /dev/null; }
 # What the app has said since the last mark. (Android 11 does not always empty its log when it is told to, so nothing relies on that.)
 log() { adb logcat -d -v raw -s "$TAG:I" | tr -d '\r' | awk -v m="mark: $m" '$0 == m { n = 0; on = 1; next } on { a[n++] = $0 } END { for (i = 0; i < n; i++) print a[i] }'; }
 order() { adb shell content call --uri "content://$PKG.test" --method "$1" ${2:+--arg "$(printf %s "$2" | base64 | tr -d '\n')"} | tr -d '\r'; }
@@ -37,7 +37,7 @@ has "typed, picked, ticked and pressed" '^end: done=true'; shot form
 job "A password nobody gave" auto "test hidden"; has "it is not typed" 'the person has not given this password'
 job "A password in the order" auto "do fill Password = letmein / click Save form / done password 7 letters | saved"; has "it is typed" '^end: done=true'
 job "Dragging" auto "do drag Milk card > Done box / done Milk is done | dragged"; has "the card lies in the box" '^end: done=true'; shot dragged
-job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows something new" '^AI is told: \+ '; has "and up again" '^end: done=true'
+job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows the end of the page" '^AI is told: (\+ )?"Place order" button'; has "and up again" '^end: done=true'
 job "A picture" auto "do look // done Full name | seen"; has "a picture is taken" '^picture: [0-9]{4,} bytes'
 adb forward tcp:8799 tcp:8799 > /dev/null; curl -s http://127.0.0.1:8799/picture -o "$OUT/what-the-ai-sees.jpg"; adb forward --remove tcp:8799
 
@@ -82,4 +82,5 @@ begin "A film" ask "do open $PAGE / fill Full name = Rosa Lind / pick Size = M /
 if until_log 90 '^box: ASKING .*SEND'; then sleep 2; order yes > /dev/null; until_log 30 '^end: '; has "the whole job" '^end: done=true'; else no "it asks before it sends"; order stop > /dev/null; fi
 sleep 3; adb shell pkill -INT screenrecord; wait $film; sleep 1; adb pull /sdcard/swoopdive.mp4 "$OUT/film.mp4" > /dev/null && adb shell rm /sdcard/swoopdive.mp4
 
+page; order nodes > /dev/null; sleep 3 # what Android says of the page, word for word, for the log
 order close > /dev/null; adb shell input keyevent HOME; echo "$good good, $bad bad. Pictures: $OUT"; kill $logs 2> /dev/null; [ "$bad" = 0 ]

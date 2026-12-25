@@ -3,11 +3,13 @@ package com.swoopdive.app.test
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.net.Uri
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
 import com.swoopdive.app.core.AiAccount
 import com.swoopdive.app.core.Mode
 import com.swoopdive.app.core.Outcome
@@ -38,10 +40,17 @@ class TestStart : ContentProvider() {
             when (method) {
                 "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }
                 "say" -> desk.said(words); "stop" -> desk.stop(); "pause" -> desk.pause(true); "resume" -> desk.pause(false); "yes" -> desk.answer(true); "no" -> desk.answer(false); "go" -> desk.goOn()
+                "nodes" -> HandsService.live?.windows?.forEach { w -> w.root?.let { nodes(it, 0) } }
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()
             }
         }
         return out.apply { putString("says", if (desk.working) "working" else "ready") }
+    }
+    /** Everything Android says of what stands on the screen, for the log. */
+    private fun nodes(n: AccessibilityNodeInfo, deep: Int) {
+        val r = Rect(); n.getBoundsInScreen(r); val more = n.extras?.keySet()?.joinToString { k -> "$k=${n.extras.getCharSequence(k)}" }
+        Log.i("SwoopDiveNodes", "${" ".repeat(deep)}${n.className} text=${n.text} desc=${n.contentDescription} hint=${n.hintText} state=${n.stateDescription} tip=${n.tooltipText} pane=${n.paneTitle} label=${n.labeledBy?.text} click=${n.isClickable} edit=${n.isEditable} focus=${n.isFocused} $r $more")
+        for (i in 0 until n.childCount) n.getChild(i)?.let { nodes(it, deep + 1) }
     }
     override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
     override fun getType(u: Uri): String? = null
