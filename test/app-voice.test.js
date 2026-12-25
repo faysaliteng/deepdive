@@ -81,9 +81,24 @@ test('voice: a model comes from the pinned address, is checked before it is unpa
   x.drop('a'); assert.deepStrictEqual(fs.readdirSync(dir), []);
   const changed = Buffer.from(archive); changed[100] ^= 1;
   for (const [body, models, error] of [[changed, { a: m }, /not the expected file/], [archive.subarray(0, 90), { a: m }, /broke off/], [Buffer.concat([archive, archive]), { a: m }, /not the expected file/], [null, { a: m }, /404/], [archive, { a: { ...m, files: { 'top/a.txt': 11 } } }, /could not|another size/], [archive, { a: { ...m, files: { 'top/none': 1 } } }, /could not|missing/], [changed, { a: { ...m, sha256: sha(changed) } }, /could not|damaged|size|missing/]]) {
-    const d = temp(); const y = createModels({ dir: d, fetch: web(body).fetch, models, vad, host: 'https://h/' }); await assert.rejects(y.get('a'), error); assert.strictEqual(y.has('a'), false); assert.deepStrictEqual(fs.readdirSync(d), ['vad.onnx'], String(error)); assert.strictEqual(y.busy(), null);
+    const d = temp(); const y = createModels({ dir: d, fetch: web(body).fetch, models, vad, host: 'https://h/', waits: [1, 1] }); await assert.rejects(y.get('a'), error); assert.strictEqual(y.has('a'), false); assert.deepStrictEqual(fs.readdirSync(d), ['vad.onnx'], String(error)); assert.strictEqual(y.busy(), null);
   }
   const d = temp(); const z = createModels({ dir: d, fetch: web(archive).fetch, models: { a: m }, vad, host: 'https://h/' }); const p = z.get('a', () => z.stop()); await assert.rejects(p, (e) => e.stopped === true); assert.ok(!fs.existsSync(path.join(d, 'a')));
+});
+
+test('voice: a download that breaks off or falls silent goes on where it stopped, and gives up in the end', async () => {
+  const body = crypto.randomBytes(1000); const item = { name: 'A', about: '', languages: [], credit: '', file: 'who.onnx', bytes: 1000, sha256: crypto.createHash('sha256').update(body).digest('hex'), host: 'https://h/' };
+  // `how` says for each connection: how many bytes come, and what then: 'end', 'break' or 'silence'; `whole`: the page knows no parts.
+  const net = (how, whole) => { const asked = []; return { asked, fetch: async (url, { headers = {}, signal }) => {
+    const from = Number((/bytes=(\d+)-/.exec(headers.range || '') || [])[1] || 0); asked.push(from); const [n, then] = how[asked.length - 1] || how[how.length - 1]; if (then === 'none') throw new TypeError('net::ERR_CONNECTION_RESET'); if (then === 'never') return new Promise(() => {}); if (then === 'busy') return { ok: false, status: 503, url };
+    const at = whole ? 0 : from; return { ok: true, status: at ? 206 : 200, url, headers: new Headers(at ? { 'content-range': `bytes ${at}-999/1000` } : {}), body: (async function* f() { for (let i = at; i < Math.min(1000, at + n); i += 50) yield body.subarray(i, Math.min(i + 50, at + n)); if (then === 'break') throw new TypeError('terminated'); if (then === 'silence') await new Promise((r) => { const t = setTimeout(r, 5000); t.unref(); signal.addEventListener('abort', r); }); }()) };
+  } }; };
+  const make = (w, more = {}) => { const dir = temp(); return { dir, m: createModels({ dir, fetch: w.fetch, models: {}, who: item, waits: [1, 1, 1], silent: 60, ...more }) }; };
+  for (const [how, asked, whole] of [[[[300, 'break'], [300, 'end'], [9999, 'end']], [0, 300, 600]], [[[250, 'silence'], [9999, 'end']], [0, 250]], [[[0, 'none'], [0, 'busy'], [9999, 'end']], [0, 0, 0]], [[[100, 'end'], [0, 'never'], [9999, 'end']], [0, 100, 100]], [[[300, 'break'], [9999, 'end']], [0, 300], true]]) {
+    const w = net(how, whole); const x = make(w); const steps = []; await x.m.getWho((p) => steps.push(p)); assert.deepStrictEqual(w.asked, asked); assert.ok(x.m.hasWho()); assert.ok(fs.readFileSync(x.m.whoFile).equals(body), 'byte for byte'); assert.deepStrictEqual(fs.readdirSync(x.dir), ['who.onnx']);
+  }
+  const w = net([[100, 'break']]); const x = make(w); await assert.rejects(x.m.getWho(), /broke off/); assert.deepStrictEqual(w.asked, [0, 100, 200, 300]); assert.deepStrictEqual(fs.readdirSync(x.dir), []); assert.strictEqual(x.m.busy(), null);
+  const v = net([[100, 'break']]); const y = make(v, { waits: [5000] }); const p = y.m.getWho(); setTimeout(() => y.m.stop(), 40); const t0 = Date.now(); await assert.rejects(p, (e) => e.stopped === true); assert.ok(Date.now() - t0 < 2000, 'stopping does not wait for the next try'); assert.deepStrictEqual(fs.readdirSync(y.dir), []);
 });
 
 /** The app's side with a made-up engine: what it was told, and a way to say what it heard. */
@@ -299,6 +314,17 @@ test('standby: a speech engine that ends is started again, however often, and th
   for (let i = 0; i < 6; i++) { x.dies(); await rest(70); } assert.strictEqual(x.engines, 8); assert.ok(listens(x)); assert.strictEqual(errors(), 1);
   x.hears({ kind: 'broken', text: 'no file' }); assert.ok(!x.voice.handsFree(), 'the red dot tells the truth'); await rest(70); assert.ok(listens(x)); x.voice.close(); const n = x.engines; await rest(70); assert.strictEqual(x.engines, n, 'not after the end of the app');
   const y = standby(); y.dies(); y.dies(); y.store.set({ voiceWake: false }); y.voice.apply(); await rest(70); assert.strictEqual(y.engines, 2, 'nor once the user has turned it off'); y.voice.close();
+});
+
+test('standby: a speech engine that hangs without a word, while it loads or over a sentence, is ended and started again', async () => {
+  // Time goes on a second and a half at each look; `says` is what the engine answers.
+  const goes = async (x, s, says) => { for (let i = 0; i < s / 1.5; i++) { x.t += 1500; if (says) says(); await rest(12); } }; const errors = (x) => x.kinds('voice').filter((e) => e.error).length;
+  const x = standby(); await goes(x, 60, () => x.hears({ kind: 'alive', busy: 0 })); assert.strictEqual(x.engines, 1, 'one that answers is left alone'); assert.ok(x.ops().includes('alive'));
+  await goes(x, 45); assert.deepStrictEqual([x.engines, x.killed, errors(x)], [2, 1, 0], 'no answer: a new one, without a word to the user'); assert.ok(listens(x)); x.hears({ kind: 'ready' });
+  await goes(x, 45, () => x.hears({ kind: 'alive', busy: 61000 })); assert.ok(x.engines >= 3, 'it answers, but has been writing down one sentence for a minute'); x.voice.close(); const n = x.engines; await goes(x, 60); assert.strictEqual(x.engines, n);
+  const y = desk({ settings: { voiceWake: true, voiceStay: true }, waits: [20, 40, 40], watchMs: 10 }); y.voice.apply(); await goes(y, 30); assert.strictEqual(y.engines, 1, 'a slow computer has its time'); await goes(y, 24); assert.strictEqual(y.engines, 2, 'never ready: again'); await goes(y, 60); assert.strictEqual(y.engines, 2, 'and longer the second time'); y.hears({ kind: 'ready' }); assert.ok(listens(y)); y.voice.close();
+  const z = standby(); z.t += 8 * 3600000; await rest(40); assert.strictEqual(z.engines, 1, 'the computer slept, not the engine'); z.voice.close();
+  const u = desk({ watchMs: 10 }); u.voice.begin({ from: 'bar' }); await goes(u, 60); assert.strictEqual(u.engines, 1); assert.match(u.kinds('voice').pop().error, /Try again/); u.voice.close();
 });
 
 test('standby: a microphone that is unplugged, taken away or falls silent in the sleep of the computer is opened again', async () => {

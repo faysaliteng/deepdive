@@ -29,7 +29,7 @@ exports.start = async ({ app, win, service, store, voice }) => {
     fs.mkdirSync(out, { recursive: true }); store.set({ voiceAuto: true, voiceStay: true, talks: 'off', voiceWake: true });
     const got = await voice.get('quick'); say(`the model is there after ${Math.round((Date.now() - t0) / 1000)} s: ${JSON.stringify(got)}`); if (!got.ok) throw new Error('no model');
     if (!voice.handsFree()) { store.set({ voiceWake: true }); voice.apply(); }
-    const order = speech('Hey SwoopDive. Open Calculator.', 1); const second = speech('Open Notepad.', 2); const bye = speech('Stop.', 3); await sleep(8000); // the engine loads
+    const order = speech('Hey SwoopDive. Open Calculator.', 1); const second = speech('Open Notepad.', 2); const bye = speech('Stop.', 3); const t1 = Date.now(); while (!voice.ready() && Date.now() - t1 < 150000) await sleep(100); say(`the speech engine is ready ${Math.round((Date.now() - t1) / 100) / 10} s later: ${voice.ready()}`); await sleep(1000);
 
     let from = log.length; let end = await speak(order); const heard = await since(from, (e) => e.kind === 'voice_did', 20000); const first = await since(from, (e) => e.kind === 'started', 5000); const ended = await since(from, (e) => e.kind === 'ended', 30000);
     say(`heard: "${heard && heard.text}" (${heard && heard.did}); the job started ${first && first.at - end} ms after the last word; ${ended && ended.status}: ${ended && ended.message}`);

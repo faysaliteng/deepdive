@@ -6,7 +6,7 @@
 const { createEars, RATE } = require('./ears');
 const port = process.parentPort; const say = (m) => port.postMessage(m);
 const LANG = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', bn: 'Bengali', zh: 'Chinese', ja: 'Japanese', ko: 'Korean', sv: 'Swedish', da: 'Danish', fi: 'Finnish', cs: 'Czech', el: 'Greek', ro: 'Romanian', hu: 'Hungarian', id: 'Indonesian', vi: 'Vietnamese', th: 'Thai', fa: 'Persian' };
-let ears = null; let language = ''; let waiting = []; let early = 0;
+let ears = null; let language = ''; let waiting = []; let early = 0; let writing = 0; // since when a sentence is being written down
 
 /** Tells voices apart. Loaded only when it is to answer to one voice, or to learn it. */
 let extractor = null;
@@ -25,7 +25,7 @@ async function load({ model, precise, vad, platform, lang }) {
   ears = createEars({
     platform, emit: say, who, spot: () => spotter,
     vad: { accept: (s) => { v.acceptWaveform(s); while (!v.isEmpty()) v.pop(); return v.isDetected(); }, reset: () => v.reset() },
-    write: async (samples) => { const s = recogniser.createStream(); if (language) s.setOption('language', language); s.acceptWaveform({ sampleRate: RATE, samples }); return (await recogniser.decodeAsync(s)).text; },
+    write: async (samples) => { writing = Date.now(); try { const s = recogniser.createStream(); if (language) s.setOption('language', language); s.acceptWaveform({ sampleRate: RATE, samples }); return (await recogniser.decodeAsync(s)).text; } finally { writing = 0; } },
   });
   say({ kind: 'ready', ms: Date.now() - t0 }); const all = waiting; waiting = []; early = 0; all.forEach(on);
 }
@@ -37,6 +37,7 @@ port.on('message', ({ data: m }) => {
   if (m && m.op === 'who') { try { tellApart(m.file); } catch (e) { say({ kind: 'error', text: `The part that tells voices apart does not start: ${String((e && e.message) || e).split('\n')[0].slice(0, 160)}` }); } return; }
   if (m && m.op === 'spot') { try { hearName(m); } catch (e) { say({ kind: 'error', text: `The part that hears the name does not start: ${String((e && e.message) || e).split('\n')[0].slice(0, 160)}` }); } return; }
   if (m && m.op === 'language') { language = m.precise ? LANG[m.lang] || '' : ''; return; }
+  if (m && m.op === 'alive') { say({ kind: 'alive', busy: writing ? Date.now() - writing : 0 }); return; }
   // What is said while the model still loads is kept, a minute of it at most.
   if (!ears) { if (m instanceof Float32Array) { early += m.length; if (early > 60 * RATE) return; } waiting.push(m); return; }
   try { on(m); } catch (e) { say({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); }

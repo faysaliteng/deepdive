@@ -52,23 +52,40 @@ const TALK = {
 const size = (f) => { try { return fs.statSync(f).size; } catch (_) { return -1; } };
 
 /** @param {object} o { dir, fetch, models?, vad?, who?, host? }: the last three only in a test */
-function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot = SPOT, talk = TALK, host = HOST }) {
+function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot = SPOT, talk = TALK, host = HOST, waits = [1000, 3000, 8000, 20000], silent = 45000 }) {
   const all = { ...models, spot, talk };
   const home = (id) => path.join(dir, id); const vadFile = path.join(dir, vad.file); const whoFile = path.join(dir, who.file); let job = null;
   const has = (id) => !!all[id] && (all[id].alone || size(vadFile) === vad.bytes) && Object.entries(all[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
 
-  /** One file, checked while it is written; it only gets its name when it is the right one. */
+  const BROKEN = 'The download broke off. Try again.';
+  const soon = (ms, signal) => new Promise((res) => { const off = () => { clearTimeout(t); signal.removeEventListener('abort', off); res(); }; const t = setTimeout(off, ms); signal.addEventListener('abort', off, { once: true }); });
+  /** One file, checked while it is written; it only gets its name when it is the right one. A connection that breaks or falls silent is no reason to begin again: it goes on where it stopped, a few times. */
   async function get(item, to, signal, step) {
-    const part = `${to}.part`;
+    const part = `${to}.part`; let sum = crypto.createHash('sha256'); let n = 0; let out = null; let far = 0; // far: how far it had come at the last break
+    const inTime = async (p) => { let late = null; const quiet = new Promise((_, rej) => { late = setTimeout(() => rej(new Error('silent')), silent); }); try { return await Promise.race([p, quiet]); } finally { clearTimeout(late); } };
+    /** One connection. Whatever becomes of it, it is closed at the end: one left open would hold up the next to the same server. */
+    const once = async () => { const line = new AbortController(); const off = () => line.abort(); signal.addEventListener('abort', off, { once: true }); try { await take(line.signal); } finally { signal.removeEventListener('abort', off); line.abort(); } };
+    const take = async (mine) => {
+      let r; try { r = await inTime(fetch((item.host || host) + item.file, { signal: mine, redirect: 'follow', cache: 'no-store', ...(n ? { headers: { range: `bytes=${n}-` } } : {}) })); } catch (e) { if (signal.aborted) throw e; throw Object.assign(new Error(BROKEN), { again: true }); }
+      if (r.status === 416 || r.status === 429 || r.status >= 500) { if (r.status === 416) n = 0; throw Object.assign(new Error(`The download page answered ${r.status}.`), { again: true }); }
+      if (!r.ok || !r.body) throw new Error(`The download page answered ${r.status}.`); if (r.url && !/^https:/.test(r.url)) throw new Error('The download left the secure connection.');
+      if (n && !(r.status === 206 && new RegExp(`^bytes ${n}-`).test(r.headers.get('content-range') || ''))) n = 0; // the page sends all of it once more
+      if (!n) { sum = crypto.createHash('sha256'); await out.truncate(0); }
+      const all = r.body[Symbol.asyncIterator]();
+      for (;;) {
+        let x; try { x = await inTime(all.next()); } catch (e) { if (signal.aborted) throw e; break; } if (x.done) break;
+        const c = x.value; if (n + c.length > item.bytes) throw new Error(CHANGED); await out.write(c, 0, c.length, n); n += c.length; sum.update(c); step(n);
+      }
+      if (n < item.bytes) throw Object.assign(new Error(BROKEN), { again: true });
+    };
     try {
-      const r = await fetch((item.host || host) + item.file, { signal, redirect: 'follow' }); if (!r.ok || !r.body) throw new Error(`The download page answered ${r.status}.`);
-      if (r.url && !/^https:/.test(r.url)) throw new Error('The download left the secure connection.');
-      const sum = crypto.createHash('sha256'); let n = 0; const out = await fs.promises.open(part, 'w', 0o600);
-      try { for await (const c of r.body) { n += c.length; if (n > item.bytes) throw new Error(CHANGED); sum.update(c); await out.write(c); step(n); } } finally { await out.close(); }
-      if (n < item.bytes) throw new Error('The download broke off. Try again.');
-      if (sum.digest('hex') !== item.sha256) throw new Error(CHANGED);
+      out = await fs.promises.open(part, 'w', 0o600);
+      for (let tries = 0; ; tries++) {
+        try { await once(); break; } catch (e) { if (!e.again || signal.aborted) throw e; if (n > far + 5e6) tries = 0; far = n; if (tries >= waits.length) throw e; await soon(waits[tries], signal); if (signal.aborted) throw e; }
+      }
+      await out.close(); out = null; if (sum.digest('hex') !== item.sha256) throw new Error(CHANGED);
       fs.renameSync(part, to);
-    } finally { fs.rmSync(part, { force: true }); }
+    } finally { if (out) await out.close().catch(() => {}); fs.rmSync(part, { force: true }); }
   }
   const unpack = (work, signal, step) => new Promise((res, rej) => {
     const w = new Worker(path.join(__dirname, 'unpack.js'), { workerData: { swoopdiveUnpack: work } }); const off = () => { w.terminate(); rej(new Error('stopped')); };
