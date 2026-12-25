@@ -43,4 +43,7 @@ const nameField = (snap) => ((snap && snap.elements) || []).find((e) => /^saveAs
 const isGoTo = (e) => !!e && /^PathTextField$/im.test(`${e.ident || ''}\n${e.label || ''}`);
 /** A path that was typed: '/Users/kim/Work/plan.odt', '~/Work/'. */
 const isPath = (text) => /^(?:~\/|\/(?!\/))[^\r\n]*\n?$/.test(String(text || '')) && /[^~/\s]/.test(text);
-module.exports = { namesIn, stands, titles, keeps, gaps, gapWords, nameField, isGoTo, isPath };
+/** "Automatic file name extension", ticked: the program puts the ending behind the name itself, and a name typed with it gets it twice. "Hide extension" is something else. */
+const addsEnding = (snap) => ((snap && snap.elements) || []).some((e) => /check/i.test(e.kind || '') && /auto/i.test(e.label || '') && /extension|estensione|extensi[oó]n|extensão|erweiterung|endung|suffix/i.test(e.label || '') && /^(?:1|true|on)$/i.test(String(e.value || '')));
+const bareName = (name) => String(name).replace(/(?<=[^.\s])\.[a-z][a-z0-9]{1,4}(?=\n?$)/i, '');
+module.exports = { addsEnding, bareName, namesIn, stands, titles, keeps, gaps, gapWords, nameField, isGoTo, isPath };

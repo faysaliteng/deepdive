@@ -236,7 +236,7 @@ function createLiveLoop(deps = {}) {
     // A pointer of its own beside the person, who goes on with theirs, wherever the computer can do that.
     r.beside = r.mode === 'drive' && ownPointer !== false && typeof native.beside === 'function';
     if (r.beside) native.beside(true); if (hud.beside) hud.beside(r.beside, typeof native.person !== 'function'); // on Windows the keys go to the window in front: there only the mouse is shared
-    r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0; r.names = exact.namesIn(hide(r.words)); r.namesTold = new Set();
+    r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0; r.names = exact.namesIn(hide(r.words)); r.namesTold = new Set(); r.went = ''; r.ending = false;
     log({ kind: 'run_start', runId: r.runId, task: hide(r.task).slice(0, 200), app, mode: 'live', speed: prof.name });
     emit({ type: 'swoopdive', kind: 'started', runId: r.runId, task: hide(r.task), app, mode: 'live', background: r.mode === 'background', ...(r.mode === 'show' ? { show: true } : {}), speed: prof.name, surface: 'native', live: true });
     label('SwoopDive is watching your screen');
@@ -613,6 +613,32 @@ function createLiveLoop(deps = {}) {
       }
       return '';
     };
+    /**
+     * A path typed into the name field of the Mac's save window. Its first "/" makes the system open a field of its own for folders, while the next letters are on their way: they
+     * land in both. So that field is opened first and gets the whole path, the path is read back, and then the name. Nothing is saved here: that takes the window's button.
+     */
+    const byPath = async (path, was) => {
+      const halt = () => (stillGood() && !r.paused ? null : { ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
+      const till = async (ok, ms) => { for (const t1 = now(); ;) { const v = await appSnapshot(); const x = v && ok(v); if (x) return x; if (now() - t1 >= ms || halt()) return null; await sleep(40); } };
+      const goTo = (v) => (v.elements || []).find((e) => exact.isGoTo(e) && e.frame) || (exact.isGoTo(v.focus) ? v.focus : null); const put = async (text, slowly) => { await native.key({ combo: 'cmd+a' }); await sleep(30); await native.type({ text, keyDelayMs: slowly ? keyDelayMs : Math.min(keyDelayMs, 4), holdMs: 4 }); };
+      // The list of controls cuts a long text; a field that tells nothing is believed.
+      const same = (v, want) => { const x = String(v || ''); return !x || x === want || (x.endsWith('…') && want.startsWith(x.slice(0, -1))); };
+      r.swift = r.swift.filter((w) => spot(w.frame) !== spot(was.frame)); const open = async (act) => { await act(); return till(goTo, 1500); };
+      let to = await open(() => native.key({ combo: 'cmd+shift+g' })); if (!to && !halt()) to = await open(() => native.type({ text: '/', keyDelayMs })); if (halt()) return halt();
+      if (!to) { await put(String(was.value || '')); return { ok: false, typed: 0, reason: 'the field for a folder did not open in this window, so the path was not typed. Choose the folder in the window, then type only the name' }; }
+      let reads = ''; for (let k = 0; k < 2; k++) { await put(path, k > 0); if (halt()) return halt(); if (await till((v) => { const e = goTo(v); reads = String((e && e.value) || ''); return !!e && same(reads, path); }, 400)) { reads = ''; break; } if (halt()) return halt(); }
+      if (reads) { await native.key({ combo: 'escape' }); return { ok: false, typed: 0, reason: `the field for the folder reads "${reads.slice(0, 80)}" and not the path that was typed; it was closed again and nothing was saved` }; }
+      await native.key({ combo: 'return' }); const v1 = await till((v) => (goTo(v) ? null : exact.nameField(v) && v), 2500); if (halt()) return halt();
+      if (!v1) { await native.key({ combo: 'escape' }); return { ok: false, typed: 0, reason: 'this window did not go to that path; perhaps the folder does not exist. Nothing was saved. Look, and choose the folder in the window' }; }
+      const parts = path.split('/').filter(Boolean); const last = parts[parts.length - 1]; const folder = /\/$/.test(path) || (!/\.[a-z0-9]{1,5}$/i.test(last) && (await fileState(path)) === true);
+      const name = folder ? '' : exact.addsEnding(v1) ? exact.bareName(last) : last; let f = exact.nameField(v1); const right = (x) => !name || String(x.value) === name || (!exact.addsEnding(v1) && String(x.value) === exact.bareName(last));
+      if (!right(f)) {
+        const c = { x: f.frame.x + f.frame.w / 2, y: f.frame.y + f.frame.h / 2 }; cursor(c.x, c.y, '', true); await native.clickAt({ ...c, button: 'left', clicks: 1 }); await sleep(60); await put(name); f = await till((v) => { const e = exact.nameField(v); return e && right(e) && e; }, 600) || exact.nameField(await appSnapshot()); if (halt()) return halt();
+        if (!f || !right(f)) return { ok: false, typed: 0, reason: `the folder is chosen, but the field for the name reads "${String((f && f.value) || '').slice(0, 60)}" and not "${name}". Nothing was saved. Click into it, press cmd+a and type the name` };
+      }
+      const where = folder ? last : parts[parts.length - 2]; const shows = !!where && (v1.elements || []).some((e) => /pop|menu|combo/.test(e.kind || '') && [e.label, e.value].includes(where)); r.went = path;
+      return { ok: true, typed: path.length, tell: `The save window has taken the path: the name reads "${f.value}"${shows ? `, the folder is "${where}"` : ''}. Nothing is saved yet, that takes the button of the window.` };
+    };
     /** A password cannot be read again, but its dots can be counted: when some are missing it is typed once more. A field that takes only so many shows the same number twice, and that is right. */
     const dotsCame = async ({ frame, text, whole }) => {
       if (!frame || !whole) return ''; const want = [text.length, [...text].length];
@@ -949,6 +975,7 @@ function createLiveLoop(deps = {}) {
       const goAhead = () => { if (r.paused || !stillGood()) return; const p = toPoint(a.then[0], a.then[1], fr ? fr.meta : frameMeta); if (p) cursor(p.x, p.y, '', false); };
       const finish = (res) => {
         const execMs = now() - t0; if (res.ok !== false && res.via && !res.entries) r.changedAt = now(); if (res.ok !== false && Array.isArray(a.then)) goAhead();
+        if (!(call.chained || a.quick || a.follows)) r.went = ''; // the Return after a path belongs to the same answer
         if (r.names.length && res.ok !== false) { const used = [a.text, a.name, a.target, a.app, res.under, ...exact.titles(engine && engine.last && engine.last())].filter(Boolean).join('\n'); r.names = r.names.filter((n) => !exact.stands(n, used)); } // typed, chosen, opened, or the title of a window
         if (obsToCmdMs != null) r.timing.obsToCmd.push(obsToCmdMs);
         r.timing.queue.push(queueMs); r.timing.exec.push(execMs);
@@ -1428,6 +1455,12 @@ function createLiveLoop(deps = {}) {
           await follow(appInfo, false, !!inPage);
           return finish({ ok: true, via: 'drag', under });
         }
+        const went = r.went; if (call.name !== 'key' || went) r.went = '';
+        if (call.name === 'type' && platform === 'darwin' && !pid && r.mode !== 'background' && view && focused && focused.frame) {
+          const f = exact.nameField(view); const inIt = !!f && spot(f.frame) === spot(focused.frame); if (inIt && exact.isPath(cmd.text)) { await toCaret(); pulse(); r.selected = false; return finish(await byPath(cmd.text.trim(), f)); }
+          if (inIt && r.selected && exact.addsEnding(view) && exact.bareName(cmd.text) !== cmd.text && !/\//.test(cmd.text)) { cmd.text = exact.bareName(cmd.text); r.ending = true; }
+        }
+        if (went && call.name === 'key' && /^(?:return|enter)$/i.test(cmd.combo)) return finish({ ok: true, note: 'The window had taken the path already, so this Return was left out: it would have pressed the button.' });
         if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > LONGEST) return finish({ ok: false, reason: `longer than ${LONGEST} characters; type it in parts` }); 
           // In short parts, so Stop, the user's hand or another app coming to the front ends the typing at once.
           // A long text in an ordinary field or document goes in pieces; a terminal or a calculator gets every key by itself.
@@ -1487,7 +1520,7 @@ function createLiveLoop(deps = {}) {
           } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
           else if (/\n$/.test(text)) await sent();
-          r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : whole ? { note: 'It went in at once, exactly as you wrote it; the caret stands behind it.' } : lines ? { note: 'The lines stand there as you wrote them, whatever the editor indents by itself; a further part begins on an empty line. In a console, where Return runs the line, this does not work: give it the code as one line.' } : {}) }); }
+          const ending = r.ending; r.ending = false; r.selected = false; return finish({ ok: true, typed, ...(ending ? { tell: 'The name went in without its ending: this window adds that itself, after the format chosen there.' } : {}), ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : whole ? { note: 'It went in at once, exactly as you wrote it; the caret stands behind it.' } : lines ? { note: 'The lines stand there as you wrote them, whatever the editor indents by itself; a further part begins on an empty line. In a console, where Return runs the line, this does not work: give it the code as one line.' } : {}) }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
           await toCaret(); pulse(); r.actedAt = now(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
@@ -1609,7 +1642,7 @@ function createLiveLoop(deps = {}) {
         if (aims && opened) return until(k, 'another app came to the front; look at the new frame first');
         if (action === 'click' && !named && r.session.closer === true) return until(k, 'send a click as a command of its own');
         if (k && (r.paused || r.lastUserInputAt !== began)) return { ...until(k, 'the user took over'), stale: true };
-        res = await execute({ id: call.id, name: action, at: call.at, chained: k > 0, args: { ...rest, frame_id: id, ahead: k === 0 && first >= 0 ? clicks : undefined, more: action === 'look' && list.slice(0, k).some((x) => x && x.action === 'look') ? true : undefined, planned: clicks[k] ? k : undefined, quick: undefined, known: action === 'click' && !named && k > 0 } });
+        res = await execute({ id: call.id, name: action, at: call.at, chained: k > 0, args: { ...rest, frame_id: id, ahead: k === 0 && first >= 0 ? clicks : undefined, more: action === 'look' && list.slice(0, k).some((x) => x && x.action === 'look') ? true : undefined, planned: clicks[k] ? k : undefined, quick: undefined, known: action === 'click' && !named && k > 0, follows: k < list.length - 1 || undefined } });
         if (!stillGood() || r.endWith) return res;
         if (res.ok === false) return { ...res, ...until(k, res.reason || 'refused') };
         if (res.closer) return { ...res, reason: `${k ? `Steps 1 to ${k} are done, step ${k + 1} is not. ` : ''}${res.reason} The other steps can go into one do on that frame.` };
