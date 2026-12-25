@@ -11,6 +11,8 @@ const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unr
 function createHands({ core, make, sleep = wait, now = Date.now, open = null }) {
   const { rowOf, openChat, callState, calls, text, isField, finds, under, named } = core.people; const { hostOf } = core.fence;
   let agent = null; let beside = ''; let line = Promise.resolve(); const the = () => agent || (agent = make());
+  /** With a pointer of their own where the system has that: the keys go to the app they are meant for, whichever window has the keyboard, our own question too. */
+  const aside = (f) => async () => { const n = the().native; const on = typeof n.beside === 'function' && typeof n.person === 'function'; if (on) await n.beside(true); try { return await f(); } finally { beside = ''; if (on) { try { await n.beside(false); } catch (_) {} } } };
   /** One thing at a time: what is pressed belongs to the last look. */
   const one = (f) => { const r = line.then(f, f); line = r.catch(() => {}); return r; };
   const no = (why) => ({ ok: false, why });
@@ -66,7 +68,7 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
   async function answer(place, folk) { const s = await state(place, folk); if (!s.ok || s.state !== 'rings' || !s.who) return no('nobody whom the user named is calling'); try { await press(s.take); } catch (_) { return no('the call could not be taken'); } return { ok: true, who: s.who }; }
   async function hangUp(place, folk) { const s = await state(place, folk); if (!s.ok || !s.end) return no('there is no call to end'); try { await press(s.end); } catch (_) { return no('the call could not be ended'); } return { ok: true }; }
   return {
-    look: (place) => one(() => see(place)), chat: (p, who) => one(() => chat(p, who)), write: (p, who, t) => one(() => write(p, who, t)), call: (p, who, o) => one(() => call(p, who, o)), state: (p, folk) => one(() => state(p, folk)), answer: (p, folk) => one(() => answer(p, folk)), hangUp: (p, folk) => one(() => hangUp(p, folk)),
+    look: (place) => one(() => see(place)), chat: (p, who) => one(aside(() => chat(p, who))), write: (p, who, t) => one(aside(() => write(p, who, t))), call: (p, who, o) => one(aside(() => call(p, who, o))), state: (p, folk) => one(() => state(p, folk)), answer: (p, folk) => one(aside(() => answer(p, folk))), hangUp: (p, folk) => one(aside(() => hangUp(p, folk))),
     /** The user's own keys, clicks and mouse, as they happen; what SwoopDive does itself is not among them. */
     input(fn) { const m = the().monitor; if (!m) return () => {}; m.start(); return m.on((e) => { if (e.type === 'input' || e.type === 'stop') fn(e.type === 'stop' ? 'key' : e.kind); }) || (() => {}); },
     warm: () => Promise.resolve().then(() => the().native.ping()).catch(() => {}), async close() { const a = agent; agent = null; if (a) await a.close(); },

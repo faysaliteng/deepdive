@@ -93,8 +93,8 @@ test('emergency: it is there in every language the voices speak, and always says
 test('hands: beside the person the message is written although another app is in front; without that, nothing is typed into a strange window', async () => {
   const { createHands } = require('../app/lib/hands'); const help = require('./helpers/chat'); const sleep = async () => {};
   for (const [beside, ok] of [[true, true], [false, false]]) {
-    const w = help.world({ chats: { 'Mr. Weber': ['Hello'], Priya: ['Hi'] } }); const agent = w.agent(); agent.native.activate = async () => ({ ok: true, ...(beside ? { beside: true } : {}) }); agent.native.front = async () => ({ front: { name: 'SwoopDive' } });
+    const w = help.world({ chats: { 'Mr. Weber': ['Hello'], Priya: ['Hi'] } }); const agent = w.agent(); let own = false; const turns = []; if (beside) { agent.native.person = async () => ({}); agent.native.beside = async (on) => { own = on; turns.push(on); }; } agent.native.activate = async () => ({ ok: true, ...(own ? { beside: true } : {}) }); agent.native.front = async () => ({ front: { name: 'SwoopDive' } });
     const h = createHands({ core: help.core, make: () => agent, sleep }); const r = await h.write({ app: 'Safari', page: '127.0.0.1:4791' }, { name: 'Mr. Weber' }, 'Please come.');
-    assert.strictEqual(r.ok, ok, JSON.stringify(r)); assert.deepStrictEqual(w.sent, ok ? [['Mr. Weber', 'Please come.']] : []); assert.strictEqual(w.field, ''); if (!ok) assert.match(r.why, /not in front/);
+    assert.strictEqual(r.ok, ok, JSON.stringify(r)); assert.deepStrictEqual(w.sent, ok ? [['Mr. Weber', 'Please come.']] : []); assert.strictEqual(w.field, ''); assert.deepStrictEqual(turns, beside ? [true, false] : [], 'the pointer is given back'); if (!ok) assert.match(r.why, /not in front/);
   }
 });
