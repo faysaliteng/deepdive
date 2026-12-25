@@ -110,8 +110,8 @@ test('its models are listed by the program itself; Claude and Antigravity are le
 });
 
 test('where the programs are found, also without a shell path', () => {
-  const at = (...files) => ({ env: { PATH: '/usr/bin' }, home: '/Users/kim', platform: 'darwin', exists: (f) => files.includes(f) });
-  assert.equal(findAgent('codex', at('/opt/homebrew/bin/codex')), '/opt/homebrew/bin/codex'); assert.equal(findAgent('grok', at('/Users/kim/.grok/bin/grok')), '/Users/kim/.grok/bin/grok'); assert.equal(findAgent('cursor', at('/Users/kim/.local/bin/cursor-agent')), '/Users/kim/.local/bin/cursor-agent'); assert.equal(findAgent('kimi', at()), '');
+  const at = (...files) => ({ env: { PATH: '/usr/bin' }, home: '/Users/alex', platform: 'darwin', exists: (f) => files.includes(f) });
+  assert.equal(findAgent('codex', at('/opt/homebrew/bin/codex')), '/opt/homebrew/bin/codex'); assert.equal(findAgent('grok', at('/Users/alex/.grok/bin/grok')), '/Users/alex/.grok/bin/grok'); assert.equal(findAgent('cursor', at('/Users/alex/.local/bin/cursor-agent')), '/Users/alex/.local/bin/cursor-agent'); assert.equal(findAgent('kimi', at()), '');
   assert.equal(findAgent('codex', { env: { Path: 'C:\\Windows', APPDATA: 'C:\\Users\\kim\\AppData\\Roaming' }, home: 'C:\\Users\\kim', platform: 'win32', exists: (f) => f === 'C:\\Users\\kim\\AppData\\Roaming\\npm\\codex.cmd' }), 'C:\\Users\\kim\\AppData\\Roaming\\npm\\codex.cmd');
 });
 
@@ -164,7 +164,7 @@ test('A program that thinks and thinks and never writes a word is given up on, a
 
 test('plans: the plan is asked with time to answer, an old Codex gives way to the newer one of the VS Code extension, and a model the plan no longer has is not taken', async () => {
   const slow = codex(['ready'], { initialize: () => new Promise((y) => setTimeout(() => y({}), 60)) }); assert.equal(await askAgent({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: slow.spawnFn }), 'ready');
-  const home = '/Users/kim'; const ext = `${home}/.vscode/extensions/openai.chatgpt-26.1-darwin-arm64/bin/macos-aarch64/codex`; const names = (d) => ({ [`${home}/.vscode/extensions`]: ['ms-python.python-1', 'openai.chatgpt-26.1-darwin-arm64'], [`${home}/.vscode/extensions/openai.chatgpt-26.1-darwin-arm64/bin`]: ['macos-aarch64'] })[d] || [];
+  const home = '/Users/alex'; const ext = `${home}/.vscode/extensions/openai.chatgpt-26.1-darwin-arm64/bin/macos-aarch64/codex`; const names = (d) => ({ [`${home}/.vscode/extensions`]: ['ms-python.python-1', 'openai.chatgpt-26.1-darwin-arm64'], [`${home}/.vscode/extensions/openai.chatgpt-26.1-darwin-arm64/bin`]: ['macos-aarch64'] })[d] || [];
   const has = (...f) => ({ env: { PATH: '/opt/homebrew/bin' }, home, platform: 'darwin', exists: (x) => f.includes(x), names }); const say = (a, b) => (f) => (f === ext ? `codex-cli ${b}` : `codex-cli ${a}`);
   assert.equal(findAgent('codex', { ...has('/opt/homebrew/bin/codex', ext), version: say('0.135.0', '0.180.0-alpha.5') }), ext); assert.equal(findAgent('codex', { ...has('/opt/homebrew/bin/codex', ext), version: say('0.181.0', '0.180.0') }), '/opt/homebrew/bin/codex');
   assert.equal(findAgent('codex', { ...has(ext), version: say('', '') }), ext); assert.equal(findAgent('codex', { ...has('/opt/homebrew/bin/codex'), version: () => { throw new Error('is not asked'); } }), '/opt/homebrew/bin/codex'); assert.equal(findAgent('grok', { ...has(ext) }), '');

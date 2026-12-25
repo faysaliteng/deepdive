@@ -68,10 +68,10 @@ test('files: the AI gets path, kind and beginning, how to choose the file in a d
 });
 
 test('files: a step means one of the given files, or nothing', () => {
-  const all = ['/Users/kim/My Pictures/a b.png', '/Users/kim/in out.txt', '/x/same.png', '/y/same.png']; const m = (s) => F.meantBy(s, all, 'darwin');
-  assert.deepStrictEqual(m('/Users/kim/My Pictures/a b.png'), { path: all[0], app: '' }); assert.deepStrictEqual(m('"/Users/kim/My Pictures/a b.png" in Preview'), { path: all[0], app: 'Preview' }); assert.deepStrictEqual(m('/Users/kim/My\\ Pictures/a\\ b.png with "LibreOffice"'), { path: all[0], app: 'LibreOffice' }); assert.deepStrictEqual(m('a b.png in Preview'), { path: all[0], app: 'Preview' }); assert.deepStrictEqual(m('file:///Users/kim/in out.txt'), { path: all[1], app: '' });
-  for (const s of ['Preview', 'same.png', '/Users/kim/My Pictures', '/etc/passwd', '/Users/kim/My Pictures/../../kim/a b.png', '', 'png', 'a b']) assert.strictEqual(m(s), null, s); assert.deepStrictEqual(F.meantBy('c:/Users/Kim/A.PNG in Paint', ['C:\\Users\\kim\\a.png'], 'win32'), { path: 'C:\\Users\\kim\\a.png', app: 'Paint' });
-  assert.strictEqual(F.brief('/Users/kim/My Pictures/a b.png in Preview'), 'a b.png in Preview'); assert.strictEqual(F.brief('C:\\Users\\kim\\a.png'), 'a.png'); assert.strictEqual(F.brief('Preview'), 'Preview');
+  const all = ['/Users/alex/My Pictures/a b.png', '/Users/alex/in out.txt', '/x/same.png', '/y/same.png']; const m = (s) => F.meantBy(s, all, 'darwin');
+  assert.deepStrictEqual(m('/Users/alex/My Pictures/a b.png'), { path: all[0], app: '' }); assert.deepStrictEqual(m('"/Users/alex/My Pictures/a b.png" in Preview'), { path: all[0], app: 'Preview' }); assert.deepStrictEqual(m('/Users/alex/My\\ Pictures/a\\ b.png with "LibreOffice"'), { path: all[0], app: 'LibreOffice' }); assert.deepStrictEqual(m('a b.png in Preview'), { path: all[0], app: 'Preview' }); assert.deepStrictEqual(m('file:///Users/alex/in out.txt'), { path: all[1], app: '' });
+  for (const s of ['Preview', 'same.png', '/Users/alex/My Pictures', '/etc/passwd', '/Users/alex/My Pictures/../../kim/a b.png', '', 'png', 'a b']) assert.strictEqual(m(s), null, s); assert.deepStrictEqual(F.meantBy('c:/Users/Kim/A.PNG in Paint', ['C:\\Users\\kim\\a.png'], 'win32'), { path: 'C:\\Users\\kim\\a.png', app: 'Paint' });
+  assert.strictEqual(F.brief('/Users/alex/My Pictures/a b.png in Preview'), 'a b.png in Preview'); assert.strictEqual(F.brief('C:\\Users\\kim\\a.png'), 'a.png'); assert.strictEqual(F.brief('Preview'), 'Preview');
   for (const n of ['x.command', 'x.sh', 'x.app', 'x.exe', 'x.bat', 'x.lnk', 'x.scpt', 'x.pkg', 'x.jar', 'x.ps1', 'x.workflow', 'x.terminal']) assert.strictEqual(F.opens(`/no/${n}`), false, n); assert.strictEqual(F.opens('C:\\a\\noending', 'win32'), false);
   if (!WIN) { const p = put(temp(), 'tool', '#!/bin/sh\necho x'); fs.chmodSync(p, 0o755); assert.strictEqual(F.opens(p, 'darwin'), false, 'marked as a program'); }
 });
