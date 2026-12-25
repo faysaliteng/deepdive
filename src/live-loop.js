@@ -855,7 +855,7 @@ function createLiveLoop(deps = {}) {
      */
     const headFor = (name) => {
       const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; if (!snap || r.paused || !stillGood() || !snap.app || !r.appInfo || snap.app.pid !== r.appInfo.pid) return;
-      if (drawsItself(snap, snap.focus)) return; // it names no element: its words are read in the picture
+      if (drawsItself(snap, snap.focus, platform === 'win32')) return; // it names no element: its words are read in the picture
       const own = closest((snap.elements || []).filter((e) => e.enabled !== false && !e.off && e.label && e.center && (bears(e, name) || isNamed(e, name))), name); if (own.length === 1) cursor(Math.round(own[0].center.x), Math.round(own[0].center.y), '', false);
     };
     const byItsName = async (name) => {
@@ -941,7 +941,7 @@ function createLiveLoop(deps = {}) {
     const toCaret = async () => {
       let p = null; const before = ways; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
       const inside = (q, f) => !!(q && f && q.x >= f.x && q.y >= f.y && q.x <= f.x + f.w && q.y <= f.y + f.h);
-      const mute = !!win && (snap.elements || []).length > 0 && drawsItself(snap, snap.focus); // it knows no field and no caret, and the question costs it a turn of its own loop
+      const mute = !!win && (snap.elements || []).length > 0 && drawsItself(snap, snap.focus, platform === 'win32'); // it knows no field and no caret, and the question costs it a turn of its own loop
       try { const c = typeof native.caret === 'function' && !mute ? await native.caret() : null; if (c && c.h > 0) p = c.caret ? { x: c.x + 3, y: c.y + c.h * 0.8 } : { x: c.x + Math.min(c.w / 2, 40), y: c.y + Math.min(c.h / 2, 40) }; } catch (_) {}
       const f = win && snap.focus && snap.focus.frame; if (!p && f && f.w > 0 && f.h > 0) p = { x: f.x + Math.min(f.w / 2, 40), y: f.y + Math.min(f.h / 2, 40) };
       if (!p && win && !inside(seenAt, win)) p = { x: win.x + win.w / 2, y: win.y + win.h / 2 };
