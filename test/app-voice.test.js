@@ -376,3 +376,8 @@ test('voice: four sentences teach it the voice and the name; it stays on this co
   const dir = temp(); const cipher = { encrypt: (t) => Buffer.from(t).toString('hex'), decrypt: (t) => Buffer.from(t, 'hex').toString() }; const s = createStore({ dir, cipher }); s.setVoice(voice(1)); assert.ok(!fs.readFileSync(path.join(dir, 'voice.bin'), 'utf8').includes('[')); assert.strictEqual(createStore({ dir, cipher }).voice().length, 192); s.setVoice(null); assert.ok(!fs.existsSync(path.join(dir, 'voice.bin'))); assert.strictEqual(createStore({ dir, cipher }).voice(), null);
   const m = createModels({ dir: temp(), fetch: async (u) => { assert.match(u, /^https:\/\/github\.com\/k2-fsa\/sherpa-onnx\/releases\/download\/speaker/); return new Response(Buffer.from('not it')); } }); assert.strictEqual(m.hasWho(), false); await assert.rejects(m.getWho(), /broke off|expected/); assert.strictEqual(m.hasWho(), false);
 });
+
+test('voice: every speech model that can be downloaded can also be chosen, and stays chosen', () => {
+  const { createStore } = require('../app/lib/store'); const { MODELS } = require('../app/lib/models'); const dir = require('fs').mkdtempSync(require('path').join(require('os').homedir(), 'models-')); const plain = { encrypt: (s) => s, decrypt: (s) => s };
+  for (const id of Object.keys(MODELS)) { createStore({ dir, cipher: plain }).set({ voiceModel: id }); assert.strictEqual(createStore({ dir, cipher: plain }).settings().voiceModel, id); }
+});

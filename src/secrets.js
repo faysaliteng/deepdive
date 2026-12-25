@@ -56,9 +56,11 @@ const CVV = /(?<![\p{L}\p{M}])(?:cvv2?|cvc2?|csc|(?:card|check|verification) (?:
 /** The three or four digits behind "CVV": [{ from, to }]. */
 const checks = (text) => { const t = String(text || ''); const all = rows(t); return [...t.matchAll(CVV)].map((m) => all.find((r) => r.from >= m.index + m[0].length && r.from <= m.index + m[0].length + 30 && /^\d{3,4}$/.test(r.digits))).filter(Boolean); };
 
+/** The code of a place is no secret: "PIN code" in an Indian address, "postal code", "Postleitzahl". What is asked for together with an address, a city or a telephone number is that one. */
+const POST = /(?:pin|पिन|পিন)[ -]?(?:code|कोड|কোড)?(?=[^?？।]{0,80}(?:address|city|town|street|phone|mobile|पता|पते|शहर|मोबाइल|फ़ोन|फोन|ঠিকানা|শহর|মোবাইল|ফোন))|(?<=(?:address|city|town|street|phone|mobile|पता|पते|शहर|मोबाइल|फ़ोन|फोन|ঠিকানা|শহর|মোবাইল|ফোন)[^?？।]{0,80})(?:pin|पिन|পিন)[ -]?(?:code|कोड|কোড)?|\b(?:postal|post|zip|area|country)[ -]?codes?\b/giu;
 /** The user was asked for something secret, and these words are the answer: "What is the password?" – "blue 77 sky". Which parts of it are to be covered. */
 function answered(question, words) {
-  const q = String(question || ''); CVV.lastIndex = 0; const code = CVV.test(q); CVV.lastIndex = 0; if (!/[?？؟]|:\s*$/.test(q) || !(code || speaks(q))) return []; const t = String(words || '').trim(); if (!t || t.length > 120) return [];
+  const q = String(question || '').replace(POST, ' '); CVV.lastIndex = 0; const code = CVV.test(q); CVV.lastIndex = 0; if (!/[?？؟]|:\s*$/.test(q) || !(code || speaks(q))) return []; const t = String(words || '').trim(); if (!t || t.length > 120) return [];
   const digits = rows(t).filter((r) => r.digits.length >= 3 && r.digits.length <= 12).flatMap((r) => [...new Set([t.slice(r.from, r.to), r.digits])]); if (digits.length) return digits; if (code) return [];
   const odd = t.split(/\s+/).map((w) => w.replace(/^["'“‘(]+|["'”’).,;]+$/g, '')).filter((w) => w.length >= 4 && (/\d/.test(w) || /[^\p{L}\p{M}\d'’-]/u.test(w))); return odd.length ? odd : t.split(/\s+/).length === 1 && t.length >= 4 ? [t] : [];
 }
@@ -80,4 +82,7 @@ function hide(words, known = []) {
 /** The passwords, codes and card numbers that stand in these words. */
 const given = (words) => { const t = String(words || ''); return [...[...t.matchAll(GIVEN)].filter(([all]) => hide(all) !== all).map((m) => m[4].replace(/[.,;)]+$/, '')), ...cards(t).map((c) => c.digits), ...checks(t).flatMap((r) => [...new Set([t.slice(r.from, r.to), r.digits])])]; };
 
-module.exports = { speaks, holds, given, hide, covered, cards, rows, answered, DOTS };
+/** Do these words give a card, its number or the code on it? */
+const paysWith = (words) => cards(words).length > 0 || checks(words).length > 0;
+
+module.exports = { paysWith, speaks, holds, given, hide, covered, cards, rows, answered, DOTS };

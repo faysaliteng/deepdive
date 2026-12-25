@@ -11,7 +11,7 @@ a job that went wrong, told well, is worth as much as a repair.
 - **Linux.** `native/computer-helper-linux` has a beginning that is not finished.
 - **Working behind your window on Windows.** On a Mac SwoopDive can do that; on Windows not yet.
 - **The sliding puzzle.** It is the one page of the random test that is still missed now and then, out of time.
-- **Languages.** The rules for paying and deleting know about ten languages, and the calls by voice need more ears than ours.
+- **Languages.** The rules for sending, paying and deleting know 17 languages, and the name is still missed in some, Tamil and Vietnamese among them. Real voices and more languages would help most.
 
 ## Something went wrong?
 
