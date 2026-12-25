@@ -37,7 +37,7 @@ test('mouth: off by default; whoever heard it answer before goes on hearing it; 
   assert.deepStrictEqual([DEFAULTS.talks, DEFAULTS.talkVoice, DEFAULTS.talkTone], ['off', 'F5', 'natural']);
   const from = (was) => { const dir = temp(); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(was)); return createStore({ dir, cipher: null }).settings().talks; };
   assert.deepStrictEqual([from({}), from({ speak: true }), from({ voice: true }), from({ voice: true, voiceWhy: false }), from({ voice: true, talks: 'off' })], ['off', 'always', 'asked', 'off', 'off']);
-  assert.match(TALK.sha256, /^[0-9a-f]{64}$/); assert.match(TALK.licence, /^https:/); const m = createModels({ dir: temp(), fetch: async (u) => { assert.ok(u.endsWith(TALK.file)); return new Response(Buffer.from('not it')); } }); assert.strictEqual(m.has('talk'), false); assert.ok(!m.list().some((x) => x.id === 'talk'), 'it is no model that hears'); await assert.rejects(m.get('talk'), /broke off|expected/); assert.strictEqual(m.has('talk'), false);
+  assert.match(TALK.sha256, /^[0-9a-f]{64}$/); assert.match(TALK.licence, /^https:/); const m = createModels({ dir: temp(), waits: [1], fetch: async (u) => { assert.ok(u.endsWith(TALK.file)); return new Response(Buffer.from('not it')); } }); assert.strictEqual(m.has('talk'), false); assert.ok(!m.list().some((x) => x.id === 'talk'), 'it is no model that hears'); await assert.rejects(m.get('talk'), /broke off|expected/); assert.strictEqual(m.has('talk'), false);
 });
 
 test('mouth: in the app: said with the natural voice, stopped when the user talks, and the sample is heard at once', () => {

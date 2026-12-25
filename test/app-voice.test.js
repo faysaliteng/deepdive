@@ -71,7 +71,7 @@ test('voice: the windows get sound only, for the main window’s own page, while
 });
 
 test('voice: a model comes from the pinned address, is checked before it is unpacked, and nothing is left of a bad one', async () => {
-  for (const m of [...Object.values(MODELS), VAD]) { assert.match(m.sha256, /^[0-9a-f]{64}$/); assert.ok(m.bytes > 1000); } assert.match(HOST, /^https:\/\/github\.com\//);
+  for (const m of [...Object.values(MODELS), VAD]) { assert.match(m.sha256, /^[0-9a-f]{64}$/); assert.ok(m.bytes > 1000); } assert.match(HOST, /^https:\/\/github\.com\//); assert.match(MODELS.quick.host, /^https:\/\/github\.com\/faysaliteng\/swoopdive\/releases\/download\//);
   const archive = Buffer.from('QlpoOTFBWSZTWcv2Nb0AAQpfmNuQQAH/hABACMR2Z95ABAAAAKAIMADYUNKGQGgAADQaNNBhoZDTJoBiGmmjQ0YIpI00JPUHqbSZBtT1DT1Dal6bfGpgVmJGCWGEHXpK8RcXhw1S4Emi3oPTvE4vaSEm2pkTpumYaaEakQ2Jgwg91EkIMJ6pCvPONNM6JckpRDckMoSXunOaTrSHLPKpKkt3tVbQm1JQjO+xLQrSzKuEcMRTAAX56EGlhOHKjsy7Ca/DqMuQgghuQblIIDB1T+3H5tPeWGyXmNFLaAh5JEAQp/i7kinChIZfsa3o', 'base64'); const vadBytes = Buffer.from('vad'); const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   const vad = { file: 'vad.onnx', bytes: 3, sha256: sha(vadBytes) }; const m = { name: 'A', about: '', languages: [], credit: '', file: 'a.tar.bz2', bytes: archive.length, sha256: sha(archive), files: { 'top/a.txt': 12, 'top/sub/b.bin': 3000 }, config: (d) => d };
   const web = (body) => { const seen = []; return { seen, fetch: async (url, { signal }) => { seen.push(url); const b = url.endsWith('vad.onnx') ? vadBytes : body; return { ok: !!b, status: b ? 200 : 404, url, body: b && (async function* f() { for (let i = 0; i < b.length; i += 50) { signal.throwIfAborted(); yield b.subarray(i, i + 50); await rest(); } }()) }; } }; };
@@ -98,6 +98,12 @@ test('voice: a download that breaks off or falls silent goes on where it stopped
     const w = net(how, whole); const x = make(w); const steps = []; await x.m.getWho((p) => steps.push(p)); assert.deepStrictEqual(w.asked, asked); assert.ok(x.m.hasWho()); assert.ok(fs.readFileSync(x.m.whoFile).equals(body), 'byte for byte'); assert.deepStrictEqual(fs.readdirSync(x.dir), ['who.onnx']);
   }
   const w = net([[100, 'break']]); const x = make(w); await assert.rejects(x.m.getWho(), /broke off/); assert.deepStrictEqual(w.asked, [0, 100, 200, 300]); assert.deepStrictEqual(fs.readdirSync(x.dir), []); assert.strictEqual(x.m.busy(), null);
+  // Another file stands at the address now, longer or shorter: that is said at once, and nothing is tried again without end.
+  for (const total of [800, 1200]) for (const first of ['length', 'range', 'none']) {
+    const asked = []; const other = crypto.randomBytes(total); const z = make({ fetch: async (url, { headers = {} }) => { const from = Number((/bytes=(\d+)-/.exec(headers.range || '') || [])[1] || 0); asked.push(from); if (from >= total) return { ok: false, status: 416, url, headers: new Headers({ 'content-range': `bytes */${total}` }) };
+      return { ok: true, status: from ? 206 : 200, url, headers: new Headers(from ? { 'content-range': `bytes ${from}-${total - 1}/${total}` } : first === 'length' ? { 'content-length': String(total) } : {}), body: (async function* f() { yield other.subarray(from, first === 'range' ? from + 300 : total); }()) }; } });
+    await assert.rejects(z.m.getWho(), /not the expected file/); assert.strictEqual(asked.length, first === 'length' || (first === 'none' && total > 1000) ? 1 : 2, `${total} ${first}`); assert.deepStrictEqual(fs.readdirSync(z.dir), []);
+  }
   const v = net([[100, 'break']]); const y = make(v, { waits: [5000] }); const p = y.m.getWho(); setTimeout(() => y.m.stop(), 40); const t0 = Date.now(); await assert.rejects(p, (e) => e.stopped === true); assert.ok(Date.now() - t0 < 2000, 'stopping does not wait for the next try'); assert.deepStrictEqual(fs.readdirSync(y.dir), []);
 });
 
@@ -400,7 +406,7 @@ test('voice: four sentences teach it the voice and the name; it stays on this co
   x.hears({ kind: 'stranger' }); assert.strictEqual(x.kinds('voice').pop().stranger, true); x.store.set({ callName: 'Nova' }); assert.deepStrictEqual(x.store.settings().nameSpelled, [], 'another name is written in other ways'); x.voice.forgetVoice(); assert.deepStrictEqual([x.store.voice(), x.store.settings().voiceOnly, x.posts.filter((p) => p.op === 'owner').pop().args[0]], [null, false, null]); assert.ok(x.dropped);
   await x.voice.teach(); x.voice.stopTeach(); assert.deepStrictEqual(asks().pop(), { kind: 'voice_teach', ended: true, error: '' }); assert.strictEqual(x.voice.status().listening, false); for (let i = 0; i < 3; i++) { if (!i) await x.voice.teach(); say('', null); } assert.match(asks().pop().error, /heard nothing/); x.voice.close(); require('../app/lib/words').nameIs('SwoopDive');
   const dir = temp(); const cipher = { encrypt: (t) => Buffer.from(t).toString('hex'), decrypt: (t) => Buffer.from(t, 'hex').toString() }; const s = createStore({ dir, cipher }); s.setVoice(voice(1)); assert.ok(!fs.readFileSync(path.join(dir, 'voice.bin'), 'utf8').includes('[')); assert.strictEqual(createStore({ dir, cipher }).voice().length, 192); s.setVoice(null); assert.ok(!fs.existsSync(path.join(dir, 'voice.bin'))); assert.strictEqual(createStore({ dir, cipher }).voice(), null);
-  const m = createModels({ dir: temp(), fetch: async (u) => { assert.match(u, /^https:\/\/github\.com\/k2-fsa\/sherpa-onnx\/releases\/download\/speaker/); return new Response(Buffer.from('not it')); } }); assert.strictEqual(m.hasWho(), false); await assert.rejects(m.getWho(), /broke off|expected/); assert.strictEqual(m.hasWho(), false);
+  const m = createModels({ dir: temp(), waits: [1], fetch: async (u) => { assert.match(u, /^https:\/\/github\.com\/k2-fsa\/sherpa-onnx\/releases\/download\/speaker/); return new Response(Buffer.from('not it')); } }); assert.strictEqual(m.hasWho(), false); await assert.rejects(m.getWho(), /broke off|expected/); assert.strictEqual(m.hasWho(), false);
 });
 
 test('voice: every speech model that can be downloaded can also be chosen, and stays chosen', () => {

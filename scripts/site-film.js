@@ -2,10 +2,10 @@
 'use strict';
 /**
  * Makes a recording ready for the website: small H.264 for every browser, smaller AV1 for those that can, and a poster picture, all in site/films/.
- *   node scripts/site-film.js <recording> <id> [--from 3] [--to 40] [--speed 2] [--width 1280] [--fps 24] [--poster 5] [--poster-width 1000] [--crf 27] [--av1 40] [--crop w:h:x:y] [--sound sound.m4a] [--hold 2] [--gap 12.5-20] [--cover 10-15:x:y:w:h,x:y:w:h]
+ *   node scripts/site-film.js <recording> <id> [--from 3] [--to 40] [--speed 2] [--width 1280] [--fps 24] [--poster 5] [--poster-width 1000] [--crf 27] [--av1 40] [--crop w:h:x:y] [--sound sound.m4a] [--hold 2] [--gap 12.5-20] [--cover 10-15:x:y:w:h,x:y:w:h;20-21:x:y:w:h]
  *   --hold: the last picture stands still for that many seconds, so that the result can be read
  *   --gap: these seconds of the recording are cut out (the caption has to say so)
- *   --cover: in these seconds of the recording, plain boxes stand over these places of its picture (a card number, for example)
+ *   --cover: in these seconds of the recording, plain boxes stand over these places of its picture (a card number, for example); more seconds with their places after a semicolon
  * It prints what belongs into site/films.json. Needs an ffmpeg with libx264, libaom-av1 and libopus (FFMPEG=path) and cwebp for the poster.
  */
 const fs = require('fs'); const path = require('path'); const { spawnSync } = require('child_process');
@@ -17,7 +17,7 @@ const speed = Number(opt('speed', 1)); const from = opt('from', ''); const to = 
 // A recording of a screen has a picture only when something moves. So it is read from a little earlier, the gaps are filled with the picture that stood there, and only then it is cut: to the second, at both ends.
 const lead = Math.max(0, Number(from || 0) - 15); const cut = `trim=start=${Math.round((Number(from || 0) - lead) * 1000) / 1000}${to ? `:end=${Math.round((Number(to) - lead) * 1000) / 1000}` : ''}`;
 const span = (s) => s.split('-').map((n) => Math.round((Number(n) - lead) * 1000) / 1000);
-const [when, ...places] = opt('cover', '') ? opt('cover', '').split(/:(.*)/s).slice(0, 2) : ['']; const boxes = when ? places[0].split(',').map((b) => { const [x, y, w, h] = b.split(':'); return `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=0xC3CCD6:t=fill:enable='between(t,${span(when).join(',')})'`; }) : [];
+const boxes = opt('cover', '').split(';').filter(Boolean).flatMap((c) => { const [when, places] = c.split(/:(.*)/s); return places.split(',').map((b) => { const [x, y, w, h] = b.split(':'); return `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=0xC3CCD6:t=fill:enable='between(t,${span(when).join(',')})'`; }); });
 const [g0, g1] = opt('gap', '') ? span(opt('gap', '')) : []; const gap = g1 ? [`select='lt(t,${g0})+gte(t,${g1})'`, `setpts='if(gte(T,${g1}),PTS-${Math.round((g1 - g0) * 1000) / 1000}/TB,PTS)'`] : [];
 const look = ['fps=60:start_time=0', ...boxes, crop && `crop=${crop}`, cut, ...gap, 'setpts=PTS-STARTPTS', speed !== 1 && `setpts=PTS/${speed}`, `fps=${opt('fps', 24)}`, opt('hold') && `tpad=stop_mode=clone:stop_duration=${opt('hold')}`, `scale=${opt('width', 1280)}:-2:flags=lanczos`, 'format=yuv420p'].filter(Boolean).join(',');
 const source = [...(lead ? ['-ss', String(lead)] : []), '-i', file]; const out = path.join(dir, id);

@@ -4,7 +4,7 @@
   "Without the files the words of the run stand alone, and a film without words is not on the page at all.",
   "speed: 1 or left out is shown as 'Real time', 3 as '3× faster'. sound: true when the film has sound; it starts muted and gets a button.",
   "talk: the words of the very run that the film shows, at = seconds from the start of the run; start = the second of the run at which the film begins. They become the captions and light up while the film plays. captions: [seconds in the film, text] when there is no talk.",
-  "gap: [from, to] seconds of the run that are cut out of the film; the caption says so.",
+  "gap: [from, to] seconds of the run that are cut out of the film, or a list of such pairs; the caption says so.",
   "Only real recordings with made-up data. Never put a password or a whole card number into the talk.",
   "file: the mark of the very mp4 to which the words belong; scripts/site-film.js prints it. Another film under the same name is left out of the page. New films are not in the repository (.gitignore): they go online with the zip.",
   "from: the second at which the film above the fold starts in its first round."
@@ -18,7 +18,7 @@
    "seconds": 27.9,
    "made": "0.10.1",
    "alt": "A mail page in Safari with a written reply to Lena. SwoopDive’s bar below it says what it did and asks whether to send it.",
-   "caption": "Part of one real run on a Mac with version 0.10.1 and Claude Sonnet 5.6. The orders are typed. The mail page and the people are made up.",
+   "caption": "Part of one real run on a Mac with version 0.10.1 and Claude Sonnet 5.6. A test program gave the orders as text. The mail page and the people are made up.",
    "captions": [
     [
      0,
@@ -52,7 +52,7 @@
    "title": "A mail, corrected on the way",
    "made": "0.10.1",
    "alt": "A mail page with a written reply to Lena. SwoopDive’s box at the right side says that it added the brother, and asks whether to send it.",
-   "caption": "Seconds 25 to 73 of the run. The orders are typed. The mail page and the people are made up.",
+   "caption": "Seconds 25 to 73 of the run. A test program gave the orders as text. The mail page and the people are made up.",
    "talk": [
     {
      "at": 6.3,
@@ -165,7 +165,7 @@
    "result": {
     "title": "Checked afterwards: 18 of 18",
     "text": [
-     "Fourteen typed orders and one click in 121 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1."
+     "Fourteen orders and one click in 121 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1."
     ],
     "list": [
      "With “Ask first” nothing went out before the yes, not even when the order said “send it”",
@@ -301,7 +301,7 @@
     "title": "Checked afterwards: 26 of 26",
     "text": [
      "161 seconds with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. A computer voice spoke the orders. SwoopDive’s own speech model turned them into text before the run, and the run got them as they were heard; the English says what was said.",
-     "The addresses of the pages, the sign-in and the card, the second time, were typed. The sign-in, the address for the delivery and the numbers of the card are left out here. A call to a real person or a purchase in a real shop has not been tested."
+     "The addresses of the pages, the sign-in and the card, the second time, were given as text. The sign-in, the address for the delivery and the numbers of the card are left out here. A call to a real person or a purchase in a real shop has not been tested."
     ],
     "list": [
      "One call, to the son, and quiet while it lasted",
@@ -451,7 +451,7 @@
     "title": "Checked afterwards: 27 of 27",
     "text": [
      "183 seconds with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. A computer voice spoke the orders. SwoopDive’s own speech model turned them into text before the run, and the run got them as they were heard; the English says what was said.",
-     "The addresses of the pages, the sign-in and the card, the second time, were typed; the yes was a click. The sign-in and the numbers of the card are left out here. A purchase in a real shop has not been tested."
+     "The addresses of the pages, the sign-in and the card, the second time, were given as text; the yes was a click. The sign-in and the numbers of the card are left out here. A purchase in a real shop has not been tested."
     ],
     "list": [
      "14 digits heard for the card: not entered, asked again",
@@ -475,7 +475,7 @@
    "title": "A table in Blender",
    "made": "0.10.1",
    "alt": "Blender with a small table: a brown top on four white legs. SwoopDive’s box beside it lists the last steps.",
-   "caption": "Seconds 21 to 135 of the run, in the real Blender, worked by clicks and keys. The orders are typed. The film ends just before the last answer, because a window of another test came in front.",
+   "caption": "Seconds 21 to 135 of the run, in the real Blender, worked by clicks and keys. A test program gave the orders as text. The film ends just before the last answer, because a window of another test came in front.",
    "talk": [
     {
      "at": 13.5,
@@ -506,7 +506,7 @@
    "result": {
     "title": "Checked in the saved file: 6 of 6",
     "text": [
-     "Three typed orders and a change of mind in 148 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The last order, to save the file, is not in the film."
+     "Three orders and a change of mind in 148 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The last order, to save the file, is not in the film."
     ],
     "list": [
      "One flat top and four legs, in four different corners",
@@ -551,7 +551,7 @@
    "title": "A thumbnail, step by step",
    "made": "0.10.1",
    "alt": "LibreOffice Draw with a dark blue page: a yellow title, “Bread in 20 Minutes”, and a red circle in the corner. SwoopDive’s bar below it asks what comes next.",
-   "caption": "Seconds 15 to 151 of the run, in the real LibreOffice Draw. The orders are typed.",
+   "caption": "Seconds 15 to 151 of the run, in the real LibreOffice Draw. A test program gave the orders as text.",
    "talk": [
     {
      "at": 16.5,
@@ -610,7 +610,7 @@
    "result": {
     "title": "Checked in the saved file: 6 of 6",
     "text": [
-     "Four typed orders and a change of mind in 180 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The last order was to save the drawing; the film ends before it, because that window shows private folders."
+     "Four orders and a change of mind in 180 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The last order was to save the drawing; the film ends before it, because that window shows private folders."
     ],
     "list": [
      "The title is the corrected one, and it is there once",
@@ -627,7 +627,7 @@
    "title": "Three games of chess",
    "made": "0.10.1",
    "alt": "A chess board on the Mac early in a game. SwoopDive’s box beside it says that Black won game 3 and that it starts game 4, and lists its last moves.",
-   "caption": "On one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three. A minute and a half is left out, because a window of another test lay over the board, and the title of the game’s window is covered. The film ends just before the last answer.",
+   "caption": "On one order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three. A minute and a half is left out, because a window of another test lay over the board, and the title of the game’s window is covered. The film ends just before the last answer.",
    "talk": [
     {
      "at": 6.1,
@@ -734,9 +734,134 @@
    "id": "windows",
    "title": "The same talk on Windows",
    "made": "0.10.1",
-   "alt": "Windows 11 with a mail page and SwoopDive’s working box beside it.",
-   "caption": "Windows 11 in a virtual machine. The mail page and the people are made up.",
-   "talk": []
+   "alt": "Edge on Windows 11 with a reply to Lena in a mail page. SwoopDive’s box at the right side lists the steps it has done.",
+   "caption": "The whole run without its first 10 seconds. A test program gave the orders as text. Windows 11 in a virtual machine; the mail page and the people are made up.",
+   "talk": [
+    {
+     "at": 9.6,
+     "you": "Remember that I sign my mails with “Best, Sam”"
+    },
+    {
+     "at": 21.6,
+     "you": "open the mail from Lena"
+    },
+    {
+     "at": 32.4,
+     "it": "Lena’s mail is open: she asks whether you’ll join the boat trip on Saturday, 16 January, leaving the harbour at ten, with lunch on the island. Do you want to reply yes or no?"
+    },
+    {
+     "at": 35.0,
+     "you": "what does she want?"
+    },
+    {
+     "at": 38.9,
+     "it": "Lena wants you to join a boat trip on Saturday, 16 January, if the weather is good: it leaves the harbour at ten in the morning, with lunch on the island. Do you want to reply yes or no?"
+    },
+    {
+     "at": 41.4,
+     "you": "write her back that I would love to come"
+    },
+    {
+     "at": 52.9,
+     "it": "Your reply to Lena saying you would love to come is written and still unsent. Shall I send it?"
+    },
+    {
+     "at": 55.4,
+     "you": "no, delete that and write it again, much warmer, and ask what I should bring"
+    },
+    {
+     "at": 65.7,
+     "it": "I rewrote your reply to Lena much warmer and asked what you should bring; it is still unsent. Shall I send it?"
+    },
+    {
+     "at": 68.3,
+     "you": "also tell her that I come with my sister Anna"
+    },
+    {
+     "at": 71.5,
+     "you": "sorry, not my sister, my brother Tom",
+     "how": "while it works"
+    },
+    {
+     "at": 108.6,
+     "it": "The reply to Lena now says you’re coming with your brother Tom, and it is still unsent. Shall I send it?"
+    },
+    {
+     "at": 111.2,
+     "you": "ok send it"
+    },
+    {
+     "at": 130.6,
+     "it": "Your reply to Lena is sent, saying you’d love to come and are bringing your brother Tom."
+    },
+    {
+     "at": 133.1,
+     "you": "one more thing for her: we arrive on Friday evening at six"
+    },
+    {
+     "at": 152.9,
+     "it": "Your reply to Lena saying you arrive on Friday evening at six is written as a second mail, since the first is already sent. Shall I send it?"
+    },
+    {
+     "at": 155.4,
+     "you": "Yes, send it",
+     "how": "the button in the bar"
+    },
+    {
+     "at": 162.9,
+     "it": "Your reply to Lena saying you arrive on Friday evening at six is sent."
+    },
+    {
+     "at": 165.4,
+     "you": "now tell Omar that the price is fine and he can come on Monday, and send it"
+    },
+    {
+     "at": 180.9,
+     "it": "Your reply to Omar, saying the price is fine and he can come on Monday, is written and still unsent. Shall I send it?"
+    },
+    {
+     "at": 183.4,
+     "you": "yes"
+    },
+    {
+     "at": 192.3,
+     "it": "Your reply to Omar is sent: the price is fine and he can come on Monday."
+    },
+    {
+     "at": 194.8,
+     "you": "what did I tell Lena, who comes with me?"
+    },
+    {
+     "at": 204.5,
+     "it": "You told Lena that your brother Tom is coming with you."
+    },
+    {
+     "at": 208.5,
+     "you": "answer the library that I bring the book back on Tuesday",
+     "how": "the switch in the bar now stands on Auto"
+    },
+    {
+     "at": 229.7,
+     "it": "I told the City Library that you’ll bring the book back on Tuesday, and the mail is sent."
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 18 of 18",
+    "text": [
+     "Fourteen orders and one click, all by a test program, in 220 seconds, with Claude Sonnet 5.6, on Windows 11 in a virtual machine, 25 December 2026. One run. The same talk took 121 seconds on the Mac."
+    ],
+    "list": [
+     "With “Ask first” nothing went out before the yes",
+     "The brother instead of the sister, corrected while it wrote",
+     "With “Auto” one order was enough: written and sent"
+    ]
+   },
+   "start": 19.7,
+   "speed": 3.9,
+   "width": 1280,
+   "height": 720,
+   "seconds": 55.1,
+   "file": "00d66c6226"
   },
   {
    "id": "voice",
@@ -744,7 +869,7 @@
    "made": "0.10.1",
    "sound": true,
    "alt": "The mail page with a written reply. SwoopDive’s bar below it asks whether to send it, with a button to say yes.",
-   "caption": "Seconds 21 to 71 of the run, with sound. The orders are typed, the answers are spoken. You hear “Gentle”, a computer’s voice, made on the Mac itself. The mail page and the people are made up.",
+   "caption": "Seconds 21 to 71 of the run, with sound. A test program gave the orders as text; the answers are spoken. You hear “Gentle”, a computer’s voice, made on the Mac itself. The mail page and the people are made up.",
    "talk": [
     {
      "at": 21.4,
@@ -775,7 +900,7 @@
    "result": {
     "title": "Checked afterwards: 5 of 5",
     "text": [
-     "Four typed orders, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sound comes from the program itself and stands at the seconds at which it was played, only louder. The first word came 1.6 to 2.5 seconds after the answer."
+     "Four orders, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sound comes from the program itself and stands at the seconds at which it was played, only louder. The first word came 1.6 to 2.5 seconds after the answer."
     ],
     "list": [
      "It says what she wants, and what it has written",
@@ -888,6 +1013,134 @@
     ]
    ],
    "speed": 4
+  },
+  {
+   "id": "windows-invoices",
+   "title": "Seven invoices into Notepad",
+   "made": "0.10.1",
+   "alt": "Notepad on Windows 11 with seven invoices, their due dates and sums, and the total of 2,028.35 euros.",
+   "caption": "The run from the open mail page to the last answer; 13 seconds in which nothing happened are left out. A test program gave the orders as text. The real Notepad on Windows 11 in a virtual machine; the mails and the firms are made up.",
+   "talk": [
+    {
+     "at": 17.9,
+     "you": "read all my mails with invoices and write into Notepad what I have to pay, sorted by the day it is due, with the total at the end"
+    },
+    {
+     "at": 25.7,
+     "you": "wait",
+     "how": "while it works"
+    },
+    {
+     "at": 31.7,
+     "you": "go on",
+     "how": "6 seconds later"
+    },
+    {
+     "at": 93.1,
+     "it": "Notepad now lists the 7 invoices from this inbox by due date, 2,028.35 euros in total, the first being Quarry Lane Tools on 6 February 2027. Do you want me to save the list as a file?"
+    },
+    {
+     "at": 111.2,
+     "you": "how much was it altogether?"
+    },
+    {
+     "at": 114.9,
+     "it": "Altogether it was 2,028.35 euros for the 7 invoices. Do you want me to save the list as a file?"
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 7 of 7",
+    "text": [
+     "75 seconds and 43 steps for the list, 6 seconds of waiting included, with Claude Sonnet 5.6, on Windows 11 in a virtual machine, 25 December 2026. One run. One click found no mail of that name: “not done” in its list. It went on by itself."
+    ],
+    "list": [
+     "Every invoice has its line, with the right firm and sum",
+     "Sorted by the day they are due",
+     "The total is right: 2,028.35 euros",
+     "“Wait” held it, “go on” let it go on"
+    ]
+   },
+   "start": 15.5,
+   "speed": 2,
+   "gap": [
+    98.0,
+    110.6
+   ],
+   "width": 1280,
+   "height": 720,
+   "seconds": 45.2,
+   "file": "e96b8caec7"
+  },
+  {
+   "id": "windows-poster",
+   "title": "A poster in Paint",
+   "made": "0.10.1",
+   "alt": "Paint on Windows 11: a dark blue page with the white title Spring Sale and a round spot at the top right.",
+   "caption": "The whole run. A test program gave the orders as text. The real Paint on Windows 11 in a virtual machine; the list of folders in the save window is covered.",
+   "talk": [
+    {
+     "at": 4.6,
+     "you": "open Paint and make the page dark blue, then ask me what comes next"
+    },
+    {
+     "at": 29.6,
+     "it": "The page is filled with dark blue (Indigo). What comes next?"
+    },
+    {
+     "at": 31.1,
+     "you": "a big title in the middle: Winter Sale"
+    },
+    {
+     "at": 38.4,
+     "you": "wait, make it Spring Sale",
+     "how": "while it works"
+    },
+    {
+     "at": 53.2,
+     "it": "\"Spring Sale\" now stands as a big bold white title in the middle of the blue page, with the text box still open. What comes next?"
+    },
+    {
+     "at": 54.7,
+     "you": "put a yellow circle at the top right"
+    },
+    {
+     "at": 76.9,
+     "it": "A filled yellow circle now sits at the top right of the blue page. What comes next?"
+    },
+    {
+     "at": 78.5,
+     "you": "no, the circle should be red"
+    },
+    {
+     "at": 93.8,
+     "it": "The circle at the top right is now red. What comes next?"
+    },
+    {
+     "at": 95.3,
+     "you": "save it as a picture"
+    },
+    {
+     "at": 120.2,
+     "it": "I saved it as the PNG picture \"Spring Sale\" in your Pictures folder. What comes next?"
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 5 of 5",
+    "text": [
+     "116 seconds from the first order to the last answer, with Claude Sonnet 5.6, on Windows 11 in a virtual machine, 25 December 2026. One run. The colours were counted in the saved picture."
+    ],
+    "list": [
+     "Dark blue page, white title, red circle and no yellow left",
+     "It asked what comes next after each step",
+     "Saved as a PNG in the Pictures folder"
+    ]
+   },
+   "start": 2.9,
+   "speed": 2.2,
+   "width": 1280,
+   "height": 720,
+   "seconds": 56.1,
+   "file": "e7bb285c01"
   },
   {
    "id": "windows-film",

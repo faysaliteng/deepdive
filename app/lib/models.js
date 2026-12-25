@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The speech models: not part of the app, downloaded once when the user asks for it, from the release page of the
- * engine's own project. Address, size and SHA-256 stand here; a file that differs is thrown away unread.
+ * engine's own project or, where that page replaces its files, from SwoopDive's own. Address, size and SHA-256 stand here; a file that differs is thrown away unread.
  */
 const fs = require('fs');
 const path = require('path');
@@ -10,13 +10,14 @@ const { Worker } = require('worker_threads');
 
 const CHANGED = 'The download is not the expected file: its maker may have changed it. Try the other speech model, or a newer SwoopDive.';
 const HOST = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/';
+const OWN = 'https://github.com/faysaliteng/swoopdive/releases/download/speech-models-1/'; // a copy that stays the same, with its makers and licence beside it
 const EU = ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'bg', 'cs', 'da', 'el', 'et', 'fi', 'hr', 'hu', 'lt', 'lv', 'mt', 'ro', 'sk', 'sl', 'sv'];
 const under = (top, files) => Object.fromEntries(Object.entries(files).map(([f, n]) => [`${top}/${f}`, n]));
 const MODELS = {
   quick: {
     name: 'Quick', about: '25 European languages. The fastest answer.', languages: EU, credit: 'Parakeet TDT 0.6B v3 by NVIDIA, Redux by Moondream, CC BY 4.0',
-    file: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8.tar.bz2', bytes: 327708036, sha256: '3addb2cb422dfb1fcb15678f6f9fe6a5c63b9d4f5a655bc9a06b08cb2eb9225a', // its maker replaced the file on 24 December 2026; the parts used here have the same sizes as before
-    files: under('sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8', { 'encoder.int8.onnx': 652282360, 'decoder.int8.onnx': 11845274, 'joiner.int8.onnx': 6355277, 'tokens.txt': 93939 }),
+    host: OWN, file: 'swoopdive-quick-1.tar.bz2', bytes: 327169107, sha256: '68b3cf607f375dd938957c18c390a294cd468d520bf986c6dc8f81e15d29f81a', // the project's page replaced its file on 24 and again on 25 December 2026, the second time in other parts
+    files: under('swoopdive-quick-1', { 'encoder.int8.onnx': 652282360, 'decoder.int8.onnx': 11845274, 'joiner.int8.onnx': 6355277, 'tokens.txt': 93939 }),
     config: (d) => ({ transducer: { encoder: path.join(d, 'encoder.int8.onnx'), decoder: path.join(d, 'decoder.int8.onnx'), joiner: path.join(d, 'joiner.int8.onnx') }, tokens: path.join(d, 'tokens.txt'), modelType: 'nemo_transducer' }),
   },
   precise: {
@@ -67,6 +68,7 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
     const once = async () => { const line = new AbortController(); const off = () => line.abort(); signal.addEventListener('abort', off, { once: true }); try { await take(line.signal); } finally { signal.removeEventListener('abort', off); line.abort(); } };
     const take = async (mine) => {
       let r; try { r = await inTime(fetch((item.host || host) + item.file, { signal: mine, redirect: 'follow', cache: 'no-store', ...(n ? { headers: { range: `bytes=${n}-` } } : {}) })); } catch (e) { if (signal.aborted) throw e; throw Object.assign(new Error(BROKEN), { again: true }); }
+      const says = (k) => (r.headers && r.headers.get(k)) || ''; const whole = Number((/\/(\d+)\s*$/.exec(says('content-range')) || [])[1] || (r.status === 200 && !says('content-encoding') && says('content-length')) || 0); if (whole && whole !== item.bytes && (r.ok || r.status === 416)) throw new Error(CHANGED); // another file stands there now: no try more would help
       if (r.status === 416 || r.status === 429 || r.status >= 500) { if (r.status === 416) n = 0; throw Object.assign(new Error(`The download page answered ${r.status}.`), { again: true }); }
       if (!r.ok || !r.body) throw new Error(`The download page answered ${r.status}.`); if (r.url && !/^https:/.test(r.url)) throw new Error('The download left the secure connection.');
       if (n && !(r.status === 206 && new RegExp(`^bytes ${n}-`).test(r.headers.get('content-range') || ''))) n = 0; // the page sends all of it once more
@@ -81,7 +83,7 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
     try {
       out = await fs.promises.open(part, 'w', 0o600);
       for (let tries = 0; ; tries++) {
-        try { await once(); break; } catch (e) { if (!e.again || signal.aborted) throw e; if (n > far + 5e6) tries = 0; far = n; if (tries >= waits.length) throw e; await soon(waits[tries], signal); if (signal.aborted) throw e; }
+        try { await once(); break; } catch (e) { if (!e.again || signal.aborted) throw e; if (n > far + 5e6) tries = 0; far = Math.max(far, n); if (tries >= waits.length) throw e; await soon(waits[tries], signal); if (signal.aborted) throw e; }
       }
       await out.close(); out = null; if (sum.digest('hex') !== item.sha256) throw new Error(CHANGED);
       fs.renameSync(part, to);
