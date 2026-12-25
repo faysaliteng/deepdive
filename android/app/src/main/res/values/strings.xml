@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">SwoopDive</string>
+
+    <!-- The box -->
+    <string name="pause">Pause</string>
+    <string name="resume">Go on</string>
+    <string name="stop">Stop</string>
+    <string name="settings">Settings</string>
+    <string name="close">Close</string>
+    <string name="smaller">Smaller or larger</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="go_on">Go on</string>
+    <string name="send">Send to SwoopDive</string>
+    <string name="talk">Speak</string>
+    <string name="listening">I am listening…</string>
+    <string name="hint_order">What shall I do?</string>
+    <string name="hint_word">Tell me something…</string>
+    <string name="ask_first">Ask first</string>
+    <string name="auto">Auto</string>
+    <string name="then">Then: %1$s</string>
+    <string name="state_works">Working</string>
+    <string name="state_paused">Paused</string>
+    <string name="state_asks">I need your yes</string>
+    <string name="state_yours">Your turn</string>
+    <string name="stopped">Stopped.</string>
+    <string name="ask_pay">This may cost money. Shall I press “%1$s”?</string>
+    <string name="ask_send">Shall I press “%1$s”? Then it is sent.</string>
+    <string name="ask_delete">Shall I press “%1$s”? Then it is deleted.</string>
+    <string name="ask_erase">This may erase the whole phone. Shall I press “%1$s”?</string>
+    <string name="yes_pay">Yes, press it</string>
+    <string name="yes_send">Yes, send</string>
+    <string name="yes_delete">Yes, delete</string>
+    <string name="first_set_up">First tell me which AI to use. The page for it is open.</string>
+    <string name="broke">Something went wrong in SwoopDive (%1$s), so I stopped.</string>
+    <string name="no_voice">This phone has no speech recognition of its own that works without the internet, so please type. On many phones it comes with “Speech Services” in the app store.</string>
+    <string name="no_voice_language">The phone\'s own speech recognition does not have your language yet. You can add it in the settings of Android under speech recognition.</string>
+
+    <!-- The notice -->
+    <string name="notice_channel">While SwoopDive works</string>
+    <string name="notice_title">SwoopDive is using this phone for you</string>
+    <string name="notice_text">You see its pointer and its box on the screen.</string>
+
+    <!-- What Android shows about the service -->
+    <string name="service_summary">Lets SwoopDive read the screen and use apps for you, while you have given it a job.</string>
+    <string name="service_description">You tell SwoopDive what to do, and it does it in the apps on this phone, with a pointer you can see.\n\nWhile a job runs, it reads what stands on the screen, takes pictures of it when words are not enough, taps, scrolls and types. What it reads goes to the AI service that you have set up yourself, and to nobody else.\n\nWithout a job it reads nothing. You can stop it at any time, and switch it off here.</string>
+
+    <!-- Before anything else: what it is, and a yes -->
+    <string name="hello">You say it. It does it.</string>
+    <string name="hello_text">Tell SwoopDive what to do on this phone, by text or by voice. It opens the apps and does it with its own pointer, while you watch.</string>
+    <string name="tell_title">What it needs, and why</string>
+    <string name="tell_access_title">Android\'s accessibility service</string>
+    <string name="tell_access">SwoopDive uses it to read what stands on the screen in any app (names, texts, buttons, what you type into fields), to take pictures of the screen, and to tap, scroll and type for you. It does this only while a job of yours runs.</string>
+    <string name="tell_ai_title">The AI you choose</string>
+    <string name="tell_ai">While a job runs, your words, the texts on the screen and, when needed, pictures of it go over the internet to the AI service that you set up with your own key. Private things that stand on the screen are among them. Nothing goes to the maker of SwoopDive or to anybody else.</string>
+    <string name="tell_not_title">What it does not do</string>
+    <string name="tell_not">It pays for nothing without your yes in that moment. It does not see password fields and does not touch password managers. Questions of Android about permissions stay yours. Without a job it reads nothing.</string>
+    <string name="agree">I agree</string>
+    <string name="not_now">Not now</string>
+    <string name="not_agreed">Fine. Then SwoopDive does nothing: it reads nothing and sends nothing. Come back whenever you like.</string>
+
+    <!-- The main page -->
+    <string name="ready">Ready. What shall I do?</string>
+    <string name="not_ready">Two things are left before the first job</string>
+    <string name="one_left">One thing is left before the first job</string>
+    <string name="order_hint">For example: set an alarm for 7:30</string>
+    <string name="start">Start</string>
+    <string name="open_box">Show the box</string>
+    <string name="open_box_text">The small box stays on top of every app. Speak or type into it there.</string>
+    <string name="works_now">A job is running. You see it in the box.</string>
+    <string name="step_access">Accessibility service</string>
+    <string name="step_access_on">On. You can switch it off there at any time.</string>
+    <string name="step_access_off">Android asks you to switch it on yourself. Open the page, choose “SwoopDive”, and switch it on. Android then asks in strong words whether it may have full control. That is what it needs to use your apps for you.</string>
+    <string name="step_access_idle">It is switched on, but Android is not running it at the moment. Switch it off and on again. While a test tool controls this phone, Android lets no such service run.</string>
+    <string name="step_access_blocked">If Android says that this setting is not allowed: open the app info, press the three dots at the top, choose “Allow restricted settings”, and come back.</string>
+    <string name="open_access">Open the settings page</string>
+    <string name="open_info">App info</string>
+    <string name="step_ai">Your AI</string>
+    <string name="step_ai_text">SwoopDive works with any service that speaks the format of OpenAI or of Anthropic. The key is encrypted by Android on this phone and goes to that service only.</string>
+    <string name="service">Service</string>
+    <string name="address">Address</string>
+    <string name="address_hint">https://…</string>
+    <string name="model">Model</string>
+    <string name="model_hint">The model\'s name</string>
+    <string name="key">Key</string>
+    <string name="key_hint">Paste your key</string>
+    <string name="key_kept">Saved. Type a new one to change it</string>
+    <string name="get_key">Where do I get a key?</string>
+    <string name="models">Choose from a list</string>
+    <string name="no_encryption">This address is not encrypted. Anybody in the same network could read along. Use it only at home.</string>
+    <string name="save_and_try">Save and try</string>
+    <string name="forget_key">Forget the key</string>
+    <string name="trying">Trying…</string>
+    <string name="it_works">It works. The AI answered.</string>
+    <string name="it_answered_oddly">The service answers, but not with what I asked for: “%1$s”. Another model may do better.</string>
+    <string name="need_model">Tell me the name of the model.</string>
+    <string name="forgotten">The key is gone from this phone.</string>
+    <string name="step_mode">How it behaves</string>
+    <string name="ask_first_text">Ask first: it stops before it sends, posts or deletes something, and asks you.</string>
+    <string name="auto_text">Auto: what your job tells it to send, post or delete is done without another question.</string>
+    <string name="both_text">In both, it asks before anything is paid.</string>
+    <string name="pictures">Pictures of the screen, when words are not enough</string>
+    <string name="step_extra">If you like</string>
+    <string name="mic_title">Microphone</string>
+    <string name="mic_text">For the button in the box. The phone itself turns your speech into text, the sound goes nowhere.</string>
+    <string name="mic_none">This phone has no speech recognition of its own, so SwoopDive offers no voice here: it does not send your voice to anybody.</string>
+    <string name="notice_title2">Notice while it works</string>
+    <string name="notice_text2">Android shows it at the top, with a Stop button.</string>
+    <string name="allow">Allow</string>
+    <string name="allowed">Allowed</string>
+    <string name="privacy">Privacy</string>
+    <string name="licences">Licences</string>
+    <string name="take_back">Take back my yes</string>
+    <string name="taken_back">Your yes is taken back and the service is off. SwoopDive reads and sends nothing now.</string>
+    <string name="ok">OK</string>
+    <string name="version">Version %1$s, a first test version</string>
+
+</resources>

@@ -1,0 +1,102 @@
+name: Android
+# Builds the app for Android phones and runs its unit tests. The APK is a test build, signed with a key that is made anew each time; nothing is published here.
+on:
+  push:
+    branches: [main, android]
+    paths: ['android/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same branch takes the place of a run that is still going.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+      # The wrapper compares the checksum of the Gradle it downloads, see gradle/wrapper/gradle-wrapper.properties.
+      - name: Unit tests
+        run: ./gradlew --no-daemon --console=plain testDebugUnitTest
+      - name: Lint, the test build, and whether the release compiles
+        run: ./gradlew --no-daemon --console=plain lintDebug assembleDebug assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SwoopDive-android-test
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: android/app/build/reports
+
+  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh). On the branch android, or when somebody starts it by hand.
+  phone:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['android-30;default', 'android-34;default', 'android-36;google_apis']
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+      - name: The test build
+        run: ./gradlew --no-daemon --console=plain assembleDebug
+      - name: Get the emulator and its Android
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "system-images;${{ matrix.image }};x86_64" < /dev/null | grep -v '%' || true
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Else the tool that makes the phone and the one that starts it look for it in different folders.
+          mkdir -p "$HOME/.android/avd"; echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+      - name: Start an emulator
+        timeout-minutes: 12
+        run: |
+          sudo chmod 666 /dev/kvm
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -d pixel_6 -k "system-images;${{ matrix.image }};x86_64"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          for i in $(seq 330); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "ready after $((i * 2)) s" && exit 0; sleep 2; done
+          tail -40 emulator.log; adb devices; exit 1
+      # Chrome greets a new phone with pages of its own; on this throw-away one it does not.
+      - name: A browser without its first pages
+        if: contains(matrix.image, 'google_apis')
+        run: |
+          adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+          adb shell am set-debug-app --persistent com.android.chrome
+          adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
+      - name: The hands
+        run: ./device-test.sh build/device-test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-${{ strategy.job-index }}
+          path: |
+            android/build/device-test
+            android/emulator.log
