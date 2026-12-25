@@ -3,7 +3,7 @@
 require('./helpers/seal');
 const test = require('node:test'); const assert = require('node:assert'); const gate = require('../src/gate'); const { strays, HELD } = require('../src/stray');
 
-const button = (label, kind = 'button') => ({ id: 'e1', label, kind, role: 'AXButton', enabled: true, actions: ['AXPress'], frame: { x: 1, y: 1, w: 80, h: 20 } });
+const button = (label, kind = 'button') => ({ id: 'e1', label, kind, role: kind === 'text area' ? 'AXTextArea' : 'AXButton', enabled: true, actions: ['AXPress'], frame: { x: 1, y: 1, w: 80, h: 20 } });
 const app = { name: 'Notes', bundleId: 'com.fake', kind: 'app' };
 function kind(label, said, k = 'button', says = (t, c) => gate.mentions(t, c)) {
   const element = button(label, k); const command = { cmd: 'click', id: 'e1' }; const verdict = gate.decide({ command, element, app, request: said, elements: [] });

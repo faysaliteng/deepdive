@@ -173,3 +173,8 @@ test('plans: the plan is asked with time to answer, an old Codex gives way to th
   assert.equal(await askAgent({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: old.spawnFn }), 'ready'); assert.deepEqual(old.said('thread/start').map((x) => x.model), [undefined, 'gpt-new']);
   assert.match(wordsFor('Codex', "The 'gpt-old' model is not supported when using Codex with a ChatGPT account."), /too old for your plan: update it/);
 });
+
+test('Codex: the version of a program from npm on Windows is asked through a shell, and no answer is not the last word', () => {
+  const { versionOf } = require('../src/cli-lines'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'version-')); const cmd = path.join(dir, 'codex.cmd'); const exe = path.join(dir, 'codex.exe'); for (const f of [cmd, exe]) fs.writeFileSync(f, 'x'); const asked = []; let says = ''; let t = 0; const run = (c, a, o) => { asked.push([c, !!o.shell]); return says ? { status: 0, stdout: says } : { status: null, error: new Error('late') }; };
+  assert.strictEqual(versionOf(cmd, run, () => t), ''); says = 'codex-cli 0.130.0'; assert.strictEqual(versionOf(cmd, run, () => t), ''); t = 61000; assert.strictEqual(versionOf(cmd, run, () => t), says); assert.strictEqual(versionOf(cmd, run, () => t), says); assert.strictEqual(versionOf(exe, run, () => t), says); assert.deepStrictEqual(asked, [[`"${cmd}"`, true], [`"${cmd}"`, true], [exe, false]]);
+});

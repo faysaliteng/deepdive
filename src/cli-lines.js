@@ -207,9 +207,9 @@ function findAgent(kind, { env = process.env, home = os.homedir(), platform = pr
   return other.reduce((best, f) => (!best || newer(f, best) ? f : best), first);
 }
 const versions = new Map();
-/** What a program says of its version, asked once for each file as it is. */
-function versionOf(file) {
-  try { const at = `${file}:${fs.statSync(file).mtimeMs}`; if (!versions.has(at)) { const r = spawnSync(file, ['--version'], { encoding: 'utf8', timeout: 5000, windowsHide: true, env: { ...process.env, PATH: [path.dirname(file), process.env.PATH].filter(Boolean).join(path.delimiter) } }); versions.set(at, r.status === 0 ? String(r.stdout || '') : ''); } return versions.get(at); } catch (_) { return ''; }
+/** What a program says of its version, asked once for each file as it is; one that gave no answer is asked again after a minute. On Windows a program from npm is a .cmd, and that needs a shell. */
+function versionOf(file, run = spawnSync, now = Date.now) {
+  try { const at = `${file}:${fs.statSync(file).mtimeMs}`; const had = versions.get(at); if (!had || (!had.says && now() - had.when > 60000)) { const cmd = /\.(?:cmd|bat)$/i.test(file); const r = run(cmd ? `"${file}"` : file, ['--version'], { ...(cmd ? { shell: true } : {}), encoding: 'utf8', timeout: 5000, windowsHide: true, env: { ...process.env, PATH: [path.dirname(file), process.env.PATH].filter(Boolean).join(path.delimiter) } }); versions.set(at, { says: r.status === 0 ? String(r.stdout || '') : '', when: now() }); } return versions.get(at).says; } catch (_) { return ''; }
 }
 
 /** Its models, as it lists them itself: `[{ id, name, own, sees }]`, `own` the one it takes when none is named. Nothing is asked of an AI. */
@@ -256,4 +256,4 @@ async function askAgent({ kind, command, model = '', text = 'Answer with the one
   } finally { clearTimeout(late); c.stdin.end(); c.kill(); fs.rm(cwd, { recursive: true, force: true }, () => {}); }
 }
 
-module.exports = { createCliLines, askAgent, findAgent, agentModels, through, NAMES, codexConfig, serversOf, wordsFor };
+module.exports = { createCliLines, askAgent, findAgent, versionOf, agentModels, through, NAMES, codexConfig, serversOf, wordsFor };

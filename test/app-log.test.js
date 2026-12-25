@@ -142,3 +142,7 @@ test('log: its page puts words only in as words, and only the main window may re
   const days = [...html.match(/<select id="log-keep">(.*?)<\/select>/)[1].matchAll(/value="(\d+)"/g)].map((m) => Number(m[1])); assert.deepStrictEqual(days.sort((a, b) => a - b), DAYS); assert.match(html, /The file is not encrypted/);
   const main = at('main.js'); const bar = main.match(/if \(float && !\[([^\]]*)\]\.includes\(op\)\) return \{ ok: false/)[1]; assert.ok(bar.includes("'stop'") && !/log/i.test(bar), 'the bar has no way to it'); assert.match(main, /if \(op === 'saveLog'\) return saveLog/);
 });
+
+test('log in the app: a password of one ordinary word and a code named behind it are covered in the log as well', async () => {
+  const x = desk(); await x.job('open the router page, 749201 is the code, and remember my password sunshine'); x.finish('Done.'); await x.idle(); const all = JSON.stringify(await x.rows()); assert.match(all, /router page/); assert.ok(!all.includes('sunshine') && !all.includes('749201'), all.slice(0, 600)); await x.service.close();
+});

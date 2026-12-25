@@ -10,7 +10,7 @@
  * and an address or a number that the user never said is not taken, so that no page and no mail can plant one.
  * Passwords and codes are never kept. Where it is kept is the caller's business: the app's sealed file, or only in memory.
  */
-const { given, speaks, covered } = require('./secrets'); const { likeIt } = require('./habits'); const { startFor, sameStart } = require('./known');
+const { tells, covered } = require('./secrets'); const { likeIt } = require('./habits'); const { startFor, sameStart } = require('./known');
 const FACTS = 400; const WAYS = 300; const LONG = 240; const ROOM = 3200; const PER_JOB = 8;
 const cut = (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n).replace(/[\uD800-\uDBFF]$/, '').trim();
 const plain = (t) => cut(t, 4000).toLowerCase().normalize('NFKC');
@@ -59,7 +59,7 @@ function createMemory({ read = null, write = null, now = Date.now, version = req
   /** One sentence. The same again is only made new; one that says all of an old one and more takes its place. */
   function add(text, { app = '', by = 'user', lesson = '' } = {}) {
     const whole = /^\s*(["'“„«])([^"“”„«»]+)["'”“»]\s*$/.exec(String(text || '')); const t = cut(whole ? whole[2] : text, LONG); if (t.length < 3) return { ok: false, why: 'There is nothing to remember in that.' };
-    if (given(t).length || (speaks(t) && /\d{3,}|•/.test(t)) || covered(t)) return { ok: false, why: 'Passwords and codes are not kept in the memory.' };
+    if (tells(t) || covered(t)) return { ok: false, why: 'Passwords and codes are not kept in the memory.' };
     const m = load(); const a = cut(app, 60); const w = wordsOf(t); const same = (f) => (lesson && f.lesson ? ((x, y) => shared(x, y) >= Math.max(1, Math.min(x.size, y.size) / 2))(wordsOf(f.lesson), wordsOf(lesson)) : false) || plain(f.app) === plain(a) && (plain(f.text) === plain(t) || ((x) => x.size > 1 && [...x].every((y) => w.has(y)))(wordsOf(f.text)));
     const old = m.facts.find(same); const f = { id: old ? old.id : idOf(), text: t, app: a, by: by === 'user' || (old && old.by === 'user') ? 'user' : 'job', at: now() }; if (a && f.by === 'job' && LAME(t)) f.until = version; if (lesson) f.lesson = cut(lesson, 80);
     m.facts = [f, ...m.facts.filter((x) => !same(x))].slice(0, FACTS); save(); return { ok: true, item: { ...f } };
