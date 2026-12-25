@@ -42,14 +42,14 @@ function makeWindow() {
  * next. It takes the keyboard only while the user writes in it, and it is not in SwoopDive's own pictures (on a Mac by the app's name, on Windows by the window itself).
  */
 function makeBox() {
-  box = new BrowserWindow({ width: WIDE.bar, height: 72, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
+  box = new BrowserWindow({ width: WIDE.bar, height: tall, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
   box.setAlwaysOnTop(true, 'pop-up-menu'); /* above every window, menus and full-screen apps too; only SwoopDive's own pointer goes over it */ if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else box.setContentProtection(true);
   secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'));
   box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
   box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); });
 }
-const WIDE = { bar: 580, box: 330 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 72; let gliding = 0; let turning = null;
-const GAP = 56; const FULL = 400; // half an inch to the edge; the height of the box with a full list, by which it stands in the middle: so its top, with the field, stays where it is while the list grows
+const WIDE = { bar: 580, box: 420 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 148; let gliding = 0; let turning = null;
+const GAP = 56; const FULL = 560; // half an inch to the edge; the height of the box with a full list, by which it stands in the middle: so its top, with the field, stays where it is while the list grows
 const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); };
 const toBoxWindow = (e) => { if (box && !box.isDestroyed()) box.webContents.send('event', e); };
 /** Where it stands: the box at the right in the middle, the bar at the lower edge, where it covers least; or where the user put it. */
@@ -281,7 +281,7 @@ else {
         if (op === 'hide') { hideBar(); return { ok: true }; }
         if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
-        if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'box' ? 560 : 420, Math.round(Number(payload && payload.height)) || 72), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
+        if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'box' ? 770 : 680, screen.getDisplayMatching(box.getBounds()).workArea.height, Math.round(Number(payload && payload.height)) || 148), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
       if (op === 'pickFiles') return pick(theirs);
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };

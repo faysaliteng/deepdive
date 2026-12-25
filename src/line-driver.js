@@ -4,6 +4,7 @@
  * is carried out as soon as the line ends. No functions, so every model that can write can work, and a question is a
  * sixth as long. The screen is there with the very first question: the job starts at once, without asking what to look at.
  */
+const { returns } = require('./habits'); const { strange } = require('./addresses');
 const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
 const { wanted } = require('./marks');
@@ -54,6 +55,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, fil
   let sawIt = ''; const lost = (r) => misses > 0 && r.isError && /can be clicked in the front window|is there \d+ times/.test(split(r).said);
   const poor = (r) => { const fresh = !!r.unseen && r.unseen !== sawIt; if (r.unseen) sawIt = r.unseen; return !r.screen || !r.rich || r.look || misses > 1 || fresh || lost(r); };
   const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.');
+  const foreign = strange(); foreign.said([text, context, memory && memory.told, ...(mine.words || [])]); foreign.shown(first.screen, split(first).said);
   { const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); talk.told({ said: '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
   // "Scroll down", "next tab", "open Notes": nobody has to think about that, so no AI is asked. What brings nothing, or does not fit here, goes to the AI like any other job.
   const said0 = t.where && !(files && files.own) && !mine.words.length ? meant(text) : null; const want = said0 && !(context && said0.edit) && !/NOTFORME/.test(context) ? said0 : null; const near = want && await Promise.race([t.where(), new Promise((r) => { const w = setTimeout(r, 900, null); mine.stop.signal.addEventListener('abort', () => { clearTimeout(w); r(null); }, { once: true }); })]).catch(() => null); const straight = want && stepsFor(want, near); if (mine.stopped) return end('stopped', 'You stopped it.');
@@ -65,12 +67,12 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, fil
     talk.told({ said: `(Done already, without you: ${straight.slice(0, n).map(describe).join(', ') || 'nothing'}.${undone ? ` Then: ${plain(said)}` : moved ? '' : silent ? ' That shows nothing on the screen; it is done.' : ' Nothing on the screen is different after it.'} Go on from there.)`, screen: r.screen || '', whole: r.whole }, null, mine.words.splice(0));
   }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
-  let late = null; const tell = (o, pic, words) => { if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
+  let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); foreign.said(words); if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
-  let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
+  const walked = []; let hinted = false; let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
-    const reader = createLineReader();
+    const reader = createLineReader({ held: (s) => foreign.why(s) });
     // What is through is kept: a mark counts when every line before it was carried out.
     const through = (upTo) => { for (const k of reader.marks.splice(0)) if (k.after <= upTo && t.mark) { const got = t.mark(k, text); if (got) { onEvent({ kind: 'action', command: `mark ${got.state} ${JSON.stringify(got.item)}${got.why ? ` ${got.why}` : ''}`, ms: null, ok: true }); if (got.state === 'done') marked++; } } };
     // What it wants to know in later jobs. It is looked at before it is taken; what is not taken is only left out.
@@ -128,11 +130,11 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, fil
     if (!r) {
       if (words.length) { tell({ said: half }, null, words); continue; }
       const prose = reader.odd.join(' ').trim(); if (nudged++ >= 2) return end(!acted && prose ? 'done' : 'failed', prose || 'The job was not finished.');
-      tell({ said: half || (last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : `(${reader.stuck ? `This line could not be read: ${reader.odd[reader.odd.length - 1].slice(0, 200)}. Nothing after it was done.` : 'That was no action line.'} Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)`) }, null, []); continue;
+      tell({ said: half || (last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : `(${reader.held ? `Not done: ${reader.held}. Nothing after it was done.` : reader.stuck ? `This line could not be read: ${reader.odd[reader.odd.length - 1].slice(0, 200)}. Nothing after it was done.` : 'That was no action line.'} Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)`) }, null, []); continue;
     }
     const told = []; const got = split(r); misses = r.hand ? misses : r.isError ? misses + 1 : 0; const pic = got.pic; // their hand on the mouse is no fault of the AI: it counts for nothing
     const n = sent ? reader.steps.length : 0; const bad = (r.isError || r.waiting) && n ? Number((/^Step (\d+) of/.exec(got.said) || [0, n + 1])[1]) - 1 : Infinity; // waiting: that step is still going on, and nothing after it was begun
-    if (n) did(reader.steps, r.isError || bad < n); through(bad < n ? bad : n);
+    if (n) { did(reader.steps, r.isError || bad < n); walked.push(...reader.steps.slice(0, Math.min(n, bad))); } through(bad < n ? bad : n);
     for (let i = 0; i < n && i <= bad; i++) { const s = reader.steps[i]; const ok = i < bad; if (ok && s.action !== 'look') acted++; onEvent({ kind: 'action', command: describe(s), ms: i === n - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(got.said) }) }); }
     if (r.waiting) acted++; // what waits for the user was begun all the same: an end needs its proof
     const o = outcome(got.said);
@@ -150,7 +152,8 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, fil
       if (echo === 1 || echo === 3) told.push(`(That was "${press}" for the ${echo === 1 ? 'second' : 'fourth'} time running, and it had worked before. When the job wants it once, it is done: write done with words that stand on the screen.)`);
       if (last && last.how === 'stop' && stops++) return end('failed', last.say || 'It cannot be done.');
     }
-    if (more) told.push(more); if (half) told.push(half); if (reader.wild) told.push('(Your answer went round in circles and was broken off there. Write only the few lines that come next, each one once.)'); if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)}${reader.stuck ? '. Nothing after it was done' : ''})`);
+    if (!hinted && memory && memory.keep && returns(walked) > 1) { hinted = true; told.push('(You are looking for the place. When you have found it, write a learn line before done, so that you go there at once next time: learn <app or site> | <what stands there>: <first click> > <next> > <last>. Only the straight way, no detours.)'); }
+    if (more) told.push(more); if (half) told.push(half); if (reader.wild) told.push('(Your answer went round in circles and was broken off there. Write only the few lines that come next, each one once.)'); if (reader.held) told.push(`Not done: ${reader.held}. Nothing after it was done.`); if (reader.odd.length) told.push(`(Left out, no action: ${reader.odd.join(' / ').slice(0, 300)}${reader.stuck ? '. Nothing after it was done' : ''})`);
     // Nothing came of it: first the computer itself waits a moment for something to happen, then the model hears it, with the whole screen before it.
     const still = /: nothing is different from screen \d+\.$/.test(String(r.screen || '').split('\n')[0].trim()); const said1 = reader.from.join('\n'); const looks = reader.steps.some((s) => s.action === 'look'); const waits = reader.steps.length > 0 && reader.steps.every((s) => s.action === 'wait'); same = said1 === before && !waits && !r.hand && (still || r.brings === false) ? same + 1 : 0; before = said1;
     const ended = (x) => { const e = outcome(split(x).said); return e && e.over ? end(e.over === 'stopped' ? 'stopped' : 'failed', e.over === 'stopped' ? 'You stopped it.' : e.message) : null; }; // the user, or the time, has ended the job meanwhile

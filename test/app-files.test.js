@@ -21,7 +21,7 @@ const names = (x) => x.service.call('state').then((s) => s.files.files.map((f) =
 
 test('app files: dropped files lie there with what the AI gets to see, go with the next words, and are gone from the bar then', async () => {
   const x = app(); const a = x.put('Käse "und" नमस्ते.png'.replace(/"/g, WIN ? '' : '"')); const b = x.put('list.csv', 'Mina;4'); const r = await x.call('addFiles', { paths: [a, b, a] }); assert.strictEqual(r.ok, true); assert.strictEqual(r.files.length, 2); assert.ok(x.service.holds()); await until(() => x.events.some((e) => e.kind === 'files' && e.files.length === 2 && e.files[0].thumb));
-  const s = await x.call('state'); assert.match(s.files.note, /^The AI sees a small copy of the picture, the beginning of the text and their names, places and sizes\. The files stay on this computer\.$/); assert.ok(!JSON.stringify(s.files).includes(path.dirname(a)), 'the page is told names, not places');
+  const s = await x.call('state'); assert.match(s.files.note, /^The AI sees a small copy of the picture, the beginning of the text and their names, places and sizes, not the files themselves\.$/); assert.ok(!JSON.stringify(s.files).includes(path.dirname(a)), 'the page is told names, not places');
   const o = await x.job('Put them into my letter'); assert.deepStrictEqual(await names(x), []); assert.ok(o.files.own); assert.ok(o.files.text.includes(a) && o.files.text.includes(b) && o.files.text.includes('> Mina;4')); assert.strictEqual(o.files.pictures.length, 1); assert.ok(x.events.find((e) => e.kind === 'started').files.includes('list.csv')); await x.done();
 });
 
