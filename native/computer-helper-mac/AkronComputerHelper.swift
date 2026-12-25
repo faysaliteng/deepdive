@@ -1405,7 +1405,8 @@ final class Diary {
         let masks = ((req["mask"] as? [[String: Any]]) ?? []).map { CGRect(x: num($0["x"]), y: num($0["y"]), width: num($0["w"]), height: num($0["h"])) }
         let some = was.filter { q in let r = CGRect(x: ox + Double(q.x0) * kx, y: oy + Double(q.y0) * ky, width: Double(q.x1 - q.x0) * kx, height: Double(q.y1 - q.y0) * ky); return !masks.contains { $0.intersects(r) } && (area == nil || area!.contains(CGPoint(x: r.midX, y: r.midY))) }.suffix(80)
         if some.isEmpty { return ["ok": true, "events": []] }; let list = Array(some); var said = [String](repeating: "", count: list.count); let lock = NSLock(), from = Swift.max(0, list.count - 48)
-        if readerReady { DispatchQueue.concurrentPerform(iterations: list.count - from) { n in let v = Diary.words(list[from + n]); lock.lock(); said[from + n] = v; lock.unlock() } }
+        if readerReady { DispatchQueue.concurrentPerform(iterations: list.count - from) { k in let n = list.count - from - 1 - k; if Date().timeIntervalSince(t) > 0.9 { return }; let v = Diary.words(list[from + n]); // the newest first; on a busy computer the oldest go without their words, nothing waits for them
+            lock.lock(); said[from + n] = v; lock.unlock() } }
         let out: [[String: Any]] = list.enumerated().map { i, q in
             let c = now.withUnsafeBufferPointer { Diary.ground($0.baseAddress!, w * 4, q.x0, q.y0, Swift.min(w - 1, q.x1), Swift.min(h - 1, q.y1)) }
             var d: [String: Any] = ["x": Int(ox + Double(q.x0) * kx), "y": Int(oy + Double(q.y0) * ky), "w": Int(Double(q.x1 - q.x0) * kx), "h": Int(Double(q.y1 - q.y0) * ky), "ms": Int(q.ended.timeIntervalSince(q.began) * 1000), "ago": Int(t.timeIntervalSince(q.ended) * 1000), "color": [q.color.0, q.color.1, q.color.2], "now": [c.0, c.1, c.2]]
