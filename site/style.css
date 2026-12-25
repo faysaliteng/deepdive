@@ -335,12 +335,14 @@ tr.us{background:rgba(120,205,255,.09)}
  .top{flex-wrap:wrap}.top nav{order:3;width:calc(100% + 2*var(--rim));margin:0 calc(-1*var(--rim));padding:0 calc(var(--rim) - 12px);overflow-x:auto;scrollbar-width:none}.top nav a{padding:9px 12px;white-space:nowrap}
 }
 /* The jobs of the test */
-.score{font-size:1.5rem;font-weight:650;letter-spacing:-.02em;line-height:1.1}.score b{font-size:clamp(4rem,9vw,7rem);font-weight:740;letter-spacing:-.05em;line-height:.9;color:var(--sea)}
+.score{font-size:1.5rem;font-weight:650;letter-spacing:-.02em;line-height:1.1}.score b{font-size:clamp(4rem,9vw,7rem);font-weight:740;letter-spacing:-.05em;line-height:.9;color:var(--sea)}.score .before{display:block;margin-top:12px;font-size:1.12rem;letter-spacing:-.01em;line-height:1.35;color:var(--soft)}
 .tally{display:grid;gap:22px clamp(30px,5vw,72px);margin-top:36px}.told{display:grid;gap:12px;align-content:center;max-width:46rem;color:var(--soft)}
 @media (min-width:860px){.tally{grid-template-columns:auto minmax(0,1fr);align-items:center}}
 .map{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px;margin:clamp(34px,4vw,52px) 0}
 .map a{display:grid;place-items:center;height:34px;border-radius:8px;font-size:.84rem;font-variant-numeric:tabular-nums;text-decoration:none;transition:opacity .2s}
 .map .y{background:linear-gradient(180deg,#2d7fc0,#1c5f9f);color:#fff}.map .n{border:1.5px solid var(--bad);color:var(--bad)}.map a:hover{outline:2px solid var(--ring);outline-offset:1px}.map .off{opacity:.2}
+.sums{display:grid;gap:28px clamp(28px,3.4vw,48px);margin:0 0 clamp(44px,6vw,72px)}.sums section{padding:0;margin:0}.sums h2{margin:0;font-size:1.2rem;font-weight:680;letter-spacing:-.015em}.sums ul{display:grid;gap:9px;margin:12px 0 0;padding:0;list-style:none;color:var(--soft);font-size:.98rem;line-height:1.5}.told a,.sums a,.why a{color:var(--sea);font-variant-numeric:tabular-nums}
+@media (min-width:860px){.sums{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sift{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end;margin-bottom:34px;padding:18px;border:1px solid var(--line);border-radius:22px;background:var(--sheen),linear-gradient(180deg,var(--pane),var(--pane-low));box-shadow:inset 0 1px 0 var(--light)}
 .sift label{display:grid;gap:6px;min-width:0;color:var(--soft);font-size:.9rem}.sift label:first-child{grid-column:1/-1}
 .sift input,.sift select{width:100%;min-width:0;min-height:48px;padding:0 14px;border:1px solid var(--edge);border-radius:13px;background:#071c42;color:var(--ink);font:inherit;font-size:1rem}.sift input::placeholder{color:var(--soft);opacity:.8}
@@ -356,7 +358,7 @@ tr.us{background:rgba(120,205,255,.09)}
 .job .film{margin:-4px -6px 16px}.job .screen{border-radius:14px;box-shadow:0 0 0 1px var(--line)}.job figcaption{margin:10px 6px 0;font-size:.88rem}.job .go{left:12px;top:auto;bottom:12px;transform:none;padding:7px 14px;font-size:.92rem}
 .job .no{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;color:var(--soft);font-size:.88rem}.no a{margin-right:10px;color:var(--sea);font-weight:700;font-variant-numeric:tabular-nums}.no span+span::before{content:"·";margin:0 6px}
 .job h3{margin:8px 0 0;font-size:1.14rem;font-weight:640;letter-spacing:-.012em;line-height:1.36;overflow-wrap:anywhere;text-wrap:pretty}.job h3:lang(hi),.job h3:lang(bn),.job h3:lang(ta){letter-spacing:0;line-height:1.5}
-.job .en{margin-top:5px;color:var(--soft);font-size:.95rem;line-height:1.45}.job .stops{margin-top:12px;color:var(--ask);font-size:.93rem}
+.job .en{margin-top:5px;color:var(--soft);font-size:.95rem;line-height:1.45}.job .stops{margin-top:12px;color:var(--ask);font-size:.93rem}.job .first{margin-top:10px;color:var(--soft);font-size:.93rem;line-height:1.45}
 .out{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;color:var(--soft);font-size:.93rem;font-variant-numeric:tabular-nums}.out.y b{color:var(--good)}.out.n b{color:var(--bad)}.out b::before,.checks li::before{content:"✓";margin-right:7px}.out.n b::before,.checks .n::before{content:"✕"}
 .why{margin-top:10px;padding:10px 13px;border-left:3px solid var(--bad);border-radius:0 10px 10px 0;background:rgba(255,194,187,.08);font-size:.95rem;line-height:1.45}
 .job details{margin-top:14px;border-radius:0;border-top:1px solid var(--line)}.job summary{padding:12px 0 0;font-size:.95rem}

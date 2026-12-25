@@ -60,7 +60,7 @@ test('captions leave out what was said before the film, and in the seconds that 
 
 test('a film says how fast it is shown, and the page is whole without any film', () => {
   built({}, (dir, read, pages) => { const whole = pages.map(read).join('\n'); for (const f of Object.values(films())) if (f.there) { const cut = whole.split(`data-film="${f.id}"`)[1].split('</figure>')[0]; assert.ok(cut.includes(f.speed > 1 ? `>${f.speed}× faster<` : '>Real time<'), f.id); assert.ok(fs.existsSync(path.join(dir, 'films', `${f.id}.vtt`)), f.id); } });
-  built({ without: site('films.json').films.map((f) => f.id) }, (dir, read, pages) => {
+  built({ without: site('films.json').films.map((f) => f.id), jobs: null }, (dir, read, pages) => {
     const page = pages.map(read).join('\n'); assert.deepEqual(links(dir, read, pages), []); assert.ok(!page.includes('data-film=')); assert.deepEqual(fs.readdirSync(path.join(dir, 'films')), []);
     for (const f of site('films.json').films.filter((x) => (x.talk || []).length)) { assert.ok(page.includes(`id="${f.id}"`), f.id); assert.ok(page.includes('Checked'), f.id); } for (const f of site('films.json').films.filter((x) => x.id !== 'voice' && !(x.talk || []).length)) assert.ok(!new RegExp(`<article[^>]* id="${f.id}"`).test(page), `${f.id} has nothing to show`);
   });
