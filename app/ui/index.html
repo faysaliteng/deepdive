@@ -15,6 +15,7 @@
   <button data-page="claude" id="nav-claude">Claude</button>
   <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
   <button data-page="history">History</button>
+  <button data-page="rawlog">Log</button>
   <button data-page="memory">Memory</button>
   <button data-page="standby">Standby<i class="dot" id="standby-dot" hidden title="It is on"></i></button>
   <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" hidden title="It is on"></i></button>
@@ -101,9 +102,34 @@
     <h1>History</h1>
     <p class="soft" id="history-note"></p>
     <div class="row"><label class="grow">Keep each job for<select id="historyDays"><option value="off">Keep no history</option><option value="1">1 day</option><option value="2">2 days</option><option value="7">1 week</option><option value="30">1 month</option><option value="90">3 months</option><option value="0">Until I clear it</option></select></label><button id="forget" class="main">Clear history</button></div>
-    <p class="soft">What SwoopDive learned stays when the history goes. You find it under <a href="#memory" data-go="memory">Memory</a>.</p>
+    <p class="soft">What SwoopDive learned stays when the history goes. You find it under <a href="#memory" data-go="memory">Memory</a>. The <a href="#rawlog" data-go="rawlog">Log</a> has its own time, and its own button to clear it.</p>
     <ul id="past" class="list"></ul>
     <p class="soft">Did the AI write or do something wrong, offensive or harmful? <a href="https://swoopdive.com/support.html#report" target="_blank" rel="noreferrer">Report it</a>.</p>
+  </section>
+
+  <section id="rawlog" hidden>
+    <h1>Log</h1>
+    <p>What SwoopDive did, line by line and with the exact time: your orders, every step, what it held back and by which rule, questions and errors.</p>
+    <div class="card form">
+      <p id="log-about"></p>
+      <p id="log-bad" class="bad" role="alert" hidden></p>
+      <div class="row"><label class="grow">Delete each line after<select id="log-keep"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="0">Keep no log</option></select></label><button id="log-clear">Clear the log</button></div>
+      <div id="log-ask" role="alertdialog" aria-labelledby="log-ask-text" hidden><p id="log-ask-text"></p><div class="row"><button id="log-yes" class="stop"></button><button id="log-no">Cancel</button></div></div>
+      <p class="soft" id="log-size"></p>
+    </div>
+    <div id="log-find" class="row">
+      <label>Day<select id="log-day"><option value="">All days</option></select></label>
+      <label class="grow">Job<select id="log-job"><option value="">All jobs</option></select></label>
+      <label class="grow">Search<input id="log-text" type="search" autocomplete="off" spellcheck="false" placeholder="Words in a line"></label>
+      <label class="tick"><input type="checkbox" id="log-errors"> Only what went wrong</label>
+    </div>
+    <div class="row" id="log-line"><span id="log-count" class="soft grow" role="status"></span><button id="log-fresh" hidden></button></div>
+    <div id="log-list" role="list" aria-label="The lines of the log, the newest first"><div id="log-rows"></div></div>
+    <h2>Download</h2>
+    <div class="card form">
+      <div class="row"><label class="grow">What<select id="log-what"><option value="all">The whole log</option><option value="shown">Only the lines shown above</option></select></label><label class="grow">As<select id="log-as"><option value="txt">Text, to read</option><option value="jsonl">JSON, for programs</option></select></label><button id="log-save" class="main">Download</button></div>
+      <p class="soft">The file is not encrypted, and SwoopDive does not delete it later: whoever has it can read your orders and the names in them. Look through it before you give it to somebody.</p>
+    </div>
   </section>
 
   <section id="memory" hidden>
@@ -260,7 +286,7 @@
     <h2>Factory settings</h2>
     <p>Puts every setting back to how it was on the first day. Your AI and its key, saved jobs, history and memory stay.</p>
     <div class="row" id="reset-row"></div>
-    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, memory and voice from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
+    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, log, memory and voice from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
   </section>
 </main>
 <div id="note" role="status" hidden></div>
@@ -268,5 +294,6 @@
 <script src="picker.js"></script>
 <script src="app.js"></script>
 <script src="absent.js"></script>
+<script src="log.js"></script>
 </body>
 </html>

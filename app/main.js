@@ -55,7 +55,7 @@ const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y
 const mute = new Set();
 /** The user waits for a voice that never comes: said once for each language, in the bar and in the window. */
 function voiceless(lang) {
-  if (mute.has(lang) || !/^[a-z]{2,3}$/.test(lang)) return; mute.add(lang); const e = { kind: 'voiceless', text: require('./lib/mouth').noVoice(lang) }; toBoxWindow(e); if (win && !win.isDestroyed()) win.webContents.send('event', e);
+  if (mute.has(lang) || !/^[a-z]{2,3}$/.test(lang)) return; mute.add(lang); const e = { kind: 'voiceless', text: require('./lib/mouth').noVoice(lang) }; service.heard(e); toBoxWindow(e); if (win && !win.isDestroyed()) win.webContents.send('event', e);
 }
 const toBoxWindow = (e) => { if (box && !box.isDestroyed()) box.webContents.send('event', e); };
 /** Where it stands: the box at the right in the middle, the bar at the lower edge, where it covers least; or where the user put it. */
@@ -154,6 +154,7 @@ function shortcut() {
 /** For a run from source only, when asked for: what was heard and done, one line each. A built app never writes it. */
 const log = !app.isPackaged && process.env.SWOOPDIVE_APP_LOG ? (t) => console.log(`${new Date().toTimeString().slice(0, 8)} ${t}`) : () => {};
 const told = (e) => {
+  if (service && /^voice/.test(e.kind)) service.heard(e); // for the raw log; what the service tells itself is in it already
   const q = (t) => `“${String(t || '').slice(0, 300)}”`;
   if (e.kind === 'voice' && e.final) log(e.text ? `HEARD ${q(e.text)}` : 'HEARD nothing that was a word'); else if (e.kind === 'voice' && e.error) log(`voice: ${e.error}`); else if (e.kind === 'voice' && e.next) log('listening for what comes next'); else if (e.kind === 'voice_passed') log('(somebody spoke, without “Hey SwoopDive”: not kept)');
   else if (e.kind === 'voice_did') log(`  → ${e.error || e.why || { run: e.quick ? 'a simple command' : 'a job for the AI', steer: 'told to the running job', stop: 'stop', bye: 'the talk is over', nothing: 'nothing is running', rest: 'paused', goon: 'goes on' }[e.did] || e.did}`);
@@ -189,7 +190,7 @@ function back() { if (wasVisible && asker === 'win') { if (win.isMinimized()) wi
 const PANES = { screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', control: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility', mic: mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone' : 'ms-settings:privacy-microphone' };
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
 function micSwitch() {
-  let want = false; let asks = null; let last = false; const send = (on) => { const was = last; last = on; if (!win || win.isDestroyed()) return null; const gone = !on && was ? new Promise((r) => { closedMic = r; setTimeout(r, 800); }) : null; win.webContents.send('event', { kind: 'mic', on }); return gone; }; // closing is over when the window says so
+  let want = false; let asks = null; let last = false; const send = (on) => { const was = last; last = on; if (!!on !== !!was && service) service.log('voice', { text: `The microphone is ${on ? 'on' : 'off'}` }); if (!win || win.isDestroyed()) return null; const gone = !on && was ? new Promise((r) => { closedMic = r; setTimeout(r, 800); }) : null; win.webContents.send('event', { kind: 'mic', on }); return gone; }; // closing is over when the window says so
   return async (on) => {
     want = on; if (!on || !mac) return send(on);
     let s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') { log('microphone: macOS asks the user now'); asks = asks || systemPreferences.askForMediaAccess('microphone').catch(() => false); s = (await asks) ? 'granted' : 'denied'; asks = null; } else await null;
@@ -232,6 +233,12 @@ async function saveFacts(p) {
   const r = await service.call('factsPage', p || {}); if (!r.ok) return r; const two = (n) => String(n).padStart(2, '0'); const d = new Date(r.at); const name = `Fact check ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.html`;
   const to = await dialog.showSaveDialog({ title: 'Save the list', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Web page', extensions: ['html'] }] }); if (to.canceled || !to.filePath) return { ok: true, no: true };
   try { fs.writeFileSync(to.filePath, r.page); return { ok: true, name: path.basename(to.filePath) }; } catch (e) { return { ok: false, error: `It could not be saved: ${String((e && e.message) || e).slice(0, 160)}` }; }
+}
+/** The raw log as a file that the user chooses: to be read, or one JSON object for each line. */
+async function saveLog(p) {
+  const as = p && p.as === 'jsonl' ? 'jsonl' : 'txt'; const two = (n) => String(n).padStart(2, '0'); const d = new Date(); const name = `SwoopDive log ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${as}`; const kinds = [{ name: 'Text', extensions: ['txt'] }, { name: 'JSON lines', extensions: ['jsonl'] }];
+  const to = await dialog.showSaveDialog(win, { title: 'Save the log', defaultPath: path.join(app.getPath('documents'), name), filters: as === 'txt' ? kinds : kinds.reverse() }); if (to.canceled || !to.filePath) return { ok: true, no: true };
+  const r = await service.saveLog(to.filePath, { ...p, as: /\.jsonl$/i.test(to.filePath) ? 'jsonl' : /\.txt$/i.test(to.filePath) ? 'txt' : as }); return r.ok ? { ...r, name: path.basename(to.filePath) } : r;
 }
 /** The tray picture with a red dot: the microphone is on. */
 function dotted(icon) {
@@ -285,6 +292,8 @@ else {
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
       entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
     });
+    service.begin({ version: app.getVersion(), system: `${mac ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform} ${process.getSystemVersion()}` });
+    app.on('child-process-gone', (_e, d) => { if (!quitting && !['clean-exit', 'killed'].includes(d.reason)) service.log('helper', { text: `A part of SwoopDive ended by itself: ${d.name || d.type}`, ok: false, why: d.reason, code: d.exitCode }); });
     voice = createVoice({
       mouth, reader, one,
       store, service, models, emit: tell, changed: menus, warm: () => service.warm(), show: () => showBar(true),
@@ -312,7 +321,7 @@ else {
       }
       if (op === 'pickFiles') return pick(theirs);
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
-      if (op === 'saveFacts') return saveFacts(theirs ? payload : {});
+      if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
       if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages() } : s));
       return service.call(op, payload);
     });
