@@ -11,13 +11,14 @@ const two = (x) => String(x).padStart(2, '0'); const took = (ms, whole = false) 
 const clock = () => { $('time').textContent = took(Date.now() - t0, true); };
 /** A long path or address, shortened in its middle: how it begins and the name at its end are what one looks for. */
 const LONG = 30; const short = (w) => { const site = /^https?:\/\/(?:www\.)?([^/]{1,20}\/)/.exec(w); let head = w.slice(0, 11); const last = /[^\\/]+$/.exec(w); let tail = last && last.index && last[0].length <= 24 ? w.slice(last.index - 1) : w.slice(-17); const a = Math.max(head.lastIndexOf('/'), head.lastIndexOf('\\')); const b = tail.search(/[\\/]./); if (site) head = site[1]; else if (a > 0) head = head.slice(0, a + 1); if (b >= 0) tail = tail.slice(b); return `${head}…${tail}`; };
-/** The words of a line. A path in it stays on one line, shortened; in what SwoopDive answers at the end it is whole and goes on in the next line only behind a slash, never at a hyphen. */
+/** The words of a line; each line runs the way its own language is written (dir="auto"), a path in it always from left to right. A path stays on one line, shortened; in what SwoopDive answers at the end it is whole and goes on in the next line only behind a slash, never at a hyphen. */
 function put(el, text, whole = false) {
   el.replaceChildren(); el.title = ''; let at = 0;
   for (const m of text.matchAll(/[\x21-\x7e\u00c0-\u024f]{31,}/g)) {
     const [, open, w] = /^(["'(<]*)(.*?)[)"'>.,;:!?]*$/.exec(m[0]); if (w.length <= LONG || !(/[\\/].*[\\/]/.test(w) || /[\d_@]/.test(w))) continue;
     el.append(text.slice(at, m.index + open.length)); at = m.index + open.length + w.length;
-    for (const x of whole ? w.match(/[^\\/]*[\\/]*/g).filter(Boolean) : [short(w)]) { const s = document.createElement('span'); s.className = !whole ? 'path' : x.length <= LONG ? 'part' : ''; s.textContent = x; el.append(s); if (whole) el.append(document.createElement('wbr')); } if (!whole) el.title = text;
+    const path = whole ? document.createElement('bdi') : el; if (whole) { path.dir = 'ltr'; el.append(path); }
+    for (const x of whole ? w.match(/[^\\/]*[\\/]*/g).filter(Boolean) : [short(w)]) { const s = document.createElement('span'); s.className = !whole ? 'path' : x.length <= LONG ? 'part' : ''; s.textContent = x; s.dir = 'ltr'; path.append(s); if (whole) path.append(document.createElement('wbr')); } if (!whole) el.title = text;
   }
   el.append(text.slice(at));
 }
@@ -32,7 +33,7 @@ const ring = () => { const c = $('box').classList; const on = { talks: aloud, he
 const told = (text, bad = false, ms = 6000) => { clearTimeout(clears); say('told', text); $('told').className = bad ? 'bad' : ''; if (text && ms) clears = setTimeout(() => say('told', ''), ms); };
 const iHeard = (text, why = '') => { heard = text; return `I heard: “${text}”.${why ? ` ${why}` : ''}`; };
 function add(text, cls = '') {
-  const li = document.createElement('li'); li.className = cls; const s = document.createElement('span'); put(s, text); const t = document.createElement('time'); t.textContent = took(Date.now() - t0); li.append(s, t);
+  const li = document.createElement('li'); li.className = cls; const s = document.createElement('span'); s.dir = 'auto'; put(s, text); const t = document.createElement('time'); t.textContent = took(Date.now() - t0); li.append(s, t);
   $('done').append(li); $('done').hidden = false; while ($('done').children.length > LAST) $('done').firstChild.remove();
 }
 const count = () => { $('count').textContent = !n ? '' : n === 1 ? '1 step done' : `${n} steps done`; };
@@ -54,7 +55,7 @@ const invite = () => { const c = getComputedStyle($('t')); pen.font = c.font; co
 const VERDICT = { true: 'True', false: 'False', partly: 'Partly', unclear: 'Not clear' }; let checking = false; let sum = 0; let began = 0;
 const checks = () => { if (working || !checking) return; t0 = began; clearInterval(tick); clock(); tick = setInterval(clock, 500); state('Checks what is said'); $('stop').hidden = false; $('rest').hidden = true; };
 function fact(f) {
-  let li = $(`fact-${f.id}`); const isNew = !li; if (isNew) { li = document.createElement('li'); li.id = `fact-${f.id}`; $('facts').prepend(li); $('facts').hidden = false; $('facts').scrollTop = 0; } li.className = f.verdict || 'open'; const line = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
+  let li = $(`fact-${f.id}`); const isNew = !li; if (isNew) { li = document.createElement('li'); li.id = `fact-${f.id}`; $('facts').prepend(li); $('facts').hidden = false; $('facts').scrollTop = 0; } li.className = f.verdict || 'open'; const line = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; e.dir = 'auto'; return e; };
   const why = line('p', f.why || '', 'why'); if (/^https:\/\//.test(f.source || '')) { const a = line('a', f.title || f.source); a.href = f.source; a.target = '_blank'; a.rel = 'noreferrer'; a.title = f.source; why.append(' ', a); } li.replaceChildren(line('strong', VERDICT[f.verdict] || 'Looks it up…'), line('p', f.claim), ...(f.verdict ? [why] : [])); if (f.verdict && !li.dataset.told) { li.dataset.told = '1'; sum++; }
   $('count').textContent = sum ? `${sum} of ${$('facts').children.length} looked up` : '';
 }

@@ -9,7 +9,7 @@ function takesFiles({ list, note, plus, call, pathOf, said }) {
     note.textContent = line; note.hidden = !line; list.hidden = !files.length;
     list.replaceChildren(...files.map((f) => {
       const li = document.createElement('li'); li.className = f.looking ? 'looking' : ''; li.title = `${f.name}\n${f.about}`; const pic = document.createElement(f.thumb ? 'img' : 'i'); if (f.thumb) { pic.src = f.thumb; pic.alt = ''; } else pic.textContent = (/\.([a-z0-9]{1,4})$/i.exec(f.name) || [])[1] || '?'; pic.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('span'); name.textContent = f.name; const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Take it out'; x.setAttribute('aria-label', `Take out ${f.name}`); x.addEventListener('click', () => call('dropFile', { id: f.id })); li.append(pic, name, x); return li;
+      const name = document.createElement('span'); name.textContent = f.name; name.dir = 'auto'; const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Take it out'; x.setAttribute('aria-label', `Take out ${f.name}`); x.addEventListener('click', () => call('dropFile', { id: f.id })); li.append(pic, name, x); return li;
     }));
   };
   async function add(all) {
