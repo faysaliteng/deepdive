@@ -262,8 +262,8 @@ else {
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends'].includes(op)) return { ok: false, error: 'not allowed' };
-      if (['run', 'tell', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar';
+      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (['run', 'tell', 'yes', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar';
       if (float) {
         if (op === 'window') { if (writes) write(false, true); showWindow(); return { ok: true }; }
         if (op === 'settings') { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page: 'settings' }); return { ok: true }; }

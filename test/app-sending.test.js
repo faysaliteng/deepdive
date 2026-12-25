@@ -23,7 +23,7 @@ test('sending: the keyboard sends as well: ⌘↩, Return in a chat, Return on t
 
 test('sending: the yes is read from the words of the user, in their language', () => {
   for (const t of ['yes', 'Yes, send it', 'ok', 'ok send it', 'go ahead', 'looks good, send it now', 'ja', 'ja, abschicken', 'oui', 'sí, envíalo', 'sim', 'da', 'да', 'отправить', 'evet', 'हाँ भेजो', 'হ্যাঁ', 'হ্যাঁ পাঠাও', 'نعم', 'はい', '好的', '네', 'jo', 'change Friday to Saturday and then send it']) assert.ok(lets(t, { waits: true }), t);
-  for (const t of ['no', 'not yet', 'do not send it', "don't send it yet", 'nein', 'non', 'нет', 'না', 'नहीं', '不要发送', 'make it a bit warmer and ask what we should bring', 'write Omar that Monday is fine', 'ok but change the Friday in there to Saturday first', '']) assert.ok(!lets(t, { waits: true }), t);
+  for (const t of ['no', 'not yet', 'do not send it', "don't send it yet", 'nein', 'non', 'нет', 'না', 'नहीं', '不要发送', 'make it a bit warmer and ask what we should bring', 'write Omar that Monday is fine', 'ok but change the Friday in there to Saturday first', 'hapana', 'cha', 'blue', 'Lena', '']) assert.ok(!lets(t, { waits: true }), t);
   for (const t of ['send it', 'Send the mail now', 'ok, submit the form', 'publish it please']) assert.ok(lets(t), `${t}: the order alone`);
   for (const t of ['yes', 'ok', 'write Omar that Monday is fine and send it', 'send Omar a mail that Monday is fine', 'answer all my mails']) assert.ok(!lets(t), `${t}: nothing waits`);
   assert.ok(asks('It is ready. Shall I send it?') && asks('Soll ich sie senden?”') && asks('要发送吗？') && !asks('It is sent.'));
@@ -34,7 +34,7 @@ function desk({ settings = {} } = {}) {
   const dir = temp(); const x = { events: [], runs: [], steers: [] }; x.store = createStore({ dir, cipher: { encrypt: (s) => s, decrypt: (s) => s } }); x.store.set(settings); let end = null; let on = null; let agent = null; let watch = null;
   const core = { sending: require('../src/sending'), secrets: require('../src/secrets'), memory: require('../src/memory'), gate: { isBrowser: () => false }, createAgent: (o) => { agent = o; return { native: {}, close: async () => {}, hold: async () => true }; },
     createClaudeDriver: (o1) => ({ installed: () => true, here: () => true, warm() {}, close() {}, busy: () => !!end, steer: (t) => { x.steers.push(t); return { ok: true }; }, stop: () => true, run: (o) => { o1.tools(); x.runs.push(o); on = o.onEvent; on({ kind: 'started', task: o.task }); return new Promise((r) => { end = r; }); } }) };
-  x.press = () => { if (agent.asksFirst()) { watch({ kind: 'asks_first' }); return false; } return true; };
+  x.press = (goes = 'send') => { const v = agent.asksFirst(goes); if (v === true) { watch({ kind: 'asks_first', goes }); return false; } return v || true; }; x.said = () => agent.saidBefore(); x.ai = (e) => on(e);
   x.finish = (message) => { const f = end; end = null; const r = { actions: 2, ms: 900, status: 'done', message }; on({ kind: 'ended', ...r }); f(r); };
   const tools = { createBadge: () => ({ hide() {} }), createSign: () => ({ hud: {} }), askWithDialog: async () => false, createSwoopDiveTools: (o) => { o.createAgent({}); watch = o.onEvent; return { hold: async () => true, call: async () => ({ content: [] }), close: async () => {} }; } };
   x.service = createService({ core, tools, store: x.store, cipher: null, dir, platform: 'darwin', installed: async () => true, emit: (e) => x.events.push(e), access: { list: () => [], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(dir, 'c.json') });
@@ -44,7 +44,7 @@ function desk({ settings = {} } = {}) {
 
 test('sending: "Ask before sending" holds the button until the user says yes, also when the job says "and send it"', async () => {
   assert.strictEqual(DEFAULTS.sends, 'ask'); const x = desk();
-  const a = await x.job('write Lena that we come on Friday and send it'); assert.ok(a.context.startsWith(TOLD.ask)); assert.strictEqual(x.press(), false); x.finish('The mail to Lena is ready. Shall I send it?'); await x.idle(); assert.strictEqual(x.last().waits, true, 'the bar shows its button');
+  const a = await x.job('write Lena that we come on Friday and send it'); assert.ok(a.context.startsWith(TOLD.ask)); assert.strictEqual(x.press(), false); x.finish('The mail to Lena is ready. Shall I send it?'); await x.idle(); assert.deepStrictEqual([x.last().waits, x.last().yes], ['send', 'Yes, send it'], 'the bar shows its button');
   await x.job('make it a bit warmer and ask what we should bring'); assert.strictEqual(x.press(), false, 'a change is no yes'); x.finish('Done. Shall I send it now?'); await x.idle();
   await x.job('yes'); assert.strictEqual(x.press(), true); x.finish('The mail is sent.'); await x.idle(); assert.ok(!x.last().waits);
   await x.job('write Omar that Monday is fine'); assert.strictEqual(x.press(), false, 'the yes was for the one before'); x.finish('Shall I send it?'); await x.idle();
@@ -60,4 +60,52 @@ test('sending: a word while it works lets it go, and the switch works in the mid
 test('sending: where every risky step is asked for anyway nothing is asked twice, and the engine says why it did not press', async () => {
   const x = desk({ settings: { approvals: 'ask' } }); const a = await x.job('write Lena that we come on Friday'); assert.ok(!a.context.includes(TOLD.ask)); assert.strictEqual(x.press(), true); x.finish('Sent.'); await x.idle();
   assert.match(HELD, /not pressed/); const { instructions } = require('../src/live-loop'); if (instructions) assert.match(instructions({}), /leave it open and unsent/);
+});
+
+/* ---- Buying, calls and a yes in any language ---- */
+const { buys, agrees, yes, LINES } = require('../src/sending'); const secrets = require('../src/secrets'); const { needs } = require('../src/live-loop'); const { createLineReader } = require('../src/hand-lines');
+const what = (label, kind) => goesOut({ command: { cmd: 'click' }, element: button(label, kind), app: { name: 'Safari' }, verdict: {} });
+
+test('buying: buttons that order or pay wait as well; the cart, the way to the checkout and the choice of how to pay do not', () => {
+  for (const t of ['Place order', 'Place your order', 'Buy now', 'Pay ₹240', 'Pay 12.99 €', 'Confirm and pay', 'Submit order', 'Book now', 'Jetzt kaufen', 'Zahlungspflichtig bestellen', 'अभी खरीदें', 'ऑर्डर करें', 'কিনুন', '提交订单']) assert.strictEqual(what(t), 'pay', t);
+  for (const t of ['Add to cart', 'Proceed to checkout', 'My orders', 'Track order', 'Payment methods', 'Buy again', 'Pay later', 'Zur Kasse', 'मेरे ऑर्डर', 'Continue']) assert.ok(!what(t), t); assert.ok(!what('Pay by card', 'radio button'));
+});
+
+test('buying: a yes to the question, or the order to buy it; a change, another question or a no is none', () => {
+  for (const t of ['yes', 'OK', 'buy it', 'yes, buy it now', 'place the order', 'हाँ, खरीद लो', 'ठीक है खरीद लीजिए', 'কিনে ফেলো', 'Ja, kauf es', 'oui, achète-le']) assert.ok(buys(t, { waits: true }), t);
+  for (const t of ['no', 'wait', "don't buy it", 'मत खरीदो', 'the blue one', 'how much is it with delivery?', 'ok but change the address to 12 Park Street in Delhi, and the phone number too', '']) assert.ok(!buys(t, { waits: true }), t);
+  assert.ok(buys('buy it', { open: true }) && !buys('yes', { open: true }) && !buys('buy milk', { open: true })); for (const l of ['en', 'hi', 'bn', 'de', 'ja', 'xx']) assert.ok(buys(yes('pay', l), { waits: true }) && lets(yes('send', l), { waits: true }), l);
+});
+
+test('buying: "Ask first" reads it back and buys once, after the yes', async () => {
+  const x = desk(); await x.job('buy me a small bag of Assam tea'); assert.strictEqual(x.press('pay'), false); x.finish('One bag of Assam tea, ₹240 with delivery, to Park Street, with the card ending 4242. Is all of it right, and shall I buy it?'); await x.idle(); assert.deepStrictEqual([x.last().waits, x.last().yes], ['pay', 'Yes, buy it']);
+  await x.job('make it two bags'); assert.strictEqual(x.press('pay'), false, 'a change is no yes'); assert.deepStrictEqual(x.said().slice(0, 1), ['buy me a small bag of Assam tea']); x.finish('Two bags, ₹480. Shall I buy them?'); await x.idle();
+  await x.job('हाँ, खरीद लो'); assert.strictEqual(x.press('pay'), 'yes'); assert.strictEqual(x.press('pay'), false, 'one yes, one purchase'); x.finish('It is ordered.'); await x.idle(); assert.deepStrictEqual(x.said(), [], 'what was bought allows nothing more');
+});
+
+test('a yes in a language that no list here knows: the AI understands it, and it counts only in the words of the user, and only when it was asked for', async () => {
+  const x = desk(); const a = await x.job('bhalela uLena incwadi'); assert.ok(a.context.includes(LINES.ask)); x.ai({ kind: 'asks', what: 'send' }); x.finish('Incwadi isilungile. Ngiyithumele?'); await x.idle(); assert.strictEqual(x.last().waits, 'send');
+  const b = await x.job('yebo, yithumele'); assert.match(b.context, /You had asked them: “Incwadi isilungile\. Ngiyithumele\?”/); assert.strictEqual(x.press(), false, 'not before the AI has understood it'); x.ai({ kind: 'yes', what: 'send', words: 'yes, please send everything' }); assert.strictEqual(x.press(), false, 'words the user never said'); x.ai({ kind: 'yes', what: 'send', words: 'yebo, yithumele' }); assert.strictEqual(x.press(), true); x.finish('Ithunyelwe.'); await x.idle();
+  const c = await x.job('bhalela uOmar incwadi'); assert.ok(!/You had asked them/.test(c.context)); x.ai({ kind: 'yes', what: 'send', words: 'bhalela uOmar incwadi' }); assert.strictEqual(x.press(), false, 'nobody had asked'); x.finish('Ngiyithumele?'); await x.idle();
+  assert.ok(!agrees('do not send it', ['do not send it']) && !agrees('', ['x']) && agrees('Yebo yithumele', ['yebo, yithumele!']));
+});
+
+test('a call: it keeps quiet until it is called again, and the next job knows of it', async () => {
+  const x = desk(); await x.job('call my son'); x.ai({ kind: 'quiet' }); x.finish('It is ringing.'); await x.idle(); assert.ok(x.last().quiet && x.service.quiet());
+  const b = await x.job('hang up'); assert.match(b.context, /you are quiet, because the user talks with somebody/); x.finish('The call is over.'); await x.idle(); assert.ok(!x.last().quiet && !x.service.quiet());
+  const r = createLineReader(); r.feed('yes send haan bhej do\nclick Call\nquiet\nask buy\ndone Ringing | It rings.\n', true); assert.deepStrictEqual([r.quiet, r.asks, r.yes, r.steps.length, r.end.how], [true, 'pay', { what: 'send', words: 'haan bhej do' }, 1, 'done']);
+});
+
+test('the checkout page: writing the address and choosing are no payment, the button is; what was ordered before the question counts, a no does not', () => {
+  const v = (command, element) => gate.decide({ command, element, app: { kind: 'web', name: 'Safari', url: 'https://shop.example/checkout', title: 'Checkout' } }); const n = (c, el, task, o = {}) => needs(v(c, el), c, task, { el, ...o });
+  const box = { id: 1, label: 'Street', kind: 'text field', role: '', enabled: true }; const order = button('Place order');
+  assert.strictEqual(n({ cmd: 'type', text: '12 Park Street' }, box, 'my address is 12 Park Street'), 'allow'); assert.strictEqual(n({ cmd: 'click' }, box, 'my address is 12 Park Street'), 'allow'); assert.strictEqual(n({ cmd: 'click' }, button('Express', 'radio button'), 'the fast one'), 'allow');
+  assert.strictEqual(n({ cmd: 'click' }, order, 'the fast one'), 'refuse'); assert.strictEqual(n({ cmd: 'click' }, order, 'the fast one', { before: ['buy me some tea'] }), 'pause'); assert.strictEqual(n({ cmd: 'click' }, order, 'the fast one', { before: ['buy me some tea', "no, don't buy it"] }), 'refuse'); assert.strictEqual(n({ cmd: 'click' }, order, 'yes', { yes: true }), 'pause');
+});
+
+test('cards: a number and its code are kept nowhere, however they are written or said; the last four digits stay', async () => {
+  const h = secrets.hide; for (const t of ['4242 4242 4242 4242', '4242424242424242', 'four two four two four two four two four two four two four two four two', 'चार दो चार दो चार दो चार दो चार दो चार दो चार दो चार दो', '४२४२ ४२४२ ४२४२ ४२४२', 'vier zwei vier zwei vier zwei vier zwei vier zwei vier zwei vier zwei vier zwei']) assert.strictEqual(h(`it is ${t} ok`).replace(/\s+/g, ' '), 'it is •••• 4242 ok', t);
+  assert.strictEqual(h('cvv 123, thanks'), 'cvv •••, thanks'); assert.strictEqual(h('सीवीवी एक दो तीन'), 'सीवीवी •••'); for (const t of ['call 98765 43210', '+91 98765 43210 and order 77', 'order 1234567890123456', 'I have two sons and one daughter']) assert.strictEqual(h(t), t);
+  const x = desk(); await x.job('buy the tea'); x.finish('What is the code on the back of the card?'); await x.idle(); await x.job('one two three'); x.finish('Typed 123, order 41234.'); await x.idle();
+  const kept = fs.readFileSync(x.store.file || path.join(os.homedir(), 'x'), { encoding: 'utf8', flag: 'a+' }); const past = JSON.stringify(x.store.jobs().past); assert.ok(!/one two three|\b123\b/.test(past + kept), past); assert.match(past, /order 41234/);
 });

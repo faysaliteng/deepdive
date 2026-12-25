@@ -6,13 +6,13 @@
  */
 const $ = (id) => document.getElementById(id); const api = window.swoopdive;
 const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'Not allowed', handover: 'Your turn', asked: 'It has a question', max_turns: 'Out of time' };
-const LAST = 6; const QUIET = 30000; let t0 = 0; let tick = 0; let n = 0; let working = false; let steers = false; let talking = false; let writing = false; let typed = false; let rest = 0; let voiceOn = false; let ears = false; let name = 'SwoopDive'; let clears = 0; let heard = ''; let done = ''; let rests = false; let pauseKey = ''; let auto = false;
+const LAST = 6; const QUIET = 30000; let t0 = 0; let tick = 0; let n = 0; let working = false; let steers = false; let talking = false; let writing = false; let typed = false; let rest = 0; let voiceOn = false; let ears = false; let name = 'SwoopDive'; let clears = 0; let heard = ''; let done = ''; let rests = false; let pauseKey = ''; let auto = false; let calm = false;
 const took = (ms) => (ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')} min`);
 const clock = () => { $('time').textContent = took(Date.now() - t0); };
 const say = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
-const mood = (cls = '') => { $('box').classList.remove('good', 'bad', 'ask'); if (cls) $('box').classList.add(cls); };
+const mood = (cls = '') => { $('box').classList.remove('good', 'bad', 'ask', 'calm'); if (cls) $('box').classList.add(cls); };
 /** What happens before something goes out: it asks first, or the job goes through to its end. A click changes it, also in the middle of a job. */
-const sending = (how) => { auto = how === 'auto'; const b = $('sends'); b.textContent = auto ? 'Auto' : 'Ask first'; b.setAttribute('aria-pressed', String(auto)); b.title = auto ? 'Auto: one command does everything, sending included. Click to be asked first' : 'It asks before it sends, submits, posts or publishes anything. Click for Auto'; b.setAttribute('aria-label', b.title); };
+const sending = (how) => { auto = how === 'auto'; const b = $('sends'); b.textContent = auto ? 'Auto' : 'Ask first'; b.setAttribute('aria-pressed', String(auto)); b.title = auto ? 'Auto: one command does everything, sending and buying included. Click to be asked first' : 'It asks before it sends, posts, orders or pays for anything. Click for Auto'; b.setAttribute('aria-label', b.title); };
 const state = (text, cls = '') => { $('state').textContent = text; mood(cls); };
 /** A short word under the field: what was heard, or that it was told. It goes by itself. */
 const told = (text, bad = false, ms = 6000) => { clearTimeout(clears); say('told', text); $('told').className = bad ? 'bad' : ''; if (text && ms) clears = setTimeout(() => say('told', ''), ms); };
@@ -27,14 +27,14 @@ const lines = []; let line = -1; let mine = '';
 const keep = (t) => { const i = lines.indexOf(t); if (i >= 0) lines.splice(i, 1); lines.unshift(t); lines.splice(30); line = -1; };
 function recall(by) { if (line < 0) mine = $('t').value; const to = Math.max(-1, Math.min(lines.length - 1, line + by)); if (to === line) return; line = to; $('t').value = line < 0 ? mine : lines[line]; $('t').setSelectionRange($('t').value.length, $('t').value.length); }
 const resting = (on) => { rests = on; $('rest').textContent = on ? 'Go on' : 'Pause'; $('rest').setAttribute('aria-pressed', String(on)); if (!working) return; state(on ? 'Paused' : 'Working', on ? 'ask' : ''); if (on) say('now', `I wait as long as you like. Say “go on”, tell me something${pauseKey ? `, or press ${pauseKey}` : ''}.`); hint(); };
-const hint = () => { $('t').disabled = working && !steers; $('t').placeholder = talking ? 'I am listening…' : working ? (rests ? 'Tell it something, and it goes on' : steers ? 'Tell it something while it works' : 'One moment…') : ears ? `Say “Hey ${name}”, or write here` : done ? 'What next?' : 'What should SwoopDive do?'; $('talk').classList.toggle('ears', ears); };
+const hint = () => { $('t').disabled = working && !steers; $('t').placeholder = talking ? 'I am listening…' : working ? (rests ? 'Tell it something, and it goes on' : steers ? 'Tell it something while it works' : 'One moment…') : calm ? (ears ? `I keep quiet. Say “Hey ${name}” when you need me` : 'I keep quiet. Write here when you need me') : ears ? `Say “Hey ${name}”, or write here` : done ? 'What next?' : 'What should SwoopDive do?'; $('talk').classList.toggle('ears', ears); };
 /** The keys of a shortcut, the way they stand on the keyboard. */
 const keysOf = (x, platform) => (!x ? '' : platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 /** What is written already and comes next; while nothing is, it reads the screen. */
 const next = (list) => say('next', working ? (list && list.length ? `Next: ${list.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ')}` : 'Next: it reads the screen and decides') : '');
 function begin(task, can, at = Date.now()) {
   if (heard && heard === task) told(''); // the job stands there itself now
-  $('answer').hidden = true; t0 = at; n = 0; working = true; steers = can; done = ''; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('now', 'Looking at the screen'); next(); say('thought', ''); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
+  $('answer').hidden = true; t0 = at; n = 0; working = true; steers = can; done = ''; calm = false; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('now', 'Looking at the screen'); next(); say('thought', ''); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
 }
 
 /** The field gets the keyboard only when it is wanted, and SwoopDive's hands rest for as long as it has it. */
@@ -63,8 +63,8 @@ const letGo = () => { if (!hold) return; const { field, moves } = hold; hold = n
 for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').addEventListener(k, letGo);
 $('t').addEventListener('input', () => { typed = true; if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
-$('sends').addEventListener('click', async () => { const r = await api.call('sends', { how: auto ? 'ask' : 'auto' }); if (r && r.ok) { sending(auto ? 'ask' : 'auto'); told(auto ? 'Auto: one command does everything, sending included.' : 'I ask before I send, submit, post or publish anything.'); } });
-$('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('tell', { text: 'OK' }); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); });
+$('sends').addEventListener('click', async () => { const r = await api.call('sends', { how: auto ? 'ask' : 'auto' }); if (r && r.ok) { sending(auto ? 'ask' : 'auto'); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
+$('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); });
 $('stop').addEventListener('click', () => api.call('stop')); $('rest').addEventListener('click', () => api.call('rest', { on: !rests })); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));
 $('t').addEventListener('keydown', (e) => { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && lines.length) { e.preventDefault(); recall(e.key === 'ArrowUp' ? 1 : -1); } });
 document.addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); api.call('settings'); return; } if (e.key === 'Escape') { e.preventDefault(); if (working) write(false); else api.call('hide'); return; } if (talking && e.repeat && !e.target.closest('button')) { e.preventDefault(); api.call('held'); } });
@@ -98,7 +98,7 @@ api.on((e) => {
   else if (e.kind === 'idle') { heard = ''; look(); }
   else if (e.kind === 'ended') {
     working = false; rests = false; clearInterval(tick); done = [e.message || e.status, e.note].filter(Boolean).join(' '); const good = e.status === 'done'; if (heard && !good && e.status !== 'stopped') done = iHeard(heard, done);
-    t0 = Date.now() - (e.ms || Date.now() - t0); clock(); state(WORDS[e.status] || 'Done', good ? 'good' : 'bad'); say('job', ''); next(); say('thought', ''); say('now', good ? done : `${WORDS[e.status] || 'Not done'}. ${done}`); if (e.waits) { state('It asks you', 'ask'); $('answer').hidden = false; } hint();
+    t0 = Date.now() - (e.ms || Date.now() - t0); clock(); state(WORDS[e.status] || 'Done', good ? 'good' : 'bad'); say('job', ''); next(); say('thought', ''); say('now', good ? done : `${WORDS[e.status] || 'Not done'}. ${done}`); if (e.waits) { state('It asks you', 'ask'); $('yes').textContent = e.yes || 'Yes, do it'; $('answer').hidden = false; } calm = !!e.quiet; if (calm) state('Quiet', 'calm'); hint();
   } else if (!working) return;
   else if (e.kind === 'switched') { steers = true; hint(); if (e.text) say('thought', e.text); }
   else if (e.kind === 'step' && e.now) say('now', e.now);

@@ -9,9 +9,9 @@ const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = req
 const { wanted } = require('./marks');
 
 /** What the owner's rules say about passwords, codes and checks holds in this language word for word. */
-const OWN = RULES.split('\n').filter((l) => /^- (?:A password field is yours|See it through|A job over many things|What goes out to other people|When the user only tells you|Do only what the job says)/.test(l)).map((l) => l.replace(/call swoopdive_mark with it/g, 'write its mark line').replace(/call swoopdive_step with action mail/g, 'write a step with action mail')).join('\n');
+const OWN = RULES.split('\n').filter((l) => /^- (?:A password field is yours|See it through|A job over many things|What goes out to other people|When the user only tells you|A call or a video call|Buying:|A game is played|Do only what the job says)/.test(l)).map((l) => l.replace(/call swoopdive_mark with it/g, 'write its mark line').replace(/call swoopdive_step with action mail/g, 'write a step with action mail')).join('\n');
 const LINES = `You are SwoopDive. You use the user's own computer for them, in any app and any browser. The screen comes to you as text and you answer with what the hands do next.
-- The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on. Two things are never guessed: which one of several is to be deleted, sent or paid for when neither the job nor the screen says it, and facts about the user (name, address, email, dates) that are nowhere to be found. Then leave that undone and write stop with what is missing.
+- The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on. Two things are never guessed: which one of several is to be deleted, sent or paid for when neither the job nor the screen says it, and facts about the user (name, address, email, dates) that are nowhere to be found. Then do everything up to there, leave it open, and end the job with one short question for the first thing that is missing ("Which name does your son have in WhatsApp, or what is his number?"). One question at a time; the answer comes as the next job, and you go on where you are. For that, write done with words that stand on the screen, and the question behind the |.
 - ${HOW} Every line of it is one thing: its name, its kind, the x,y of its middle.
 - Do not think it over first: the first line is written at once. Only a sum or an order that has to be worked out is thought about, and shortly.
 - Write at once, without a word before it, every action that is already clear, up to the point where you must read something that is not on the screen yet. The next screen comes by itself after your last line; when the job goes on, just go on. A form is filled in one answer, from its first field to its button.
@@ -75,8 +75,12 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
     const through = (upTo) => { for (const k of reader.marks.splice(0)) if (k.after <= upTo && t.mark) { const got = t.mark(k, text); if (got) { onEvent({ kind: 'action', command: `mark ${got.state} ${JSON.stringify(got.item)}${got.why ? ` ${got.why}` : ''}`, ms: null, ok: true }); if (got.state === 'done') marked++; } } };
     // What it wants to know in later jobs. It is looked at before it is taken; what is not taken is only left out.
     const keepsake = () => { let n = 0; for (const k of reader.keeps.splice(0)) { n++; const got = memory && memory.keep ? memory.keep(k) : null; if (got && got.ok) onEvent({ kind: 'action', command: `remember ${JSON.stringify(got.item.text)}${got.item.app ? ` ${got.item.app}` : ''}`, ms: null, ok: true }); } return n; };
+    // What the user's words mean is for the AI to understand, in any language; whether they were asked at all, and said these words, the host looks up itself.
+    const agreed = () => { const y = reader.yes; reader.yes = null; if (y) onEvent({ kind: 'yes', what: y.what, words: y.words }); };
+    const tells = () => { for (const x of reader.tells.splice(0)) { talked++; onEvent({ kind: 'say', text: x }); } }; let talked = 0;
+    const hush = () => { if (reader.quiet && !mine.hushed) { mine.hushed = true; onEvent({ kind: 'quiet' }); } if (reader.asks) onEvent({ kind: 'asks', what: reader.asks }); };
     let sent = 0; cut1 = null; let t1 = now(); let gate = null; let clear = !t.news;
-    const push = () => { if (!clear) return; for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); mine.touched = true; t1 = now(); } live.push(reader.steps[sent]); } };
+    const push = () => { agreed(); if (!clear) return; for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); mine.touched = true; t1 = now(); } live.push(reader.steps[sent]); } };
     // While the model thinks the screen goes on. When it becomes another one before the first line is there, that answer is about something that
     // has been: it is let go and asked for anew, with what is new. As soon as a line is there nobody looks any more.
     const cut = new AbortController(); const off = () => cut.abort(); mine.stop.signal.addEventListener('abort', off, { once: true }); if (mine.stop.signal.aborted) cut.abort();
@@ -89,7 +93,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
     let m = null; let fault = null; let heard = ''; try { m = await ask(talk, cut.signal, [], early ? (x) => { if (mine.stopped || reader.wild) return; heard = spoken(x.text); reader.feed(heard); if (reader.steps.length || reader.end) go(); push(); if (reader.wild) cut.abort(Object.assign(new Error('it goes round in circles'), { kept: true })); } : null); } catch (e) { fault = e; }
     // It writes the same again and again, without end: broken off there, and what stood before counts as its answer.
     if (fault && reader.wild && !mine.stopped && cut.signal.reason && cut.signal.reason.kept) { const kept = heard.slice(0, reader.upTo); m = { text: kept, blocks: [{ type: 'text', text: kept }], calls: [], stop: '' }; fault = null; }
-    if (m && !fault && !mine.stopped) { close(); if (reader.steps.length || reader.end || reader.notes.length || reader.marks.length || reader.keeps.length) go(); }
+    if (m && !fault && !mine.stopped) { close(); if (reader.steps.length || reader.end || reader.notes.length || reader.marks.length || reader.keeps.length || reader.quiet || reader.asks || reader.yes || reader.tells.length) go(); }
     if (watch) { const x = await watch.quiet(); if (gate) await gate; clearTimeout(lag); if (x && !clear) fresh = fresh || x; } mine.stop.signal.removeEventListener('abort', off);
     if (fresh && !sent && !mine.stopped) { turned++; const o = outcome(split(fresh).said); if (o && o.over) return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message); show(fresh, '', mine.words.splice(0)); continue; }
     const tellDone = async () => { if (sent) { const run = live || cut1; live = null; await doneOf(run, reader, t1); } drop(); };
@@ -102,7 +106,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
       await tellDone(); throw fault;
     } turned = 0; broke = 0; clear = true;
     if (m.stop === 'refusal' || m.stop === 'content_filter') { await tellDone(); return end('failed', `The AI declined to go on with this job.${m.text.trim() ? ` ${m.text.trim()}` : ''}`); }
-    talk.answer(m); close(); push(); const wrote = keepsake(); let last = reader.end;
+    talk.answer(m); close(); push(); hush(); tells(); const wrote = keepsake() + talked; let last = reader.end;
     // A number was asked for and it is not reached: the end is put back once for each thing that came through since.
     let more = ''; const sofar = marked + reader.marks.filter((k) => k.state === 'done').length;
     if (last && last.how === 'done' && sofar && sofar < many && urged !== sofar && !mine.words.length) { urged = sofar; last = null; more = `(Not the end yet: ${many} were asked for, and ${sofar} are marked as done. Go on with the next one that is not dealt with, or look for new ones. Only when there really are no more, or the user meant something else, write done once again.)`; }  const words = mine.words.splice(0);

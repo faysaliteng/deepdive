@@ -3,6 +3,7 @@
  * Words with a meaning of their own when they are spoken: "stop" in the languages of the speech models, and the name the
  * app answers to. A stop word only counts when nothing else is said: "stop the music" is a command.
  */
+const { latin, foreign } = require('./letters');
 const NAMES = require('./names');
 const STOP = [
   'stop', 'stop it', 'stop that', 'stop now', 'stop the job', 'stop everything', 'stop working', 'cancel', 'cancel it', 'cancel that', 'cancel the job', 'abort', 'halt', 'enough', "that's enough", // en
@@ -52,10 +53,17 @@ function hasStop(text) { const t = ` ${flat(text)} `; for (const s of STOPS) if 
  * "Hey sweep die". It needs the greeting: the bare name is a topic, not a call.
  */
 const SWOOP = "(?:k?s[wvu]?(?:oo|o|u|ou|uo|ee|eo|a|i)(?:p+|b)e?d?|s[lchtn]+oo?[pt]|s[lh]?oo[pt]|sloop|slope|sleep|swoo|wh?oops?|super|suop|swimm?[tp]?|smooth|свуп|суп|суип|сўп|сув|سووب|سوب|سوووب|स्वूप|सूप|स्वुप|সুপ|সোয়ুপ|স্যুপ|সোয়াপ|スウープ|スープ|スワップ|스웁|스우프|수프|스쿱)";
-const DIVE = "(?:d(?:ive|ives|ived|iver|ife|yve|aive|ay|rive|ie|ied|ies|ime|eif|ave)|дайв|даив|даиф|дайф|دايف|डाइव|ডাইভ|ダイブ|다이브)";
-const END = '(?=$|[\\s,.!?…:;"”-])';
+const DIVE = "(?:d(?:ive|ives|ived|iver|ife|yve|aive|ay|rive|ie|ied|ies|ime|eif|ave|iev|ite)|дайв|даив|даиф|дайф|دايف|डाइव|ডাইভ|ダイブ|다이브)";
+const END = '(?=$|[\\s,.!?…:;"”、。，！？،؟।-])';
 const HEY = '(?:hey|hei|hay|hi|ey|he|ok|okay|hé|hello|hallo|эй|хей|окей|هاي|हे|হে|嘿|ヘイ|ねえ|헤이|オーケー)';
-const WAKE = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])${HEY}[\\s,.!-]*${SWOOP}[\\s,.-]*${DIVE}${END}[\\s,.!?…:;"”-]*`, 'iu');
+const WAKE = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])${HEY}[\\s,.!、，،-]*${SWOOP}[\\s,.-]*${DIVE}${END}[\\s,.!?…:;"”、。，！？،؟।-]*`, 'iu');
+/** The same in any other script, by its sound: "हे सूपदायव", "হে শুব দাযই", "헤이스우 다이프", "Эй, Свобдев". Only where the text has letters that are not Latin, and only at its beginning. */
+const SAID = /^[^a-z]*(?:h+[aei]+[yi]*|e[yi]|oi|ok[aei]*[yi]?|hello|halo)[^a-z]*s+h?(?:[eu]*(?:[aeiou]?[wvb]+)?[uoaw][aeiou]*[ \-]*[pbfv]+h?[aeiou]*t?[aeiou]*[ \-]*d+h?(?:a+h?[iye]+|e+[iyv]|i+[vfb]|aev)[aeiouy]*[vfbpgw]*[aeu]{0,2}|[eu]*[wu]*[ou]+[ \-]*o?[ \-]*[dt]+a[iy]+[aeu]*[vbfp]+[aeiou]{0,2})(?![a-z])/;
+function bySound(text) {
+  if (!foreign(text)) return null; const l = latin(text); const m = SAID.exec(l.text); if (!m) return null; const at = m[0].length;
+  let i = at < l.from.length ? l.from[at] : l.end; if (at < l.from.length && l.from[at - 1] === i) { let k = at; while (k < l.from.length && l.from[k] === i) k++; i = k < l.from.length ? l.from[k] : l.end; } // not in the middle of a letter
+  return l.of.slice(i).replace(/^[\p{M}\s,.!?…:;"”、。，！？،؟।-]+/u, '').trim();
+}
 /** What else the name turns into: "Okay, so up dive", "Hey, who died? Open…", "Hey swoop. I've opened…". That counts only at the very start, and when a command follows; after what is clearly the name, nothing may follow as well. */
 const NEAR = new RegExp(`^[\\s.…-]*(?:hey|hei|hay|hi|ey|he|okay|ok|oh)[\\s,.!-]*(?:(${SWOOP}[\\s,.-]*(?:time|type|live|life|five|nine|knife|guy|i've|they've|the|they|da|di)|so,? ?(?:up|op|auf|ob) ?${DIVE}|so ?(?:updive|optive|opdive)|we ?dive)|s[wlh]?oop|who(?:'s)?[\\s,.-]+(?:died|dive|time|dived)|(?:so |we |she's )?(?:blue|book|root|mood|moon|woo|wood|good|you|whoo|we|so|or)[\\s,.-]*(?:${DIVE}|time|live|five))(?=$|[\\s,.!?…])[\\s,.!?…-]*(.*)$`, 'isu');
 /** How the greeting runs into the name with an accent: "His whoop dive", "Kswoop dive", "Face with dive", "Facebook Dive". No greeting stands there any more, so a command has to follow. */
@@ -67,8 +75,8 @@ const NEXT = /^(?:$|(?:please |can you |could you |now )*(?:open|opened|close|cl
 const hears = (s) => s.trim().replace(/^opened\b(?= (?:the|a|an|my|your)\b)/i, 'open').replace(/^(clos|start|stopp)ed\b/i, (x) => ({ closed: 'close', started: 'start', stopped: 'stop' })[x.toLowerCase()]);
 /* The name the user gave it ("Hey Minu"). The speech models write a name they do not know in their own way, "menu", "me new", "Minoo", so what counts is how it sounds. */
 const VOWEL = /[aeiou]/; const NEAR_BY = { b: 'p', d: 't', g: 'k', v: 'f', m: 'n', s: 'c' }; const near = (a, b) => NEAR_BY[a] === b || NEAR_BY[b] === a;
-/** A word by its sound, roughly: one letter for each sound, no matter how it is spelled. Other scripts stay as they are. */
-const sound = (s) => String(s).normalize('NFD').replace(/(?<=[a-z])\p{M}+/giu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '').replace(/x/g, 'ks').replace(/ph/g, 'f').replace(/qu/g, 'kv').replace(/c(?=[eiy])|z/g, 's').replace(/ck|[cq]/g, 'k').replace(/w(?=[aeiou])/g, 'v').replace(/^y(?=[aeiou])/, 'j')
+/** A word by its sound, roughly: one letter for each sound, no matter how it is spelled, in whatever script. */
+const sound = (s) => (foreign(s) ? latin(s).text : String(s)).normalize('NFD').replace(/(?<=[a-z])\p{M}+/giu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '').replace(/x/g, 'ks').replace(/ph/g, 'f').replace(/qu/g, 'kv').replace(/c(?=[eiy])|z/g, 's').replace(/ck|[cq]/g, 'k').replace(/w(?=[aeiou])/g, 'v').replace(/^y(?=[aeiou])/, 'j')
   .replace(/ee|ea|ie|y/g, 'i').replace(/oo|ou|ew|ue|eu/g, 'u').replace(/ai|ei|ey/g, 'e').replace(/au|aw|oa|ow/g, 'o').replace(/h/g, '').replace(/(.)\1+/gu, '$1').replace(/(?<=.{2}[^aeiou])e$/, '');
 /** How far two sounds are apart: a vowel for another counts half, a consonant whole. */
 function apart(a, b) {
@@ -103,6 +111,7 @@ const COMMAND = /^(?:please |now )*(?:open|close|start|stop|scroll|search|type|p
 function called(text) {
   if (own) { const mine = calledOwn(String(text || '').replace(/[’`´]/g, "'")); if (mine != null) return mine; }
   const t = String(text || ''); if (/^\W*swoop ?dive\W*$/i.test(t)) return ''; const m = WAKE.exec(t); if (m) { const rest = t.slice(m.index + m[0].length).trim(); return /^hi\b|^he\b/i.test(m[0].trim()) && rest && !NEXT.test(rest) ? null : rest; }
+  const said = bySound(t); if (said != null) return said;
   const s = t.replace(/[’`´]/g, "'"); const far = RUN_ON.exec(s); if (far && (far[1].trim() ? NEXT.test(far[1].trim()) : CLEAR.test(s))) return hears(far[1]); const bare = BARE.exec(s); if (bare) return hears(bare[1]);
   const n = NEAR.exec(s); if (!n) return null; const rest = n[2].trim(); if (rest && !n[1] && /^(?:how|what|can|could|call|look|tell|read|now|please)\b/i.test(rest)) return null; // someone of a name like it
   return rest ? (NEXT.test(rest) ? hears(rest) : null) : n[1] ? '' : null;
@@ -112,7 +121,7 @@ function called(text) {
 const HOW = /^(?:show me how|teach me|(?:can|could) you show me how|show how|zeig(?:e|en sie)? (?:mir|uns)(?: mal| bitte)*,? wie|montre(?:[- ]moi|z[- ]moi)? comment|(?:muéstrame|enséñame|muestra)(?: a)? c[oó]mo|(?:mostra|mostre|ensina)(?:[- ]me)? como\b|me (?:mostr[ae]|ensin[ae]) como\b|(?:mostrami|fammi vedere|insegnami) come\b|laat (?:me|mij)(?: even)? zien hoe|pokaż(?: mi)?,? jak|покажи(?:те)?(?: мне| мені)?,? (?:как|як)|bana .{2,80} (?:göster|öğret)|(?:ارني|علمني) كيف|मुझे (?:दिखाओ|दिखाइए|बताओ|सिखाओ) (?:कि )?कैसे|আমাকে (?:দেখাও|দেখান|শেখাও) (?:কীভাবে|কিভাবে)|(?:教我|告诉我怎么|给我演示)|.{2,80}(?:方法を(?:教えて|見せて)|やり方を)|.{2,80}(?:방법을?|하는 법을?) ?(?:알려|보여|가르쳐))/iu;
 const wantsShown = (text) => HOW.test(String(text || '').normalize('NFC').replace(/[أإآ]/g, 'ا').trim());
 
-const SCRIPT = [[/\p{Script=Bengali}/u, 'bn'], [/\p{Script=Devanagari}/u, 'hi'], [/\p{Script=Hangul}/u, 'ko'], [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'ja'], [/\p{Script=Han}/u, 'zh'], [/[іїєґ]/i, 'uk'], [/\p{Script=Cyrillic}/u, 'ru'], [/[پچژگ]/, 'fa'], [/\p{Script=Arabic}/u, 'ar'], [/\p{Script=Greek}/u, 'el'], [/\p{Script=Thai}/u, 'th']];
+const SCRIPT = [[/\p{Script=Tamil}/u, 'ta'], [/\p{Script=Telugu}/u, 'te'], [/\p{Script=Kannada}/u, 'kn'], [/\p{Script=Malayalam}/u, 'ml'], [/\p{Script=Gujarati}/u, 'gu'], [/\p{Script=Gurmukhi}/u, 'pa'], [/\p{Script=Hebrew}/u, 'he'], [/[ٹڈڑںے]/, 'ur'], [/\p{Script=Bengali}/u, 'bn'], [/\p{Script=Devanagari}/u, 'hi'], [/\p{Script=Hangul}/u, 'ko'], [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'ja'], [/\p{Script=Han}/u, 'zh'], [/[іїєґ]/i, 'uk'], [/\p{Script=Cyrillic}/u, 'ru'], [/[پچژگ]/, 'fa'], [/\p{Script=Arabic}/u, 'ar'], [/\p{Script=Greek}/u, 'el'], [/\p{Script=Thai}/u, 'th']];
 const COMMON = {
   en: 'the and is are was were to of in on for with it you your not this that has have done open now', de: 'der die das und ist sind war ein eine einen zu von mit auf für nicht ich du dein deine wurde fertig im den dem', fr: 'le la les et est sont un une des du de pour avec pas je tu vous votre dans sur fait ouvert au ce',
   es: 'el la los las y es son un una de del para con no que en tu su está hecho listo se al', pt: 'o a os as e é são um uma de do da para com não que em seu sua está feito no na', it: 'il la lo gli le e è sono un una di del della per con non che in tuo sua fatto è nel si', nl: 'de het een en is zijn van voor met niet ik je jouw op in dat deze klaar', pl: 'i jest są nie na w z do to się jak twój gotowe że o dla', tr: 've bir bu için ile değil var yok açık tamam çok ne sen',

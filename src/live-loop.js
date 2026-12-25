@@ -113,11 +113,18 @@ const HELD = 'A password field has the keyboard focus, so SwoopDive sends no pic
 const PAUSE_WORDS = { send: 'send this', pay: 'pay', delete: 'delete this', quit: 'quit', shell: 'run this command' };
 const HARD_SHELL = /\b(remove-item|del|erase|rd|format|diskpart|reg|sc|bcdedit|taskkill|(stop|restart)-(process|computer|service)|net\s+(user|localgroup|stop)|sudo|rm|rmdir|kill|killall|pkill|shutdown|reboot|dd|chmod|chown|git\s+(push|reset|clean)|npm\s+publish)\b/i;
 const PAY_WORDS = /\b(pay|buy|purchase|check ?out|subscribe|donate|place (an?|the|my|this) order|order (an?|some|me|one|two|\d+)|transfer (money|funds|\d|[$€£])|book (an?|the|me))\b/i;
-function needs(v, cmd, task) {
+/** `before`: what the user said in this talk before the job, the newest last: "buy me some tea" counts for the answers that follow it. `yes`: they were asked whether to buy it, and said yes. */
+function needs(v, cmd, task, { el = null, before = [], yes = false } = {}) {
   if (v.rule === 'browser-return') return 'allow'; // Return in a page: links and searches; a Send or Pay button has its own words
+  // On a checkout page only a button can cost something: writing the address, choosing the delivery and clicking into a field do not.
+  if (v.rule === 'checkout-page' && ((cmd.cmd === 'type' && !/\n/.test(String(cmd.text || ''))) || (cmd.cmd !== 'type' && el && !floorCategory(el.label) && /field|text ?area|combo|pop ?up|radio|check ?box|option|list|slider|switch/i.test(`${el.kind || ''} ${el.role || ''}`)))) return 'allow';
   // Nobody is asked anything, and what the task speaks of is done at once: the prompt is the permission. Money moves only when the task speaks of paying, and then with a moment to stop it.
   const all = partsOf(task);
-  if (v.category === 'pay') { if (/\bcart\b|\bbasket\b/i.test(v.reason) && !/check ?out|\bpay\b|\bbuy\b/i.test(v.reason)) return 'allow'; return all.some((x) => { const y = x.replace(/\b(transfer|deposit|subscribe)\b/gi, ' '); return (PAY_WORDS.test(x) || WANTS.pay.test(x) || mentions(y, 'pay')) && !bans(x, 'pay'); }) ? 'pause' : 'refuse'; }
+  if (v.category === 'pay') {
+    if (/\bcart\b|\bbasket\b/i.test(v.reason) && !/check ?out|\bpay\b|\bbuy\b/i.test(v.reason)) return 'allow'; const of = (x) => { const y = x.replace(/\b(transfer|deposit|subscribe)\b/gi, ' '); return PAY_WORDS.test(x) || WANTS.pay.test(x) || mentions(y, 'pay'); };
+    if (yes || all.some((x) => of(x) && !bans(x, 'pay'))) return 'pause'; if (all.some((x) => of(x))) return 'refuse';
+    for (const w of [...before].reverse()) { const p = partsOf(w).filter(of); if (p.length) return p.some((x) => !bans(x, 'pay')) ? 'pause' : 'refuse'; } return 'refuse'; // the last word about it counts
+  }
   if (v.category === 'shell') return HARD_SHELL.test(String(cmd.text || '')) && !told(cmd.text, task) ? 'pause' : 'allow';
   // Sending goes on without a stop. Deleting for good and quitting too, when the task speaks of it. What nobody spoke of, or what the task forbids, gets a moment in which it can be stopped.
   if (!forbids(task, v.category) && (v.category === 'send' || (['quit', 'delete'].includes(v.category) && all.some((x) => says(x, v.category))))) return 'allow';
@@ -157,7 +164,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
@@ -1167,8 +1174,9 @@ function createLiveLoop(deps = {}) {
       const care = pt && call.name === 'click' && !a.hover && (verdict.verdict === 'allow' || (verdict.verdict === 'confirm' && !verdict.category)) ? await careAt(native, el, pt).catch(() => null) : null;
       if (care) { const v = gate.decide({ ...input, element: { id: 'under', role: '', kind: 'button', enabled: true, actions: [], frame: care.frame, pid: el ? el.pid : undefined, label: care.word, value: '', placeholder: '', secure: false } }); if (v.verdict !== 'allow') { verdict = { ...v, tier: 'rules', reason: `This has no name; it ${care.say} ${v.reason}` }; log({ kind: 'looks_like', cmd: safe, category: v.category }); } }
       // "Ask before sending": what is ready stays open until the user says yes. The host knows whether they have.
-      if (asksFirst && !a.hover && sending.goesOut({ command: cmd, element: care && !(el && el.label) ? { label: care.word } : el, app: appInfo, focused, verdict }) && asksFirst()) {
-        auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'held', detail: { rule: 'asks-first' } }); log({ kind: 'asks_first', cmd: safe }); emit({ type: 'swoopdive', kind: 'asks_first', runId: r.runId, what: under || '' }); return finish({ ok: false, refused: true, reason: sending.HELD, under });
+      const goes = !a.hover && (asksFirst || saidBefore) ? sending.goesOut({ command: cmd, element: care && !(el && el.label) ? { label: care.word } : el, app: appInfo, focused, verdict }) : ''; const leave = goes && asksFirst ? asksFirst(goes) : false;
+      if (leave === true) {
+        auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'held', detail: { rule: 'asks-first', kind: goes } }); log({ kind: 'asks_first', cmd: safe }); emit({ type: 'swoopdive', kind: 'asks_first', runId: r.runId, goes, what: under || '' }); return finish({ ok: false, refused: true, reason: goes === 'pay' ? sending.HELD_PAY : sending.HELD, under });
       }
       if (r.tried && !(call.name === 'click' && el && el.frame && spot(el.frame) === r.tried)) r.tried = ''; // only two clicks in a row mean that nothing helped; the next page may have its field in the same place
       if (approvals === 'task' && verdict.rule === 'secure-field' && call.name === 'click' && el && el.frame && r.tried !== spot(el.frame)) {
@@ -1213,7 +1221,7 @@ function createLiveLoop(deps = {}) {
       if (approvals === 'task') {
         // "OK" alone says nothing: the window around it does.
         if (verdict.verdict === 'allow' && call.name === 'click' && !a.hover && el && YES.test(String(el.label || '').trim())) { const about = dialogWords(); const cat = about ? floorCategory(about) : null; if (cat === 'delete' || cat === 'pay') verdict = { ...verdict, verdict: 'confirm', rule: 'dialog', category: cat, reason: about.slice(0, 160) }; }
-        if (verdict.verdict === 'confirm') { let n = needs(verdict, cmd, r.words); if (n === 'pause' && r.passed.has(verdict.category) && !forbids(r.words, verdict.category)) n = 'allow'; verdict = n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n, grave: ['send', 'delete', 'quit'].includes(verdict.category) }; }
+        if (verdict.verdict === 'confirm') { let n = needs(verdict, cmd, r.words, { el: el || focused, before: saidBefore ? saidBefore() : [], yes: leave === 'yes' }); if (n === 'pause' && r.passed.has(verdict.category) && !forbids(r.words, verdict.category)) n = 'allow'; verdict = n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n, grave: ['send', 'delete', 'quit'].includes(verdict.category) }; }
         // The reviewer's look costs seconds: it runs alongside, and a refusal stops the run.
         if (judge && ['allow', 'pause'].includes(verdict.verdict)) Promise.resolve(judge.judge(input)).then((v) => {
           if (!v || v.tier === 'rules' || v.verdict === 'allow') return;
@@ -1791,4 +1799,4 @@ function describeCall(c) {
   }
 }
 
-module.exports = { createLiveLoop, TOOLS, instructions, startText, describeCall, streamError, holdOf, lastOfWay };
+module.exports = { createLiveLoop, needs, TOOLS, instructions, startText, describeCall, streamError, holdOf, lastOfWay };

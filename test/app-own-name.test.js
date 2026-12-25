@@ -96,3 +96,10 @@ test('own name: the part is fetched once there is such a name, and a stop is res
   const d = desk({ callName: 'Diva' }, async () => { throw new Error('No network.'); }); d.voice.apply(); await rest(5); assert.ok(d.events.some((e) => e.kind === 'voice_get' && /network/.test(e.error))); d.voice.apply(); await rest(5); assert.strictEqual(d.got.length, 2, 'tried again the next time');
   const e = desk({ callName: 'Diva', voice: false }); e.voice.apply(); await rest(5); assert.deepStrictEqual(e.got, [], 'voice is off: nothing is fetched');
 });
+
+test('the name in every script: what the speech models write for "Hey SwoopDive" in other languages is known by its sound, and what follows is the order', () => {
+  const { called, nameIs } = require('../app/lib/words'); const { latin } = require('../app/lib/letters'); nameIs('SwoopDive');
+  for (const [t, rest] of [['हे सूपदायव मेरे बेते को फोन करो।', 'मेरे बेते को फोन करो।'], ['हेसवुपदाइव मेरे बेते को फोन करो', 'मेरे बेते को फोन करो'], ['हे स्वूप डाइव', ''], ['হে শুব দাযই আমার ছেলেকে ফোন করো', 'আমার ছেলেকে ফোন করো'], ['হে সুপ্ত ডাইগ।', ''], ['হে সুপ ডাইভ, একটা মেইল লেখো', 'একটা মেইল লেখো'], ['هاي سووب دايف، اتصل بابني', 'اتصل بابني'], ['ヘイスープダイブ、息子に電話して。', '息子に電話して。'], ['헤이스우 다이프 아들에게 전화해줘', '아들에게 전화해줘'], ['Эй, Свобдев, позвони моему сыну.', 'позвони моему сыну.']]) assert.strictEqual(called(t), rest, t);
+  for (const t of ['हे भगवान, ये क्या हो गया', 'हे सुप्रिया, दादी को बुलाओ', 'हे शिव, दया करो', 'हैलो शुभम, देव कहाँ है', 'হে শুভ, দাও আমাকে', 'হে শুভ, দয়া করো', 'হাই সবাই, দেখা হবে', 'হে সুপ্রিয় বন্ধু, কেমন আছো', '헤이 수지, 다시 전화해', 'ヘイ、すぐ出して', 'Эй, Света, дай мне это', 'Эй, Софа, девочка моя', 'Эй, собака, дай лапу', 'هاي سوسن، ديري بالك', '嘿，小宝，带我去']) assert.strictEqual(called(t), null, t);
+  nameIs('Diva'); assert.strictEqual(called('हे दीवा, मेरे बेटे को फोन करो'), 'मेरे बेटे को फोन करो'); assert.strictEqual(called('হে দিভা, আমার ছেলেকে ফোন করো'), 'আমার ছেলেকে ফোন করো'); nameIs('SwoopDive'); assert.strictEqual(latin('नमस्ते').text, 'namaste');
+});

@@ -20,13 +20,19 @@ const MODELS = {
     config: (d) => ({ transducer: { encoder: path.join(d, 'encoder.int8.onnx'), decoder: path.join(d, 'decoder.int8.onnx'), joiner: path.join(d, 'joiner.int8.onnx') }, tokens: path.join(d, 'tokens.txt'), modelType: 'nemo_transducer' }),
   },
   precise: {
-    name: 'Precise', about: '45 languages, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish. Better with single words.', languages: [...EU, 'ar', 'bn', 'hi', 'ja', 'ko', 'tr', 'zh', 'af', 'bs', 'ca', 'ceb', 'eu', 'fa', 'fil', 'id', 'is', 'mk', 'ms', 'nb', 'sq', 'sr', 'th', 'vi', 'yue'], credit: 'Rumble-2-Flash by Reson8, Apache 2.0',
+    name: 'Precise', about: '49 languages, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish. Better with single words.', languages: [...EU, 'ar', 'bn', 'hi', 'ja', 'ko', 'tr', 'zh', 'af', 'bs', 'ca', 'ceb', 'eu', 'fa', 'fil', 'id', 'is', 'mk', 'ms', 'nb', 'sq', 'sr', 'th', 'vi', 'yue'], credit: 'Rumble-2-Flash by Reson8, Apache 2.0',
     file: 'sherpa-onnx-rumble-2-flash-int8-2026-12-04.tar.bz2', bytes: 559668201, sha256: 'c79f486d5a042af4c1ab7b53e481422fa7692a02a5f3bc8985e2c984439d1c41',
     files: under('sherpa-onnx-rumble-2-flash-int8-2026-12-04', { LICENSE: 11358, 'conv_frontend.onnx': 44147300, 'encoder.int8.onnx': 177181270, 'decoder.int8.onnx': 426401381, 'tokenizer/added_tokens.json': 1639, 'tokenizer/config.json': 2710, 'tokenizer/generation_config.json': 162, 'tokenizer/merges.txt': 1075910, 'tokenizer/special_tokens_map.json': 4264, 'tokenizer/tokenizer.json': 7422837, 'tokenizer/tokenizer_config.json': 13640, 'tokenizer/vocab.json': 1961918 }),
     config: (d, hotwords) => ({ qwen3Asr: { convFrontend: path.join(d, 'conv_frontend.onnx'), encoder: path.join(d, 'encoder.int8.onnx'), decoder: path.join(d, 'decoder.int8.onnx'), tokenizer: path.join(d, 'tokenizer'), hotwords }, tokens: '' }),
   },
+  world: {
+    name: 'Worldwide', about: 'More than 1,600 languages, also Gujarati, Hebrew, Kannada, Marathi, Nepali, Punjabi, Swahili, Tamil, Telugu, Urdu and Yoruba. Writes without commas and full stops, and needs about 2.5 GB of memory while it listens.', languages: null, credit: 'Omnilingual ASR 1B by Meta, Apache 2.0',
+    file: 'sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05.tar.bz2', bytes: 787296506, sha256: 'f4deae6e6cbf4ca785b89eaa3836156581208bf977ea2e6d7ae84d7efcfc3a40',
+    files: under('sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05', { LICENSE: 581, 'model.int8.onnx': 1032239439, 'tokens.txt': 90630 }),
+    config: (d) => ({ omnilingual: { model: path.join(d, 'model.int8.onnx') }, tokens: path.join(d, 'tokens.txt') }),
+  },
 };
-/** Hears whether someone speaks (Silero VAD, MIT). Comes with either model. */
+/** Hears whether someone speaks (Silero VAD, MIT). Comes with every model. */
 const VAD = { file: 'silero_vad.int8.onnx', bytes: 212860, sha256: 'c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20' };
 /** Tells voices apart, for "Answer only to my voice": downloaded when the user turns that on. CAM++ by the 3D-Speaker project, Apache 2.0. */
 const WHO = { file: '3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx', bytes: 28281165, sha256: '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b', host: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/', credit: 'Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0' };
