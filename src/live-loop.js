@@ -1326,7 +1326,7 @@ function createLiveLoop(deps = {}) {
       }
       // "Export", and a name the user gave for it was typed nowhere so far: that is told before it is pressed, once for each name. A wrong file is not made first and put right afterwards.
       if (call.name === 'click' && !a.hover && r.names.length && engine && exact.keeps(el)) {
-        const v = await appSnapshot(); const front = v && frontWindows(v); const web = v && gate.isBrowser(v.app) && (v.elements || []).some((e) => e.page); const g = v && exact.gaps({ names: r.names, snap: v, mine: (e) => front.has(e) && (!web || !!e.page), told: a.inAdvance ? new Set(r.namesTold) : r.namesTold, button: el });
+        const v = await appSnapshot(); const front = v && frontWindows(v); const web = v && gate.isBrowser(v.app) && (v.elements || []).some((e) => e.page); const g = v && exact.gaps({ names: r.names, snap: v, mine: (e) => front.has(e) && (!web || !!e.page), told: a.inAdvance ? new Set(r.namesTold) : r.namesTold, button: el, words: r.words });
         if (g) { log({ kind: 'names_open', cmd: safe, names: g.missing.length }); return finish({ ok: false, refused: true, reason: a.inAdvance ? 'this is not done in advance' : hide(exact.gapWords(g, el.label)), under }); }
       }
       if (r.tried && !(call.name === 'click' && el && el.frame && spot(el.frame) === r.tried)) r.tried = ''; // only two clicks in a row mean that nothing helped; the next page may have its field in the same place
