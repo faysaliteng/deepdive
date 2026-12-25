@@ -107,19 +107,21 @@ This one is shown four times faster; its clock is not.
 
 ### Whole talks, with corrections in the middle
 
-One order after the other, typed into the bar, "Ask first" on. Version 0.10.1 on a Mac (M4) with Claude Sonnet 5.6 on a Claude plan, one filmed run each on 25 December 2026. The mail page, the
+One order after the other in the bar, "Ask first" on; typed, but for Hindi and Bengali. Version 0.10.1 on a Mac (M4) with Claude Sonnet 5.6 on a Claude plan, one filmed run each on 25 December 2026. The mail page, the
 chat, the shop, the people and the card were made up for the test; Blender and LibreOffice are the real programs. We wrote the tests ourselves. The films are on [swoopdive.com](https://swoopdive.com).
 
 | The talk | Checks | Time, all orders |
 | --- | --- | --- |
 | **Mail**, 11 orders: open it, answer Lena, no, much warmer, "not my sister, my brother Tom", now send it, one more thing for her, answer Omar, and at the end one with "Auto" | 18 of 18 | 130 s |
-| **In Hindi:** call my son (it asks who that is), hang up, write to Priya, sign in at a shop, two packets of Assam tea, the address, the card, "buy it" | 25 of 25 | 163 s |
-| **In Bengali:** the same | 26 of 26 | 171 s |
+| **In Hindi:** call my son (it asks who that is), hang up, write to Priya, sign in at a shop, two packets of Assam tea, the address, the card, "buy it" | 26 of 26 | 161 s |
+| **In Bengali:** the same | 27 of 27 | 183 s |
 | **Blender:** a table out of cubes, the top brown and the legs black, "no, leave the legs white", save it | 6 of 6 | 165 s |
 | **A picture for a video in LibreOffice Draw:** dark blue page, the title, "20 minutes, not 10", yellow and bold, a red circle, save it | 6 of 6 | 201 s |
 
 These are the runs after repairs. Earlier ones had real faults: a mail that went out before anybody had said so, a card number that was misheard and put right by guessing, shapes that were not drawn.
-Hindi and Bengali spoken by a computer voice, before the last repairs: 25 of 26 and 23 of 27.
+
+The Hindi and Bengali orders were spoken by a computer voice. SwoopDive's own speech model turned them into text before the run, and the run got them as they were heard, with the mistakes. Of the card's 16 digits
+it had heard 18 in Hindi and 14 in Bengali: it did not enter them and asked again. That second time the card was typed, like the sign-in and the addresses of the pages. Spoken, before the last repairs: 25 of 26 and 23 of 27. Typed: 25 of 25 in 163 s and 26 of 26 in 171 s.
 
 ### On Windows
 
@@ -672,7 +674,7 @@ Also off until you turn it on, under *Settings, SwoopDive talks back*: never, wh
 
 - **Ten natural voices**, five female and five male, in 31 languages: Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian,
   Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
-- **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there.
+- **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there, measured alone. In a live scene with the AI it began to speak 1.2 to 2.2 s after the end of a job.
 - **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads, if your system has one for that language. If it has none, SwoopDive tells you so once and shows its answers in writing.
 - **It is a computer's voice, not a person's.** The voices are Supertonic 3 by Supertone, under the Open RAIL-M licence. It forbids, among other things, to deceive or harass people with them or to pretend to be somebody without their consent. The app shows that before the download, and the
   whole text is in [app/licenses](app/licenses/supertonic-3-openrail-m.txt).
