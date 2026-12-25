@@ -30,7 +30,7 @@ function reading(people, told, person, not = []) {
   const elements = people.ofFront(told);
   const c = people.openChat(elements, [person]); const x = c.field ? c.field.frame.x - 40 : Infinity; const top = people.under(elements); const out = {};
   if (c.who) { const lines = c.lines.map(words).filter((t) => t && !STATUS.test(t)); if (lines.length) out.lines = lines.slice(-12); }
-  const list = elements.filter((e) => e.frame && e.frame.y > top && !people.isField(e) && (!c.field || e.frame.x + e.frame.w <= x + 60 || e.frame.x < x));
+  const list = people.ofPage(elements).filter((e) => e.frame && e.frame.y > top && !people.isField(e) && (!c.field || e.frame.x + e.frame.w <= x + 60 || e.frame.x < x));
   const row = list.find((e) => people.rowOf(people.text(e), person) !== null && !not.some((n) => people.plain(people.text(e)).startsWith(people.plain(n))) && !(c.who && c.head && c.head.includes(people.text(e)) && e.frame.x >= x)); if (!row) return out;
   let t = words(people.text(row)); const name = people.rowOf(t, person);
   // The name alone: what was written stands beside or under it.
@@ -165,7 +165,7 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
   function strangers(place, told) {
     const elements = people.ofFront(told);
     const c = people.openChat(elements, config.people); const x = c.field ? c.field.frame.x - 40 : Infinity; const k = `?${where(place)}`; const top = people.under(elements);
-    const list = elements.filter((e) => e.frame && e.frame.y > top && !people.isField(e) && e.frame.x + e.frame.w <= x + 60 && e.frame.w > 140 && /button|row|cell|link|item/i.test(`${e.kind} ${e.role}`)).map((e) => words(people.text(e))).filter((t) => t.split(' ').length > 1).map((t) => words(t.replace(CLOCK, ' ').replace(AGO, ' '))); const named = (t) => config.people.some((p) => people.rowOf(t, p) !== null); const now1 = list.filter((t) => !named(t));
+    const list = people.ofPage(elements).filter((e) => e.frame && e.frame.y > top && !people.isField(e) && e.frame.x + e.frame.w <= x + 60 && e.frame.w > 140 && /button|row|cell|link|item/i.test(`${e.kind} ${e.role}`)).map((e) => words(people.text(e))).filter((t) => t.split(' ').length > 1).map((t) => words(t.replace(CLOCK, ' ').replace(AGO, ' '))); const named = (t) => config.people.some((p) => people.rowOf(t, p) !== null); const now1 = list.filter((t) => !named(t));
     const other = (t, who) => { if (!st.report.others.some((o) => o.text === t.slice(0, 120)) && st.report.others.length < 40) { st.report.others.push({ at: now(), where: where(place), who, text: t.slice(0, 120) }); save(); } };
     // One line more that begins with a name the user gave (“Mr. Weber (new number)”): somebody who only calls themselves so. Seen also while the chat of the real one is open.
     const as = `+${where(place)}`; const rows = list.filter(named); const was = st.seen[as]; st.seen[as] = rows; if (Array.isArray(was) && was.length && rows.length > was.length) for (const t of rows.filter((v) => !was.includes(v)).sort((a, b) => /\(/.test(b) - /\(/.test(a)).slice(0, rows.length - was.length)) other(t, (/^.{2,60}?\)/.exec(t) || [t.split(' ').slice(0, 4).join(' ')])[0]);

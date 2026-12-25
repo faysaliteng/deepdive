@@ -9,7 +9,7 @@ const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unr
 
 /** @param {object} o { core, make: () → an agent, sleep?, now?, open?(url), makeWay?(points): the own floating window lets the click through, host?: its process, limit?: how long one look may take } */
 function createHands({ core, make, sleep = wait, now = Date.now, open = null, makeWay = null, host = 0, limit = 20000 }) {
-  const { rowOf, ofFront, openChat, callState, calls, text, isField, finds, under, named, plain } = core.people; const { hostOf } = core.fence;
+  const { rowOf, ofFront, ofPage, openChat, callState, calls, text, isField, finds, under, named, plain } = core.people; const { hostOf } = core.fence;
   let agent = null; let beside = ''; let line = Promise.resolve(); const the = () => agent || (agent = make());
   /** With a pointer of their own where the system has that: the keys go to the app they are meant for, whichever window has the keyboard, our own question too. */
   const aside = (f) => async () => { const n = the().native; const on = typeof n.beside === 'function' && typeof n.person === 'function'; if (on) await n.beside(true, { host }); try { return await f(); } finally { beside = ''; if (on) { try { await n.beside(false); } catch (_) {} } } };
@@ -45,14 +45,14 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null, ma
     for (const t0 = now(); now() - t0 < 15000;) { await sleep(500); v = await see(place); if (v.ok && v.elements.length > 8) return v; } return v;
   }
   let searched = ''; // the field to search in keeps the last name: it is taken out before the next one is typed, or nobody else would be found
-  const rows = (v, person) => { const near = ofFront(v.elements); const top = under(near); const c = openChat(near, [person]); const x = c.field ? c.field.frame.x - 40 : Infinity; return near.filter((e) => e.frame && e.frame.y > top && !isField(e) && e.frame.x < x && rowOf(text(e), person) !== null); };
+  const rows = (v, person) => { const near = ofFront(v.elements); const top = under(near); const c = openChat(near, [person]); const x = c.field ? c.field.frame.x - 40 : Infinity; return ofPage(near).filter((e) => e.frame && e.frame.y > top && !isField(e) && e.frame.x < x && rowOf(text(e), person) !== null); };
   /** The chat with this person, open. A row whose name goes on ("Rahul Mehra Office") is tried and left again: only the headline counts. */
   async function chat(place, person) {
     let v = await front(place); if (!v.ok) return v; const is = () => { const c = openChat(v.elements, [person]); return c.who ? { ok: true, chat: c, view: v } : null; }; let r = is(); if (r) return r;
     const settle = async (ms = 3000) => { for (const t0 = now(); now() - t0 < ms;) { await sleep(250); v = await see(place); r = v.ok && is(); if (!r && v.part) { v = await see(place, { whole: true }); r = v.ok && is(); } if (r) return r; } return null; };
     const tried = new Set(); const others = []; const all = async () => { for (let i = 0; i < 4; i++) { const next = rows(v, person).filter((e) => !tried.has(text(e))).sort((a, b) => Number(named(text(b), person)) - Number(named(text(a), person)))[0]; if (!next) return null; tried.add(text(next)); try { await press(next); } catch (_) { continue; } const ok = await settle(); if (ok) return { ...ok, others }; const h = ((openChat(v.elements || [], [person]).head) || []).find((t) => rowOf(t, person)); if (h) others.push(h); } return null; };
     r = await all(); if (r) return r; if (v.part) { v = await see(place, { whole: true }); r = (v.ok && is()) || (v.ok && await all()); if (r) return r; } const part = () => (v.part || v.pass ? { pass: true } : {});
-    const near = ofFront(v.elements); const find = near.find((e) => isField(e) && finds(e) && e.frame.y > under(near) && !/address|url/i.test(text(e))); if (!find) return { ...no(`no chat with ${person.name} was found in ${place.page || place.app}`), others, ...part() };
+    const near = ofFront(v.elements); const find = ofPage(near).find((e) => isField(e) && finds(e) && e.frame.y > under(near) && !/address|url/i.test(text(e))); if (!find) return { ...no(`no chat with ${person.name} was found in ${place.page || place.app}`), others, ...part() };
     try { await press(find, 'click'); await sleep(200); if (String(find.value || '').trim() || searched) { await the().native.key({ combo: `${process.platform === 'darwin' ? 'cmd' : 'ctrl'}+a` }); await sleep(80); } searched = person.name; await the().native.type({ text: person.name }); } catch (_) { return later('the field to search in did not take the name'); } await sleep(1200); v = await see(place, { whole: true }); r = await all(); return r || { ...no(`no chat with ${person.name} was found in ${place.page || place.app}`), others, ...part() };
   }
   /** Beside the person the keys go to that app itself, whichever one is in front. */

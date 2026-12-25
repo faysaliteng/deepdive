@@ -190,6 +190,16 @@ test('people: a link in the bar of the page is not the headline of the chat; onl
   // Beside the field, not above it to the right: a headline that is a button counts too.
   assert.strictEqual(of(chat('', ['Mr. Weber'], [place('r', 'Lena', 'button', 900, 150, 110)])).who, null);
 });
+// Live, with Safari's sidebar open: the page was narrower, its link "Home" stood 55 points right of the field, and it was taken for the headline. The chat was open, but the name was typed into the sidebar's own field to search in, and the answer was refused.
+test('people: in a narrow page the link in the bar stands close to the field, and is still not the headline', () => {
+  const W = { name: 'Mr. Weber' }; for (const gap of [0, 12, 55, 59, 60, 200]) { const x = 320 + 640 + gap; const list = [place('f', 'Type a message', 'field', 320, 700, 640, 40), place('h', 'Mr. Weber', 'text', 330, 190, 200), place('l', 'Hello', 'text', 330, 260, 300), place('home', 'Home', 'link', x, 96, 44), place('home1', 'Home', 'text', x, 98, 44, 20)]; assert.strictEqual(core.people.openChat(list, [W]).who, W, `gap ${gap}`); assert.strictEqual(core.people.openChat(list.map((e) => (e.id === 'h' ? { ...e, label: 'Lena' } : e)), [W]).who, null, `gap ${gap}: somebody else`); }
+});
+test('hands: nothing is typed or pressed in the sidebar of the browser itself, also when an entry there has the name of the person', async () => {
+  for (const known of [true, false]) {
+    const { w, c } = desk(); const all = w.elements; const who = known ? 'Mr. Weber' : 'Somebody Else'; w.elements = () => [place('web', 'Talkie', 'web area', 10, 80, 1200, 900), ...all().map((e) => (e.id === 'bar' ? e : { ...e, page: true })), place('side', 'Search Reading List', 'field', 2, 100, 200, 28), place('mark', who, 'button', 2, 140, 200, 24)];
+    const h = createHands({ core, make: () => w.agent(), sleep: async (ms) => { c.t += ms; }, now: c.now }); const a = await h.write(PLACE, { name: who }, 'Please call me back.'); assert.strictEqual(!!a.ok, known, a.why); assert.ok(!w.pressed.some((id) => id === 'side' || id === 'mark'), w.pressed.join(' ')); assert.strictEqual(w.sent.length, known ? 1 : 0);
+  }
+});
 test('people: of two browser windows on top of each other only the front one counts; in other apps a chat may have a window of its own', () => {
   const x = desk(); around(x.w, { back: 'Priya' }); x.w.open = 'Mr. Weber'; const all = x.w.elements(); const c = core.people.openChat(all, [WEBER, { name: 'Lena' }]); assert.strictEqual(c.who, WEBER); assert.strictEqual(c.field.id, 'msg'); assert.ok(c.lines.some((l) => /Good morning/.test(l)) && !c.lines.includes('Notes for this version'), c.lines.join('|')); assert.match(reading(core.people, all, { name: 'Priya' }).row, /See you on Sunday/);
   const app = [place('m1', 'Priya See you', 'button', 30, 150, 270, 58, { windowIndex: 1 }), place('m2', 'Chats', 'heading', 30, 100, 200, 24, { windowIndex: 1 }), place('f', 'Type a message', 'field', 320, 700, 640, 40, { windowIndex: 2 }), place('h', 'Priya', 'text', 330, 150, 200, 24, { windowIndex: 2 }), place('l', 'Hello', 'text', 330, 260, 200, 24, { windowIndex: 2 })]; assert.strictEqual(core.people.openChat(app, [{ name: 'Priya' }]).who.name, 'Priya');
