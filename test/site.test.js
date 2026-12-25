@@ -47,6 +47,15 @@ test('the list of films is in order', () => {
   assert.ok(F.some((f) => f.there), 'no film at all');
 });
 
+test('a film never carries the words of another run', () => {
+  const one = Object.values(films()).find((x) => x.there); const now = films([], [{ ...one, file: '0000000000' }])[one.id]; assert.equal(now.there, false); assert.equal(now.other, true); assert.equal(films([], [{ ...one, file: undefined }])[one.id].there, true);
+});
+
+test('captions leave out what was said before the film, and in the seconds that are cut out of it', () => {
+  const v = captions({ seconds: 20, start: 10, speed: 2, gap: [20, 30], talk: [{ at: 3, you: 'before' }, { at: 12, you: 'first' }, { at: 25, you: 'in the gap' }, { at: 32, it: 'after' }] });
+  assert.ok(!/before|in the gap/.test(v), v); assert.match(v, /00:00:01\.000 --> 00:00:06\.000\nYou: first/); assert.match(v, /00:00:06\.000 --> .*\nSwoopDive: after/);
+});
+
 test('a film says how fast it is shown, and the page is whole without any film', () => {
   built({}, (dir, read) => { for (const f of Object.values(films())) if (f.there) { const cut = read('index.html').split(`data-film="${f.id}"`)[1].split('</figure>')[0]; assert.ok(cut.includes(f.speed > 1 ? `>${f.speed}× faster<` : '>Real time<'), f.id); assert.ok(fs.existsSync(path.join(dir, 'films', `${f.id}.vtt`)), f.id); } });
   built({ without: site('films.json').films.map((f) => f.id) }, (dir, read, pages) => {

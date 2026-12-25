@@ -58,7 +58,7 @@ function createService(o) {
   /** What a job that ended with a question waits for: 'pay', 'send', or '' when it is about something else. */
   /** It could not go on without something only the user knows, and asks for it: that is a question, not a job that went wrong. */
   const asksBack = (e) => (e && ['failed', 'asked'].includes(e.status) && !e.code && !!sending && sending.asks(e.message) ? { ...e, status: 'done' } : e);
-  const waitsFor = (x) => (!x || x.status !== 'done' ? '' : x.held === 'pay' || x.asks === 'pay' || (sending.asks(x.said) && sending.costs(x.said)) ? 'pay' : x.held || x.asks || (sending.asks(x.said) && sending.says(x.said)) ? 'send' : sending.asks(x.said) ? 'ask' : '');
+  const waitsFor = (x) => (!x || x.status !== 'done' ? '' : sending.waitsFor(x));
   // A password that stands in a job goes to the job and nowhere else: not to the windows, the history or the saved jobs.
   const hide = (t) => (core.secrets ? core.secrets.hide(t, busy ? busy.secrets : []) : String(t || '')); const vault = o.vault || (core.createVault ? core.createVault() : null);
   const send = (e) => { if (busy && busy.rests && ['started', 'action', 'doing', 'next'].includes(e.kind)) hands(true); if (QUIET.has(e.kind)) return; if (e.kind === 'action' && e.ok === false) e = { ...e, ...toRead(e.why) }; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'ended') { e = asksBack(e); if (e.status === 'done' && sending && sending.asks(e.message)) e = { ...e, question: true }; } if (e.kind === 'ended' && busy && e.status === 'done' && asking()) { const w = waitsFor({ status: 'done', held: still(), asks: busy.asks, said: e.message }); if (w === 'pay' || (w === 'send' && !busy.sends)) e = { ...e, waits: w, yes: sending.yes(w, langOf(e.message)) }; } if (e.kind === 'ended' && busy && busy.quiet) e = { ...e, quiet: true }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
@@ -95,7 +95,7 @@ function createService(o) {
   /** For one job: what it is told, and where what it writes down goes. */
   function remembers(task) {
     if (!learns()) return null; let n = 0; const mine = busy;
-    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, [task, ...(mine ? mine.words : []), ...talked().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n')))) };
+    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, [task, ...(mine ? mine.words : []), ...talked().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n'), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
   const toolsFor = () => { const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, asksFirst, saidBefore, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
@@ -229,7 +229,7 @@ function createService(o) {
   const LONGEST = 12 * 3600000; const FIND = /^\W*(?:search|such|(?:re)?cherch|busca|pesquis|cerca)/i; const WEB = /google|\bweb\b|internet|online|\bin rete\b/i;
   async function runAI(task, app, spoken, open) {
     const more = context(spoken, open, task, ['openai', 'gemini'].includes(who())); const known = remembers(task); const kept = learns() ? memory.like(task) : null; const before = () => (kept ? [kept] : []);
-    const after = (out) => { if (!learns() || !out) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && ['done', 'failed'].includes(out.status) && out.actions) memory.missed(kept.id); return out; };
+    const after = (out) => { if (!learns() || !out) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && (out.status === 'failed' || (out.status === 'done' && !(sending && sending.waitsFor({ said: out.message }) === 'ask'))) && out.actions) memory.missed(kept.id); return out; };
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = '';
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;

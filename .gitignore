@@ -9,3 +9,12 @@ site/dist/
 __pycache__/
 *.tgz
 site/films/s/
+site/films/mail.*
+site/films/hindi.*
+site/films/bengali.*
+site/films/blender.*
+site/films/thumbnail.*
+site/films/voice.*
+site/films/chess.*
+site/films/windows.*
+site/films/portrait.*

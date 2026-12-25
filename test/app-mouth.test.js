@@ -2,7 +2,7 @@
 require('./helpers/seal');
 /** The natural voices: what is said with them, in which pieces, how it is stopped, and when the computer's own voice reads instead. */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
-const { createMouth, pieces, VOICES, TONES, SPEAKS } = require('../app/lib/mouth'); const { TALK, createModels } = require('../app/lib/models'); const { createStore, DEFAULTS } = require('../app/lib/store'); const { createVoice } = require('../app/lib/voice');
+const { createMouth, pieces, VOICES, TONES, SPEAKS, noVoice } = require('../app/lib/mouth'); const { TALK, createModels } = require('../app/lib/models'); const { createStore, DEFAULTS } = require('../app/lib/store'); const { createVoice } = require('../app/lib/voice');
 const rest = (ms = 0) => new Promise((r) => setTimeout(r, ms)); const temp = () => fs.mkdtempSync(path.join(os.homedir(), 'mouth-'));
 function desk({ has = true, ...settings } = {}) {
   const x = { posts: [], events: [], spawned: 0, killed: 0 }; const s = { talks: 'always', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', voice: true, voiceLanguage: '', callName: 'SwoopDive', ...settings }; x.s = s;
@@ -45,4 +45,13 @@ test('mouth: in the app: said with the natural voice, stopped when the user talk
   const voice = createVoice({ store, service: { busy: () => false, say: async () => ({}), stop: async () => {} }, models: { stop() {}, has: () => false, list: () => [], busy: () => null, config: () => ({}) }, spawn: () => ({ postMessage() {}, on() {}, kill() {} }), emit: (e) => events.push(e), mic() {}, mouth });
   voice.aloud({ kind: 'started', task: 't' }); voice.aloud({ kind: 'ended', status: 'done', message: 'The mail is ready. Shall I send it?' }); assert.deepStrictEqual(said, [{ text: 'The mail is ready. Shall I send it?', lang: 'en' }]); assert.ok(!events.some((e) => e.kind === 'speak'));
   voice.aloud({ kind: 'started', task: 't' }); assert.strictEqual(hushed, 1, 'the next job silences it'); voice.aloud({ kind: 'ended', status: 'done', message: 'মেইল তৈরি হয়েছে।' }); assert.strictEqual(events.filter((e) => e.kind === 'speak').length, 1); store.set({ talks: 'off' }); assert.ok(voice.sample().ok); assert.match(said.pop().text, /Shall I send it\?/); voice.close();
+});
+
+test('talking back: a language the computer has no voice for is said in writing, once, and never read by another language\'s voice', () => {
+  assert.match(noVoice('bn'), /no voice for Bangla|no voice for Bengali/); const ui = fs.readFileSync(path.join(__dirname, '../app/ui/app.js'), 'utf8'); const src = ui.slice(ui.indexOf('function speak('), ui.indexOf('/** The natural voices come as sound'));
+  const run = (voices, lang) => { const calls = []; const said = []; const synth = { getVoices: () => voices, speak: (u) => said.push(u), pending: false };
+    new Function('speechSynthesis', 'SpeechSynthesisUtterance', 'api', 'quietAgain', `${src}; speak({ text: 'x', lang: ${JSON.stringify(lang)} });`)(synth, function U(text) { this.text = text; }, { call: (...a) => calls.push(a) }, () => {}); return { calls, said }; };
+  const en = { localService: true, lang: 'en-US', default: true }; const fil = { localService: true, lang: 'fil-PH' }; const nb = { localService: true, lang: 'nb-NO' }; const far = { localService: false, lang: 'bn-IN' };
+  assert.deepStrictEqual(run([en, far], 'bn'), { calls: [['speaking', { text: '', none: 'bn' }]], said: [] }); assert.strictEqual(run([en, nb], 'no').said[0].voice, nb); assert.strictEqual(run([en, fil], 'fi').calls[0][1].none, 'fi');
+  assert.strictEqual(run([], 'bn').said.length, 1, 'the list of voices comes a moment late: then the system chooses'); assert.strictEqual(run([en], 'en').said[0].voice, en);
 });

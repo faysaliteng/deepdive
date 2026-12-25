@@ -33,10 +33,10 @@
     if ('sound' in fig.dataset) { const b = make('button', { type: 'button', className: 'hear', textContent: 'Sound on' }); b.onclick = () => { v.muted = !v.muted; b.textContent = v.muted ? 'Sound on' : 'Sound off'; if (!v.muted) v.play(); }; a.after(b); }
     a.before(v); v.addEventListener('playing', () => fig.classList.add('playing'), { once: true }); fig.video = v; if (asked) v.focus({ preventScroll: true }); return v;
   };
-  // The words go along: in the talk beside the film, or in a line below it. Never over the picture, where the bar is.
+  // The words go along: in the talk below the film, whose list follows unless the reader is in it, or in a line below it. Never over the picture, where the bar is.
   const follow = (fig, v, t) => {
     const said = all('.talk li[data-at]', fig.closest('.scene') || make('p')); t.track.mode = 'hidden';
-    if (said.length) { v.addEventListener('timeupdate', () => { let on = null; for (const l of said) if (Number(l.dataset.at) <= v.currentTime) on = l; for (const l of said) l.classList.toggle('now', l === on); }); return; }
+    if (said.length) { const list = said[0].parentNode; let was = null; v.addEventListener('timeupdate', () => { let on = null; for (const l of said) if (Number(l.dataset.at) <= v.currentTime) on = l; if (on === was) return; was = on; for (const l of said) l.classList.toggle('now', l === on); if (on && !list.matches(':hover,:focus')) list.scrollTo({ top: on.offsetTop - 60, behavior: calm ? 'auto' : 'smooth' }); }); return; }
     const top = !!fig.closest('.hero'); const line = fig.querySelector('.cue') || make('p', { className: 'cue', ariaHidden: 'true' }); if (!line.parentNode) fig.querySelector('.screen').after(line); const words = top ? line.lastElementChild : line;
     t.track.addEventListener('cuechange', () => { const c = t.track.activeCues && t.track.activeCues[0]; if (c) words.textContent = c.text; });
     if (top) v.addEventListener('loadedmetadata', () => { v.currentTime = Number(fig.dataset.from) || 0; }, { once: true });

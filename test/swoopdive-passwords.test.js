@@ -193,3 +193,16 @@ test('a password field says how many dots it shows, never what it holds', () => 
   const raw = (value) => ({ app: { name: 'Safari', pid: 7 }, nodes: [{ i: 0, p: -1, d: 0, role: 'AXWindow', x: 0, y: 0, w: 500, h: 400 }, { i: 1, p: 0, d: 1, role: 'AXTextField', subrole: 'AXSecureTextField', title: 'Password', value, x: 10, y: 90, w: 100, h: 20 }] }); const of = (v) => buildSnapshot(raw(v)).elements.find((e) => e.secure);
   assert.strictEqual(of('•••••••').dots, 7); assert.strictEqual(of('secret1').dots, undefined); assert.ok(!JSON.stringify(of('secret1')).includes('secret1')); assert.ok(!/7/.test(renderSnapshot(buildSnapshot(raw('•••••••'))).replace(/\d+,\d+/g, '')));
 });
+
+test('the code of a place and a telephone number behind it are no secret and no card number, a PIN is one', () => {
+  const s = require('../src/secrets'); const same = (x) => { assert.strictEqual(s.hide(x), x); assert.deepStrictEqual(s.given(x), []); };
+  for (const x of ['पता भर दिया है (आशा मेहरा, 12 गांधी रोड, पुणे 411001, 9876543210); भुगतान कार्ड से?', '12 Gandhi Road, Pune 411001, 98765 43210. Pay by card?', 'पुणे, पिन कोड 411001 है, मोबाइल 98765 43210', 'PIN code 411001, mobile 98765 43210', '12 Gandhi Road, Pune, PIN 411001', '12 গান্ধী রোড, পুনে, পিন কোড 411001']) same(x);
+  for (const x of ['my PIN is 482113', 'PIN: 482113, phone 98765 43210', 'My phone PIN is 482113', 'I live in Pune city. My PIN is 482113', 'my address: 4 Hill Road, door PIN 482113', 'मेरा पिन 482113 है', 'আমার পিন 482113']) { assert.ok(!s.hide(x).includes('482113'), x); assert.deepStrictEqual(s.given(x), ['482113'], x); }
+  for (const x of ['card 4242 4242 4242 4242, 082029', 'card 4111 1111 111, 11111', 'card 42424242, 42424242', 'my card 378282, 246310, 005']) assert.ok(!/\d{4}[ ,]+\d{4}|378282|42424242/.test(s.hide(x)), s.hide(x));
+});
+test('a password is covered also when its thing stands between: "the password of the router is …"', () => {
+  const s = require('../src/secrets');
+  for (const [x, v] of [['The PIN of my phone is 482113', '482113'], ['The password of the router is blue77sky', 'blue77sky'], ['password for wifi: blue77sky', 'blue77sky'], ['Das Passwort für den Router ist Blau77', 'Blau77'], ['le mot de passe de la box est bleu77', 'bleu77'], ['The password for the shop is mango-tree-7, sign in there', 'mango-tree-7']]) { assert.ok(!s.hide(x).includes(v), x); assert.deepStrictEqual(s.given(x), [v], x); }
+  for (const x of ['The password for the site is on the yellow note', 'Write the password of the router into the form', 'I changed the password for my mail in 2024', 'The password for room 12 is new', 'Reset the password for sam@example.org: click the link']) { assert.strictEqual(s.hide(x), x); assert.deepStrictEqual(s.given(x), []); }
+  const long = `${'the password of the thing for the other thing of a house and '.repeat(3000)}.`; const t0 = Date.now(); s.hide(long); assert.ok(Date.now() - t0 < 1500, `${Date.now() - t0} ms`);
+});

@@ -58,4 +58,6 @@ function createMouth({ store, models, spawn, emit, idleMs = 5 * 60000, waitMs = 
     quit, close() { clearTimeout(late); texts.clear(); from = Infinity; quit(); },
   };
 }
-module.exports = { createMouth, pieces, VOICES, TONES, SPEAKS };
+/** The computer has no voice for this language: the user is told, instead of waiting for a sound. */
+const noVoice = (lang) => `This computer has no voice for ${new Intl.DisplayNames(['en'], { type: 'language' }).of(lang)}, so I only write it. Its system settings may offer one to add.`;
+module.exports = { createMouth, noVoice, pieces, VOICES, TONES, SPEAKS };
