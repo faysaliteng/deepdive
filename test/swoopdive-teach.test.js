@@ -70,3 +70,11 @@ test('hands: a thin light line that was drawn is not drawn a second time with th
   };
   assert.deepStrictEqual(await run(() => true), ['own']); assert.deepStrictEqual((await run((o) => !!o.lend)).slice(0, 2), ['own', 'lent']);
 });
+
+test('drawing: a picture that changes without a word is told as that, with the picture, and is no standstill', async () => {
+  const run = async (draws) => {
+    const w = k.screen([T('Canvas', 100, 40)]); w.parts.native.drag = async () => { if (draws) w.touch(); return { ok: true }; }; let n = 0;
+    const f = k.claude([...Array.from({ length: 12 }, (_, i) => () => { n++; return `drag ${100 + i * 9} 200 > ${140 + i * 9} 260\n`; }), 'done Canvas | Drawn.\n']); const d = k.claudeDriver(f, w.tools); const t0 = Date.now(); const r = await d.run({ task: 'draw twelve lines', onEvent() {} }); await w.tools.close(); return { r, n, asked: f.asked, ms: Date.now() - t0, waits: w.waits };
+  };
+  const a = await run(true); assert.deepStrictEqual([a.r.status, a.n], ['done', 12]); assert.match(a.asked[1], /the words and controls are the same as on screen 1, but the picture has changed\./); assert.match(a.asked[1], /\[PICTURE\]/); assert.ok(!a.asked.some((x) => /changes nothing/.test(x))); assert.ok(a.waits.every((x) => x[0] <= 300), JSON.stringify(a.waits));
+});

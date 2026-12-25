@@ -325,10 +325,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const mine = run().catch(() => null); glance = mine; mine.then(() => { if (glance === mine) glance = null; }); return { done: mine, quiet: () => { off = true; return mine; } };
   }
   async function call(name, a = {}) {
-    if (glance) await glance;
+    if (glance) await glance; const had = toldAt;
     post = []; const out = await does(name, a); const f = caller.view(); if (out && out.hand && !inWords) delete out.isError; if (post.length && out && out.content && out.content[0]) out.content[0].text += ` ${post.join(' ')}`;
     // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
-    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
+    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
     return out;
   }
   const LEFT_OPEN = /no step came/; // nobody ended it: the chat was silent for a while, perhaps because the user had the mouse
