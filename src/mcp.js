@@ -145,7 +145,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (!job) return say('No job is running. Call swoopdive_start first.', true);
     if (caller.pending()) { if (name !== 'look') return say('The step before is not finished; this one was not done. Call swoopdive_step with "look" to wait for it.', true); return answer(); }
     const from = Date.now(); kinOf(name, args); caller.command(name, args); // refused when the job has ended by itself: the answer is then how it ended
-    const out = await answer(['wait', 'react'].includes(name) && Number(args.ms) >= 10000 ? { ...o, ms: Math.min(120000, Number(args.ms)) + 8000 } : o);
+    const out = await answer(['wait', 'react'].includes(name) && Number(args.ms) >= 10000 ? { ...o, ms: Math.min(120000, Number(args.ms)) + 8000 } : inWords && name === 'type' && String(args.text || '').length > 1000 ? { ...o, ms: stepMs + String(args.text).length * 30 } : o); // a whole script is typed for minutes
     // After a deed a row of lights begins anew, and what lights up right after it is the answer to it. A click that was not done, on a button that is still off, leaves the row as it is.
     if (!['look', 'wait'].includes(name) && !out.isError) { lights.list = []; lights.after = from + 400; } return out;
   }

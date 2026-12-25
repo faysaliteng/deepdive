@@ -1697,7 +1697,7 @@ function sameStep(call) {
 function cardText(t) { const s = String(t || ''); const v = s.replace(/\r?\n/g, ' ⏎ ').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '�').trim(); return v.length > 600 ? `${v.slice(0, 400)} … ${v.slice(-180)} (${s.length} characters)` : v; }
 
 /** The longest text of one step. */
-const LONGEST = 12000;
+const LONGEST = 30000;
 /** What the system itself puts on a window: a program that shows no more than this draws the rest on its own. */
 const OF_WINDOW = /^AX(?:Close|Minimize|Zoom|FullScreen)Button$|^AXWindow$/;
 

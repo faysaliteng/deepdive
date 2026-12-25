@@ -177,7 +177,7 @@ test('live: code stands in an editor as it was written, whatever the editor inde
     assert.strictEqual(editor(hands(pc), before), `${before}${code}def f():\n    return 1`); await pc.end();
   }
   const pc = computer({ front: APP }); await pc.begin('write'); const c = await pc.do('type', { text: 'Dear Kim,\n\nsee you on Friday.\nLena' }); assert.ok(!c.note); assert.strictEqual(hands(pc).filter((x) => x[0] === 'key').length, 0); await pc.end();
-  const long = computer({ front: APP }); await long.begin('write'); assert.strictEqual((await long.do('type', { text: `a = 1\n${'    b = 2\n'.repeat(900)}` })).ok, true); assert.match((await long.do('type', { text: 'x'.repeat(12001) })).reason, /longer than 12000/); await long.end();
+  const long = computer({ front: APP }); await long.begin('write'); assert.strictEqual((await long.do('type', { text: `a = 1\n${'    b = 2\n'.repeat(900)}` })).ok, true); assert.match((await long.do('type', { text: 'x'.repeat(30001) })).reason, /longer than 30000/); await long.end();
 });
 
 test('gate: scripts fetched and run, wiping commands and codes sent to the user in all their spellings; harmless words do not pause', () => {
