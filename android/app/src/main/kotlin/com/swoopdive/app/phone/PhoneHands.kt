@@ -32,7 +32,11 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
 
     private fun key(window: Int, node: Int) = window.toLong() shl 32 or node.toLong()
 
-    override fun read(): Reading {
+    /** For the test build: what each part of a step takes. */
+    private inline fun <T> timed(what: String, f: () -> T): T { val w = Desk.watch ?: return f(); val t = SystemClock.uptimeMillis(); try { return f() } finally { w.part(what, SystemClock.uptimeMillis() - t) } }
+
+    override fun read(): Reading = timed("read") { look() }
+    private fun look(): Reading {
         control.check()
         val b = s.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
         units = Units(b.width(), b.height()); val map = HashMap<Long, AccessibilityNodeInfo>(); val hide = ArrayList<Area>()
@@ -61,6 +65,7 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
         val r = Rect()
         fun go(n: AccessibilityNodeInfo, parent: Int, deep: Int) {
             if (out.size >= 2500 || deep > 70) return
+            if (out.size and 15 == 0) control.check() // an app that answers slowly must not keep Stop waiting
             if (!n.isVisibleToUser && parent >= 0) return
             n.getBoundsInScreen(r); val a = Area(units.told(r.left), units.told(r.top), units.told(r.right), units.told(r.bottom)); val id = out.size
             val secret = n.isPassword; if (secret) hide += a
@@ -78,11 +83,11 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
         go(root, -1, 0)
     }
 
-    override fun calm(mostMs: Int) {
+    override fun calm(mostMs: Int) = timed("calm") {
         val end = SystemClock.uptimeMillis() + mostMs; val from = SystemClock.uptimeMillis()
         while (SystemClock.uptimeMillis() < end) {
             val still = SystemClock.uptimeMillis() - s.changedAt
-            if (still >= 110 && SystemClock.uptimeMillis() - from >= 60) return
+            if (still >= 110 && SystemClock.uptimeMillis() - from >= 60) return@timed
             control.nap(30)
         }
     }
@@ -110,14 +115,14 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
 
     override fun open(app: String): String? = apps.open(app)
 
-    override fun point(x: Int, y: Int) { box.leave(listOf(units.real(x) to units.real(y))); pointer.go(units.real(x), units.real(y)); control.check() }
+    override fun point(x: Int, y: Int) { box.leave(listOf(units.real(x) to units.real(y))); timed("point") { pointer.go(units.real(x), units.real(y)) }; control.check() }
 
     override fun tap(x: Int, y: Int, holdMs: Int, times: Int): Boolean {
         point(x, y)
         val rx = units.real(x); val ry = units.real(y); val g = GestureDescription.Builder(); val p = Path().apply { moveTo(rx, ry) }
         val ms = if (holdMs > 0) holdMs.toLong() else 45L
         repeat(times) { g.addStroke(GestureDescription.StrokeDescription(p, it * 130L, ms)) }
-        pointer.press(true); val ok = box.through(listOf(rx to ry)) { s.gesture(g.build(), ms + times * 130L + 2500) }; pointer.press(false)
+        pointer.press(true); val ok = timed("press") { box.through(listOf(rx to ry)) { s.gesture(g.build(), ms + times * 130L + 2500) } }; pointer.press(false)
         control.check(); return ok
     }
 
@@ -150,7 +155,7 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
 
     override fun setText(t: Thing, text: String): Boolean {
         val n = node(t) ?: return false; pointer.go(units.real(t.x), units.real(t.y)); pointer.writes(true)
-        try { return put(n, text).also { SystemClock.sleep(60) } } finally { pointer.writes(false) }
+        try { return timed("write") { put(n, text) } } finally { pointer.writes(false) }
     }
 
     override fun insert(text: String): Boolean {
@@ -164,6 +169,20 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
             n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply { putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, a + text.length); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, a + text.length) })
             return true
         } finally { pointer.writes(false) }
+    }
+
+    override fun replace(text: String): Boolean = timed("replace") { anew(text) }
+    private fun anew(text: String): Boolean {
+        pointer.writes(true)
+        try {
+            if (Build.VERSION.SDK_INT >= 33) s.inputMethod?.let { m -> val c = m.currentInputConnection; if (c != null && m.currentInputStarted) { c.performContextMenuAction(android.R.id.selectAll); SystemClock.sleep(40); c.commitText(text, 1, null); return true } }
+            return focus()?.let { put(it, text) } ?: false
+        } finally { pointer.writes(false) }
+    }
+
+    override fun roll(s: Scroller, way: Way): Boolean {
+        val n = nodes[key(s.window, s.node)] ?: return false; val a = when (way) { Way.DOWN -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN; Way.UP -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP; Way.LEFT -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT; Way.RIGHT -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT }
+        return n.performAction(a.id) || n.performAction(if (way == Way.DOWN || way == Way.RIGHT) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
     }
 
     override fun press(key: Key): Boolean = when (key) {

@@ -21,6 +21,10 @@ class ScreenTest {
         val s = tree { field("First name"); text("E-mail:"); field(""); text("Phone", Area(10, 300, 90, 330)); field("", area = Area(100, 296, 380, 336)) }.screen()
         assertEquals("First name", one(s, "first name", true).name); assertTrue(one(s, "E-mail", true).field); assertEquals(316, one(s, "Phone", true).y); assertTrue(Names.find(s, "Street", true) is Names.Found.None)
     }
+    @Test fun `a field by the label that stands in it`() {
+        val t = Tree(); t.field("").let { f -> t.text("First name", Area(30, 66, 120, 90), f) }; t.field("", "Lind").let { f -> t.text("Last name", Area(30, 112, 120, 124), f); t.text("Lind", Area(30, 126, 120, 146), f) }; val s = t.screen()
+        assertEquals(listOf("First name", "Last name"), s.things.filter { it.field }.map { it.name }); assertEquals("Lind", s.things.first { it.name == "Last name" }.value); assertTrue(Names.find(s, "First name", true) is Names.Found.One)
+    }
     @Test fun `a password is never read`() { val s = tree { field("Password", "secret-1", secret = true) }.screen(); val t = s.things.single(); assertEquals(Kind.PASSWORD, t.kind); assertEquals("(filled in, not shown)", t.value); assertFalse(ScreenTalk().tell(s).contains("secret-1")) }
     @Test fun `what lies under a question cannot be used`() {
         val page = tree { button("Behind") }.window(active = false, id = 1); val ask = Tree().apply { button("OK", Area(100, 300, 200, 340)) }.window(id = 2, area = Area(50, 250, 350, 450))

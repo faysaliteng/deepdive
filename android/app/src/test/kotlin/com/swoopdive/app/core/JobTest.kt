@@ -65,6 +65,17 @@ class JobTest {
         assertTrue(run("Save Kim", ai, control = c).done); assertEquals("Kimberly 1", saved); assertTrue(ai.asked[1].contains("her name is Kimberly"))
     }
     @Test(timeout = 30000) fun `it scrolls to what is out of sight`() { assertTrue(run("Open entry 27", ScriptAi("open Settings\nclick Entry 27\ndone Wi-Fi | Done.")).done); assertEquals("Entry 27", saved) }
+    @Test(timeout = 30000) fun `it does not pull at a map that lies in the way`() {
+        val map = Area(230, 900, 400, 1380); val p = PaperPhone(mapOf<String, Pair<String, Page.() -> Unit>>("Places" to ("com.example.places" to { list((1..30).map { "Entry $it" }, 12) { saved = it }; picture("Map", map) }))); p.keeps = { map.has(it.x, it.y) }
+        val ai = ScriptAi("open Places\nclick Entry 27\ndone Entry 27 | Done."); assertTrue(Job("x", p, ai, rules, Control(Mode.AUTO)).run().done); assertEquals("Entry 27", saved); assertEquals(0, p.kept); assertFalse(p.did.any { it.startsWith("roll") })
+    }
+    @Test(timeout = 30000) fun `when the page takes every pull for itself Android moves it`() { phone.keeps = { true }; assertTrue(run("Open entry 27", ScriptAi("open Settings\nclick Entry 27\ndone Entry 27 | Done.")).done); assertEquals("Entry 27", saved); assertTrue(phone.did.any { it == "roll DOWN" }) }
+    @Test(timeout = 20000) fun `a text that shows late is not written twice`() {
+        phone.lag = 4; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved); assertFalse(phone.did.toString(), phone.did.any { it == "replace" || it == "insert" })
+    }
+    @Test(timeout = 20000) fun `a field that ignores the text gets it by the keyboard, in place of what stood there`() {
+        phone.lag = 100000; phone.texts["first"] = "Old"; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)
+    }
     @Test(timeout = 20000) fun `a switch that is on already is left alone`() { wifi = true; assertTrue(run("Wi-Fi on", ScriptAi("open Settings\non Wi-Fi\ndone Wi-Fi | It is on.")).done); assertTrue(wifi); assertFalse(phone.did.any { it.startsWith("tap") }) }
     @Test(timeout = 20000) fun `what is not there is told, with what is near`() {
         val ai = ScriptAi("open Chat\nclick Delete everything\nclick Send", "stop Not there."); run("x", ai, Mode.AUTO); assertFalse(sent); assertTrue(ai.asked[1], ai.asked[1].contains("nothing here is called \"Delete everything\"") && ai.asked[1].contains("Delete chat") && ai.asked[1].contains("Done: the first 1"))

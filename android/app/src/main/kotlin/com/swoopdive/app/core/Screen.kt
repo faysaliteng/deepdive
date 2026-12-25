@@ -180,7 +180,7 @@ object ScreenReader {
                 val big = a.size() > whole.size() * 0.6
                 val words = inner.mapNotNull { c -> c.text.ifBlank { c.desc }.trim().ifEmpty { null } }.distinct()
                 if (big && !n.editable && (holds || words.size > 6)) { continue }
-                val name = when { n.editable || n.password -> fieldName(n, at, kids); own.isNotEmpty() -> own; else -> words.firstOrNull() ?: "" }
+                val name = when { n.editable || n.password -> fieldName(n, at, kids, words.firstOrNull { it != n.text.trim() } ?: ""); own.isNotEmpty() -> own; else -> words.firstOrNull() ?: "" }
                 val more = (if (n.editable) emptyList() else words.filter { it != name && !own.contains(it) }).joinToString(" · ").let { if (n.state.isNotBlank() && n.range == null && !checks(n, switch)) listOf(it, n.state).filter(String::isNotEmpty).joinToString(" · ") else it }
                 inner.forEach { used.add(it.id) }
                 val c = switch ?: n
@@ -213,9 +213,9 @@ object ScreenReader {
             else -> Kind.ENTRY
         }
     }
-    /** The name of a field: what it says of itself, or the label it stands in. */
-    private fun fieldName(n: Node, at: Map<Int, Node>, kids: Map<Int, List<Node>>): String {
-        if (n.desc.isNotBlank()) return n.desc.trim(); if (n.hint.isNotBlank()) return n.hint.trim()
+    /** The name of a field: what it says of itself, the label that stands in it, or the one it stands in or beside. */
+    private fun fieldName(n: Node, at: Map<Int, Node>, kids: Map<Int, List<Node>>, inside: String): String {
+        if (n.desc.isNotBlank()) return n.desc.trim(); if (n.hint.isNotBlank()) return n.hint.trim(); if (inside.isNotEmpty()) return inside
         val p = at[n.parent] ?: return ""; if (p.hint.isNotBlank()) return p.hint.trim()
         return kids[p.id].orEmpty().filter { it.id != n.id && !control(it) && it.text.isNotBlank() && it.area.cy <= n.area.b }.minByOrNull { Math.abs(it.area.cy - n.area.cy) + Math.abs(it.area.l - n.area.l) }?.text?.trim() ?: ""
     }

@@ -19,6 +19,10 @@ interface Hands {
     fun setText(t: Thing, text: String): Boolean
     /** Where the keyboard writes. */
     fun insert(text: String): Boolean
+    /** Puts this text into the field that has the keyboard, in place of everything that stands in it. */
+    fun replace(text: String): Boolean
+    /** Android itself is asked to move this part of the page on, without a finger. */
+    fun roll(s: Scroller, way: Way): Boolean
     fun press(key: Key): Boolean
     fun setTo(t: Thing, value: Float): Boolean
     /** Told after every line that was carried out, and how long it took from the look at the screen to its end. */
@@ -110,7 +114,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
             control.gate()
             val m = s.main ?: break
             if (!m.upright || !(if (down) m.forward else m.backward)) break
-            val was = s.print; swipe(s, m.area, if (down) Way.DOWN else Way.UP, 0.7); s = guarded(screen())
+            val was = s.print; s = swipe(s, m.area, if (down) Way.DOWN else Way.UP, 0.7)
             hit(s, name, field)?.let { t -> return if (inSight(s, t)) s to t else { hands.calm(400); val again = guarded(screen()); again to (hit(again, name, field) ?: t) } }
             if (s.print == was) break
         }
@@ -167,9 +171,11 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         t = f ?: (if (c.aim is Aim.Name) (Names.find(s, c.aim.name, true) as? Names.Found.One)?.thing else s.at(p.x, p.y)?.takeIf { it.field }) ?: throw Fail("no field opened when it was pressed")
         allowed(rules.type(t, text, given()), s)
         val said = t.name
-        fun now(): Thing? { hands.calm(250); s = screen(); return s.focus ?: s.things.firstOrNull { it.field && it.name == said } }
-        var ok = hands.setText(t, text); var v = now()
-        if (!right(v, text)) { hands.press(Key.SELECT_ALL); ok = (if (text.isEmpty()) hands.press(Key.DELETE) else hands.insert(text)) || ok; v = now() }
+        fun now(): Thing? { s = screen(); return s.focus ?: s.things.firstOrNull { it.field && it.name == said } }
+        // A page in a browser takes the text at once and says so only a moment later. Who writes again too early has it there twice.
+        fun settled(): Thing? { val end = System.nanoTime() + 1_000_000_000L; while (true) { val v = now(); if (right(v, text) || System.nanoTime() > end) return v; control.nap(50) } }
+        var ok = hands.setText(t, text); var v = settled()
+        if (!right(v, text)) { val again = hands.replace(text); if (again) v = settled(); ok = ok || again }
         if (!ok) throw Fail("the field \"$said\" takes no text")
         if (v != null && !right(v, text)) remarks += "The field \"$said\" says now \"${v.value}\"."
         if (enter) enter()
@@ -222,17 +228,38 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         val area = c.at?.let { p -> s.scrollers.filter { it.area.has(p.x, p.y) }.minByOrNull { it.area.size() }?.area ?: Area(0, p.y - s.h / 4, s.w, p.y + s.h / 4) }
             ?: (if (side) s.scrollers.filter { !it.upright || it.area.h > s.h / 3 }.maxByOrNull { it.area.size() }?.area else s.main?.area) ?: Area(0, s.h / 5, s.w, s.h * 4 / 5)
         val was = s.print; var left = c.screens
-        while (left > 0.02) { control.gate(); val before = s.print; swipe(s, area, c.way, minOf(0.7, left)); left -= 0.7; s = guarded(screen()); if (s.print == before) break }
+        while (left > 0.02) { control.gate(); val before = s.print; swipe(s, area, c.way, minOf(0.7, left)).also { s = it }; left -= 0.7; if (s.print == before) break }
         if (s.print == was) remarks += "Scrolling moved nothing: this is the end, or it does not scroll that way."
     }
-    /** One pull of the finger that lets go only when it rests, so that nothing rolls on. */
-    private fun swipe(s: Screen, area: Area, way: Way, part: Double) {
+    /**
+     * One pull of the finger that lets go only when it rests, so that nothing rolls on. It begins where nothing lies that would take the pull for itself: a card
+     * to drag, a map, a drawing, a slider. When the page stays where it is all the same, Android is asked to move it. Gives the screen as it is then.
+     */
+    private fun swipe(s: Screen, area: Area, way: Way, part: Double): Screen {
         // Not from the very edge: there the phone takes the finger for Back or Home.
-        val a = area.cut(Area(s.w / 12, s.h / 14, s.w * 11 / 12, s.h * 13 / 14)); if (a.empty) return
-        val side = way == Way.LEFT || way == Way.RIGHT; val d = ((if (side) a.w else a.h) * part / 2).toInt()
-        val x = a.cx; val y = a.cy
-        val (from, to) = when (way) { Way.DOWN -> Pt(x, y + d) to Pt(x, y - d); Way.UP -> Pt(x, y - d) to Pt(x, y + d); Way.RIGHT -> Pt(x + d, y) to Pt(x - d, y); Way.LEFT -> Pt(x - d, y) to Pt(x + d, y) }
-        hands.path(listOf(from, to), 320, 0, 120); hands.calm(600)
+        val a = area.cut(Area(s.w / 12, s.h / 14, s.w * 11 / 12, s.h * 13 / 14)); if (a.empty) return s
+        val side = way == Way.LEFT || way == Way.RIGHT; val far = (if (side) a.w else a.h) * part / 2; val sign = if (way == Way.DOWN || way == Way.RIGHT) 1 else -1
+        fun pt(along: Double, across: Double) = if (side) Pt((a.cx + along).toInt(), (a.t + a.h * across).toInt()) else Pt((a.l + a.w * across).toInt(), (a.cy + along).toInt())
+        var best = 0.0 to 0.5; var least = Int.MAX_VALUE
+        for (shift in listOf(0.0, -0.07, 0.07, -0.14, 0.14)) for (across in listOf(0.5, 0.35, 0.65, 0.2, 0.8, 0.03, 0.97)) {
+            val p = pt(sign * far + shift * (if (side) a.w else a.h), across); val c = s.things.filter { it.area.has(p.x, p.y) }.maxOfOrNull { takes(it) } ?: 0
+            if (c < least) { least = c; best = shift to across }
+        }
+        val at = best.first * (if (side) a.w else a.h)
+        hands.path(listOf(pt(sign * far + at, best.second), pt(-sign * far + at, best.second)), 320, 0, 120); hands.calm(600)
+        val now = guarded(screen()); if (moved(s, now)) return now
+        val m = now.scrollers.filter { it.upright != side && (if (sign > 0) it.forward else it.backward) && !it.area.cut(area).empty }.maxByOrNull { it.area.size() } ?: return now
+        if (!hands.roll(m, way)) return now
+        hands.calm(900); return guarded(screen())
+    }
+    /** How likely it is that this thing keeps a pull to itself. */
+    private fun takes(t: Thing) = when (t.kind) { Kind.SLIDER, Kind.IMAGE, Kind.FIELD, Kind.PASSWORD -> 3; Kind.TEXT, Kind.PROGRESS -> 1; else -> 2 }
+    /** Did the page itself go on, and not only a word on it change? */
+    private fun moved(was: Screen, now: Screen): Boolean {
+        if (was.print == now.print) return false
+        val old = was.things.groupBy { it.said }; val both = now.things.filter { it.said in old }
+        if (both.any { t -> old[t.said]!!.none { Math.abs(it.x - t.x) < 5 && Math.abs(it.y - t.y) < 5 } }) return true
+        return now.things.size - both.size > maxOf(2, both.size / 2)
     }
 
     private fun drag(c: Step.Drag) {
