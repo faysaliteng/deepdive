@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwoopDive: the paper</title>
+<meta name="description" content="A technical report: how SwoopDive works, where its time goes, and how close it comes to Skydive. With every number, the misses and the limits. Not peer-reviewed.">
+<link rel="canonical" href="https://swoopdive.com/paper.html">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo.png">
+<meta property="og:title" content="SwoopDive: An Open Computer-Use Agent That Asks Its Model Less Often">
+<meta property="og:image" content="https://swoopdive.com/social.jpg">
+<meta name="theme-color" content="#0b3a70">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="text">
+{{top}}
+<main id="main">
+<h1>An agent that asks its AI less often</h1>
+  <p class="lead">How SwoopDive works, where its time goes, and how close it comes to Skydive. A technical report by AkronLogic, December 2026. It is not peer-reviewed, and we wrote the program and most of the tests in it ourselves.</p>
+  <p class="papers"><a class="button" href="swoopdive-paper.pdf">Read the paper (PDF, 9 pages)</a> <a class="quiet" href="#cite">Cite it</a></p>
+
+<section id="plain">
+  <h2>In plain words</h2>
+  <div class="prose">
+  <p>Some programs can use a computer for you: you say what you want, and they click and type. They ask an AI what to do. Most of them take a picture of the screen, send it off, wait for the answer, make one click, and begin again. That is like ringing somebody up for every single move.</p>
+  <p>SwoopDive rings less often. It sends the words that stand on the screen, and after that only what has changed. The AI answers with several steps at once: fill in the name, fill in the year, press Send. For quick things, such as a ball that rolls across the page, the AI writes one rule, and the computer follows the ball by itself.</p>
+  <p>We measured where the time goes, and were wrong about two things. On our test only about a third of it is the AI. And a trick we were proud of, to start while the AI is still writing, saves almost nothing there, because the answers are so short. What helps is to ask less often.</p>
+  <p>Is it as good as Skydive, the product of OpenAI? On our own test the two are of the same order. At the first try Skydive was clearly better. After we had repaired SwoopDive with those very pages it was a little quicker, which proves less. We ran Skydive only once. How it works inside is not public, and two programs that behave alike need not be built alike.</p>
+  <p>Do not take our word for it. Most numbers come from single runs. The test is open, and anybody can repeat it with any program.</p>
+  </div>
+</section>
+
+<section id="abstract">
+  <h2>Abstract</h2>
+  <div class="prose">
+<!--abstract-->
+  <p>Programs that let an AI model use a computer are often slow because they work in a loop: take a picture, ask the model, act, take a picture again. SwoopDive is an open-source agent for macOS and Windows that shortens this loop from the outside, with any model that can write text. It describes the screen as text and then sends only what changed; the model answers with short lines, one for each action, and each line is carried out as soon as it is written; and quick reactions run as rules on the computer itself. We took apart the time of 16 whole test runs. Only about a third of it (27 to 41 %) is the model. Writing the answer is 4 %, so on this test acting while the answer is still being written saves little; by our estimate, asking less often saves more. On 26 random pages that we wrote ourselves, with the same model for all, SwoopDive 0.9.2 solved 25 pages in 236 s, and three other open agents solved 13 to 16 in 919 to 1,125 s. Our only run of OpenAI’s Skydive solved 25 of 26 pages in 251 s. On those same pages SwoopDive needed 362 s at its first try and 223 s after repairs, and Skydive was the quicker one on 17 of the 26. On this test the two are of the same order; single runs cannot rank them. Of 101 made-up everyday jobs, 82 were right at the first try. Similar behaviour does not show a similar inside, and we claim none.</p>
+<!--/abstract-->
+  </div>
+</section>
+
+<section id="results">
+  <h2>The main table</h2>
+  <p>Small web pages, drawn afresh from a seed, each with a time limit. One run each. The two groups had different pages, so compare only within a group.</p>
+{{table paper}}
+  <div class="prose">
+  <p>On the pages that both had solved, SwoopDive was 1.5 to 2.7 times as quick as the other open programs, not 4 to 5 times: most of the difference comes from pages on which the time ran out. SwoopDive was built with pages of this kind; the others saw them for the first time.</p>
+  <p>Page by page, Skydive was the quicker one on 17 of the 26 pages. Two single runs have to lie about 20&nbsp;% apart before the difference is more than chance.</p>
+  </div>
+</section>
+
+<section id="figures">
+  <h2>Four figures</h2>
+  <figure class="sheet"><div tabindex="0" role="region" aria-label="Figure: how it is put together"><img src="img/paper-system.svg" width="504" height="188" alt="A drawing with boxes. The screen becomes words and pictures; from them comes the screen as text, which goes to the AI. The AI writes lines, a gate checks them, and the hands or the reflexes carry them out on the screen." loading="lazy" decoding="async"></div><figcaption><b>How it is put together.</b> Everything but the AI runs on your computer. The heavy line is the short way: a rule that the AI has written once is carried out without another question.</figcaption></figure>
+  <figure class="sheet small"><div tabindex="0" role="region" aria-label="Figure: where the time goes"><img src="img/paper-time.svg" width="243" height="187" alt="Fourteen bars, one for each run of 30 pages, 187 to 249 seconds long. Each is cut into the wait for the first word of the AI, its writing, the hands, the reflexes, and settling and reading. The writing is the smallest part." loading="lazy" decoding="async"></div><figcaption><b>Where the time goes,</b> in seconds, in 14 runs of the same 30 pages. Dark blue is the writing of the AI, 4&nbsp;% of the time. *&nbsp;five more browser windows open. †&nbsp;29 of 30 pages solved.</figcaption></figure>
+  <figure class="sheet"><div tabindex="0" role="region" aria-label="Figure: page by page"><img src="img/paper-race.svg" width="504" height="197" alt="Seconds for each of the 26 pages for SwoopDive, Freefall, open-skydive and OpenSky. Empty signs, for pages that were not solved, stand mostly at moving targets, long tables and memory games. SwoopDive has one empty sign." loading="lazy" decoding="async"></div><figcaption><b>Page by page,</b> 24 December 2026: the same pages and the same AI for all four. An empty sign is a page that was not solved.</figcaption></figure>
+  <figure class="sheet small"><div tabindex="0" role="region" aria-label="Figure: many runs beside the one of Skydive"><img src="img/paper-spread.svg" width="243" height="133" alt="Dots for 64 whole runs of SwoopDive with three AIs. With Opus and Sonnet most lie between 136 and 200 seconds, with Haiku between 167 and 432. A dashed line marks the one run of Skydive at 251 seconds. On the pages of that run SwoopDive took 362 seconds at the first try and 223 after repairs." loading="lazy" decoding="async"></div><figcaption><b>Many runs beside one.</b> All whole runs of versions 0.9.0 to 0.9.2, each with new pages, and the one run of Skydive. This is no race: pages and days differ.</figcaption></figure>
+</section>
+
+<section id="limits">
+  <h2>What it does not show</h2>
+  <div class="prose">
+  <ul>
+    <li><b>Who is better, Skydive or SwoopDive.</b> One run of each cannot tell, and the test is ours.</li>
+    <li><b>How Skydive is built.</b> We used only what OpenAI and others have published, and one run of the product.</li>
+    <li><b>How SwoopDive does on the large public tests.</b> It has not been run through them.</li>
+    <li><b>What the reflexes are worth alone.</b> There is no run with them switched off.</li>
+  </ul>
+  <p>The numbers of all tables and figures stand in <a href="https://github.com/faysaliteng/swoopdive/blob/main/docs/paper/data.json">one file</a>, and <a href="https://github.com/faysaliteng/swoopdive/blob/main/docs/paper/numbers.md">another</a> says where each comes from and which ones could not be traced and were left out. The <a href="https://github.com/faysaliteng/ai-computer-use-benchmark-test">test</a> is open to every program.</p>
+  </div>
+</section>
+
+<section id="cite">
+  <h2>How to cite it</h2>
+  <div class="prose">
+  <p>AkronLogic: SwoopDive: An Open Computer-Use Agent That Asks Its Model Less Often. Technical report, not peer-reviewed. December 2026.</p>
+<pre class="bib" tabindex="0" role="region" aria-label="BibTeX">@techreport{akronlogic2026swoopdive,
+  title       = "{SwoopDive}: An Open Computer-Use Agent That Asks Its Model Less Often",
+  author      = "{AkronLogic}",
+  institution = "AkronLogic",
+  type        = "Technical report, not peer-reviewed",
+  year        = 2026,
+  month       = dec,
+  url         = "https://swoopdive.com/paper.html"
+}</pre>
+  </div>
+</section>
+</main>
+{{foot}}
+</body>
+</html>

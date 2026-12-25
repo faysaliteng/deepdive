@@ -38,6 +38,7 @@
     "build:helper": "bash scripts/build-helper.sh",
     "app": "npm install --prefix app --no-audit --no-fund && npm start --prefix app",
     "site": "node scripts/site.js",
+    "paper": "node scripts/paper.js",
     "prepack": "node scripts/prepack.js"
   },
   "dependencies": {

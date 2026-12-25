@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 18 504 188" width="504" height="188" font-family="Helvetica, Arial, sans-serif" role="img"><title>How SwoopDive is put together: the screen becomes text, the AI writes lines, a gate checks them, hands and reflexes carry them out</title><defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.6L8 4L0 7.4Z" fill="#14181f"/></marker><pattern id="hatch" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.2" height="3.2" fill="#fff"/><rect width="1.1" height="3.2" fill="#14181f"/></pattern></defs><rect width="504" height="206" fill="#fff"/>
+<rect x="6" y="58" width="84" height="66" rx="4" fill="#fff" stroke="#14181f" stroke-width="0.8"/>
+<text x="48" y="69.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">The screen</text>
+<text x="48" y="79.5" font-size="7.2" text-anchor="middle" fill="#14181f">the person’s own apps</text>
+<text x="48" y="88.5" font-size="7.2" text-anchor="middle" fill="#14181f">and windows</text>
+<text x="48" y="97.5" font-size="7.2" text-anchor="middle" fill="#14181f">on a Mac or a PC</text>
+<rect x="116" y="22" width="122" height="44" rx="4" fill="#fff" stroke="#14181f" stroke-width="0.8"/>
+<text x="177" y="33.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">Words</text>
+<text x="177" y="43.5" font-size="7.2" text-anchor="middle" fill="#14181f">control tree: names, places</text>
+<text x="177" y="52.5" font-size="7.2" text-anchor="middle" fill="#14181f">word reader for the rest</text>
+<rect x="116" y="74" width="122" height="53" rx="4" fill="#fff" stroke="#14181f" stroke-width="0.8"/>
+<text x="177" y="85.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">Pictures</text>
+<text x="177" y="95.5" font-size="7.2" text-anchor="middle" fill="#14181f">30 a second, never all sent</text>
+<text x="177" y="104.5" font-size="7.2" text-anchor="middle" fill="#14181f">what changed, and since when</text>
+<text x="177" y="113.5" font-size="7.2" text-anchor="middle" fill="#14181f">colour areas, small icons</text>
+<rect x="264" y="22" width="104" height="62" rx="4" fill="#fff" stroke="#14181f" stroke-width="0.8"/>
+<text x="316" y="33.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">The screen as text</text>
+<text x="316" y="43.5" font-size="7.2" text-anchor="middle" fill="#14181f">whole once, then only</text>
+<text x="316" y="52.5" font-size="7.2" text-anchor="middle" fill="#14181f">+ new   ~ changed</text>
+<text x="316" y="61.5" font-size="7.2" text-anchor="middle" fill="#14181f">&gt; moved   - gone</text>
+<rect x="394" y="22" width="104" height="62" rx="4" fill="#d5dce5" stroke="#14181f" stroke-width="0.8"/>
+<text x="446" y="33.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">The AI</text>
+<text x="446" y="43.5" font-size="7.2" text-anchor="middle" fill="#14181f">any model that writes text;</text>
+<text x="446" y="52.5" font-size="7.2" text-anchor="middle" fill="#14181f">one line for each action,</text>
+<text x="446" y="61.5" font-size="7.2" text-anchor="middle" fill="#14181f">several in an answer</text>
+<rect x="394" y="114" width="104" height="53" rx="4" fill="#fff" stroke="#14181f" stroke-width="0.8"/>
+<text x="446" y="125.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">Gate</text>
+<text x="446" y="135.5" font-size="7.2" text-anchor="middle" fill="#14181f">rules in code before</text>
+<text x="446" y="144.5" font-size="7.2" text-anchor="middle" fill="#14181f">every step; asks, waits</text>
+<text x="446" y="153.5" font-size="7.2" text-anchor="middle" fill="#14181f">or refuses</text>
+<rect x="264" y="114" width="104" height="53" rx="4" fill="#fff" stroke="#14181f" stroke-width="1.4"/>
+<text x="316" y="125.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">Reflexes</text>
+<text x="316" y="135.5" font-size="7.2" text-anchor="middle" fill="#14181f">react, steer, each,</text>
+<text x="316" y="144.5" font-size="7.2" text-anchor="middle" fill="#14181f">if, unless, wait: carried</text>
+<text x="316" y="153.5" font-size="7.2" text-anchor="middle" fill="#14181f">out without the AI</text>
+<rect x="116" y="146" width="122" height="44" rx="4" fill="#fff" stroke="#14181f" stroke-width="0.8"/>
+<text x="177" y="157.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">Hands</text>
+<text x="177" y="167.5" font-size="7.2" text-anchor="middle" fill="#14181f">own pointer and keys; checks</text>
+<text x="177" y="176.5" font-size="7.2" text-anchor="middle" fill="#14181f">what lies under the point</text>
+<rect x="6" y="146" width="84" height="44" rx="4" fill="#fff" stroke="#14181f" stroke-width="0.8" stroke-dasharray="3 2"/>
+<text x="48" y="157.5" font-size="8" text-anchor="middle" font-weight="bold" fill="#14181f">The person</text>
+<text x="48" y="167.5" font-size="7.2" text-anchor="middle" fill="#14181f">gives orders, can stop</text>
+<text x="48" y="176.5" font-size="7.2" text-anchor="middle" fill="#14181f">it, works beside it</text>
+<path d="M90 80H103V44H115" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M90 98H115" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M238 44H263" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M238 90H251V64H263" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M368 53H393" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M446 84V113" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M394 140H369" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M394 158H380V179H239" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M264 130H251V160H239" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M238 116H251V122H263" fill="none" stroke="#14181f" stroke-width="1.4" marker-end="url(#tip)"/>
+<path d="M177 146V135H103V112H91" fill="none" stroke="#14181f" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M90 168H115" fill="none" stroke="#14181f" stroke-width="0.8" stroke-dasharray="3 2" marker-end="url(#tip)"/>
+<path d="M48 190V198H501V53H499" fill="none" stroke="#14181f" stroke-width="0.8" stroke-dasharray="3 2" marker-end="url(#tip)"/>
+<rect x="236" y="193" width="88" height="10" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="280" y="200.5" font-size="6.8" text-anchor="middle" font-style="italic" fill="#14181f">orders and corrections</text>
+<text x="441" y="97" font-size="6.8" text-anchor="end" font-style="italic" fill="#14181f">lines, carried out</text>
+<text x="441" y="105.5" font-size="6.8" text-anchor="end" font-style="italic" fill="#14181f">while they are written</text>
+</svg>

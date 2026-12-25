@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 243 133" width="243" height="133" font-family="Helvetica, Arial, sans-serif" role="img"><title>Whole runs of SwoopDive over 26 pages beside the one run of Skydive, in seconds</title><defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.6L8 4L0 7.4Z" fill="#14181f"/></marker><pattern id="hatch" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.2" height="3.2" fill="#fff"/><rect width="1.1" height="3.2" fill="#14181f"/></pattern></defs><rect width="243" height="133" fill="#fff"/>
+<path d="M78.22 14L78.22 121" fill="none" stroke="#d5dce5" stroke-width="0.5"/>
+<text x="78.22" y="130" font-size="7.3" text-anchor="middle" fill="#14181f">150</text>
+<path d="M105.25 14L105.25 121" fill="none" stroke="#d5dce5" stroke-width="0.5"/>
+<text x="105.25" y="130" font-size="7.3" text-anchor="middle" fill="#14181f">200</text>
+<path d="M132.28 14L132.28 121" fill="none" stroke="#d5dce5" stroke-width="0.5"/>
+<text x="132.28" y="130" font-size="7.3" text-anchor="middle" fill="#14181f">250</text>
+<path d="M159.31 14L159.31 121" fill="none" stroke="#d5dce5" stroke-width="0.5"/>
+<text x="159.31" y="130" font-size="7.3" text-anchor="middle" fill="#14181f">300</text>
+<path d="M186.34 14L186.34 121" fill="none" stroke="#d5dce5" stroke-width="0.5"/>
+<text x="186.34" y="130" font-size="7.3" text-anchor="middle" fill="#14181f">350</text>
+<path d="M213.38 14L213.38 121" fill="none" stroke="#d5dce5" stroke-width="0.5"/>
+<text x="213.38" y="130" font-size="7.3" text-anchor="middle" fill="#14181f">400 s</text>
+<path d="M132.82 12L132.82 121" fill="none" stroke="#14181f" stroke-width="0.9" stroke-dasharray="3 2"/>
+<text x="132.82" y="8" font-size="7.3" text-anchor="middle" font-weight="bold" fill="#14181f">Skydive, one run: 251 s</text>
+<text x="2" y="30" font-size="7.3" font-weight="bold" fill="#14181f">Opus 5.6</text>
+<text x="2" y="38" font-size="7.3" fill="#14181f">32 runs</text>
+<path d="M71.86 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M73.64 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M73.8 31.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M77.53 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M80.61 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M80.94 31.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M82.02 35.8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M83.05 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M83.1 40.4a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M84.18 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M84.24 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M85.91 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M87.53 31.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M88.56 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M89.05 35.8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M89.59 40.4a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M89.8 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M90.89 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M91.26 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M91.7 31.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M92.29 35.8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M92.83 31.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M96.56 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M97 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M97.91 31.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M97.91 35.8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M98.13 40.4a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M98.83 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M99.32 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M113 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M141.49 22a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M142.14 26.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<text x="2" y="57" font-size="7.3" font-weight="bold" fill="#14181f">Sonnet 5.6</text>
+<text x="2" y="65" font-size="7.3" fill="#14181f">13 runs</text>
+<path d="M68.29 49a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M75.05 49a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M80.4 49a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M82.18 53.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M83.75 58.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M84.83 62.8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M85.32 67.4a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M91.43 49a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M92.02 53.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M95.37 58.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M96.29 62.8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M98.83 49a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M101.32 53.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<text x="2" y="84" font-size="7.3" font-weight="bold" fill="#14181f">Haiku 5.5</text>
+<text x="2" y="92" font-size="7.3" fill="#14181f">19 runs</text>
+<path d="M84.94 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M85.59 80.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M103.81 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M110.51 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M114.89 80.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M123.76 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M128.89 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M129.87 80.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M132.3 85.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M138.41 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M146.41 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M154.68 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<path d="M178.25 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M186.04 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M188.58 80.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M192.96 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M219.39 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M221.88 80.6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#fff" stroke="#0b3a70" stroke-width="0.9"/>
+<path d="M228.26 76a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#0b3a70" stroke="#fff" stroke-width="0.35"/>
+<text x="2" y="111" font-size="7.3" font-weight="bold" fill="#14181f">Skydive’s draw</text>
+<text x="2" y="119" font-size="7.3" fill="#14181f">SwoopDive</text>
+<path d="M188.83 111L122.68 111" fill="none" stroke="#8593a6" stroke-width="0.8" marker-end="url(#tip)"/>
+<path d="M192.83 107.22L196.61 111L192.83 114.78L189.05 111Z" fill="#14181f" stroke="#fff" stroke-width="0.35"/>
+<path d="M117.68 107.22L121.46 111L117.68 114.78L113.9 111Z" fill="#14181f" stroke="#fff" stroke-width="0.35"/>
+<text x="198.83" y="113.5" font-size="7.3" fill="#14181f">first try</text>
+<text x="112.68" y="113.5" font-size="7.3" text-anchor="end" fill="#14181f">repaired</text>
+</svg>

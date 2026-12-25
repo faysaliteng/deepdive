@@ -184,6 +184,8 @@ Checked in the saved file. Shown twice as fast.
 
 ## Proof
 
+How it works, where its time goes and how close it comes to Skydive, with the limits of our tests, stands in [the paper](docs/paper/swoopdive-paper.pdf) (9 pages, a technical report, not peer-reviewed; [on the website](https://swoopdive.com/paper.html)).
+
 **SwoopDive's own speed**, without the thinking time of any AI. Each time runs from the request to the answer with the new picture:
 
 | Median | Mac (M4) | Windows Server 2022 | Windows Server 2025 |
@@ -217,7 +219,7 @@ Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. C
 | 0.11.0, five windows of earlier tests open in Safari | eleven-1798214171, a new draw | 30 of 30 | 236.9 s | 0 |
 | 0.10.1, five windows of earlier tests open in Safari | f100-12140662 | 30 of 30 | 226.6 s | 0 |
 
-All eight with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the new version is as quick as the old one, no quicker: most of the time is the AI's. Where 0.11 is quicker, [its release notes](https://github.com/faysaliteng/swoopdive/releases/tag/v0.11.0) say. The runs show something else too: windows that stand behind cost time, because SwoopDive reads them along, about 0.12 seconds for each look instead of 0.02. Close what you do not need. Only the wording for lessons was changed after these runs.
+All eight with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the new version is as quick as the old one, no quicker. About a third of the time is the AI's; the rest is hands, waiting for the pages and reading them ([measured in the paper](docs/paper/swoopdive-paper.pdf)). Where 0.11 is quicker, [its release notes](https://github.com/faysaliteng/swoopdive/releases/tag/v0.11.0) say. The runs show something else too: windows that stand behind cost time, because SwoopDive reads them along, about 0.12 seconds for each look instead of 0.02. Close what you do not need. Only the wording for lessons was changed after these runs.
 
 | Version 0.10.1 | Runs on | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- | --- |
@@ -430,7 +432,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | **SwoopDive 0.10.1** | Claude Sonnet 5.6, on a Claude plan | **30 of 30**, the longer test | **166 s** (174 s the run before) | **0** | – |
 | **SwoopDive 0.10.1** | GPT-6.2 Sol, on a ChatGPT plan | **30 of 30**, the longer test | 193 s | **0** | – |
 | **SwoopDive 0.10.1** | Grok 4.7, on a Grok plan | **30 of 30**, the longer test | 182 s | 1 | – |
-| ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
+| ChatGPT Skydive, 23 December, another draw: not a race with the rows above ([more](#with-chatgpt-skydive)) | OpenAI's own | 25 of 26 | 251 s | 7 | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) 0.3.1 | Claude Sonnet 5.6 | 16 of 26 | 919 s | 49 | cannot use a Claude plan |
 | **SwoopDive 0.11**, 25 December, a new draw | GPT-6.2 Sol, on a ChatGPT plan | **26 of 26** | **219 s** | **0** | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) of 25 December, the same new draw | GPT-6.2 Sol, on the same plan | 19 of 25 | 851 s | 39 | – |
@@ -1160,6 +1162,7 @@ npm test                              # every test, no network, no real home fol
 SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
+npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
 node test/npm-install-check.js swoopdive-0.11.1.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone

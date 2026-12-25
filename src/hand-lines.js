@@ -18,7 +18,7 @@ const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 const HANDS = `You write only lines like these, one action per line, no other words, no markdown:
 open Calculator            an app comes to the front ("browser" is the user's browser)
 click Next                 a control by its name, exactly as it stands on the screen, also when it is out of sight further down or up; it waits by itself until that name is there, so does fill; menus: click Format > Text > Center
-click 511 413              the middle of a thing that has no name, or whose name is there more than once
+click 511 413              the middle of a thing that has no name, or whose name is there more than once (click 511 413 x5: five times there, one after the other; also click "Next" x3)
 click Color +120 +0        a thing without a name, by the words beside it: 120 to the right of "Color", 0 below (fill Width +90 +0 = 20 as well). It waits for these words, so it can be written before they are there
 double 511 413             also: right 511 413, double Name, right Name
 hover Name                 the pointer only rests on it, nothing is pressed: for a menu or a hint that opens under the pointer (also hover 511 413)
@@ -135,13 +135,15 @@ function readLine(line) {
   if (/^(?!done|stop)[a-z]+(?:[,!?…]|\.+)\s+\S/i.test(s)) return null; s = s.replace(/^([a-z]+)[.!…]+(?=\s|$)/i, '$1'); // "Wait, the list is not there yet." is talk; "wait." is not
   const m = /^([a-z]+)(?::?[ \t]?(.*))?$/i.exec(s.replace(/^(double|right)[-_ ]?click\b/i, '$1')); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = /^(?:click|tap|press|double|right)$/.test(verb) ? rest.trim().replace(/^(?:click\s+)?on\s+(?=["'“‘«(\[\d\p{Lu}])/u, '') : rest.trim();
   const pair = () => { let i = rest.search(/\s=(?:\s|$)/); if (i < 0) i = rest.indexOf('='); if (i < 0) i = rest.search(/:\s/); if (i < 0) return null; const j = i + (rest.slice(i).search(/[=:]/)); const a = bare(rest.slice(0, j)); return a ? [a, rest.slice(j + 1).replace(/^ /, '')] : null; };
+  // "click 227 259 x4", "click "Next" x3", "click + x5": the same click several times. A longer name without quotes is left whole, because a button can be called "Speed x2".
+  const often = (s1) => { const q = /^(\S.*?)\s+(?:[x×]\s*(\d{1,2})|(\d{1,2})\s+times)$/i.exec(s1); const a = q && (bare(q[1]) !== q[1].trim() || [...q[1].trim()].length === 1 || AT.test(q[1].trim())) ? aim(q[1]) : null; const n = q ? +(q[2] || q[3]) : 0; return a && n > 0 && n <= 50 ? { steps: Array.from({ length: n }, (_, i) => ({ action: 'click', ...a, ...(i ? { repeat: true } : {}) })) } : null; };
   const step = (o) => (o ? { steps: [o] } : null); const at = (o, more = {}) => step(o && { action: 'click', ...o, ...more });
   switch (verb) {
     case 'open': return t ? step({ action: 'open', app: bare(t) }) : null;
     case 'hover': return at(aim(t.replace(/^(?:(?:over|on)\s+(?=\S)|to\s+(?=[-(\d]))/, '')), { hover: true });
     case 'longpress': case 'press': { const p = pressOf(t) || (verb === 'longpress' && t ? [t, 800] : null); if (p) return at(aim(p[0]), { press: Math.max(50, Math.min(10000, p[1])) }); }
     // falls through
-    case 'click': case 'tap': return verb === 'press' && /^(?:(?:cmd|ctrl|command|control|alt|option|shift)\s*\+\s*\S+|(?:cmd|ctrl|command|control)(?:-\S+|\s+\S)|(?:return|enter|escape|esc|tab|space|backspace|page(?:up|down)|f(?:[1-9]|1\d))(?:\s+(?:[x×]\s*\d+|\d+\s*(?:x|×|times)))?)$/i.test(t) ? keysOf(t) : at(aim(t));
+    case 'click': case 'tap': return verb === 'press' && /^(?:(?:cmd|ctrl|command|control|alt|option|shift)\s*\+\s*\S+|(?:cmd|ctrl|command|control)(?:-\S+|\s+\S)|(?:return|enter|escape|esc|tab|space|backspace|page(?:up|down)|f(?:[1-9]|1\d))(?:\s+(?:[x×]\s*\d+|\d+\s*(?:x|×|times)))?)$/i.test(t) ? keysOf(t) : often(t) || at(aim(t));
     case 'double': return at(aim(t.replace(/^click\s+/i, '')), { clicks: 2 });
     case 'right': return at(aim(t.replace(/^click\s+/i, '')), { button: 'right' });
     case 'on': case 'off': return t ? at({ name: bare(t) }, { on: verb === 'on' }) : null;
