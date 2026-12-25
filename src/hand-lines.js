@@ -135,7 +135,7 @@ function readLine(line) {
     case 'react': { const m2 = /^(?:(change)\s+)?(?:(-?\d+)[ ,]+(-?\d+)|([a-z]+(?: [a-z]+)?))?(?:\s*(?:x|×|times)\s*(\d+))?(?:\s+key\s+(\S+))?$/i.exec(t); if (!m2 || (!m2[2] && !m2[4])) return null; const times = m2[5] ? +m2[5] : 1; return step({ action: 'react', ...(m2[2] ? { x: +m2[2], y: +m2[3] } : { color: m2[4].toLowerCase() }), times, ms: Math.min(120000, 20000 + times * 2000), ...(m2[1] ? { when: 'change' } : {}), ...(m2[6] ? { combo: m2[6] } : {}) }); }
     case 'steer': { const q = /^(-?\d+)[ ,]+(-?\d+)\s*(?:->|→|>|\bto\b)\s*(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?(?:\s+keys?\s+(\w+))?$/i.exec(t); if (!q) return null; const n = q[5] ? +q[5] : 1; const w = /^wasd$/i.test(q[6] || ''); return step({ action: 'react', when: 'steer', x: +q[1], y: +q[2], x2: +q[3], y2: +q[4], combo: w ? 'w' : 'up', times: n, ms: Math.min(120000, 30000 + n * 10000), ...(w ? { keys: 'wasd' } : {}) }); }
     case 'mark': { const k = readMark(t); return k ? { steps: [], mark: k } : null; }
-    case 'remember': case 'learn': case 'lesson': { const k = readKeep(verb, t); return k ? { steps: [], keep: k } : null; }
+    case 'remember': case 'forget': case 'learn': case 'lesson': { const k = readKeep(verb, t); return k ? { steps: [], keep: k } : null; }
     case 'tell': return t && !/^(?:\S+\s+)?=/.test(t) ? { steps: [], tell: bare(t).slice(0, 400) } : null;
     case 'quiet': return t ? null : { steps: [], quiet: true };
     case 'facts': return t ? null : { steps: [], facts: true };

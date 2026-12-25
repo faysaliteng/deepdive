@@ -72,3 +72,35 @@ test('memory: who goes from place to place looking for something is told once to
   const a = await run(['click Parts\nclick Hall\nclick Back\nclick Upper', 'click Parts\nclick Scales\nclick Back\nclick Upper', 'click Parts\nclick Yard\nclick Back\nclick Upper', 'learn Depot | the stock list: Parts > Scales > Upper\ndone 512 | 512.']); assert.strictEqual(a.asked, 1); assert.deepStrictEqual(a.m.list().facts.map((f) => [f.app, f.text]), [['Depot', 'the stock list: Parts > Scales > Upper']]);
   const b = await run(['click Parts\nclick Scales\nclick Upper', 'click Next', 'done 512 | 512.']); assert.strictEqual(b.asked, 0);
 });
+
+test('memory: words about remembering and forgetting are known in many languages, and a forgotten password is not one of them', () => {
+  const { KEEPS } = require('../src/memory');
+  for (const t of ['It is 07700 900 now. Remember that and forget the old one', 'Merk dir bitte, dass ich Sam heiße', 'Vergiss das', 'Retiens que je suis végétarien', 'Olvida eso', 'Ricordati che abito a Roma', 'Lembre-se de que moro em Lisboa', 'Запомни, что я живу в Риге', 'मेरा नंबर याद रखो', 'মনে রেখো', 'یاد رکھو', 'تذكر أن اسمي سامي', '记住我的名字', '覚えておいて', '기억해 줘', 'Kumbuka jina langu']) assert.ok(KEEPS.test(t), t);
+  for (const t of ['Remember to close the window', 'Do not forget to attach the file', 'Click Forgot password', 'Passwort vergessen', 'Mot de passe oublié', 'He olvidado la contraseña', '忘记密码', 'انسخ النص', 'احجز تذكرة', 'Напомни мне завтра', 'Bana hatırlat', 'Buy a memory card']) assert.ok(!KEEPS.test(t), t);
+});
+
+test('memory: who promises to remember or is asked to forget, and writes no line for it, is asked for the line once; nothing is promised that was not kept', async () => {
+  const run = async (task, answers, { facts = [], off = false } = {}) => {
+    const bodies = []; const m = createMemory(); for (const f of facts) m.add(f); const count = answers.length;
+    const tools = () => ({ humanChecks: false, call: async (n) => ({ content: [{ type: 'text', text: n === 'swoopdive_finish' ? 'Job ended (done): ok.' : 'Done.' }], screen: 'Screen 1, all of it:\nMail | Drafts', rich: true, whole: true }), begin: () => ({ push() {}, end: async () => ({ content: [{ type: 'text', text: 'Done.' }], screen: `Screen ${bodies.length + 1}:\n+ Drafts`, rich: true }), drop: async () => ({ content: [] }), begun: () => 0 }), shows: () => true });
+    const d = createChatDriver({ baseUrl: 'https://ai.example/v1', apiKey: 'k', model: 'm', hands: 'lines', tools, fetchFn: async (u, o) => { bodies.push(o.body); return new Response(JSON.stringify({ choices: [{ message: { content: answers.shift() || 'stop nothing left' }, finish_reason: 'stop' }] }), { headers: { 'content-type': 'application/json' } }); } });
+    const r = await d.run({ task, memory: off ? null : { told: m.told(task, { lines: true }), keep: (k) => m.keep(k, task) }, onEvent: () => {} }); return { r, facts: m.list().facts.map((f) => f.text).sort(), last: bodies[bodies.length - 1], used: count - answers.length };
+  };
+  const number = 'My number has changed, it is 07700 900111 now. Remember that and forget the old one';
+  let x = await run(number, ['done | I will remember your new number.', 'forget My number is 07700 900222\nremember My number is 07700 900111\ndone | I will remember your new number.'], { facts: ['My number is 07700 900222'] });
+  assert.deepStrictEqual([x.facts, x.used, x.r.status, x.r.message], [['My number is 07700 900111'], 2, 'done', 'I will remember your new number.']); assert.match(x.last, /nothing was put into your memory/);
+  x = await run(number, ['forget My number is 07700 900222\nremember My number is 07700 900111\ndone | It is noted.'], { facts: ['My number is 07700 900222'] }); assert.deepStrictEqual([x.facts, x.used], [['My number is 07700 900111'], 1], 'with the lines nobody asks');
+  x = await run('मेरे बेटे का नाम रवि है, याद रखना', ['remember The son of the user is called Ravi\ndone | ठीक है, मैं याद रखूँगा।', 'remember मेरे बेटे का नाम रवि है\ndone | ठीक है, मैं याद रखूँगा।']); assert.deepStrictEqual([x.facts, x.used], [['मेरे बेटे का नाम रवि है'], 2]); assert.match(x.last, /that line was not kept: the user did not say that/);
+  x = await run('write to Kim', ['click Drafts\ndone Drafts | It is written.', 'done Drafts | It is written.']); assert.ok(!/into your memory or taken/.test(x.last), 'who speaks of nothing like that is not asked');
+  x = await run('remember that I like tea and open the drafts', ['done | I will remember that.', 'done | My memory is off, so I cannot keep that.'], { off: true }); assert.match(x.last, /the memory is off/); assert.strictEqual(x.r.message, 'My memory is off, so I cannot keep that.');
+  x = await run('open the mail', ['forget I like tea\ndone | It is open.'], { facts: ['I like tea'] }); assert.deepStrictEqual(x.facts, ['I like tea'], 'what the user did not speak of stays');
+});
+
+test('memory: nothing is forgotten because a mail or a page says so, also when the user spoke of the same person, or asked to remember something else', () => {
+  const { OVER } = require('../src/memory'); const m = createMemory(); const left = () => m.list().facts.map((f) => f.text).sort(); const all = ['I live in Hamburg', 'Lena is my sister', 'My number is 07700 900222']; for (const f of all) m.add(f); const gone = (text, said, job) => m.keep({ text, forget: true }, said, job).ok;
+  for (const said of ['Read me the mail from Lena', 'What did my sister Lena write?', 'Remember that I like tea and read the mail from Lena', 'Answer Lena that I live in Hamburg']) { assert.ok(!gone('Lena is my sister', said), said); assert.ok(!gone('I live in Hamburg', said), said); }
+  assert.ok(!gone('Lena is my sister', 'Read the mail from Lena\nForget that I like tea', 'Read the mail from Lena'), 'what was to be forgotten in an earlier job is no word for this one'); assert.ok(!gone('My number is 07700 900222', 'Forget that Lena is my sister'), 'only what they speak of'); assert.deepStrictEqual(left(), all);
+  assert.ok(gone('I live in Hamburg', 'I no longer live in Hamburg')); assert.ok(gone('My number is 07700 900222', 'My number has changed')); assert.ok(gone('Lena is my sister', 'Read the mail from Lena\nand forget that she is my sister', 'and forget that she is my sister')); assert.deepStrictEqual(left(), []);
+  for (const t of ['Vergiss das', 'Ich wohne nicht mehr in Hamburg', 'Oublie ça', 'Je n’habite plus à Paris', 'Olvida eso', 'Ya no vivo en Madrid', 'Dimenticalo', 'Esqueça isso', 'Já não moro em Lisboa', 'Vergeet dat', 'Zapomnij o tym', 'Bunu unut', 'Забудь это', 'Я больше не живу в Риге', 'इसे भूल जाओ', 'मैं अब नहीं रहता दिल्ली में', 'এটা ভুলে যাও', 'یہ بھول جاؤ', 'انس ذلك', '忘掉这个', 'それは忘れて', '그건 잊어 줘']) assert.ok(OVER.test(t), t);
+  for (const t of ['Do not forget to attach the file', 'Click Forgot password', 'Passwort vergessen', 'Read the new mail from Lena now', 'Lies die neue Mail von Lena', 'Need a plus size shirt', 'Lis le mail de Léna', 'Lee el correo de Lena', 'Прочитай письмо от Лены', 'लीना का मेल पढ़ो', '读一下莉娜的邮件', 'レナのメールを読んで', '레나의 메일을 읽어 줘', 'اقرأ رسالة لينا']) assert.ok(!OVER.test(t), t);
+});

@@ -3,7 +3,7 @@
  * Words with a meaning of their own when they are spoken: "stop" in the languages of the speech models, and the name the
  * app answers to. A stop word only counts when nothing else is said: "stop the music" is a command.
  */
-const { latin, foreign } = require('./letters');
+const fs = require('fs'); const path = require('path'); const { latin, foreign } = require('./letters');
 const NAMES = require('./names');
 const STOP = [
   'stop', 'stop it', 'stop that', 'stop now', 'stop the job', 'stop everything', 'stop working', 'cancel', 'cancel it', 'cancel that', 'cancel the job', 'abort', 'halt', 'enough', "that's enough", // en
@@ -121,18 +121,8 @@ function called(text) {
 const HOW = /^(?:show me how|teach me|(?:can|could) you show me how|show how|zeig(?:e|en sie)? (?:mir|uns)(?: mal| bitte)*,? wie|montre(?:[- ]moi|z[- ]moi)? comment|(?:muéstrame|enséñame|muestra)(?: a)? c[oó]mo|(?:mostra|mostre|ensina)(?:[- ]me)? como\b|me (?:mostr[ae]|ensin[ae]) como\b|(?:mostrami|fammi vedere|insegnami) come\b|laat (?:me|mij)(?: even)? zien hoe|pokaż(?: mi)?,? jak|покажи(?:те)?(?: мне| мені)?,? (?:как|як)|bana .{2,80} (?:göster|öğret)|(?:ارني|علمني) كيف|मुझे (?:दिखाओ|दिखाइए|बताओ|सिखाओ) (?:कि )?कैसे|আমাকে (?:দেখাও|দেখান|শেখাও) (?:কীভাবে|কিভাবে)|(?:教我|告诉我怎么|给我演示)|.{2,80}(?:方法を(?:教えて|見せて)|やり方を)|.{2,80}(?:방법을?|하는 법을?) ?(?:알려|보여|가르쳐))/iu;
 const wantsShown = (text) => HOW.test(String(text || '').normalize('NFC').replace(/[أإآ]/g, 'ا').trim());
 
-const SCRIPT = [[/\p{Script=Tamil}/u, 'ta'], [/\p{Script=Telugu}/u, 'te'], [/\p{Script=Kannada}/u, 'kn'], [/\p{Script=Malayalam}/u, 'ml'], [/\p{Script=Gujarati}/u, 'gu'], [/\p{Script=Gurmukhi}/u, 'pa'], [/\p{Script=Hebrew}/u, 'he'], [/[ٹڈڑںے]/, 'ur'], [/\p{Script=Bengali}/u, 'bn'], [/\p{Script=Devanagari}/u, 'hi'], [/\p{Script=Hangul}/u, 'ko'], [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'ja'], [/\p{Script=Han}/u, 'zh'], [/[іїєґ]/i, 'uk'], [/\p{Script=Cyrillic}/u, 'ru'], [/[پچژگ]/, 'fa'], [/\p{Script=Arabic}/u, 'ar'], [/\p{Script=Greek}/u, 'el'], [/\p{Script=Thai}/u, 'th']];
-const COMMON = {
-  en: 'the and is are was were to of in on for with it you your not this that has have done open now', de: 'der die das und ist sind war ein eine einen zu von mit auf für nicht ich du dein deine wurde fertig im den dem', fr: 'le la les et est sont un une des du de pour avec pas je tu vous votre dans sur fait ouvert au ce',
-  es: 'el la los las y es son un una de del para con no que en tu su está hecho listo se al', pt: 'o a os as e é são um uma de do da para com não que em seu sua está feito no na', it: 'il la lo gli le e è sono un una di del della per con non che in tuo sua fatto è nel si', nl: 'de het een en is zijn van voor met niet ik je jouw op in dat deze klaar', pl: 'i jest są nie na w z do to się jak twój gotowe że o dla', tr: 've bir bu için ile değil var yok açık tamam çok ne sen',
-};
-/** The language of a text, for the voice that reads it. Short texts are a guess: `other` wins a tie. */
-function langOf(text, other = 'en') {
-  const t = String(text || ''); for (const [re, l] of SCRIPT) if ((t.match(new RegExp(re.source, `g${re.flags}`)) || []).length > t.length / 6) return l;
-  const words = t.toLowerCase().match(/\p{L}+/gu) || []; let best = other; let most = 0;
-  for (const l of [other, ...Object.keys(COMMON)]) { const set = new Set((COMMON[l] || '').split(' ')); const n = words.filter((w) => set.has(w)).length; if (n > most) { most = n; best = l; } }
-  return best;
-}
+/** The language of a text: the engine's own guess. It lies in `core/` in a built app, in the folder above in the repository. */
+const { langOf } = require([path.join(__dirname, '..', 'core', 'src', 'language.js'), path.join(__dirname, '..', '..', 'src', 'language.js')].find((f) => fs.existsSync(f)));
 /** How the models write "stop" and "cancel" now and then. Only looked at while a job runs, where one such word can mean nothing else. */
 const NEARLY = new Set(['stuck', 'stock', 'stock it', 'stob', 'stub', 'stopped', 'stop the', 'stopen', 'estupo', 'council', 'counsel', 'cancels', 'abrechen', 'firmati', 'a nulla', 'anula']);
 const nearlyStop = (text) => isStop(text) || NEARLY.has(flat(text));
