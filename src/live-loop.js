@@ -1237,7 +1237,7 @@ function createLiveLoop(deps = {}) {
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
       // "120 to the right of these words": in a program that draws itself, what is meant has no name of its own, but the words beside it do.
       let by = null; if (named && call.name === 'click' && (Number(a.dx) || Number(a.dy))) { const k = ((fr && fr.meta) || frameMeta || {}).scale || 1; by = { x: Math.round(named.pt.x + (Number(a.dx) || 0) / k), y: Math.round(named.pt.y + (Number(a.dy) || 0) / k) }; named = null; }
-      let pt = by || (named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null); const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
+      let pt = by || (named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null); if (pt && call.name === 'scroll' && a.mid) pt = midOfWindow(engine && engine.last && engine.last(), r.appInfo, toPoint(0, 0, fr.meta), toPoint(fr.meta.width - 1, fr.meta.height - 1, fr.meta)) || pt; const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
       if (goal && !named && r.scrolled !== lay) return finish({ ok: false, stale: true, reason: `the list was scrolled to bring "${String(a.onto).trim()}" into view, so what you want to drag stands elsewhere now; look at the fresh frame` });
       let to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
       if (hold === null) return finish({ ok: false, reason: `hold takes primary, shift, alt or ctrl, not "${String(a.hold).slice(0, 30)}"` });
@@ -1928,7 +1928,7 @@ function createLiveLoop(deps = {}) {
         const again = !!key && r.same.key === key && (!r.trail || r.trail === r.same.trail); // right after it, or after the very steps that came before it the last time
         const stuck = again && r.same.n >= 2;
         if (stuck) { r.same = { key: '', n: 0 }; log({ kind: 'stuck', cmd: describeCall(call) }); }
-        const res = stuck ? { ok: false, stale: true, reason: 'the same step was done twice and nothing on the screen changed, so it is not done again: try another way (the keyboard, a menu, scrolling, another control)' } : call.name === 'do' ? await chain(call) : await execute(call);
+        const res = stuck ? { ok: false, stale: true, reason: 'the same step was done twice and nothing on the screen changed, so it is not done again: ' + (call.name === 'scroll' || (call.name === 'do' && ((call.args || {}).steps || []).some((s) => s && s.action === 'scroll')) ? 'it is at its end, or the pointer was not over the list or text that shall move: say the place, x and y over it' : 'try another way (the keyboard, a menu, scrolling, another control)') } : call.name === 'do' ? await chain(call) : await execute(call);
         if (!stillGood()) break;
         // The step that was missing from a list has been done: when the expected text is there now, that is the end.
         if (r.expect && INPUT.has(call.name) && res.ok && !r.endWith) {
@@ -2097,6 +2097,11 @@ const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).f
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
 /** The button that leaves a browser's question unanswered. */
+/** The middle of what can be seen of the window in front: where a wheel turns when nobody said where. The middle of the screen can lie beside a window that stands to one side. */
+function midOfWindow(snap, app, a, b) {
+  const w = snap && snap.windowFrame; if (!w || !a || !b || !(w.w >= 60) || !(w.h >= 60) || (snap.app && app && snap.app.pid !== app.pid)) return null;
+  const x0 = Math.max(w.x, a.x), y0 = Math.max(w.y, a.y), x1 = Math.min(w.x + w.w, b.x), y1 = Math.min(w.y + w.h, b.y); return x1 - x0 >= 40 && y1 - y0 >= 40 ? { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2) } : null;
+}
 const pageIn = (all) => (all || []).filter((e) => /^(web area|document)$/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150).sort((a, b) => b.frame.w * b.frame.h - a.frame.w * a.frame.h)[0];
 /** What stands above the page of a browser's front window: the browser's own buttons and tabs, no words of the page. */
 function abovePage(snap, app) {

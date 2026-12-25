@@ -158,7 +158,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   }
   async function step({ action, ...rest } = {}, plan = {}) {
     if (action !== 'yours' && !STEP.properties.action.enum.includes(action)) return say(`Unknown action "${action}".`, true);
-    if (action === 'scroll' && rest.x == null && rest.y == null && caller.view()) { const v = caller.view(); rest.x = Math.round(v.width / 2); rest.y = Math.round(v.height / 2); } // without a point: the middle
+    if (action === 'scroll' && rest.x == null && rest.y == null && caller.view()) { const v = caller.view(); rest.x = Math.round(v.width / 2); rest.y = Math.round(v.height / 2); rest.mid = true; } // without a point: the middle of the window in front, or of the picture when none is known
     if (action === 'wait' && !rest.text && stale && Number(rest.ms) > 50 && Number(rest.ms) < 10000) rest.ms = 50; stale = false; // it has happened already, while the model was writing
     if (['click', 'point'].includes(action) && rest.x == null && /^(?:the )?address (?:field|bar)$/i.test(String(rest.name || '').trim())) { const m = /^address field.* (-?\d+),(-?\d+)(?: has the keyboard)?$/m.exec(read); if (m) { delete rest.name; rest.x = +m[1]; rest.y = +m[2]; } }
     // A name copied with its kind, as the listing says it: button "Save".
