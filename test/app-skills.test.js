@@ -83,3 +83,9 @@ test('skills: one that was looked for on the internet is used in the job, shown 
   const b = await x.job('plan a kitchen', {}); assert.strictEqual(b.skills.text, '', 'it is no wish of theirs for later jobs'); await x.service.call('set', { findSkills: false }); const c = await x.job('plan a bath', {}); assert.strictEqual(c.skills.unknown('Garden'), '');
   const s = await x.service.call('skills', { action: 'seek', name: 'kitchen planner' }); assert.strictEqual(s.ok, true, s.error); const d = (await x.list()).draft; assert.match(d.where, /skills\.sh: d\/good, 1,700/); assert.strictEqual(d.from, 'file'); assert.strictEqual((await x.list()).list.length, 1, 'only the button adds it');
 });
+
+test('skills: "Add this skill" adds the one that was shown, not one that came in meanwhile', async () => {
+  const { createSkillDesk } = require('../app/lib/skills'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swap-')); const file = (n) => { const p = path.join(dir, `${n}.md`); fs.writeFileSync(p, `---\nname: ${n}\n---\nPress the ${n} button first.`); return p; };
+  let t = 1000; const desk = createSkillDesk({ core: { skills: require('../src/skills') }, store: {}, now: () => ++t }); const draft = () => desk.list().draft; assert.ok((await desk.op({ action: 'read', path: file('first') })).ok); const seen = draft().at; assert.ok((await desk.op({ action: 'read', path: file('second') })).ok);
+  const no = await desk.op({ action: 'accept', shown: seen }); assert.strictEqual(no.ok, false); assert.match(no.error, /meanwhile/); assert.strictEqual(desk.list().list.length, 0); assert.strictEqual((await desk.op({ action: 'accept', shown: draft().at })).name, 'second');
+});

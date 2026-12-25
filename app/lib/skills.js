@@ -97,7 +97,7 @@ function createSkillDesk({ core, store, emit = () => {}, thinks = () => null, hi
       },
     }),
     /** For the window. */
-    async op({ action, id = '', name, when, how, on, path: p, mails, files } = {}) {
+    async op({ action, id = '', name, when, how, on, path: p, mails, files, shown = 0 } = {}) {
       if (action === 'put') { const old = id ? skills.get(id) : null; const r = skills.put({ ...(id ? { id } : {}), name, when, how, ...(old && Array.isArray(files) ? { files: old.files.filter((f) => files.includes(f.name)) } : {}) }); if (r.ok) tell({ window: true }); return r.ok ? { ok: true, name: r.skill.name, id: r.skill.id } : { ok: false, error: r.why }; }
       if (action === 'get') { const s = skills.get(String(id)); return s ? { ok: true, skill: { ...s, marks: s.from === 'file' || s.from === 'online' ? marksOf(s) : [], to: s.from === 'file' ? K.addresses([s.how, ...s.files.map((f) => f.text)].join('\n')) : [] } } : { ok: false, error: 'This skill is not there any more.' }; }
       if (action === 'mails') { const s = skills.get(String(id)); if (!s) return { ok: false, error: 'This skill is not there any more.' }; const to = K.addresses([s.how, ...s.files.map((f) => f.text)].join('\n')); const r = skills.put({ id: s.id, mails: (Array.isArray(mails) ? mails : []).filter((x) => to.includes(x)) }); return { ok: r.ok }; }
@@ -107,7 +107,7 @@ function createSkillDesk({ core, store, emit = () => {}, thinks = () => null, hi
       if (action === 'read') { const r = await read(p); return r.ok ? { ok: true } : r; }
       if (action === 'refuse') { draft = null; return { ok: true }; }
       /** What is added is what was shown: the draft that lies here, not what the page sends. Only its name can be another, when that one is taken. */
-      if (action === 'accept') { if (!draft) return { ok: false, error: 'There is nothing to add.' }; const d = draft; const r = skills.put({ ...(d.id ? { id: d.id } : {}), name: short(name, 60) || d.name, when: d.when, how: d.how, files: d.files, from: d.from, where: d.where, mails: (Array.isArray(mails) ? mails : []).filter((x) => d.to.includes(x)) }); if (!r.ok) return { ok: false, error: r.why }; draft = null; tell({ window: true }); return { ok: true, name: r.skill.name }; }
+      if (action === 'accept') { if (!draft) return { ok: false, error: 'There is nothing to add.' }; const d = draft; if (shown && shown !== d.at) { tell({ draft: true, name: d.name }); return { ok: false, error: 'Another skill came in meanwhile. Look at this one first.' }; } const r = skills.put({ ...(d.id ? { id: d.id } : {}), name: short(name, 60) || d.name, when: d.when, how: d.how, files: d.files, from: d.from, where: d.where, mails: (Array.isArray(mails) ? mails : []).filter((x) => d.to.includes(x)) }); if (!r.ok) return { ok: false, error: r.why }; draft = null; tell({ window: true }); return { ok: true, name: r.skill.name }; }
       if (action === 'file') { const s = skills.get(String(id)); return s ? { ok: true, name: `${K.slug(s.name, s.id)}.md`, page: K.asFile(s), more: s.files.length } : { ok: false, error: 'This skill is not there any more.' }; }
       return { ok: true, ...this.list() };
     },
