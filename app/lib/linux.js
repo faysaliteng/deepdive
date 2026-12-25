@@ -3,7 +3,7 @@
  * What the app needs to know of a Linux desktop: is it X11 or Wayland, is there a keyring, can windows be see-through, what is missing. The helper
  * answers most of it (`--check`, `--window`); here it is put in words and kept for the page "Access".
  */
-const fs = require('fs'); const os = require('os'); const path = require('path'); const { execFile, execFileSync, spawn } = require('child_process');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const { execFile, execFileSync, spawn } = require('child_process'); const keyring = require('./keyring');
 
 /** The desktops for which Electron picks the keyring by itself. On any other one (a bare window manager) it would keep keys in plain text although a keyring runs. */
 const KNOWN = /gnome|unity|kde|xfce|cinnamon|deepin|pantheon|ukui|cosmic|lxqt/i;
@@ -22,16 +22,23 @@ function early(app, { platform = process.platform, env = process.env, argv = pro
   const wayland = env.WAYLAND_DISPLAY || env.XDG_SESSION_TYPE === 'wayland'; const chosen = argv.some((a) => /^--ozone-platform/.test(a));
   return wayland && env.DISPLAY && !chosen ? { ...(image ? { execPath: image } : {}), args: [...argv.slice(1), '--ozone-platform=x11'] } : null;
 }
+/** How the keyring stands that Electron will use here: see keyring.js. KWallet has a language of its own, so of that nothing is said. */
+function keyringState(core, { env = process.env, argv = process.argv, run = execFile } = {}) {
+  if (/kde/i.test(env.XDG_CURRENT_DESKTOP || '') || argv.some((a) => /^--password-store/.test(a))) return Promise.resolve(''); const bin = program(core); if (!bin) return Promise.resolve('');
+  return new Promise((done) => { const p = run(bin, ['--secret'], { timeout: 12000 }, (_e, out) => { let r = {}; try { r = JSON.parse(String(out)); } catch (_) {} done(r.ok ? r.state || '' : r.code === 'no_keyring' ? 'none' : ''); }); p.stdin.on('error', () => {}); p.stdin.end('{"do":"state"}\n'); });
+}
 function helper(core) { return require(path.join(core, 'src', 'linux-helper')); }
+const program = (core) => helper(core).locate();
 function hasKeyring() {
   const core = fs.existsSync(path.join(__dirname, '..', 'core', 'index.js')) ? path.join(__dirname, '..', 'core') : path.join(__dirname, '..', '..');
   try { const bin = helper(core).locate(); return !!bin && JSON.parse(execFileSync(bin, ['--secret'], { input: '{"do":"there"}\n', timeout: 3000, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] })).ok === true; } catch (_) { return false; }
 }
 
 /** Why keys and history cannot be kept encrypted here; '' when they can. "basic_text" is a store that everybody can read: it is as good as none. */
-function unsafe(safeStorage) {
+function unsafe(safeStorage, no = keyring.refused()) {
   const NONE = 'This desktop has no keyring that answers (GNOME Keyring or KWallet), so nothing secret is written to the disk: SwoopDive forgets it when it quits. Install gnome-keyring, sign in to the desktop again, and it is kept.';
-  try { return safeStorage.isEncryptionAvailable() && !['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend()) ? '' : NONE; } catch (_) { return NONE; }
+  if (no) return no === 'locked' ? 'The keyring of this desktop stayed locked, so nothing secret is written to the disk: SwoopDive forgets it when it quits. What it kept before is not lost. Start SwoopDive again and give the keyring its password, and it is kept.' : NONE;
+  try { return safeStorage.isEncryptionAvailable() && !keyring.PLAIN.includes(safeStorage.getSelectedStorageBackend()) ? '' : NONE; } catch (_) { return NONE; }
 }
 
 /** "Ubuntu 24.04.5 LTS", as the system calls itself. */
@@ -87,4 +94,4 @@ function createPointer({ core, start = spawn, rest = 10000 }) {
 /** The number X11 knows a window by. */
 const idOf = (handle) => (handle && handle.length >= 4 ? handle.readUInt32LE(0) : 0);
 
-module.exports = { cleanPaths, entry, handOver, early, unsafe, systemName, openAtLogin, createAccess, windowHint, createPointer, idOf, KNOWN };
+module.exports = { cleanPaths, entry, handOver, early, unsafe, systemName, openAtLogin, keyring, keyringState, program, createAccess, windowHint, createPointer, idOf, KNOWN };
