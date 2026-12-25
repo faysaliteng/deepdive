@@ -2,6 +2,8 @@
 const $ = (id) => document.getElementById(id); const api = window.swoopdive;
 for (const [k, v] of new URLSearchParams(location.search)) if (/^(?:mac|win32|linux|clear|solid)$/.test(v) && ['os', 'glass'].includes(k)) document.documentElement.classList.add(v); // which system it is, and whether the system blurs what is behind the window
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null && k !== '')); return n; };
+/** Words of the user, of a page or of an app: a line of their own that runs the way they are written. `apart`: inside of another line. */
+const asWritten = (text, tag = 'span', ...kids) => { const n = el(tag, { className: 'as-written' }, text, ...kids); n.dir = 'auto'; return n; }; /** The buttons of a line in a list: they stay together. */ const does = (...b) => el('span', { className: 'does' }, ...b); const apart = (text) => `\u2068${text}\u2069`;
 const NAMES = { openai: 'OpenAI', gemini: 'Google Gemini' }; const CLAUDE = 'Claude Code (no key)';
 const EXAMPLES = ['open Calculator, type 12*34, press return', 'scroll down', 'press page down', 'open Notes, wait 1 s, type "Hello"'];
 const TALK = 'Click and talk, or hold while you talk'; const MB = (n) => `${Math.round(n / 1e6)} MB`;
@@ -12,8 +14,10 @@ function note(text, bad = false) { $('note').textContent = text; $('note').class
 function page(name) {
   for (const s of document.querySelectorAll('main section')) s.hidden = s.id !== name;
   for (const b of document.querySelectorAll('nav button[data-page]')) { if (b.dataset.page === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  document.querySelector('main').scrollTop = 0;
+  document.querySelector('main').scrollTop = 0; const now = document.querySelector('nav [aria-current]').textContent; $('pages').textContent = now; $('pages').setAttribute('aria-label', `Pages. This one: ${now}`); pages(false);
 }
+/** In a narrow window the pages are a list that opens; in a wide one it always stands there. */
+const pages = (on) => $('pages').setAttribute('aria-expanded', String(on));
 const link = (text, f) => { const b = el('button', { type: 'button', className: 'link', textContent: text }); b.addEventListener('click', f); return b; };
 const button = (text, f, cls = '') => { const b = el('button', { type: 'button', textContent: text, className: cls }); b.addEventListener('click', f); return b; };
 const took = (ms) => (ms < 1000 ? `${ms} ms` : ms < 90000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60000)} min`);
@@ -65,7 +69,7 @@ function draw() {
   gifts.show(S.files || {}); $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
   $('stop').hidden = !S.busy; $('steer-form').hidden = !S.busy;
   $('saved-title').hidden = !S.jobs.saved.length;
-  $('saved').replaceChildren(...S.jobs.saved.map((j) => el('li', {}, el('div', {}, j.name, j.app ? el('small', { textContent: `in ${j.app}` }) : ''), button('Start', () => start(j.task, j.app)), button('Edit', () => fill(j)), button('Remove', () => act('unsave', { id: j.id })))));
+  $('saved').replaceChildren(...S.jobs.saved.map((j) => el('li', {}, el('div', {}, asWritten(j.name), j.app ? el('small', { textContent: `in ${j.app}` }) : ''), does(button('Start', () => start(j.task, j.app)), button('Edit', () => fill(j)), button('Remove', () => act('unsave', { id: j.id }))))));
 
   $('key-safe').textContent = S.sealed ? 'A key is kept encrypted on this computer and sent only to its own service.' : 'This copy of SwoopDive cannot keep a key encrypted, so it forgets it when it quits.';
   $('claude-code').replaceChildren(el('div', { className: 'row' }, el('strong', { textContent: CLAUDE }), el('span', { className: 'grow' }), S.who === 'claude' ? el('span', { className: 'good', textContent: 'In use' }) : S.claudeCode ? button('Use this one', () => act('set', { backend: 'claude' }), 'main') : ''),
@@ -95,17 +99,17 @@ function draw() {
   $('access-list').replaceChildren(...S.access.map((a) => el('li', {}, el('div', {}, a.name, el('small', { textContent: a.why })), a.on ? el('span', { className: 'good', textContent: a.needed ? 'On' : 'Ready' }) : button('Turn on', () => act('access', { id: a.id }), 'main'))));
 
   $('history-note').textContent = !s.history ? 'No history is kept.' : S.sealed ? 'Your jobs, kept encrypted on this computer.' : 'Your jobs until SwoopDive quits.';
-  $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, j.task, el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)}${j.files ? ` · with ${j.files.map((f) => f.name).join(', ')}` : ''} · ${j.message}`)), ...(j.away ? [] : [button('Again', () => start(j.task, j.app, j.files ? j.at : 0))]), ...(j.facts && j.facts.length ? [button('Save the list', () => act('saveFacts', { at: j.at }, 'Saved.'))] : []), ...(j.away ? [] : [button('Save', () => act('save', j, 'Saved under Job.'))]), button('Delete', () => act('unpast', { at: j.at })))));
+  $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, asWritten(j.task), el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)}${j.files ? ` · with ${j.files.map((f) => apart(f.name)).join(', ')}` : ''}`), j.message ? asWritten(j.message, 'small') : ''), does(...(j.away ? [] : [button('Again', () => start(j.task, j.app, j.files ? j.at : 0))]), ...(j.facts && j.facts.length ? [button('Save the list', () => act('saveFacts', { at: j.at }, 'Saved.'))] : []), ...(j.away ? [] : [button('Save', () => act('save', j, 'Saved under Job.'))]), button('Delete', () => act('unpast', { at: j.at }))))));
   $('forget').hidden = !S.jobs.past.length; if (document.activeElement !== $('historyDays')) $('historyDays').value = s.history ? String(s.historyDays) : 'off';
   const { facts, ways } = S.memory; $('memory-on').checked = s.memory; $('known-on').checked = s.knownStart !== false; $('seek-on').checked = s.findSkills !== false; $('known-row').hidden = !s.memory; $('remember-form').hidden = !s.memory; $('memory-note').textContent = `${S.sealed ? 'It is kept encrypted on this computer' : 'This copy cannot keep it encrypted, so it is gone when SwoopDive quits'}. What fits a job goes to the AI that does it. Passwords are never kept here.${s.memory ? '' : ' It is off now: nothing is added and nothing is used.'}`;
-  const known = (title, list) => (list.length ? [el('h2', { textContent: title }), el('ul', { className: 'list' }, ...list.map(([text, small, id]) => el('li', {}, el('div', {}, el('bdi', { textContent: text }), small ? el('small', { textContent: small }) : ''), button('Forget', () => act('memory', { action: 'drop', id })))))] : []);
-  const on = (at) => new Date(at).toLocaleDateString(); $('memory-list').replaceChildren(...known('About you', facts.filter((f) => !f.app).map((f) => [f.text, `${f.by === 'user' ? 'You said so' : 'From a job'} · ${on(f.at)}`, f.id])), ...known('About your apps', facts.filter((f) => f.app).map((f) => [f.text, `${f.app} · ${on(f.at)}`, f.id])), ...known('Jobs it knows the way for', ways.map((w) => [w.task, `${w.steps} ${w.steps === 1 ? 'step' : 'steps'}${w.ms ? ` · ${took(w.ms)}` : ''} · ${w.times === 1 ? 'went well once' : `went well ${w.times} times`} · ${on(w.at)}`, w.id])));
+  const known = (title, list) => (list.length ? [el('h2', { textContent: title }), el('ul', { className: 'list' }, ...list.map(([text, small, id]) => el('li', {}, el('div', {}, asWritten(text), small ? el('small', { textContent: small }) : ''), button('Forget', () => act('memory', { action: 'drop', id })))))] : []);
+  const on = (at) => new Date(at).toLocaleDateString(); $('memory-list').replaceChildren(...known('About you', facts.filter((f) => !f.app).map((f) => [f.text, `${f.by === 'user' ? 'You said so' : 'From a job'} · ${on(f.at)}`, f.id])), ...known('About your apps', facts.filter((f) => f.app).map((f) => [f.text, `${apart(f.app)} · ${on(f.at)}`, f.id])), ...known('Jobs it knows the way for', ways.map((w) => [w.task, `${w.steps} ${w.steps === 1 ? 'step' : 'steps'}${w.ms ? ` · ${took(w.ms)}` : ''} · ${w.times === 1 ? 'went well once' : `went well ${w.times} times`} · ${on(w.at)}`, w.id])));
   if (!facts.length && !ways.length) $('memory-list').replaceChildren(el('p', { className: 'soft', textContent: 'Nothing yet.' })); $('clear-memory').hidden = !facts.length && !ways.length;
 
   for (const k of ['approvals', 'mode', 'speed', 'sends']) $(k).value = s[k]; $('sends-row').hidden = s.approvals === 'ask'; for (const k of ['approvals', 'sends']) $(`${k}-how`).textContent = HOWS[k][s[k]] || ''; $('sends-how').hidden = s.approvals === 'ask'; glow();
   for (const k of KEYS) $(k).value = pretty(s[k]); $('key-settings').textContent = pretty('CommandOrControl+,'); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('openAtLogin').checked = s.openAtLogin; $('captcha').checked = s.captcha;
   $('logins-note').textContent = `When you have it open an account, SwoopDive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
-  $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, l.site.replace(/^app /, ''), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.')))));
+  $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, asWritten(l.site.replace(/^app /, '')), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), does(button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.'))))));
   drawVoice(s, S.voice);
 }
 /** The ring around the sign, as on the bar. */
@@ -167,7 +171,7 @@ async function start(task, app = '', from = 0) {
   if (r.said) { note(r.said); if (r.page) page(r.page); refresh(); return; }
   if (!r.ok) { note(r.error, true); if (r.needsKey) page('ai'); if (r.needsAccess) page('access'); if (r.needsYes) page('job'); } else page('job');
 }
-function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), el('span', { textContent: text })); $('log').append(n); $('log').scrollTop = 1e6; }
+function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), asWritten(text)); $('log').append(n); $('log').scrollTop = 1e6; }
 function event(e) {
   if (['standby', 'watch', 'watch_practice'].includes(e.kind)) { absent.event(e); return undefined; }
   if (e.kind === 'schedule') { schedule.event(e); return undefined; }
@@ -250,6 +254,7 @@ $('voiceOnly').addEventListener('change', () => { if ($('voiceOnly').checked && 
 $('voice').addEventListener('change', () => act('set', { voice: $('voice').checked })); $('voiceWake').addEventListener('change', () => act('set', { voiceWake: $('voiceWake').checked })); $('voiceStay').addEventListener('change', () => act('set', { voiceStay: $('voiceStay').checked })); $('voiceAuto').addEventListener('change', () => act('set', { voiceAuto: $('voiceAuto').value === 'yes' }, 'Saved.')); $('voiceLanguage').addEventListener('change', () => act('set', { voiceLanguage: $('voiceLanguage').value }, 'Saved.'));
 
 for (const b of document.querySelectorAll('nav button[data-page]')) b.addEventListener('click', () => { page(b.dataset.page); refresh(); });
+$('pages').addEventListener('click', () => pages($('pages').getAttribute('aria-expanded') !== 'true')); document.querySelector('nav').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pages').getAttribute('aria-expanded') === 'true') { pages(false); $('pages').focus(); } }); document.addEventListener('pointerdown', (e) => { if (!e.target.closest('nav')) pages(false); });
 for (const a of document.querySelectorAll('[data-go]')) a.addEventListener('click', (e) => { e.preventDefault(); page(a.dataset.go); });
 $('job-form').addEventListener('submit', (e) => { e.preventDefault(); start($('task').value, $('app').value); });
 $('task').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); start($('task').value, $('app').value); } });
@@ -316,5 +321,5 @@ for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
 for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
 $('sample').addEventListener('click', () => api.call('sampleVoice')); $('talk-drop').addEventListener('click', () => act('dropModel', { id: 'talk' }, 'The natural voices are removed.'));
 $('talk-load').addEventListener('click', async () => { getting({ id: 'talk', part: 0 }); const r = await api.call('getModel', { id: 'talk' }); if (r.ok) { note('The natural voices are here.'); api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
-window.addEventListener('focus', refresh);
+window.addEventListener('focus', () => { if (document.readyState !== 'loading') refresh(); }); // before that the other scripts are not there yet
 window.addEventListener('DOMContentLoaded', () => { api.on(event); page('job'); refresh(); }); // the pages of absent.js are there then; an answer that comes at once would not find them
