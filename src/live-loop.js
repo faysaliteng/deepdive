@@ -244,7 +244,7 @@ function createLiveLoop(deps = {}) {
     const next = async () => { while (!queue.length && r.status === 'running' && !r.paused && !r.expired && !r.endWith) await new Promise((res) => { wake = res; }); return queue.shift() || null; };
     const wide = view !== 'app' && mode !== 'background';
     let frameMeta = { width: 0, height: 0, scale: 1, pointsWidth: 0, pointsHeight: 0, originX: 0, originY: 0 };
-    let lastSentFrame = 0; let lastSentAt = now(); let lastSeen = -1; let sending = Promise.resolve();
+    let lastSentFrame = 0; let lastSentAt = now(); let lastSeen = -1; let framesOut = Promise.resolve();
     let lastPic = 0; const isNew = (id, seen0 = lastSeen) => id !== seen0 && !(id > seen0 && id <= lastPic); // what changed while the controls were read is in that picture already
     let coords = 'px';
 
@@ -346,7 +346,7 @@ function createLiveLoop(deps = {}) {
      * restarted capture never reuses one. Returns the id sent, or 0. One at a time.
      */
     const markSeen = async () => { try { const st = await watcher.status(); if (st && st.frameId) lastSeen = st.changeId != null ? st.changeId : st.frameId; } catch (_) {} };
-    function sendFrame(force = false, opts = {}) { const p = sending.then(() => sendOne(force, opts)); sending = p.catch(() => 0); return p; }
+    function sendFrame(force = false, opts = {}) { const p = framesOut.then(() => sendOne(force, opts)); framesOut = p.catch(() => 0); return p; }
     async function sendOne(force, { respond = false, region = null, status = null } = {}) {
       if (!stillGood() || !r.session) return 0;
       let st = status || await watcher.status(force ? undefined : { maxAge: 60 }); // `status`: just known from waiting for the action's effect
