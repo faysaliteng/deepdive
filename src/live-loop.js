@@ -742,9 +742,9 @@ function createLiveLoop(deps = {}) {
      * be opening). `{ pt, el }`, or `{ why }` with the names that come near.
      */
     /** The one item of that name in the menu that is open, or in the menu bar. */
-    const inMenus = async (name, open) => {
-      if (typeof native.menus !== 'function') return null;
-      let items; try { items = (await native.menus({ app: r.app || undefined })).items || []; } catch (_) { return null; }
+    const menusNow = async () => { if (typeof native.menus !== 'function') return null; try { return (await native.menus({ app: r.app || undefined })).items || []; } catch (_) { return null; } };
+    const inMenus = async (name, open, asked) => {
+      const items = asked === undefined ? await menusNow() : asked; if (!items) return null; // `asked`: the entries as they were told a moment ago
       const as = (m) => ({ id: 'under', role: m.bar ? 'AXMenuBarItem' : 'AXMenuItem', kind: m.bar ? 'menu bar item' : 'menu item', label: m.title, value: '', placeholder: '', secure: false, enabled: true, actions: [], frame: { x: m.x, y: m.y, w: m.w, h: m.h } });
       const own = items.filter((m) => m.enabled !== false && (open ? !m.bar : m.bar) && (bears(as(m), name) || isNamed(as(m), name)));
       return own.length === 1 ? { pt: { x: Math.round(own[0].x + own[0].w / 2), y: Math.round(own[0].y + own[0].h / 2) }, el: as(own[0]), menu: own[0].beside === true, more: own[0].more === true, state: own[0].bar || own[0].more || own[0].mark === undefined ? null : own[0].mark } : null;
@@ -814,10 +814,19 @@ function createLiveLoop(deps = {}) {
       for (let k = 0; k < 6 && stillGood() && !r.paused; k++) { await sleep(60); const n2 = await again(); if (!n2) return null; e = n2; if (inView(e.center.y)) return done('letters'); }
       return null;
     };
+    /**
+     * The pointer sets out at once, for the place where that name stood in the last look, while it is still being looked for: the look and the way take the time of one of
+     * them. Nothing but the pointer goes by it. Where the click goes is decided by what is found now, and it waits until the pointer is there.
+     */
+    const headFor = (name) => {
+      const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; if (!snap || r.paused || !stillGood() || !snap.app || !r.appInfo || snap.app.pid !== r.appInfo.pid) return;
+      if (drawsItself(snap, snap.focus)) return; // it names no element: its words are read in the picture
+      const own = closest((snap.elements || []).filter((e) => e.enabled !== false && !e.off && e.label && e.center && (bears(e, name) || isNamed(e, name))), name); if (own.length === 1) cursor(Math.round(own[0].center.x), Math.round(own[0].center.y), '', false);
+    };
     const byItsName = async (name) => {
       let near = []; let many = 0; let covers = null; let offered = false; let count = 0; let grewAt = now(); let shown = false; let whole = 0; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
       for (const t1 = now(); stillGood() && !r.paused;) {
-        const [snap, menu] = await Promise.all([appSnapshot(whole === 1), inMenus(name, true)]); noteApp(snap); if (whole === 1) whole = 2;
+        const [snap, entries] = await Promise.all([appSnapshot(whole === 1), menusNow()]); const menu = await inMenus(name, true, entries); noteApp(snap); if (whole === 1) whole = 2;
         if (menu) return menu; // an open menu lies on top of everything else
         const front = frontWindows(snap); const hereabouts = (e) => !e.windowIndex || front.has(e);
         const all = ((snap && snap.elements) || []).filter((e) => hereabouts(e) && e.enabled !== false && e.label && e.center);
@@ -846,7 +855,7 @@ function createLiveLoop(deps = {}) {
         } else covers = null;
         if (!own.length) {
           if (!whole && ((snap && snap.stats) || {}).timedOut) whole = 1; // a slow window was read only in part: once to its end, before the name is given up
-          const bar = await inMenus(name, false); if (bar) return bar;
+          const bar = await inMenus(name, false, entries); if (bar) return bar;
           // No control, but words that stand alone and say just that, once: a card, a letter, an entry of a list the page has drawn itself.
           const said = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !out.has(e.index));
           const box = snap && snap.windowFrame; const within = (c) => !box || (c.x >= box.x && c.x <= box.x + box.w && c.y >= box.y && c.y <= box.y + box.h);
@@ -897,7 +906,8 @@ function createLiveLoop(deps = {}) {
     const toCaret = async () => {
       let p = null; const before = ways; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
       const inside = (q, f) => !!(q && f && q.x >= f.x && q.y >= f.y && q.x <= f.x + f.w && q.y <= f.y + f.h);
-      try { const c = typeof native.caret === 'function' ? await native.caret() : null; if (c && c.h > 0) p = c.caret ? { x: c.x + 3, y: c.y + c.h * 0.8 } : { x: c.x + Math.min(c.w / 2, 40), y: c.y + Math.min(c.h / 2, 40) }; } catch (_) {}
+      const mute = !!win && (snap.elements || []).length > 0 && drawsItself(snap, snap.focus); // it knows no field and no caret, and the question costs it a turn of its own loop
+      try { const c = typeof native.caret === 'function' && !mute ? await native.caret() : null; if (c && c.h > 0) p = c.caret ? { x: c.x + 3, y: c.y + c.h * 0.8 } : { x: c.x + Math.min(c.w / 2, 40), y: c.y + Math.min(c.h / 2, 40) }; } catch (_) {}
       const f = win && snap.focus && snap.focus.frame; if (!p && f && f.w > 0 && f.h > 0) p = { x: f.x + Math.min(f.w / 2, 40), y: f.y + Math.min(f.h / 2, 40) };
       if (!p && win && !inside(seenAt, win)) p = { x: win.x + win.w / 2, y: win.y + win.h / 2 };
       if (!p || (win && !inside(p, win)) || (seenAt && Math.hypot(seenAt.x - p.x, seenAt.y - p.y) < 4)) return;
@@ -1122,6 +1132,7 @@ function createLiveLoop(deps = {}) {
       }
       if (!INPUT.has(call.name)) return finish({ ok: false, reason: `unknown command ${call.name}` });
       if (r.mode === 'show') return finish({ ok: false, reason: SHOWING });
+      if (call.name === 'click' && byName && !r.sentAt) headFor(byName);
       if (a.proof) await noteExpected(String(a.proof)); if (a.note) { r.before = null; try { r.before = await asItIs(); } catch (_) {} r.gone = new Set(); }
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name) || (call.name === 'react' && a.x != null);
