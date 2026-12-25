@@ -35,7 +35,7 @@
       <p class="fine">Version <span data-version>{{version}}</span>. Free and open source.</p>
     </div>
   </div>
-  {{film bar first}}
+  {{film highlights first}}
 </section>
 
 <section id="how">
@@ -43,12 +43,28 @@
     <h2>One small bar. Try it here.</h2>
     <p>It floats over your apps. You write or talk, it glides aside and works, and it comes back with the result or with a question. The switch decides who has the last word: with <b>Ask first</b> it waits for your yes, with <b>Auto</b> one order does it all.</p>
   </div>
+  {{film bar}}
   <div class="stage" id="stage" hidden></div>
   <noscript><p class="note">The bar to try needs JavaScript in your browser. The table says the same in words, and everything else on this page works without it.</p></noscript>
   <details class="more"><summary>Ask first and Auto, side by side</summary>
     {{table send}}
     <p>This does not rest on the AI alone. With Ask first, the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay, in 17 languages, before you have said yes. Paying always gets three seconds in which you can stop it.</p>
   </details>
+</section>
+
+<section id="auto">
+  <div class="head">
+    <h2>One order. Then hands off.</h2>
+    <p>With <b>Auto</b>, one sentence is enough. These are real jobs on a Mac, by clicks, drags and keys in the real programs. Nobody touched the mouse or the keyboard. The films are shown faster; the real time stands below each one, the AI’s thinking included.</p>
+  </div>
+  <div class="gallery">
+{{film lotus}}
+{{film map}}
+{{film vase}}
+{{film island}}
+{{film city}}
+  </div>
+  <p class="fine">One run each, on 25 December 2026, with GPT-6.3 Astra on a ChatGPT plan and its quicker answers. Jobs of that evening that did not look good enough are not shown here. <a href="films.html">More films</a></p>
 </section>
 
 <section id="films">
@@ -69,19 +85,6 @@
     <h3><span lang="bn">“আমার আসাম চা লাগবে”</span></h3>
     <p>“I need Assam tea.” It answers in the language you talk. Of the card number it heard 14 digits, too few: it did not enter them and asked again. The yes counts in any language, and there is a button for it in the bar.</p>
     <p><a href="languages.html">Which languages it understands and speaks</a></p>
-{{/scene}}
-{{scene blender}}
-    <h3>It builds in 3D, too</h3>
-    <p>Three orders to the real Blender, by clicks and keys, with a “no, make the legs white, not black” while it was at work.</p>
-    <p class="proof"><img src="img/table.webp" width="575" height="516" loading="lazy" decoding="async" alt="A table with a brown square top on four white legs."><small>The file that this run saved, rendered afterwards.</small></p>
-{{/scene}}
-{{scene thumbnail}}
-    <h3>A thumbnail, one wish at a time</h3>
-    <p>In LibreOffice Draw: the background, then the title, then “wait, make it Bread in 20 Minutes” while it works. It does one step, asks what comes next, and keeps what is there already.</p>
-{{/scene}}
-{{scene chess}}
-    <h3>Half an hour alone at the chess board</h3>
-    <p>It can stay at a long job by itself, and it plays by the rules. With Claude Sonnet 5.6 it is no good chess player. It is too slow for fast shooters, because one decision takes a second or two, and many online games ban accounts for programs like this.</p>
 {{/scene}}
 {{scene windows}}
     <h3>On Windows, the same talk</h3>
@@ -205,22 +208,6 @@
     <p>Each job once, 24 December 2026, with Claude Sonnet 5.6 on the same Mac, except the last line. The fastest is bold.</p>
   </details>
   <p class="fine">Read it with care: we wrote these pages and jobs, SwoopDive was repaired with pages of this kind, and most programs ran once. <a href="https://github.com/faysaliteng/swoopdive#how-it-compares">All numbers and how they came about</a>. Run it with any program: <a href="https://github.com/faysaliteng/ai-computer-use-benchmark-test">AI Computer Use Benchmark Test</a>.</p>
-</section>
-
-<section id="shelf">
-  <div class="head">
-    <h2>More films</h2>
-    <p>One run each, filmed with versions 0.8 and 0.9 and Claude Opus 5.6, when the bar still looked different. The clock in the picture is the real time of the whole job, the AI’s thinking included.</p>
-  </div>
-  <div class="shelf">
-{{film trailer}}
-{{film office}}
-{{film photo}}
-{{film report}}
-{{film calculator}}
-{{film pages}}
-  </div>
-  <p class="beside">Three more from that time stand on the page <a href="windows.html#earlier">On Windows</a>.</p>
 </section>
 
 <section id="plans">

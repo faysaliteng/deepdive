@@ -34,7 +34,7 @@ function captions(f) {
   const shown = all.filter((c) => c.at > -1 && c.at < f.seconds).map((c) => ({ ...c, at: Math.max(0, c.at) })); if (!shown.length) return ''; const last = (i) => Math.min(f.seconds, i + 1 < shown.length ? Math.max(shown[i].at + 0.6, shown[i + 1].at) : f.seconds, shown[i].at + 9);
   return `WEBVTT\n\n${shown.map((c, i) => `${stamp(c.at)} --> ${stamp(last(i))}\n${c.text.replace(/-->/g, '→')}\n`).join('\n')}`;
 }
-const pace = (f) => (f.speed && f.speed !== 1 ? `${String(f.speed)}× faster` : 'Real time');
+const pace = (f) => (f.cut ? 'Cut together, faster' : f.speed && f.speed !== 1 ? `${String(f.speed)}× faster` : 'Real time');
 /** The first film of a page is fetched at once, and its words stand above it. */
 function film(f, { eager = false } = {}) {
   if (!f.there) return ''; const webm = has(`films/${f.id}.webm`); const vtt = !!captions(f); const at = `films/${f.id}`;
