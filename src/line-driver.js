@@ -69,7 +69,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
   let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); foreign.said(words); if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
-  const walked = []; let hinted = false; let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let unmet = null; let doubts = 0; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
+  const walked = []; let hinted = false; let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let unmet = null; let doubts = 0; let repeated = false; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
     const reader = createLineReader({ held: (s) => foreign.why(s) });
@@ -123,6 +123,8 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
     // One thing that cannot be done is not yet the end of the job: only somebody who stays with it gives up.
     if (!sent && last && last.how === 'stop' && open && !words.length && stops++ < 1) { onEvent({ kind: 'model_text', text: last.say || '' }); talk.hard = true; tell({ said: '(Do not give up yet. Do the most likely thing, go round it, or go on with the rest: often the next part comes by itself. Write the next lines. Only when really nothing of the job can be done any more, or when what is missing only the user can know, write stop once again.)' }, null, []); continue; }
     if (!sent && last && last.how === 'stop' && !words.length) return end('failed', last.say || 'It cannot be done.'); if (sent) stops = 0;
+    // They were asked, they said yes, and it only asks once more: that is told to it once. Another question may be right all the same (what was open is gone).
+    if (!sent && last && last.how === 'done' && !acted && !words.length && !repeated && /Their words now are their yes to that\./.test(context) && /[?？؟]["”’»)\s]*$/.test(last.say || '')) { repeated = true; tell({ said: '(Not the end yet: the user has said yes to this already, and nothing has been done since. Do it now, without asking again. Only when it cannot be done, or something is missing that only the user knows, end the job and say what.)' }, null, []); continue; }
     // The answer to something that needed no computer, or the closing sentence of a job that is proven already.
     if (!sent && last && last.how === 'done' && !words.length && ((!open && proven && proven.status === 'done') || (!acted && !last.proof))) return over(last.say);
     let r = null; let name = 'swoopdive_steps'; let a = {};

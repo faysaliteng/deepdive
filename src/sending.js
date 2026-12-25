@@ -13,7 +13,7 @@ const TOLD = {
 };
 const HELD = 'The user wants to be asked before anything is sent or submitted, so this was not pressed. Leave it open as it is and end the job now; your last sentence asks whether to do it.';
 const HELD_PAY = 'The user wants to be asked before anything is ordered or paid for, so this was not pressed. Leave it open as it is and end the job now: read it back to them (what and how many, the whole price with delivery, where it goes, how it is paid, of a card only the last four digits), as far as the screen shows it, and ask whether to buy it.';
-const GO = 'The words of the user now are their yes to that question: do it now, once, look that it went through, and tell them so. Do not ask again.';
+const GO = (said) => `You had asked the user: “${said}” Their words now are their yes to that. It is allowed now, whatever is said above about asking first: do it now, once, look that it went through, and tell them so. Do not show or read it to them again, and do not ask again.`;
 
 /** Only the words that let something go out. "Reply" and "Share" open something to write in or to choose from. */
 const OPENS = /^(?:antworten|allen antworten|beantwoorden|weiterleiten|doorsturen|teilen|delen|responder|responder a todos|reenviar|compartir|compartilhar|partilhar|répondre|transférer|partager|odpowiedz|przekaż|udostępnij|مشاركة|শেয়ার|साझा|回复|转发|分享|rispondi|inoltra|condividi|ответить|переслать|поделиться|відповісти|yanıtla|paylaş|返信|転送|共有|답장|공유|傳送)$/u;

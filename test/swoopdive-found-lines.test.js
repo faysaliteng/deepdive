@@ -207,3 +207,10 @@ test('found: after a step that waited for the user the end needs its proof, as a
   const still = { content: [{ type: 'text', text: 'Step 1 of 1: Still going: an approval dialog is waiting for the user. Call swoopdive_step with "look" to wait on.' }], waiting: true };
   const { asked } = await drive({ tools: desk([still, 'Done.']) }, 'openai', ['click Pay\n', 'look\n', 'done | It is paid.\n', 'stop x\n'].map((t) => sent.openai([t], 'stop')), 'pay it'); assert.match(asked[3] || '', /Before the \| belong the words/);
 });
+test('found: the user said yes, and the AI only asks once more: it is told so once and does it; a second question then stands', async () => {
+  const { GO, LINES } = require('../src/sending'); const page = [B('Send', 100, 200), T('Hi Lena, I would love to come!', 300, 50)]; const again = 'done | It is filled in and still unsent. Shall I send it?';
+  const go = async (answers, context) => { const w = k.screen(page); w.onDid = () => w.set([B('New mail', 100, 100), T('Your mail was sent', 300, 50)]); const f = k.claude(answers); const r = await k.claudeDriver(f, w.tools).run({ task: 'yes', context }); await w.tools.close(); return { r, f, w }; };
+  const a = await go([again, 'click Send\ndone Your mail was sent | It is sent.'], GO('Shall I send it?')); assert.deepStrictEqual([a.r.status, a.r.message, clicked(a.w)], ['done', 'It is sent.', ['Send']]); assert.match(a.f.asked[0], /You had asked the user: “Shall I send it\?”/); assert.match(a.f.asked[1], /has said yes to this already/);
+  const b = await go([again, 'done | The draft is gone. Which mail do you mean?'], GO('Shall I send it?')); assert.deepStrictEqual([b.r.status, b.r.message, clicked(b.w).length, b.f.asked.length], ['done', 'The draft is gone. Which mail do you mean?', 0, 2]);
+  const c = await go([again], LINES.yes('send', 'Shall I send it?')); assert.deepStrictEqual([c.r.status, c.f.asked.length], ['done', 1], 'without a clear yes the question stands');
+});
