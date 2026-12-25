@@ -634,6 +634,7 @@ public static class Helper {
   /// What lies at a point. In the newer apps of Windows 11 (File Explorer's bars among them) a part of the window is an island of its own, and Windows names
   /// only the empty frame around it ("PopupHost" for an open menu): so it is looked for inside, from the topmost child down.
   static AutomationElement At(int x, int y) {
+    AutomationElement entry = Listed(x, y); if (entry != null) return entry;
     AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return null; e = e.GetUpdatedCache(Ask(TreeScope.Element));
     // Chrome, Edge and every app built on them (SwoopDive's own too) end at an empty frame as well, once their window was put away and came back.
     try { string role = RoleOf(e), kind = e.Current.ClassName ?? "", name = e.Current.Name ?? ""; if ((role != "Pane" && role != "Window") || !(ISLAND.IsMatch(kind) || ISLAND.IsMatch(name) || (role == "Pane" && name.Length == 0 && Chromium(x, y)))) return e; int asks = 60; AutomationElement d = Inside(e, x, y, ref asks); if (d != null) return d; } catch (Exception) { return e; }
@@ -642,6 +643,26 @@ public static class Helper {
       foreach (IntPtr w in new IntPtr[] { h, root }) { if (w == IntPtr.Zero) continue; int asks = 90; AutomationElement d = Inside(AutomationElement.FromHandle(w), x, y, ref asks); if (d != null) return d; if (h == root) break; }
     } catch (Exception) { }
     return e;
+  }
+  /// The open list of a field in a page (a quantity, a country) is a window of its own in Chrome and Edge, but a point in it names what the page has
+  /// underneath, a button perhaps. The keyboard is in the list then: the entry is the one of its neighbours whose line the point is in.
+  static AutomationElement Listed(int x, int y) {
+    try {
+      Native.POINT p; p.X = x; p.Y = y; IntPtr h = Native.WindowFromPoint(p), root = h == IntPtr.Zero ? h : Native.GetAncestor(h, 2); if (root == IntPtr.Zero) return null;
+      IntPtr owner = Native.GetWindow(root, 4); // 4: the window it belongs to; 0x08000000: it never takes the keyboard, as a list or a hint
+      if (owner == IntPtr.Zero || !ClassOf(root).StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) || (Native.GetWindowLong(root, -20) & 0x08000000) == 0 || !Hangs(root, owner)) return null;
+      AutomationElement up = AutomationElement.FocusedElement; if (up == null || RoleOf(up.GetUpdatedCache(Ask(TreeScope.Element))) != "ListItem") return null;
+      Native.RECT w = RectOf(root); Condition items = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem);
+      for (int i = 0; i < 3; i++) { // an entry may stand in a group of the list
+        up = TreeWalker.ControlViewWalker.GetParent(up); if (up == null) return null; AutomationElementCollection all; using (Ask(TreeScope.Element).Activate()) all = up.FindAll(TreeScope.Descendants, items);
+        foreach (AutomationElement e in all) {
+          object v = Cached(e, AutomationElement.BoundingRectangleProperty); if (!(v is System.Windows.Rect)) continue; System.Windows.Rect b = (System.Windows.Rect)v;
+          if (!b.IsEmpty && b.Height > 0 && y >= b.Top && y < b.Bottom && b.Left >= w.L - 2 && b.Right <= w.R + 2) return e;
+        }
+        if (RoleOf(up.GetUpdatedCache(Ask(TreeScope.Element))) == "ComboBox") return null;
+      }
+    } catch (Exception) { }
+    return null;
   }
   static bool Chromium(int x, int y) { Native.POINT p; p.X = x; p.Y = y; return ClassOf(Native.WindowFromPoint(p)).StartsWith("Chrome_WidgetWin", StringComparison.Ordinal); }
   static AutomationElement Inside(AutomationElement e, int x, int y, ref int asks) {
