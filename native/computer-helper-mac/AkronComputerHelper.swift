@@ -636,8 +636,17 @@ func covering(_ all: [ScreenWindow]) -> Set<Int> {
 }
 /// The window at a point as the picture shows it.
 func windowAt(_ p: CGPoint) -> ScreenWindow? {
-    let all = windowsNow(), over = covering(all), dock = dockPid() // the Dock's window lies clear over the whole screen
-    return all.first { $0.layer < 500 && !over.contains($0.id) && $0.box.contains(p) && $0.pid != dock && !isHidden($0.pid) }
+    let all = windowsNow(), over = covering(all), dock = dockPid(), notices = noticePid() // the Dock's window lies clear over the whole screen, and that of the notices, too, as long as one of them is there
+    return all.first { $0.layer < 500 && !over.contains($0.id) && $0.box.contains(p) && $0.pid != dock && !isHidden($0.pid) && ($0.pid != notices || $0.layer < 1 || noticeAt(p, notices)) }
+}
+func noticePid() -> pid_t { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first?.processIdentifier ?? 0 }
+/// Is there a notice itself at this point, and not only the clear window around it?
+func noticeAt(_ p: CGPoint, _ pid: pid_t) -> Bool {
+    let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.3)
+    var hit: AXUIElement? = nil
+    guard AXUIElementCopyElementAtPosition(app, Float(p.x), Float(p.y), &hit) == .success, let el = hit, let at = axAttr(el, kAXPositionAttribute), let size = axAttr(el, kAXSizeAttribute) else { return false }
+    var o = CGPoint.zero, s = CGSize.zero; AXValueGetValue(at as! AXValue, .cgPoint, &o); AXValueGetValue(size as! AXValue, .cgSize, &s)
+    return CGRect(origin: o, size: s).contains(p) && s.width < 700 && s.height < 700
 }
 func dockPid() -> pid_t { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier ?? 0 }
 /// The app whose icon in the Dock is at a point.
