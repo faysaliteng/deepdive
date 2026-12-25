@@ -32,7 +32,7 @@ test('a job listens: words that turn nothing round wait until the hands are done
 });
 
 test('a job listens: what was made ready goes off without a question, one click by itself, more as lines; a wait ends for it', async () => {
-  const x = made(['when heard halt: key space\nwhen heard name: fill Name = Kim\nlisten\n', 'listen\n', 'done Next | Done.']); const run = x.run('Listen, and press space when the voice says halt'); await until(() => x.ear && x.asked.length === 1, 'hears'); await rest(40); const t0 = Date.now(); x.ear.onSpeech(true); x.ear.onPartial({ text: 'Halt now' }); await until(() => x.fired.length === 1, 'fired'); assert.ok(x.fired[0][1] - t0 < 60); assert.strictEqual(x.asked.length, 1); x.ear.onPiece({ text: 'Halt now.' }); await until(() => x.asked.length === 2, 'told'); assert.match(x.asked[1], /went off by itself: key space \(done/); await rest(20);
+  const x = made(['when heard halt: key space\nwhen heard name: fill Name = Kim\nlisten\n', 'listen\n', 'done Next | Done.']); const run = x.run('Listen, and press space when the voice says halt'); await until(() => x.ear && x.asked.length === 1, 'hears'); await rest(40); const t0 = Date.now(); x.ear.onSpeech(true); x.ear.onPartial({ text: 'Halt now' }); await until(() => x.fired.length === 1, 'fired'); assert.ok(x.fired[0][1] - t0 < 60); assert.strictEqual(x.asked.length, 1); x.ear.onPiece({ text: 'Halt now.' }); await until(() => x.asked.length === 2, 'told'); assert.match(x.asked[1], /went off by itself: key space \(done/); assert.match(x.asked[1], /used up; when it can be said again, make it ready again, with always/); await rest(20);
   x.said('Your name, please.'); await run; assert.ok(x.done.includes('Kim'), x.done.join());
 });
 
