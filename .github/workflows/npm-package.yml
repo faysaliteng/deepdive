@@ -69,7 +69,7 @@ jobs:
           cat > client.mjs <<'END'
           import { Client } from '@modelcontextprotocol/sdk/client/index.js'; import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
           const c = new Client({ name: 'check', version: '1' }); await c.connect(new StdioClientTransport({ command: 'npx', args: ['-y', `file:${process.argv[2]}`, 'mcp'] }));
-          const tools = (await c.listTools()).tools.map((t) => t.name); console.log(JSON.stringify(c.getServerVersion()), tools.join(' ')); await c.close(); if (tools.length !== 5) process.exit(1);
+          const tools = (await c.listTools()).tools.map((t) => t.name); console.log(JSON.stringify(c.getServerVersion()), tools.join(' ')); await c.close(); if (tools.join(' ') !== 'swoopdive_start swoopdive_step swoopdive_steps swoopdive_mark swoopdive_finish swoopdive_stop') process.exit(1);
           END
           node client.mjs "$FILE"
       - name: Here no package can be made
