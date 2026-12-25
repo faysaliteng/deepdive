@@ -935,6 +935,7 @@ API key is needed. This is one picture per step, not the live stream described b
   without one when your prompt speaks of it. Before it deletes for good or quits what you never named (once in a job for each kind, not at every single thing), does what your prompt forbids, or runs a line
   such as `rm` or `sudo` that does not stand in your prompt, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
   It pays only when your prompt speaks of buying or paying, after such a pause. Lines that would wipe a disk or run a remote script are refused.
+  Force Quit is refused unless your prompt speaks of ending that program, because what is not saved in it would be gone; a stuck program stays open and you are told.
 - **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, SwoopDive makes one of 20
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
