@@ -262,20 +262,26 @@ function createService(o) {
   }
 
   const LONGEST = 12 * 3600000; const FIND = /^\W*(?:search|such|(?:re)?cherch|busca|pesquis|cerca)/i; const WEB = /google|\bweb\b|internet|online|\bin rete\b/i;
+  let place = { app: '', at: 0 }; // where the job before this one was at its end
+  /** A job that is known: its first steps may begin while the AI is asked (known.js). Not in the middle of a question that waits for the user, and not where they turned it off. */
+  const begins = (task, app, mine) => () => {
+    if (app || mine.away || mine.waits || mine.yes || mine.words.length || !learns() || store.settings().knownStart === false || !memory.starts) return null;
+    const k = memory.starts(task, { last: Date.now() - place.at < 900000 ? place.app : '' }); return k && { ...k, slipped: () => memory.slipped(k.id) };
+  };
   async function runAI(task, app, spoken, open) {
     const skills = skilled(task); const more = context(spoken, open, task, ['openai', 'gemini'].includes(who())); const known = remembers(task); const kept = learns() ? memory.like(task) : null; const before = () => (kept ? [kept] : []);
-    const after = (out) => { if (!learns() || !out || (busy && busy.away)) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && (out.status === 'failed' || (out.status === 'done' && !(sending && sending.waitsFor({ said: out.message }) === 'ask'))) && out.actions) memory.missed(kept.id); return out; };
+    const after = (out) => { const at1 = busy && busy.did.map((c) => (/^open (.+)$/.exec(c) || [])[1]).filter(Boolean).pop(); if (at1) place = { app: at1, at: Date.now() }; else place.at = Date.now(); if (!learns() || !out || (busy && busy.away)) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && (out.status === 'failed' || (out.status === 'done' && !(sending && sending.waitsFor({ said: out.message }) === 'ask'))) && out.actions) memory.missed(kept.id); return out; };
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = ''; const given1 = await filesFor(mine, task); const theirs = given1(by); if (mine.stopped) { const e = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...e }); return e; }
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
-      if (here(by)) out = await at(by).run({ task: words, context: more, memory: known, skills, files: theirs, before, onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
+      if (here(by)) out = await at(by).run({ task: words, context: more, memory: known, skills, files: theirs, before, known: begins(task, app, mine), onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
       else try { out = await theAgent().run({ task: [task, theirs ? theirs.text : '', more ? `(${more})` : '', known && known.known ? `(${known.known})` : ''].filter(Boolean).join('\n\n'), ...(skills && skills.known ? { wish: `(${skills.known})` } : {}), app, maxMs: LONGEST, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
       const why = keys.cause(out); if (!why || mine.stopped) return after(out);
       if (!theClaude()) return { ...out, message: keys.because(why, nameOf(by)) };
       note = `${keys.because(why, nameOf(by))} Claude Code goes on with it.`; lean = true; mine.by = 'claude'; by = 'claude'; send({ kind: 'switched', by, text: note });
       if (mine.did.length) extra = `\n\nPart of this may be done already (${mine.did.slice(-20).join('; ')}). Look first, and do only what is missing.`;
     }
-    const own = theClaude(); const out = await own.run({ context: more, memory: known, skills, files: note ? given1('claude') : theirs, before, task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { if (understood(e)) return undefined; if (e.kind === 'model_text' || !(own.here && own.here())) step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
+    const own = theClaude(); const out = await own.run({ context: more, memory: known, skills, files: note ? given1('claude') : theirs, before, ...(note ? {} : { known: begins(task, app, mine) }), task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { if (understood(e)) return undefined; if (e.kind === 'model_text' || !(own.here && own.here())) step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
     return after(out);
   }
 

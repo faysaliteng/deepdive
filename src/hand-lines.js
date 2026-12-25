@@ -154,7 +154,10 @@ const COUNTS = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:(?:if|unless|until)\b.*?:\s
 /** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; stuck: the last of them was one that the others count on; notes: what it wants to keep; wild: it goes round in circles or writes without end, and what came from there on (`upTo`) is not taken: whoever asked breaks the answer off. */
 const ROUND = 60; const ENDLESS = 600;
 /** `held(step)`: why this step is not to be done, or ''. The line counts as not done, and so does everything after it. `skill(line)`: whether what comes after it has to wait for the text of that skill; without it there are no skills, and such a line is no action. */
-function createLineReader({ held = null, skill = null } = {}) {
+/** `done`: steps that were done in advance (known.js). Lines at the very beginning that say them once more are left out. */
+function createLineReader({ held = null, skill = null, done = null } = {}) {
+  let at = done && done.length ? 0 : -1; const key = (s) => JSON.stringify(['action', 'app', 'name', 'combo', 'text'].map((k) => String(s[k] == null ? '' : s[k]).trim().toLowerCase())); const bare = (s) => !s.if && !s.unless && !s.until && !s.press && !s.hold && !s.button && s.on === undefined && !(s.clicks > 1);
+  const again = (l) => { if (at < 0) return false; const fits = (k) => l.length && k + l.length <= done.length && l.every((s, i) => bare(s) && key(s) === key(done[k + i])); if (at) { if (fits(at)) { at += l.length; return true; } } else for (let k = 0; k < done.length; k++) if (fits(k)) { at = k + l.length; return true; } at = -1; return false; };
   let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], skills: [], awaits: false, quiet: false, facts: false, asks: '', yes: null, tells: [], theirs: false, wild: false, held: '', upTo: 0, feed };
   const round = () => r.from.length >= ROUND && new Set(r.from.slice(-ROUND)).size <= 3;
   function feed(all, over = false) {
@@ -169,7 +172,7 @@ function createLineReader({ held = null, skill = null } = {}) {
       if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { if (r.theirs) continue; r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else if (x.keep) r.keeps.push(x.keep); else {
         const l = line.trim(); // one look after another, with nothing in between, is one look
         if (/^look$/i.test(l) && /^look$/i.test(r.from[r.from.length - 1] || '')) { if (++looks > 5) { r.wild = true; r.upTo = i; } continue; } looks = 0;
-        const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${covered(l.slice(0, 200))} (${why})`; r.stuck = true; continue; }
+        if (again(x.steps)) continue; const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${covered(l.slice(0, 200))} (${why})`; r.stuck = true; continue; }
         for (const s of x.steps) { r.steps.push(s); r.from.push(l); if (s.action === 'yours') r.theirs = true; } if (round()) { r.wild = true; r.upTo = i; }
       }
     }
