@@ -146,6 +146,8 @@ The second number is kinder than the first, because the jobs that had missed got
 | **Seven invoices** from a page into a list in Notepad, with "wait" and "go on" | 7 of 7 | 116 s |
 | **A poster in Paint**, with a change of mind | 5 of 5 | 116 s |
 
+Version 0.11.0 did the mail talk once more in the same machine, 18 of 18 in 107 s. That run was not filmed, and filming slows the machine down, so the two times cannot be compared.
+
 The films are on [swoopdive.com](https://swoopdive.com/windows.html). The next ones are older. Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes
 several seconds each, so **this clock counts only the time SwoopDive worked**, and the waiting between commands is cut out. It cannot be compared
 with the Mac's clock above. The film is a second try: in the first, Kdenlive itself crashed.
