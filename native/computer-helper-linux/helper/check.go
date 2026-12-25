@@ -71,6 +71,7 @@ func check() (res D) {
 			return
 		}
 		defer x.c.Close()
+		res["composited"] = composited(x)
 		for _, e := range [][2]string{{"XTEST", "without it no mouse and no keyboard can be used"}, {"XInputExtension", "without it your own mouse and keys cannot be told apart from SwoopDive's"}, {"Composite", "without it SwoopDive's own pointer hides what lies under it"}, {"SHAPE", "without it the pointer and the sign cannot be drawn"}} {
 			if !x.Ext(e[0]).ok {
 				lack("the "+e[0]+" extension of the X server", e[1], "")

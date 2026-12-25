@@ -249,6 +249,7 @@ module.exports = {
   ...(({ createCliLines, askAgent, findAgent, agentModels, NAMES }) => ({ createCliLines, askAgent, findAgent, agentModels, AGENTS: NAMES }))(require('./src/cli-lines')), // jobs through Codex, Grok, Copilot, Cursor, Kimi or OpenCode, with the plan the user has there
   createAsker: require('./src/ask').createAsker, // short questions beside the jobs, with Claude Code's own search in the web where it is asked for
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
+  desktopFiles: require('./src/simple').desktopFiles, // the programs in the menu of a Linux desktop
   createAgent, files: require('./src/files'), defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
   sending: require('./src/sending'), // "ask before sending" or "auto"

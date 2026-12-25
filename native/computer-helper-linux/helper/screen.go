@@ -255,8 +255,7 @@ func (s *Screen) layered() {
 	if !e.ok {
 		return
 	}
-	b, err := x.Call(rq(23, 0).u32(x.Atom("_NET_WM_CM_S0")))
-	s.comp = err == nil && le.Uint32(b[8:]) != 0
+	s.comp = composited(x)
 	if !s.comp && !s.draws {
 		s.draws = x.Try(rq(e.op, 2).u32(x.Root).u8(0, 0, 0, 0)) == nil
 	}

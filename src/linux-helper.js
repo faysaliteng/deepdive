@@ -21,12 +21,12 @@ function spawnLinux(bin, args = [], opts = {}, run = spawn) { return /\.py$/.tes
 spawnLinux.real = true; // not a stand-in of a test: under tests it reads and touches nothing
 
 /**
- * What this desktop lacks, in words: { session: 'x11' | 'wayland' | 'none', note, missing: [{ what, why, fix }] }. A computer without
+ * What this desktop lacks, in words: { session: 'x11' | 'wayland' | 'none', note, works, composited, missing: [{ what, why, fix }] }. A computer without
  * the program itself is told so too.
  */
 function check({ bin = locate(), run = execFile } = {}) {
   if (!bin) return Promise.resolve({ session: '', note: `The helper of SwoopDive for this computer (${process.arch}) is missing, so it cannot see the screen.`, missing: [] });
-  return new Promise((done) => run(bin, ['--check'], { timeout: 9000 }, (e, out) => { let r = null; try { r = JSON.parse(String(out)); } catch (_) {} done(r && r.ok ? { session: r.session, note: r.note || '', missing: r.missing || [] } : { session: '', note: 'The helper of SwoopDive did not start on this computer.', missing: [] }); }));
+  return new Promise((done) => run(bin, ['--check'], { timeout: 9000 }, (e, out) => { let r = null; try { r = JSON.parse(String(out)); } catch (_) {} done(r && r.ok ? { session: r.session, note: r.note || '', missing: r.missing || [], composited: !!r.composited, works: r.works !== false } : { session: '', note: 'The helper of SwoopDive did not start on this computer.', missing: [] }); }));
 }
 
 module.exports = { locate, spawnLinux, check, NAME, DIR, SCRIPT };

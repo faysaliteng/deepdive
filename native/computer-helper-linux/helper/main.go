@@ -45,6 +45,8 @@ func main() {
 		os.Exit(secretMode())
 	case "--check":
 		send(check())
+	case "--window":
+		os.Exit(windowMode(os.Args[2:]))
 	case "":
 		serve()
 	default:
