@@ -249,3 +249,10 @@ test('Windows: a click on the field under that list puts the list away first; th
   const page = { kind: 'text area', role: 'AXTextArea', label: 'Sign in here', x: 400, y: 300, w: 700, h: 360 }; const key = (y) => ({ ...button('Save your password', 600, y), id: 'e9' });
   for (const [y, ok] of [[60, false], [200, true]]) { const pc = computer({ front: { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 7 }, controls: [page, key(y)], deps: { platform: 'win32' } }); await pc.begin('sign in'); const r = await pc.do('wait', { text: 'your password', ms: 1500 }); assert.strictEqual(r.ok, ok, `${y} ${JSON.stringify(r)}`); await pc.end(); }
 });
+
+test('live: a password is not typed while a button has the keyboard: its Return would press that button', async () => {
+  const run = async (task, args, focus) => { const pc = form({}, { trustGiven: true }); await pc.begin(task); pc.focus = focus; const r = await pc.do('type', args); await pc.end(); return { ok: r.ok, reason: r.reason, text: typed(pc) }; };
+  const allow = { role: 'AXButton', kind: 'button', label: 'Allow', secure: false, frame: { x: 300, y: 80, w: 60, h: 24 } }; const task = 'sign in as sam with the password Given-by-the-user-7';
+  for (const args of [{ text: 'Given-by-the-user-7\n', given: true }, { text: 'Given-by-the-user-7\n' }]) { const r = await run(task, args, allow); assert.deepStrictEqual([r.ok, r.text], [false, '']); assert.match(r.reason, /a button \("Allow"\) has the keyboard/); }
+  assert.deepStrictEqual(await run('work out 63 times 27', { text: '63*27' }, { ...allow, label: 'Seven' }).then((r) => [r.ok, r.text]), [true, '63*27'], 'a calculator takes keys while one of its buttons has the keyboard');
+});

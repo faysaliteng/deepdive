@@ -585,7 +585,7 @@ function createLiveLoop(deps = {}) {
       const f = s.frame; if (call.name === 'click' && !NOT_NOW.test(String(name || '').trim()) && (name ? s.buttons.some((b) => b.toLowerCase() === String(name).trim().toLowerCase()) : at && f && at.x >= f.x && at.x <= f.x + f.w && at.y >= f.y && at.y <= f.y + f.h)) { r.onAsked = true; return false; }
       if (s.no) await native.node({ snap: s.snap, index: s.no.index, action: 'press' }).catch(() => null); else await native.key({ combo: 'escape' });
       for (let i = 0; i < 25 && stillGood() && !r.paused && await saveAsked(); i++) await sleep(60);
-      log({ kind: 'not_now' }); return s.popup ? 'popup' : true;
+      r.putAway = now(); log({ kind: 'not_now' }); return s.popup ? 'popup' : true;
     };
     /** Is what was typed fast there, letter for letter? What is not is typed again, slowly. Says what is wrong when that did not help. */
     const letters = (t) => String(t || '').replace(/[\s.,'"\u2018-\u201f\u2013\u2014\u2026-]+/g, '').toLowerCase();
@@ -966,6 +966,7 @@ function createLiveLoop(deps = {}) {
               there = !(await notOnScreen('', want, null, { read: k++ % 4 === 3 })).length; if (a.gone && !there && k % 4) there = !(await notOnScreen('', want, null, { read: true })).length;
               // The browser's own question ("Save your password?") is not the page that is waited for.
               if (there && !a.gone && r.sentAt && stillGood() && !r.paused && now() - t1 < limit && await saveAsked()) { await notNow({ name: 'wait' }); if (!r.sentAt) continue; }
+              if (there && !a.gone && r.putAway && now() - r.putAway < 500 && stillGood() && !r.paused && now() - t1 < limit) { await sleep(100); continue; } // its words stand in the tree for a moment after it has gone
               if (there !== !!a.gone || !stillGood() || r.paused || now() - t1 >= limit) break;
               // It is to go away, and nothing at all moves: it does not go by itself. Something has to be done first.
               if (a.gone && !again && now() - t1 >= 3000) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 3000) { still = true; r.waitedFor = want; break; } }
@@ -1200,6 +1201,8 @@ function createLiveLoop(deps = {}) {
       if (a.unseen && (call.name === 'type' || call.name === 'key')) { const why = await oldPage(a.unseen); if (why) return finish({ ok: false, reason: why, typed: 0 }); if (engine && engine.last) { view = engine.last() || view; focused = view && view.focus ? view.focus : null; } }
       const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); if (home && engine && (a.fill || stays())) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() ? 1500 : 300) && !(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h);) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
       if (home && stays() && !(home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h)) return finish({ ok: false, reason: `the keyboard is still in ${focused.kind || 'the field'} "${focused.label || ''}" and did not go to the field that was clicked; nothing was typed` });
+      // A password with a Return behind it, while a button has the keyboard: the Return would press that button. A password belongs into a field.
+      if (call.name === 'type' && r.mode !== 'background' && focused && /button/.test(`${focused.kind || ''} ${focused.role || ''}`.toLowerCase()) && (a.given === true || a.password || (speaks(r.given) && holds(r.given, String(a.text || ''))))) return finish({ ok: false, typed: 0, reason: `not typed: a button${focused.label ? ` ("${String(focused.label).slice(0, 40)}")` : ''} has the keyboard, not a field. Look, and click into the password field first` });
       if (call.name === 'type' || call.name === 'key') {
         // Secure keyboard entry with no readable focus: this may be a password prompt.
         const f = call.name === 'type' ? await frontNow() : null;
