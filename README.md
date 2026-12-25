@@ -492,7 +492,7 @@ the same Mac, one after the other, with one new draw of the 26 pages, one run ea
 | **SwoopDive 0.11** | **26 of 26** | **219 s** | **0** | **once** |
 | Freefall of 25 December | 19 of 25 | 851 s | 39 | 13 times |
 
-Freefall stopped with a question when it had missed a row of flashing colours, and was started again each time. Its last page does not count: somebody used the Mac at that moment, and Freefall rests as long as a person does. It got no key from us but asked GPT through the same
+Freefall stopped with a question when it had missed a row of flashing colours, and was started again each time. One page, the table, does not count for it: somebody used the Mac while that page was open, and Freefall rests as long as a person does. On the 25 others SwoopDive was quicker 24 times, and one page takes the same time for everybody. It got no key from us but asked GPT through the same
 Codex as SwoopDive, by a small bridge of our own. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
