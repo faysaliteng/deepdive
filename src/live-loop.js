@@ -802,7 +802,7 @@ function createLiveLoop(deps = {}) {
         const front = frontWindows(snap); const hereabouts = (e) => !e.windowIndex || front.has(e);
         const all = ((snap && snap.elements) || []).filter((e) => hereabouts(e) && e.enabled !== false && e.label && e.center);
         const away = ((snap && snap.away) || []).filter((e) => hereabouts(e) && (bears(e, name) || isNamed(e, name) || (e.kind === 'text' && same(e.label, name)))); const out = new Set(away.map((e) => e.index));
-        const named = all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index)); const lying = named.filter(front.over); const own = closest(lying.length ? lying : named, name); // an open menu or list lies on top of everything else
+        const named = withBoxes(all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index)), all.filter((e) => !out.has(e.index)), name); const lying = named.filter(front.over); const own = closest(lying.length ? lying : named, name); // an open menu or list lies on top of everything else
         // "The job" is no second name of the button "Job" that was pressed a moment ago: what that click opens is still on its way.
         const p = r.pressed; if (own.length === 1 && p && t1 - p.at < 1500 && !same(p.name, name) && !same(own[0].label, name) && same(own[0].label, p.label) && spot(own[0].frame) === p.frame) { if (now() - t1 > 1500) return { why: `"${name}" has not come: there is only "${p.label}", which was just clicked. Look first` }; await sleep(60); continue; }
         many = own.length;
@@ -812,7 +812,7 @@ function createLiveLoop(deps = {}) {
         if (own.length === 1 && /menu item/.test(own[0].kind)) { const there = await rollList(name, own[0]); if (!there) return { why: `"${name}" is in the open list, but ${own[0].center.y < (frameMeta.originY || 0) + 60 ? 'above' : 'below'} the edge of the screen, and the list did not roll there. Go to it with the arrow keys or its first letters, then Return` }; own[0] = there; }
         if (own.length === 1) {
           const c = own[0].center; const hit = await elementAt(c); const el = elFromHit(hit);
-          if (!hit || !hit.hit || bears(el, name) || isNamed(el, name) || sameRect(el.frame, own[0].frame) || caption(el, own[0])) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el, state: /segment|check|radio|switch|toggle/.test(own[0].kind) && /^[01]$/.test(String(own[0].value)) ? own[0].value === '1' : null };
+          if (!hit || !hit.hit || bears(el, name) || isNamed(el, name) || (own[0].kind === 'text area' && boxNamed(el, name)) || sameRect(el.frame, own[0].frame) || caption(el, own[0])) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el, state: /segment|check|radio|switch|toggle/.test(own[0].kind) && /^[01]$/.test(String(own[0].value)) ? own[0].value === '1' : null };
           // For an entry of an open menu Windows 11 may name only the frame that the menu stands in: nothing lies over it then, it lies on top itself.
           if (el && (lying.length || own[0].over) && /^PopupHost$/i.test(el.label) && el.frame && c.x >= el.frame.x && c.y >= el.frame.y && c.x <= el.frame.x + el.frame.w && c.y <= el.frame.y + el.frame.h) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el: { ...el, role: own[0].role || el.role, kind: own[0].kind, label: own[0].label, value: String(own[0].value || ''), frame: own[0].frame }, state: null };
           // A link that goes on in the next line has a box around both, and the middle of that box can be the words beside it: its own words are the place then, if they lie on top.
@@ -840,7 +840,7 @@ function createLiveLoop(deps = {}) {
           }
         }
         const w = name.toLowerCase().split(/\s+/).filter((x) => x.length > 2);
-        near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop/i.test(e.kind) && w.some((x) => String(e.label).toLowerCase().includes(x))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
+        near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop|text area/i.test(e.kind) && w.some((x) => String(e.label).toLowerCase().includes(x))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
         // A browser tells what is in a page only after the first question for it, and a slow computer takes a while: a page that
         // is still empty for us, or still growing, gets longer than a name that is simply not there.
         if (all.length > count) { count = all.length; grewAt = now(); }
@@ -1842,6 +1842,14 @@ function bears(el, target) {
   // What kind of control it is may be said with more words in the target ("Article drop-down list"), never left out of the control's own name.
   const kindless = words(raw(target).replace(/(\s+(key|button|link|icon|item|tab|text|input|entry|number|field|combo|box|check|checkbox|sign|drop-?down|down|drop|select|list|menu|spinner))+$/, '').trim());
   return name === plain(target) || words(raw(el.label)) === kindless;
+}
+
+/** A box of several lines ("Message"), as `bears` knows a field of one line. The whole text of a program is one too, so it has its name only where nothing else has it. */
+const boxNamed = (el, target) => !!el && el.kind === 'text area' && bears({ ...el, kind: 'text field' }, String(target || '').replace(/\s+(?:text ?)?area$/i, ' field'));
+function withBoxes(named, all, name) {
+  const boxes = all.filter((e) => boxNamed(e, name)); if (!boxes.length) return named; if (!named.length) return boxes;
+  const exact = (e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase(); if (named.some(exact)) return named;
+  const own = boxes.filter(exact); return own.length ? own : /\s(?:field|box|area)$/i.test(String(name).trim()) && !named.some((e) => /field|combo/.test(e.kind)) ? boxes : named;
 }
 
 /** A frame that has the other one well inside it: the page around a field, not the field. */

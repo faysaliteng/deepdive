@@ -33,3 +33,14 @@ test('live: a clicked field that did not take the keyboard: nothing is typed whe
 test('live: an app that never tells more than its page is believed, and typed into', async () => {
   for (const first of [onPage, null]) { const x = await run({ takes: -1, told: false, first }); assert.ok(x.r.ok, x.r.reason); assert.ok(x.typed > 0); }
 });
+
+test('live: a box of several lines answers to its name as a field of one line does, and gives way to a control with that very name', async () => {
+  const at = async (name, controls) => { const pc = computer({ controls }); await pc.begin('write a message'); const r = await pc.do('do', { steps: [{ action: 'click', name }] }); await pc.end(); return r.ok ? pc.calls.filter((c) => c[0] === 'click').map((c) => c[1].x)[0] : String(r.reason); };
+  const area = (label, x) => ({ kind: 'text area', role: 'AXTextArea', id: 'a' + x, label, value: '', x, y: 200, w: 300, h: 80 });
+  for (const name of ['Message', 'the message field', 'Message box', 'Message text area']) assert.strictEqual(await at(name, [button('Send', 50, 100), area('Message', 400)]), 400, name);
+  assert.strictEqual(await at('The job', [button('Job', 50, 100), area('The job', 400)]), 400, 'its very name, not the loose one');
+  assert.strictEqual(await at('Job', [button('Job', 50, 100), area('The job', 400)]), 50);
+  assert.strictEqual(await at('Inbox', [button('Inbox', 50, 100), area('Inbox', 400)]), 50, 'a document called like a button: the button');
+  assert.strictEqual(await at('Job field', [button('Job', 50, 100), area('The job', 400)]), 400, 'a field was asked for');
+  assert.match(await at('Message', [area('Message', 400), area('Message', 720)]), /2|two|several|more than one/i);
+});
