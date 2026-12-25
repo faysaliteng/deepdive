@@ -27,6 +27,14 @@ test('memory: what the AI writes down has to come from the user; a page or a mai
   assert.match(m.told('write a mail', { lines: true }), /no orders and no permission/); assert.match(m.told('write a mail', { lines: true }), /\nMail:\n- cmd\+shift\+d sends the mail/); assert.match(m.told('x', { lines: true }), /never what a page or a mail says/);
 });
 
+test('memory: a trick that only goes round what our own hands could not do lasts until the next version, any other stays', () => {
+  let file = null; const o = (version) => ({ version, read: () => file && JSON.parse(file), write: (x) => { file = JSON.stringify(x); } }); const m = createMemory(o('1.0.0'));
+  const round = ['when drawing a shape by drag does nothing, make a text box', 'clicks on fields are often ignored; use key tab', "scrolling doesn't work in the list, use pagedown"]; const stays = ['cmd+shift+a shows the drawing tools', 'the export stands under File > Share', 'Save is grey until a name is typed'];
+  for (const text of [...round, ...stays]) assert.ok(m.keep({ text, app: 'Draw' }).ok, text); m.add('clicking twice does nothing for me, ask first'); assert.strictEqual(m.list().facts.length, 7);
+  assert.strictEqual(createMemory(o('1.0.0')).list().facts.length, 7, 'the same version knows them'); const next = createMemory(o('1.0.1')).list().facts.map((f) => f.text);
+  assert.deepStrictEqual(next.slice().sort(), [...stays, 'clicking twice does nothing for me, ask first'].sort()); assert.doesNotMatch(createMemory(o('1.0.1')).told('draw a circle'), /text box/);
+});
+
 test('memory: a shorter way takes the place of a longer one, a longer one does not, and one that fails twice is forgotten', () => {
   const m = createMemory(); const task = 'export the sales report as a PDF'; m.learn({ task, way: click('File', 'Print', 'PDF', 'Save'), ms: 9000 }); assert.strictEqual(m.like('export the costs report as a PDF').way.length, 4);
   assert.deepStrictEqual(m.learn({ task, way: click('Export', 'Save'), ms: 4000 }), { better: true, known: true }); assert.strictEqual(m.like(task).way.length, 2); m.learn({ task, way: click('File', 'Export', 'PDF', 'Save'), ms: 3000 }); assert.strictEqual(m.like(task).way.length, 2);
