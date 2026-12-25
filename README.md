@@ -567,6 +567,18 @@ and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If 
 npm run app
 ```
 
+Take it from this page or from [swoopdive.com](https://swoopdive.com) only. Beside the files of each release stands `SHA256SUMS.txt`; the number of your file has to be the one in there. On a Mac:
+
+```bash
+shasum -a 256 ~/Downloads/SwoopDive-*.dmg
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Get-FileHash $HOME\Downloads\SwoopDive-*.exe
+```
+
 ### Ask first, or Auto
 
 The switch stands under the field of the floating bar, also while a job runs, and in the settings.
