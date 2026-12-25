@@ -15,39 +15,47 @@
    "title": "Highlights",
    "width": 1280,
    "height": 720,
-   "seconds": 39.3,
+   "seconds": 52.3,
    "sound": true,
    "made": "0.11.1",
-   "alt": "A lotus flower in deep pink, made in Blender. In front of it stands the order: Make a complex lotus flower.",
-   "caption": "Six real jobs on a Mac, in Blender and in NASA’s Eyes in Safari, cut together and shown much faster. The real time stands beside each order. Music: “Superhero” by Cleyton Kauffman, CC0.",
-   "file": "0afefa85aa",
+   "alt": "An evening lake with a low sun and purple hills, painted with a bristle brush. In front of it stands the order: Paint an evening lake, only with brush strokes.",
+   "caption": "Eight real jobs on a Mac, in Krita, in Blender and in NASA’s Eyes in Safari, cut together and shown much faster. The real time stands beside each order. Music: “Superhero” by Cleyton Kauffman, CC0.",
+   "file": "5a94321b2a",
    "captions": [
     [
      0,
+     "“Paint an evening lake, only with brush strokes.” Krita, real time 9 min 8 s."
+    ],
+    [
+     7.5,
      "“Make a complex lotus flower.” Blender, real time 3 min 15 s."
     ],
     [
-     6.1,
+     13.3,
+     "“Make a page from Leonardo’s notebook.” Krita, real time 7 min 37 s."
+    ],
+    [
+     19.1,
      "“Build a neon city at night.” Blender, real time 3 min 24 s."
     ],
     [
-     11.9,
+     24.9,
      "“Recreate the vase on this photo.” Blender, real time 2 min 36 s."
     ],
     [
-     17.6,
+     30.7,
      "“Build a small tropical island.” Blender, real time 3 min 17 s."
     ],
     [
-     23.4,
+     36.4,
      "“Take me to Saturn.” NASA Eyes in Safari, real time 45 s."
     ],
     [
-     29.2,
+     42.2,
      "“Recreate this old world map.” Blender, real time 3 min 37 s."
     ],
     [
-     35.0,
+     48.0,
      "Say it, and it gets done. Free and open source."
     ]
    ],
