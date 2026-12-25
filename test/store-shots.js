@@ -53,7 +53,7 @@ Get-Process CalculatorApp, Calculator, Notepad, ApplicationFrameHost -ErrorActio
   await sleep(5000); const cover = await backdrop();
   const tools = createSwoopDiveTools({ createAgent }); const say = (r) => r.content.filter((c) => c.type === 'text').map((c) => c.text).join(' ');
   const job = async (steps) => { const r = await tools.call('swoopdive_start', { task: 'use SwoopDive', app: 'SwoopDive', steps }); await tools.call('swoopdive_stop', {}); if (r.isError) console.log(say(r).slice(0, 300)); await sleep(1500); };
-  await place('SwoopDive', 260, 24, 1400, 950); await sleep(1500);
+  await place('SwoopDive', 16, 24, 1400, 950); await sleep(1500);
   await job([{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'Open the calendar and put the dentist on Friday at 10' }]); await shot('job');
   await job([{ action: 'click', name: 'AI and keys' }]); await shot('ai');
   await job([{ action: 'click', name: 'Settings' }]); await shot('settings');
