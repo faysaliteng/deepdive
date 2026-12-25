@@ -102,19 +102,20 @@ const yes = (kind, lang = 'en') => (YESES[lang] || YESES.en)[kind === 'pay' ? 1 
 /** Did it end with a question? */
 const asks = (text) => /[?？؟]["”’»)\s]*$/.test(String(text || ''));
 /** "Where to, and how do you want to pay?" is no question that a yes answers. One part that asks only whether to send or to buy makes it one: "How does it sound, shall I send it?" */
-const OPEN = /(?<![\p{L}\p{M}])(?:where|how|which|what|who|whom|when|wo|wohin|wie|welche[rsnm]?|was|wem|wen|wann|où|comment|quel(?:le)?s?|qui|quand|combien|d[óo]nde|c[óo]mo|cu[áa]l(?:es)?|qui[ée]n|cu[áa]ndo|onde|qual|quais|quem|quando|dove|come|quale|quali|chi|waar|waarheen|hoe|welke?|gdzie|jak|kt[óo]r[yaąe]|komu|kiedy|где|куда|как|какой|какую|кому|когда|де|куди|як|яку|nereye|nerede|nasıl|hangi|kime|कहाँ|कहां|किधर|कैसे|किस|किसे|किसको|कौन|कब|কোথায়|কোথায়|কীভাবে|কিভাবে|কোন|কাকে|কখন|أين|كيف|متى)(?![\p{L}\p{M}])|哪|怎么|怎麼|谁|誰|どこ|どう|どの|いつ|어디|어떻게|어느|누구|언제/iu;
+const OPEN = /(?<![\p{L}\p{M}])(?:where|how|which|what|who|whom|when|tell me|give me|may i have|can i have|could you|what['’]s|wo|wohin|wie|welche[rsnm]?|was|wem|wen|wann|où|comment|quel(?:le)?s?|qui|quand|combien|d[óo]nde|c[óo]mo|cu[áa]l(?:es)?|qui[ée]n|cu[áa]ndo|onde|qual|quais|quem|quando|dove|come|quale|quali|chi|waar|waarheen|hoe|welke?|gdzie|jak|kt[óo]r[yaąe]|komu|kiedy|где|куда|как|какой|какую|кому|когда|де|куди|як|яку|nereye|nerede|nasıl|hangi|kime|कहाँ|कहां|किधर|कैसे|किस|किसे|किसको|कौन|कब|क्या-क्या|बताइए|बताएं|बताएँ|बताएंगे|बताएँगे|বলবেন|বলুন|বলো|জানাবেন|দেবেন|কোথায়|কোথায়|কীভাবে|কিভাবে|কোন|কাকে|কখন|أين|كيف|متى)(?![\p{L}\p{M}])|哪|怎么|怎麼|谁|誰|どこ|どう|どの|いつ|어디|어떻게|어느|누구|언제/iu;
 const question = (text) => String(text || '').trim().split(/(?<=[.!。！।])\s+/).pop();
-const openly = (text) => { const last = question(text); const parts = last.split(/[,;:،，、–—]|(?<![\p{L}\p{M}])(?:and|or|und|oder|et|ou|y|o|e|en|of|oraz|i|и|или|та|і|ve|veya|और|या|এবং|আর|নাকি|و|أو)(?![\p{L}\p{M}])/u).filter((p) => p.trim()); return OPEN.test(last) && !parts.some((p) => !OPEN.test(p) && (GOES.test(p) || COSTS.test(p) || SEND_IT.test(p))); };
+const openly = (text) => { const last = question(text); const m = OPEN.exec(last); if (!m) return false; const parts = last.slice(m.index).split(/[,;:،，、–—]|(?<![\p{L}\p{M}])(?:and|or|und|oder|et|ou|y|o|e|en|of|oraz|i|и|или|та|і|ve|veya|और|या|এবং|আর|নাকি|و|أو)(?![\p{L}\p{M}])/u).filter((p) => p.trim()); return !parts.some((p) => !OPEN.test(p) && (GOES.test(p) || COSTS.test(p) || SEND_IT.test(p))); };
 /** Words of a question that asks whether to send. They are others than the ones on a button. */
 const SENDS = /\b(?:send|submit|post|publish)\b|schick|versend|absend|verstu|envo[iy]|env[ií]|invi[aoi]|wy[sś][łl]|отправ|надісл|надішл|gönder|भेज|পাঠা|أرسل|ارسل|送|发送|보내|보낼/iu;
+/** "Shall I look for something, or buy something?" is no purchase that waits for a yes. */
+const BUY_IT = /\b(?:shall|should|may|can) i (?:(?:now|then|go ahead and) )*(?:buy (?:it|them|that|this)|order (?:it|them|that|this)|pay(?: for (?:it|them|that|this))?(?: now)?|place (?:the|your|this) order)(?: for)?(?: now)?\W*$/i;
 const PRICE = /[$€£¥₹৳₽₩₺]\s?\d[\d.,]*|\d[\d.,]*\s?(?:[$€£¥₹৳₽₩₺]|(?:usd|eur|inr|bdt|rs|rupees?|euros?|dollars?|pounds?|taka)\b)/giu;
 /**
  * What the user's yes would do after this end of a job: 'pay', 'send', 'ask' (something else) or ''. `held`: the button that was not pressed; `asks`: what the AI says it asks.
  * The question itself counts first: a mail about 80 euros is still only a mail.
  */
 function waitsFor({ held = '', asks: told = '', said = '' } = {}) {
-  if (held === 'pay' || told === 'pay') return 'pay'; if (held || told) return 'send'; if (!asks(said)) return ''; if (openly(said)) return 'ask';
-  const q = question(said).replace(PRICE, ' '); const sends = SENDS.test(q) || GOES.test(q); if (COSTS.test(q)) return 'pay'; if (sends) return 'send';
-  return COSTS.test(said) ? 'pay' : GOES.test(said) ? 'send' : 'ask';
+  if (held) return held === 'pay' ? 'pay' : 'send'; if (!asks(said)) return told === 'pay' ? 'pay' : told ? 'send' : ''; if (openly(said)) return 'ask'; if (told) return told === 'pay' ? 'pay' : 'send';
+  const q = question(said).replace(PRICE, ' '); return BUY_IT.test(q) ? 'pay' : !COSTS.test(q) && (SENDS.test(q) || GOES.test(q)) ? 'send' : 'ask'; // what it cannot tell gets no button; the AI understands the answer all the same
 }
 module.exports = { waitsFor, toCheckout, openly, TOLD, LINES, agrees, HELD, HELD_PAY, GO, goesOut, lets, buys, yes, asks, says: (t) => GOES.test(String(t || '')), costs: (t) => COSTS.test(String(t || '')) };
