@@ -155,3 +155,10 @@ test('"send it" as it is said in Hindi and Bengali counts, not only the word on 
     await d.run({ task: 'bare gør det', context, onEvent: () => {} }); assert.strictEqual(/do not ask a second time: begin with the line “yes send”/.test(bodies[1] || ''), told, bodies[1]);
   }
 });
+
+test('sending: a question that a yes does not answer gets no yes button, and a yes after it buys and sends nothing', async () => {
+  const { openly } = require('../src/sending');
+  for (const t of ['कहाँ भेजना है और भुगतान कैसे करना है?', 'Where should I send it, and how do you want to pay?', 'Which card shall I pay with?', 'Wohin soll ich es schicken?', 'কোথায় পাঠাব?', 'The cart is full. How would you like to pay?', '寄到哪里，怎么付款？']) assert.ok(openly(t), t);
+  for (const t of ['Shall I send it?', 'How does it sound, shall I send it?', 'Two packets, ₹480, to Park Street. Is all of it right, and shall I buy it?', 'I wrote her where we meet and when. Shall I send it?', 'क्या मैं इसे भेज दूँ?', 'সব ঠিক আছে, পাঠাব?', 'Soll ich es abschicken?']) assert.ok(!openly(t), t);
+  const x = desk(); await x.job('buy two packets of Assam tea'); x.finish('Two packets are in the cart, ₹480. Where should they go, and how do you want to pay?'); await x.idle(); assert.deepStrictEqual([x.last().waits, x.last().yes], [undefined, undefined]); await x.job('yes'); assert.strictEqual(x.press('pay'), false); x.finish('Where should they go?'); await x.idle();
+});
