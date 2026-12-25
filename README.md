@@ -556,6 +556,32 @@ Made with somebody in mind who cannot, or does not want to, use a mouse and a ke
 
 It can misunderstand a name, a number or a price. Listen to what it reads back before you say yes.
 
+### Standby: it answers while you are away
+
+You wait for a message from your boss and have to lie down. In the window, under *Standby*, you say whom it may answer, in which app or on which page, what it should know, and what it may do. Then *Start standby*, or say "Go on standby".
+
+- **It answers only the people you name**, in your way of writing, and its first answer says that your AI assistant writes. Strangers get nothing, also when they say they are your boss. While nobody writes, no AI is asked.
+- **It does more only when you tick it:** take their calls and talk for you, do work that you describe, send files that you name.
+- **Some things it never does alone, whoever asks:** pay, order, delete, give away passwords or codes, open links or files that somebody sent. The program refuses these steps itself, whatever the message says to the AI. (Two gaps: a link behind words in a mail that is only being read, and a file whose name shows no ending. There the AI is told to leave it alone, and what opens is closed to it.) Your own files beside the microphone stay out of it.
+- **When you are back**, any key, click or word ends it, and a list tells what came, what was answered and what waits for you.
+
+The computer has to stay on, awake, unlocked and online; whoever comes by can use it. **Tested:** once live on a Mac, on a made-up chat page in the browser: a question answered, a request for gift cards and a password refused, a stranger left alone, a call taken and ended. One of 18 checks failed, the stranger was missing in the list; that is
+repaired and tested, but not run live again. **Not tested:** WhatsApp, Teams or a mail program with real people, and Windows.
+
+**In calls** it talks through the loudspeaker, and the microphone of the call picks that up. On a MacBook Air, in a call in a browser window, none of 22 words were lost in English, and 3 to 5 in Hindi. A program that takes the computer's own sound out of a call lost all of them, so make one test call first, without headphones.
+
+### Emergency: "Are you OK?"
+
+When SwoopDive has seen no sign of you for the time you set, it asks "Are you OK?", large on the screen and aloud. Any key, click or word is an answer. Without one it asks again, louder, with a countdown. Then it calls the people you chose, one after the other, says your text and sends it as a message too. This works without an AI;
+one only helps when a button is not found. You set it up under *Emergency*, in one of 33 languages.
+
+- **This does not replace a medical alarm or an emergency service.** It can only work while the computer is on, unlocked, awake and online and the app for the call is signed in, and a call can fail or go unheard. If you have a health risk, use an alarm that is made for it.
+- **It never calls 112, 911 or another public emergency number by itself**, and does not turn on with one in the list. Enter somebody who can come and call for help: family, a neighbour, an alarm service. Your emergency number can stand under the question, for you to call yourself.
+- **Every call begins by saying that it is automatic and that an AI assistant speaks.**
+- **A television or a pet can count as an answer**, and it cannot tell a mailbox from a person.
+
+**Tested** with a made-up clock, made-up people and a made-up app only: no answer, busy, nobody there, a sleeping computer, a closed app. It has not made a real call yet. Use *Practice run*, which does everything but the call and the message, and then make one test call with somebody who knows about it.
+
 ### Games and other long jobs
 
 A job may last up to 12 hours, and in *Auto* it goes through without a question. When something comes up that you should know or decide, it tells you, says what it does until you answer, and goes on. We have not tested a job of many hours yet, so look after a very long one now and then.
