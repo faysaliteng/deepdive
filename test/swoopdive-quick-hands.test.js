@@ -29,3 +29,8 @@ test('quick hands: the helper leaves out only questions whose answer changes not
   assert.deepStrictEqual([...list].sort(), [...INTERACTIVE_ROLES].sort(), 'the same kinds that are controls by themselves here');
   assert.ok(!/CopyMultipleAttributeValues\(app\b/.test(swift), 'Safari does not say what has the keyboard when it is asked together with other things: a password field would not be known');
 });
+
+test('quick hands: only a menu is waited for after a choice, never SwoopDive\'s own box above everything or a bar of somebody else', () => {
+  const swift = fs.readFileSync(path.join(__dirname, '../native/computer-helper-mac/AkronComputerHelper.swift'), 'utf8'); const open = /func openMenuWindows\(\)[^\n]*/.exec(swift)[0];
+  assert.match(swift, /let mother = getppid\(\)/); assert.match(open, /\$0\.pid != mother/); assert.match(open, /!floats\.contains\(\$0\.id\)/); assert.match(swift, /if !over \{[^\n]*floats\.insert\(w\.id\)/);
+});

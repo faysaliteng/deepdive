@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.20.0" // 1.20.0: a tree asks for the actions of an element only where they say something new, and the page of an Electron program is asked for every five seconds and not with every question. 1.19.0: the keys of the number pad; `real`, modifiers pressed for a program that draws itself while the person works beside it. 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.20.1" // 1.20.1: a window that only floats where menus do (SwoopDive's own box) is no open menu, so no click waits for it to close; 1.20.0: a tree asks for the actions of an element only where they say something new, and the page of an Electron program is asked for every five seconds and not with every question. 1.19.0: the keys of the number pad; `real`, modifiers pressed for a program that draws itself while the person works beside it. 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -576,7 +576,11 @@ func dockApp(_ p: CGPoint) -> URL? {
     return axAttr(el, kAXURLAttribute) as? URL
 }
 
-func openMenuWindows() -> [ScreenWindow] { windowsNow().filter { $0.layer == 101 && $0.box.width > 20 && $0.box.height > 12 } }
+/// Menus stand in a layer of their own, and so does whatever wants to float above everything: SwoopDive's own box (the program that started this one), or a bar of somebody else. Those do not close when
+/// something is chosen. One that stayed where it was through a whole wait is known from then on.
+let mother = getppid()
+var floats = Set<Int>()
+func openMenuWindows() -> [ScreenWindow] { windowsNow().filter { $0.layer == 101 && $0.box.width > 20 && $0.box.height > 12 && $0.pid != mother && !floats.contains($0.id) } }
 
 let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
 func symbol<T>(_ name: String, _ type: T.Type) -> T? {
@@ -2585,7 +2589,11 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         let menus = openMenuWindows(), onMenu = menus.contains { $0.box.contains(point(req)) }
         clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)), press: num(req["pressMs"], 0))
         // A menu blinks and fades after a choice, and until it is gone it swallows the next click. A submenu opening is the end of the wait too.
-        if onMenu { for _ in 0..<35 { let now = openMenuWindows(); if now.isEmpty || now.count > menus.count { break }; sleepMs(16) } }
+        if onMenu {
+            var over = false
+            for _ in 0..<35 { let now = openMenuWindows(); if now.isEmpty || now.count > menus.count { over = true; break }; sleepMs(16) }
+            if !over { let still = Set(openMenuWindows().map { $0.id }); if floats.count > 200 { floats = [] }; for w in menus where still.contains(w.id) { floats.insert(w.id) } }
+        }
         return ["ok": true]
     case "shapes":
         if let q = req["page"] as? [String: Any] { steeredPage = num(q["pid"]) > 0 ? Reflex.pageAt(pid_t(Int(num(q["pid"]))), CGPoint(x: num(q["x"]), y: num(q["y"]))) : nil }
