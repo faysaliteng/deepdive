@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.17.0" // 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.18.0" // 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -260,6 +260,19 @@ let MOD_CODES: [(CGEventFlags, CGKeyCode)] = [(.maskCommand, 55), (.maskShift, 5
 func releaseModifiers(_ flags: CGEventFlags) {
     for (f, code) in MOD_CODES where flags.contains(f) { postKey(code, down: false, flags: [], unicode: nil) }
 }
+/// Which of them is down, as a keyboard says it: the left one of the two.
+let MOD_SIDE: [(CGEventFlags, UInt64)] = [(.maskCommand, 0x8), (.maskShift, 0x2), (.maskAlternate, 0x20), (.maskControl, 0x1)]
+/// Cmd, Shift, Alt and Control pressed as keys of their own, the way a hand does it. A program that draws itself (Blender, a
+/// game) counts only what was really pressed: a shortcut that merely says so in its event is a plain letter to it.
+func pressModifiers(_ flags: CGEventFlags) {
+    if targetPid != nil || beside { return }
+    var down: CGEventFlags = []
+    for (f, code) in MOD_CODES where flags.contains(f) {
+        down.insert(f); var say = down.rawValue; for (g, bit) in MOD_SIDE where down.contains(g) { say |= bit }
+        postKey(code, down: true, flags: CGEventFlags(rawValue: say), unicode: nil)
+    }
+    if !down.isEmpty { sleepMs(3) }
+}
 
 /// A long text in pieces of up to 16 characters, each sent as one keystroke that carries its text; line ends and tabs stay
 /// real keys. For documents and forms: a calculator or a terminal wants every key by itself.
@@ -329,6 +342,59 @@ func typeText(_ s: String, keyDelay: Double, hold: Double = 12, prose: Bool = fa
     return ["ok": true, "typed": s.count, "mapped": mapped, "unicodeOnly": unicodeOnly, "layout": layoutId]
 }
 
+// MARK: - A long text at once
+
+/// Hands over a long text the way a person pastes it. It is only promised to the clipboard: the program asks for it in the
+/// moment it pastes, so it is certain that it has it, and nothing waits longer than that.
+final class Handover: NSObject, NSPasteboardItemDataProvider {
+    let words: String; var asked: Date?
+    init(_ s: String) { words = s }
+    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        item.setString(words, forType: type); asked = Date()
+    }
+}
+/// What lies on the clipboard, to be put back; nil when it cannot be kept whole: macOS would ask the person before it lets a
+/// program read it, it is very large, or it is only promised by the program it comes from.
+func keptClipboard(_ pb: NSPasteboard) -> [NSPasteboardItem]? {
+    let items = pb.pasteboardItems ?? []
+    if items.isEmpty { return (pb.types ?? []).isEmpty ? [] : nil }
+    if pb.responds(to: Selector(("accessBehavior"))), (pb.value(forKey: "accessBehavior") as? NSNumber)?.intValue != 2 { return nil }
+    if items.count > 200 || items.contains(where: { $0.types.contains { $0.rawValue.contains("promise") } }) { return nil }
+    var out: [NSPasteboardItem] = [], size = 0; let until = Date().addingTimeInterval(0.4)
+    for it in items {
+        let copy = NSPasteboardItem()
+        for t in it.types {
+            guard let d = it.data(forType: t) else { continue }
+            size += d.count; if size > 32_000_000 || Date() > until { return nil }
+            copy.setData(d, forType: t)
+        }
+        if !it.types.isEmpty && copy.types.isEmpty { return nil }
+        out.append(copy)
+    }
+    return out
+}
+func pasteText(_ s: String, wait: Double, rest: Double) throws -> [String: Any] {
+    let pb = NSPasteboard.general, began = Date()
+    guard let kept = keptClipboard(pb) else { return ["ok": true, "pasted": false, "why": "clipboard"] }
+    let hand = Handover(s), item = NSPasteboardItem()
+    item.setDataProvider(hand, forTypes: [.string])
+    // Programs that keep a history of the clipboard leave these two out.
+    for t in ["org.nspasteboard.TransientType", "org.nspasteboard.AutoGeneratedType"] { item.setData(Data(), forType: NSPasteboard.PasteboardType(t)) }
+    pb.prepareForNewContents(with: .currentHostOnly) // not to the person's other devices
+    pb.writeObjects([item]); let mine = pb.changeCount
+    func back() {
+        guard pb.changeCount == mine else { return } // somebody copied something meanwhile: that stays
+        pb.clearContents(); if !kept.isEmpty { pb.writeObjects(kept) }
+    }
+    do { _ = try pressCombo("cmd+v", holdMs: 0) } catch { back(); throw error }
+    let pressed = Date()
+    while hand.asked == nil, Date().timeIntervalSince(pressed) < wait / 1000 { _ = RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.004)); sleepMs(1) }
+    let took = hand.asked.map { $0.timeIntervalSince(pressed) * 1000 }
+    if took != nil { let until = Date().addingTimeInterval(rest / 1000); while Date() < until { _ = RunLoop.current.run(mode: .default, before: until); sleepMs(1) } }
+    back()
+    return ["ok": true, "pasted": took != nil, "typed": took != nil ? s.count : 0, "why": took != nil ? "" : "not taken", "takenMs": Int(took ?? -1), "ms": Int(Date().timeIntervalSince(began) * 1000)]
+}
+
 let NAMED: [String: CGKeyCode] = [
     "return": 36, "enter": 36, "tab": 48, "space": 49, "delete": 51, "backspace": 51, "escape": 53, "esc": 53,
     "capslock": 57, "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119,
@@ -380,6 +446,7 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
     } else {
         throw bad("bad_request", "unknown key: \(main)")
     }
+    pressModifiers(flags)
     postKey(code, down: true, flags: flags, unicode: unicode)
     if holdMs > 30 { holdOn(holdMs) } else { sleepMs(holdMs > 0 ? holdMs : 12) } // held for long it comes up as soon as it is called off
     postKey(code, down: false, flags: flags, unicode: unicode)
@@ -2480,7 +2547,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             return ["ok": true, "opened": appInfo(ra)]
         }
         glide(req)
-        held = holdKeys(text(req["hold"])); defer { held = [] }
+        held = holdKeys(text(req["hold"])); pressModifiers(held); defer { if targetPid == nil, !beside { releaseModifiers(held) }; held = [] }
         let menus = openMenuWindows(), onMenu = menus.contains { $0.box.contains(point(req)) }
         clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)), press: num(req["pressMs"], 0))
         // A menu blinks and fades after a choice, and until it is gone it swallows the next click. A submenu opening is the end of the wait too.
@@ -2521,7 +2588,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         // `through`: the points of a line that is drawn, in order; without them it is one straight pull.
         let through = ((req["through"] as? [[Any]]) ?? []).prefix(80).filter { $0.count >= 2 }.map { CGPoint(x: num($0[0]).rounded(), y: num($0[1]).rounded()) }
         glide(req)
-        held = holdKeys(text(req["hold"])); defer { held = [] }
+        held = holdKeys(text(req["hold"])); pressModifiers(held); defer { if targetPid == nil, !beside { releaseModifiers(held) }; held = [] }
         let real = DragEscort()
         postMouse(.mouseMoved, p1, .left)
         postMouse(t.down, p1, b, clicks: 1)
@@ -2561,6 +2628,9 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         fieldOpens(targetPid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0, text(req["text"]))
         if (req["chunks"] as? Bool) == true { return typeChunks(text(req["text"])) }
         return typeText(text(req["text"]), keyDelay: min(200, Swift.max(0, num(req["keyDelayMs"], 30))), hold: min(200, Swift.max(0, num(req["holdMs"], 12))), prose: (req["prose"] as? Bool) == true)
+    case "paste":
+        if beside || targetPid != nil { return ["ok": true, "pasted": false, "why": "not in front"] }
+        return try pasteText(text(req["text"]), wait: min(8000, Swift.max(100, num(req["waitMs"], 2500))), rest: min(2000, Swift.max(20, num(req["restMs"], 120))))
     case "key":
         let tab = beside && targetPid == ownApp && !isRealFront(ownApp) && text(req["combo"]).lowercased().range(of: "^(cmd|command|meta)\\+[tn]$", options: .regularExpression) != nil && NSRunningApplication(processIdentifier: ownApp).map(isChromium) == true
         let title = tab ? frontTitle(ownApp) : ""

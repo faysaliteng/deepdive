@@ -47,7 +47,7 @@ const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
 const { signsIn, padOf, isCalculator } = require('./keypad');
-const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
+const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail');
@@ -85,7 +85,7 @@ function instructions({ coords = 'px', platform = process.platform, humanChecks 
 'Be fast: every answer costs the user a second. Put all steps that are already clear into one do, with expect when you know what the finished screen will show. A calculation, whole: do {"frame_id":1,"steps":[{"action":"type","text":"7*8"},{"action":"key","combo":"return"}],"expect":"56"}. The step that submits belongs in the same list.',
     coords === 'k1000' ? 'Clicks on controls you can see in the frame may go into one do together (the keys of a keypad, for example). Name each target exactly as it is written on the control. When a click missed, you get an enlarged part of the screen and are told so: click there, with that frame\'s id.' : 'Clicks are never part of do: send each as a click of its own.',
     'After a command a fresh frame arrives by itself, so decide what comes next from it; use wait only for something that is still loading. Never state a result you have not read in a frame.',
-    'Keyboard first: type whole expressions and field contents (type "7*8" then key return) rather than clicking keys one by one; end a calculation with return or =, never both; use shortcuts (cmd+l for an address bar). Click only where there is no keyboard way.',
+    BY_HAND, 'Type whole expressions and field contents (type "7*8" then key return) rather than clicking keys one by one; end a calculation with return or =, never both; cmd+l for an address bar.',
     platform === 'win32'
       ? 'In a form: click the first field and fill the rest with the keyboard, all in one do: type, key tab, type. Tab goes to the next field, typing the first letters of an entry chooses it in a list, space ticks a box. Select what a field already holds with cmd+a before you type.'
       : 'In a form, put the fields into one do: click a field, select what it already holds with cmd+a, type, and so on.',
@@ -223,7 +223,7 @@ function createLiveLoop(deps = {}) {
     if (current && current.status === 'running') throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('SwoopDive needs a live-video model (a realtime session)'), { code: 'no_live' });
     const prof = speedProfile(speed);
-    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], passed: new Set(), swift: [], lame: new Set(), selected: false, list: null, tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
+    const r = { runId: 'dl-' + new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), task: String(task).trim(), words: words == null ? String(task) : String(words), given: `${task}\n${words == null ? '' : words}`, typedSecrets: [], passed: new Set(), swift: [], lame: new Set(), noPaste: new Set(), selected: false, list: null, tabs: new Set(), field: null, tried: '', hint: '', app, status: 'running', stopReason: '', paused: false,
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
       verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, scrolled: 0, mark: null, same: { key: '', n: 0 }, trail: '', spot: null, handAt: 0, timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
@@ -1433,16 +1433,25 @@ function createLiveLoop(deps = {}) {
           }
           if (box && r.selected) await sleep(12); // the first letter after a shortcut would still count as one
           // A program that draws everything itself (a 3D program, a game) shows the system no field at all, and takes one letter from each key: there pieces would lose the rest.
-          const drawn = long && platform === 'darwin' && !pid && !!view && !(focused && /text|field|web|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`)) && (view.elements || []).every((e) => OF_WINDOW.test(e.subrole || e.role || ''));
+          const bare = platform === 'darwin' && !pid && !gate.isTerminal(appInfo) && !isCalculator(appInfo) && drawsItself(view, focused); const drawn = long && bare;
           // An editor for code begins a new line with the indentation it thinks right, on top of what is typed. So the empty lines are made first, and each is filled where it lies.
           const lines = /\n/.test(body) && /(?:^|\n)[ \t]+\S/.test(body) && !bar && !signs && !pid && !gate.isTerminal(appInfo) ? body.split(/\r?\n/) : null; const press = async (combo) => { if (stillGood() && !r.paused) await native.key({ combo }); };
-          if (lines) { for (let i = 1; i < lines.length; i++) await press('return'); for (let i = 1; i < lines.length; i++) await press('up'); await press(platform === 'darwin' ? 'ctrl+e' : 'end'); }
-          for (const part of lines ? lines.flatMap((l, i) => [...chunksOf(l, 160), ...(i < lines.length - 1 ? [null] : [])]) : long ? chunksOf(body, 160) : chunksOf(body)) {
+          // A long text, code above all, goes in at once, the way a person pastes it: no editor closes brackets or indents in between, and nobody waits for letters.
+          let whole = false; const breaks = (body.trim().match(/\n/g) || []).length;
+          if (typeof native.paste === 'function' && !pid && r.mode !== 'background' && !bar && !signs && !address && !(focused && focused.secure) && !(own && own.secure) && !gate.isTerminal(appInfo) && !isCalculator(appInfo) && !/\t/.test(body) && !(appInfo && r.noPaste.has(appInfo.pid)) && (bare ? body.length > 40 || breaks > 0 : lines ? body.length > 60 : body.length > 600 || (breaks > 2 && body.length > 200)) && stillGood() && !r.paused && await keepFront(appInfo)) {
+            const text1 = body.replace(/\n+$/, ''); pulse(); const p = await native.paste({ text: text1, restMs: gate.isBrowser(appInfo) ? 250 : 120 }).catch(() => null); log({ kind: 'paste', characters: text1.length, ok: !!(p && p.pasted), why: (p && p.why) || '', ms: p && p.ms });
+            if (p && p.pasted) { whole = true; typed = text1.length; for (let i = text1.length; i < body.length && stillGood() && !r.paused; i++) { await native.key({ combo: 'return' }); typed++; } toCaret(); }
+            else if (p && p.why === 'not taken' && appInfo) r.noPaste.add(appInfo.pid);
+          }
+          if (!whole && lines) { for (let i = 1; i < lines.length; i++) await press('return'); for (let i = 1; i < lines.length; i++) await press('up'); await press(platform === 'darwin' ? 'ctrl+e' : 'end'); }
+          // Only a calculator and a terminal need a pause between two letters; a program that draws itself gets the few of a name or a number a little slower than a long line.
+          const pace = long ? Math.min(keyDelayMs, longTextDelayMs) : gate.isTerminal(appInfo) || isCalculator(appInfo) || signs ? keyDelayMs : Math.min(keyDelayMs, 4); const held1 = box ? { holdMs: 0 } : bare ? { holdMs: body.length > 12 ? 1 : 5 } : pace < 5 && !long ? { holdMs: 4 } : {};
+          for (const part of whole ? [] : lines ? lines.flatMap((l, i) => [...chunksOf(l, 160), ...(i < lines.length - 1 ? [null] : [])]) : long ? chunksOf(body, 160) : chunksOf(body)) {
             const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             if (part === null) { await press('down'); typed++; continue; }
             pulse();
-            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : box ? 1 : keyDelayMs, ...(box ? { holdMs: 0 } : drawn ? { holdMs: 5 } : {}), chunks: (long && !drawn) || undefined, prose: (!long && !pid && !signs && platform === 'darwin' && inSentences(body) && (box || /text|field|web|combo|search/i.test(`${(focused && focused.kind) || ''} ${(focused && focused.role) || ''}`)) && !gate.isTerminal(appInfo)) || undefined });
+            const sent = await native.type({ text: part, pid, keyDelayMs: box ? 1 : bare ? (body.length > 12 ? 1 : 5) : pace, ...held1, chunks: (long && !drawn) || undefined, prose: (!long && !pid && !signs && platform === 'darwin' && inSentences(body) && (box || /text|field|web|combo|search/i.test(`${(focused && focused.kind) || ''} ${(focused && focused.role) || ''}`)) && !gate.isTerminal(appInfo)) || undefined });
             typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
@@ -1456,7 +1465,7 @@ function createLiveLoop(deps = {}) {
           } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
           else if (/\n$/.test(text)) await sent();
-          r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : lines ? { note: 'The lines stand there as you wrote them, whatever the editor indents by itself; a further part begins on an empty line. In a console, where Return runs the line, this does not work: give it the code as one line.' } : {}) }); }
+          r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : whole ? { note: 'It went in at once, exactly as you wrote it; the caret stands behind it.' } : lines ? { note: 'The lines stand there as you wrote them, whatever the editor indents by itself; a further part begins on an empty line. In a console, where Return runs the line, this does not work: give it the code as one line.' } : {}) }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
           await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
@@ -1793,6 +1802,12 @@ function cardText(t) { const s = String(t || ''); const v = s.replace(/\r?\n/g, 
 const LONGEST = 30000;
 /** What the system itself puts on a window: a program that shows no more than this draws the rest on its own. */
 const OF_WINDOW = /^AX(?:Close|Minimize|Zoom|FullScreen)Button$|^AXWindow$/;
+/** Does this program draw everything itself (a 3D program, a game)? Then the system knows only its window and what stands in the title bar, and one letter is taken from each key. */
+function drawsItself(view, focused) {
+  if (!view || (focused && /text|field|web|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`))) return false; const all = view.elements || [];
+  const win = all.find((e) => (e.role || '') === 'AXWindow' && e.frame) || (focused && /AXWindow/.test(focused.role || '') && focused.frame ? focused : null); const bar = win ? win.frame.y + 40 : -Infinity;
+  return all.every((e) => OF_WINDOW.test(e.subrole || '') || OF_WINDOW.test(e.role || '') || (e.frame && e.frame.y + e.frame.h <= bar));
+}
 
 /** What lies under the middle of a control is often only its own caption: the words beside a check box, the sign on a button. */
 const caption = (el, own) => { const f = el && el.frame; const o = own && own.frame; const low = (t) => String(t || '').trim().toLowerCase(); return !!(f && o && /text|image|group/.test(el.kind) && f.x >= o.x - 2 && f.y >= o.y - 2 && f.x + f.w <= o.x + o.w + 2 && f.y + f.h <= o.y + o.h + 2 && low(own.label).includes(low(el.label))); };

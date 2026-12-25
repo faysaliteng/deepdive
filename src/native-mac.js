@@ -32,6 +32,8 @@ function createMacNative({ helper, helperDir = '', side = null } = {}) {
     drag: ({ x, y, x2, y2, button = 'left', pid, through, restMs, ms, hold, lend, only }) => h.call('drag', compact({ x, y, x2, y2, button, pid, restMs, ms, lend, only, through: through && through.length ? through : undefined, hold: hold || undefined })),
     letGo: () => (h.letGo ? h.letGo() : false),
     type: ({ text, pid, keyDelayMs, holdMs, chunks, prose }) => h.call('type', compact({ text, pid, keyDelayMs, holdMs, chunks: chunks && !pid ? true : undefined, prose: prose && !pid ? true : undefined })),
+    /** A long text at once, over the clipboard, which holds afterwards what it held before: `{ pasted, why }`. Not pasted: nothing was touched, or the program did not take it. */
+    paste: ({ text, restMs, waitMs }) => h.call('paste', compact({ text, restMs, waitMs })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
     hush: () => h.call('hush', {}),
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),

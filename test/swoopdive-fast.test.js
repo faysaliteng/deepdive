@@ -155,7 +155,28 @@ test('live: a long text goes in pieces, a short one and a terminal key by key; l
 
 test('live: a program that draws everything itself shows no field and takes one letter from each key: there a long text goes letter by letter too', async () => {
   const none = ['AXCloseButton', 'AXMinimizeButton', 'AXFullScreenButton'].map((subrole, i) => ({ ...button('', 20 + 20 * i, 10), subrole })); const pc = computer({ front: APP, controls: none }); await pc.begin('write'); await pc.do('type', { text: 'x'.repeat(300) });
-  const typed = pc.calls.filter((c) => c[0] === 'type').map((c) => c[1]); assert.strictEqual(typed.map((c) => c.text).join('').length, 300); assert.ok(typed.every((c) => !c.chunks && c.holdMs === 5)); await pc.end();
+  const typed = pc.calls.filter((c) => c[0] === 'type').map((c) => c[1]); assert.strictEqual(typed.map((c) => c.text).join('').length, 300); assert.ok(typed.every((c) => !c.chunks && c.holdMs === 1 && c.keyDelayMs === 1)); await pc.end();
+  // Blender 5.3: the system also tells the words of the title bar and what lies in its buttons. They are above the content, and nothing changes by them.
+  const bar = [...none, { ...button('* Untitled', 206, 22), kind: 'text', role: 'AXStaticText' }, { ...button('', 102, 22), kind: 'group', role: 'AXGroup' }, { ...button('Untitled', 400, 300), kind: 'window', role: 'AXWindow', frame: { x: 0, y: 0, w: 800, h: 600 } }];
+  const newer = computer({ front: APP, controls: bar }); await newer.begin('write'); await newer.do('type', { text: 'x'.repeat(300) }); await newer.do('type', { text: '2.5' }); const c = newer.calls.filter((x) => x[0] === 'type').map((x) => x[1]); assert.ok(c.every((x) => !x.chunks && x.holdMs <= 5), JSON.stringify(c[0])); assert.strictEqual(c.pop().holdMs, 5); await newer.end();
+  const page = computer({ front: APP, controls: [...bar, button('Post', 300, 400)] }); await page.begin('write'); await page.do('type', { text: 'x'.repeat(300) }); assert.ok(page.calls.filter((x) => x[0] === 'type').every((x) => x[1].chunks), 'a program with controls takes it in pieces'); await page.end();
+});
+
+test('live: a long text goes in at once and the clipboard keeps what it held; where that cannot be, it is typed, and nobody waits a second time', async () => {
+  const title = ['AXCloseButton', 'AXMinimizeButton'].map((subrole, i) => ({ ...button('', 20 + 20 * i, 10), subrole })); const code = 'import bpy\nfor i in range(3):\n    print(i)'; const letter = `Dear Kim,\n\n${'We look forward to it. '.repeat(12)}\n\nAll the best\nLena\n`;
+  const at = async (over, texts, answer = { ok: true, pasted: true }, task = 'write it') => { const put = []; const pc = computer({ front: APP, ...over, native: { paste: async (o) => { put.push(o.text); return answer; }, ...(over.native || {}) } }); await pc.begin(task); const got = []; for (const t of texts) got.push(await pc.do('type', { text: t })); const typed = pc.calls.filter((c) => c[0] === 'type').map((c) => c[1].text).join(''); const keys = pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo); await pc.end(); return { put, typed, keys, got }; };
+  let r = await at({ controls: title }, [code]); assert.deepStrictEqual([r.put, r.typed, r.keys, r.got[0].ok], [[code], '', [], true]); assert.match(r.got[0].note, /at once/);
+  r = await at({}, [letter]); assert.deepStrictEqual([r.put, r.typed, r.keys], [[letter.trimEnd()], '', ['return']], 'the last Return is a key, so that what it sends is sent');
+  r = await at({ controls: title }, ['2.5', 'Cube.001', 'add cube\n']); assert.deepStrictEqual([r.put, r.typed], [[], '2.5Cube.001add cube\n'], 'a number or a name is typed');
+  r = await at({}, ['See you on Friday.', `a\t${'b'.repeat(700)}`]); assert.strictEqual(r.put.length, 0, 'neither a sentence nor the cells of a table');
+  r = await at({ controls: title }, [code, code], { ok: true, pasted: false, why: 'not taken' }); assert.strictEqual(r.put.length, 1, 'a program that does not take it is not asked twice'); assert.match(r.typed, /import bpy/); assert.ok(r.got.every((x) => x.ok));
+  r = await at({ controls: title }, [code, code], { ok: true, pasted: false, why: 'clipboard' }); assert.strictEqual(r.put.length, 2, 'the next time the clipboard may be free'); assert.match(r.typed, /import bpy/);
+  r = await at({ front: { name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 9 } }, [`echo ${'a'.repeat(700)}`]); assert.strictEqual(r.put.length, 0, 'every key by itself in a terminal');
+});
+
+test('live: letters follow each other quickly everywhere but in a calculator and a terminal', async () => {
+  const pause = async (front) => { const pc = computer({ front }); await pc.begin('write'); await pc.do('type', { text: 'See you on Friday' }); const c = pc.calls.filter((x) => x[0] === 'type').map((x) => x[1]); await pc.end(); return Math.max(...c.map((x) => x.keyDelayMs)); };
+  assert.ok((await pause(APP)) <= 4); assert.strictEqual(await pause({ name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 9 }), 20);
 });
 
 /** An editor for code, as far as keys go: Return keeps the indentation of the line, and gives one step more behind a colon. */
