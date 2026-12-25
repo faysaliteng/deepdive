@@ -67,6 +67,8 @@ func main() {
 		os.Exit(secretMode())
 	case "--check":
 		send(check())
+	case "--pointer":
+		os.Exit(pointerMode())
 	case "--window":
 		os.Exit(windowMode(os.Args[2:]))
 	case "":

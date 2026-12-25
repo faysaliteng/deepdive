@@ -3,7 +3,7 @@
  * What the app needs to know of a Linux desktop: is it X11 or Wayland, is there a keyring, can windows be see-through, what is missing. The helper
  * answers most of it (`--check`, `--window`); here it is put in words and kept for the page "Access".
  */
-const fs = require('fs'); const os = require('os'); const path = require('path'); const { execFile, execFileSync } = require('child_process');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const { execFile, execFileSync, spawn } = require('child_process');
 
 /** The desktops for which Electron picks the keyring by itself. On any other one (a bare window manager) it would keep keys in plain text although a keyring runs. */
 const KNOWN = /gnome|unity|kde|xfce|cinnamon|deepin|pantheon|ukui|cosmic|lxqt/i;
@@ -70,7 +70,21 @@ function createAccess({ core, linux = helper(core), now = Date.now, changed = ()
 
 /** Asks the helper about one of our own windows, or has it change one: `noFocus` (a click in it does not take the keyboard from the app in front). */
 function windowHint(core, id, what, run = execFile) { return new Promise((done) => { const bin = helper(core).locate(); if (!bin) return done(false); run(bin, ['--window', String(id), what], { timeout: 3000 }, (e) => done(!e)); }); }
+/**
+ * Where the mouse is, in pixels of the screen, or null when nobody could say so yet. Electron on X11 hears of the mouse only while it is over a window of its own, so
+ * the helper tells it: from the first question on, and until nobody has asked for `rest` ms.
+ */
+function createPointer({ core, start = spawn, rest = 10000 }) {
+  let child = null; let last = null; let timer = null; let failed = 0;
+  const stop = () => { clearTimeout(timer); const c = child; child = null; last = null; if (c) { try { c.stdin.end(); } catch (_) {} try { c.kill(); } catch (_) {} } };
+  const begin = () => {
+    if (failed > 3) return; const bin = helper(core).locate(); if (!bin) { failed = 9; return; } let part = '';
+    const c = child = start(bin, ['--pointer'], { stdio: ['pipe', 'pipe', 'ignore'] }); const gone = () => { if (child === c) { failed++; child = null; last = null; } }; c.on('error', gone); c.on('close', gone); c.stdin.on('error', () => {});
+    c.stdout.on('data', (d) => { if (child !== c) return; const l = (part + d).split('\n'); part = l.pop(); const t = l.filter(Boolean).pop(); if (t) { try { const p = JSON.parse(t); if (Number.isFinite(p.x) && Number.isFinite(p.y)) { last = { x: p.x, y: p.y }; failed = 0; } } catch (_) {} } });
+  };
+  return { at() { clearTimeout(timer); timer = setTimeout(stop, rest); if (timer.unref) timer.unref(); if (!child) begin(); return last && { ...last }; }, /** Can it be told at all? */ works: () => failed <= 3, stop };
+}
 /** The number X11 knows a window by. */
 const idOf = (handle) => (handle && handle.length >= 4 ? handle.readUInt32LE(0) : 0);
 
-module.exports = { cleanPaths, entry, handOver, early, unsafe, systemName, openAtLogin, createAccess, windowHint, idOf, KNOWN };
+module.exports = { cleanPaths, entry, handOver, early, unsafe, systemName, openAtLogin, createAccess, windowHint, createPointer, idOf, KNOWN };

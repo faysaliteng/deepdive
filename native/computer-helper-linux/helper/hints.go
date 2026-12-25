@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 )
 
 // composited: does a program put the windows together, so that one can be see-through?
@@ -40,4 +41,27 @@ func windowMode(args []string) int {
 	x.SetProp32(uint32(id), "WM_HINTS", "WM_HINTS", v...)
 	x.Sync()
 	return 0
+}
+
+// pointerMode tells where the mouse is, about four times a second and only when it has moved. Electron on X11 hears of the mouse only while it is over
+// a window of its own; the floating bar lets the mouse through while it is invisible, and has to know when it rests at its place.
+func pointerMode() int {
+	x, err := dialX(displayName())
+	if err != nil {
+		return 1
+	}
+	go endWithParent(nil)
+	for lastX, lastY := -1, -1; ; time.Sleep(250 * time.Millisecond) {
+		px, py, _ := x.Pointer()
+		if x.dead() {
+			return 0
+		}
+		if px == lastX && py == lastY {
+			continue
+		}
+		lastX, lastY = px, py
+		if !send(D{"x": px, "y": py}) {
+			return 0
+		}
+	}
 }
