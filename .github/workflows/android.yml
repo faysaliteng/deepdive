@@ -9,6 +9,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to the same branch takes the place of a run that is still going.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -41,7 +45,6 @@ jobs:
   # The hands on a real Android, with the AI that reads from a script (android/device-test.sh). On the branch android, or when somebody starts it by hand.
   phone:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android'
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -59,16 +62,20 @@ jobs:
           java-version: 21
       - name: The test build
         run: ./gradlew --no-daemon --console=plain assembleDebug
+      - name: Get the emulator and its Android
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "system-images;${{ matrix.image }};x86_64" < /dev/null | grep -v '%' || true
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Else the tool that makes the phone and the one that starts it look for it in different folders.
+          mkdir -p "$HOME/.android/avd"; echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
       - name: Start an emulator
+        timeout-minutes: 12
         run: |
           sudo chmod 666 /dev/kvm
-          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$tools/sdkmanager" --install emulator platform-tools "system-images;${{ matrix.image }};x86_64" > /dev/null
-          echo no | "$tools/avdmanager" create avd -n phone -d pixel_6 -k "system-images;${{ matrix.image }};x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -d pixel_6 -k "system-images;${{ matrix.image }};x86_64"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          timeout 600 bash -c 'until [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          for i in $(seq 330); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "ready after $((i * 2)) s" && exit 0; sleep 2; done
+          tail -40 emulator.log; adb devices; exit 1
       # Chrome greets a new phone with pages of its own; on this throw-away one it does not.
       - name: A browser without its first pages
         if: contains(matrix.image, 'google_apis')
