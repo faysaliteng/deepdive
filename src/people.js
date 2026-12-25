@@ -23,8 +23,8 @@ function rowOf(label, person) { const t = plain(label); for (const n of names(pe
 const isField = (e) => /field|text ?area|combo/i.test(`${e.kind || ''} ${e.role || ''}`) && !e.secure;
 const finds = (e) => FIND.test(`${e.kind || ''} ${e.label || ''} ${e.placeholder || ''}`);
 const mid = (e) => e.frame.x + e.frame.w / 2;
-/** The lower edge of the browser's own bars: what stands above belongs to no page. */
-function under(elements) { const a = elements.filter((e) => e.frame && isField(e) && finds(e) && e.frame.w > 200 && /address|adress|url|smart search|adresse|direcci|indirizzo/i.test(`${e.label || ''} ${e.placeholder || ''} ${e.ident || ''}`)).sort((x, y) => x.frame.y - y.frame.y)[0]; return a ? a.frame.y + a.frame.h + 6 : -Infinity; }
+/** The lower edge of the browser's own bars, the one with its tabs too: what stands above belongs to no page. */
+function under(elements) { const a = elements.filter((e) => e.frame && isField(e) && finds(e) && e.frame.w > 200 && /address|adress|url|smart search|adresse|direcci|indirizzo/i.test(`${e.label || ''} ${e.placeholder || ''} ${e.ident || ''}`)).sort((x, y) => x.frame.y - y.frame.y)[0]; if (!a) return -Infinity; const low = a.frame.y + a.frame.h; const near = (e) => e.frame.y >= a.frame.y - 60 && e.frame.y < low + 60; const web = elements.find((e) => e.kind === 'web area' && e.frame && e.frame.w > 200 && e.frame.h > 150 && near(e)); const tabs = elements.filter((e) => e.frame && !e.page && /^tab(?! group)|^radio/.test(e.kind || '') && e.frame.h < 60 && near(e) && (!web || e.frame.y + e.frame.h <= web.frame.y + 8)); return Math.max(low + 6, web ? web.frame.y : -Infinity, ...tabs.map((e) => e.frame.y + e.frame.h)); }
 
 /**
  * The open chat: the field for the message, the headline above it, what stands between them, and which of these people it is with.
