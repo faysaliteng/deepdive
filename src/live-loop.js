@@ -703,7 +703,7 @@ function createLiveLoop(deps = {}) {
       if (words.length && words.filter((w) => seen.includes(plain(w))).length * 2 < words.length) return [String(claim).slice(0, 80)];
       let missing = (expected ? [expected] : [...new Set((String(claim).match(/\d[\d.,]*\d|\d/g) || []))]).filter((n) => !seen.includes(plain(n)));
       // The listing shortens long values: read the text of the front window's own text elements whole before saying no. It stays on this Mac.
-      const front = frontWindow(snap);
+      const front = frontWindow(snap); if (missing.length && known && known.whole) return missing.filter((n) => !known.whole.some((t) => plain(t).includes(plain(n)))); // a view from before the steps: the fields hold something else by now
       if (missing.length && native.node && front) for (const e of snap.elements.filter((x) => /text/.test(x.kind) && !x.secure && x.windowIndex === front).slice(0, 40)) {
         try { const t = plain((await native.node({ snap: snap.snap, index: e.index, action: 'text' })).text || ''); missing = missing.filter((n) => !t.includes(plain(n))); } catch (_) {}
         if (!missing.length) break;
@@ -711,7 +711,12 @@ function createLiveLoop(deps = {}) {
       return (await onPicture(missing)).slice(0, 5);
     };
 
-    /** Text that is to prove the end of the steps proves nothing when it was there before them: note that now. */
+    /** The view as it is now, to be asked later: the listing shortens long texts, and by then the fields hold something else, so those are read whole now. */
+    const asItIs = async () => {
+      const v = await engine.see({ app: r.app || undefined }); if (!v) return null; const front = frontWindow(v.snapshot); const whole = []; const t0 = now();
+      if (typeof native.node === 'function' && front) for (const e of v.snapshot.elements.filter((x) => /text|document/.test(x.kind) && !x.secure && x.windowIndex === front && (/…$/.test(String(x.value || '')) || (!x.value && x.focused))).slice(0, 8)) { if (now() - t0 > 300) break; try { const t = (await native.node({ snap: v.snapshot.snap, index: e.index, action: 'text' })).text; if (t) whole.push(String(t)); } catch (_) {} }
+      return { ...v, whole };
+    };
     /** The middle of the one control in the front window that carries the target's name, when it really lies on top there; else null. */
     const namedPoint = async (target) => {
       const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot;
@@ -1074,7 +1079,7 @@ function createLiveLoop(deps = {}) {
       }
       if (!INPUT.has(call.name)) return finish({ ok: false, reason: `unknown command ${call.name}` });
       if (r.mode === 'show') return finish({ ok: false, reason: SHOWING });
-      if (a.proof) await noteExpected(String(a.proof)); if (a.note) { r.before = null; try { r.before = (await engine.see({ app: r.app || undefined })) || null; } catch (_) {} r.gone = new Set(); }
+      if (a.proof) await noteExpected(String(a.proof)); if (a.note) { r.before = null; try { r.before = await asItIs(); } catch (_) {} r.gone = new Set(); }
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name) || (call.name === 'react' && a.x != null);
       if (call.name === 'react') { const why = reactWrong(a); if (why) return finish({ ok: false, reason: why }); if (!native.react) return finish({ ok: false, reason: 'this computer has no reflexes; use wait and click' }); }
@@ -1341,7 +1346,7 @@ function createLiveLoop(deps = {}) {
           let entries = ''; if ((named && named.menu && named.more) || (did && did.menu)) { try { const open = ((await native.menus({ app: r.app || undefined })).items || []).filter((m) => !m.bar); menuOn(open); entries = open.filter((m) => m.enabled !== false).map((m) => m.title).slice(0, 60).join(' | ').slice(0, 1500); } catch (_) {} } else menuOn([]);
           // Safari takes a click on this question only from a person's own mouse.
           if (r.onAsked) { r.onAsked = false; let there = true; for (let i = 0; i < 12 && there; i++) { await sleep(60); there = !!(await saveAsked()); } if (there) { r.sentAt = now(); return finish({ ok: false, under, reason: 'the browser takes that click only from the user themselves. Press escape and go on: it is not needed for the task' }); } }
-          return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
+          if (r.clicked && !pid && cmd.cmd !== 'right' && cmd.cmd !== 'double' && gate.isBrowser(appInfo) && isBar(el, engine && engine.last && engine.last())) r.bar = 'clicked'; return finish({ ok: true, via: 'click', under, ...(entries ? { entries } : {}) });
         }
         if (slides) return finish({ ...(await slideTo(pt, named && named.el, a, pid)), via: 'drag', under });
         if (call.name === 'drag') {
@@ -1363,12 +1368,14 @@ function createLiveLoop(deps = {}) {
           const long = (text.length > 80 || address) && !gate.isTerminal(appInfo);
           // A browser completes an address from its history while it is typed ("site.com/" becomes "site.com/old-page"), and Return would go there.
           // "sam.miller" looks like an address, but in a form it is a name.
-          const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
+          const tapped = before === 'clicked' && !pid && !PIECE.test(text); const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || tapped || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signsIn(text, (pad.get('.') || {}).label), pad, text.length));
           const held = goes && before === 'open' ? await barHeld(focused) : ''; if (held) return finish({ ok: false, typed: 0, reason: held });
           const fresh = bar && await newTab(appInfo); if (!stillGood() || r.paused) return finish({ ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
           if (fresh && goes) { const why = await barHeld(); if (why) return finish({ ok: false, typed: 0, reason: why }); }
+          // A click selects the old address only when the field did not have the keyboard yet; otherwise the new one would go behind it ("about:blankshop.example") and be searched for.
+          if (tapped && !fresh) { await native.key({ combo: platform === 'darwin' ? 'cmd+l' : 'ctrl+l' }); r.selected = true; }
           await toCaret();
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           // Into a field that can be read again the letters go as fast as the computer takes them; whether all have arrived is looked at before anything is sent.
@@ -1459,7 +1466,7 @@ function createLiveLoop(deps = {}) {
       const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null;
       const ms = Math.max(200, Math.min(120000, Number(a.ms) || 10000)); const times = Math.max(1, Math.min(500, Math.round(Number(a.times) || 1))); const began = now(); const key = a.combo ? String(a.combo) : '';
       if (ms > 4000) label('Here: Reacting by itself');
-      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
+      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
       let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = ''; let gone = null; let lookedAt = 0; // the first comparison comes soon: only then is it known what stays on this page
       const look = pageNow; const first = ms > 4000 ? look().then((v) => { page = v; }) : null;
@@ -1775,6 +1782,14 @@ function filesNamed(task) {
 async function fileThere(p) {
   try { await require('fs').promises.access(p.startsWith('~/') ? require('path').join(require('os').homedir(), p.slice(2)) : p); return true; } catch (e) { return e && e.code === 'ENOENT' ? false : null; }
 }
+/** The start of something that is added to the address that stands there. */
+const PIECE = /^[/?&#.:%=\s]/;
+/** The browser's own address field: named so, or a field above the page. */
+const BAR = /^(?:address and search bar|address bar|smart search field|search or enter (?:address|website name)|search with .{1,40} or enter address)$/i;
+const isBar = (el, snap) => {
+  if (!el || el.page || !/field|combo/.test(String(el.kind || ''))) return false; if (BAR.test(String(el.label || '').trim())) return true;
+  const web = ((snap && snap.elements) || []).find((e) => /web area|text area/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150); return !!(web && el.frame && el.frame.y + el.frame.h <= web.frame.y + 4);
+};
 /** What is typed to go somewhere, and the keys that lead to the address bar. */
 const ADDRESS = /^(?:https?:\/\/\S+|localhost(?::\d+)?(?:\/\S*)?|[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:\/\S*)?)$/i;
 /** The task is about the page that is open; and tabs with nothing in them. */
