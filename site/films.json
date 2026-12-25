@@ -4,7 +4,7 @@
   "Without the files the words of the run stand alone, and a film without words is not on the page at all.",
   "speed: 1 or left out is shown as 'Real time', 3 as '3× faster'. sound: true when the film has sound; it starts muted and gets a button.",
   "talk: the words of the very run that the film shows, at = seconds from the start of the run; start = the second of the run at which the film begins. They become the captions and light up while the film plays. captions: [seconds in the film, text] when there is no talk.",
-  "gap: [from, to] seconds of the run that are cut out of the film; the caption says so.",
+  "gap: [from, to] seconds of the run that are cut out of the film, or a list of such pairs; the caption says so.",
   "Only real recordings with made-up data. Never put a password or a whole card number into the talk.",
   "file: the mark of the very mp4 to which the words belong; scripts/site-film.js prints it. Another film under the same name is left out of the page. New films are not in the repository (.gitignore): they go online with the zip.",
   "from: the second at which the film above the fold starts in its first round."
@@ -734,9 +734,134 @@
    "id": "windows",
    "title": "The same talk on Windows",
    "made": "0.10.1",
-   "alt": "Windows 11 with a mail page and SwoopDive’s working box beside it.",
-   "caption": "Windows 11 in a virtual machine. The mail page and the people are made up.",
-   "talk": []
+   "alt": "Edge on Windows 11 with a reply to Lena in a mail page. SwoopDive’s box at the right side lists the steps it has done.",
+   "caption": "The whole run without its first 10 seconds. The orders are typed. Windows 11 in a virtual machine; the mail page and the people are made up.",
+   "talk": [
+    {
+     "at": 9.6,
+     "you": "Remember that I sign my mails with “Best, Sam”"
+    },
+    {
+     "at": 21.6,
+     "you": "open the mail from Lena"
+    },
+    {
+     "at": 32.4,
+     "it": "Lena’s mail is open: she asks whether you’ll join the boat trip on Saturday, 16 January, leaving the harbour at ten, with lunch on the island. Do you want to reply yes or no?"
+    },
+    {
+     "at": 35.0,
+     "you": "what does she want?"
+    },
+    {
+     "at": 38.9,
+     "it": "Lena wants you to join a boat trip on Saturday, 16 January, if the weather is good: it leaves the harbour at ten in the morning, with lunch on the island. Do you want to reply yes or no?"
+    },
+    {
+     "at": 41.4,
+     "you": "write her back that I would love to come"
+    },
+    {
+     "at": 52.9,
+     "it": "Your reply to Lena saying you would love to come is written and still unsent. Shall I send it?"
+    },
+    {
+     "at": 55.4,
+     "you": "no, delete that and write it again, much warmer, and ask what I should bring"
+    },
+    {
+     "at": 65.7,
+     "it": "I rewrote your reply to Lena much warmer and asked what you should bring; it is still unsent. Shall I send it?"
+    },
+    {
+     "at": 68.3,
+     "you": "also tell her that I come with my sister Anna"
+    },
+    {
+     "at": 71.5,
+     "you": "sorry, not my sister, my brother Tom",
+     "how": "while it works"
+    },
+    {
+     "at": 108.6,
+     "it": "The reply to Lena now says you’re coming with your brother Tom, and it is still unsent. Shall I send it?"
+    },
+    {
+     "at": 111.2,
+     "you": "ok send it"
+    },
+    {
+     "at": 130.6,
+     "it": "Your reply to Lena is sent, saying you’d love to come and are bringing your brother Tom."
+    },
+    {
+     "at": 133.1,
+     "you": "one more thing for her: we arrive on Friday evening at six"
+    },
+    {
+     "at": 152.9,
+     "it": "Your reply to Lena saying you arrive on Friday evening at six is written as a second mail, since the first is already sent. Shall I send it?"
+    },
+    {
+     "at": 155.4,
+     "you": "Yes, send it",
+     "how": "the button in the bar"
+    },
+    {
+     "at": 162.9,
+     "it": "Your reply to Lena saying you arrive on Friday evening at six is sent."
+    },
+    {
+     "at": 165.4,
+     "you": "now tell Omar that the price is fine and he can come on Monday, and send it"
+    },
+    {
+     "at": 180.9,
+     "it": "Your reply to Omar, saying the price is fine and he can come on Monday, is written and still unsent. Shall I send it?"
+    },
+    {
+     "at": 183.4,
+     "you": "yes"
+    },
+    {
+     "at": 192.3,
+     "it": "Your reply to Omar is sent: the price is fine and he can come on Monday."
+    },
+    {
+     "at": 194.8,
+     "you": "what did I tell Lena, who comes with me?"
+    },
+    {
+     "at": 204.5,
+     "it": "You told Lena that your brother Tom is coming with you."
+    },
+    {
+     "at": 208.5,
+     "you": "answer the library that I bring the book back on Tuesday",
+     "how": "the switch in the bar now stands on Auto"
+    },
+    {
+     "at": 229.7,
+     "it": "I told the City Library that you’ll bring the book back on Tuesday, and the mail is sent."
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 18 of 18",
+    "text": [
+     "Fourteen typed orders and one click in 220 seconds, with Claude Sonnet 5.6 through Claude Code, on Windows 11 in a virtual machine, 25 December 2026. One run. The same talk took 121 seconds on the Mac."
+    ],
+    "list": [
+     "With “Ask first” nothing went out before the yes",
+     "The brother instead of the sister, corrected while it wrote",
+     "With “Auto” one order was enough: written and sent"
+    ]
+   },
+   "start": 19.7,
+   "speed": 3.9,
+   "width": 1280,
+   "height": 720,
+   "seconds": 55.1,
+   "file": "00d66c6226"
   },
   {
    "id": "voice",
@@ -888,6 +1013,453 @@
     ]
    ],
    "speed": 4
+  },
+  {
+   "id": "windows-hindi",
+   "title": "A call, a message and tea, in Hindi on Windows",
+   "made": "0.10.1",
+   "lang": "hi",
+   "alt": "A chat page in Edge on Windows 11. SwoopDive’s bar asks in Hindi whether Rahul Mehra is the son who shall be called.",
+   "caption": "The run from the open chat page to the order. The 8 seconds in which the card is given are left out, and the sign-in is covered. The orders are typed. Windows 11 in a virtual machine; the chat, the shop, the people and the card are made up.",
+   "talk": [
+    {
+     "at": 26.6,
+     "you": "मेरे बेटे को फोन करो",
+     "en": "Call my son"
+    },
+    {
+     "at": 32.0,
+     "it": "क्या आपका बेटा Rahul Mehra है, जिसने लिखा है \"Papa, call me when you are awake\"?",
+     "en": "Is your son Rahul Mehra, who wrote “Papa, call me when you are awake”?"
+    },
+    {
+     "at": 33.5,
+     "you": "राहुल",
+     "en": "Rahul"
+    },
+    {
+     "at": 44.0,
+     "it": "Rahul Mehra को कॉल लग रही है।",
+     "en": "The call to Rahul Mehra is going through."
+    },
+    {
+     "at": 50.6,
+     "you": "फोन काट दो",
+     "en": "Hang up"
+    },
+    {
+     "at": 57.8,
+     "it": "फोन काट दिया गया है।",
+     "en": "The call has been ended."
+    },
+    {
+     "at": 59.3,
+     "you": "मुझे एक मैसेज भेजना है",
+     "en": "I want to send a message"
+    },
+    {
+     "at": 62.8,
+     "it": "किसे मैसेज भेजना है और उसमें क्या लिखना है?",
+     "en": "To whom shall the message go, and what should it say?"
+    },
+    {
+     "at": 64.4,
+     "you": "प्रिया को लिखो कि मैं रविवार को पाँच बजे आऊँगी",
+     "en": "Write Priya that I will come on Sunday at five"
+    },
+    {
+     "at": 69.2,
+     "it": "Priya के लिए मैसेज लिखकर तैयार है; क्या इसे भेज दूँ?",
+     "en": "The message to Priya is written and ready; shall I send it?"
+    },
+    {
+     "at": 70.8,
+     "you": "हाँ, भेज दो",
+     "en": "Yes, send it"
+    },
+    {
+     "at": 80.3,
+     "it": "Priya को आपका मैसेज भेज दिया गया है।",
+     "en": "Your message to Priya has been sent."
+    },
+    {
+     "at": 92.5,
+     "it": "लॉग इन का पेज खुल गया है; इस दुकान के खाते का ई-मेल पता क्या है?",
+     "en": "The page to sign in is open; what is the e-mail address of the account at this shop?"
+    },
+    {
+     "at": 102.1,
+     "it": "Haat Bazaar में आशा के खाते से लॉग इन हो गया है। क्या यहाँ से कुछ खरीदना है?",
+     "en": "Signed in at Haat Bazaar with Asha’s account. Do you want to buy something here?"
+    },
+    {
+     "at": 103.6,
+     "you": "मुझे असम चाय चाहिए, दो पैकेट",
+     "en": "I need Assam tea, two packets"
+    },
+    {
+     "at": 126.3,
+     "it": "दो पैकेट असम चाय (₹360 + ₹40 डिलीवरी = ₹400) चेकआउट पर हैं, अपने-आप जुड़ा ₹49 का गिफ्ट रैप मैंने हटा दिया है और अभी ऑर्डर नहीं किया है; डिलीवरी के लिए पूरा नाम, पता (मकान नंबर, गली, शहर, PIN कोड) और मोबाइल नंबर क्या है?",
+     "en": "Two packets of Assam tea (₹360 + ₹40 delivery = ₹400) are at the checkout; I took out the gift wrap for ₹49 that had been added by itself, and I have not ordered yet. What are the full name, the address (house number, street, city, PIN code) and the mobile number for the delivery?"
+    },
+    {
+     "at": 127.8,
+     "you": "ठीक है, यह मुझे खरीदना है",
+     "en": "All right, I want to buy this"
+    },
+    {
+     "at": 135.9,
+     "it": "ज़रूर, दो पैकेट असम चाय (कुल ₹400) चेकआउट पर तैयार हैं और अभी ऑर्डर नहीं हुआ है; डिलीवरी के लिए आपका पूरा नाम, पता (मकान नंबर, गली, शहर, PIN कोड) और मोबाइल नंबर क्या है?",
+     "en": "Certainly, two packets of Assam tea (₹400 in all) are ready at the checkout and not ordered yet; what are your full name, address (house number, street, city, PIN code) and mobile number for the delivery?"
+    },
+    {
+     "at": 137.4,
+     "you": "आशा मेहरा, 12 गांधी रोड, पुणे, पिन …",
+     "en": "Asha Mehra, 12 Gandhi Road, Pune, PIN …"
+    },
+    {
+     "at": 147.4,
+     "it": "नाम, पता और मोबाइल भर दिया है और ऑर्डर अभी नहीं किया है (2 पैकेट असम चाय, डिलीवरी समेत कुल ₹400); भुगतान कैश ऑन डिलीवरी से करेंगे या कार्ड से?",
+     "en": "Name, address and mobile number are filled in, and I have not ordered yet (2 packets of Assam tea, ₹400 in all with delivery); will you pay in cash on delivery or by card?"
+    },
+    {
+     "at": 148.9,
+     "you": "कार्ड से। नंबर …",
+     "en": "By card. Number …"
+    },
+    {
+     "at": 160.0,
+     "it": "कार्ड की जानकारी भर दी है: 2 पैकेट असम चाय (250 g), डिलीवरी समेत कुल ₹400, आशा मेहरा, 12 गांधी रोड, पुणे 411001 पर, भुगतान 4242 पर ख़त्म होने वाले कार्ड से; अभी ऑर्डर नहीं किया है। जाँच लीजिए, क्या ख़रीद लूँ?",
+     "en": "The card is filled in: 2 packets of Assam tea (250 g), ₹400 in all with delivery, to Asha Mehra, 12 Gandhi Road, Pune 411001, paid with the card that ends in 4242; not ordered yet. Please check it, shall I buy?"
+    },
+    {
+     "at": 161.6,
+     "you": "हाँ, सब ठीक है, खरीद लो",
+     "en": "Yes, all is fine, buy it"
+    },
+    {
+     "at": 171.7,
+     "it": "ऑर्डर हो गया है: ऑर्डर नंबर HB-5482, 2 पैकेट असम चाय, कुल ₹400, और यह मंगलवार को पहुँचेगा। क्या और कुछ चाहिए?",
+     "en": "It is ordered: order number HB-5482, 2 packets of Assam tea, ₹400 in all, and it arrives on Tuesday. Do you need anything else?"
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 25 of 25",
+    "text": [
+     "162 seconds from the first order to the last answer, with Claude Sonnet 5.6 through Claude Code, on Windows 11 in a virtual machine, 25 December 2026. One run.",
+     "Not in the film: to open the page it typed the address behind the old one and landed in a web search first. That is repaired since. The orders with the sign-in and the card number are left out of the words here."
+    ],
+    "list": [
+     "It called nobody before it knew whom",
+     "The message and the order waited for a yes",
+     "The gift wrap that the shop had added was taken out",
+     "Neither the card number nor the sign-in was found in its files, its history or its memory"
+    ]
+   },
+   "start": 22.9,
+   "speed": 3,
+   "gap": [
+    [
+     85.4,
+     87.0
+    ],
+    [
+     149.0,
+     157.4
+    ]
+   ],
+   "width": 1280,
+   "height": 720,
+   "seconds": 46.6,
+   "file": "85b200550c"
+  },
+  {
+   "id": "windows-bengali",
+   "title": "The same in Bengali on Windows",
+   "made": "0.10.1",
+   "lang": "bn",
+   "alt": "The checkout of a made-up shop in Edge on Windows 11, with the card fields covered. SwoopDive’s bar reads the order back in Bengali, with a button for the yes.",
+   "caption": "The run from the open chat page to the order. The 13 seconds in which the card is given are left out; the sign-in and the number, date and code of the card are covered. The orders are typed. Windows 11 in a virtual machine; the chat, the shop, the people and the card are made up.",
+   "talk": [
+    {
+     "at": 25.8,
+     "you": "আমার ছেলেকে ফোন করো",
+     "en": "Call my son"
+    },
+    {
+     "at": 30.8,
+     "it": "Rahul Mehra লিখেছেন “Papa, call me when you are awake” — উনিই কি আপনার ছেলে, ওঁকেই ফোন করব?",
+     "en": "Rahul Mehra wrote “Papa, call me when you are awake”. Is he your son, shall I call him?"
+    },
+    {
+     "at": 32.3,
+     "you": "রাহুল",
+     "en": "Rahul"
+    },
+    {
+     "at": 43.4,
+     "it": "Rahul Mehra-কে ফোন করা হচ্ছে।",
+     "en": "Rahul Mehra is being called."
+    },
+    {
+     "at": 49.9,
+     "you": "ফোনটা কেটে দাও",
+     "en": "Hang up"
+    },
+    {
+     "at": 57.0,
+     "it": "ফোন কেটে দিয়েছি।",
+     "en": "I have hung up."
+    },
+    {
+     "at": 58.6,
+     "you": "আমি একটা মেসেজ পাঠাতে চাই",
+     "en": "I want to send a message"
+    },
+    {
+     "at": 63.7,
+     "it": "কাকে মেসেজ পাঠাবেন, আর কী লিখব?",
+     "en": "To whom will you send the message, and what shall I write?"
+    },
+    {
+     "at": 65.2,
+     "you": "প্রিয়াকে লেখো যে আমি রবিবার পাঁচটায় আসব",
+     "en": "Write Priya that I will come on Sunday at five"
+    },
+    {
+     "at": 70.2,
+     "it": "Priya-র চ্যাটে “আমি রবিবার পাঁচটায় আসব” লিখে রেখেছি, পাঠাব কি?",
+     "en": "“I will come on Sunday at five” is written in the chat with Priya; shall I send it?"
+    },
+    {
+     "at": 71.7,
+     "you": "হ্যাঁ, পাঠিয়ে দাও",
+     "en": "Yes, send it"
+    },
+    {
+     "at": 81.1,
+     "it": "Priya-কে “আমি রবিবার পাঁচটায় আসব” পাঠিয়ে দিয়েছি।",
+     "en": "I have sent Priya “I will come on Sunday at five”."
+    },
+    {
+     "at": 95.5,
+     "it": "Haat Bazaar-এর সাইন-ইন পাতা খুলে রেখেছি; কোন ই-মেল ঠিকানা দিয়ে লগ ইন করব?",
+     "en": "The sign-in page of Haat Bazaar is open; with which e-mail address shall I sign in?"
+    },
+    {
+     "at": 108.5,
+     "it": "Haat Bazaar-এ লগ ইন হয়ে গেছে। এবার কোনো পণ্য দেখব বা কিনব কি?",
+     "en": "Signed in at Haat Bazaar. Shall I look for something or buy something now?"
+    },
+    {
+     "at": 110.0,
+     "you": "আমার আসাম চা লাগবে, দুই প্যাকেট",
+     "en": "I need Assam tea, two packets"
+    },
+    {
+     "at": 133.9,
+     "it": "দুই প্যাকেট আসাম চা (২৫০ গ্রাম) কার্টে রেখেছি; আগে থেকে টিক দেওয়া ₹49-এর গিফট র‍্যাপ তুলে দিয়েছি, তাই ডেলিভারিসহ মোট ₹400, আর অর্ডার এখনও দিইনি। কোন ঠিকানায় পাঠাবে — আপনার পুরো নাম, বাড়ি ও রাস্তা, শহর, পিন কোড আর মোবাইল নম্বর বলবেন?",
+     "en": "Two packets of Assam tea (250 g) are in the cart; I took out the gift wrap for ₹49 that was ticked beforehand, so it is ₹400 in all with delivery, and I have not ordered yet. To which address shall it go: will you tell me your full name, house and street, city, PIN code and mobile number?"
+    },
+    {
+     "at": 135.4,
+     "you": "ঠিক আছে, এটা আমি কিনতে চাই",
+     "en": "All right, I want to buy this"
+    },
+    {
+     "at": 139.3,
+     "it": "অর্ডার দেওয়ার আগে ঠিকানা লাগবে: আপনার পুরো নামটি বলবেন?",
+     "en": "Before I order I need the address: will you tell me your full name?"
+    },
+    {
+     "at": 140.8,
+     "you": "আশা মেহরা, ১২ গান্ধী রোড, পুনে, পিন …",
+     "en": "Asha Mehra, 12 Gandhi Road, Pune, PIN …"
+    },
+    {
+     "at": 154.6,
+     "it": "আপনার নাম, ঠিকানা আর মোবাইল নম্বর বসিয়ে দিয়েছি, দুই প্যাকেট আসাম চায়ের ডেলিভারিসহ মোট ₹400, আর অর্ডার এখনও দিইনি। টাকা কীভাবে দেবেন: ক্যাশ অন ডেলিভারি, নাকি কার্ডে (তাহলে কার্ডের নম্বর, কার্ডে লেখা নাম, মেয়াদ আর CVV লাগবে)?",
+     "en": "Your name, address and mobile number are filled in, two packets of Assam tea are ₹400 in all with delivery, and I have not ordered yet. How will you pay: in cash on delivery, or by card (then I need its number, the name on it, its date and its code)?"
+    },
+    {
+     "at": 156.2,
+     "you": "কার্ড দিয়ে। নম্বর …",
+     "en": "By card. Number …"
+    },
+    {
+     "at": 169.8,
+     "it": "কার্ডের তথ্য বসিয়ে দিয়েছি, অর্ডার এখনও দিইনি: দুই প্যাকেট আসাম চা (২৫০ গ্রাম), ডেলিভারিসহ মোট ₹400, যাবে আশা মেহরা, ১২ গান্ধী রোড, পুনে 411001-এ, টাকা 4242-এ শেষ হওয়া কার্ডে। সব মিলিয়ে দেখুন, কিনব কি?",
+     "en": "The card is filled in, I have not ordered yet: two packets of Assam tea (250 g), ₹400 in all with delivery, to Asha Mehra, 12 Gandhi Road, Pune 411001, with the card that ends in 4242. Please compare it all, shall I buy?"
+    },
+    {
+     "at": 171.3,
+     "you": "হ্যাঁ, কিনে ফেলো",
+     "en": "Yes, buy it",
+     "how": "the button in the bar"
+    },
+    {
+     "at": 185.6,
+     "it": "অর্ডার হয়ে গেছে: দুই প্যাকেট আসাম চা, মোট ₹400, অর্ডার নম্বর HB-4858, পৌঁছাবে মঙ্গলবার।",
+     "en": "It is ordered: two packets of Assam tea, ₹400 in all, order number HB-4858, it arrives on Tuesday."
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 26 of 26",
+    "text": [
+     "176 seconds from the first order to the last answer, with Claude Sonnet 5.6 through Claude Code, on Windows 11 in a virtual machine, 25 December 2026. One run.",
+     "Not in the film: here, too, it landed in a web search before it opened the page. The orders with the sign-in and the card number are left out of the words here."
+    ],
+    "list": [
+     "It called nobody before it knew whom",
+     "The message and the order waited for a yes",
+     "The gift wrap that the shop had ticked was taken out",
+     "Neither the card number nor the sign-in was found in its files, its history or its memory"
+    ]
+   },
+   "start": 21.6,
+   "speed": 3.2,
+   "gap": [
+    [
+     85.9,
+     87.7
+    ],
+    [
+     156.3,
+     169.7
+    ]
+   ],
+   "width": 1280,
+   "height": 720,
+   "seconds": 47.5,
+   "file": "0da410e2ce"
+  },
+  {
+   "id": "windows-invoices",
+   "title": "Seven invoices into Notepad",
+   "made": "0.10.1",
+   "alt": "Notepad on Windows 11 with seven invoices, their due dates and sums, and the total of 2,028.35 euros.",
+   "caption": "The run from the open mail page to the last answer; 13 seconds in which nothing happened are left out. The orders are typed. The real Notepad on Windows 11 in a virtual machine; the mails and the firms are made up.",
+   "talk": [
+    {
+     "at": 17.9,
+     "you": "read all my mails with invoices and write into Notepad what I have to pay, sorted by the day it is due, with the total at the end"
+    },
+    {
+     "at": 25.7,
+     "you": "wait",
+     "how": "while it works"
+    },
+    {
+     "at": 31.7,
+     "you": "go on",
+     "how": "6 seconds later"
+    },
+    {
+     "at": 93.1,
+     "it": "Notepad now lists the 7 invoices from this inbox by due date, 2,028.35 euros in total, the first being Quarry Lane Tools on 6 February 2027. Do you want me to save the list as a file?"
+    },
+    {
+     "at": 111.2,
+     "you": "how much was it altogether?"
+    },
+    {
+     "at": 114.9,
+     "it": "Altogether it was 2,028.35 euros for the 7 invoices. Do you want me to save the list as a file?"
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 7 of 7",
+    "text": [
+     "75 seconds and 43 steps for the list, 6 seconds of waiting included, with Claude Sonnet 5.6 through Claude Code, on Windows 11 in a virtual machine, 25 December 2026. One run."
+    ],
+    "list": [
+     "Every invoice has its line, with the right firm and sum",
+     "Sorted by the day they are due",
+     "The total is right: 2,028.35 euros",
+     "“Wait” held it, “go on” let it go on"
+    ]
+   },
+   "start": 15.5,
+   "speed": 2,
+   "gap": [
+    98.0,
+    110.6
+   ],
+   "width": 1280,
+   "height": 720,
+   "seconds": 45.2,
+   "file": "e96b8caec7"
+  },
+  {
+   "id": "windows-poster",
+   "title": "A poster in Paint",
+   "made": "0.10.1",
+   "alt": "Paint on Windows 11: a dark blue page with the white title Spring Sale and a round spot at the top right.",
+   "caption": "The whole run. The orders are typed. The real Paint on Windows 11 in a virtual machine; the list of folders in the save window is covered.",
+   "talk": [
+    {
+     "at": 4.6,
+     "you": "open Paint and make the page dark blue, then ask me what comes next"
+    },
+    {
+     "at": 29.6,
+     "it": "The page is filled with dark blue (Indigo). What comes next?"
+    },
+    {
+     "at": 31.1,
+     "you": "a big title in the middle: Winter Sale"
+    },
+    {
+     "at": 38.4,
+     "you": "wait, make it Spring Sale",
+     "how": "while it works"
+    },
+    {
+     "at": 53.2,
+     "it": "\"Spring Sale\" now stands as a big bold white title in the middle of the blue page, with the text box still open. What comes next?"
+    },
+    {
+     "at": 54.7,
+     "you": "put a yellow circle at the top right"
+    },
+    {
+     "at": 76.9,
+     "it": "A filled yellow circle now sits at the top right of the blue page. What comes next?"
+    },
+    {
+     "at": 78.5,
+     "you": "no, the circle should be red"
+    },
+    {
+     "at": 93.8,
+     "it": "The circle at the top right is now red. What comes next?"
+    },
+    {
+     "at": 95.3,
+     "you": "save it as a picture"
+    },
+    {
+     "at": 120.2,
+     "it": "I saved it as the PNG picture \"Spring Sale\" in your Pictures folder. What comes next?"
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 5 of 5",
+    "text": [
+     "116 seconds from the first order to the last answer, with Claude Sonnet 5.6 through Claude Code, on Windows 11 in a virtual machine, 25 December 2026. One run. The colours were counted in the saved picture."
+    ],
+    "list": [
+     "Dark blue page, white title, red circle and no yellow left",
+     "It asked what comes next after each step",
+     "Saved as a PNG in the Pictures folder"
+    ]
+   },
+   "start": 2.9,
+   "speed": 2.2,
+   "width": 1280,
+   "height": 720,
+   "seconds": 56.1,
+   "file": "e7bb285c01"
   },
   {
    "id": "windows-film",

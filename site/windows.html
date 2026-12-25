@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwoopDive on Windows</title>
+<meta name="description" content="Real runs of SwoopDive on Windows 11, filmed and word for word: invoices, a poster in Paint, a call, a message and a purchase in Hindi and Bengali.">
+<link rel="canonical" href="https://swoopdive.com/windows.html">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo.png">
+<meta property="og:title" content="SwoopDive on Windows">
+<meta property="og:image" content="https://swoopdive.com/social.jpg">
+<meta name="theme-color" content="#0b3a70">
+<link rel="stylesheet" href="style.css">
+<script src="page.js" defer></script>
+</head>
+<body class="text">
+{{top}}
+<main id="main">
+<h1>On Windows</h1>
+  <p class="lead">The same bar and the same words as on a Mac, with one difference: a PC has only one mouse. SwoopDive borrows it for about 0.03 seconds per click, puts it back where you had it, and waits while you click or type.</p>
+
+<section id="windows-11">
+  <h2>Filmed on Windows 11</h2>
+  <p>In a virtual machine, on 25 December 2026, with Claude Sonnet 5.6. Each film shows one run, and its words stand below it. A test wrote the orders into the bar. The mails, the people, the shop and the card are made up; Edge, Notepad and Paint are the real ones. A fifth film stands on the start page: <a href="./#windows">a mail, corrected on the way</a>.</p>
+{{scene windows-invoices}}
+    <h3>What do I have to pay?</h3>
+    <p>It goes through the mails, picks out the seven invoices and writes them into Notepad, sorted by the day they are due, with the total. In between came “wait” and “go on”. Some mails it opened twice.</p>
+{{/scene}}
+{{scene windows-poster}}
+    <h3>A poster in Paint, one wish at a time</h3>
+    <p>Dark blue, then a title. “Wait, make it Spring Sale” came while it was at work, and Spring Sale is what it typed. Then a yellow circle: “no, the circle should be red.” At the end it saved the picture.</p>
+{{/scene}}
+{{scene windows-hindi}}
+    <h3><span lang="hi">“मेरे बेटे को फोन करो”</span></h3>
+    <p>“Call my son.” It asked who that is, called, kept quiet and hung up when told. Then a message, then tea from a shop, where it took out a gift wrap that nobody had asked for. This Windows had no voice for Hindi: it said so, and wrote its answers.</p>
+{{/scene}}
+{{scene windows-bengali}}
+    <h3><span lang="bn">“আমি একটা মেসেজ পাঠাতে চাই”</span></h3>
+    <p>“I want to send a message.” The same jobs in Bengali. Before it paid, it read the whole order back and waited. The yes was a click this time, on the button in the bar, which speaks Bengali too.</p>
+{{/scene}}
+</section>
+
+<section id="earlier">
+  <h2>Earlier films</h2>
+  <p class="beside">With version 0.8 and Claude Opus 5.6, on a rented Windows Server 2025 without a graphics card. The clock here counts only the time SwoopDive worked.</p>
+  <div class="shelf">
+{{film windows-film}}
+{{film windows-paint}}
+{{film windows-app}}
+  </div>
+</section>
+
+<section>
+  <h2>What is tested, and what is not</h2>
+  <div class="prose">
+  <ul>
+    <li><b>Every change goes through 41 checks</b> in Calculator, Notepad, Edge, File Explorer and a terminal, on Windows Server 2022 and 2025. <a href="https://github.com/faysaliteng/swoopdive/actions/workflows/windows.yml">See the runs</a></li>
+    <li><b>Not tried yet:</b> Windows 10, and a Windows 11 computer that is not a virtual machine.</li>
+    <li><b>Working behind your window</b> is only possible on a Mac. On Windows it works in the window in front.</li>
+    <li><b>Programs that run as administrator</b> can only be used if SwoopDive runs as administrator too.</li>
+  </ul>
+  </div>
+  <p><a class="quiet" href="./#download">Download for Windows</a></p>
+</section>
+</main>
+{{foot}}
+</body>
+</html>

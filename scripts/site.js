@@ -22,9 +22,10 @@ const stamp = (s) => { const ms = Math.max(0, Math.round(s * 1000)); const p = (
 const mark = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 10);
 /** `file` names the very recording that the words in the list belong to: another one under the same name counts as missing, so that no film gets the words of another run. */
 function films(without = [], list = json('films.json').films) { return Object.fromEntries(list.map((f) => { const mp4 = has(`films/${f.id}.mp4`); const other = mp4 && !!f.file && mark(path.join(from, 'films', `${f.id}.mp4`)) !== f.file; return [f.id, { ...f, other, there: !without.includes(f.id) && mp4 && !other && has(`films/${f.id}.webp`) }]; })); }
-/** When a line of the talk is heard in the film: `start` is the second of the run at which the film begins, `gap` the seconds of the run that are left out of it. */
-const left = (f, at) => !!f.gap && at > f.gap[0] && at < f.gap[1];
-const inFilm = (f, at) => ((f.gap && at > f.gap[0] ? Math.max(f.gap[0], at - (f.gap[1] - f.gap[0])) : at) - (f.start || 0)) / (f.speed || 1);
+/** When a line of the talk is heard in the film: `start` is the second of the run at which the film begins, `gap` the seconds of the run that are left out of it, one pair or a list of pairs. */
+const gaps = (f) => (!f.gap ? [] : Array.isArray(f.gap[0]) ? f.gap : [f.gap]);
+const left = (f, at) => gaps(f).some(([a, b]) => at > a && at < b);
+const inFilm = (f, at) => (gaps(f).reduce((t, [a, b]) => t - Math.min(Math.max(at - a, 0), b - a), at) - (f.start || 0)) / (f.speed || 1);
 const lines = (f) => (f.talk || []).map((l) => ({ at: l.at, who: l.you ? 'you' : 'it', text: l.you || l.it, lang: l.lang || f.lang || 'en', en: l.en, how: l.how }));
 /** Captions: the words of the talk, or the captions that stand in the list. */
 function captions(f) {
