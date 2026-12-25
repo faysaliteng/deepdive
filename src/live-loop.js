@@ -158,7 +158,8 @@ const YES = /^(ok|okay|yes|confirm|continue|proceed|allow|accept|apply|sure|ja|b
 function streamError(raw) {
   const t = String(raw || 'no reason given');
   if (/-3801|declined TCC|screen_recording_denied/i.test(t)) return Object.assign(new Error('macOS does not let SwoopDive see the screen. Turn on Screen & System Audio Recording for the app that runs it in System Settings › Privacy & Security, then quit and reopen that app.'), { code: 'no_permission' });
-  if (/disabled after repeated failures|timed out/.test(t)) return Object.assign(new Error(`This computer is very busy just now, and SwoopDive's eyes did not answer in time. Try it again in a moment. (${t})`), { code: 'no_stream' });
+  if (/timed out/.test(t) || (/disabled after repeated failures/.test(t) && !/\((?:exit|spawn|helper)\b/.test(t))) return Object.assign(new Error(`This computer is very busy just now, and SwoopDive's eyes did not answer in time. Try it again in a moment. (${t})`), { code: 'no_stream' });
+  if (/disabled after repeated failures|helper (?:exited|did not start|error|binary not found)/.test(t)) return Object.assign(new Error(`SwoopDive's helper, the small program that sees the screen and moves the pointer, does not run on this computer. Quit SwoopDive and open it again; if that does not help, install it anew. (${t})`), { code: 'no_stream' });
   return Object.assign(new Error(`the screen stream did not start: ${t}`), { code: 'no_stream' });
 }
 
@@ -642,6 +643,8 @@ function createLiveLoop(deps = {}) {
       }
       return `${title ? `"${title.slice(0, 80)}"` : 'A page'} is in front with text in it that you have not seen, so nothing was typed or deleted there. If a new page is meant, open one and look that it is empty`;
     };
+    /** Why nothing is done just now: they have it wait, or they have the mouse themselves. */
+    const handOff = () => (r.byWish ? 'the user has SwoopDive wait; wait for the next frame' : 'the user is using the mouse or keyboard; wait for the next frame');
     const takesKeys = async () => {
       if (typeof native.keys !== 'function' || r.mode === 'background') return '';
       let first = null; let k = null; let told = false; const t1 = now(); const nameOf = (x) => String((x && x.app && x.app.name) || '');
@@ -1250,7 +1253,7 @@ function createLiveLoop(deps = {}) {
         const site = siteFor(focused, appInfo, gate.isBrowser(appInfo)); if (!site) return no('SwoopDive cannot tell which site this field belongs to, or the page is not secure (https), so it types no saved password here. Click into the field: the user does that part.');
         let p = null; try { p = a.password === 'new' ? await vault.make(site, a.user, r.runId) : await vault.get(site, a.user); } catch (e) { return no(`${String((e && e.message) || e).slice(0, 160)}.`); }
         if (!p || !p.secret) { const kept = vault.accounts(site); return no(kept.length ? `Say which account: ${kept.slice(0, 5).join(', ')}.` : `SwoopDive keeps no password for ${site}.`); }
-        if (!stillGood() || r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' });
+        if (!stillGood() || r.paused) return finish({ ok: false, stale: true, reason: handOff() });
         cmd.text = p.secret + (/\n$/.test(cmd.text) ? '\n' : ''); a.given = true; r.fromVault = true;
         r.hint = a.password === 'new' ? `A new password for ${p.user} at ${site} was made, saved on this computer and typed. If the form asks for it again, type with password: "new" there too. Tell the user at the end that it is saved in SwoopDive.` : `The saved password of ${p.user} was typed.`;
       }
@@ -1264,7 +1267,7 @@ function createLiveLoop(deps = {}) {
           const site = siteFor(focused, appInfo, gate.isBrowser(appInfo)); const at = spot(focused && focused.frame); const one = r.ownWord;
           if (site && one && one.text === t && one.site === site && one.at !== at) {
             r.ownWord = null; try { const k = await vault.keep(site, r.lastWord, t); r.hint = `This password is saved on this computer for ${k.user} at ${site}, in the settings of SwoopDive. Tell the user so at the end, without the password.`; } catch (_) { r.hint = 'This password could not be saved: tell it to the user at the end.'; }
-            if (!stillGood() || r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' });
+            if (!stillGood() || r.paused) return finish({ ok: false, stale: true, reason: handOff() });
           } else if (site) r.ownWord = { text: t, site, at };
         }
       }
@@ -1321,7 +1324,7 @@ function createLiveLoop(deps = {}) {
         if (pt && (asked || raised) && el) { const own = named && named.menu ? await inMenus(el.label, el.kind === 'menu item') : null; const again = named && named.menu ? own && own.el : elFromHit(await elementAt(pt)); if (!again || again.label !== el.label || again.kind !== el.kind) return finish({ ok: false, stale: true, reason: raised ? 'another window came to the front and lies over that point; look at the fresh frame' : 'the screen changed while the user was asked; look at the fresh frame' }); }
       }
       if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
-      if (r.paused) return finish({ ok: false, stale: true, reason: 'the user is using the mouse or keyboard; wait for the next frame' });
+      if (r.paused) return finish({ ok: false, stale: true, reason: handOff() });
       if (call.name === 'click' && !a.hover) { r.selected = false; if (r.swift.length && !(el && /field|text ?area|combo/i.test(`${el.kind || ''} ${el.role || ''}`))) { const why = await arrived(); if (why) return finish({ ok: false, reason: why, under }); } }
       try { audit({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'allowed', detail: { rule: verdict.rule, category: verdict.category, app: appInfo && appInfo.name, under, mode: 'live', approved: verdict.verdict === 'confirm', paused: verdict.verdict === 'pause' || undefined } }); }
       catch (_) { r.endWith = { status: 'failed', message: 'The audit ledger could not be written, so SwoopDive stopped before acting.' }; return finish({ ok: false, reason: 'audit' }); }
@@ -1557,9 +1560,9 @@ function createLiveLoop(deps = {}) {
       r.timing.nacks++;
       log({ kind: 'nack', cmd: safe, frameId: fid, why: 'user input since' });
       emit({ type: 'swoopdive', kind: 'nack', runId: r.runId, command: safe, frameId: fid, why: 'user input since' });
-      reply([{ id: c.id, name: c.name, result: { ok: false, stale: true, hand: true, reason: 'the user acted after that frame; wait for the next one' } }]);
+      reply([{ id: c.id, name: c.name, result: { ok: false, stale: true, hand: true, reason: r.byWish ? 'the user has SwoopDive wait; wait for the next frame' : 'the user acted after that frame; wait for the next one' } }]);
     };
-    r.yieldTo = (reason, kind) => { if (r.paused) return; r.paused = true; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason, ...(r.writes ? { writing: true } : {}) }); log({ kind: 'pause', reason: kind }); for (const c of queue.splice(0, queue.length)) refuse(c); if (r.wakeUp) r.wakeUp(); };
+    r.yieldTo = (reason, kind) => { if (r.paused) return; r.paused = true; r.byWish = kind === 'writing'; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason, ...(r.writes ? { writing: true } : {}) }); log({ kind: 'pause', reason: kind }); for (const c of queue.splice(0, queue.length)) refuse(c); if (r.wakeUp) r.wakeUp(); };
     const reply = (results, respond = false) => { try { if (r.session.sendToolResults) r.session.sendToolResults(results, { respond }); else for (const x of results) r.session.sendToolResult(x, { respond }); } catch (_) {} };
     let said = ''; // the model's words, told once per answer
     const onEvent = (ev) => {
@@ -1630,7 +1633,7 @@ function createLiveLoop(deps = {}) {
           if (unsaid != null) label(unsaid); log({ kind: 'resume', afterMs: now() - t0 });
           await sendFrame(true);
           if (r.cutOff) { reply(r.cutOff.map((x) => ({ ...x, result: { ...x.result, newest_frame: lastSentFrame } }))); r.cutOff = null; }
-          try { r.session.sendText(`The user touched the mouse or keyboard; continue from frame ${lastSentFrame}.`); } catch (_) {}
+          try { r.session.sendText(`${r.byWish ? 'The user had SwoopDive wait' : 'The user touched the mouse or keyboard'}; continue from frame ${lastSentFrame}.`); } catch (_) {}
         }
         const call = await next();
         if (!call) continue;

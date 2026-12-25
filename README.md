@@ -15,7 +15,7 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
 - **Tested on pages nobody has seen before.** 30 small tasks from easy to very hard, drawn afresh for every run. With version 0.10 Claude Opus 5.6 and Sonnet 5.6 each solved 30 of 30,
-  in 202 and 201 s, without a wrong click; with 0.10.1 GPT-6.2 Sol did it in 193 s without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
+  in 202 and 201 s, without a wrong click; with 0.10.1 Sonnet 5.6 did it in 174 s and GPT-6.2 Sol in 193 s without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
 - **It stays with you.** Open a mail, wait, write an answer, no, warmer, add this, now send it: it remembers the talk, changes what is open, and you can correct it while it works. It keeps what helps in later jobs, until you [clear it](#memory).
 - **Ask first, or Auto.** A switch in the bar: it prepares everything and waits for your yes before anything is sent, posted, ordered or paid for, or one command does the whole job, sending and buying included. [More](#ask-first-or-auto).
 - **Your language.** Write to it in any language your AI knows, and say yes in any of them. Spoken orders are turned into text on your computer, [in 25, 49 or more than 1,600 languages](#voice), depending on the speech model you choose.
@@ -49,10 +49,10 @@ Windows 11 computer without a virtual machine. It does one job at a time, and it
 
 ### On a Mac
 
-**The floating bar.** An appointment is written into it, then a sum is spoken to it. When a job begins, the bar glides to the right side and tells every step; SwoopDive works with its own pointer, and the Mac's own arrow stays free.
-One run with version 0.10 and Claude Sonnet 5.6, in real time. The calendar and the names in it are made up, and the voice is one of the Mac's own.
+**The floating bar.** Three orders are typed into it: open a mail, say what it is about, write an answer. When a job begins, the bar glides to the right side and tells every step; then it comes back with the result, or with a question: the answer is written, and it goes out only after your yes. SwoopDive works with its own pointer, and the Mac's own arrow stays free.
+Part of one run with version 0.10.1 and Claude Sonnet 5.6, in real time. The mail page and the people in it are made up.
 
-![The floating bar: a job is written into it, it glides to the right side, tells each step, and comes back with the result](assets/demo-bar.webp)
+![The floating bar: an order is written into it, it glides to the right side, tells each step, and comes back with the result and a question](assets/demo-bar.webp)
 
 Claude Opus 5.6 does each of the other jobs below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
 of the whole job, Claude's thinking included. Each film shows one run, not an average.
@@ -182,13 +182,14 @@ Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. C
 
 | Version 0.10.1 | Runs on | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- | --- |
+| Claude Sonnet 5.6 (25 December) | a Claude plan, through Claude Code | f100-12140662 | 30 of 30 | 173.9 s | 0 |
 | GPT-6.2 Sol | a ChatGPT plan, through Codex | f100-12140662 | 30 of 30 | 193 s | 0 |
 | Grok 4.7 | a Grok plan, through Grok Build | f100-12140662 | 30 of 30 | 182.1 s | 1 |
 | GPT-6 Luna | a ChatGPT plan, through Codex | f100-12140662 | 27 of 30 | 618.3 s | 41 |
 | DeepSeek V4.1 Flash 1214, screen in words only | a key, through such a service | f100-12140662 | 26 of 30 | 625.8 s | 32 |
 | DeepSeek V4.1 Flash 1214, with pictures | a key, through such a service | f100-12140662 | 25 of 30 | 940.5 s | 36 |
 
-The same draw as below, one whole run each, in the days 0.10.1 was made. Two earlier runs with Grok solved only 4 and 3 of 30, and that was our fault: SwoopDive did Grok's lines twice. It is repaired, and the run in the table came after that. The two small models, Luna and Flash, can do easy jobs; for hard ones take a big model.
+The same draw as below, one whole run each, in the days 0.10.1 was made; we knew these pages by then, the models did not. Two earlier runs with Grok solved only 4 and 3 of 30, and that was our fault: SwoopDive did Grok's lines twice. It is repaired, and the run in the table came after that. The two small models, Luna and Flash, can do easy jobs; for hard ones take a big model.
 
 | Version 0.10.0 | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
@@ -385,6 +386,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | **SwoopDive 0.10** | Claude Sonnet 5.6 | **30 of 30**, the longer test of today | 201 s | **0** | 8 of 9 in 169 s, the miss was [our mistake](#jobs-in-real-apps); a version shortly before: 9 of 9 in 238 s |
 | **SwoopDive 0.10** | Claude Opus 5.6 | **30 of 30**, the longer test of today | 202 s | **0** | 9 of 9 in 238 s |
 | **SwoopDive 0.9.2** | Claude Sonnet 5.6 | 25 of 26 | **236 s** | **0** | – |
+| **SwoopDive 0.10.1** | Claude Sonnet 5.6, on a Claude plan | **30 of 30**, the longer test | **174 s** | **0** | – |
 | **SwoopDive 0.10.1** | GPT-6.2 Sol, on a ChatGPT plan | **30 of 30**, the longer test | 193 s | **0** | – |
 | **SwoopDive 0.10.1** | Grok 4.7, on a Grok plan | **30 of 30**, the longer test | 182 s | 1 | – |
 | ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
@@ -626,7 +628,7 @@ The talk of the last 8 hours is remembered as well, as a part of the history: "i
 
 | AI | What we can say |
 | --- | --- |
-| **Claude Sonnet 5.6** | Recommended. The quickest: all 26 random pages in 148 s and in 167 s, no wrong click |
+| **Claude Sonnet 5.6** | Recommended. The quickest: all 30 random pages in 174 s, and the 26 of before in 148 s and in 167 s, no wrong click |
 | **Claude Opus 5.6** | Recommended. 77 of 78 random pages in three runs, one wrong click |
 | **GPT-6.2 Sol** | Recommended. All 30 random pages in 193 s on a ChatGPT plan through Codex, no wrong click; with a key all 26 in 232 s (one run each) |
 | **Grok 4.7** | Recommended. All 30 random pages in 182 s on a Grok plan through Grok Build, one wrong click (one run) |

@@ -19,14 +19,18 @@ const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) %
 const stamp = (s) => { const ms = Math.max(0, Math.round(s * 1000)); const p = (n, l = 2) => String(n).padStart(l, '0'); return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}.${p(ms % 1000, 3)}`; };
 
 /** The films, with what is there of them: `there` when the recording lies in site/films/. */
-function films(without = []) { return Object.fromEntries(json('films.json').films.map((f) => [f.id, { ...f, there: !without.includes(f.id) && has(`films/${f.id}.mp4`) && has(`films/${f.id}.webp`) }])); }
-/** When a line of the talk is heard in the film: `start` is the second of the run at which the film begins. */
-const inFilm = (f, at) => (at - (f.start || 0)) / (f.speed || 1);
+const mark = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 10);
+/** `file` names the very recording that the words in the list belong to: another one under the same name counts as missing, so that no film gets the words of another run. */
+function films(without = [], list = json('films.json').films) { return Object.fromEntries(list.map((f) => { const mp4 = has(`films/${f.id}.mp4`); const other = mp4 && !!f.file && mark(path.join(from, 'films', `${f.id}.mp4`)) !== f.file; return [f.id, { ...f, other, there: !without.includes(f.id) && mp4 && !other && has(`films/${f.id}.webp`) }]; })); }
+/** When a line of the talk is heard in the film: `start` is the second of the run at which the film begins, `gap` the seconds of the run that are left out of it. */
+const left = (f, at) => !!f.gap && at > f.gap[0] && at < f.gap[1];
+const inFilm = (f, at) => ((f.gap && at > f.gap[0] ? Math.max(f.gap[0], at - (f.gap[1] - f.gap[0])) : at) - (f.start || 0)) / (f.speed || 1);
 const lines = (f) => (f.talk || []).map((l) => ({ at: l.at, who: l.you ? 'you' : 'it', text: l.you || l.it, lang: l.lang || f.lang || 'en', en: l.en, how: l.how }));
 /** Captions: the words of the talk, or the captions that stand in the list. */
 function captions(f) {
-  const all = f.captions ? f.captions.map(([at, text]) => ({ at, text })) : lines(f).map((l) => ({ at: inFilm(f, l.at), text: `${l.who === 'you' ? 'You' : 'SwoopDive'}: ${l.text}${l.en ? `\n${l.en}` : ''}` }));
-  const shown = all.filter((c) => c.at < f.seconds); if (!shown.length) return ''; const last = (i) => Math.min(f.seconds, i + 1 < shown.length ? Math.max(shown[i].at + 0.6, shown[i + 1].at) : f.seconds, shown[i].at + 9);
+  const all = f.captions ? f.captions.map(([at, text]) => ({ at, text })) : lines(f).filter((l) => !left(f, l.at)).map((l) => ({ at: inFilm(f, l.at), text: `${l.who === 'you' ? 'You' : 'SwoopDive'}: ${l.text}${l.en ? `\n${l.en}` : ''}` }));
+  // What was said before the film begins stands in the talk only.
+  const shown = all.filter((c) => c.at > -1 && c.at < f.seconds).map((c) => ({ ...c, at: Math.max(0, c.at) })); if (!shown.length) return ''; const last = (i) => Math.min(f.seconds, i + 1 < shown.length ? Math.max(shown[i].at + 0.6, shown[i + 1].at) : f.seconds, shown[i].at + 9);
   return `WEBVTT\n\n${shown.map((c, i) => `${stamp(c.at)} --> ${stamp(last(i))}\n${c.text.replace(/-->/g, '→')}\n`).join('\n')}`;
 }
 const pace = (f) => (f.speed && f.speed !== 1 ? `${String(f.speed)}× faster` : 'Real time');
@@ -130,4 +134,4 @@ function build(to = path.join(from, 'dist'), { next = json('site.json').next, wi
   return to;
 }
 module.exports = { build, films, captions };
-if (require.main === module) { const next = process.argv.includes('--next') ? true : undefined; console.log(`${path.relative(process.cwd(), build(undefined, next === undefined ? {} : { next })) || '.'}: SwoopDive ${version}`); }
+if (require.main === module) { for (const f of Object.values(films())) if (f.other) console.error(`left out: site/films/${f.id}.mp4 is not the recording that site/films.json tells of`); const next = process.argv.includes('--next') ? true : undefined; console.log(`${path.relative(process.cwd(), build(undefined, next === undefined ? {} : { next })) || '.'}: SwoopDive ${version}`); }
