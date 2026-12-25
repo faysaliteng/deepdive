@@ -171,3 +171,11 @@ test('live: one that the user gave is not kept, nor one typed once, nor two that
   const once = form({}, { trustGiven: true, vault: v }); await once.begin('sign in'); await once.do('click', { x: 100, y: 100 }); await once.do('type', { text: 'guess-1234' }); await once.do('type', { text: 'guess-1234' }); await once.end(); assert.deepStrictEqual(v.list(), []);
   const odd = signUp({ trustGiven: true, vault: v }); await odd.begin('open an account for sam'); const r = await fill(odd, 'sam', 'Two words "x"'); assert.match(r.note, /could not be saved: tell it to the user/); await odd.end(); assert.deepStrictEqual(v.list(), []);
 });
+
+test('what is no password is not covered, and the code of a card is, however it is called', () => {
+  const { hide, given } = require('../src/secrets');
+  for (const s of ['I did not enter your card, code or password: this mail is a scam.', 'No password: this page wants one.', 'Ich habe kein Passwort: diese Seite will eines.']) assert.strictEqual(hide(s), s);
+  for (const [s, w] of [['password: sunshine and then sign in', 'sunshine'], ['no, the password: sunshine', 'sunshine'], ['not that one, password: blue77sky goes in there', 'blue77sky'], ['no password yet. password: sunshine goes in there', 'sunshine'], ['do not tell anyone, password is "summer" for this page', 'summer']]) assert.ok(!hide(s).includes(w), hide(s));
+  for (const s of ['card 4242 4242 4242 4242, Sam Porter, 09/29, code 321', 'my card 4242 4242 4242 4242 and the code is 321', 'कार्ड 4242 4242 4242 4242, कोड 321', 'কার্ড 4242 4242 4242 4242, কোড ৩২১']) { const h = hide(s, given(s)); assert.ok(!/321|৩২১/.test(h) && /4242/.test(h) && !/4242 4242 4242/.test(h), h); }
+  for (const s of ['the card goes to 12 Gandhi Road, postal code 4110', 'send the postcard, area code 040', 'the promo code 1234 is on the card']) assert.strictEqual(hide(s), s);
+});
