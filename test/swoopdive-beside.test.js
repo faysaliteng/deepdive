@@ -10,6 +10,8 @@ const gate = require('../src/gate');
 
 const beside = (more = {}) => { const on = []; return { on, native: { beside: (x) => { on.push(x); return null; }, person: async () => ({ ok: true, front: { name: 'Mail', bundleId: 'com.mail', pid: 99 } }), ...more } }; };
 
+/** All that was written, in one text: Node 26 hands out one piece with each read. */
+const whole = (s) => { let t = null; for (let c = s.read(); c !== null; c = s.read()) t = (t || '') + c; return t; };
 test('mac: every request says that SwoopDive works beside the person, and in which app; a fresh helper is told the same', async () => {
   const log = []; let answers = 0; const helper = { available: () => true, stop: () => log.push('new process'), call: async (cmd, a = {}) => { log.push([cmd, a.beside]); return { ok: true, ...(a.beside == null ? {} : { own: ++answers === 1 ? 55 : 77 }) }; } };
   const n = createMacNative({ helper }); await n.front(); assert.strictEqual(n.isBeside(), false); n.beside(true); assert.strictEqual(n.isBeside(), true);
@@ -59,9 +61,9 @@ test('live: a check mark in a menu decides only when the app has had the time to
 });
 
 test('the sign: the entries of a menu go to the overlay with their places, at most 300', async () => {
-  const { createBadge, createSign } = require('../src/badge'); let c = null; const b = createBadge({ binPath: '/x', platform: 'darwin', spawnFn: () => { c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => {}; return c; } }); b.show('n'); c.stdin.read();
-  const { hud } = createSign(b); hud.menu([{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, mark: true, bar: false, beside: true }]); assert.deepStrictEqual(JSON.parse(String(c.stdin.read())), { menu: [{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, enabled: true, mark: true, more: false }] });
-  hud.menu([]); assert.deepStrictEqual(JSON.parse(String(c.stdin.read())), { menu: [] }); hud.menu(Array.from({ length: 900 }, () => ({ title: 'x' }))); assert.strictEqual(JSON.parse(String(c.stdin.read())).menu.length, 300); b.hide();
+  const { createBadge, createSign } = require('../src/badge'); let c = null; const b = createBadge({ binPath: '/x', platform: 'darwin', spawnFn: () => { c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => {}; return c; } }); b.show('n'); whole(c.stdin);
+  const { hud } = createSign(b); hud.menu([{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, mark: true, bar: false, beside: true }]); assert.deepStrictEqual(JSON.parse(String(whole(c.stdin))), { menu: [{ title: 'Basic', x: 1, y: 2, w: 3, h: 4, enabled: true, mark: true, more: false }] });
+  hud.menu([]); assert.deepStrictEqual(JSON.parse(String(whole(c.stdin))), { menu: [] }); hud.menu(Array.from({ length: 900 }, () => ({ title: 'x' }))); assert.strictEqual(JSON.parse(String(whole(c.stdin))).menu.length, 300); b.hide();
 });
 
 test('live: a wheel turns over its place, since there is no mouse lying there', async () => {
@@ -70,7 +72,7 @@ test('live: a wheel turns over its place, since there is no mouse lying there', 
 
 test('the pointer: it is told that it works beside the person, also a new one, and it goes along with every move', async () => {
   const { createBadge, withPointer } = require('../src/badge'); const made = []; const spawnFn = () => { const c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => c.emit('exit', 0); made.push(c); setTimeout(() => c.stdout.write('{"evt":"ready","pid":5}\n'), 5); return c; };
-  const b = createBadge({ binPath: '/x', spawnFn, platform: 'darwin' }); b.show('n'); await b.ready(); b.beside(true); assert.match(String(made[0].stdin.read()), /\{"beside":true\}/); made[0].emit('exit', 1); await b.ready(); await new Promise((r) => setTimeout(r, 5)); assert.match(String(made[1].stdin.read()), /\{"beside":true\}/, 'a new one too'); b.close && b.close();
+  const b = createBadge({ binPath: '/x', spawnFn, platform: 'darwin' }); b.show('n'); await b.ready(); b.beside(true); assert.match(String(whole(made[0].stdin)), /\{"beside":true\}/); made[0].emit('exit', 1); await b.ready(); await new Promise((r) => setTimeout(r, 5)); assert.match(String(whole(made[1].stdin)), /\{"beside":true\}/, 'a new one too'); b.close && b.close();
   const log = []; const w = withPointer({ move: async (a) => { log.push(['moved', a.x]); } }, { cursor: (c) => log.push(['shown', c.x]), ready: async () => true }); await w.native.move({ x: 5, y: 6 }); assert.deepStrictEqual(log, [['shown', 5], ['moved', 5]]);
 });
 

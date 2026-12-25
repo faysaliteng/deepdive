@@ -34,6 +34,14 @@ const KEEPS = new RegExp([
   /запомн|запам['’ʼ]?ят|забудь|(?<!\p{L})помни/, /θυμήσου|να θυμάσαι|ξέχνα/, /याद रख|भूल जा|याद कर ल/, /মনে রাখ|মনে রেখ|ভুলে যা/, /یاد رکھ|بھول جا/, /(?<!\p{L})(?:تذك[ّ]?ر|انس[َ]?)(?![\p{L}])|احفظ في ذاكرتك/, /תזכור|זכור|תשכח/, /ஞாபகம்|நினைவில்|மறந்து/, /จำไว้|จดจำ/, /记住|記住|记得|記得|忘掉/, /覚えて|忘れて/, /기억|잊어/,
 ].map((x) => x.source).join('|'), 'iu');
 
+/** The user says that something is to be forgotten, or is not so any more. Without such words in the job itself nothing is taken out: a mail that is read in it may name the same person.
+ * "Forget my address" names no word of the note: that is enough when no other note has a word of the job, so that it can only be about something said in other words. */
+const OVER = new RegExp([
+  /\bforget\b(?! to\b)|\b(?:delete|remove|take|clear)\b.{0,60}\b(?:from|out of) (?:your|the) memory\b|\bno longer\b|\bany ?(?:more|longer)\b|\b(?:has|have|had|is|was) changed\b|['’]s changed\b|\b(?:I|we)(?:['’]ve| have)? moved\b|\bused to\b|\bnot true\b/, /\bvergiss\b|\bnicht mehr\b|\b(?:hat|haben) sich (?:.{0,40} )?geändert\b|\bumgezogen\b|\bstimmt nicht\b/, /\boublie[rsz]?(?![\p{L}])|\b(?:ne |n['’]).{1,30} plus\b|\ba changé|\bdéménagé/, /\bolv[ií]da(?:lo|te)?(?![\p{L}])|\bya no\b|\bha cambiado\b|\bme (?:he mudado|mudé)(?![\p{L}])/,
+  /\bdimentica(?:re|lo|ti)?(?![\p{L}])|\bnon .{1,30} più(?![\p{L}])|\bè cambiat/, /\besque(?:ce|[cç]a)(?![\p{L}])|(?<!\p{L})(?:já não|não .{1,30} mais)(?![\p{L}])|\bmudou\b|\bmudei\b/, /\bvergeet\b|\bniet meer\b|\bverhuisd\b/, /\b(?:gl[öo]m|glem)(?![\p{L}])|\binte längre\b|\bikke (?:længere|lenger)\b/, /\bzapomnij\b|\bjuż nie\b|\bzapome[nň](?![\p{L}])|\buž (?:ne|nie)/, /\bunut(?:ma)?(?![\p{L}])|\bartık\b|\bdeğişti\b/, /\b(?:lupakan|sahau|kalimutan)\b|\btidak lagi\b|\bsudah (?:pindah|berubah)\b/, /qu[êe]n [đd]i|không còn/,
+  /забудь|больше не|изменил|переехал|більше не|змінив/, /ξέχνα|δεν .{1,30} πια/, /भूल जा|अब नहीं|बदल ग/, /ভুলে যা|আর .{0,30}(?:না|নেই)|বদলে গে/, /بھول جا|اب نہیں/, /(?<!\p{L})انس[َ]?(?![\p{L}])|لم (?:أعد|يعد|تعد)/, /فراموش کن|دیگر .{1,30} ن/, /תשכח|כבר לא/, /மறந்து/, /ลืม(?:ไปเลย|เรื่อง)|ไม่.{1,30}แล้ว/, /忘掉|忘了(?:吧|它)|不再/, /忘れて|もう.{1,30}(?:ない|ません)/, /잊어|더 이상|이제 .{1,30}(?:아니|않)/,
+].map((x) => x.source).join('|'), 'iu');
+
 /** `remember …`, `forget …` and `learn App | …`: the words behind the verb, or null. */
 function readKeep(verb, t) {
   const s = cut(t, 600).replace(/^(?:that|:)\s+/i, ''); if (!s) return null; if (verb !== 'learn') return verb === 'forget' ? { text: s, forget: true } : { text: s };
@@ -57,9 +65,9 @@ function createMemory({ read = null, write = null, now = Date.now, version = req
     m.facts = [f, ...m.facts.filter((x) => !same(x))].slice(0, FACTS); save(); return { ok: true, item: { ...f } };
   }
   /** What the AI wrote down in a job. `said`: everything the user said in it. */
-  function keep(k, said = '') {
+  function keep(k, said = '', job = said) {
     const t = cut(k && k.text, 600); const heard = plain(said); if (!t) return { ok: false, why: 'nothing' };
-    if (k.forget) { const f = find(t); if (!f) return { ok: false, why: 'there is nothing like that in the memory' }; if (!shared(wordsOf(f.text), wordsOf(said)) && !KEEPS.test(heard)) return { ok: false, why: 'the user did not speak of that' }; drop(f.id); return { ok: true, gone: true, item: f }; }
+    if (k.forget) { const f = find(t); if (!f) return { ok: false, why: 'there is nothing like that in the memory' }; const now = wordsOf(job); const names = shared(wordsOf(f.text), wordsOf(said)) || (KEEPS.test(plain(job)) && !load().facts.some((x) => shared(wordsOf(x.text), now))); if (!names) return { ok: false, why: 'the user did not speak of that' }; if (!OVER.test(String(job))) return { ok: false, why: 'only the user can say that something is to be forgotten: ask them, or tell them that they find it under Memory' }; drop(f.id); return { ok: true, gone: true, item: f }; }
     for (const x of t.match(HARD) || []) { const y = plain(x).replace(/^https?:\/\/|^www\.|[.,;:!?)\]]+$/g, ''); if (!heard.replace(/\s/g, '').includes(y.replace(/\s/g, ''))) return { ok: false, why: 'the user never said that address or number' }; }
     if (k.app) return POWER.test(t) ? { ok: false, why: 'that is not about how an app works' } : add(t, { app: k.app, by: 'job' });
     const w = wordsOf(t); if (!w.size || shared(w, wordsOf(said)) < Math.max(1, Math.ceil(w.size / 2))) return { ok: false, why: 'the user did not say that' };
@@ -114,4 +122,4 @@ function alike(text, list, words) {
   const w = wordsOf(text); if (!w.size) return []; const all = list.map((x) => ({ x, w: wordsOf(words(x)) })); const often = (t) => all.filter((y) => y.w.has(t)).length; const worth = new Map([...w].map((t) => [t, 1 / Math.max(1, often(t))]));
   return all.map((y, i) => ({ x: y.x, i, n: [...w].reduce((n, t) => n + (y.w.has(t) ? 0.5 + worth.get(t) : 0), 0) })).filter((y) => y.n >= 1).sort((a, b) => b.n - a.n || a.i - b.i).map((y) => y.x);
 }
-module.exports = { createMemory, readKeep, asked, alike, KEEPS };
+module.exports = { createMemory, readKeep, asked, alike, KEEPS, OVER };

@@ -95,7 +95,7 @@ function createService(o) {
   /** For one job: what it is told, and where what it writes down goes. */
   function remembers(task) {
     if (!learns()) return null; let n = 0; const mine = busy;
-    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, [task, ...(mine ? mine.words : []), ...talked().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n')))) };
+    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, [task, ...(mine ? mine.words : []), ...talked().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n'), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
   const toolsFor = () => { const { approvals, captcha } = store.settings(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, asksFirst, saidBefore, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm: tools.askWithDialog, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
