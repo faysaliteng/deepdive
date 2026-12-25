@@ -597,6 +597,15 @@ function createLiveLoop(deps = {}) {
       }
       return '';
     };
+    /** A password cannot be read again, but its dots can be counted: when some are missing it is typed once more. A field that takes only so many shows the same number twice, and that is right. */
+    const dotsCame = async ({ frame, text, whole }) => {
+      if (!frame || !whole) return ''; const want = [text.length, [...text].length];
+      const count = async () => { let n; for (const t1 = now(); stillGood() && !r.paused; await sleep(25)) { const v = await appSnapshot().catch(() => null); const e = ((v && v.elements) || []).find((x) => x.secure && x.frame && spot(x.frame) === spot(frame)); n = e ? e.dots : undefined; if (want.includes(n) || now() - t1 > 400 || (n === undefined && !(e && !e.filled))) break; } return n; };
+      const first = await count(); if (first === undefined || want.includes(first) || !stillGood() || r.paused) return '';
+      log({ kind: 'letters_lost' }); await native.clickAt({ x: frame.x + frame.w / 2, y: frame.y + frame.h / 2, button: 'left', clicks: 1 }); await sleep(60); await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a' }); await sleep(30); await native.type({ text, keyDelayMs }); await sleep(80);
+      const again = await count(); if (again === undefined || want.includes(again) || again === first) return '';
+      return `the password field shows ${again} characters and not all that were typed; nothing was sent. Fill it in again`;
+    };
     const keepFront = async (appInfo) => {
       if (r.mode === 'background' || !appInfo || !(appInfo.pid > 0)) return true;
       for (let k = 0; k < 2; k++) {
@@ -1345,6 +1354,7 @@ function createLiveLoop(deps = {}) {
             typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
+          if (own && own.secure && !pid && body.length > 2 && !/\n/.test(body)) { const why = await dotsCame({ frame: own.frame, text: body, whole: r.selected || !own.filled }); if (why) return finish({ ok: false, typed, reason: why }); }
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           if (goes) {

@@ -179,3 +179,17 @@ test('what is no password is not covered, and the code of a card is, however it 
   for (const s of ['card 4242 4242 4242 4242, Sam Porter, 09/29, code 321', 'my card 4242 4242 4242 4242 and the code is 321', 'कार्ड 4242 4242 4242 4242, कोड 321', 'কার্ড 4242 4242 4242 4242, কোড ৩২১']) { const h = hide(s, given(s)); assert.ok(!/321|৩২১/.test(h) && /4242/.test(h) && !/4242 4242 4242/.test(h), h); }
   for (const s of ['the card goes to 12 Gandhi Road, postal code 4110', 'send the postcard, area code 040', 'the promo code 1234 is on the card']) assert.strictEqual(hide(s), s);
 });
+
+test('live: the dots of a password are counted, and a password that lost letters is typed once more before anything is sent', async () => {
+  const run = async (loses, max = 99) => { const pc = form({ dots: undefined, id: 'e0' }); const f = pc.controls[0]; let all = false; let n = 0; let times = 0; const before = pc.after;
+    pc.after = (name, a) => { before(name, a); if (pc.focus) Object.assign(pc.focus, { id: 'e0', inView: true }); if (name === 'key' && /\+a$/.test(a.combo)) all = true; if (name !== 'type' || !pc.focus) return; if (all || !f.dots) { n = 0; times++; } all = false; n = Math.min(max, n + a.text.replace(/\n/g, '').length); f.dots = Math.max(0, n - (loses[times - 1] || 0)) || undefined; };
+    await pc.begin('Sign in to the shop as sam, the password is Tr0ub4dor&3'); await pc.do('click', { x: 100, y: 100 }); const r = await pc.do('type', { text: 'Tr0ub4dor&3' }); await pc.end(); return { r, text: typed(pc), events: pc.events }; };
+  const good = await run([0]); assert.strictEqual(good.r.ok, true, JSON.stringify(good.r)); assert.strictEqual(good.text, 'Tr0ub4dor&3');
+  const lost = await run([2, 0]); assert.strictEqual(lost.r.ok, true, JSON.stringify(lost.r)); assert.strictEqual(lost.text, 'Tr0ub4dor&3Tr0ub4dor&3');
+  const bad = await run([2, 4]); assert.strictEqual(bad.r.ok, false); assert.match(bad.r.reason, /password field shows 7 characters/); assert.ok(!JSON.stringify([bad.r, bad.events]).includes('Tr0ub4dor'), JSON.stringify([bad.r, bad.events]).replace(/^.*?(.{80}Tr0ub4dor.{40}).*$/s, '$1'));
+  const short = await run([0, 0], 6); assert.strictEqual(short.r.ok, true, 'a field that takes only six'); 
+});
+test('a password field says how many dots it shows, never what it holds', () => {
+  const raw = (value) => ({ app: { name: 'Safari', pid: 7 }, nodes: [{ i: 0, p: -1, d: 0, role: 'AXWindow', x: 0, y: 0, w: 500, h: 400 }, { i: 1, p: 0, d: 1, role: 'AXTextField', subrole: 'AXSecureTextField', title: 'Password', value, x: 10, y: 90, w: 100, h: 20 }] }); const of = (v) => buildSnapshot(raw(v)).elements.find((e) => e.secure);
+  assert.strictEqual(of('•••••••').dots, 7); assert.strictEqual(of('secret1').dots, undefined); assert.ok(!JSON.stringify(of('secret1')).includes('secret1')); assert.ok(!/7/.test(renderSnapshot(buildSnapshot(raw('•••••••'))).replace(/\d+,\d+/g, '')));
+});
