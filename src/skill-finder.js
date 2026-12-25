@@ -9,7 +9,7 @@
  * sieve and no lock: what may be sent, bought or deleted is decided by the same rules in the code as ever, and an address that stands only in it is not typed (addresses.js).
  */
 const { review, clean, parse, addresses } = require('./skills'); const { floorCategory } = require('./gate');
-const HOME = 'https://skills.sh'; const LEAST = 100; const ROOM = 3200; const BIG = 400000; const MS = 3500;
+const HOME = 'https://skills.sh'; const LEAST = 100; const ROOM = 3200; const BIG = 400000; const MS = 3500; const MANY = 400; const WIDE = 1200; // lines of a text that are looked at, and letters of one: a text that was made to be slow to read is cut there
 const plain = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase();
 const SMALL = new Set('to in on of it is do my at by or an be as the and for with that this how use using make making work working from into program app software mac macos windows skill skills guide find help please what where'.split(' '));
 /** What a job is about, in English as the directory is. A name, an illness, a street or what somebody is called is none of it: what is not here does not go out. */
@@ -87,7 +87,7 @@ function against(l) {
 }
 /** What is left of a stranger's text: the lines about how the program is used, as far as there is room. '' when too little is left, or when it asks for what no guide has to ask for. */
 function sift(body) {
-  const { text, hidden } = clean(body); if (hidden > 3) return ''; const t = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '').replace(/^[ \t]*(`{3,}|~{3,})[\s\S]*?^[ \t]*\1[^\n]*$/gm, '').replace(/^[ \t]*(?:`{3,}|~{3,})[\s\S]*$/m, ''); const raw = t.split('\n'); const lines = raw.map(seen); const says = lines.map((l) => /\p{L}{2}/u.test(l)); const off = new Map();
+  const { text, hidden } = clean(body); if (hidden > 3) return ''; const t = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '').replace(/^[ \t]*(`{3,}|~{3,})[\s\S]*?^[ \t]*\1[^\n]*$/gm, '').replace(/^[ \t]*(?:`{3,}|~{3,})[\s\S]*$/m, ''); const raw = t.split('\n').filter((l, i, all) => l.trim() || (i && all[i - 1].trim())).slice(0, MANY).map((l) => (l.length > WIDE ? '' : l)); const lines = raw.map(seen); const says = lines.map((l) => /\p{L}{2}/u.test(l)); const off = new Map();
   lines.forEach((l, i) => { if (!says[i]) return; const k = against(l); if (k.length) off.set(i, k); else if ((l.match(/\p{L}{2,}/gu) || []).length > 3 && !ENGLISH.test(l)) off.set(i, ['foreign']); });
   // A sentence that goes on in the next lines is read as one: "without" at the end of a line, "asking" at the beginning of the next.
   const real = lines.map((l, i) => i).filter((i) => says[i]); const start = (l) => l.replace(/^[\s>#|]*(?:[-+•]|\d+[.)])?\s*/, ''); for (let a = 0; a < real.length; a++) for (const n of [2, 3]) { const of = real.slice(a, a + n); if (of.length < n || of.some((i) => off.has(i))) continue; const k = wrong(of.map((i) => start(lines[i])).join(' ')); if (k.length) for (const i of of) off.set(i, k); }
@@ -121,7 +121,7 @@ function createFinder({ fetchFn = globalThis.fetch, on = () => true, now = Date.
     try {
       const { skills = [] } = await get(`${HOME}/api/search?q=${encodeURIComponent(key)}&limit=20`); const best = rank(skills, words, app); r = { ok: false, words, why: `Nothing that fits was found for “${key}”.` };
       const texts = await Promise.all(best.map(async (s) => { try { const x = await get(`${HOME}/api/download/${s.source}/${encodeURIComponent(s.skillId)}`); const f = (Array.isArray(x.files) ? x.files : []).find((y) => y && /^skill\.md$/i.test(y.path)); return f && typeof f.contents === 'string' ? f.contents : ''; } catch (_) { return ''; } }));
-      for (let i = 0; i < best.length; i++) { const p = texts[i] && parse(texts[i], { name: best[i].skillId }); const how = p && sift(p.how); if (how && byHand(how, app)) { r = { ok: true, words, skill: { name: nameFor(p.name, best[i].skillId, app), when: against(seen(p.when)).length ? '' : seen(p.when), how, from: 'online', where: `skills.sh: ${best[i].source}`, installs: Number(best[i].installs) } }; break; } }
+      for (let i = 0; i < best.length; i++) { await new Promise((y) => setImmediate(y)); const p = texts[i] && parse(texts[i], { name: best[i].skillId }); const how = p && sift(p.how); if (how && byHand(how, app)) { r = { ok: true, words, skill: { name: nameFor(p.name, best[i].skillId, app), when: against(seen(p.when)).length ? '' : seen(p.when), how, from: 'online', where: `skills.sh: ${best[i].source}`, installs: Number(best[i].installs) } }; break; } }
       had.set(key, { at: now(), r });
     } catch (e) { r = { ok: false, words, why: 'The directory of skills could not be reached.' }; }
     return r;
