@@ -229,7 +229,7 @@ function createService(o) {
   const LONGEST = 12 * 3600000; const FIND = /^\W*(?:search|such|(?:re)?cherch|busca|pesquis|cerca)/i; const WEB = /google|\bweb\b|internet|online|\bin rete\b/i;
   async function runAI(task, app, spoken, open) {
     const more = context(spoken, open, task, ['openai', 'gemini'].includes(who())); const known = remembers(task); const kept = learns() ? memory.like(task) : null; const before = () => (kept ? [kept] : []);
-    const after = (out) => { if (!learns() || !out) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && ['done', 'failed'].includes(out.status) && out.actions) memory.missed(kept.id); return out; };
+    const after = (out) => { if (!learns() || !out) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && (out.status === 'failed' || (out.status === 'done' && !(sending && sending.waitsFor({ said: out.message }) === 'ask'))) && out.actions) memory.missed(kept.id); return out; };
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = '';
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
