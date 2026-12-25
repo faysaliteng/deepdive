@@ -2246,15 +2246,30 @@ final class Past {
         guard let k = all.lastIndex(where: { $0.at <= then }) ?? all.indices.first, pw > 0 else { throw bad("no_frame", "nothing was kept of that moment") }
         // Before it, only what stood there for a while: a picture on its way to the next one is none.
         var picks = [k]; for i in stride(from: k - 1, through: 0, by: -1) { if picks.count >= many { break }; if all[i + 1].at.timeIntervalSince(all[i].at) >= 0.3, Past.differ(all[i].grid, all[picks[0]].grid) >= 3 { picks.insert(i, at: 0) } }
-        let one = all[k], cols = picks.count > 1 ? (picks.count > 4 ? 3 : 2) : 1, rows = (picks.count + cols - 1) / cols, gap = 6
-        guard let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cols * one.w + (cols - 1) * gap, pixelsHigh: rows * one.h + (rows - 1) * gap, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0), let dst = out.bitmapData else { throw bad("encode", "could not make a bitmap") }
+        // And after it, when what was said is only done now: “the next one”.
+        let first = picks.count - 1, later = Swift.max(0, Swift.min(4, Int(num(req["after"])))); var last = k
+        for i in (k + 1)..<Swift.max(k + 1, all.count) { if picks.count - 1 - first >= later { break }; let till = i + 1 < all.count ? all[i + 1].at : time; if till.timeIntervalSince(all[i].at) >= 0.3, Past.differ(all[i].grid, all[last].grid) >= 3 { picks.append(i); last = i } }
+        // `strip`: each with its number, and only the part of the screen that was another one before or after.
+        let one = all[k], strip = (req["strip"] as? Bool ?? false) && picks.count > 1, GW = 32, GH = 18; var cx = 0, cy = 0, cw = one.w, ch = one.h
+        if strip, one.grid.count == GW * GH {
+            var a = GW, e = -1, t = GH, u = -1; for i in picks where all[i].grid.count == GW * GH { for c in 0..<GW * GH where abs(Int(all[i].grid[c]) - Int(one.grid[c])) > 10 { a = Swift.min(a, c % GW); e = Swift.max(e, c % GW); t = Swift.min(t, c / GW); u = Swift.max(u, c / GW) } }
+            if e >= a { cx = Swift.max(0, a - 1) * one.w / GW; cw = Swift.min(GW, e + 2) * one.w / GW - cx; cy = Swift.max(0, t - 1) * one.h / GH; ch = Swift.min(GH, u + 2) * one.h / GH - cy }
+        }
+        let cols = picks.count > 1 ? (picks.count > 4 || (strip && picks.count == 3) ? 3 : 2) : 1, rows = (picks.count + cols - 1) / cols, gap = strip ? 12 : 6, head = strip ? 30 : 0
+        guard let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cols * cw + (cols - 1) * gap, pixelsHigh: rows * (ch + head) + (rows - 1) * gap, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0), let dst = out.bitmapData else { throw bad("encode", "could not make a bitmap") }
         let W = out.pixelsWide, H = out.pixelsHigh, row = out.bytesPerRow; memset(dst, 255, row * H)
-        for (n, i) in picks.enumerated() { let c = all[i]; if c.w != one.w || c.h != one.h { continue }; let x0 = (n % cols) * (one.w + gap), y0 = (n / cols) * (one.h + gap), sx = Double(c.w) / pw, sy = Double(c.h) / ph
-            c.bgra.withUnsafeBufferPointer { b in for y in 0..<c.h { var d = (y0 + y) * row + x0 * 4, q = y * c.w * 4; for _ in 0..<c.w { dst[d] = b[q + 2]; dst[d + 1] = b[q + 1]; dst[d + 2] = b[q]; dst[d + 3] = 255; d += 4; q += 4 } } }
-            for r in c.hidden + extra { let a = Swift.max(0, Int((r.minX - ox) * sx) - 1), e = Swift.min(c.w, Int((r.maxX - ox) * sx) + 1), t = Swift.max(0, Int((r.minY - oy) * sy) - 1), u = Swift.min(c.h, Int((r.maxY - oy) * sy) + 1); if a < e, t < u { for y in t..<u { for x in a..<e { let d = (y0 + y) * row + (x0 + x) * 4; dst[d] = 0; dst[d + 1] = 0; dst[d + 2] = 0 } } } }
+        for (n, i) in picks.enumerated() { let c = all[i]; if c.w != one.w || c.h != one.h { continue }; let x0 = (n % cols) * (cw + gap), y0 = (n / cols) * (ch + head + gap) + head, sx = Double(c.w) / pw, sy = Double(c.h) / ph
+            c.bgra.withUnsafeBufferPointer { b in for y in 0..<ch { var d = (y0 + y) * row + x0 * 4, q = ((y + cy) * c.w + cx) * 4; for _ in 0..<cw { dst[d] = b[q + 2]; dst[d + 1] = b[q + 1]; dst[d + 2] = b[q]; dst[d + 3] = 255; d += 4; q += 4 } } }
+            for r in c.hidden + extra { let a = Swift.max(0, Int((r.minX - ox) * sx) - 1 - cx), e = Swift.min(cw, Int((r.maxX - ox) * sx) + 1 - cx), t = Swift.max(0, Int((r.minY - oy) * sy) - 1 - cy), u = Swift.min(ch, Int((r.maxY - oy) * sy) + 1 - cy); if a < e, t < u { for y in t..<u { for x in a..<e { let d = (y0 + y) * row + (x0 + x) * 4; dst[d] = 0; dst[d + 1] = 0; dst[d + 2] = 0 } } } }
+        }
+        if strip, let g = NSGraphicsContext(bitmapImageRep: out) {
+            NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = g
+            for n in picks.indices { let x0 = (n % cols) * (cw + gap), y0 = (n / cols) * (ch + head + gap) + head, box = NSRect(x: x0, y: H - y0, width: cw, height: head), it = n == first; if it { NSColor(red: 0, green: 0.3, blue: 0.9, alpha: 1).setFill(); box.fill() }
+                NSAttributedString(string: " \(n + 1)" + (it ? "  " + (req["label"] as? String ?? "") : n < first ? "  before" : "  after"), attributes: [.font: NSFont.boldSystemFont(ofSize: 22), .foregroundColor: it ? NSColor.white : NSColor.black]).draw(in: box) }
+            g.flushGraphics(); NSGraphicsContext.restoreGraphicsState()
         }
         guard let jpeg = out.representation(using: .jpeg, properties: [.compressionFactor: 0.7]) else { throw bad("encode", "could not encode JPEG") }
-        return ["ok": true, "jpeg": jpeg.base64EncodedString(), "width": W, "height": H, "other": Past.differ(one.grid, now) >= 3, "tiles": picks.map { Int(time.timeIntervalSince(all[$0].at) * 1000) }]
+        return ["ok": true, "jpeg": jpeg.base64EncodedString(), "width": W, "height": H, "other": Past.differ(one.grid, now) >= 3, "at": first, "tiles": picks.map { Int(time.timeIntervalSince(all[$0].at) * 1000) }]
     }
 }
 let past = Past()

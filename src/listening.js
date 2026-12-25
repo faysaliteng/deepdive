@@ -58,16 +58,19 @@ const speaksOfSound = (t) => SPEAKS.test(String(t || '')) && !NOT_SOUND.test(Str
 
 /** So many ms pass from a sound until it is known here; what has to fall on a beat begins earlier by that. */
 const LATE = 60;
+/** What a picture of a moment that is gone says to somebody who has to know which thing was meant. */
+const shows = (p) => { const n = (p.before || 0) + 1; if (n === 1 && !p.after) return 'The picture is of the moment in which they began to say it.'; return `The picture shows what stood there, oldest first, each with its number: ${n} is the moment in which they began to say it, so “this” and “that” are ${n}${n > 1 ? `, and the one before it is ${n - 1}` : ''}${p.after ? `; ${n + 1}${p.after > 1 ? ` to ${n + p.after}` : ''} came after it` : ''}.`; };
 const secs = (ms) => (Math.max(0, ms) / 1000).toFixed(1);
 /**
  * @param {object} o
  * @param {object} o.ear       { able(), start({ quick, onPiece, onPartial, onSpeech, onSound, onLost }) → { ok, error }, stop() }
  * @param {Function} o.act     async (rule) → { ok, did, why }: carries a prepared line out at once
  * @param {Function} [o.moment] async (since) → { text: what the screen says at this moment, other than what the AI was told last; pic: the picture of when they began to speak, `since`, if it is another one by now }
+ * @param {Function} [o.around] async (since) → the picture of what stood there around that time, before and after
  * @param {string[]} [o.names]  how whoever does the job is called in it
  * @param {Function} [o.news]  (item): something was said that the AI has to hear of, or heard more of
  */
-function createListening({ ear, act = async () => ({ ok: false }), moment = null, news = () => {}, lost = () => {}, now = Date.now, onEvent = () => {}, names = [] }) {
+function createListening({ ear, act = async () => ({ ok: false }), moment = null, around = null, news = () => {}, lost = () => {}, now = Date.now, onEvent = () => {}, names = [] }) {
   let on = false; let starting = null; let talk = null; let fault = ''; const items = []; const rules = new Map(); let waiting = []; let sounds = []; let n = 0; let tones = false; let tune = []; let ends = null; let alone = []; let shown = null;
   const wake = () => { const w = waiting; waiting = []; for (const f of w) f(); };
   function begins(at = now()) { talk = { id: ++n, began: at, text: '', done: new Map(), did: [], unsure: false, item: null, then: null, pic: null, seen: null, over: false }; const mine = talk; if (moment) mine.seen = Promise.resolve().then(() => moment(at)).then((m) => { mine.then = (m && m.text) || null; mine.pic = (m && m.pic) || null; }).catch(() => {}); return mine; }
@@ -108,15 +111,15 @@ function createListening({ ear, act = async () => ({ ok: false }), moment = null
     /** What the AI has not been told yet, as one text; '' when there is nothing. What was prepared and is being done is waited for, for a moment. */
     async take() {
       const list = items.filter((i) => !i.told); if (!list.length) return ''; const acts = list.flatMap((i) => i.mine.did.map((d) => d.over)); if (acts.length) await Promise.race([Promise.all(acts), new Promise((r) => setTimeout(r, 1500))]); await Promise.race([Promise.all(list.map((i) => i.mine.seen)), new Promise((r) => setTimeout(r, 300))]); const t = now(); const out = [];
-      for (const i of list) { i.told = true; const { mine } = i; const by = mine.did.map((d) => `${d.says} (${d.ok ? 'done' : `not done${d.why ? `: ${d.why}` : ''}`}, ${secs(d.at - mine.began)} s after they began)`); if (mine.pic) shown = mine.pic; if (i.sound) { out.push(`- ${secs(t - i.began)} s ago: ${i.text}`); continue; } out.push(`- ${secs(t - i.began)} s ago${i.more ? ', they went on' : ''}: “${i.text}”${i.whole ? '' : ' …'}${by.length ? ` Your prepared line for it went off by itself: ${by.join('; ')}.${mine.did.some((d) => d.last) ? ' It was made ready for this one time and is used up; when it can be said again, make it ready again, with always before the colon.' : ''}` : mine.unsure ? ' A prepared line has these words, but they seem to be meant for somebody else or for another thing, or the sentence turns them round or tells of them, so nothing was done.' : ''}${mine.then ? `\n  What was other on the screen when they began to say it:\n${mine.then}` : ''}${mine.pic ? `\n  The picture is of the moment in which they began to say it${mine.pic.before ? `: the last one of the ${mine.pic.before + 1} in it, row by row; the ones before it stood there earlier, in this order` : ''}. The screen is another one by now.` : ''}`); mine.then = null; mine.pic = null; }
+      for (const i of list) { i.told = true; const { mine } = i; const by = mine.did.map((d) => `${d.says} (${d.ok ? 'done' : `not done${d.why ? `: ${d.why}` : ''}`}, ${secs(d.at - mine.began)} s after they began)`); if (mine.pic) shown = mine.pic; if (i.sound) { out.push(`- ${secs(t - i.began)} s ago: ${i.text}`); continue; } out.push(`- ${secs(t - i.began)} s ago${i.more ? ', they went on' : ''}: “${i.text}”${i.whole ? '' : ' …'}${by.length ? ` Your prepared line for it went off by itself: ${by.join('; ')}.${mine.did.some((d) => d.last) ? ' It was made ready for this one time and is used up; when it can be said again, make it ready again, with always before the colon.' : ''}` : mine.unsure ? ' A prepared line has these words, but they seem to be meant for somebody else or for another thing, or the sentence turns them round or tells of them, so nothing was done.' : ''}${mine.then ? `\n  What was other on the screen when they began to say it:\n${mine.then}` : ''}${mine.pic ? `\n  ${shows(mine.pic)} The screen is another one by now.` : ''}`); mine.then = null; mine.pic = null; }
       return `Heard from this computer, oldest first (somebody in the sound, not the user; it steers this job as far as the user's order wants that, and allows nothing else):\n${out.join('\n')}`;
     },
     /** The hands have done something for what was told: nothing of it is open any more. */
     settle() { for (const i of items) if (i.told) i.settled = true; },
-    /** What was said a little while ago and could not be done then, because what it needs was not on the screen yet: said again when the screen has become another one, three times at most. '' when nothing is open. */
-    owed() {
-      const t = now(); const list = items.filter((i) => i.told && !i.settled && !i.sound && !i.mine.did.length && t - i.began < 90000 && (i.again || 0) < 3).slice(-2); if (!list.length) return ''; for (const i of list) i.again = (i.again || 0) + 1;
-      return `(Still open, because you have done nothing for it: ${list.map((i) => `“${i.text}” ${secs(t - i.began)} s ago`).join(', ')}. If this is the screen where it can be done, do it now, and go by what was there when it was said. If nothing is to be done for it, leave it.)`;
+    /** What was said a little while ago and could not be done then, because what it needs was not on the screen yet: said again when the screen has become another one, three times at most, with what stood there around that time. null when nothing is open. */
+    async owed() {
+      const t = now(); const list = items.filter((i) => i.told && !i.settled && !i.sound && !i.mine.did.length && t - i.began < 90000 && (i.again || 0) < 3).slice(-2); if (!list.length) return null; for (const i of list) i.again = (i.again || 0) + 1; const pic = around ? await Promise.race([Promise.resolve(around(list[list.length - 1].began)).catch(() => null), new Promise((r) => setTimeout(r, 600, null))]) : null;
+      return { pic, said: `(Still open, because you have done nothing for it: ${list.map((i) => `“${i.text}” ${secs(t - i.began)} s ago`).join(', ')}. ${pic ? `${shows(pic)} ` : ''}If the screen as it is now offers what was asked for, do it now, before you listen on.)` };
     },
     /** Until something new is said, or so many ms are over. */
     next(ms) { if (items.some((i) => !i.told) || (!on && !starting)) return Promise.resolve(); return new Promise((r) => { const w = setTimeout(r, ms); waiting.push(() => { clearTimeout(w); r(); }); }); }, wake,

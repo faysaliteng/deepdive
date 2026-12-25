@@ -19,6 +19,12 @@ test('listening: a prepared line is not for what somebody else is told by name, 
   assert.deepStrictEqual(namesIn('Du bist Priya, und du heißt Kim. You are the second player. Tu es Omar.'), ['priya', 'kim', 'omar']); assert.strictEqual(m('pause', 'Omar, pause', false).hits, 0, 'not while they still speak either');
 });
 
+test('listening: what is still open comes again with what stood there before and after, three times at most, and not once it is done', async () => {
+  const e = ear(); let t = 50000; const asked = []; const l = createListening({ ear: e, now: () => t, around: async (since) => { asked.push(since); return { data: 'REVG', before: 1, after: 2, other: true }; } }); await l.start(); const say = async (text) => { e.o.onSpeech(true, t); e.o.onPiece({ text }); await l.take(); }; assert.strictEqual(await l.owed(), null, 'nothing was said'); await say('Take the next one.'); t += 6000;
+  const o = await l.owed(); assert.deepStrictEqual(asked, [50000]); assert.strictEqual(o.pic.data, 'REVG'); assert.match(o.said, /Still open.*“Take the next one\.” 6\.0 s ago.*2 is the moment.*the one before it is 1; 3 to 4 came after it\..*do it now/); await l.owed(); await l.owed(); assert.strictEqual(await l.owed(), null, 'three times'); await say('And this one.'); assert.match((await l.owed()).said, /And this one/); l.settle(); assert.strictEqual(await l.owed(), null, 'done');
+  l.rule({ id: 'a', any: [['next']], not: [], left: 1, says: 'key right' }); await say('Next.'); assert.strictEqual(await l.owed(), null, 'its own line did it'); await say('Hello.'); t += 100000; assert.strictEqual(await l.owed(), null, 'long gone'); await l.stop();
+});
+
 test('listening: an order that speaks of the sound is known, another is not', () => {
   for (const t of ['Listen to the lesson and write down each word', 'Play the voice message and do what it says', 'Do what the voice says', 'Follow the spoken instructions', 'Hör dem Video zu und schreib mit', 'Écoute le message', 'Escucha el audio']) assert.ok(speaksOfSound(t), t);
   for (const t of ['Open Calculator and work out 5 times 5', 'Write a mail to Tom: I hear that you moved', 'Turn the volume down', 'Open Spotify', 'Do what she says in the call', 'Delete the voice messages of Tom']) assert.ok(!speaksOfSound(t), t);
@@ -36,7 +42,7 @@ test('listening: who goes on after a pause is heard once more, whole; who waits 
 });
 
 test('listening: what was on the screen when they began to speak goes along as a picture, once, and it is said what it shows', async () => {
-  const e = ear(); let t = 50000; let asked = null; const l = createListening({ ear: e, now: () => t, moment: async (since) => { asked = since; return { text: '', pic: { data: 'QUJD', before: 2, other: true } }; } }); await l.start(); e.o.onSpeech(true, 49800); await rest(); assert.strictEqual(asked, 49800, 'the moment of the sound, not of the news of it'); e.o.onPiece({ text: 'Take that one.' }); const told = await l.take(); assert.match(told, /the last one of the 3 in it/); assert.strictEqual(l.picture().data, 'QUJD'); assert.strictEqual(l.picture(), null);
+  const e = ear(); let t = 50000; let asked = null; const l = createListening({ ear: e, now: () => t, moment: async (since) => { asked = since; return { text: '', pic: { data: 'QUJD', before: 2, other: true } }; } }); await l.start(); e.o.onSpeech(true, 49800); await rest(); assert.strictEqual(asked, 49800, 'the moment of the sound, not of the news of it'); e.o.onPiece({ text: 'Take that one.' }); const told = await l.take(); assert.match(told, /each with its number: 3 is the moment in which they began to say it, so “this” and “that” are 3, and the one before it is 2\./); assert.strictEqual(l.picture().data, 'QUJD'); assert.strictEqual(l.picture(), null);
 });
 
 const tone = (at, n) => ({ at, tone: n, fresh: false }); const tuneAt = (from, up, k, l) => l.map((n, i) => tone(from + i * 300 * k, n + up));
