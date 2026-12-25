@@ -48,7 +48,7 @@ async function open({ state, show, ask, leaving = () => {}, patience = 1500 }) {
   refused = await Promise.race([q.done, without]); clearTimeout(timer); if (refused) q.stop(); if (w) w.close(); return !refused;
 }
 
-/** The small window at the top of the screen, out of the way of the system's one in the middle. It does not take the keyboard. */
+/** The small window at the top of the screen, out of the way of the system's one in the middle. */
 function show({ BrowserWindow, ipcMain, screen, prefs, icon }) {
   return (state, without) => {
     const a = screen.getPrimaryDisplay().workArea; const width = Math.min(560, a.width - 32); let sure = false;
@@ -56,7 +56,7 @@ function show({ BrowserWindow, ipcMain, screen, prefs, icon }) {
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault()); w.removeMenu();
     ipcMain.handle('swoopdive', (e, op, p) => { if (e.sender !== w.webContents) return { ok: false, error: 'not allowed' }; if (op === 'fit') { const h = Math.max(120, Math.min(a.height - 60, Math.round(Number(p && p.height)) || 0)); w.setContentSize(width, h); } if (op === 'without') without(); return { ok: true }; });
     w.on('closed', () => { if (!sure) without(); }); // its cross means the same as its button
-    return { ready: w.loadFile(path.join(__dirname, '..', 'ui', 'keyring.html'), { query: { state } }).then(() => { if (!w.isDestroyed()) w.showInactive(); }, () => {}), close: () => { sure = true; ipcMain.removeHandler('swoopdive'); if (!w.isDestroyed()) w.destroy(); } };
+    return { ready: w.loadFile(path.join(__dirname, '..', 'ui', 'keyring.html'), { query: { state } }).then(() => { if (w.isDestroyed()) return; if (state) w.show(); else w.showInactive(); /* before the question it may come to the front, else GNOME covers it with a notice that it is ready; when the question stands already, the keyboard stays there */ }, () => {}), close: () => { sure = true; ipcMain.removeHandler('swoopdive'); if (!w.isDestroyed()) w.destroy(); } };
   };
 }
 module.exports = { asks, open, helperAsks, appAsks, show, refused: () => refused, PLAIN, ASK };

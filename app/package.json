@@ -121,7 +121,7 @@
           ]
         }
       ],
-      "icon": "icons/icon.png",
+      "icon": "icons/linux",
       "category": "Utility",
       "synopsis": "An AI uses your computer: it sees the screen, clicks and types",
       "maintainer": "AkronLogic",
