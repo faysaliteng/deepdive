@@ -2,6 +2,7 @@
 require('./helpers/seal');
 const test = require('node:test');
 const assert = require('node:assert');
+const { createLiveList } = require('../src/early');
 const { PassThrough } = require('stream');
 const { EventEmitter } = require('events');
 const fs = require('fs'); const path = require('path');
@@ -11,14 +12,14 @@ const { askWithDialog } = require('../src/dialog');
 
 const APPS = { Calculator: { name: 'Calculator', bundleId: 'com.apple.calculator', pid: 5 }, Terminal: { name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 9 }, Safari: { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 } };
 /** The real agent and live loop on a fake screen; `confirm` is the person at the dialog. */
-function setup({ approvals = 'ask', confirm = async () => true, stepMs = 3000, idleMs, focus = null } = {}) {
+function setup({ approvals = 'ask', confirm = async () => true, stepMs = 3000, idleMs, focus = null, node = null } = {}) {
   let id = 0; let front = APPS.Calculator; const did = []; const cards = []; const started = []; let userInput = null;
   let originX = 0; const s = { label: () => '7', shown: 'display 408' };
   const act = (k) => async (o) => { did.push([k, o]); id++; if (s.onDid) s.onDid(did.length); return { ok: true }; };
-  const native = { hit: async (p) => ({ ok: true, hit: true, app: front, node: { role: 'AXButton', title: s.label(p), x: 0, y: 0, w: 50, h: 50 } }), clickAt: act('click'), type: act('type'), key: act('key'), scroll: act('scroll'), drag: act('drag'), move: async () => ({ ok: true }), front: async () => ({ front }), activate: async () => ({ ok: true }), stop() {} };
+  const native = { hit: async (p) => ({ ok: true, hit: true, app: front, node: { role: 'AXButton', title: s.label(p), x: 0, y: 0, w: 50, h: 50 } }), clickAt: act('click'), type: act('type'), key: act('key'), scroll: act('scroll'), drag: act('drag'), move: async () => ({ ok: true }), front: async () => ({ front }), activate: async () => ({ ok: true }), stop() {}, ...(node ? { node } : {}) };
   const watcher = { start: async (o) => { started.push(o); id++; return { ok: true, scope: o.crop ? 'window' : 'display' }; }, stop: async () => ({ ok: true }), status: async () => ({ ok: true, frameId: id, stillMs: 500 }), settle: async () => { s.settles = (s.settles || 0) + 1; return {}; }, lastError: () => '',
     frame: async (o) => { s.frames = (s.frames || 0) + 1; watcher.last = o; return { ok: true, jpeg: 'QUJD', width: 200, height: 100, scale: 0.5, pointsWidth: 400, pointsHeight: 200, originX, frameId: id }; } };
-  const engine = { see: async ({ app } = {}) => { const a = app ? APPS[app] : front; if (!a) throw new Error('not running'); return { text: s.shown, snapshot: { snap: 's', app: a, windowFrame: { x: 100, y: 50, w: 400, h: 200 }, focus, elements: s.elements ? s.elements() : [] } }; }, last: () => null };
+  const engine = { see: async ({ app } = {}) => { const a = app ? APPS[app] : front; if (!a) throw new Error('not running'); return { text: s.shown, snapshot: { snap: 's', app: a, windowFrame: { x: 100, y: 50, w: 400, h: 200 }, focus, ...(s.windows ? { windows: s.windows } : {}), elements: s.elements ? s.elements() : [] } }; }, last: () => null };
   const monitor = { start() {}, stop() {}, on: (f) => { userInput = f; return () => {}; } };
   const signs = []; const badge = { pointer: () => { s.rested = (s.rested || 0) + 1; }, move: (x, y) => { s.moved = [x, y]; if (s.seen) s.seen.push(['move', x, y]); }, pulse: () => { if (s.seen) s.seen.push(['pulse']); }, show: (t) => { if (signs[signs.length - 1] !== t) signs.push(t); }, hide: () => { if (signs[signs.length - 1] !== 'off') signs.push('off'); }, dim: () => { s.dimmed = true; }, click: (x, y) => { if (s.seen) s.seen.push(['click', x, y]); if (x !== undefined) s.halo = [x, y]; else s.halo = null; }, pid: async () => 777 };
   const tools = createSwoopDiveTools({ createAgent: dd.createAgent, badge, stepMs, idleMs, hostBundle: 'com.example.host', approvals, confirm: async (c) => { cards.push(c.lines.join(' | ')); return confirm(c); },
@@ -27,6 +28,8 @@ function setup({ approvals = 'ask', confirm = async () => true, stepMs = 3000, i
 }
 const text = (r) => r.content[0].text; const picture = (r) => r.content.find((c) => c.type === 'image');
 
+/** All that was written, in one text: Node 26 hands out one piece with each read. */
+const whole = (s) => { let t = null; for (let c = s.read(); c !== null; c = s.read()) t = (t || '') + c; return t; };
 test('mcp: a whole job: picture, a click at the picture\'s own pixels, a result that is not on the screen refused, end', async () => {
   const s = setup();
   const a = await s.tools.call('swoopdive_start', { task: 'press 7', app: 'Calculator' });
@@ -129,6 +132,18 @@ test('mcp: planned clicks do not wait in between, and stop when the control unde
   await s.tools.close();
 });
 
+test('mcp: a long text is written anew: its new words did not stand there before, though the listing shows only its beginning', async () => {
+  const run = async (was, is) => {
+    const s = setup({ stepMs: 8000, node: async () => ({ ok: true, text: s.holds }) }); s.holds = was; const cut = () => `${s.holds.slice(0, 79)}…`; const frame = { x: 110, y: 60, w: 300, h: 100 };
+    s.elements = () => [{ index: 0, windowIndex: 1, kind: 'text field', role: 'AXTextArea', label: 'Message', value: cut(), focused: true, enabled: true, secure: false, actions: [], frame, center: { x: 260, y: 110 } }]; s.windows = [{ title: 'Mail', frame: { x: 100, y: 50, w: 400, h: 200 } }];
+    s.shown = `field "Message" = "${cut()}"`; s.onDid = (n) => { if (n === 2) { s.holds = is; s.shown = `field "Message" = "${cut()}"`; } };
+    await s.tools.call('swoopdive_start', { task: 'x', app: 'Calculator' }); const l = createLiveList(); l.push({ action: 'key', combo: 'cmd+a' }); l.push({ action: 'type', text: is }); l.end({ expect: 'my brother Tom' });
+    const r = text(await s.tools.call('swoopdive_steps', { steps: l })); await s.tools.close(); return r;
+  };
+  const head = 'Dear Lena, thank you so much for your lovely invitation! I would absolutely love to come and see the island. ';
+  assert.match(await run(`${head}I come with my sister Anna.`, `${head}I come with my brother Tom.`), /Job ended \(done\)|"my brother Tom" is on the screen/); assert.match(await run(`${head}I come with my brother Tom.`, `${head}I come with my brother Tom!`), /was on the screen before these steps already/);
+});
+
 test('mcp: a result that stood there from before is proof only when it went away in between', async () => {
   const run = async (clears) => { const s = setup({ stepMs: 8000 }); s.shown = 'display 1701'; let n = 0; s.onDid = () => { n++; s.shown = n === 1 && clears ? 'display 0' : 'display 1701'; };
     const r = text(await s.tools.call('swoopdive_start', { task: 'x', app: 'Calculator', steps: [{ action: 'key', combo: 'escape' }, { action: 'type', text: '63*27' }, { action: 'key', combo: 'return' }], expect: '1701' })); await s.tools.close(); return r; };
@@ -172,7 +187,7 @@ test('mcp: a sign is on the screen for as long as a job runs, says what it waits
 test('badge: one process per job, its lines as JSON, gone with hide; none on the real screen in tests', async () => {
   const { createBadge } = require('../src/badge'); const made = [];
   const spawnFn = (bin, args) => { const c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => { c.killed = true; c.emit('exit', 0); }; made.push({ bin, args, c }); return c; };
-  const sent = () => { let t = ''; for (let x; (x = made[0].c.stdin.read()) !== null;) t += x; return t; }; // newer Node versions hand over one line at a time
+  const sent = () => { let t = ''; for (let x; (x = whole(made[0].c.stdin)) !== null;) t += x; return t; }; // newer Node versions hand over one line at a time
   const b = createBadge({ binPath: '/x/helper', spawnFn, platform: 'darwin' });
   b.show('one'); b.show('one'); b.show('two "x"');
   made[0].c.stdout.write('{"evt":"ready","pid":42}\n');
@@ -304,7 +319,7 @@ test('the first rule: no click without the pointer, whoever asks for it; one tha
   on = false; log.length = 0; await assert.rejects(w.native.clickAt({ x: 1, y: 1 }), { code: 'no_pointer' }); assert.deepStrictEqual(log, [], 'not clicked');
   const made = []; const spawnFn = () => { const c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.kill = () => c.emit('exit', 0); made.push(c); if (made.length < 3) setTimeout(() => c.stdout.write('{"evt":"ready","pid":5}\n{"evt":"click","x":1,"y":2}\n'), 5); else setTimeout(() => c.emit('exit', 1), 5); return c; };
   const b = createBadge({ binPath: '/x', spawnFn, platform: 'darwin' }); b.show('n'); assert.strictEqual(await b.ready(), true); made[0].emit('exit', 1); assert.strictEqual(await b.ready(), true, 'started again'); assert.strictEqual(made.length, 2);
-  assert.strictEqual(String(made[1].stdin.read()), '{"text":"n"}\n{"cursor":true}\n', 'with its words'); assert.deepStrictEqual(b.seen(), [[1, 2], [1, 2]]);
+  assert.strictEqual(String(whole(made[1].stdin)), '{"text":"n"}\n{"cursor":true}\n', 'with its words'); assert.deepStrictEqual(b.seen(), [[1, 2], [1, 2]]);
   made[1].emit('exit', 1); assert.strictEqual(await b.ready(), false, 'it cannot be shown'); assert.strictEqual(made.length, 4);
   assert.strictEqual(await createBadge().ready(), true, 'none on the real screen in tests');
 });

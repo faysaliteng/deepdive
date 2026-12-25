@@ -15,7 +15,7 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
 - **Tested on pages nobody has seen before.** 30 small tasks from easy to very hard, drawn afresh for every run. With version 0.10 Claude Opus 5.6 and Sonnet 5.6 each solved 30 of 30,
-  in 202 and 201 s, without a wrong click; with 0.10.1 Sonnet 5.6 did it in 174 s and GPT-6.2 Sol in 193 s without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
+  in 202 and 201 s, without a wrong click; with 0.10.1 Sonnet 5.6 did it in 174 s and, in its last state, in 166 s, GPT-6.2 Sol in 193 s, all without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
 - **It stays with you.** Open a mail, wait, write an answer, no, warmer, add this, now send it: it remembers the talk, changes what is open, and you can correct it while it works. It keeps what helps in later jobs, until you [clear it](#memory).
 - **Ask first, or Auto.** A switch in the bar: it prepares everything and waits for your yes before anything is sent, posted, ordered or paid for, or one command does the whole job, sending and buying included. [More](#ask-first-or-auto).
 - **Your language.** Write to it in any language your AI knows, and say yes in any of them. Spoken orders are turned into text on your computer, [in 25, 49 or more than 1,600 languages](#voice), depending on the speech model you choose.
@@ -107,19 +107,21 @@ This one is shown four times faster; its clock is not.
 
 ### Whole talks, with corrections in the middle
 
-One order after the other, typed into the bar, "Ask first" on. Version 0.10.1 on a Mac (M4) with Claude Sonnet 5.6 on a Claude plan, one filmed run each on 25 December 2026. The mail page, the
+One order after the other in the bar, "Ask first" on; typed, but for Hindi and Bengali. Version 0.10.1 on a Mac (M4) with Claude Sonnet 5.6 on a Claude plan, one filmed run each on 25 December 2026. The mail page, the
 chat, the shop, the people and the card were made up for the test; Blender and LibreOffice are the real programs. We wrote the tests ourselves. The films are on [swoopdive.com](https://swoopdive.com).
 
 | The talk | Checks | Time, all orders |
 | --- | --- | --- |
 | **Mail**, 11 orders: open it, answer Lena, no, much warmer, "not my sister, my brother Tom", now send it, one more thing for her, answer Omar, and at the end one with "Auto" | 18 of 18 | 130 s |
-| **In Hindi:** call my son (it asks who that is), hang up, write to Priya, sign in at a shop, two packets of Assam tea, the address, the card, "buy it" | 25 of 25 | 163 s |
-| **In Bengali:** the same | 26 of 26 | 171 s |
+| **In Hindi:** call my son (it asks who that is), hang up, write to Priya, sign in at a shop, two packets of Assam tea, the address, the card, "buy it" | 26 of 26 | 161 s |
+| **In Bengali:** the same | 27 of 27 | 183 s |
 | **Blender:** a table out of cubes, the top brown and the legs black, "no, leave the legs white", save it | 6 of 6 | 165 s |
 | **A picture for a video in LibreOffice Draw:** dark blue page, the title, "20 minutes, not 10", yellow and bold, a red circle, save it | 6 of 6 | 201 s |
 
 These are the runs after repairs. Earlier ones had real faults: a mail that went out before anybody had said so, a card number that was misheard and put right by guessing, shapes that were not drawn.
-Hindi and Bengali spoken by a computer voice, before the last repairs: 25 of 26 and 23 of 27.
+
+The Hindi and Bengali orders were spoken by a computer voice. SwoopDive's own speech model turned them into text before the run, and the run got them as they were heard, with the mistakes. Of the card's 16 digits
+it had heard 18 in Hindi and 14 in Bengali: it did not enter them and asked again. That second time the card was typed, like the sign-in and the addresses of the pages. Spoken, before the last repairs: 25 of 26 and 23 of 27. Typed: 25 of 25 in 163 s and 26 of 26 in 171 s.
 
 ### On Windows
 
@@ -182,7 +184,8 @@ Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. C
 
 | Version 0.10.1 | Runs on | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- | --- |
-| Claude Sonnet 5.6 (25 December) | a Claude plan, through Claude Code | f100-12140662 | 30 of 30 | 173.9 s | 0 |
+| Claude Sonnet 5.6 (25 December, the state that was published) | a Claude plan, through Claude Code | f100-12140662 | 30 of 30 | 165.7 s | 0 |
+| Claude Sonnet 5.6 (25 December, some hours before) | a Claude plan, through Claude Code | f100-12140662 | 30 of 30 | 173.9 s | 0 |
 | GPT-6.2 Sol | a ChatGPT plan, through Codex | f100-12140662 | 30 of 30 | 193 s | 0 |
 | Grok 4.7 | a Grok plan, through Grok Build | f100-12140662 | 30 of 30 | 182.1 s | 1 |
 | GPT-6 Luna | a ChatGPT plan, through Codex | f100-12140662 | 27 of 30 | 618.3 s | 41 |
@@ -386,7 +389,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | **SwoopDive 0.10** | Claude Sonnet 5.6 | **30 of 30**, the longer test of today | 201 s | **0** | 8 of 9 in 169 s, the miss was [our mistake](#jobs-in-real-apps); a version shortly before: 9 of 9 in 238 s |
 | **SwoopDive 0.10** | Claude Opus 5.6 | **30 of 30**, the longer test of today | 202 s | **0** | 9 of 9 in 238 s |
 | **SwoopDive 0.9.2** | Claude Sonnet 5.6 | 25 of 26 | **236 s** | **0** | – |
-| **SwoopDive 0.10.1** | Claude Sonnet 5.6, on a Claude plan | **30 of 30**, the longer test | **174 s** | **0** | – |
+| **SwoopDive 0.10.1** | Claude Sonnet 5.6, on a Claude plan | **30 of 30**, the longer test | **166 s** (174 s the run before) | **0** | – |
 | **SwoopDive 0.10.1** | GPT-6.2 Sol, on a ChatGPT plan | **30 of 30**, the longer test | 193 s | **0** | – |
 | **SwoopDive 0.10.1** | Grok 4.7, on a Grok plan | **30 of 30**, the longer test | 182 s | 1 | – |
 | ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
@@ -628,7 +631,7 @@ A game is played to win and to its end; after a loss it starts again if you want
 
 - **Many games do not allow it.** [Riot Games](https://support.riotgames.com/en-us/riot/events/third-party-applications) (League of Legends) and [Activision](https://support.activision.com/codpolicy) (Call of Duty), for example, suspend or ban accounts for it. You know the rules of your game, and it is your account.
 - **It does not get round a game's protection against programs.** When that stops it, it leaves it alone and tells you.
-- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own).
+- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own). To go is not to win: with Claude Sonnet 5.6, on one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three.
 
 ### Memory
 
@@ -648,7 +651,7 @@ The talk of the last 8 hours is remembered as well, as a part of the history: "i
 
 | AI | What we can say |
 | --- | --- |
-| **Claude Sonnet 5.6** | Recommended. The quickest: all 30 random pages in 174 s, and the 26 of before in 148 s and in 167 s, no wrong click |
+| **Claude Sonnet 5.6** | Recommended. The quickest: all 30 random pages in 174 s and in 166 s, and the 26 of before in 148 s and in 167 s, no wrong click |
 | **Claude Opus 5.6** | Recommended. 77 of 78 random pages in three runs, one wrong click |
 | **GPT-6.2 Sol** | Recommended. All 30 random pages in 193 s on a ChatGPT plan through Codex, no wrong click; with a key all 26 in 232 s (one run each) |
 | **Grok 4.7** | Recommended. All 30 random pages in 182 s on a Grok plan through Grok Build, one wrong click (one run) |
@@ -721,7 +724,7 @@ Also off until you turn it on, under *Settings, SwoopDive talks back*: never, wh
 
 - **Ten natural voices**, five female and five male, in 31 languages: Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian,
   Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
-- **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there.
+- **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there, measured alone. In a live scene with the AI it began to speak 1.2 to 2.2 s after the end of a job.
 - **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads, if your system has one for that language. If it has none, SwoopDive tells you so once and shows its answers in writing.
 - **It is a computer's voice, not a person's.** The voices are Supertonic 3 by Supertone, under the Open RAIL-M licence. It forbids, among other things, to deceive or harass people with them or to pretend to be somebody without their consent. The app shows that before the download, and the
   whole text is in [app/licenses](app/licenses/supertonic-3-openrail-m.txt).

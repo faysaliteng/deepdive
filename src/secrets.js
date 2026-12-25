@@ -5,11 +5,16 @@
  * the user can tell which one is meant.
  */
 const KINDS = ['password', 'passwort', 'kennwort', 'passcode', 'passphrase', 'passwd', 'pwd', 'mot de passe', 'contraseña', 'senha', 'palavra-passe', 'wachtwoord', 'hasło', 'şifre', 'parola', 'пароль', '密码', '密碼', 'パスワード', '비밀번호', 'كلمة المرور', 'كلمة السر', 'পাসওয়ার্ড', 'पासवर्ड',
-  'pin(?: code)?', '(?:one[- ]time|verification|security|login|sms|2fa|authentication) code', 'otp'].join('|');
+  'pin(?: code)?', '(?:one[- ]time|verification|security|login|sms|2fa|authentication) code', 'otp', 'पिन(?:[ -]?कोड)?', 'পিন(?:[ -]?কোড)?'].join('|');
 const IS = 'is|ist|lautet|est|es|è|é|to|jest|это|হলো|है';
 const SPEAKS = new RegExp(`(?:^|[^\\p{L}])(?:${KINDS})(?![\\p{L}])`, 'iu');
 const GIVEN = new RegExp(`((?:^|[^\\p{L}])(?:${KINDS}))(\\s*[:=：]\\s*|\\s+(?:${IS})\\s*:?\\s+|\\s+)(["'“„«]?)([^\\s"'”“»]+)`, 'giu');
 const DOTS = '••••';
+/** "The password of the router is blue77sky", "PIN for my card: 4821": its thing stands between. What follows has to look like one (a digit or a sign in it), or stand in quotes. */
+const OF = 'of|for|to|from|on|für|von|vom|zum|zur|des|der|de|del|du|da|do|di|della|pour|para|per|voor|van|dla|do|для|от';
+const FAR = new RegExp(`((?:^|[^\\p{L}])(?:${KINDS})\\s+(?:${OF})\\s+(?:[\\p{L}\\p{M}\\p{N}'’.-]+\\s+){0,4}?[\\p{L}\\p{M}\\p{N}'’.-]+(?:\\s*[:=：]\\s*|\\s+(?:${IS})\\s*:?\\s+))(["'“„«]?)([^\\s"'”“»]+)`, 'giu');
+const code = (v) => v.length >= 4 && /[\d]|[^\p{L}\p{M}\d.,;:!?'’/-]/u.test(v);
+const far = (words) => [...String(words || '').matchAll(FAR)].map((m) => ({ m, v: m[3].replace(/[.,;)]+$/, '') })).filter(({ m, v }) => v && !covered(v) && (m[2] || code(v)));
 
 /** Do these words speak of a password or a code at all? */
 const speaks = (words) => SPEAKS.test(String(words || ''));
@@ -43,7 +48,15 @@ function rows(text) {
     if (Object.hasOwn(TWICE, w.toLowerCase())) { times = TWICE[w.toLowerCase()]; continue; } times = 0;
     if (row && !(/^[\s.,;:/|·–—-]{1,4}$/.test(w) && !gap++)) row = null;
   }
-  return out;
+  return out.flatMap((r) => (r.digits.length < 15 || r.digits.length > 17 ? [r] : apart(t, r)));
+}
+/** "411001, 98765 43210": the code of a place and a telephone number behind a comma are two rows, not a card number of sixteen digits. */
+function apart(t, row) {
+  const cut = [...t.slice(row.from, row.to).matchAll(/[,;|\n]/g)]; if (cut.length !== 1) return [row];
+  const at = row.from + cut[0].index; const [a, b] = [rows(t.slice(row.from, at)), rows(t.slice(at + 1, row.to))]; if (a.length !== 1 || b.length !== 1) return [row];
+  const [code, tel] = a[0].digits.length < b[0].digits.length ? [a[0], b[0]] : [b[0], a[0]]; const steps = tel.ends.map(([n], i) => n - (i ? tel.ends[i - 1][0] : 0));
+  if (!/^\d{5,6}$/.test(code.digits) || !/^\d{10,11}$/.test(tel.digits) || (steps[0] === 4 && steps[1] === 4)) return [row]; // groups of four are a card's
+  const moved = (r, by) => ({ from: r.from + by, to: r.to + by, digits: r.digits, ends: r.ends.map(([n, e]) => [n, e + by]) }); return [moved(a[0], row.from), moved(b[0], at + 1)];
 }
 const CARD = /^(?:4\d{12}(?:\d{3}){0,2}|(?:5[1-5]|2[2-7])\d{14}|3[47]\d{13}|3(?:0[0-5]|[68]\d)\d{11}|(?:35|6\d|50|5[6-9])\d{11,17})$/;
 /** The card numbers in these words: [{ from, to, digits }]. What stands right behind one in the same row (its date, its code) belongs to it. */
@@ -61,6 +74,12 @@ const checks = (text) => { const t = String(text || ''); const all = rows(t); re
 
 /** The code of a place is no secret: "PIN code" in an Indian address, "postal code", "Postleitzahl". What is asked for together with an address, a city or a telephone number is that one. */
 const POST = /(?:pin|पिन|পিন)[ -]?(?:code|कोड|কোড)?(?=[^?？।]{0,80}(?:address|city|town|street|phone|mobile|पता|पते|शहर|मोबाइल|फ़ोन|फोन|ঠিকানা|শহর|মোবাইল|ফোন))|(?<=(?:address|city|town|street|phone|mobile|पता|पते|शहर|मोबाइल|फ़ोन|फोन|ঠিকানা|শহর|মোবাইল|ফোন)[^?？।]{0,80})(?:pin|पिन|পিন)[ -]?(?:code|कोड|কোড)?|\b(?:postal|post|zip|area|country)[ -]?codes?\b/giu;
+/** "12 Gandhi Road, Pune, PIN 411001": six digits behind "PIN" in an address are the code of a place, unless it is the PIN of something that has one (a phone, a card, a door). */
+const ADDRESS = /(?<![\p{L}\p{M}])(?:address|city|town|street|road|lane|nagar|पता|पते|शहर|रोड|सड़क|मार्ग|नगर|गली|ঠিকানা|শহর|রোড|সড়ক|নগর)(?![\p{L}\p{M}])/iu;
+const LOCKED = /(?:phone|mobile|cell|sim|bank|card|atm|door|gate|lock|safe|app|account|login|sign|tablet|laptop|computer|my|your|our|फ़ोन|फोन|मोबाइल|बैंक|कार्ड|खाते|खाता|मेरा|मेरी|ফোন|মোবাইল|ব্যাংক|কার্ড|আমার)/iu;
+const place = (t, at, kind, link, value) => { const end = at + kind.length; const next = t.slice(end + link.length + value.length, end + link.length + value.length + 40);
+  return /(?:^|[^\p{L}])(?:pin|पिन|পিন)[ -]?(?:code|कोड|কোড)?$/iu.test(kind) && /^\p{Nd}{6}$/u.test(value) && !LOCKED.test(t.slice(Math.max(0, at - 25), at)) && !/of|for|का|এর/iu.test(link)
+    && (ADDRESS.test(t.slice(Math.max(0, at - 80), at)) || /(?:code|कोड|কোড)$/iu.test(kind) && /^[\s,.;]{1,3}(?:है,? )?(?:and |और |এবং )?(?:mobile|phone|telephone|tel|मोबाइल|फ़ोन|फोन|মোবাইল|ফোন)[^\n]{0,14}\p{Nd}{5}[ -]?\p{Nd}{5}/iu.test(next)); };
 /** The user was asked for something secret, and these words are the answer: "What is the password?" – "blue 77 sky". Which parts of it are to be covered. */
 function answered(question, words) {
   const q = String(question || '').replace(POST, ' '); CVV.lastIndex = 0; const code = CVV.test(q); CVV.lastIndex = 0; if (!/[?？؟]|:\s*$/.test(q) || !(code || speaks(q))) return []; const t = String(words || '').trim(); if (!t || t.length > 120) return [];
@@ -77,18 +96,20 @@ function hide(words, known = []) {
   // A card number that was misheard has a digit too many or too few and passes no test; where a card is spoken of, a long row of digits is one all the same.
   if (CARD_WORD.test(out)) for (const r of rows(out).filter((x) => x.digits.length >= 12 && x.digits.length <= 21).reverse()) out = `${out.slice(0, r.from)}${DOTS}${out.slice(r.to)}`;
   for (const k of known) if (k && k.length >= 3) out = /^\d{3,6}$/.test(k) ? out.replace(new RegExp(`(?<!\\d)${k}(?!\\d)`, 'g'), DOTS) : out.split(k).join(DOTS); // a short code is not looked for inside longer numbers
+  for (const { m, v } of far(out).reverse()) { const at = m.index + m[1].length + m[2].length; out = out.slice(0, at) + DOTS + out.slice(at + v.length); }
   return out.replace(GIVEN, (all, kind, link, quote, value, at) => {
     const tail = (/[.,;)]+$/.exec(value) || [''])[0]; const v = tail ? value.slice(0, -tail.length) : value;
     // "the password and sign in" gives none: without "is", ":" or quotes it takes a digit or a sign to look like one.
     const looks = (/\S/.test(link) && !/^\s+to\s+$/i.test(link)) || quote || (v.length >= 4 && /[\d]|[^\p{L}\p{M}\d.,;:!?'’-]/u.test(v));
     // "I did not type your card, code or password: this mail is a scam" gives none either: somebody says that there is none, and a sentence goes on.
+    if (place(out, at, kind, link, v)) return all;
     if (!quote && /^[\p{L}\p{M}'’-]+$/u.test(v) && !tail && DENIES.test(out.slice(0, at)) && /^\s+[\p{L}\p{M}]+\s+[\p{L}\p{M}]+/u.test(out.slice(at + all.length))) return all;
     return !v || !looks ? all : `${kind}${link}${quote}${DOTS}${tail}`;
   });
 }
 
 /** The passwords, codes and card numbers that stand in these words. */
-const given = (words) => { const t = String(words || ''); return [...[...t.matchAll(GIVEN)].filter(([all]) => hide(all) !== all).map((m) => m[4].replace(/[.,;)]+$/, '')), ...cards(t).map((c) => c.digits), ...checks(t).flatMap((r) => [...new Set([t.slice(r.from, r.to), r.digits])])]; };
+const given = (words) => { const t = String(words || ''); return [...[...t.matchAll(GIVEN)].filter((m) => hide(m[0]) !== m[0] && !place(t, m.index, m[1], m[2], m[4].replace(/[.,;)]+$/, ''))).map((m) => m[4].replace(/[.,;)]+$/, '')), ...far(t).map(({ v }) => v), ...cards(t).map((c) => c.digits), ...checks(t).flatMap((r) => [...new Set([t.slice(r.from, r.to), r.digits])])]; };
 
 /** Do these words give a card, its number or the code on it? */
 const paysWith = (words) => cards(words).length > 0 || checks(words).length > 0;

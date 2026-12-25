@@ -79,7 +79,7 @@ async function main(argv) {
   openPage(`http://127.0.0.1:${s.port}/${office ? 'work' : 'start'}.html?${q}`, own.browser); await new Promise((r) => setTimeout(r, 3000));
   const over = (x) => x.k === (office ? 'finish' : 'all'); let child = null; let said = '';
   if (!byHand) {
-    for (let i = 0; i < 60 && !inFront(s.told); i++) await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < (s.told.length ? 60 : 300) && !inFront(s.told); i++) await new Promise((r) => setTimeout(r, 200)); // a browser that was not open yet can take most of a minute
     if (!inFront(s.told)) { s.close(); throw new Error('The test page did not come to the front, so the test was not started: the AI would have seen another window. Close what lies over the browser and start again.'); }
     child = spawn(process.execPath, [path.join(__dirname, '..', 'bin', 'swoopdive.js'), 'run', TASKS[office ? 'office' : 'pages'], ...pass], { stdio: ['ignore', 'pipe', process.env.SWOOPDIVE_VERBOSE ? 'inherit' : 'pipe'] });
     // Whoever ends this command ends the job too, also by closing the window: nothing goes on using the mouse alone.
