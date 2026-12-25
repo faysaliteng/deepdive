@@ -141,6 +141,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   /** The color a thing without a name was told in, for a thing that has moved on by the time the hands get there. */
   const looksAt = (x, y) => { const s = shapes.filter((i) => i.size && Math.abs(i.p[0] - x) <= 3 && Math.abs(i.p[1] - y) <= 3).sort((a, b) => a.size[0] * a.size[1] - b.size[0] * b.size[1])[0]; const m = s && /^((?:light |dark )?[a-z]+) (?:box|round)/.exec(s.line); return m ? m[1] : ''; };
   const again = () => { if (kin.n < 2) return null; const s = shapes.find((i) => i.id === kin.id && i.size && (i.p[0] !== kin.p[0] || i.p[1] !== kin.p[1])); return { line: kin.line, color: kin.id.split(':')[2] || '', ...(s ? { x: s.p[0], y: s.p[1] } : {}) }; };
+  /** Buttons and menu items that bring an empty page. */
+  const NEW = /^\+?\s*(?:new|blank|empty|neu(?:e[srn]?)?|leer(?:e[srn]?)?|nouveau|nouvelle|vierge|nuevo|nueva|en blanco|novo|nova|em branco|nuovo|nuova|vuoto|nieuwe?|leeg|now[yae]|pust[ya]|нов(?:ый|ая|ое)|пуст(?:ой|ая)|нов(?:ий|а|е)|yeni|boş|जديد|جديد|नया|नई|নতুন|新規|新建|空白|새)(?![\p{L}\p{M}])/iu;
   async function send(name, args, o = {}) {
     if (!job) return say('No job is running. Call swoopdive_start first.', true);
     if (caller.pending()) { if (name !== 'look') return say('The step before is not finished; this one was not done. Call swoopdive_step with "look" to wait for it.', true); return answer(); }
@@ -236,7 +238,11 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     r.content[0].text = `Done: ${n} times. ${r.content[0].text}`; return r;
   }
   /** Steps planned on one picture: each is checked like a single one; a point only counts while the view is where it was. */
-  async function steps(list, expect = '') {
+  async function steps(list, expect = '', app = '') {
+    // What came to the front within this answer: an app that brought back an old document, or the old page because the new one is not there yet. Nobody has seen it, so what is typed next is not meant for it.
+    let fresh = app ? 'open' : ''; const titles = read.split('\n').filter((l) => /window/i.test(l)).flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((m) => m[1])); const combo = (s) => String(s.combo || '').toLowerCase().replace(/\s/g, '');
+    const unseen = (s) => (fresh && (s.action === 'type' || (s.action === 'key' && /(?:^|\+)(?:delete|backspace|del|return|enter|space)$|^(?:cmd|ctrl|primary)\+[xv]$/.test(combo(s)))) ? { unseen: { by: fresh, told: titles } } : {});
+    const after = (s) => { if (s.action === 'open') fresh = 'open'; else if (s.action === 'key' && /^(?:cmd|ctrl|primary)\+(?:shift\+|alt\+)?n$/.test(combo(s))) fresh = 'new'; else if (s.action === 'click') fresh = NEW.test(String(s.name || s.target || '').split(/\s+[>›→]\s+/).pop().trim()) ? 'new' : ''; else if (s.action === 'type') fresh = ''; };
     const live = !!list && list.live === true; // still being written: see early.js
     if (!live && (!Array.isArray(list) || !list.length || list.length > MOST)) return say(`steps must be a list of 1 to ${MOST} steps.`, true);
     const from = caller.view(); let r = null; const before = plainText(read); const given = String(expect || '').trim();
@@ -268,9 +274,9 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       const twice = next && nameOf(s) && nameOf(s) === nameOf(next) ? await looksLike() : null;
       const more = looked && s.action === 'look'; if (s.action === 'look') looked = true;
       const free = next && (!(next.if || next.unless) || along(s, next)); const there = free && s.action !== 'open' && ['click', 'drag'].includes(next.action) && next.x != null && next.y != null ? [next.x, next.y] : null;
-      r = await step(s, { ...lead(), ...(there ? { then: there } : {}), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 3000 ? { tail: true } : {}), ...(live && s.action === 'wait' && !s.text && next && !next.if && !next.unless && (next.action !== 'click' || next.x == null) ? { next: next.action === 'click' ? 'name' : next.action, nextName: next.name } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && !free ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
+      r = await step(s, { ...lead(), ...unseen(s), ...(there ? { then: there } : {}), ...(more ? { more } : {}), ...(clicks[i] ? { planned: i } : {}), ...(live && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 3000 ? { tail: true } : {}), ...(live && s.action === 'wait' && !s.text && next && !next.if && !next.unless && (next.action !== 'click' || next.x == null) ? { next: next.action === 'click' ? 'name' : next.action, nextName: next.name } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && !free ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
       if (twice && !r.isError && !r.waiting && job && !(await turned(twice))) { r = await send('look', {}); r.isError = true; r.content[0].text = `“${s.name || s.target}” was clicked and nothing on the screen changed, so it was not clicked again. ${r.content[0].text}`; }
-      shifted = column;
+      shifted = column; after(s);
       if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
     }
     if (live) {
@@ -350,7 +356,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       const own = job = { ended, over: null, tell: null }; ended.then((end) => { own.over = { end }; if (own.tell) own.tell(own.over); }); prior = { task: String(a.task), app: String(a.app || ''), status: '', at: 0 };
       const r = await answer();
       const some = live ? (await ahead.at(0)) !== undefined || first.broken : ahead && ahead.length;
-      const got = some && job && !r.isError && !r.waiting ? await steps(ahead, cut < 0 ? a.expect : '') : r; if (live) { const n = (await first.all()).length; cut = ahead.cut; if (cut >= 0 && cut < n) first.length = n; }
+      const got = some && job && !r.isError && !r.waiting ? await steps(ahead, cut < 0 ? a.expect : '', a.app || '') : r; if (live) { const n = (await first.all()).length; cut = ahead.cut; if (cut >= 0 && cut < n) first.length = n; }
       if (cut >= 0 && job && !got.isError && !got.waiting) got.content[0].text = `${got.content[0].text} Step ${cut + 1} of the ${first.length} and later were not done: a point needs a picture. Here is one; go on from it.`;
       if (given.length && a.files !== undefined && !got.isError && got.content[0]) got.content[0].text += ` The files: ${given.map((f) => `${f.path} (${userFiles.about(f)})`).join('; ')}. ${userFiles.ways(process.platform)}`;
       const old = !inWords && !got.isError ? marks.told(prior.task) : ''; if (old && got.content[0]) got.content[0].text += ` ${old}`;
