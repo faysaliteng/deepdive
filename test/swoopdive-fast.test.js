@@ -148,9 +148,36 @@ test('live: only a stop word on its own stops the job', async () => {
 });
 
 test('live: a long text goes in pieces, a short one and a terminal key by key; look with a point enlarges that part', async () => {
-  const pc = computer({ front: APP }); await pc.begin('write'); await pc.do('type', { text: 'x'.repeat(300) }); await pc.do('type', { text: 'short' });
+  const pc = computer({ front: APP, controls: [{ ...button('Letter', 100, 100), kind: 'text area', role: 'AXTextArea' }] }); await pc.begin('write'); await pc.do('type', { text: 'x'.repeat(300) }); await pc.do('type', { text: 'short' });
   const typed = pc.calls.filter((c) => c[0] === 'type').map((c) => c[1]); assert.strictEqual(typed.map((c) => c.text).join('').length, 305); assert.strictEqual(typed[0].chunks, true); assert.strictEqual(typed[0].text.length, 160); assert.ok(!typed[typed.length - 1].chunks);
   const z = await pc.do('look', { x: 400, y: 250 }); assert.strictEqual(z.zoom, true); assert.ok(z.newest_frame > 0); await pc.end();
+});
+
+test('live: a program that draws everything itself shows no field and takes one letter from each key: there a long text goes letter by letter too', async () => {
+  const none = ['AXCloseButton', 'AXMinimizeButton', 'AXFullScreenButton'].map((subrole, i) => ({ ...button('', 20 + 20 * i, 10), subrole })); const pc = computer({ front: APP, controls: none }); await pc.begin('write'); await pc.do('type', { text: 'x'.repeat(300) });
+  const typed = pc.calls.filter((c) => c[0] === 'type').map((c) => c[1]); assert.strictEqual(typed.map((c) => c.text).join('').length, 300); assert.ok(typed.every((c) => !c.chunks && c.holdMs === 5)); await pc.end();
+});
+
+/** An editor for code, as far as keys go: Return keeps the indentation of the line, and gives one step more behind a colon. */
+function editor(calls, before = '') {
+  const rows = before.split('\n'); let y = rows.length - 1; let x = rows[y].length;
+  for (const [kind, a] of calls) {
+    if (kind === 'type') for (const ch of a.text) { assert.ok(ch !== '\n'); rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x); x++; }
+    if (kind !== 'key') continue; const k = a.combo;
+    if (k === 'return') { const own = /^ */.exec(rows[y])[0]; const more = own + (/:\s*$/.test(rows[y].slice(0, x)) ? '    ' : ''); rows.splice(y + 1, 0, more + rows[y].slice(x)); rows[y] = rows[y].slice(0, x); y++; x = more.length; }
+    else if (k === 'up' || k === 'down') { const to = y + (k === 'up' ? -1 : 1); assert.ok(to >= 0 && to < rows.length, 'stays in the text'); y = to; x = Math.min(x, rows[y].length); }
+    else if (k === 'ctrl+e' || k === 'end') x = rows[y].length; else assert.fail(k);
+  }
+  return rows.join('\n');
+}
+test('live: code stands in an editor as it was written, whatever the editor indents by itself; words without indentation and a terminal are typed as ever', async () => {
+  const code = 'import bpy\nfor i in range(3):\n    if i:\n        print(i)\n\n    x = [\n        1,\n    ]\nprint("done")\n'; const hands = (pc) => pc.calls.filter((c) => c[0] === 'type' || c[0] === 'key');
+  for (const controls of [[], [{ ...button('Code', 100, 100), kind: 'text area', role: 'AXTextArea' }]]) for (const before of ['', '# mine\n', '# mine']) {
+    const pc = computer({ front: APP, controls: controls.map((c) => ({ ...c })) }); await pc.begin('write the script'); const a = await pc.do('type', { text: code }); assert.strictEqual(a.ok, true); assert.match(a.note, /console/); const b = await pc.do('type', { text: 'def f():\n    return 1' }); assert.strictEqual(b.ok, true);
+    assert.strictEqual(editor(hands(pc), before), `${before}${code}def f():\n    return 1`); await pc.end();
+  }
+  const pc = computer({ front: APP }); await pc.begin('write'); const c = await pc.do('type', { text: 'Dear Kim,\n\nsee you on Friday.\nLena' }); assert.ok(!c.note); assert.strictEqual(hands(pc).filter((x) => x[0] === 'key').length, 0); await pc.end();
+  const long = computer({ front: APP }); await long.begin('write'); assert.strictEqual((await long.do('type', { text: `a = 1\n${'    b = 2\n'.repeat(900)}` })).ok, true); assert.match((await long.do('type', { text: 'x'.repeat(12001) })).reason, /longer than 12000/); await long.end();
 });
 
 test('gate: scripts fetched and run, wiping commands and codes sent to the user in all their spellings; harmless words do not pause', () => {

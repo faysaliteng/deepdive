@@ -1325,7 +1325,7 @@ function createLiveLoop(deps = {}) {
           await follow(appInfo, false, !!inPage);
           return finish({ ok: true, via: 'drag', under });
         }
-        if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 
+        if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > LONGEST) return finish({ ok: false, reason: `longer than ${LONGEST} characters; type it in parts` }); 
           // In short parts, so Stop, the user's hand or another app coming to the front ends the typing at once.
           // A long text in an ordinary field or document goes in pieces; a terminal or a calculator gets every key by itself.
           const address = platform === 'darwin' && text.length > 12 && gate.isBrowser(appInfo) && /^https?:\/\/\S+\s?$/.test(text);
@@ -1342,13 +1342,19 @@ function createLiveLoop(deps = {}) {
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           // Into a field that can be read again the letters go as fast as the computer takes them; whether all have arrived is looked at before anything is sent.
           const own = focused && focused.inView && ((view && view.elements) || []).find((e) => e.id === focused.id);
-          const box = !long && !pid && !signs && swift && text.length > 2 && own && !own.secure && own.frame && typeof own.value === 'string' && !(appInfo && r.lame.has(appInfo.pid)) && /field|text ?area|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`) && !gate.isTerminal(appInfo) && !isCalculator(appInfo);
+          const box = !long && !pid && !signs && !/\n[ \t]+\S/.test(text) && swift && text.length > 2 && own && !own.secure && own.frame && typeof own.value === 'string' && !(appInfo && r.lame.has(appInfo.pid)) && /field|text ?area|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`) && !gate.isTerminal(appInfo) && !isCalculator(appInfo);
           if (box && r.selected) await sleep(12); // the first letter after a shortcut would still count as one
-          for (const part of long ? chunksOf(body, 160) : chunksOf(body)) {
+          // A program that draws everything itself (a 3D program, a game) shows the system no field at all, and takes one letter from each key: there pieces would lose the rest.
+          const drawn = long && platform === 'darwin' && !pid && !!view && !(focused && /text|field|web|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`)) && (view.elements || []).every((e) => OF_WINDOW.test(e.subrole || e.role || ''));
+          // An editor for code begins a new line with the indentation it thinks right, on top of what is typed. So the empty lines are made first, and each is filled where it lies.
+          const lines = /\n/.test(body) && /(?:^|\n)[ \t]+\S/.test(body) && !bar && !signs && !pid && !gate.isTerminal(appInfo) ? body.split(/\r?\n/) : null; const press = async (combo) => { if (stillGood() && !r.paused) await native.key({ combo }); };
+          if (lines) { for (let i = 1; i < lines.length; i++) await press('return'); for (let i = 1; i < lines.length; i++) await press('up'); await press(platform === 'darwin' ? 'ctrl+e' : 'end'); }
+          for (const part of lines ? lines.flatMap((l, i) => [...chunksOf(l, 160), ...(i < lines.length - 1 ? [null] : [])]) : long ? chunksOf(body, 160) : chunksOf(body)) {
             const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
+            if (part === null) { await press('down'); typed++; continue; }
             pulse();
-            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : box ? 1 : keyDelayMs, ...(box ? { holdMs: 0 } : {}), chunks: long || undefined });
+            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : box ? 1 : keyDelayMs, ...(box ? { holdMs: 0 } : drawn ? { holdMs: 5 } : {}), chunks: (long && !drawn) || undefined });
             typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
@@ -1360,7 +1366,7 @@ function createLiveLoop(deps = {}) {
             if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++;
           } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
-          r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : {}) }); }
+          r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : lines ? { note: 'The lines stand there as you wrote them, whatever the editor indents by itself; a further part begins on an empty line. In a console, where Return runs the line, this does not work: give it the code as one line.' } : {}) }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
           await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
@@ -1689,6 +1695,11 @@ function sameStep(call) {
 
 /** What is about to be typed, whole and with its line ends visible: nobody can approve a line they cannot read. */
 function cardText(t) { const s = String(t || ''); const v = s.replace(/\r?\n/g, ' ⏎ ').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '�').trim(); return v.length > 600 ? `${v.slice(0, 400)} … ${v.slice(-180)} (${s.length} characters)` : v; }
+
+/** The longest text of one step. */
+const LONGEST = 12000;
+/** What the system itself puts on a window: a program that shows no more than this draws the rest on its own. */
+const OF_WINDOW = /^AX(?:Close|Minimize|Zoom|FullScreen)Button$|^AXWindow$/;
 
 /** What lies under the middle of a control is often only its own caption: the words beside a check box, the sign on a button. */
 const caption = (el, own) => { const f = el && el.frame; const o = own && own.frame; const low = (t) => String(t || '').trim().toLowerCase(); return !!(f && o && /text|image|group/.test(el.kind) && f.x >= o.x - 2 && f.y >= o.y - 2 && f.x + f.w <= o.x + o.w + 2 && f.y + f.h <= o.y + o.h + 2 && low(own.label).includes(low(el.label))); };
