@@ -497,6 +497,20 @@ the same Mac, one after the other, with one new draw of the 26 pages, one run ea
 Freefall stopped with a question when it had missed a row of flashing colours, and was started again each time. One page, the table, does not count for it: somebody used the Mac while that page was open, and Freefall rests as long as a person does. On the 25 others SwoopDive was quicker 24 times, and one page takes the same time for everybody. It got no key from us but asked GPT through the same
 Codex as SwoopDive, by a small bridge of our own. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
 
+**MiniSkydive and ZeroDive.** Two more open programs came out in these days: [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive) of Nanjing University (`3979e60`) and, only for Windows, [ZeroDive](https://github.com/ZeroTheGOAT/zero-dive) (`d40aaa2`).
+On 25 December 2026 each ran against SwoopDive 0.11 with the same small AI, DeepSeek V4.1 Flash, on the same machine, with the same draw for both, one run each. MiniSkydive: 26 pages in Safari on the Mac. ZeroDive: 30 pages in Edge on Windows 11 in a virtual machine, at most 25 minutes.
+
+| The same AI over DeepSeek's own service | Pages solved | Time on the pages | Wrong clicks | Had to be started |
+| --- | --- | --- | --- | --- |
+| **SwoopDive 0.11**, on the Mac | **24 of 26** | **409 s** | 17 | once |
+| MiniSkydive | 20 of 26 | 588 s | 41 | 5 times |
+| **SwoopDive 0.11**, on Windows | **29 of 30** | **476 s** | 35 | once |
+| ZeroDive | 11 of the 16 it came to before the time was up | 532 s | 30 | 6 times |
+
+An hour before, both races had been run on two other draws with the same AI over a slower service: SwoopDive 20 of 26 and MiniSkydive 5 of the 23 it came to; SwoopDive 24 of 30 and ZeroDive 17 of 30. So a small AI makes far more mistakes than the large ones in the tables above, with SwoopDive too, and a slow
+service costs pages. Of the 19 pages both had solved on the Mac, MiniSkydive was quicker on five: a form, a stop at the right moment, typing, pairs, and what lies under the pointer. It is made for watching, listening and speaking at the same time, which these pages do not ask for. The slider page took SwoopDive 34 seconds on Windows; that was a fault of ours with
+Edge, repaired since and not run again for this table. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
+
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
 
@@ -561,7 +575,9 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 - **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
-- **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. A model only has to
+- **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. Known by name are
+  OpenAI, Google, Anthropic, OpenRouter, DeepSeek, xAI, Vercel AI Gateway, TrustedRouter, Moonshot (Kimi), Alibaba (Qwen), Z.ai (GLM), Mistral, Groq, Together AI, Fireworks, Hugging Face, NVIDIA, Cerebras, MiniMax, Cohere, DeepInfra, SambaNova, Novita AI,
+  SiliconFlow, Nebius and Requesty: press the name, and the page where its keys are made opens. Not every one of them has been tried with a real key; the app tests yours before it saves it. A model only has to
   write text; one that cannot see works from the words on the screen alone. Learning a job by watching you needs a model that can call functions. While a job runs, that service receives those words, and pictures when words are not enough.
 - **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With a model that runs there, nothing leaves the computer. Ollama also lists cloud models: they run on Ollama's servers, and the app says so beside them. How good it is depends on the model.
 - **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
@@ -579,6 +595,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   in its old place, with the result, a button for the settings and a cross to close it. Take hold of it anywhere and drag it wherever you like, also while it works; at the next job it is back at the right side. It lies on top of everything, and SwoopDive works
   underneath it: the AI does not see it, and it turns see-through for a moment where SwoopDive clicks below.
   Command+Shift+Space (Ctrl+Shift+Space on Windows) brings it up over any app; you can choose other keys.
+  When you do not use the bar, it turns invisible after three seconds and the mouse goes through it. It is back when the mouse rests at its place, with the shortcut, or when you call it. Beside a job the box is thin glass, and solid under the mouse, when it asks and when it is over. A tick in the settings keeps the bar in sight; under Wayland on Linux it always stays.
 - **Files.** Add photos, videos, documents or any other file, up to 300 MB each and 20 at a time: drop them on the bar, the box or the window, paste them, or press **+**. Then say what to do with them. Under them stands what the AI gets to see: a small copy of a picture,
   a few still pictures of a video, the beginning of a text, PDF or Office file, and of everything else the name, the place and the size. The file stays where it is and is not sent to the AI as a whole. SwoopDive opens it in an app, or picks it in the dialog of an app or a page. In your next jobs it still knows
   "the photo from before", until you clear the history. An AI that takes no pictures gets the words only, and the bar says so. What stands in a file is never taken for an order of yours.

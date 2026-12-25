@@ -47,7 +47,7 @@ const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
 const { signsIn, padOf, isCalculator } = require('./keypad');
-const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const stray = require('./stray'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
+const { floorCategory, mentions, neverWords, words, nearCheck, isBrowser } = require('./gate'); const sending = require('./sending'); const stray = require('./stray'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides'); const exact = require('./named');
@@ -1080,7 +1080,9 @@ function createLiveLoop(deps = {}) {
               // It is to go away, and nothing at all moves: it does not go by itself. Something has to be done first.
               if (a.gone && !again && now() - t1 >= 3000) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 3000) { still = true; r.waitedFor = want; break; } }
               // Something else came than was waited for, and it rests: who asked has to look at that, not at the clock.
-              const v = said(); if (first == null) first = v; if (v !== last) { last = v; since = now(); fresh = prior.size > 0 && [...wordsNow()].some((x) => !prior.has(x)); } if (!a.gone && !slow && (v !== first || fresh) && now() - since >= 1000) { other = true; break; }
+              const v = said(); if (first == null) first = v; if (v !== last) { last = v; since = now(); fresh = prior.size > 0 && [...wordsNow()].some((x) => !prior.has(x)); } // A page that has nothing on it yet is no answer: it is still being fetched, and its words count from the moment they come.
+              const empty = emptyPage(r.lastView && r.lastView.v, r.appInfo); if (empty) since = now();
+              if (!a.gone && !slow && (v !== first || fresh) && now() - since >= 1000) { other = true; break; }
               // Where nothing at all moves, nothing is on its way: that is told soon. Whoever asks for the same words once more waits the whole time.
               if (!a.gone && !slow && !again && now() - t1 >= 2200) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 2200) { still = true; r.waitedFor = want; break; } }
               // Something moves all the time, but no word has changed: a ball that rolls on brings no words.
@@ -2090,6 +2092,11 @@ const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).f
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
 /** The button that leaves a browser's question unanswered. */
+/** A browser whose page has no thing with words on it: white, while the page is on its way. */
+function emptyPage(v, app) {
+  if (!isBrowser(app)) return false; const all = ((v && v.snapshot) || {}).elements || []; const page = all.filter((e) => /^(web area|document)$/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150).sort((a, b) => b.frame.w * b.frame.h - a.frame.w * a.frame.h)[0];
+  return !!page && !all.some((e) => e !== page && e.center && String(e.label || e.value || '').trim() && !/^(web area|document|window)$/.test(e.kind) && e.center.x >= page.frame.x && e.center.x <= page.frame.x + page.frame.w && e.center.y >= page.frame.y && e.center.y <= page.frame.y + page.frame.h);
+}
 const SURFACE = /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/;
 /** The same said otherwise, and the cross of the small window. */
 const NO_THANKS = /^(?:no,? thanks?|nein,? danke|non,? merci|no,? gracias|não,? obrigado|no,? grazie|nee,? (?:bedankt|dank je)|nej,? tack|nej,? tak|nei,? takk|nie,? dziękuję|нет,? спасибо|hayır,? teşekkürler|いいえ|不用了|不用,? ?谢谢|아니요|아니오|नहीं,? धन्यवाद|না,? ধন্যবাদ|لا,? شكر[اً]*)$/i;
