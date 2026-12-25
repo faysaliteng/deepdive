@@ -40,6 +40,9 @@ jobs:
         run: npm run build:helper && npm test
       - name: The Linux helper, and all tests on that desktop
         if: runner.os == 'Linux'
+        # Without a graphics card the pages of the window take a quarter of an hour in five languages. Here it is Arabic, which runs the other way; the Mac measures all.
+        env:
+          TONGUE: ar
         run: |
           npm run build:helper:linux -- ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
           (cd native/computer-helper-linux/helper && go vet . && sh ../../../scripts/linux-desk.sh go test .)
