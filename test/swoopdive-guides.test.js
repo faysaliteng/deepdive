@@ -15,8 +15,8 @@ test('guides: every file can be read, is short, and bears its own name', () => {
 
 test('guides: only the one of the program a job names is told, and an everyday word is no program', () => {
   const g = createGuides({ platform: 'darwin' }); const of = (t) => g.named(t).map((x) => x.id);
-  assert.deepStrictEqual(of('Make a head in Blender and save it'), ['blender']); assert.deepStrictEqual(of('Edit my photo in photoshop'), ['photoshop']); assert.deepStrictEqual(of('Open Notes and write a list'), ['notes']); assert.deepStrictEqual(of('Send Eva a message in Slack'), ['slack']);
-  for (const t of ['take notes in the meeting', 'how are the numbers', 'answer the mail', 'open the pages one after the other', 'what is the signal here', 'make it a blend']) assert.deepStrictEqual(of(t), [], t);
+  assert.deepStrictEqual(of('Make a head in Blender and save it'), ['blender']); assert.deepStrictEqual(of('Edit my photo in photoshop'), ['photoshop']); assert.deepStrictEqual(of('Open Notes and write a list'), ['notes']); assert.deepStrictEqual(of('Send Eva a message in Slack'), ['slack']); assert.deepStrictEqual(of('Make three slides in Keynote'), ['keynote']); assert.deepStrictEqual(of('Make a talk in Google Slides'), ['google-slides']); assert.deepStrictEqual(of('Add up the costs in Sheets'), ['google-sheets']);
+  for (const t of ['take notes in the meeting', 'how are the numbers', 'answer the mail', 'open the pages one after the other', 'what is the signal here', 'make it a blend', 'a talk with three slides about our garden', 'put the docs on my drive', 'print both sheets']) assert.deepStrictEqual(of(t), [], t);
   const j = g.forJob('Make a head in Blender'); const a = j.start(); assert.match(a, /^How Blender is used quickly/); assert.ok(a.length < 3500); assert.strictEqual(j.front('Blender'), '', 'told once'); assert.match(j.front('Finder'), /^How Finder is used/); assert.strictEqual(j.front('A program nobody knows'), ''); assert.match(j.panel(), /file/i); assert.strictEqual(j.panel(), '');
 });
 

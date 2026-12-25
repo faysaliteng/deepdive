@@ -50,7 +50,7 @@ const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
-const { createTempMail } = require('./tempmail');
+const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides');
 
 const POINT = { x: { type: 'number' }, y: { type: 'number' }, frame_id: { type: 'number' } };
 const TOOLS = deep([
@@ -169,7 +169,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, fence = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, fence = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
@@ -375,7 +375,7 @@ function createLiveLoop(deps = {}) {
       if (!region) frameMeta = meta;
       r.frames.set(id, { asOf, meta, closer: !!region, pic: fr.frameId });
       if (r.frames.size > 60) r.frames.delete(r.frames.keys().next().value);
-      r.session.sendFrame(fr.jpeg, { frameId: id, capturedAt: fr.capturedAt, width: meta.width, height: meta.height, originX: meta.originX, originY: meta.originY, scale: meta.scale });
+      r.session.sendFrame(fr.jpeg, { frameId: id, capturedAt: fr.capturedAt, width: meta.width, height: meta.height, originX: meta.originX, originY: meta.originY, scale: meta.scale, ...(r.session.backend === 'caller' ? { where: placeIn(snap) } : {}) }); // for the tools in this process; no page and no title goes to a service with a picture
       lastSentFrame = id; lastSentAt = now(); lastSeen = seen(st); lastPic = region ? 0 : Number(fr.frameId) || 0; r.framesSent++; r.timing.frames++;
       emit({ type: 'swoopdive', kind: 'frame', runId: r.runId, frameId: id, masked: mask.length });
       if (region && !r.session.pictureFirst) { try { r.session.sendText(`Frame ${id} is the enlarged part (${meta.width}×${meta.height} pixels, its own coordinates).`, { respond: false }); } catch (_) {} }
@@ -1002,7 +1002,7 @@ function createLiveLoop(deps = {}) {
             }
             if (slow) label('');
             const met = there !== !!a.gone;
-            return finish({ ok: met, waitedMs: now() - t1, reason: met ? undefined : still && a.gone ? `"${want}" is still on the screen, and nothing has moved for 3 s: it does not go by itself` : other ? `"${want}" is not on the screen; something else came up and rests` : still ? `"${want}" is not on the screen, and nothing has come up for ${Math.round((now() - t1) / 100) / 10} s: something is still missing before it. To wait longer, wait for it once more` : `"${want}" is ${a.gone ? 'still' : 'not'} on the screen after ${now() - t1} ms` });
+            return finish({ ok: met, waitedMs: now() - t1, reason: met ? undefined : still && a.gone ? `"${want}" is still on the screen, and nothing has moved for 3 s: it does not go by itself` : other ? `"${want}" is not on the screen; something else came up and rests` : still ? `"${want}" is not on the screen, and nothing has come up for ${Math.round((now() - t1) / 100) / 10} s: something is still missing before it. To wait longer, wait for it once more` : `"${want}" is ${a.gone ? 'still' : 'not'} on the screen after ${now() - t1} ms; what was started before may still be going on, so do not start it again: look, or wait once more` });
           }
           // Ten seconds and more are asked for something that takes its time: the screen moves all the while, so a change does not end it; five still seconds do.
           if (Number(a.ms) >= 10000 && !a.full) {
@@ -1678,7 +1678,9 @@ function createLiveLoop(deps = {}) {
         unsub = monitor.on(hand);
       }
       await sendFrame(true);
-      r.session.sendText(startText({ frameId: lastSentFrame, task: r.task, wish: String(wish || '').slice(0, 20000), app: (r.appInfo && r.appInfo.name) || app, width: frameMeta.width, height: frameMeta.height, coords }));
+      // A live model hears of the program the job names, or begins in, with its first message; a caller of the tools hears it from them.
+      const guide = guides && r.session.backend !== 'caller' ? guides.forJob(r.task, { more: () => '' }) : null; const how = guide ? [guide.start(), app ? guide.at(placeIn(engine && engine.last && engine.last())) : ''].filter(Boolean).join('\n\n') : '';
+      r.session.sendText(startText({ frameId: lastSentFrame, task: r.task, wish: [String(wish || '').slice(0, 20000), how].filter(Boolean).join('\n'), app: (r.appInfo && r.appInfo.name) || app, width: frameMeta.width, height: frameMeta.height, coords }));
       if (r.held) r.endWith = { status: 'handover', message: HELD };
       frameLoop();
       while (stillGood()) {
