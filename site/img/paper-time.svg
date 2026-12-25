@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 243 187" width="243" height="187" font-family="Helvetica, Arial, sans-serif" role="img"><title>Where the time goes in fourteen whole runs of thirty pages, in seconds</title><defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.6L8 4L0 7.4Z" fill="#14181f"/></marker><pattern id="hatch" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.2" height="3.2" fill="#fff"/><rect width="1.1" height="3.2" fill="#14181f"/></pattern></defs><rect width="243" height="187" fill="#fff"/>
+<rect x="2" y="1.5" width="8" height="6.5" fill="#fff" stroke="#14181f" stroke-width="0.6"/>
+<text x="13" y="7" font-size="7.3" fill="#14181f">until the first word</text>
+<rect x="93" y="1.5" width="8" height="6.5" fill="#0b3a70" stroke="#14181f" stroke-width="0.6"/>
+<text x="104" y="7" font-size="7.3" fill="#14181f">writing</text>
+<rect x="137.2" y="1.5" width="8" height="6.5" fill="#8593a6" stroke="#14181f" stroke-width="0.6"/>
+<text x="148.2" y="7" font-size="7.3" fill="#14181f">hands and waits</text>
+<rect x="2" y="11.5" width="8" height="6.5" fill="url(#hatch)" stroke="#14181f" stroke-width="0.6"/>
+<text x="13" y="17" font-size="7.3" fill="#14181f">reflexes</text>
+<rect x="49.8" y="11.5" width="8" height="6.5" fill="#d5dce5" stroke="#14181f" stroke-width="0.6"/>
+<text x="60.8" y="17" font-size="7.3" fill="#14181f">settle and read</text>
+<text x="59" y="31" font-size="7" text-anchor="end" fill="#14181f">0.10.0 Opus</text>
+<rect x="62" y="24" width="53.73" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="88.86" y="30.8" font-size="7" text-anchor="middle" fill="#14181f">83</text>
+<rect x="115.73" y="24" width="4.43" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="120.16" y="24" width="38.41" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="139.37" y="30.8" font-size="7" text-anchor="middle" fill="#14181f">59</text>
+<rect x="158.57" y="24" width="17.55" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="162.75" y="25.2" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="167.35" y="30.8" font-size="7" text-anchor="middle" fill="#14181f">27</text>
+<rect x="176.12" y="24" width="27.39" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="189.82" y="30.8" font-size="7" text-anchor="middle" fill="#14181f">42</text>
+<text x="206.01" y="31" font-size="7" font-weight="bold" fill="#14181f">217</text>
+<text x="59" y="42.5" font-size="7" text-anchor="end" fill="#14181f">0.10.0 Sonnet</text>
+<rect x="62" y="35.5" width="45.73" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="84.86" y="42.3" font-size="7" text-anchor="middle" fill="#14181f">70</text>
+<rect x="107.73" y="35.5" width="7.22" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="114.95" y="35.5" width="33.86" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="131.88" y="42.3" font-size="7" text-anchor="middle" fill="#14181f">52</text>
+<rect x="148.81" y="35.5" width="18.58" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="153.5" y="36.7" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="158.1" y="42.3" font-size="7" text-anchor="middle" fill="#14181f">29</text>
+<rect x="167.38" y="35.5" width="39.43" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="187.1" y="42.3" font-size="7" text-anchor="middle" fill="#14181f">61</text>
+<text x="209.32" y="42.5" font-size="7" font-weight="bold" fill="#14181f">223</text>
+<text x="59" y="54" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Grok</text>
+<rect x="62" y="47" width="34.82" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="79.41" y="53.8" font-size="7" text-anchor="middle" fill="#14181f">53</text>
+<rect x="96.82" y="47" width="6.83" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="103.65" y="47" width="29.79" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="118.54" y="53.8" font-size="7" text-anchor="middle" fill="#14181f">46</text>
+<rect x="133.44" y="47" width="18.86" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="138.27" y="48.2" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="142.87" y="53.8" font-size="7" text-anchor="middle" fill="#14181f">29</text>
+<rect x="152.3" y="47" width="41.61" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="173.1" y="53.8" font-size="7" text-anchor="middle" fill="#14181f">64</text>
+<text x="196.41" y="54" font-size="7" font-weight="bold" fill="#14181f">203</text>
+<text x="59" y="65.5" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Sonnet</text>
+<rect x="62" y="58.5" width="34.95" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="79.47" y="65.3" font-size="7" text-anchor="middle" fill="#14181f">54</text>
+<rect x="96.95" y="58.5" width="5.49" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="102.44" y="58.5" width="28.55" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="116.71" y="65.3" font-size="7" text-anchor="middle" fill="#14181f">44</text>
+<rect x="130.99" y="58.5" width="18.5" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="135.64" y="59.7" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="140.24" y="65.3" font-size="7" text-anchor="middle" fill="#14181f">28</text>
+<rect x="149.49" y="58.5" width="39.17" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="169.07" y="65.3" font-size="7" text-anchor="middle" fill="#14181f">60</text>
+<text x="191.16" y="65.5" font-size="7" font-weight="bold" fill="#14181f">195</text>
+<text x="59" y="77" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Sonnet</text>
+<rect x="62" y="70" width="31.62" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="77.81" y="76.8" font-size="7" text-anchor="middle" fill="#14181f">49</text>
+<rect x="93.62" y="70" width="5.93" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="99.55" y="70" width="32.75" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="115.92" y="76.8" font-size="7" text-anchor="middle" fill="#14181f">50</text>
+<rect x="132.3" y="70" width="18.42" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="136.91" y="71.2" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="141.51" y="76.8" font-size="7" text-anchor="middle" fill="#14181f">28</text>
+<rect x="150.72" y="70" width="32.94" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="167.19" y="76.8" font-size="7" text-anchor="middle" fill="#14181f">51</text>
+<text x="186.16" y="77" font-size="7" font-weight="bold" fill="#14181f">187</text>
+<text x="59" y="88.5" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Sonnet</text>
+<rect x="62" y="81.5" width="31.42" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="77.71" y="88.3" font-size="7" text-anchor="middle" fill="#14181f">48</text>
+<rect x="93.42" y="81.5" width="5.83" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="99.25" y="81.5" width="30.24" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="114.37" y="88.3" font-size="7" text-anchor="middle" fill="#14181f">46</text>
+<rect x="129.49" y="81.5" width="18.61" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="134.2" y="82.7" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="138.8" y="88.3" font-size="7" text-anchor="middle" fill="#14181f">29</text>
+<rect x="148.1" y="81.5" width="36.78" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="166.49" y="88.3" font-size="7" text-anchor="middle" fill="#14181f">57</text>
+<text x="187.38" y="88.5" font-size="7" font-weight="bold" fill="#14181f">189</text>
+<text x="59" y="100" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Sonnet</text>
+<rect x="62" y="93" width="35.43" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="79.72" y="99.8" font-size="7" text-anchor="middle" fill="#14181f">54</text>
+<rect x="97.43" y="93" width="5.27" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="102.7" y="93" width="30.86" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="118.13" y="99.8" font-size="7" text-anchor="middle" fill="#14181f">47</text>
+<rect x="133.57" y="93" width="16.6" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="137.27" y="94.2" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="141.87" y="99.8" font-size="7" text-anchor="middle" fill="#14181f">26</text>
+<rect x="150.17" y="93" width="39.69" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="170.01" y="99.8" font-size="7" text-anchor="middle" fill="#14181f">61</text>
+<text x="192.36" y="100" font-size="7" font-weight="bold" fill="#14181f">196</text>
+<text x="59" y="111.5" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Sonnet</text>
+<rect x="62" y="104.5" width="50.52" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="87.26" y="111.3" font-size="7" text-anchor="middle" fill="#14181f">78</text>
+<rect x="112.52" y="104.5" width="6.43" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="118.95" y="104.5" width="32.38" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="135.15" y="111.3" font-size="7" text-anchor="middle" fill="#14181f">50</text>
+<rect x="151.34" y="104.5" width="14.27" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="153.87" y="105.7" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="158.47" y="111.3" font-size="7" text-anchor="middle" fill="#14181f">22</text>
+<rect x="165.6" y="104.5" width="36.24" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="183.72" y="111.3" font-size="7" text-anchor="middle" fill="#14181f">56</text>
+<text x="204.34" y="111.5" font-size="7" font-weight="bold" fill="#14181f">215</text>
+<text x="59" y="123" font-size="7" text-anchor="end" fill="#14181f">0.11.0 Sonnet</text>
+<rect x="62" y="116" width="43.87" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="83.94" y="122.8" font-size="7" text-anchor="middle" fill="#14181f">67</text>
+<rect x="105.87" y="116" width="5.26" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="111.13" y="116" width="26.17" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="124.21" y="122.8" font-size="7" text-anchor="middle" fill="#14181f">40</text>
+<rect x="137.3" y="116" width="16.54" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="140.97" y="117.2" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="145.57" y="122.8" font-size="7" text-anchor="middle" fill="#14181f">25</text>
+<rect x="153.84" y="116" width="33.06" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="170.37" y="122.8" font-size="7" text-anchor="middle" fill="#14181f">51</text>
+<text x="189.4" y="123" font-size="7" font-weight="bold" fill="#14181f">192</text>
+<text x="59" y="134.5" font-size="7" text-anchor="end" fill="#14181f">0.11.0 Sonnet</text>
+<rect x="62" y="127.5" width="46.84" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="85.42" y="134.3" font-size="7" text-anchor="middle" fill="#14181f">72</text>
+<rect x="108.84" y="127.5" width="6.33" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="115.17" y="127.5" width="29.75" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="130.05" y="134.3" font-size="7" text-anchor="middle" fill="#14181f">46</text>
+<rect x="144.93" y="127.5" width="16.84" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="148.75" y="128.7" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="153.35" y="134.3" font-size="7" text-anchor="middle" fill="#14181f">26</text>
+<rect x="161.77" y="127.5" width="39.48" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="181.51" y="134.3" font-size="7" text-anchor="middle" fill="#14181f">61</text>
+<text x="203.75" y="134.5" font-size="7" font-weight="bold" fill="#14181f">214</text>
+<text x="59" y="146" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Sonnet †</text>
+<rect x="62" y="139" width="42.21" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="83.11" y="145.8" font-size="7" text-anchor="middle" fill="#14181f">65</text>
+<rect x="104.21" y="139" width="6.49" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="110.71" y="139" width="53.84" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="137.63" y="145.8" font-size="7" text-anchor="middle" fill="#14181f">83</text>
+<rect x="164.55" y="139" width="15.14" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="167.52" y="140.2" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="172.12" y="145.8" font-size="7" text-anchor="middle" fill="#14181f">23</text>
+<rect x="179.69" y="139" width="44.66" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="202.02" y="145.8" font-size="7" text-anchor="middle" fill="#14181f">69</text>
+<text x="226.85" y="146" font-size="7" font-weight="bold" fill="#14181f">249</text>
+<text x="59" y="157.5" font-size="7" text-anchor="end" fill="#14181f">0.10.1 Sonnet *</text>
+<rect x="62" y="150.5" width="38.72" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="81.36" y="157.3" font-size="7" text-anchor="middle" fill="#14181f">59</text>
+<rect x="100.72" y="150.5" width="5.79" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="106.51" y="150.5" width="45.2" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="129.1" y="157.3" font-size="7" text-anchor="middle" fill="#14181f">69</text>
+<rect x="151.7" y="150.5" width="18.94" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="156.57" y="151.7" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="161.17" y="157.3" font-size="7" text-anchor="middle" fill="#14181f">29</text>
+<rect x="170.64" y="150.5" width="53.63" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="197.46" y="157.3" font-size="7" text-anchor="middle" fill="#14181f">82</text>
+<text x="226.77" y="157.5" font-size="7" font-weight="bold" fill="#14181f">249</text>
+<text x="59" y="169" font-size="7" text-anchor="end" fill="#14181f">0.11.0 Sonnet *</text>
+<rect x="62" y="162" width="38.93" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="81.46" y="168.8" font-size="7" text-anchor="middle" fill="#14181f">60</text>
+<rect x="100.93" y="162" width="6.04" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="106.97" y="162" width="39.06" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="126.5" y="168.8" font-size="7" text-anchor="middle" fill="#14181f">60</text>
+<rect x="146.03" y="162" width="16.44" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="149.65" y="163.2" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="154.25" y="168.8" font-size="7" text-anchor="middle" fill="#14181f">25</text>
+<rect x="162.47" y="162" width="42.9" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="183.92" y="168.8" font-size="7" text-anchor="middle" fill="#14181f">66</text>
+<text x="207.87" y="169" font-size="7" font-weight="bold" fill="#14181f">220</text>
+<text x="59" y="180.5" font-size="7" text-anchor="end" fill="#14181f">0.11.0 Sonnet *</text>
+<rect x="62" y="173.5" width="43.84" height="8.6" fill="#fff" stroke="#14181f" stroke-width="0.45"/>
+<text x="83.92" y="180.3" font-size="7" text-anchor="middle" fill="#14181f">67</text>
+<rect x="105.84" y="173.5" width="6.57" height="8.6" fill="#0b3a70" stroke="#14181f" stroke-width="0.45"/>
+<rect x="112.41" y="173.5" width="37.44" height="8.6" fill="#8593a6" stroke="#14181f" stroke-width="0.45"/>
+<text x="131.13" y="180.3" font-size="7" text-anchor="middle" fill="#14181f">58</text>
+<rect x="149.85" y="173.5" width="16.5" height="8.6" fill="url(#hatch)" stroke="#14181f" stroke-width="0.45"/>
+<rect x="153.49" y="174.7" width="9.2" height="6.2" fill="#fff" stroke="#14181f" stroke-width="0"/>
+<text x="158.09" y="180.3" font-size="7" text-anchor="middle" fill="#14181f">25</text>
+<rect x="166.34" y="173.5" width="48.44" height="8.6" fill="#d5dce5" stroke="#14181f" stroke-width="0.45"/>
+<text x="190.56" y="180.3" font-size="7" text-anchor="middle" fill="#14181f">74</text>
+<text x="217.28" y="180.5" font-size="7" font-weight="bold" fill="#14181f">235</text>
+</svg>
