@@ -16,6 +16,7 @@
   <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
   <button data-page="history">History</button>
   <button data-page="memory">Memory</button>
+  <button data-page="skills">Skills<i class="dot" id="skills-dot" hidden title="One waits for your yes"></i></button>
   <button data-page="standby">Standby<i class="dot" id="standby-dot" hidden title="It is on"></i></button>
   <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" hidden title="It is on"></i></button>
   <button data-page="settings">Settings</button>
@@ -117,6 +118,27 @@
     </div>
     <div id="memory-list"></div>
     <div class="row"><button id="clear-memory" hidden>Clear memory</button></div>
+  </section>
+
+  <section id="skills" hidden>
+    <h1>Skills</h1>
+    <p>A skill is how you want a kind of job done, in your own words and in any language. SwoopDive takes the one that fits the job, or the one you name.</p>
+    <p class="soft" id="skills-note"></p>
+    <div id="skill-draft" class="card" hidden></div>
+    <div class="row"><button id="skill-new" class="main">Write a skill</button><button id="skill-file">Add from a file…</button></div>
+    <form id="skill-form" class="card form" hidden>
+      <h3 id="skill-title">A new skill</h3>
+      <label>Name<input id="skill-name" maxlength="60" autocomplete="off" dir="auto" required placeholder="My invoices"></label>
+      <label>When to use it <span class="soft">(one sentence)</span><input id="skill-when" maxlength="300" autocomplete="off" dir="auto" placeholder="When I want an invoice written or changed"></label>
+      <label>What to do<textarea id="skill-how" rows="7" maxlength="12000" dir="auto" required placeholder="Open Numbers and take the sheet Invoice. The number is one higher than the last one. Leave it open for me at the end."></textarea></label>
+      <div class="row"><button class="main">Save</button><button type="button" id="skill-stop">Cancel</button></div>
+    </form>
+    <input type="search" id="skill-find" aria-label="Search your skills" placeholder="Search your skills" autocomplete="off" hidden>
+    <ul id="skill-list" class="list"></ul>
+    <p class="soft" id="skill-none"></p>
+    <p class="soft">You can also write or say it: “Skill: my invoices: open Numbers …”, “Make a skill of what you just did”, “Turn off the skill …”. Or drop a SKILL.md, a text, a folder or a .zip on this page.</p>
+    <p class="soft">A skill says how, never what is allowed: sending, paying, deleting and passwords are decided as without it. Programs in a skill are never run. Do not write passwords into one.</p>
+    <div class="row"><button id="skill-clear" hidden>Delete all skills</button></div>
   </section>
 
   <section id="standby" hidden>
@@ -258,9 +280,9 @@
     </div>
     <p class="soft" id="talk-credit"></p>
     <h2>Factory settings</h2>
-    <p>Puts every setting back to how it was on the first day. Your AI and its key, saved jobs, history and memory stay.</p>
+    <p>Puts every setting back to how it was on the first day. Your AI and its key, saved jobs, history, memory and skills stay.</p>
     <div class="row" id="reset-row"></div>
-    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, memory and voice from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
+    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, memory, skills and voice from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
   </section>
 </main>
 <div id="note" role="status" hidden></div>
@@ -268,5 +290,6 @@
 <script src="picker.js"></script>
 <script src="app.js"></script>
 <script src="absent.js"></script>
+<script src="skills.js"></script>
 </body>
 </html>

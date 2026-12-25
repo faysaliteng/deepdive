@@ -21,7 +21,7 @@ const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'N
 
 const card = (name, about, using, ...rest) => el('div', { className: 'card' }, el('div', { className: 'row' }, el('strong', { textContent: name }), el('span', { className: 'soft', textContent: about }), el('span', { className: 'grow' }), el('span', { className: 'good', textContent: using ? 'In use' : '' })), ...rest);
 async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 'Testing…'; const r = await api.call(op, payload); b.disabled = false; b.textContent = 'Test'; note(r.ok ? `${name} answered in ${took(r.ms)}.` : r.error, !r.ok); }
-async function refresh() { S = await api.call('state'); draw(); absent.refresh(); }
+async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(good); await refresh(); return r; }
 
 // Every model of a service, to choose from. A list is asked for when it is opened, and kept while the window is open.
@@ -163,7 +163,7 @@ function fill(j) { page('job'); $('task').value = j.task; $('app').value = j.app
 const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) note(r.why || r.error, true); if (r.ok !== false) { page('job'); (S && S.busy ? $('steer') : $('task')).focus(); } } });
 async function start(task, app = '', from = 0) {
   const r = await api.call('run', { task, app, from });
-  if (r.said) { note(r.said); refresh(); return; }
+  if (r.said) { note(r.said); if (r.page) page(r.page); refresh(); return; }
   if (!r.ok) { note(r.error, true); if (r.needsKey) page('ai'); if (r.needsAccess) page('access'); if (r.needsYes) page('job'); } else page('job');
 }
 function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), el('span', { textContent: text })); $('log').append(n); $('log').scrollTop = 1e6; }
@@ -179,7 +179,7 @@ function event(e) {
   if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
   if (e.kind === 'voice_text' && e.from === 'win') { const box = S && S.busy ? $('steer') : $('task'); box.value = e.text; box.focus(); return undefined; }
   if (e.kind === 'voiceless') { note(e.text); return undefined; }
-  if (e.kind === 'memory') return refresh();
+  if (e.kind === 'skills' && e.use) line(`By your skill: ${e.use}`, 'say'); if (e.kind === 'memory' || e.kind === 'skills') return refresh();
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }
   if (e.kind === 'voice_did') { if (e.did === 'steer' && e.ok) line(`You: ${e.text}`); if (e.error) { note(e.error, true); if (e.needsKey) page('ai'); if (e.needsAccess) page('access'); if (e.needsYes) page('job'); } return undefined; }

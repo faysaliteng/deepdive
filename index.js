@@ -251,6 +251,7 @@ module.exports = {
   sending: require('./src/sending'), // "ask before sending" or "auto"
   fence: require('./src/fence'), // what may be done while the user is away
   people: require('./src/people'), // who a chat, a mail or a call is with
+  skills: require('./src/skills'), // how the user wants a kind of job done, in their own words: a wish, never a permission
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked
   secrets: require('./src/secrets'), createVault, createSwoopDive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
 };

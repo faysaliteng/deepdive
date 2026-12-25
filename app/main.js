@@ -227,6 +227,15 @@ function onSettings(s, before) {
   if (s.box !== before.box && service.busy()) become('box'); if (s.boxStays !== before.boxStays && !service.busy()) { if (s.boxStays) showBar(true); else hideBar(); }
   menus(); return null;
 }
+/** A skill from a file: the page Skills shows it whole, and only the button there adds it. */
+async function pickSkill() {
+  if (picking) return { ok: true, none: true }; picking = true;
+  try { const r = await dialog.showOpenDialog(win, { title: 'A skill from a file', message: 'A SKILL.md, a text, a .zip, or the folder of a skill', buttonLabel: 'Look at it', properties: mac ? ['openFile', 'openDirectory'] : ['openFile'], filters: [{ name: 'Skills', extensions: ['md', 'markdown', 'txt', 'zip'] }] }); return r.canceled || !r.filePaths.length ? { ok: true, none: true } : await service.call('skills', { action: 'read', path: r.filePaths[0] }); } finally { picking = false; }
+}
+async function saveSkill(p) {
+  const r = await service.call('skills', { action: 'file', id: p.id }); if (!r.ok) return r; const to = await dialog.showSaveDialog(win, { title: 'Save the skill', defaultPath: path.join(app.getPath('documents'), r.name), filters: [{ name: 'Skill', extensions: ['md'] }] }); if (to.canceled || !to.filePath) return { ok: true, no: true };
+  try { fs.writeFileSync(to.filePath, r.page); return { ok: true, name: path.basename(to.filePath) }; } catch (e) { return { ok: false, error: `It could not be saved: ${String((e && e.message) || e).slice(0, 160)}` }; }
+}
 /** The list of what was checked, as a page in a file that the user chooses. */
 async function saveFacts(p) {
   const r = await service.call('factsPage', p || {}); if (!r.ok) return r; const two = (n) => String(n).padStart(2, '0'); const d = new Date(r.at); const name = `Fact check ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.html`;
@@ -310,7 +319,7 @@ else {
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
         if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'ask' ? 4000 : shape === 'box' ? 770 : 680, screen.getDisplayMatching(box.getBounds()).workArea.height, Math.round(Number(payload && payload.height)) || 148), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
-      if (op === 'pickFiles') return pick(theirs);
+      if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); // the window only: the floating bar is stopped above
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {});
       if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages() } : s));

@@ -98,8 +98,8 @@ function instructions({ coords = 'px', platform = process.platform, humanChecks 
     'When the task is complete, call done quoting exactly what the frame shows.',
   ].join('\n').split(LEFT).join(checksFor(LEFT, humanChecks)), platform);
 }
-function startText({ task, app, width, height, coords, frameId }) {
-  return [`Task: ${task}`, app ? `Target app: ${app}. It is already open and in front.` : '', `Pictures are ${width}×${height} pixels${coords === 'k1000' ? ' (coordinates on the 0–1000 grid)' : ''}.`, `Start from the frame you have${frameId ? ` (frame ${frameId})` : ''}.`].filter(Boolean).join('\n');
+function startText({ task, app, width, height, coords, frameId, wish = '' }) {
+  return [`Task: ${task}`, wish, app ? `Target app: ${app}. It is already open and in front.` : '', `Pictures are ${width}×${height} pixels${coords === 'k1000' ? ' (coordinates on the 0–1000 grid)' : ''}.`, `Start from the frame you have${frameId ? ` (frame ${frameId})` : ''}.`].filter(Boolean).join('\n');
 }
 const TERMINALS = process.platform === 'win32' ? /^((windows )?(terminal|powershell)|command prompt|cmd)$/i : /^(terminal|com\.apple\.terminal)$/i;
 const SHOWING = 'this job only shows: use point, and the user does the step';
@@ -213,9 +213,10 @@ function createLiveLoop(deps = {}) {
    *   `app` is opened first; the pictures show the whole screen, or with `view: 'app'` only that app's window;
    *   `session` is an
    *   open realtime session (pre-warmed) or `openSession` opens one: async ({ instructions, tools, onEvent }) → session.
+   *   `wish`: how the user wants it done (a skill). It is told to the model and is no part of the task: whatever is looked up in the task or in the user's words does not find it.
    *   `words`: what the user said themselves, where a chat model wrote the task: only their words allow a payment without a card.
    */
-  async function run({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen', words = null } = {}) {
+  async function run({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen', words = null, wish = '' } = {}) {
     if (!task || !String(task).trim()) throw Object.assign(new Error('SwoopDive needs a task'), { code: 'no_task' });
     if (current && current.status === 'running') throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('SwoopDive needs a live-video model (a realtime session)'), { code: 'no_live' });
@@ -1648,7 +1649,7 @@ function createLiveLoop(deps = {}) {
         unsub = monitor.on(hand);
       }
       await sendFrame(true);
-      r.session.sendText(startText({ frameId: lastSentFrame, task: r.task, app: (r.appInfo && r.appInfo.name) || app, width: frameMeta.width, height: frameMeta.height, coords }));
+      r.session.sendText(startText({ frameId: lastSentFrame, task: r.task, wish: String(wish || '').slice(0, 20000), app: (r.appInfo && r.appInfo.name) || app, width: frameMeta.width, height: frameMeta.height, coords }));
       if (r.held) r.endWith = { status: 'handover', message: HELD };
       frameLoop();
       while (stillGood()) {
