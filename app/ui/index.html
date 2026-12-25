@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width">
 <title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
@@ -32,9 +32,11 @@
     <div id="first" class="card steps" hidden></div>
     <form id="job-form">
       <textarea id="task" rows="3" aria-label="The job" placeholder="Open Notes and write a note titled Groceries with milk and eggs"></textarea>
+      <ul id="files" class="files" aria-label="Files for the job" hidden></ul><p id="files-note" class="soft" hidden></p>
       <div class="row">
         <label class="grow">App <span class="soft">(optional)</span><input id="app" placeholder="Notes"></label>
         <button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk" title="Click and talk, or hold while you talk" hidden></button>
+        <button type="button" id="plus" title="A photo, a video, a document: up to 300 MB each. You can also drop them on this window">Add files</button>
         <button class="main" id="run">Start</button>
         <button type="button" id="keep">Save job</button>
       </div>
@@ -190,6 +192,7 @@
   </section>
 </main>
 <div id="note" role="status" hidden></div>
+<script src="files.js"></script>
 <script src="picker.js"></script>
 <script src="app.js"></script>
 </body>

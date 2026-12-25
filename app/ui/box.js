@@ -52,6 +52,8 @@ const hint = () => { $('t').disabled = working && !steers; invite(); $('talk').c
 const keysOf = (x, platform) => (!x ? '' : platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 /** What is written already and comes next; while nothing is, it reads the screen. */
 const next = (list) => say('next', working ? (list && list.length ? `Next: ${list.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ')}` : 'Next: it reads the screen and decides') : '');
+/** Files dropped, pasted or chosen: the next words take them along. */
+const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) told(r.why || r.error, true, 12000); if (r.ok !== false) write(true); } });
 function begin(task, can, at = Date.now()) {
   if (heard && heard === task) told(''); // the job stands there itself now
   $('answer').hidden = true; t0 = at; n = 0; working = true; reins(true); steers = can; done = ''; calm = false; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('now', 'Looking at the screen'); next(); say('thought', ''); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
@@ -63,8 +65,8 @@ async function write(on) {
   if (on) { await api.call('write', { on: true }); if (writing) $('t').focus(); } else { $('t').blur(); await api.call('write', { on: false }); }
 }
 async function send() {
-  const text = $('t').value.trim(); if (!text) { write(false); return; } $('t').value = ''; typed = false; keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
-  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(`Told: “${text}”`); } else { $('t').value = text; told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
+  const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } $('t').value = ''; typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
+  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { $('t').value = text; told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
   await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) told(r.why, false, 20000);
 }
 /**
@@ -104,7 +106,7 @@ function voice(e) {
 }
 async function look() {
   const s = await api.call('state'); if (!s) return; voiceOn = !!(s.voice && s.voice.usable); ears = !!(s.voice && s.voice.handsFree); name = (s.settings && s.settings.callName) || name; if (s.settings && s.settings.sends) sending(s.settings.sends); $('sends').hidden = !!s.settings && s.settings.approvals === 'ask'; pauseKey = s.settings ? keysOf(s.settings.pauseKey, s.platform) : ''; $('talk').title = !voiceOn ? 'Turn on voice' : ears ? `The microphone is on: say “Hey ${name}”, or click and talk` : 'Click and talk, or hold while you talk'; $('talk').classList.toggle('off', !voiceOn);
-  if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint();
+  gifts.show(s.files || {}); if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint();
 }
 api.on((e) => {
   if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape !== 'bar'); return; }
@@ -113,9 +115,10 @@ api.on((e) => {
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
   if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); write(true); return; }
   if (e.kind === 'voice_did') { if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
+  if (e.kind === 'files') { gifts.show(e); return; }
   if (e.kind === 'sends') { sending(e.sends); return; }
   if (e.kind === 'talks' || e.kind === 'speak' || e.kind === 'hush') { aloud = e.kind === 'speak' || (e.kind === 'talks' && !!e.on); ring(); return; }
-  if (e.kind === 'started') begin(e.task, !e.quick); else if (e.kind === 'memory') return;
+  if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return;
   else if (e.kind === 'rests') resting(!!e.on);
   else if (e.kind === 'idle') { heard = ''; look(); }
   else if (e.kind === 'ended') {
@@ -130,5 +133,5 @@ api.on((e) => {
   else if (e.kind === 'confirm') { state('Asks you', 'ask'); say('now', e.reason || e.command); } else if (e.kind === 'confirm_pill') { state('In 3 seconds', 'ask'); say('now', `${e.reason}${/[.!?।？！。]$/.test(e.reason) ? '' : '.'} Press Esc twice to stop it.`); setTimeout(() => { if (working) state('Working'); }, 3200); } else if (e.kind === 'your_turn') { state('Your turn', 'ask'); say('now', e.what || e.reason || e.text); } else if (e.kind === 'paused') { if (rests) return; state(e.writing ? 'Waits for you' : 'Paused', 'ask'); say('now', e.writing ? 'Write on. I go on when you have sent it.' : e.still ? 'Let go of the mouse and keyboard, and I go on.' : `${(e.reason || 'you are using the mouse or keyboard').replace(/^./, (c) => c.toUpperCase())}. I go on when you let go.`); } else if (e.kind === 'resumed') { state('Working'); say('now', 'Going on'); }
 });
 /** The window is as tall as what stands in it. On a small screen, or with large letters, the oldest steps make room, then the thoughts, then the older steps too: what it does now stays. */
-const fit = () => { const b = $('box'); const room = Math.min(750, (screen.availHeight || 900) - 44); const less = (n0) => { while (b.offsetHeight > room && $('done').children.length > n0) $('done').firstChild.remove(); }; b.classList.remove('tight'); less(3); if (b.offsetHeight > room) b.classList.add('tight'); less(1); api.call('fit', { height: $('box').offsetHeight + 20 }); };
+const fit = () => { const b = $('box'); const room = Math.min(b.classList.contains('bar') ? 660 : 750, (screen.availHeight || 900) - 44); const less = (n0) => { while (b.offsetHeight > room && $('done').children.length > n0) $('done').firstChild.remove(); }; b.classList.remove('tight'); less(3); if (b.offsetHeight > room) b.classList.add('tight'); less($('files').hidden ? 1 : 0); $('done').hidden = !$('done').children.length; api.call('fit', { height: $('box').offsetHeight + 20 }); };
 new ResizeObserver(fit).observe($('box')); new ResizeObserver(invite).observe($('t')); look();

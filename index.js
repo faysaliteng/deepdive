@@ -31,7 +31,7 @@ const { createMonitor } = require('./src/monitor');
 const { createWatcher } = require('./src/watch');
 const { createBadge, createSign, withPointer } = require('./src/badge');
 const { createWebSurface } = require('./src/web');
-const { createJudge } = require('./src/judge');
+const { createJudge } = require('./src/judge'); const { createOpenFile, usualApp } = require('./src/open-file');
 const { createNativeFor, SUPPORTED } = require('./src/native');
 const { createPerceiver } = require('./src/perceive');
 const speed = require('./src/speed');
@@ -90,6 +90,7 @@ function defaultOpenTerminal(platform, native) {
  * @param {object}   [o.hud]           { label, marks, cursor, guide, clear, ready }; left out: SwoopDive's own sign and pointer
  * @param {function} [o.emit]          (event) → void: every run event ({ type: 'swoopdive', kind, … })
  * @param {function} [o.openApp] [o.openTerminal] [o.speak] [o.enabled]
+ * @param {function} [o.files]         () → the paths of the files the user gave to this job: `open` may open these, and no others
  * @param {string}   [o.excludeBundle] the host's own bundle id, kept out of the capture
  * @param {number}   [o.ownPid]        the host app's process id: its windows are never clicked or typed into
  * @param {object}   [o.vault]         where passwords are kept that SwoopDive makes (default: the Keychain, on Windows sealed for the user); null: none
@@ -125,7 +126,7 @@ function createAgent(o = {}) {
     fast: useTiers && canDecide ? (q) => model.decide({ ...q, maxTokens: 80, tier: 'fast', timeoutMs: 1500 }) : null,
     reason: canDecide ? (q) => model.decide({ ...q, maxTokens: 160, tier: 'main' }) : null,
   });
-  const common = { engine, native, gate, grants, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher, humanChecks: o.humanChecks === true };
+  const common = { engine, native, gate, grants, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, ...(o.files ? { files: o.files, openFile: o.openFile || createOpenFile(platform, native), usualApp: o.usualApp || usualApp } : {}), emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher, humanChecks: o.humanChecks === true };
   // The live loop is SwoopDive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
   const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.mail ? { mail: o.mail } : {}), ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.asksFirst ? { asksFirst: o.asksFirst } : {}), ...(o.saidBefore ? { saidBefore: o.saidBefore } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.resumeAfterMs > 0 ? { resumeAfterMs: o.resumeAfterMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault }) : null;
 
@@ -243,7 +244,7 @@ module.exports = {
   services: require('./src/services'), // the services known by name, whose key it is, AI servers on this computer
   ...(({ createCliLines, askAgent, findAgent, agentModels, NAMES }) => ({ createCliLines, askAgent, findAgent, agentModels, AGENTS: NAMES }))(require('./src/cli-lines')), // jobs through Codex, Grok, Copilot, Cursor, Kimi or OpenCode, with the plan the user has there
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
-  createAgent, defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
+  createAgent, files: require('./src/files'), defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
   sending: require('./src/sending'), // "ask before sending" or "auto"
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked

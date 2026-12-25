@@ -48,7 +48,7 @@ stop It is sold out.       it cannot be done`;
 const NUM = '(-?\\d+(?:\\.\\d+)?)'; const AT = new RegExp(`^${NUM}[ ,;]+${NUM}$`);
 /** \n, \t and \\ as they are meant; anything else stays as it stands. */
 const signs = (t) => String(t).replace(/\\([nrt\\])/g, (_, c) => ({ n: '\n', r: '\n', t: '\t', '\\': '\\' }[c]));
-const PATH = /(?:(?<![a-z])[a-z]:\\(?!\\)|(?<![\\\w])\\\\(?=\w[\w.-]*\\(?!\\)))(?:(?!\\n(?:$|\\n))[^"\r\n<>|*?])*/gi;
+const PATH = /(?:(?<![a-z])[a-z]:\\(?!\\|[nrt](?:\s|\\[nrt]|$))|(?<![\\\w])\\\\(?=\w[\w.-]*\\(?!\\)))(?:(?!\\n(?:$|\\n))[^"\r\n<>|*?])*/gi;
 const real = (t) => { const s = String(t); let out = ''; let i = 0; for (const m of s.matchAll(PATH)) { out += signs(s.slice(i, m.index)) + m[0]; i = m.index + m[0].length; } return out + signs(s.slice(i)); };
 const bare = (t) => { const s = String(t).trim(); const m = /^(["'“‘`])(.*)(["'”’`])$/.exec(s); return m && { '"': '"', "'": "'", '“': '”', '‘': '’', '`': '`' }[m[1]] === m[3] && !m[2].includes(m[1]) ? m[2].trim() : s; };
 /** Where a click goes: a place, or a name (a name with a place behind it is the place, and the name says what is meant there). */

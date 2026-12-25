@@ -43,7 +43,7 @@
  * for the watcher and the monitor); nothing is stored except the journal.
  */
 const { browserIn } = require('./simple'); const { profile: speedProfile } = require('./speed');
-const { chunksOf } = require('./loop');
+const { chunksOf } = require('./loop'); const userFiles = require('./files');
 const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { careAt } = require('./icons');
@@ -165,7 +165,7 @@ function streamError(raw) {
 function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
-    emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null,
+    emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null,
     fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null,
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
@@ -492,7 +492,7 @@ function createLiveLoop(deps = {}) {
       return true;
     };
     /** Bring an app to the front: Terminal gets a window of SwoopDive's own; the gate checks the name. */
-    const bringFront = async (name) => {
+    const bringFront = async (name, opener = openApp) => {
       let n = String(name || '').trim();
       if (gate.isBrowserWord && gate.isBrowserWord(n)) { // the one the job names ("in Safari"), else the one that is in front already, else the user's usual one
         let theirs = browserIn(r.task, apps && apps());
@@ -506,7 +506,7 @@ function createLiveLoop(deps = {}) {
       const isIt = (f) => !!(f && f.app && String(f.app.name || '').toLowerCase() === n.toLowerCase());
       const was = term ? false : isIt(await frontNow()); let opened = null;
       if (term && openTerminal && !r.ownWindow) await openTerminal(n);
-      else if (openApp) opened = await openApp(n);
+      else if (opener) opened = await opener(n);
       else if (native.activate) opened = await native.activate(n);
       // What was in front already has its keyboard: nothing to wait for. Windows also says itself when the app is there.
       r.frontChangedAt = was || (opened && opened.was) ? 0 : now(); const known = !term && !!(opened && opened.front === true);
@@ -532,6 +532,13 @@ function createLiveLoop(deps = {}) {
       // The whole screen: from here on whatever is in front counts, so the next click may be in any app (each with its own grant).
       if (wide && (there || !named)) r.app = ''; // also when it did not come, or goes by another name: only a job that began with it has nothing else to look at
       return there;
+    };
+    /** One of the user's files: its usual program comes to the front with it, or the one that was named. */
+    const openGiven = async (path, app) => {
+      const name = app || (usualApp ? await usualApp(path, platform) : null); if (name === '') throw Object.assign(new Error('no app on this computer opens this kind of file by itself; name one: open the path in Name'), { code: 'no_app' });
+      if (name && gate.isSafeAppTarget(name)) return bringFront(name, () => openFile(path, app));
+      const was = await frontNow(); await openFile(path, app); for (const t1 = now(); now() - t1 < 8000 && stillGood();) { const f = await frontNow(); if (!f || !f.app || !was || !was.app || f.app.pid !== was.app.pid) break; await sleep(80); }
+      r.frontChangedAt = now(); if (r.app) { const f = await frontNow(); r.app = wide ? '' : (f && f.app && f.app.name) || r.app; } return true;
     };
     /** The app that is in front right now, and whether macOS reports secure keyboard entry; null when the layer cannot say. */
     const frontNow = async () => { if (typeof native.front !== 'function') return null; try { const f = await native.front(); return f ? { app: f.front || f, secureInput: !!f.secureInput } : null; } catch (_) { return null; } };
@@ -1149,6 +1156,8 @@ function createLiveLoop(deps = {}) {
       const own = (x) => !!x && ((ownPid && x.pid === ownPid) || (excludeBundle && x.bundleId === excludeBundle));
       if (call.name !== 'open' && own(appInfo)) return finish({ ok: false, reason: pt ? `${ownName}'s own window covers that point; use the keyboard or another place` : `${ownName} itself is in front; open the target app first` });
       if (pt && hit && hit.hit && !wide && r.app && r.pid && !inPage && appInfo && appInfo.pid > 0 && appInfo.pid !== r.pid) return finish({ ok: false, reason: `${appInfo.name} covers that point; open the target app first` });
+      // A file the user gave to this job may be opened, as itself or in an app that is named; nothing else that has a path.
+      const file = call.name === 'open' && files && openFile ? userFiles.meantBy(a.app, files(), platform) : null; if (file && !userFiles.opens(file.path, platform)) return finish({ ok: false, reason: 'this file is a program or a script, and SwoopDive does not start it; what stands in it can be read in an app that is opened first' });
       const cmd = call.name === 'click' && a.hover ? { cmd: 'move', x: pt.x, y: pt.y, id: el ? 'under' : undefined } // nothing is pressed
         : call.name === 'click' ? { cmd: a.clicks === 2 ? 'double' : a.button === 'right' ? 'right' : 'click', x: pt.x, y: pt.y, id: el ? 'under' : undefined }
         : call.name === 'react' ? (a.combo ? { cmd: 'key', combo: keyName(String(a.combo).toLowerCase()) } : { cmd: 'click', ...(pt || {}), id: el ? 'under' : undefined }) // judged as the click or key it will be, each time
@@ -1156,7 +1165,7 @@ function createLiveLoop(deps = {}) {
         : call.name === 'drag' ? { cmd: 'click', x: pt.x, y: pt.y, id: el ? 'under' : undefined } // judged as a press where it starts, and where it ends below
         : call.name === 'type' ? { cmd: 'type', text: String(a.text || '') }
         : call.name === 'key' ? { cmd: 'key', combo: keyName(String(a.combo || '').toLowerCase().replace(/(^|\+)\s*\+$/, '$1plus')) }
-        : call.name === 'open' ? { cmd: 'open', app: String(a.app || '').trim() }
+        : call.name === 'open' ? { cmd: 'open', app: String(a.app || '').trim(), ...(file ? { file: file.path, app: file.app } : {}) }
         : { cmd: 'scroll', direction: Number(a.dy) < 0 ? 'up' : Number(a.dy) > 0 ? 'down' : Number(a.dx) > 0 ? 'right' : 'left', amount: Math.min(200, Math.max(1, Math.abs(Number(a.dy) || Number(a.dx) || 3))) };
       // Read the focus with the judged app in front, not whatever took over since the last frame.
       if (call.name === 'type' && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
@@ -1285,6 +1294,7 @@ function createLiveLoop(deps = {}) {
       try { r.mark = r.markWas = await watcher.status({ maxAge: 60 }); } catch (_) { r.mark = r.markWas = null; } // what the screen was like just before: its effect is measured from here
       const pid = r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined;
       try {
+        if (cmd.file) return finish((await openGiven(cmd.file, cmd.app)) ? { ok: true, via: 'open' } : { ok: false, reason: `the file did not open${cmd.app ? ` in ${cmd.app}` : ''}` });
         if (call.name === 'open') { return finish((await bringFront(cmd.app)) ? { ok: true, via: 'open' } : { ok: false, reason: `${cmd.app} did not open` }); }
         // Typing right after an app came to the front loses letters: wait the rest of the settle time first.
         if (call.name !== 'click') menuOn([]);
@@ -1327,7 +1337,7 @@ function createLiveLoop(deps = {}) {
           await follow(appInfo, false, !!inPage);
           return finish({ ok: true, via: 'drag', under });
         }
-        if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > 2000) return finish({ ok: false, reason: 'longer than 2000 characters; type it in parts' }); 
+        if (call.name === 'type') { const text = cmd.text; if (engine) for (const c of codesIn(text)) if (!r.codes.has(c)) r.madeUp.add(c); if (text.length > LONGEST) return finish({ ok: false, reason: `longer than ${LONGEST} characters; type it in parts` }); 
           // In short parts, so Stop, the user's hand or another app coming to the front ends the typing at once.
           // A long text in an ordinary field or document goes in pieces; a terminal or a calculator gets every key by itself.
           const address = platform === 'darwin' && text.length > 12 && gate.isBrowser(appInfo) && /^https?:\/\/\S+\s?$/.test(text);
@@ -1344,13 +1354,19 @@ function createLiveLoop(deps = {}) {
           let typed = 0; let queued = 0; const moving = r.mark && r.mark.stillMs < 200;
           // Into a field that can be read again the letters go as fast as the computer takes them; whether all have arrived is looked at before anything is sent.
           const own = focused && focused.inView && ((view && view.elements) || []).find((e) => e.id === focused.id);
-          const box = !long && !pid && !signs && swift && text.length > 2 && own && !own.secure && own.frame && typeof own.value === 'string' && !(appInfo && r.lame.has(appInfo.pid)) && /field|text ?area|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`) && !gate.isTerminal(appInfo) && !isCalculator(appInfo);
+          const box = !long && !pid && !signs && !/\n[ \t]+\S/.test(text) && swift && text.length > 2 && own && !own.secure && own.frame && typeof own.value === 'string' && !(appInfo && r.lame.has(appInfo.pid)) && /field|text ?area|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`) && !gate.isTerminal(appInfo) && !isCalculator(appInfo);
           if (box && r.selected) await sleep(12); // the first letter after a shortcut would still count as one
-          for (const part of long ? chunksOf(body, 160) : chunksOf(body)) {
+          // A program that draws everything itself (a 3D program, a game) shows the system no field at all, and takes one letter from each key: there pieces would lose the rest.
+          const drawn = long && platform === 'darwin' && !pid && !!view && !(focused && /text|field|web|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`)) && (view.elements || []).every((e) => OF_WINDOW.test(e.subrole || e.role || ''));
+          // An editor for code begins a new line with the indentation it thinks right, on top of what is typed. So the empty lines are made first, and each is filled where it lies.
+          const lines = /\n/.test(body) && /(?:^|\n)[ \t]+\S/.test(body) && !bar && !signs && !pid && !gate.isTerminal(appInfo) ? body.split(/\r?\n/) : null; const press = async (combo) => { if (stillGood() && !r.paused) await native.key({ combo }); };
+          if (lines) { for (let i = 1; i < lines.length; i++) await press('return'); for (let i = 1; i < lines.length; i++) await press('up'); await press(platform === 'darwin' ? 'ctrl+e' : 'end'); }
+          for (const part of lines ? lines.flatMap((l, i) => [...chunksOf(l, 160), ...(i < lines.length - 1 ? [null] : [])]) : long ? chunksOf(body, 160) : chunksOf(body)) {
             const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
+            if (part === null) { await press('down'); typed++; continue; }
             pulse();
-            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : box ? 1 : keyDelayMs, ...(box ? { holdMs: 0 } : {}), chunks: long || undefined });
+            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : box ? 1 : keyDelayMs, ...(box ? { holdMs: 0 } : drawn ? { holdMs: 5 } : {}), chunks: (long && !drawn) || undefined });
             typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
@@ -1363,7 +1379,7 @@ function createLiveLoop(deps = {}) {
             if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++;
           } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
-          r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : {}) }); }
+          r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : lines ? { note: 'The lines stand there as you wrote them, whatever the editor indents by itself; a further part begins on an empty line. In a console, where Return runs the line, this does not work: give it the code as one line.' } : {}) }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
           await toCaret(); pulse(); if (before === 'typed' && !pid && /^(return|enter)$/i.test(cmd.combo)) await native.key({ combo: 'forwarddelete' }); // the browser's own completion goes first
@@ -1693,6 +1709,11 @@ function sameStep(call) {
 /** What is about to be typed, whole and with its line ends visible: nobody can approve a line they cannot read. */
 function cardText(t) { const s = String(t || ''); const v = s.replace(/\r?\n/g, ' ⏎ ').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '�').trim(); return v.length > 600 ? `${v.slice(0, 400)} … ${v.slice(-180)} (${s.length} characters)` : v; }
 
+/** The longest text of one step. */
+const LONGEST = 30000;
+/** What the system itself puts on a window: a program that shows no more than this draws the rest on its own. */
+const OF_WINDOW = /^AX(?:Close|Minimize|Zoom|FullScreen)Button$|^AXWindow$/;
+
 /** What lies under the middle of a control is often only its own caption: the words beside a check box, the sign on a button. */
 const caption = (el, own) => { const f = el && el.frame; const o = own && own.frame; const low = (t) => String(t || '').trim().toLowerCase(); return !!(f && o && /text|image|group/.test(el.kind) && f.x >= o.x - 2 && f.y >= o.y - 2 && f.x + f.w <= o.x + o.w + 2 && f.y + f.h <= o.y + o.h + 2 && low(own.label).includes(low(el.label))); };
 /** Is this still the control it was, by its kind and name? One without a name is known by its place. */
@@ -1805,7 +1826,7 @@ function describeCall(c) {
     case 'type': return `type (${String(a.text || '').length} chars)`;
     case 'key': return `key ${String(a.combo || '')}`;
     case 'point': return `point to ${JSON.stringify(String(a.name || a.target || a.text || '').slice(0, 40))}`;
-    case 'open': return `open ${JSON.stringify(String(a.app || '').slice(0, 40))}`;
+    case 'open': return `open ${JSON.stringify(userFiles.brief(a.app).slice(0, 80))}`;
     case 'scroll': return `scroll ${Math.round(a.x)} ${Math.round(a.y)} ${a.dx || 0} ${a.dy || 0}`;
     case 'say': case 'ask': case 'done': return `${c.name} ${JSON.stringify(String(a.text || '').slice(0, 80))}`;
     case 'confirm': return `confirm ${JSON.stringify(String(a.reason || '').slice(0, 80))}`;

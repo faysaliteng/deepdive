@@ -72,6 +72,8 @@ function envFor(env, bin) {
   return Object.assign(out, { ENABLE_TOOL_SEARCH: 'false', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' });
 }
 
+/** Pictures of the files the user gave, each with the words that say which one it is. */
+const pictured = (all) => (all || []).flatMap((p) => [{ type: 'text', text: p.label }, { type: 'image', source: { type: 'base64', media_type: p.mimeType || 'image/jpeg', data: p.data } }]);
 const describe = (s = {}) => ({
   open: () => `open ${s.app || ''}`, type: () => (s.given === true || s.password ? 'type the password' : `type ${String(s.text || '').length} characters`), key: () => `${s.ms > 0 ? 'hold' : 'press'} ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
   scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `${s.hover ? 'rest on' : s.press > 0 ? 'hold' : 'click'} ${s.name || s.target || `${s.x} ${s.y}`}${s.hold ? ` holding ${s.hold}` : ''}`, drag: () => (Array.isArray(s.path) && s.path.length ? `drag ${s.x} ${s.y} through ${s.path.length} points` : 'drag'), look: () => 'look',
@@ -128,12 +130,12 @@ function createClaudeDriver({ entry, tools = null, hands = 'calls', humanChecks 
     /** Is the job that is running done by the tools of this program? They tell of every step themselves. */
     here: () => !!(lines && lines.busy()),
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number }>} */
-    run({ task, context = '', memory = null, onEvent = () => {}, before = null } = {}) { // context: what helps to understand the job and is no part of it
+    run({ task, context = '', memory = null, files = null, onEvent = () => {}, before = null } = {}) { // context: what helps to understand the job and is no part of it
       const t0 = now(); const text = String(task || '').trim();
       if (!command) return Promise.resolve({ status: 'failed', message: 'Claude Code is not installed on this computer.', actions: 0, ms: 0 });
       if (live || (lines && lines.busy())) return Promise.resolve({ status: 'failed', message: 'A job is already running.', actions: 0, ms: 0 });
       if (!text) return Promise.resolve({ status: 'failed', message: 'Say what SwoopDive should do.', actions: 0, ms: 0 });
-      if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, memory, onEvent, before });
+      if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, memory, files, onEvent, before });
       return new Promise((resolve) => {
         const me = ready || start(); ready = null; clearTimeout(me.timer); live = me;
         let actions = 0; let open = false; let proven = null; const asked = new Map(); let settled = false; let quietT = null;
@@ -174,11 +176,11 @@ function createClaudeDriver({ entry, tools = null, hands = 'calls', humanChecks 
         };
         onEvent({ kind: 'started', task: text }); alive();
         for (const l of me.lines.splice(0)) if (me.onLine) me.onLine(l);
-        if (me.gone) return me.onGone('is not there any more'); if (!settled) me.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: [text, context ? `(${String(context).trim().slice(0, 6000)})` : '', memory && memory.known ? `(${memory.known})` : ''].filter(Boolean).join('\n\n') }] } })}\n`);
+        if (me.gone) return me.onGone('is not there any more'); if (!settled) me.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [...pictured(files && files.pictures), { type: 'text', text: [text, (files && files.text) || '', context ? `(${String(context).trim().slice(0, 6000)})` : '', memory && memory.known ? `(${memory.known})` : ''].filter(Boolean).join('\n\n') }] } })}\n`);
       });
     },
     /** One more word from the user while it works. */
-    steer(text) { if (lines && lines.busy()) return lines.steer(text); const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: t }] } })}\n`); return { ok: true }; },
+    steer(text, pictures = []) { if (lines && lines.busy()) return lines.steer(text, pictures); const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [...pictured(pictures), { type: 'text', text: t }] } })}\n`); return { ok: true }; },
     stop() { if (lines && lines.busy()) return lines.stop(); if (!live) return false; live.finish('stopped', 'You stopped it.'); return true; },
     close() { if (lines) lines.close(); if (live) this.stop(); const r = ready; ready = null; end(r); },
   };

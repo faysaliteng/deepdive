@@ -114,6 +114,8 @@ const WHOLE = /web ?area|webarea|\bdocument\b|^window$|axwindow|axscrollarea|scr
 function wordsOf(el) { return onlyRead(el) || (el && WHOLE.test(`${el.kind || ''}`.trim() || `${el.role || ''}`)) ? '' : el ? [el.label, HOLDS_TEXT.test(`${el.kind || ''} ${el.role || ''}`) ? '' : el.value, el.placeholder, el.kind, el.role].filter(Boolean).join(' ') : ''; }
 /** A link with a whole sentence on it is a title to open ("How to pay taxes online"), unless it begins like an order or names a price. */
 function titled(el) { const t = String((el && el.label) || '').trim(); return !!el && /link/i.test(`${el.kind || ''} ${el.role || ''}`) && t.split(/\s+/).length > 4 && !/^\W*(?:pay|buy|purchase|order|place|complete|confirm|proceed|submit|send|delete|remove|jetzt|zahlungspflichtig|kostenpflichtig)\b/i.test(t) && !/[$€£¥]\s?\d|\d\s?[$€£¥]/.test(t); }
+/** What would run a file that it is given instead of showing it. */
+const RUNNERS = /\b(?:launcher|installer|python[\d.]*w?|pyw?|node|deno|bun|perl|ruby|php|java|javaw|osascript|automator|bash|zsh|sh|[wc]script|mshta|rundll32|regsvr32|msiexec|regedit|explorer)\b/i;
 function isTerminal(app) { return TERMINAL_APPS.test(String((app && (app.name || app.bundleId)) || app || '')); }
 function isChatApp(app) { return CHAT_APPS.test(String((app && (app.name || app.bundleId)) || app || '')); }
 function isBrowser(app) { return !!(app && app.kind === 'web') || BROWSER_APPS.test(String((app && (app.name || app.bundleId)) || app || '')); }
@@ -197,6 +199,8 @@ function decide({ command, element = null, app = null, focused = null, request =
 
   // 0. `open` names an app, nothing else (the loop then asks for that app's grant).
   if (cmd === 'open') {
+    // `file` is never the model's word: the host sets it when the path is one that the user gave to this job.
+    if (c.file) return c.app && (isTerminal(c.app) || RUNNERS.test(c.app) || !isSafeAppTarget(c.app)) ? out('deny', 'open-target', 'A file is opened in an app that shows it, not in one that would run it.', 'open') : out('allow', 'open-given-file', '', 'open');
     if (!isSafeAppTarget(c.app)) return out('deny', 'open-target', 'SwoopDive opens apps by name only, never a file, a folder or a link.', 'open');
     return out('allow', 'open-app', '', 'open');
   }
