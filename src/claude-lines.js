@@ -23,14 +23,14 @@ const kept1 = (talk) => (talk.notes && talk.notes.length ? ` Your notes:\n${talk
  * @param {number} [o.slowMs]   nothing at all for so long: another process is asked as well (sooner, once it is known how fast this model begins)
  * @param {Function} [o.open]   ({ dir, rules }) → another agent in the shape of a Claude Code process (cli-lines.js), with `name` and `plain`, its errors in words
  */
-function createClaudeLines({ command, tools, humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 12 * 3600000, silentMs = 90000, wordlessMs = 240000, slowMs = 15000, maxRounds = 10000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
+function createClaudeLines({ command, tools, extra = '', humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 12 * 3600000, silentMs = 90000, wordlessMs = 240000, slowMs = 15000, maxRounds = 10000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
   let ready = null; let live = null; let kept = [];
 
   function start() {
-    const dir = fs.mkdtempSync(path.join(tmp, 'swoopdive-claude-')); const rules = path.join(dir, 'rules.txt'); fs.writeFileSync(rules, checksFor(LINES, humanChecks), { mode: 0o600 }); const none = path.join(dir, 'mcp.json'); fs.writeFileSync(none, '{"mcpServers":{}}', { mode: 0o600 });
+    const dir = fs.mkdtempSync(path.join(tmp, 'swoopdive-claude-')); const rules = path.join(dir, 'rules.txt'); fs.writeFileSync(rules, checksFor(LINES, humanChecks) + extra, { mode: 0o600 }); const none = path.join(dir, 'mcp.json'); fs.writeFileSync(none, '{"mcpServers":{}}', { mode: 0o600 });
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--strict-mcp-config', '--mcp-config', none, '--tools', '', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--model', model, '--effort', effort, '--system-prompt-file', rules];
     const cmd = /\.cmd$/i.test(command); const q = (a) => `"${a}"`; // a .cmd only starts through the shell; nothing the user said is in these
-    const c = open ? open({ dir, rules: checksFor(LINES, humanChecks) }) : spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: envFor(env, command), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
+    const c = open ? open({ dir, rules: checksFor(LINES, humanChecks) + extra }) : spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: envFor(env, command), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
     const me = { c, gone: false, why: '', err: '', turn: null, size: 0, timer: null }; let buf = ''; c.stdout.setEncoding('utf8'); c.stderr.setEncoding('utf8');
     c.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); let m; try { m = JSON.parse(l); } catch (_) { continue; } if (me.turn) me.turn.hear(m); } });
     c.stderr.on('data', (d) => { me.err = (me.err + d).slice(-2000); }); c.stdin.on('error', () => {});
@@ -81,7 +81,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
   return {
     warm() { if (ready || live) return; try { const me = start(); ready = me; me.timer = setTimeout(() => { if (ready === me) { ready = null; end(me); } }, warmMs); if (me.timer.unref) me.timer.unref(); } catch (_) {} },
     busy: () => !!live,
-    async run({ task, context = '', memory = null, files = null, onEvent = () => {}, before = null }) {
+    async run({ task, context = '', memory = null, plans = null, files = null, onEvent = () => {}, before = null }) {
       const t0 = now(); const text = String(task || '').trim(); const mine = { stop: new AbortController(), words: [], shown: [], stopped: false, touched: false }; live = mine; mine.blind = () => onEvent({ kind: 'blind' }); let t = null; let me = null;
       try { t = tools(); me = taken(); } catch (e) { live = null; const out = { status: 'failed', message: plain(String((e && e.message) || e)).slice(0, 300) || `${name} could not be started.`, actions: 0, touched: false, ms: 0, code: 'live_error' }; onEvent({ kind: 'ended', ...out }); return out; } // nothing was begun, so nothing stays open
       let spare = null; let falls = 0; const begins = []; let actions = 0; const used = createUsed(); const count = (x) => { used.add(x); onEvent({ kind: 'usage', used: used.sum() }); }; const went = []; let smooth = true; let where = '';
@@ -119,7 +119,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
       };
       onEvent({ kind: 'started', task: text });
       try {
-        return await lineJob({ ask, f: form, t, text, context, memory, files, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean });
+        return await lineJob({ ask, f: form, t, text, context, memory, plans, files, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean });
       } catch (e) { return mine.stopped ? finish('stopped', 'You stopped it.') : mine.late ? finish('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : finish('failed', clean(e && e.message) || `${name === 'Claude Code' ? 'Claude' : name} did not answer.`, 'live_error'); }
     },
     steer(x, pictures = []) { const s = String(x || '').trim(); if (!live || !s) return { ok: false }; live.words.push(s); live.shown.push(...pictures); if (live.heard) live.heard(); return { ok: true }; },

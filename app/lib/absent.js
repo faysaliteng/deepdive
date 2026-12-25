@@ -82,7 +82,7 @@ function createAbsent(o) {
   const needs = () => { const v = mouth && mouth.has ? mouth.has() : false; const lang = watch.setup().config.lang; return { voices: v, natural: v && SPEAKS.has(lang), hears: ear.able(), note: SPEAKS.has(lang) ? '' : 'For this language there is no natural voice yet; the voice of this computer reads the text.' }; };
   const state = () => ({ standby: standby.state(), watch: watch.state(), setup: watch.setup(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS });
   return {
-    standby, watch, state, hands, help, ask,
+    standby, watch, state, hands, help, ask, speak: (x) => speaker.say(x),
     /** The app has started: what was on goes on. */
     wake() { const a = standby.wake(); const b = watch.wake(); return a || b; }, lock(on) { standby.lock(on); watch.lock(on); },
     /** Words of the user, spoken or written, before anything else is done with them. */

@@ -250,6 +250,9 @@ module.exports = {
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
   sending: require('./src/sending'), // "ask before sending" or "auto"
   fence: require('./src/fence'), // what may be done while the user is away
+  schedule: require('./src/schedule'), // when something is due: from the words of the user to a rule, and the next time of it
+  plans: require('./src/plans'), // what is planned: the lines of the AI and what is looked at before it is kept
+  planned: require('./src/planned'), // what a planned job may do when its time has come
   people: require('./src/people'), // who a chat, a mail or a call is with
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked
   secrets: require('./src/secrets'), createVault, createSwoopDive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
