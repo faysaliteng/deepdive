@@ -1203,7 +1203,7 @@ guides/             how 107 programs are used by hand, one text file each
 scripts/speed.js    the speed test: npm run speed
 bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
-native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and the Linux helper (Go: X11 and AT-SPI)
+native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and the Linux helper (Go: X11 and AT-SPI; `scripts/build-helper-linux.sh` builds it)
 bin/swoopdive.js     the CLI demo
 site/               the website, swoopdive.com: `npm run site` puts the version in and writes it to site/dist/
 server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
