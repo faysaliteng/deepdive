@@ -1257,7 +1257,7 @@ function createLiveLoop(deps = {}) {
       const shut = fence && (!fence.on || fence.on()) ? fence({ command: cmd, element: care && !(el && el.label) ? { ...(el || {}), label: care.word } : el, app: appInfo, focused, verdict, elements: (view && view.elements) || [], page: (view && view.page) || '', password: !!(call.name === 'type' && (a.password || a.given)) }) : '';
       if (shut) { auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'denied', detail: { rule: 'fence' } }); log({ kind: 'deny', cmd: safe, rule: 'fence' }); return finish({ ok: false, refused: true, reason: shut, under }); }
       // Begun by the host while the AI still thinks (known.js): only what nobody would have to say yes to.
-      if (a.known && (verdict.verdict !== 'allow' || care || sending.goesOut({ command: cmd, element: el, app: appInfo, focused, verdict }))) { log({ kind: 'not_ahead', cmd: safe, rule: verdict.rule }); return finish({ ok: false, refused: true, reason: 'this is not done in advance', under }); }
+      if (a.inAdvance && (verdict.verdict !== 'allow' || care || sending.goesOut({ command: cmd, element: el, app: appInfo, focused, verdict }))) { log({ kind: 'not_ahead', cmd: safe, rule: verdict.rule }); return finish({ ok: false, refused: true, reason: 'this is not done in advance', under }); }
       // "Ask before sending": what is ready stays open until the user says yes. The host knows whether they have.
       const goes = !a.hover && (asksFirst || saidBefore) ? sending.goesOut({ command: cmd, element: care && !(el && el.label) ? { label: care.word } : el, app: appInfo, focused, verdict }) : ''; const leave = goes && asksFirst ? asksFirst(goes) : false;
       if (leave === true) {

@@ -15,7 +15,7 @@ function createNoted({ core, memory, thinks, learns, hide = (t) => t, emit = () 
     if (!C.worth(near)) return null; const t = thinks(); if (!t) return null; mark(); const mine = era; const said = near.flatMap((j) => [j.task, ...j.words]).join('\n');
     try {
       const { text } = await t.ask(C.question(near), { rules: C.RULES, ms: ASK }); const note = hide(C.read(text)); if (!note || C.why(note, said) || mine !== era || !learns()) return null;
-      const before = memory.list().facts; if (before.some((f) => f.text === note)) return null; const r = memory.keep({ text: note }, said); if (!r.ok) return null;
+      const before = memory.list().facts; if (before.some((f) => f.text === note)) return null; const r = memory.add(note, { by: 'job' }); if (!r.ok) return null;
       const left = memory.list().facts; last = { id: r.item.id, text: r.item.text, gone: before.filter((f) => !left.some((x) => x.id === f.id && x.text === f.text)) }; emit({ at: now(), kind: 'memory' }); emit({ at: now(), kind: 'noted', text: r.item.text }); return r.item;
     } catch (_) { return null; }
   }

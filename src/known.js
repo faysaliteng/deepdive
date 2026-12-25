@@ -5,7 +5,7 @@
  * by its name on the screen of now and judged by the same rules as always; on top of that the hands do not take a step in advance that would need anybody's yes (`known` in live-loop.js). At the first
  * difference it stops, and the AI hears what was done. Two differences, and that way is begun ahead no more.
  */
-const { lasting } = require('./early'); const { floorCategory } = require('./gate'); const { asLines, likeIt } = require('./habits');
+const { lasting } = require('./early'); const { asLines, likeIt } = require('./habits');
 const plain = (t) => String(t || '').toLowerCase().normalize('NFKC'); const MOST = 6;
 
 /** The words of an order, in their order: `free` are those that may be another one the next time, a number, what stands in quotation marks, and a name. A name is told by its capital letter, so in
@@ -32,7 +32,7 @@ const ENDS = new RegExp(`(?<![\\p{L}\\p{M}])(?:${['ok(?:ay)?', 'yes', 'no', 'sav
   'opslaan', 'sluiten', 'gereed', 'klaar', 'toepassen', 'accepteren', 'doorgaan', 'volgende', 'bevestigen', 'toestaan', 'annuleren', 'bellen', 'verlaten', 'afdrukken', 'tak', 'nie', 'zapisz', 'zamknij', 'gotowe', 'zastosuj', 'akceptuj', 'dalej', 'kontynuuj', 'potwierdź', 'zezwól', 'anuluj', 'zadzwoń', 'opuść', 'drukuj', 'evet', 'hayır', 'kaydet', 'kapat', 'bitti', 'uygula', 'kabul et', 'devam', 'ileri', 'onayla', 'izin ver', 'iptal', 'ara', 'yazdır',
   'да', 'нет', 'сохранить', 'закрыть', 'готово', 'применить', 'принять', 'продолжить', 'далее', 'подтвердить', 'разрешить', 'отмена', 'отменить', 'позвонить', 'выйти', 'печать', 'архивировать', 'заблокировать', 'так', 'ні', 'зберегти', 'закрити', 'далі', 'підтвердити', 'نعم', 'لا', 'حفظ', 'إغلاق', 'تم', 'تطبيق', 'قبول', 'متابعة', 'التالي', 'تأكيد', 'سماح', 'إلغاء', 'اتصال', 'مغادرة', 'طباعة', 'أرشفة', 'حظر'].join('|')})(?![\\p{L}\\p{M}])|हाँ|नहीं|सहेजें|सेव|बंद करें|हो गया|लागू|स्वीकार|जारी रखें|आगे|पुष्टि|अनुमति|रद्द|कॉल|ब्लॉक|হ্যাঁ|সংরক্ষণ|সেভ|বন্ধ|সম্পন্ন|প্রয়োগ|গ্রহণ|চালিয়ে|পরবর্তী|নিশ্চিত|অনুমতি|বাতিল|কল|ব্লক|保存|存储|儲存|关闭|關閉|完成|应用|套用|接受|继续|繼續|下一步|确定|確定|确认|確認|允许|允許|取消|呼叫|退出|离开|打印|はい|いいえ|閉じる|完了|適用|承認|続ける|続行|次へ|許可|キャンセル|発信|印刷|예|아니|저장|닫기|완료|적용|수락|동의|계속|다음|확인|허용|취소|전화|인쇄`, 'iu');
 /** Does a click on this name only lead somewhere? */
-const leads = (name) => !!name && name.length <= 80 && !lasting({ action: 'click', name }) && !floorCategory(name) && !ENDS.test(name);
+const leads = (name) => !!name && name.length <= 80 && !lasting({ action: 'click', name }) && !ENDS.test(name);
 
 /** The steps at the beginning of a way that may be done in advance, whatever the order is. */
 function startOf(way) {

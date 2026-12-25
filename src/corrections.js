@@ -2,7 +2,7 @@
 /**
  * What a correction says for later. "No, warmer", "not that one, always the second list", "I meant my brother": when the job then ends well, one short question goes to the AI beside it: is there
  * something in the user's words that holds for the next jobs of this kind as well? It sees the orders and the corrections of the user, of the screen nothing, and answers with one sentence or with none.
- * That sentence is looked at here before anything is kept: it has to stand in the user's own words (memory.js), and it is never a permission, a password, an order to send, to pay or to delete.
+ * That sentence is looked at here before anything is kept: it has to be made of what the user said, and it is never a permission, a password, an order to send, to pay or to delete.
  */
 const { given } = require('./secrets'); const { lets } = require('./sending'); const { review } = require('./skills');
 const flat = (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n).replace(/[\uD800-\uDBFF]$/, '');
@@ -39,12 +39,22 @@ const question = (jobs, own = jobs.flatMap((j) => [j.task, ...(j.words || [])]).
 function read(text) {
   const kind = /^\W*kind\W*:\W*(\p{L}+)/imu.exec(String(text || '')); if (!kind || !/^(?:style|which)$/i.test(kind[1])) return ''; const m = /^\s*(?:[-*>]\s*)?\**note\**\s*:\s*\**\s*(\S.*)$/imu.exec(String(text || '').replace(/```\w*/g, '')); const t0 = m ? flat(m[1], 400) : ''; const q = /^["“„«「]([^"“”„«»「」]*)["”“»」]$/.exec(t0); const t = q ? q[1].trim() : t0; return /^(?:none|no|-)?[.!]?$/i.test(t) ? '' : t;
 }
+/**
+ * Is the sentence made of what the user said? By rows of three letters and not by words: "छोटा" and "छोटे", "deutsch" and "deutsche" are the same to it, and a language that is written without spaces is no
+ * exception (there two signs are as much as three letters elsewhere). A number or an address in it has to be one of theirs.
+ */
+function theirs(note, said) {
+  const line = (t) => [...` ${flat(t, 20000).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `]; const n = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(note) ? 2 : 3;
+  const rows = (t) => { const s = line(t); const all = new Set(); for (let i = 0; i + n <= s.length; i++) all.add(s.slice(i, i + n).join('')); return all; };
+  const own = rows(said); const a = rows(note); let k = 0; for (const x of a) if (own.has(x)) k++; const packed = flat(said, 20000).toLowerCase(); const hard = (note.toLowerCase().match(/[\w.+-]*@[\w.-]+|(?:https?:\/\/|www\.)[^\s]+|[a-z][\w-]*(?:\.[a-z][\w-]+)+(?:\/\S*)?|\p{N}{2,}/gu) || []).map((x) => x.replace(/[^\p{L}\p{N}]+$/u, ''));
+  return a.size > 0 && k / a.size >= 0.4 && hard.every((x) => packed.includes(x));
+}
 const NEVER = /^(?:rights|hides|secret|send|address|pay|delete|runs|hidden|unreadable)$/;
 /** Paying and deleting in the words of many languages: nothing about either is ever noted by itself. */
 const MONEY = /(?<!\p{L})(?:pay(?:s|ing|ments?)?|purchas\p{L}*|(?:be)?zahl(?:e|en|t|ung)|überweis\p{L}*|pag(?:a|ar|ue|o|are|uem|amento)|paie\p{L}*|paye[rz]?|плат(?:и|ить|ите|ёж|еж)\p{L}*|оплат\p{L}*|öde(?:me\p{L}*|yin|r)?|satın|zapła\p{L}*|płać|betaal\p{L}*)(?!\p{L})|भुगतान|पेमेंट|পেমেন্ট|পরিশোধ|ادفع|دفع|付款|支付|払|결제|지불/iu;
 const GONE = /(?<!\p{L})(?:delet\p{L}*|eras\p{L}*|lösch\p{L}*|borr(?:a|ar|e|es)|elimin\p{L}*|supprim\p{L}*|effac\p{L}*|cancell(?:a|are|i)|apag(?:a|ar|ue)|удал\p{L}*|sil(?:in)?|usuń|usuwa\p{L}*|verwijder\p{L}*)(?!\p{L})|हटा|मिटा|ডিলিট|মুছ|احذف|امسح|حذف|删|刪|削除|삭제|지워/iu;
-/** May this be kept without the user having asked for it? → '' or the reason. The rest (their own words, no strange number) is looked at by the memory. */
+/** May this be kept without the user having asked for it? → '' or the reason. */
 function why(note, said = '') {
-  if (note.length < 4) return 'nothing'; if (note.length > 200) return 'too long for a note'; if (given(note).length || given(said).some((x) => note.includes(x))) return 'a password or a code'; const bad = review(note).flatMap((m) => m.kinds).filter((k) => NEVER.test(k)); if (MONEY.test(note)) bad.push('pay'); if (GONE.test(note)) bad.push('delete'); return bad.length ? `it is about ${bad.join(', ')}` : '';
+  if (note.length < 4) return 'nothing'; if (note.length > 200) return 'too long for a note'; if (given(note).length || given(said).some((x) => note.includes(x))) return 'a password or a code'; const bad = review(note).flatMap((m) => m.kinds).filter((k) => NEVER.test(k)); if (MONEY.test(note)) bad.push('pay'); if (GONE.test(note)) bad.push('delete'); return bad.length ? `it is about ${bad.join(', ')}` : theirs(note, said) ? '' : 'the user did not say that';
 }
 module.exports = { RULES, worth, question, read, why, bare };
