@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,5 +86,53 @@ func TestPlainRequests(t *testing.T) {
 	}
 	if c := check(); c["session"] != "none" || c["note"] == "" {
 		t.Errorf("without a desktop: %v", c)
+	}
+}
+
+// A field on white: at every place a disc of that size, or a hollow letter as wide.
+func drawn(w, h int, at []int, size int, hollow, caret bool) []byte {
+	px := bytes.Repeat([]byte{250}, w*h*4)
+	put := func(x, y int) { copy(px[(y*w+x)*4:], []byte{40, 40, 40, 0}) }
+	for _, x0 := range at {
+		for y := 0; y < size; y++ {
+			for x := 0; x < size; x++ {
+				dx, dy := 2*x-size+1, 2*y-size+1
+				if d := dx*dx + dy*dy; d <= size*size && (!hollow || d > (size-3)*(size-3)) {
+					put(x0+x, h/2-size/2+y)
+				}
+			}
+		}
+	}
+	if caret {
+		for y := 6; y < h-6; y++ {
+			put(at[len(at)-1]+size+3, y)
+		}
+	}
+	return px
+}
+
+func TestDotsInsteadOfLetters(t *testing.T) {
+	seven := []int{10, 21, 32, 43, 54, 65, 76}
+	for _, c := range []struct {
+		name        string
+		px          []byte
+		letters     int
+		dots, blank bool
+	}{
+		{"seven dots for seven letters, and the line where the next one comes", drawn(180, 34, seven, 8, false, true), 7, true, false},
+		{"one dot for one letter", drawn(180, 34, seven[:1], 8, false, true), 1, true, false},
+		{"a long password: as many as fit", drawn(90, 34, seven, 8, false, false), 40, true, false},
+		{"letters", drawn(180, 34, seven, 9, true, true), 7, false, false},
+		{"a dot in a text", drawn(180, 34, seven[2:3], 4, false, false), 12, false, false},
+		{"nothing yet", bytes.Repeat([]byte{250}, 180*34*4), 7, false, true},
+	} {
+		if dots, blank := dotted(c.px, 180-map[bool]int{true: 90}[len(c.px) == 90*34*4], 34, c.letters); dots != c.dots || blank != c.blank {
+			t.Errorf("%s: dots %v, blank %v", c.name, dots, blank)
+		}
+	}
+	for w, want := range map[string]bool{"Password": true, "New passphrase:": true, "Passwort": true, "Mot de passe": true, "パスワード": true, "Пароль": true, "Name": false, "Compass": false, "Passport number": false} {
+		if saysPassword.MatchString(w) != want {
+			t.Errorf("%q", w)
+		}
 	}
 }
