@@ -27,12 +27,13 @@ class TestStart : ContentProvider() {
             override fun shown(s: Shown) { val t = "${s.phase} | ${s.now} | ${s.next} | ${s.told} | ${s.question?.let { "${it.why} ${it.what} [${it.detail}]" } ?: ""}"; if (t != last) { last = t; Log.i(FakeAi.TAG, "box: $t") } }
             override fun ended(o: Outcome) { Log.i(FakeAi.TAG, "end: done=${o.done} stopped=${o.stopped} | ${o.say}") }
             override fun did(line: String, ms: Long) { Log.i(FakeAi.TAG, "took: $ms ms | $line") }
+            override fun part(what: String, ms: Long) { Log.i("SwoopDiveTime", "$what $ms") }
             override fun picture(jpeg: ByteArray) { Log.i(FakeAi.TAG, "picture: ${jpeg.size} bytes"); FakeAi.picture = jpeg }
         }
         return true
     }
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
-        val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; val desk = HandsService.live?.desk ?: return out.apply { putString("says", "the service is off") }
+        val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }; val desk = HandsService.live?.desk ?: return out.apply { putString("says", "the service is off") }
         Handler(Looper.getMainLooper()).post {
             when (method) {
                 "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }

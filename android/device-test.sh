@@ -5,18 +5,19 @@
 # No other tool that drives the phone may run beside it (Appium, uiautomator): while one does, Android runs no accessibility service.
 set -u
 cd "$(dirname "$0")" || exit 1
-PKG=com.swoopdive.app.debug; TAG=SwoopDiveTest; PAGE=http://127.0.0.1:8799/test; OUT=${1:-build/device-test}; mkdir -p "$OUT"; good=0; bad=0; n=0
+PKG=com.swoopdive.app.debug; TAG=SwoopDiveTest; PAGE=http://127.0.0.1:8799/test; OUT=${1:-build/device-test}; mkdir -p "$OUT"; good=0; bad=0; n=0; m=0
 
 ok() { good=$((good + 1)); echo "  ok    $1"; }
 no() { bad=$((bad + 1)); echo "  FAILS $1"; log | tail -25 | sed 's/^/        /'; }
-log() { adb logcat -d -v raw -s "$TAG:I" | tr -d '\r'; }
+# What the app has said since the last mark. (Android 11 does not always empty its log when it is told to, so nothing relies on that.)
+log() { adb logcat -d -v raw -s "$TAG:I" | tr -d '\r' | awk -v m="mark: $m" '$0 == m { n = 0; on = 1; next } on { a[n++] = $0 } END { for (i = 0; i < n; i++) print a[i] }'; }
 order() { adb shell content call --uri "content://$PKG.test" --method "$1" ${2:+--arg "$(printf %s "$2" | base64 | tr -d '\n')"} | tr -d '\r'; }
 shot() { n=$((n + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $n)-$1.png"; }
 # until <seconds> <pattern in the log>
-until_log() { local end=$((SECONDS + $1)); while [ $SECONDS -le $end ]; do log | grep -qE "$2" && return 0; sleep 0.3; done; return 1; }
-has() { if log | grep -qE "$2"; then ok "$1"; else no "$1"; fi; }
-hasnt() { if log | grep -qE "$2"; then no "$1"; else ok "$1"; fi; }
-begin() { echo "$1"; adb logcat -c; order "$2" > /dev/null; order job "$3" > /dev/null; }
+until_log() { local end=$((SECONDS + $1)); while [ $SECONDS -le $end ]; do log | grep -E "$2" > /dev/null && return 0; sleep 0.3; done; return 1; }
+has() { if log | grep -E "$2" > /dev/null; then ok "$1"; else no "$1"; fi; }
+hasnt() { if log | grep -E "$2" > /dev/null; then no "$1"; else ok "$1"; fi; }
+begin() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; order "$2" > /dev/null; order job "$3" > /dev/null; }
 # job <title> <ask|auto> <order>: from the beginning to the end
 job() { begin "$1" "$2" "$3"; until_log 60 '^end: ' || { no "it comes to an end"; order stop > /dev/null; until_log 5 '^end: '; }; }
 page() { job "The test page" auto "do open $PAGE / wait Full name // done Full name | open"; }
@@ -25,8 +26,9 @@ adb wait-for-device; adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
 adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent HOME
 adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null
+adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
 for _ in $(seq 30); do order open | grep -q ready && on=1 && break; sleep 1; done
-[ "${on:-}" ] || { echo "Android does not run the service. Is another tool driving this phone?"; exit 1; }
+[ "${on:-}" ] || { echo "Android does not run the service. Is another tool driving this phone?"; kill $logs; exit 1; }
 sleep 1; shot box
 
 page; has "a browser opens and its page is read" '^AI is told: "Full name" text field'; shot page
@@ -64,7 +66,7 @@ adb shell am start -a android.intent.action.DELETE -d "package:$PKG" > /dev/null
 begin "A question of the system" auto "do click OK // done | seen"
 if until_log 10 '^box: SYSTEM'; then ok "it waits for the person"; shot system; sleep 2; if adb shell pm path "$PKG" | grep -q package; then ok "and presses nothing"; else no "and presses nothing"; fi; adb shell input keyevent BACK; else no "it waits for the person"; fi; order stop > /dev/null; until_log 5 '^end: '
 adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact > /dev/null; sleep 3
-job "Contacts" auto "do if Cancel: wait 300 / fill First name = Rosa / fill Last name = Lind / click Save / wait 1500 // done | saved"; shot contacts
+job "Contacts" auto "do if Add account: click Cancel / fill First name = Rosa / fill Last name = Lind / click Save / wait 1500 // done | saved"; shot contacts
 if adb shell content query --uri content://com.android.contacts/contacts --projection display_name | grep -q "Rosa Lind"; then ok "the contact is in the phone"; else no "the contact is in the phone"; fi
 job "Clock" auto "do open Clock // done | open"; hasnt "it opens" 'Not done'; shot clock
 job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calculator'; then echo "  ----  this phone has none"; else has "12 times 34" '^end: done=true'; shot calculator; fi
@@ -80,4 +82,4 @@ begin "A film" ask "do open $PAGE / fill Full name = Rosa Lind / pick Size = M /
 if until_log 90 '^box: ASKING .*SEND'; then sleep 2; order yes > /dev/null; until_log 30 '^end: '; has "the whole job" '^end: done=true'; else no "it asks before it sends"; order stop > /dev/null; fi
 sleep 3; adb shell pkill -INT screenrecord; wait $film; sleep 1; adb pull /sdcard/swoopdive.mp4 "$OUT/film.mp4" > /dev/null && adb shell rm /sdcard/swoopdive.mp4
 
-order close > /dev/null; adb shell input keyevent HOME; echo "$good good, $bad bad. Pictures: $OUT"; [ "$bad" = 0 ]
+order close > /dev/null; adb shell input keyevent HOME; echo "$good good, $bad bad. Pictures: $OUT"; kill $logs 2> /dev/null; [ "$bad" = 0 ]
