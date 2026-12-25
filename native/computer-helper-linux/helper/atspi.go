@@ -297,6 +297,19 @@ func (q *reading) first(n *Node) {
 	}
 }
 
+// otherTab: the page of a tab that is not in front. Firefox lists them all; nothing in them can be scrolled into sight. A frame inside a page can.
+func otherTab(n *Node) bool {
+	if n.role != "document web" && n.role != "internal frame" {
+		return false
+	}
+	for u := n.up; u != nil; u = u.up {
+		if u.role == "document web" {
+			return false
+		}
+	}
+	return true
+}
+
 func (q *reading) read(n *Node) {
 	defer q.wg.Done()
 	q.room <- true
@@ -306,6 +319,10 @@ func (q *reading) read(n *Node) {
 		q.first(n)
 	}
 	if !n.got || has(n.state, sDefunct) {
+		return
+	}
+	if n.up != nil && !has(n.state, sShowing) && otherTab(n) {
+		n.got = false
 		return
 	}
 	if n.up != nil && !has(n.state, sShowing) && !q.second {
@@ -320,17 +337,23 @@ func (q *reading) read(n *Node) {
 	}
 	pr, ex, ch := b.Go(bus, p, aProps, "GetAll", "s", aAcc), b.Go(bus, p, aComp, "GetExtents", "u", q.coord), b.Go(bus, p, aAcc, "GetChildren", "")
 	var tx, cc, do, at, sel, in chan *Msg
+	upTo := func(k int) int { // Firefox answers a range that goes past the end with nothing at all
+		if strings.HasPrefix(kitOf(b, bus), "gecko") {
+			return -1
+		}
+		return k
+	}
 	var va []chan *Msg
 	secret := n.role == "password text"
 	if entryLike.MatchString(n.role) || has(n.state, sEditable) {
 		if secret {
 			cc = b.Go(bus, p, aProps, "Get", "ss", aText, "CharacterCount")
 		} else {
-			tx = b.Go(bus, p, aText, "GetText", "ii", 0, 400)
+			tx = b.Go(bus, p, aText, "GetText", "ii", 0, upTo(400))
 		}
 		at = b.Go(bus, p, aAcc, "GetAttributes", "")
 	} else if saysText.MatchString(n.role) {
-		tx = b.Go(bus, p, aText, "GetText", "ii", 0, 600)
+		tx = b.Go(bus, p, aText, "GetText", "ii", 0, upTo(600))
 	}
 	if n.role == "slider" || n.role == "spin button" || n.role == "progress bar" || n.role == "level bar" || n.role == "rating" || n.role == "dial" {
 		for _, k := range []string{"MinimumValue", "MaximumValue", "CurrentValue"} { // one by one: a Chromium that is asked for all of them at once, where one has no value, ends with a crash
@@ -1132,6 +1155,12 @@ func (s *Screen) nodeCmd(r D) D {
 		if k, err := strconv.ParseFloat(strings.TrimSpace(val), 64); err == nil {
 			if _, err := b.Call(limit, f.bus, f.path, aProps, "Set", "ssv", aValue, "CurrentValue", Variant{"d", k}); err == nil {
 				res["via"], res["valueLen"] = "atspi-set-value", len(val)
+				for t := 0; t < 10; t++ { // a browser does it a moment later: the answer waits until it can be seen
+					if v, err := b.Get(limit, f.bus, f.path, aValue, "CurrentValue"); err != nil || numOf(v, k) == k {
+						break
+					}
+					nap(8)
+				}
 				return res
 			}
 		}
@@ -1215,7 +1244,17 @@ func (s *Screen) wholeText(b *Bus, f Ref, depth int, asked *int) string {
 }
 
 // caret is the place where the next letter goes, when the program tells it.
+// caret is where the next letter would come. Right after typing or pasting a program may still be busy with its lines: it is asked twice.
 func (s *Screen) caret() D {
+	r := s.caretNow()
+	if r["caret"] == nil && r["text"] != nil {
+		nap(40)
+		r = s.caretNow()
+	}
+	delete(r, "text")
+	return r
+}
+func (s *Screen) caretNow() D {
 	a11y.Lock()
 	f, b := a11y.focus, a11y.bus
 	a11y.Unlock()
@@ -1258,5 +1297,19 @@ func (s *Screen) caret() D {
 		}
 		return D{"ok": true, "caret": true, "x": x, "y": r.Y, "w": 1, "h": r.H}
 	}
-	return D{"ok": true}
+	if off == 0 { // an empty field has no letter to measure: its left edge
+		if v, err := b.Call(limit, f.bus, f.path, aComp, "GetExtents", "u", coord); err == nil {
+			if r, ok := boxOf(v); ok && r.W > 8 && r.H > 8 {
+				h := min(16, r.H-4)
+				y := r.Y + 4
+				if r.H < 48 {
+					y = r.Y + (r.H-h)/2
+				}
+				if w.Box.Grow(4, 4).Has(r.X+sh[0]+4, y+sh[1]) {
+					return D{"ok": true, "caret": true, "x": r.X + sh[0] + 4, "y": y + sh[1], "w": 1, "h": h}
+				}
+			}
+		}
+	}
+	return D{"ok": true, "text": true}
 }

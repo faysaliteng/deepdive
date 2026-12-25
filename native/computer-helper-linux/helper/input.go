@@ -514,6 +514,7 @@ func (s *Screen) drag(r D) D {
 					s.moveTo(round(a[0]+(c[0]-a[0])*f), round(a[1]+(c[1]-a[1])*f))
 					nap(8)
 				}
+				nap(10) // a browser tells a page one move for each of its pictures: so the corners of the line are among them
 			}
 		}
 		if rest > 40 {
@@ -688,6 +689,11 @@ func (s *Screen) typeText(r D) D {
 				missing++
 				continue
 			}
+			// An input method (IBus, Fcitx) hands letters that are not ASCII to the app on another way than the rest, and that one can be quicker: a space before one of them would come after it.
+			rare := text[from+i] > 0x7e
+			if rare && i > 0 && delay < 14 && text[from+i-1] <= 0x7e {
+				nap(14 - delay)
+			}
 			var mods []byte
 			if k.shift {
 				mods = append(mods, shift)
@@ -708,7 +714,9 @@ func (s *Screen) typeText(r D) D {
 				s.pressKey(mods[j], false)
 			}
 			s.x.Sync()
-			if fast {
+			if rare && delay < 14 {
+				nap(14)
+			} else if fast {
 				napUs(1500)
 				if (from+i)%32 == 31 {
 					nap(4)
