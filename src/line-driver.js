@@ -69,7 +69,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
   let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); foreign.said(words); if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
-  const walked = []; let hinted = false; let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
+  const walked = []; let hinted = false; let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let unmet = null; let doubts = 0; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
     const reader = createLineReader({ held: (s) => foreign.why(s) });
@@ -115,6 +115,11 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
     // The proof stands behind the bar instead of before it: words in quotation marks, or the sentence itself. When they are on the screen, they are the proof.
     if (!sent && last && last.how === 'done' && !last.proof && last.say && acted && t.shows) { const q = [...last.say.matchAll(/["“”„«»‘]([^"“”„«»‘’]{4,})["“”«»’]/g)].map((x) => x[1].trim()).filter((x) => x.length > 7 || /[\s\d]/.test(x)).sort((x, y) => y.length - x.length); last.proof = [...q, last.say].find((x) => t.shows(x)) || ''; }
     const over = async (say) => end('done', say || (proven && proven.message) || 'Done.');
+    // "Done" for the second time with words that are not on the screen is believed, unless the last thing it tried had failed: then nothing says that it is done.
+    if (!sent && unmet && last && last.how === 'done' && last.proof && last.proof === claimed && !words.length) {
+      if (doubts++) return end('failed', `I am not sure that this is done, because the last step did not work: ${unmet.why}`);
+      tell({ said: `(Not the end yet: "${last.proof}" is still not on the screen, and this line did not work: ${unmet.line} (${unmet.why}). Nothing that worked came after it. Do it another way. When it is done all the same, write done with words that do stand on the screen; when it cannot be done, write stop and what is missing.)` }, null, []); continue;
+    }
     // One thing that cannot be done is not yet the end of the job: only somebody who stays with it gives up.
     if (!sent && last && last.how === 'stop' && open && !words.length && stops++ < 1) { onEvent({ kind: 'model_text', text: last.say || '' }); talk.hard = true; tell({ said: '(Do not give up yet. Do the most likely thing, go round it, or go on with the rest: often the next part comes by itself. Write the next lines. Only when really nothing of the job can be done any more, or when what is missing only the user can know, write stop once again.)' }, null, []); continue; }
     if (!sent && last && last.how === 'stop' && !words.length) return end('failed', last.say || 'It cannot be done.'); if (sent) stops = 0;
@@ -136,6 +141,8 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
     const n = sent ? reader.steps.length : 0; const bad = (r.isError || r.waiting) && n ? Number((/^Step (\d+) of/.exec(got.said) || [0, n + 1])[1]) - 1 : Infinity; // waiting: that step is still going on, and nothing after it was begun
     if (n) { did(reader.steps, r.isError || bad < n); walked.push(...reader.steps.slice(0, Math.min(n, bad))); } through(bad < n ? bad : n);
     for (let i = 0; i < n && i <= bad; i++) { const s = reader.steps[i]; const ok = i < bad; if (ok && s.action !== 'look') acted++; onEvent({ kind: 'action', command: describe(s), ms: i === n - 1 ? now() - t1 : null, ok, ...(ok ? {} : { why: clean(got.said) }) }); }
+    // What did not work and was not made up for since. A button that waits for the user's yes, and their hand on the mouse, are no failure.
+    if (n && bad > 0) { unmet = null; doubts = 0; } if (bad < n && !r.waiting && !r.hand && !/so this was not pressed/.test(got.said)) unmet = { line: reader.from[bad], why: clean(got.said).replace(/^Step \d+ of \d+[^:]*: /, '').replace(/^Not done(?: yet)?: /, '').replace(/\.?\s*Picture \d+, .*$/, '').split(/(?<=[^.]{8})[:;.] /)[0].slice(0, 160) };
     if (r.waiting) acted++; // what waits for the user was begun all the same: an end needs its proof
     const o = outcome(got.said);
     if (o && o.over) {

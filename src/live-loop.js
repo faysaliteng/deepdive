@@ -1160,11 +1160,12 @@ function createLiveLoop(deps = {}) {
         : { cmd: 'scroll', direction: Number(a.dy) < 0 ? 'up' : Number(a.dy) > 0 ? 'down' : Number(a.dx) > 0 ? 'right' : 'left', amount: Math.min(200, Math.max(1, Math.abs(Number(a.dy) || Number(a.dx) || 3))) };
       // Read the focus with the judged app in front, not whatever took over since the last frame.
       if (call.name === 'type' && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
-      let focused = null; let view = null; const home = a.fill && (call.name === 'type' || call.name === 'key') ? r.clicked : null; if (home && engine && call.name === 'key') { try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) {} }
+      let focused = null; let view = null; const plain = !a.fill && r.fresh && (call.name === 'type' || (call.name === 'key' && /(^|\+)(a|delete|backspace|return|enter)$/i.test(String(a.combo || '')))); if (call.name === 'type' || call.name === 'key') r.fresh = false; const home = (a.fill || plain) && (call.name === 'type' || call.name === 'key') ? r.clicked : null; if (home && engine && call.name === 'key') { try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) {} }
       if (engine) { try { view = call.name === 'type' || (call.name === 'key' && r.blind && /(^|\+)(return|enter|space|delete|backspace)$/i.test(String(a.combo || ''))) ? await appSnapshot() : engine.last && engine.last(); if (!view && engine.last) view = engine.last(); focused = view && view.focus ? view.focus : null; if (focused && focused.filled && !(r.field && r.field.open)) focused = { ...focused, filled: false }; } catch (_) {} }
       // Emptying a field is typing too: the select-all and the delete of a fill have to go into the field that was clicked.
       // After the click of a fill nothing was waited for: the keyboard has to have followed it before the first letter goes out.
-      const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); if (home && engine) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() ? 1500 : 300) && !(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h);) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
+      // Written as a click and then keys it is the same field: as long as the keyboard is still where it was before that click, nothing is typed there and told as done.
+      const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); if (home && engine && (a.fill || stays())) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() ? 1500 : 300) && !(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h);) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
       if (home && stays() && !(home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h)) return finish({ ok: false, reason: `the keyboard is still in ${focused.kind || 'the field'} "${focused.label || ''}" and did not go to the field that was clicked; nothing was typed` });
       if (call.name === 'type' || call.name === 'key') {
         // Secure keyboard entry with no readable focus: this may be a password prompt.
@@ -1251,7 +1252,7 @@ function createLiveLoop(deps = {}) {
         // No question, only time to stop it: the user sees what comes next.
         const what = PAUSE_WORDS[verdict.category] || 'do this';
         label(`About to ${what} (Esc twice to stop)`);
-        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: `${what}${under ? `: ${under}` : ''}`, ms: pauseMs });
+        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs });
         for (const t1 = now(); now() - t1 < pauseMs && stillGood() && !r.paused;) await sleep(100);
         log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: stillGood() && !r.paused });
         if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
@@ -1303,7 +1304,7 @@ function createLiveLoop(deps = {}) {
           return finish({ ok: true, via: 'hover', under });
         }
         if (call.name === 'click') {
-          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; }
+          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; r.fresh = !!r.clicked; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; }
           const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
           if (Number(a.press) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' });
           if (!(named && named.menu)) await follow(appInfo, !!(pt && isFixture(hit)), !!inPage);
@@ -1750,7 +1751,10 @@ const keyName = (c) => c.split('+').map((k) => { const n = k.trim().replace(/[\s
 function closest(own, name) {
   if (own.length < 2) return own;
   const listed = own.filter((e) => e.kind === 'menu item' && !e.windowIndex); if (listed.length === 1) return listed;
-  const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); return same.length ? same : own;
+  const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); const left = same.length ? same : own;
+  // A list one can also write in and the field inside it are one thing with one name, as "File name:" where Windows saves a file: the field is meant.
+  if (left.length === 2) { const field = left.find((e) => /field/.test(e.kind) && e.frame); const box = left.find((e) => e !== field && /pop-?up|combo/.test(e.kind) && e.frame); if (field && box && field.windowIndex === box.windowIndex && field.frame.x >= box.frame.x - 2 && field.frame.y >= box.frame.y - 2 && field.frame.x + field.frame.w <= box.frame.x + box.frame.w + 2 && field.frame.y + field.frame.h <= box.frame.y + box.frame.h + 2) return [field]; }
+  return left;
 }
 function isNamed(el, target) {
   const { plain } = rows; const name = plain(el && el.label); const kind = String((el && el.kind) || '');

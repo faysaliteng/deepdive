@@ -86,7 +86,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
       let spare = null; let falls = 0; const begins = []; let actions = 0; const used = createUsed(); const count = (x) => { used.add(x); onEvent({ kind: 'usage', used: used.sum() }); }; const went = []; let smooth = true; let where = '';
       const limit = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs); if (limit.unref) limit.unref(); const clean = (x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       const finish = async (status, message, code) => {
-        clearTimeout(limit); try { await t.call('swoopdive_stop', {}); } catch (_) {} end(me); end(spare); live = null; const out = { status, message: String(message || '').trim().slice(0, 20000), actions, touched: !!mine.touched || actions > 0, ...(mine.words.length ? { unheard: mine.words.splice(0) } : {}), ms: now() - t0, used: used.sum(), ...(code ? { code } : {}) };
+        clearTimeout(limit); try { await t.call('swoopdive_stop', status === 'done' ? { done: true } : {}); } catch (_) {} end(me); end(spare); live = null; const out = { status, message: String(message || '').trim().slice(0, 20000), actions, touched: !!mine.touched || actions > 0, ...(mine.words.length ? { unheard: mine.words.splice(0) } : {}), ms: now() - t0, used: used.sum(), ...(code ? { code } : {}) };
         const way = status === 'done' && smooth ? wayOf(went, text) : null; onEvent({ kind: 'ended', ...out }); if (way) { out.way = way; if (!before) kept = [{ task: text, app: where, way }, ...kept].slice(0, 20); } return out;
       };
       const ask = async (talk, signal, _, grow) => {

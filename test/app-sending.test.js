@@ -62,6 +62,14 @@ test('sending: where every risky step is asked for anyway nothing is asked twice
   assert.match(HELD, /not pressed/); const { instructions } = require('../src/live-loop'); if (instructions) assert.match(instructions({}), /leave it open and unsent/);
 });
 
+test('sending: a button that was held is told to the user in words for people, not in those for the AI', async () => {
+  const x = desk(); const { HELD_PAY } = require('../src/sending'); await x.job('write Lena that we come on Friday');
+  for (const h of [HELD, HELD_PAY]) x.ai({ kind: 'action', command: 'click Send', ok: false, why: `Step 5 of 5: Not done: ${h}. Picture 6, 1024×768 pixels.` });
+  x.ai({ kind: 'action', command: 'click Cart (2)', ok: false, why: 'Step 1 of 2 (later ones were not done): Not done: no control named "Cart (2)" can be clicked in the front window; there is: "Cart (0)". Picture 2, 1365×768 pixels.' });
+  const told = x.events.filter((e) => (e.kind === 'action' || (e.kind === 'step' && e.did)) && e.ok === false); assert.ok(told.length >= 3); assert.ok(!/Leave it open|end the job|Step \d|Picture \d|later ones/.test(JSON.stringify(told)), JSON.stringify(told));
+  assert.ok(told.slice(0, 2).every((e) => e.held && e.why === 'waits for your yes')); assert.strictEqual(told[told.length - 1].why, 'no control named "Cart (2)" can be clicked in the front window'); x.finish('Shall I send it?'); await x.idle();
+});
+
 /* ---- Buying, calls and a yes in any language ---- */
 const { buys, agrees, yes, LINES } = require('../src/sending'); const secrets = require('../src/secrets'); const { needs } = require('../src/live-loop'); const { createLineReader } = require('../src/hand-lines');
 const what = (label, kind) => goesOut({ command: { cmd: 'click' }, element: button(label, kind), app: { name: 'Safari' }, verdict: {} });
