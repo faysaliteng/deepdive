@@ -56,7 +56,7 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null, ma
     const before = inChat(r.view).times; let field = r.chat.field; let v = null; let c = null;
     for (let i = 0; i < 2; i++) {
       try { await into(field, i > 0); } catch (_) { return no('the field for the message cannot be used'); } await sleep(200); if (!(await inFront(place))) return no(`${place.app} is not in front`); if (String(field.value || '').trim()) { await the().native.key({ combo: `${key}+a` }); await sleep(80); }
-      await the().native.type({ text: one1 }); await sleep(250); v = await see(place); c = openChat(v.elements || [], [person]); if (!v.ok || !c.who) return no('the chat was no longer open, so nothing was sent'); if (holds(c.field.value, one1)) break; field = c.field; if (i) return no('the field did not take the text, so nothing was sent');
+      await the().native.type({ text: one1, prose: true }); await sleep(250); v = await see(place); c = openChat(v.elements || [], [person]); if (!v.ok || !c.who) return no('the chat was no longer open, so nothing was sent'); if (holds(c.field.value, one1)) break; field = c.field; if (i) return no('the field did not take the text, so nothing was sent');
     }
     const x = c.field.frame; const send = v.elements.find((e) => /button/i.test(`${e.kind} ${e.role}`) && core.gate.decide({ command: { cmd: 'click' }, element: e, app: v.app }).category === 'send' && Math.abs(e.frame.y - x.y) < 90 && e.frame.x > x.x);
     try { if (send) await press(send); else await the().native.key({ combo: 'return' }); } catch (_) { return no('the message could not be sent'); }

@@ -44,6 +44,8 @@
  */
 const { browserIn } = require('./simple'); const { profile: speedProfile } = require('./speed');
 const { chunksOf } = require('./loop'); const userFiles = require('./files');
+/** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
+const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
 const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
@@ -98,8 +100,8 @@ function instructions({ coords = 'px', platform = process.platform, humanChecks 
     'When the task is complete, call done quoting exactly what the frame shows.',
   ].join('\n').split(LEFT).join(checksFor(LEFT, humanChecks)), platform);
 }
-function startText({ task, app, width, height, coords, frameId }) {
-  return [`Task: ${task}`, app ? `Target app: ${app}. It is already open and in front.` : '', `Pictures are ${width}×${height} pixels${coords === 'k1000' ? ' (coordinates on the 0–1000 grid)' : ''}.`, `Start from the frame you have${frameId ? ` (frame ${frameId})` : ''}.`].filter(Boolean).join('\n');
+function startText({ task, app, width, height, coords, frameId, wish = '' }) {
+  return [`Task: ${task}`, wish, app ? `Target app: ${app}. It is already open and in front.` : '', `Pictures are ${width}×${height} pixels${coords === 'k1000' ? ' (coordinates on the 0–1000 grid)' : ''}.`, `Start from the frame you have${frameId ? ` (frame ${frameId})` : ''}.`].filter(Boolean).join('\n');
 }
 const TERMINALS = process.platform === 'win32' ? /^((windows )?(terminal|powershell)|command prompt|cmd)$/i : /^(terminal|com\.apple\.terminal)$/i;
 const SHOWING = 'this job only shows: use point, and the user does the step';
@@ -213,9 +215,10 @@ function createLiveLoop(deps = {}) {
    *   `app` is opened first; the pictures show the whole screen, or with `view: 'app'` only that app's window;
    *   `session` is an
    *   open realtime session (pre-warmed) or `openSession` opens one: async ({ instructions, tools, onEvent }) → session.
+   *   `wish`: how the user wants it done (a skill). It is told to the model and is no part of the task: whatever is looked up in the task or in the user's words does not find it.
    *   `words`: what the user said themselves, where a chat model wrote the task: only their words allow a payment without a card.
    */
-  async function run({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen', words = null } = {}) {
+  async function run({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen', words = null, wish = '' } = {}) {
     if (!task || !String(task).trim()) throw Object.assign(new Error('SwoopDive needs a task'), { code: 'no_task' });
     if (current && current.status === 'running') throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('SwoopDive needs a live-video model (a realtime session)'), { code: 'no_live' });
@@ -1255,6 +1258,8 @@ function createLiveLoop(deps = {}) {
       // The user is away: what they have not allowed is not done, whatever a message or a page says (fence.js).
       const shut = fence && (!fence.on || fence.on()) ? fence({ command: cmd, element: care && !(el && el.label) ? { ...(el || {}), label: care.word } : el, app: appInfo, focused, verdict, elements: (view && view.elements) || [], page: (view && view.page) || '', password: !!(call.name === 'type' && (a.password || a.given)) }) : '';
       if (shut) { auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'denied', detail: { rule: 'fence' } }); log({ kind: 'deny', cmd: safe, rule: 'fence' }); return finish({ ok: false, refused: true, reason: shut, under }); }
+      // Begun by the host while the AI still thinks (known.js): only what nobody would have to say yes to.
+      if (a.inAdvance && (verdict.verdict !== 'allow' || care || sending.goesOut({ command: cmd, element: el, app: appInfo, focused, verdict }))) { log({ kind: 'not_ahead', cmd: safe, rule: verdict.rule }); return finish({ ok: false, refused: true, reason: 'this is not done in advance', under }); }
       // "Ask before sending": what is ready stays open until the user says yes. The host knows whether they have.
       const goes = !a.hover && (asksFirst || saidBefore) ? sending.goesOut({ command: cmd, element: care && !(el && el.label) ? { label: care.word } : el, app: appInfo, focused, verdict }) : ''; const leave = goes && asksFirst ? asksFirst(goes) : false;
       if (leave === true) {
@@ -1437,7 +1442,7 @@ function createLiveLoop(deps = {}) {
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             if (part === null) { await press('down'); typed++; continue; }
             pulse();
-            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : box ? 1 : keyDelayMs, ...(box ? { holdMs: 0 } : drawn ? { holdMs: 5 } : {}), chunks: (long && !drawn) || undefined });
+            const sent = await native.type({ text: part, pid, keyDelayMs: long ? Math.min(keyDelayMs, longTextDelayMs) : box ? 1 : keyDelayMs, ...(box ? { holdMs: 0 } : drawn ? { holdMs: 5 } : {}), chunks: (long && !drawn) || undefined, prose: (!long && !pid && !signs && platform === 'darwin' && inSentences(body) && (box || /text|field|web|combo|search/i.test(`${(focused && focused.kind) || ''} ${(focused && focused.role) || ''}`)) && !gate.isTerminal(appInfo)) || undefined });
             typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
@@ -1648,7 +1653,7 @@ function createLiveLoop(deps = {}) {
         unsub = monitor.on(hand);
       }
       await sendFrame(true);
-      r.session.sendText(startText({ frameId: lastSentFrame, task: r.task, app: (r.appInfo && r.appInfo.name) || app, width: frameMeta.width, height: frameMeta.height, coords }));
+      r.session.sendText(startText({ frameId: lastSentFrame, task: r.task, wish: String(wish || '').slice(0, 20000), app: (r.appInfo && r.appInfo.name) || app, width: frameMeta.width, height: frameMeta.height, coords }));
       if (r.held) r.endWith = { status: 'handover', message: HELD };
       frameLoop();
       while (stillGood()) {

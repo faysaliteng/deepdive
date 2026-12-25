@@ -48,6 +48,6 @@ function createFiles({ files: core, dir, peek = null, sees = () => true, emit = 
     let all = []; try { all = fs.readdirSync(pasted); } catch (_) { return; } const root = realOf(pasted); const used = new Set([...making, ...[...here, ...kept()].filter(Boolean).map((f) => path.dirname(f.path)).filter((d) => path.dirname(d) === root).map((d) => path.basename(d))]);
     for (const n of all) if (/^[\da-f]{8}-[\da-f-]{27}$/.test(n) && !used.has(n)) { try { for (const f of fs.readdirSync(path.join(root, n))) fs.unlinkSync(path.join(root, n, f)); fs.rmdirSync(path.join(root, n)); } catch (_) { /* next time */ } }
   }
-  return { add, paste, drop, take, putBack, again, ready, light, sweep, list, note, tell, has: () => here.length > 0, clear() { here = []; } };
+  return { add, paste, drop, waiting: () => here.map((f) => ({ path: f.path, name: f.name })), take, putBack, again, ready, light, sweep, list, note, tell, has: () => here.length > 0, clear() { here = []; } };
 }
 module.exports = { createFiles };

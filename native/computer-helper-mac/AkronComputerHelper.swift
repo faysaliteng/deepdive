@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.16.1" // 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.17.0" // 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -286,12 +286,29 @@ func typeChunks(_ s: String) -> [String: Any] {
     return ["ok": true, "typed": s.count, "chunks": true, "layout": layoutId]
 }
 
-func typeText(_ s: String, keyDelay: Double, hold: Double = 12) -> [String: Any] {
+/// Cuts prose so that no keystroke ends right behind a word: macOS "corrects" a word (colour, organisation, a name) in the
+/// moment a space or a sign follows it and nothing else does. The space or sign goes together with the letter after it, and at
+/// the end of a line with the letter before it. Letters inside a word stay keystrokes of their own; line ends and tabs too.
+func proseStrokes(_ s: String) -> [String] {
+    func inWord(_ c: Character) -> Bool { return c.isLetter || c.isNumber }
+    func isLineEnd(_ c: Character) -> Bool { return c.isNewline || c == "\t" }
+    let c = Array(s); var out: [String] = []; var i = 0
+    while i < c.count {
+        if inWord(c[i]) || isLineEnd(c[i]) || i == 0 || !inWord(c[i - 1]) { out.append(String(c[i])); i += 1; continue }
+        var j = i
+        while j < c.count && j - i < 8 && !inWord(c[j]) && !isLineEnd(c[j]) { j += 1 }
+        let signs = String(c[i..<j])
+        if j < c.count && inWord(c[j]) { out.append(signs + String(c[j])); i = j + 1 } else { out[out.count - 1] += signs; i = j }
+    }
+    return out
+}
+
+func typeText(_ s: String, keyDelay: Double, hold: Double = 12, prose: Bool = false) -> [String: Any] {
     refreshLayout()
     var mapped = 0, unicodeOnly = 0
     var used: CGEventFlags = []
-    for ch in s {
-        let str = ch == "\r\n" ? "\n" : String(ch) // the two are one character to Swift, and no key has it
+    for stroke in prose ? proseStrokes(s) : s.map({ String($0) }) {
+        let str = stroke == "\r\n" ? "\n" : stroke // the two are one character to Swift, and no key has it
         if let k = layoutMap[str] {
             mapped += 1
             used.formUnion(k.flags)
@@ -2543,7 +2560,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     case "type":
         fieldOpens(targetPid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0, text(req["text"]))
         if (req["chunks"] as? Bool) == true { return typeChunks(text(req["text"])) }
-        return typeText(text(req["text"]), keyDelay: min(200, Swift.max(0, num(req["keyDelayMs"], 30))), hold: min(200, Swift.max(0, num(req["holdMs"], 12))))
+        return typeText(text(req["text"]), keyDelay: min(200, Swift.max(0, num(req["keyDelayMs"], 30))), hold: min(200, Swift.max(0, num(req["holdMs"], 12))), prose: (req["prose"] as? Bool) == true)
     case "key":
         let tab = beside && targetPid == ownApp && !isRealFront(ownApp) && text(req["combo"]).lowercased().range(of: "^(cmd|command|meta)\\+[tn]$", options: .regularExpression) != nil && NSRunningApplication(processIdentifier: ownApp).map(isChromium) == true
         let title = tab ? frontTitle(ownApp) : ""

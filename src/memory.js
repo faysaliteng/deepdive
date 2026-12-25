@@ -10,7 +10,7 @@
  * and an address or a number that the user never said is not taken, so that no page and no mail can plant one.
  * Passwords and codes are never kept. Where it is kept is the caller's business: the app's sealed file, or only in memory.
  */
-const { given, speaks, covered } = require('./secrets'); const { likeIt } = require('./habits');
+const { given, speaks, covered } = require('./secrets'); const { likeIt } = require('./habits'); const { startFor, sameStart } = require('./known');
 const FACTS = 400; const WAYS = 300; const LONG = 240; const ROOM = 3200; const PER_JOB = 8;
 const cut = (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n).replace(/[\uD800-\uDBFF]$/, '').trim();
 const plain = (t) => cut(t, 4000).toLowerCase().normalize('NFKC');
@@ -53,7 +53,7 @@ function createMemory({ read = null, write = null, now = Date.now, version = req
   let all = null;
   const tidy = (x) => ({
     facts: (x && Array.isArray(x.facts) ? x.facts : []).filter((f) => f && typeof f.text === 'string' && f.text && (!f.until || f.until === version)).slice(0, FACTS).map((f) => ({ id: String(f.id || idOf()), text: cut(f.text, LONG), app: cut(f.app, 60), by: f.by === 'user' ? 'user' : 'job', at: Number(f.at) || now(), ...(f.until ? { until: version } : {}), ...(f.lesson ? { lesson: cut(f.lesson, 80) } : {}) })),
-    ways: (x && Array.isArray(x.ways) ? x.ways : []).filter((w) => w && w.task && Array.isArray(w.way) && w.way.length).slice(0, WAYS).map((w) => ({ id: String(w.id || idOf()), task: cut(w.task, 600), app: cut(w.app, 60), way: w.way, at: Number(w.at) || now(), ms: Number(w.ms) || 0, times: Number(w.times) || 1, missed: Number(w.missed) || 0 })),
+    ways: (x && Array.isArray(x.ways) ? x.ways : []).filter((w) => w && w.task && Array.isArray(w.way) && w.way.length).slice(0, WAYS).map((w) => ({ id: String(w.id || idOf()), task: cut(w.task, 600), app: cut(w.app, 60), way: w.way, at: Number(w.at) || now(), ms: Number(w.ms) || 0, times: Number(w.times) || 1, missed: Number(w.missed) || 0, sure: Number(w.sure) || 1, slips: Number(w.slips) || 0 })),
   });
   const load = () => all || (all = tidy(read ? read() : null)); const save = () => { if (write) write(all); };
   /** One sentence. The same again is only made new; one that says all of an old one and more takes its place. */
@@ -78,12 +78,15 @@ function createMemory({ read = null, write = null, now = Date.now, version = req
   const like = (task) => likeIt(task, load().ways);
   /** A job went smoothly. The best way there stays: fewer steps, or as many and not slower. */
   function learn({ task, app = '', way, ms = 0 }) {
-    if (!task || !Array.isArray(way) || !way.length) return null; const m = load(); const old = like(task); const w = { id: old ? old.id : idOf(), task: cut(task, 600), app: cut(app, 60), way, at: now(), ms: Math.round(ms), times: (old ? old.times : 0) + 1, missed: 0 };
-    const better = !old || way.length < old.way.length || (way.length === old.way.length && (!old.ms || ms <= old.ms * 1.1)); const one = better ? w : { ...old, at: now(), times: old.times + 1, missed: 0 };
+    if (!task || !Array.isArray(way) || !way.length) return null; const m = load(); const old = like(task); const w = { id: old ? old.id : idOf(), task: cut(task, 600), app: cut(app, 60), way, at: now(), ms: Math.round(ms), times: (old ? old.times : 0) + 1, missed: 0, sure: 1, slips: 0 }; const again = !!old && sameStart(way, old.way);
+    const better = !old || way.length < old.way.length || (way.length === old.way.length && (!old.ms || ms <= old.ms * 1.1)); const one = better ? w : { ...old, at: now(), times: old.times + 1, missed: 0 }; if (again) Object.assign(one, { sure: (old.sure || 1) + 1, slips: old.slips || 0 });
     m.ways = [one, ...m.ways.filter((x) => x !== old)].slice(0, WAYS); save(); return { better: !!old && better, known: !!old };
   }
   /** The way that was told did not do: the second time in a row it goes. */
   function missed(id) { const m = load(); const w = m.ways.find((x) => x.id === id); if (!w) return false; w.missed++; if (w.missed > 1) m.ways = m.ways.filter((x) => x !== w); save(); return w.missed > 1; }
+  /** What may be begun before the AI has answered (known.js), and that such a beginning did not fit: after the second time it waits for the AI again, until the job begins in another way. */
+  const starts = (task, o) => startFor(task, load().ways, o);
+  function slipped(id) { const w = load().ways.find((x) => x.id === id); if (!w) return false; w.slips = (w.slips || 0) + 1; save(); return w.slips > 1; }
   /** What fits best stands first; the rest by age, as long as there is room. */
   function pick(list, w, room) {
     const by = list.map((f, i) => ({ f, i, n: shared(wordsOf(`${f.app} ${f.text}`), w) })).sort((x, y) => y.n - x.n || x.i - y.i); const out = []; let n = 0;
@@ -101,7 +104,7 @@ When the user asks you to remember or to forget something, only these lines do i
     return [has, how].filter(Boolean).join('\n\n');
   }
   return {
-    add, keep, learn, missed, like, told, PER_JOB,
+    add, keep, learn, missed, like, starts, slipped, told, PER_JOB,
     /** For the window: without the steps themselves. */
     list: () => { const m = load(); return { facts: m.facts.map((f) => ({ ...f })), ways: m.ways.map(({ way, ...w }) => ({ ...w, steps: way.length })) }; },
     find, drop,

@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Settings, keys, saved jobs, history and memory of the app, in one folder that only the user can read.
- * settings.json holds nothing private. keys.bin, jobs.bin and memory.bin are written only through the cipher (the Keychain on
+ * settings.json holds nothing private. keys.bin, jobs.bin, memory.bin and skills.bin are written only through the cipher (the Keychain on
  * macOS, DPAPI on Windows); without one they stay in memory and are gone when the app quits. The cipher is not asked
  * for anything before there is something to read or to save, and what it could not read is never written over.
  */
@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { VOICES, TONES } = require('./mouth'); const { MODELS } = require('./models');
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'ask', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, history: true, historyDays: 2, logDays: 7, memory: true, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'ask', mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true };
 const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'plan' is another command-line program of this computer with the plan the user has there, the one that stands in `plan`; 'claude' is the Claude Code of this computer
 const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], speed: ['deliberate', 'balanced', 'fast'], historyDays: [1, 2, 7, 30, 90, 0], logDays: require('./raw-log').DAYS, sends: ['ask', 'auto'], talks: ['off', 'asked', 'always'], talkVoice: ['system', ...VOICES.map((v) => v.id)], talkSpeed: [0.8, 0.9, 1, 1.15, 1.3], talkTone: Object.keys(TONES), voiceModel: Object.keys(MODELS), voiceLanguage: require('./voice').LANGUAGES };
 const PLANS = ['codex', 'grok', 'copilot', 'cursor', 'kimi', 'opencode'];
@@ -85,9 +85,11 @@ function createStore({ dir, cipher = null, shop = false }) {
     forget() { jobs.past = []; jobs.marks = []; writeSealed('jobs.bin', jobs); },
     /** What it has learned stands in a file of its own: it stays when the history goes. Up to 0.10.0 the ways that worked were part of the history; they come along once. */
     memory: { read: () => readSealed('memory.bin', null) || { ways: jobs.past.filter((j) => j.way && j.status === 'done').map(({ task, app, way, at: t, ms }) => ({ task, app, way, at: t, ms })) }, write: (all) => { if (all.facts.length || all.ways.length) writeSealed('memory.bin', all); else { unread.delete('memory.bin'); fs.rmSync(at('memory.bin'), { force: true }); } } },
+    /** The user's own words on how they want things done. */
+    skills: { read: () => readSealed('skills.bin', null), write: (all) => { if (all.skills.length) writeSealed('skills.bin', all); else { unread.delete('skills.bin'); fs.rmSync(at('skills.bin'), { force: true }); } } },
     /** What the user has set up for the time when they cannot answer, with names, addresses and the words that are ready to be said: encrypted, or not kept at all. */
     absent: { read: (k) => (away[k] === undefined ? (away[k] = readSealed(AWAY[k], null)) : away[k]), write: (k, v) => { away[k] = v; if (v) writeSealed(AWAY[k], v); else { unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } }, clear: () => { for (const k of Object.keys(AWAY)) { away[k] = null; unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } } },
-    /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory. */
+    /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory and the skills. */
     reset({ all = false } = {}) {
       const ai = all ? {} : Object.fromEntries(['backend', 'models', 'services', 'service', 'plan', 'planModels', 'agreed', 'welcomed'].map((k) => [k, settings[k]]));
       settings = clean({ ...DEFAULTS, ...ai }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`);

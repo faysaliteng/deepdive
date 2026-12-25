@@ -31,7 +31,7 @@ function createMacNative({ helper, helperDir = '', side = null } = {}) {
     /** `lend`: this app reads the place of the person's arrow and not that of the event, so it gets it for the pull (false: it does not, after all; with `only` nothing is pulled). */
     drag: ({ x, y, x2, y2, button = 'left', pid, through, restMs, ms, hold, lend, only }) => h.call('drag', compact({ x, y, x2, y2, button, pid, restMs, ms, lend, only, through: through && through.length ? through : undefined, hold: hold || undefined })),
     letGo: () => (h.letGo ? h.letGo() : false),
-    type: ({ text, pid, keyDelayMs, holdMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, holdMs, chunks: chunks && !pid ? true : undefined })),
+    type: ({ text, pid, keyDelayMs, holdMs, chunks, prose }) => h.call('type', compact({ text, pid, keyDelayMs, holdMs, chunks: chunks && !pid ? true : undefined, prose: prose && !pid ? true : undefined })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
     hush: () => h.call('hush', {}),
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),
