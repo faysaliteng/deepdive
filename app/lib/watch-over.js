@@ -97,7 +97,7 @@ function createWatchOver({ keep, hands, say, make = async () => null, hush = () 
     for (let n = 1; n <= rounds; n++) {
       for (const c of all) {
         if (gone()) return; if (!reached.has(c)) { st.who = c.name; show(); let r; try { r = await ring(c, text, gone); } catch (e) { r = { ok: false, why: String((e && e.message) || e).slice(0, 200) }; } if (gone()) return; log('call', { who: c.name, ok: !!r.ok, why: r.why || '', round: n }); if (r.ok) reached.add(c); }
-        if (!wrote.has(c)) { let r; try { r = await message(c, text); } catch (e) { r = { ok: false, why: String((e && e.message) || e).slice(0, 200) }; } if (gone()) return; log('message', { who: c.name, ok: !!r.ok, why: r.why || '', round: n }); if (r.ok) wrote.add(c); }
+        if (!wrote.has(c)) { let r; try { r = await message(c, text); } catch (e) { r = { ok: false, why: String((e && e.message) || e).slice(0, 200) }; } if (gone()) return; log('message', { who: c.name, ok: !!r.ok, why: r.why || '', ...(r.first ? { first: r.first } : {}), round: n }); if (r.ok) wrote.add(c); }
       }
       if (all.every((c) => reached.has(c)) || n === rounds) break; for (let i = 0; i < PAUSE / 1000 && !gone(); i++) await sleep(1000); // the same way once more for those who did not answer
     }
@@ -106,7 +106,7 @@ function createWatchOver({ keep, hands, say, make = async () => null, hush = () 
   async function message(c, text) {
     const to = c.message || (c.app === 'phone' ? null : { app: c.app, page: c.page }); if (!to) return { ok: false, why: 'no app for a message is set for this person' };
     if (st.practice) { const r = await hands.chat(to, c); return r.ok ? { ok: true, why: 'the chat was found; nothing was written' } : r; }
-    const r = await hands.write(to, c, text); if (r.ok || !help) return r; const h = await help('message', { ...c, ...to }, text); return h.ok ? h : { ok: false, why: r.why };
+    const r = await hands.write(to, c, text); if (r.ok || !help) return r; const h = await help('message', { ...c, ...to }, text); return h.ok ? { ...h, first: r.why } : { ok: false, why: r.why };
   }
   async function ring(c, text, gone) {
     if (st.practice) { const r = await hands.call(c, c, { practice: true }); if (gone()) return r; await tell('call', text); return r.ok ? { ok: true, why: `“${r.button}” was found; nobody was called` } : r; }
