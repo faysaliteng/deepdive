@@ -56,7 +56,7 @@ test('found: a line to the AI that breaks off in the middle of an answer does no
 
 test('found: when the Claude process ends between two questions, the next one is told the whole screen', async () => {
   const w = k.screen([B('Next', 100, 100), T('Welcome to the shop', 300, 50), T('Another line here', 300, 90)]); const f = k.claude(['click Next\n', 'stop x']); // the second question may still go to the process that is ending
-  w.onDid = (kind) => { if (kind === 'click') { w.set([...w.items, T('Kim says hello', 600, 90)]); setTimeout(() => f.made[0].kill(), 5); } }; const d = createClaudeLines({ command: '/x/bin/claude', tools: () => w.tools, spawnFn: f.spawnFn, slowMs: 500, silentMs: 8000 }); await d.run({ task: 'order it' });
+  w.onDid = (kind) => { if (kind === 'click') { w.set([...w.items, T('Kim says hello', 600, 90)]); setImmediate(() => f.made[0].kill()); } }; const d = createClaudeLines({ command: '/x/bin/claude', tools: () => w.tools, spawnFn: f.spawnFn, slowMs: 500, silentMs: 8000 }); await d.run({ task: 'order it' });
   const last = f.asked[f.asked.length - 1]; assert.strictEqual(f.made.length, 2); assert.match(last, /Welcome to the shop/); assert.match(last, /Kim says hello/); await w.tools.close();
 });
 
