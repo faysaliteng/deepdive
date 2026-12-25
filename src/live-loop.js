@@ -622,6 +622,19 @@ function createLiveLoop(deps = {}) {
      * An app that still starts can be in front long before it takes keys: what is typed then is lost, and nobody notices. So the first keys wait until
      * its window has the keyboard, and what nobody could take is never told as done. Returns why not, or ''.
      */
+    /**
+     * Within one answer an app was opened or a new page asked for, and now something is typed: is what has the keyboard a page with text in it that the AI has never seen? Many programs bring back the documents of the
+     * last time when they start, and a new page takes a moment. '' when it is empty, or the window that was told of.
+     */
+    const oldPage = async ({ by, told }) => {
+      if (!engine || (gate.isTerminal && r.appInfo && gate.isTerminal(r.appInfo))) return ''; const names = (told || []).map(String); let title = '';
+      for (const t1 = now(); ; await sleep(60)) {
+        const v = await appSnapshot().catch(() => null); if (!v) return ''; title = String(v.focusedWindow || ''); const f = v.focus; const known = by === 'open' && !!title && names.some((n) => title.startsWith(n) || n.startsWith(title));
+        const old = f && (f.role === 'AXTextArea' || /^(?:text area|document)$/.test(f.kind || '')) ? !!f.holds && !known : !f && !known && FILE_NAME.test(title) && (by === 'open' || title === r.pageWas);
+        if (!old) return ''; if (!stillGood() || r.paused || now() - t1 > (by === 'new' ? 2500 : 400)) break;
+      }
+      return `${title ? `"${title.slice(0, 80)}"` : 'A page'} is in front with text in it that you have not seen, so nothing was typed or deleted there. If a new page is meant, open one and look that it is empty`;
+    };
     const takesKeys = async () => {
       if (typeof native.keys !== 'function' || r.mode === 'background') return '';
       let first = null; let k = null; let told = false; const t1 = now(); const nameOf = (x) => String((x && x.app && x.app.name) || '');
@@ -1165,6 +1178,7 @@ function createLiveLoop(deps = {}) {
       // Emptying a field is typing too: the select-all and the delete of a fill have to go into the field that was clicked.
       // After the click of a fill nothing was waited for: the keyboard has to have followed it before the first letter goes out.
       // Written as a click and then keys it is the same field: as long as the keyboard is still where it was before that click, nothing is typed there and told as done.
+      if (a.unseen && (call.name === 'type' || call.name === 'key')) { const why = await oldPage(a.unseen); if (why) return finish({ ok: false, reason: why, typed: 0 }); if (engine && engine.last) { view = engine.last() || view; focused = view && view.focus ? view.focus : null; } }
       const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); if (home && engine && (a.fill || stays())) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() ? 1500 : 300) && !(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h);) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
       if (home && stays() && !(home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h)) return finish({ ok: false, reason: `the keyboard is still in ${focused.kind || 'the field'} "${focused.label || ''}" and did not go to the field that was clicked; nothing was typed` });
       if (call.name === 'type' || call.name === 'key') {
@@ -1282,7 +1296,7 @@ function createLiveLoop(deps = {}) {
       if (call.name === 'click' && !a.hover) { r.selected = false; if (r.swift.length && !(el && /field|text ?area|combo/i.test(`${el.kind || ''} ${el.role || ''}`))) { const why = await arrived(); if (why) return finish({ ok: false, reason: why, under }); } }
       try { audit({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'allowed', detail: { rule: verdict.rule, category: verdict.category, app: appInfo && appInfo.name, under, mode: 'live', approved: verdict.verdict === 'confirm', paused: verdict.verdict === 'pause' || undefined } }); }
       catch (_) { r.endWith = { status: 'failed', message: 'The audit ledger could not be written, so SwoopDive stopped before acting.' }; return finish({ ok: false, reason: 'audit' }); }
-      r.did = { kind: call.name, scene: r.scene || null, name: String(a.name || a.target || ''), path: call.name === 'type' && /^(?:[/~]|[a-z]:[\\/]|\\\\)\S/i.test(String(a.text || '')) && !/[\r\n]/.test(String(a.text || '')) };
+      r.pageWas = String(((engine && engine.last && engine.last()) || {}).focusedWindow || ''); r.did = { kind: call.name, scene: r.scene || null, name: String(a.name || a.target || ''), path: call.name === 'type' && /^(?:[/~]|[a-z]:[\\/]|\\\\)\S/i.test(String(a.text || '')) && !/[\r\n]/.test(String(a.text || '')) };
       try { r.mark = r.markWas = await watcher.status({ maxAge: 60 }); } catch (_) { r.mark = r.markWas = null; } // what the screen was like just before: its effect is measured from here
       const pid = r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined;
       try {
@@ -1787,6 +1801,8 @@ function holdOf(hold, platform) {
 /** A drag that only gives its path ends at the path's last point. */
 function lastOfWay(a) { if (a.x2 == null && a.y2 == null && Array.isArray(a.path) && a.path.length) { const p = a.path[a.path.length - 1]; [a.x2, a.y2] = Array.isArray(p) ? p : [p && p.x, p && p.y]; a.path = a.path.slice(0, -1); } }
 /** Steps a person is told of when they begin, not only when they are done. */
+/** "report.docx", "notes.txt - Notepad": a window that shows a file. */
+const FILE_NAME = /[^\s.]\.[a-z][a-z0-9]{1,4}(?=$|[\s*)\]–—-])/i;
 const SHOWN = new Set(['open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point', 'react', 'turn']);
 const clampTo = (v, most) => Math.max(-most, Math.min(most, Math.round(Number(v) || 0)));
 /** What is missing in a reflex, or nothing. */
