@@ -27,20 +27,21 @@ function pieces(text) {
   return out;
 }
 
+const joined = (x) => { const all = new Float32Array(x.made.reduce((k, a) => k + a.length, 0)); let i = 0; for (const a of x.made) { all.set(a, i); i += a.length; } return { rate: x.rate, samples: all }; };
 /** @param {object} o { store, models, spawn: () → a process, emit(event) → the windows, idleMs?, waitMs? } */
 function createMouth({ store, models, spawn, emit, idleMs = 5 * 60000, waitMs = 12000 }) {
   let engine = null; let n = 0; let from = 1; let idle = null; let late = null; const texts = new Map();
   const s = () => store.settings(); const own = (lang) => s().talkVoice !== 'system' && models.has('talk') && SPEAKS.has(lang);
-  const quit = () => { clearTimeout(idle); const e = engine; engine = null; if (e) e.kill(); };
-  const rest = () => { clearTimeout(idle); idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); };
+  let stays = false; const quit = () => { clearTimeout(idle); const e = engine; engine = null; if (e) e.kill(); };
+  const rest = () => { clearTimeout(idle); if (stays) return; idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); };
   /** What the voices could not say, the computer's own voice says. */
-  function giveUp() { clearTimeout(late); quit(); const left = [...texts.values()]; texts.clear(); from = n + 1; for (const x of left) emit({ kind: 'speak', text: x.text, lang: x.lang }); }
+  function giveUp() { clearTimeout(late); quit(); const left = [...texts.values()]; texts.clear(); from = n + 1; for (const x of left) if (x.made) x.done(null); else emit({ kind: 'speak', text: x.text, lang: x.lang }); }
   const watch = () => { clearTimeout(late); if (texts.size) { late = setTimeout(giveUp, waitMs); if (late.unref) late.unref(); } };
   function start() {
     if (engine) return; const mine = spawn(); engine = mine;
     mine.on('message', (m) => {
       if (engine !== mine || !m) return; if (m.kind === 'broken') { giveUp(); return; } if (m.kind !== 'sound' || m.id < from || !texts.has(m.id)) return;
-      if (m.last) texts.delete(m.id); emit({ kind: 'sound', samples: m.samples, rate: m.rate, last: !!m.last && !texts.size }); watch(); rest();
+      const x = texts.get(m.id); if (m.last) texts.delete(m.id); if (x.made) { x.made.push(m.samples); x.rate = m.rate; if (m.last) x.done(joined(x)); watch(); rest(); return; } emit({ kind: 'sound', samples: m.samples, rate: m.rate, last: !!m.last && !texts.size }); watch(); rest();
     });
     mine.on('exit', () => { if (engine === mine) { engine = null; giveUp(); } });
     mine.postMessage({ op: 'load', model: models.config('talk') });
@@ -52,10 +53,18 @@ function createMouth({ store, models, spawn, emit, idleMs = 5 * 60000, waitMs = 
       try { start(); } catch (_) { engine = null; return false; }
       const id = ++n; texts.set(id, { text, lang }); engine.postMessage({ op: 'say', id, pieces: list, lang, sid: v.sid, speed: 1.05 * s().talkSpeed * TONES[s().talkTone][1] }); watch(); rest(); return true;
     },
-    hush() { from = n + 1; texts.clear(); clearTimeout(late); if (engine) engine.postMessage({ op: 'hush', from }); },
+    /** The same voice as a piece of sound, to be played later or in a call: { rate, samples }, or null when this voice cannot say it. It speaks here also when the user has chosen the computer's own voice for the rest. */
+    make({ text, lang }) {
+      const list = models.has('talk') && SPEAKS.has(lang) ? pieces(text) : []; if (!list.length) return Promise.resolve(null); const v = VOICES.find((x) => x.id === s().talkVoice) || VOICES[0]; try { start(); } catch (_) { engine = null; return Promise.resolve(null); }
+      return new Promise((done) => { const id = ++n; texts.set(id, { text, lang, made: [], done }); engine.postMessage({ op: 'say', id, pieces: list, lang, sid: v.sid, speed: 1.05 * s().talkSpeed * TONES[s().talkTone][1] }); watch(); rest(); });
+    },
+    has: () => models.has('talk'),
+    /** For the time when it may have to speak at once, the voice stays loaded. */
+    stay(on) { stays = !!on; if (on && models.has('talk')) { clearTimeout(idle); try { start(); } catch (_) { engine = null; } } else if (!on) rest(); },
+    hush() { from = n + 1; for (const x of texts.values()) if (x.made) x.done(null); texts.clear(); clearTimeout(late); if (engine) engine.postMessage({ op: 'hush', from }); },
     /** So that the first word is quick: when an answer is likely soon. */
     warm() { if (own('en') && s().talks !== 'off') { try { start(); rest(); } catch (_) { engine = null; } } },
-    quit, close() { clearTimeout(late); texts.clear(); from = Infinity; quit(); },
+    quit, close() { clearTimeout(late); for (const x of texts.values()) if (x.made) x.done(null); texts.clear(); from = Infinity; quit(); },
   };
 }
 module.exports = { createMouth, pieces, VOICES, TONES, SPEAKS };

@@ -173,6 +173,10 @@ function meantBy(said, paths, platform = process.platform) {
 /** "/Users/kim/Pictures/a b.png in Preview" → "a b.png in Preview": how a step is told. */
 const brief = (said) => String(said || '').trim().replace(/^(["'“‘`]?)(?:file:\/\/|~|[a-z]:)?[\\/](?:.*[\\/])?(?=[^\\/]+$)/i, '$1');
 /** May it be opened? What would run is not; on a Mac that is also a file without an ending that is marked as a program. */
+/** Is a file named in this? "Boss Plan.pdf 2 MB", "invoice.exe". Addresses of pages and of people are no files. */
+const named = (t) => [...String(t || '').replace(/\b(?:https?:\/\/|www\.)\S+|\S+@\S+/gi, ' ').matchAll(/[^\s/\\:*?"<>|]\.([a-z0-9][a-z0-9-]{1,14})(?![\p{L}\p{M}\p{N}_-]|\.[\p{L}\p{N}])/giu)].some((m) => { const e = m[1].toLowerCase(); return e !== 'com' && (KIND.has(e) || RUNS.has(e)); });
+/** Is one of them a program or a script? */
+const runs = (t) => [...String(t || '').matchAll(/[^\s/\\:*?"<>|]\.([a-z0-9][a-z0-9-]{1,14})(?![\p{L}\p{M}\p{N}_-])/giu)].some((m) => m[1].toLowerCase() !== 'com' && RUNS.has(m[1].toLowerCase()));
 function opens(p, platform = process.platform) { const e = extOf(p); if (RUNS.has(e)) return false; if (platform === 'win32') return !!e; try { return !(!KIND.has(e) && (fs.statSync(p).mode & 0o111)); } catch (_) { return false; } }
 
 /** Pictures without a window to draw them in: macOS makes them itself; elsewhere a small picture goes as it is. */
@@ -187,4 +191,4 @@ async function picturesOf(file, { platform = process.platform, side = 1024 } = {
   const mime = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' }[file.ext]; return mime && file.size < 3e6 ? [{ mimeType: mime, data: (await fs.promises.readFile(file.path)).toString('base64') }] : [];
 }
 
-module.exports = { LIMIT, MOST, look, gather, about, shown, told, ways, pictured, meantBy, brief, opens, picturesOf, measure, pathOf, extOf, size, long };
+module.exports = { LIMIT, MOST, look, gather, named, runs, about, shown, told, ways, pictured, meantBy, brief, opens, picturesOf, measure, pathOf, extOf, size, long };

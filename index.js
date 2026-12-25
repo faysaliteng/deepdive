@@ -128,7 +128,7 @@ function createAgent(o = {}) {
   });
   const common = { engine, native, gate, grants, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, ...(o.files ? { files: o.files, openFile: o.openFile || createOpenFile(platform, native), usualApp: o.usualApp || usualApp } : {}), emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher, humanChecks: o.humanChecks === true };
   // The live loop is SwoopDive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
-  const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.mail ? { mail: o.mail } : {}), ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.asksFirst ? { asksFirst: o.asksFirst } : {}), ...(o.saidBefore ? { saidBefore: o.saidBefore } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.resumeAfterMs > 0 ? { resumeAfterMs: o.resumeAfterMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault }) : null;
+  const live = watcher ? createLiveLoop({ ...common, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.mail ? { mail: o.mail } : {}), ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.asksFirst ? { asksFirst: o.asksFirst } : {}), ...(o.saidBefore ? { saidBefore: o.saidBefore } : {}), ...(o.fence ? { fence: o.fence } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.resumeAfterMs > 0 ? { resumeAfterMs: o.resumeAfterMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault }) : null;
 
   let warmed = null;      // { at, view, ms }
   let liveSession = null; // a pre-opened realtime session, kept warm for the next run (no picture goes through it until a run starts)
@@ -200,7 +200,8 @@ function createAgent(o = {}) {
     active = true; halted = ''; const off = new Promise((res) => { halt = res; });
     const over = () => { active = false; const out = { status: 'stopped', message: `Stopped (${halted}).`, actions: 0, ms: 0, live: true }; emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; };
     // One mouse, one job: also when the other SwoopDive is another program.
-    const giveBack = turn ? await turn({ holdMs: (Number(rest.maxMs) || 900000) + 60000, stop: () => !!halted }) : () => {};
+    const words = !!(o.fence && o.fence.quiet && o.fence.quiet()); // only words are wanted, for a call: no hand is moved, so it waits for nobody's
+    const giveBack = turn && !words ? await turn({ holdMs: (Number(rest.maxMs) || 900000) + 60000, stop: () => !!halted }) : () => {};
     if (halted) { if (giveBack) giveBack(); return over(); }
     if (!giveBack) { active = false; const out = { status: 'failed', code: 'taken', message: 'Another SwoopDive is working on this computer right now. Wait until it is done, or press Esc twice to stop it.', actions: 0, ms: 0, live: true }; emit({ type: 'swoopdive', kind: 'ended', ...out }); return out; }
     if (opening) { await Promise.race([opening.catch(() => {}), off]); if (halted) { giveBack(); return over(); } }
@@ -247,6 +248,8 @@ module.exports = {
   createAgent, files: require('./src/files'), defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
   sending: require('./src/sending'), // "ask before sending" or "auto"
+  fence: require('./src/fence'), // what may be done while the user is away
+  people: require('./src/people'), // who a chat, a mail or a call is with
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked
   secrets: require('./src/secrets'), createVault, createSwoopDive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,
 };

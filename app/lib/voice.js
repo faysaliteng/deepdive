@@ -199,10 +199,11 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       clearTimeout(again); misses = 0; known(); learnName(); if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
     },
     info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), natural: models.talk ? { ...models.talk(), voices: VOICES } : null, languages: LANGUAGES, name: s().callName, hearsName: s().callName === 'SwoopDive' || models.has('spot'), knowsMe: !!store.voice(), teaching: !!lesson }),
-    async get(id) {
+    /** `calls`: the natural voice is wanted for calls only; whether it talks back otherwise stays as the user has it. */
+    async get(id, { calls = false } = {}) {
       let told = 0; get = models.get(id, (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id, part }); } });
       try { await get; } catch (e) { emit({ kind: 'voice_get', id, ended: true }); return { ok: false, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }; }
-      if (id === 'talk') { if (s().talks === 'off') store.set({ talks: 'always' }); if (s().talkVoice === 'system') store.set({ talkVoice: VOICES[0].id }); } else { store.set({ voice: true, voiceModel: id }); this.apply(); } emit({ kind: 'voice_get', id, ended: true }); return { ok: true };
+      if (id === 'talk' && calls) { /* nothing else changes */ } else if (id === 'talk') { if (s().talks === 'off') store.set({ talks: 'always' }); if (s().talkVoice === 'system') store.set({ talkVoice: VOICES[0].id }); } else { store.set({ voice: true, voiceModel: id }); this.apply(); } emit({ kind: 'voice_get', id, ended: true }); return { ok: true };
     },
     stopGet() { models.stop(); return { ok: true }; },
     drop(id) {
