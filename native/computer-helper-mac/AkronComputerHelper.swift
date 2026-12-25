@@ -1517,19 +1517,19 @@ final class WatchOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), stride = CVPixelBufferGetBytesPerRow(pb)
-        let p = base.assumingMemoryBound(to: UInt8.self)
-        if lookouts.on { lookouts.see(p, w, h, stride, shown: ((CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first?[.displayTime] as? UInt64) ?? mach_absolute_time()) }
-        if follow.on { follow.see(p, w, h, stride, shown: ((CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first?[.displayTime] as? UInt64) ?? mach_absolute_time()) }
-        if reflex.on { reflex.see(p, w, h, stride, shown: ((CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first?[.displayTime] as? UInt64) ?? mach_absolute_time()) }
-        keep(p, w, h, stride)
+        let p = base.assumingMemoryBound(to: UInt8.self), shown = ((CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first?[.displayTime] as? UInt64) ?? mach_absolute_time()
+        if lookouts.on { lookouts.see(p, w, h, stride, shown: shown) }
+        if follow.on { follow.see(p, w, h, stride, shown: shown) }
+        if reflex.on { reflex.see(p, w, h, stride, shown: shown) }
+        keep(p, w, h, stride, shown: shown)
     }
     /// The new picture, and where hidden windows are in it.
-    func keep(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int) {
+    func keep(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, shown: UInt64 = mach_absolute_time()) {
         let g = lumaGrid(p, w, h, stride), hidden = veil.look()
         watch.lock.lock(); defer { watch.lock.unlock() }
         if !over.isEmpty { return } // a late one, of before the end
         watch.veil = hidden
-        if past.on { past.see(p, w, h, stride, g, (hidden.now + hidden.near).map { $0.box }) }
+        if past.on { past.see(p, w, h, stride, g, (hidden.now + hidden.near).map { $0.box }, at: Past.when(shown)) }
         if diary.on { diary.see(p, w, h, stride, before: watch.width == w && watch.height == h ? watch.bgra : []) }
         var changed = 0
         if watch.grid.count == g.count { for i in 0..<g.count where abs(Int(watch.grid[i]) - Int(g[i])) > 10 { changed += 1 } } else { changed = g.count }
@@ -2188,12 +2188,14 @@ final class Past {
         out.withUnsafeMutableBufferPointer { o in for y in 0..<sh { let a = p + y * 2 * stride, b = a + stride; var i = y * sw * 4, j = 0; for _ in 0..<sw { for c in 0..<3 { o[i + c] = UInt8((Int(a[j + c]) + Int(a[j + 4 + c]) + Int(b[j + c]) + Int(b[j + 4 + c])) >> 2) }; i += 4; j += 8 } } }
         return out
     }
-    func see(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ grid: [UInt8], _ hidden: [CGRect]) {
-        let now = Date(); if let l = scenes.last { let young = now.timeIntervalSince(l.at) < 0.15; if Past.differ(l.grid, grid) < 3 { return }; if young, scenes.count > 1 || now.timeIntervalSince(l.at) < 0.05 { scenes[scenes.count - 1] = Scene(at: l.at, bgra: Past.half(p, w, h, stride), w: w / 2, h: h / 2, grid: grid, hidden: hidden); return } } // still on its way to the next look
+    /// When a picture stood on the screen, which on a busy computer is a good while before it is looked at here.
+    static func when(_ shown: UInt64) -> Date { let t = mach_absolute_time(); return Date().addingTimeInterval(shown < t ? -Swift.min(3000, Double(t - shown) * Reflex.tick) / 1000 : 0) }
+    func see(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ grid: [UInt8], _ hidden: [CGRect], at now: Date = Date()) {
+        if let l = scenes.last { let young = now.timeIntervalSince(l.at) < 0.15; if Past.differ(l.grid, grid) < 3 { return }; if young, scenes.count > 1 || now.timeIntervalSince(l.at) < 0.05 { scenes[scenes.count - 1] = Scene(at: l.at, bgra: Past.half(p, w, h, stride), w: w / 2, h: h / 2, grid: grid, hidden: hidden); return } } // still on its way to the next look
         scenes.append(Scene(at: now, bgra: Past.half(p, w, h, stride), w: w / 2, h: h / 2, grid: grid, hidden: hidden)); while scenes.count > 24 || (scenes.count > 2 && now.timeIntervalSince(scenes[1].at) > 20) { scenes.removeFirst() }
     }
-    func moment(_ req: [String: Any]) throws -> [String: Any] {
-        let then = Date().addingTimeInterval(-Swift.max(0, num(req["ago"])) / 1000), many = Swift.max(1, Swift.min(6, Int(num(req["n"], 1)))), extra = wanted(req)
+    func moment(_ req: [String: Any], at time: Date = Date()) throws -> [String: Any] {
+        let then = time.addingTimeInterval(-Swift.max(0, num(req["ago"])) / 1000), many = Swift.max(1, Swift.min(6, Int(num(req["n"], 1)))), extra = wanted(req)
         watch.lock.lock(); let all = scenes, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, now = watch.grid; watch.lock.unlock()
         guard let k = all.lastIndex(where: { $0.at <= then }) ?? all.indices.first, pw > 0 else { throw bad("no_frame", "nothing was kept of that moment") }
         // Before it, only what stood there for a while: a picture on its way to the next one is none.
@@ -2206,7 +2208,7 @@ final class Past {
             for r in c.hidden + extra { let a = Swift.max(0, Int((r.minX - ox) * sx) - 1), e = Swift.min(c.w, Int((r.maxX - ox) * sx) + 1), t = Swift.max(0, Int((r.minY - oy) * sy) - 1), u = Swift.min(c.h, Int((r.maxY - oy) * sy) + 1); if a < e, t < u { for y in t..<u { for x in a..<e { let d = (y0 + y) * row + (x0 + x) * 4; dst[d] = 0; dst[d + 1] = 0; dst[d + 2] = 0 } } } }
         }
         guard let jpeg = out.representation(using: .jpeg, properties: [.compressionFactor: 0.7]) else { throw bad("encode", "could not encode JPEG") }
-        return ["ok": true, "jpeg": jpeg.base64EncodedString(), "width": W, "height": H, "other": Past.differ(one.grid, now) >= 3, "tiles": picks.map { Int(Date().timeIntervalSince(all[$0].at) * 1000) }]
+        return ["ok": true, "jpeg": jpeg.base64EncodedString(), "width": W, "height": H, "other": Past.differ(one.grid, now) >= 3, "tiles": picks.map { Int(time.timeIntervalSince(all[$0].at) * 1000) }]
     }
 }
 let past = Past()
@@ -3554,11 +3556,11 @@ func runPlay() -> Never {
                 px.withUnsafeBufferPointer { b in let p = b.baseAddress!
                     if at["x"] != nil { if track == nil { let k = Track.picked(p, w, h, num(at["x"]), num(at["y"]), all, 1); track = Track(look: k.0, reach: k.1, at: k.2, box: all, hold: false, click: false, pid: 0, until: .distantFuture); track!.seenAt = clock }; let there = track!.next(p, w, h, w * 4, shown, 1, clock); way.append([Int(track!.at.x.rounded()), Int(track!.at.y.rounded()), there ? 1 : 0]) }
                     for (i, r) in rules.enumerated() { if Spots.calls(r, Reflex.mean(p, w, h, w * 4, r.x, r.y, 4), clock) { calls[i] += 1 } }
-                    if q["past"] != nil { watch.lock.lock(); past.on = true; watch.pointsW = Double(w); watch.pointsH = Double(h); watch.grid = lumaGrid(p, w, h, w * 4); past.see(p, w, h, w * 4, watch.grid, []); watch.lock.unlock(); usleep(useconds_t(dt * 1000)) }
+                    if q["past"] != nil { watch.lock.lock(); past.on = true; watch.pointsW = Double(w); watch.pointsH = Double(h); watch.grid = lumaGrid(p, w, h, w * 4); past.see(p, w, h, w * 4, watch.grid, [], at: clock); watch.lock.unlock() }
                 }
                 clock.addTimeInterval(dt / 1000); shown += UInt64(dt / Reflex.tick)
             }
-            res["way"] = way; res["calls"] = calls; if let m = q["past"] as? [String: Any] { do { res["moment"] = try past.moment(m) } catch { res["moment"] = "\(error)" }; res["kept"] = past.scenes.count }
+            res["way"] = way; res["calls"] = calls; if let m = q["past"] as? [String: Any] { do { res["moment"] = try past.moment(m, at: clock) } catch { res["moment"] = "\(error)" }; res["kept"] = past.scenes.count }
         default: do { switch text(q["cmd"]) { case "frame": res = try watchFrame(q); case "words": res = try readWords(q); case "diary": res = diary.tell(q); case "shapes": res = try shapesNow(true, marks: true); case "cuts": res = try cutsNow((q["cuts"] as? [Any]) ?? []); case "spots_set": res = try lookouts.set(q); case "spots_clear": lookouts.clear(text(q["rule"])); res = lookouts.status(0); case "spots_status": res = lookouts.status(0); default: res = watchStatus() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "error": "\(error)"] }
         }
         if let n = q["id"] { res["id"] = n }
