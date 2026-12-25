@@ -8,7 +8,7 @@
  * that ended, a microphone that was unplugged or a computer that slept only interrupts it: it comes back by itself.
  */
 const { VOICES } = require('./mouth');
-const { isStop, isBye, nearlyStop, langOf, nameIs, spelling } = require('./words');
+const { isStop, isBye, nearlyStop, langOf, nameIs, spelling } = require('./words'); const { createOneEar } = require('./one-ear');
 /** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
 const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
 const ALIKE = 0.42; // each sentence against the others: less, and somebody else spoke, or the room was too loud
@@ -33,11 +33,12 @@ function mayListen({ permission, details = {}, ours, on }) {
  * @param {function} o.spawn   () → { postMessage, on('message' | 'exit'), kill } the engine's process
  * @param {function} o.emit    (event) → the windows
  * @param {function} o.mic     (on) → open or close the microphone
+ * @param {object} [o.one]     createOneEar(), shared with what hears the computer: the microphone is open only when it is its turn
  * @param {function} [o.show]  bring up the small bar (when called by name)
  * @param {function} [o.warm]  a job is likely soon
  * @param {object} [o.mouth]   createMouth(): the natural voices; without them the window reads with the computer's own
  */
-function createVoice({ store, service, models, spawn, emit, mic, show = () => {}, warm = () => {}, changed = () => {}, mouth = null, reader = null, platform = process.platform, idleMs = IDLE, waits = WAITS, watchMs = 5000, now = Date.now }) {
+function createVoice({ store, service, models, spawn, emit, mic, show = () => {}, warm = () => {}, changed = () => {}, mouth = null, reader = null, one = createOneEar(), platform = process.platform, idleMs = IDLE, waits = WAITS, watchMs = 5000, now = Date.now }) {
   let engine = null; let ready = false; let turn = null; let n = 0; let micOn = false; let speaking = false; let idle = null; let hush = null; let ended = null; let get = null; let closed = false; let misses = 0; let again = null; let watch = null; let heardAt = 0; let since = 0; let flows = false; let dead = 0; let spokenJob = false; let asking = 0; let owed = ''; let place = '';
   const s = () => store.settings();
   const on = () => s().voice && models.has(s().voiceModel);
@@ -76,9 +77,12 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   }
   /** Even a quiet room is sound. When none comes at all any more (the computer slept, the device went away without a word), the microphone is opened anew. */
   function alive() { if (!micOn || closed || now() - heardAt < (flows ? 10000 : 60000) * 2 ** Math.min(dead, 3)) return; dead++; mic(false); mic(true); heardAt = now(); }
-  /** The microphone is open for a turn, or all the time when hands-free is on: never otherwise. */
+  let wants = '';
+  /** It may listen, or has to let go: what `mic` gives back is over when the microphone is closed. */
+  function opened(is) { micOn = is; const done = mic(is); changed(); heardAt = since = now(); flows = false; dead = 0; clearInterval(watch); if (is) { watch = setInterval(alive, watchMs); if (watch.unref) watch.unref(); } return done; }
+  /** The microphone is open for a turn, or all the time when hands-free is on: never otherwise, and not while the sound of the computer is taken up. The user's own turn goes before that, the waiting for the name after it. */
   function sound() {
-    const want = !closed && !!(turn || (hands() && engine)); if (want !== micOn) { micOn = want; mic(want); changed(); heardAt = since = now(); flows = false; dead = 0; clearInterval(watch); if (want) { watch = setInterval(alive, watchMs); if (watch.unref) watch.unref(); } }
+    const want = closed ? '' : turn ? 'turn' : hands() && engine ? 'name' : ''; if (want !== wants) { wants = want; if (want) one.take('voice', want, () => opened(true), () => opened(false)); else one.drop('voice'); }
     clearTimeout(idle); if (!want && engine) { idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); }
   }
   let asked = false; let till = 0; let room = false; let theirs = false; // the end of the time after a job; the last sentence in it was not meant for us; it waits for them in the middle of a job
@@ -184,7 +188,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     release() { if (!turn || turn.ending) return; if (turn.mode === 'tap' && now() - turn.at < (turn.spoke ? 350 : 900)) return; this.done(); },
     done() { if (!turn || turn.ending) return; const { id } = turn; turn.ending = true; op('release', id); tell({ ending: true }); clearTimeout(ended); ended = setTimeout(() => op('finish', id), 400); if (ended.unref) ended.unref(); },
     cancel() { owed = ''; if (!turn) return; if (turn.from === 'teach') { unteach(); return; } op('cancel', turn.id); over(); tell({ text: '' }); },
-    micFailed(error) { if (!micOn) return; if (lesson) { lesson = null; emit({ kind: 'voice_teach', ended: true, error: String(error || 'The microphone cannot be opened.').slice(0, 200) }); known(); } op('cancel'); const was = turn; turn = null; clearTimeout(ended); clearInterval(watch); micOn = false; mic(false); changed(); if (!hands()) sound(); broke(String(error || 'The microphone cannot be opened.').slice(0, 200), was); },
+    micFailed(error) { if (!micOn) return; if (lesson) { lesson = null; emit({ kind: 'voice_teach', ended: true, error: String(error || 'The microphone cannot be opened.').slice(0, 200) }); known(); } op('cancel'); const was = turn; turn = null; clearTimeout(ended); wants = ''; one.drop('voice'); if (!hands()) sound(); broke(String(error || 'The microphone cannot be opened.').slice(0, 200), was); },
     /** The computer woke up, or another microphone is there: not after the next wait, now. */
     reopen() { if (closed || !(turn || hands())) return; clearTimeout(again); if (micOn) { mic(false); mic(true); heardAt = now(); } else { start(); sound(); tell({}); } },
     spoken,

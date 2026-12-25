@@ -39,9 +39,10 @@ function verdictOf(answer, found) {
  * @param {Function} o.think  () → { warm?(rules, { search, n }), ask(text, { rules, search, keep, ms }) → { text, found }, searches: can it search the web itself? } or null when there is no AI
  * @param {Function} [o.read] (claim) → { text, found }: what an encyclopedia has about it, for an AI without a search of its own
  * @param {Function} o.emit
+ * @param {Function} [o.lost]  nothing can be heard any more: the check ends with what it has
  * @param {number} [o.most]   so many are looked up at the same time
  */
-function createFactCheck({ hear, think, read = null, emit = () => {}, most = 3, now = Date.now, date = () => new Date().toISOString().slice(0, 10) }) {
+function createFactCheck({ hear, think, read = null, emit = () => {}, lost = () => {}, most = 3, now = Date.now, date = () => new Date().toISOString().slice(0, 10) }) {
   let live = null;
   const view = (c) => ({ id: c.id, claim: c.claim, verdict: c.verdict, why: c.why, source: c.source, title: c.title, at: c.at, ...(c.done ? { ms: c.done - c.at } : {}) });
   const tell = (me, more = {}) => emit({ at: now(), kind: 'facts', on: live === me && !me.over, ...more });
@@ -75,7 +76,7 @@ function createFactCheck({ hear, think, read = null, emit = () => {}, most = 3, 
     async start({ language } = {}) {
       if (live) return { ok: false, error: 'I am checking already.' }; const t = think(); if (!t) return { ok: false, needsKey: true, error: 'To look claims up I need an AI. Choose one under AI and keys.' }; if (!t.searches && !read) return { ok: false, error: 'This AI cannot search the web.' };
       const me = live = { think: t, all: [], queue: [], fresh: [], old: [], busy: 0, picking: false, over: false, misses: 0, fault: '', idle: null, began: now(), pieces: 0 }; tell(me, { starts: true }); if (t.warm) { t.warm(t.searches ? PICK : PICK_READ, { n: 1 }); if (t.searches) t.warm(JUDGE, { search: true, n: most }); }
-      const r = await hear.start({ language, onPiece: (p) => { if (live !== me) return; me.pieces++; me.fresh.push(p); tell(me, { heard: p.text }); me.last = pick(me); }, onError: (text) => { if (live === me) tell(me, { note: text }); } });
+      const r = await hear.start({ language, onPiece: (p) => { if (live !== me) return; me.pieces++; me.fresh.push(p); tell(me, { heard: p.text }); me.last = pick(me); }, onError: (text) => { if (live === me) tell(me, { note: text }); }, onLost: (why) => { if (live !== me || me.over) return; tell(me, { note: `I do not hear this computer any more: ${String(why).replace(/\.$/, '')}.` }); lost(); } });
       if (!r.ok) { live = null; tell(me, { failed: r.error }); return r; } if (me.over) return { ok: false, error: 'You stopped it.' }; tell(me, { ready: true }); return { ok: true };
     },
     /** The end: what was said up to now is still looked up, then the list is whole. */

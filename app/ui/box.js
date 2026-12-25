@@ -62,7 +62,7 @@ const noFacts = () => { $('facts').replaceChildren(); $('facts').hidden = true; 
 function facts(e) {
   if (e.starts) { noFacts(); checking = true; began = e.at || Date.now(); if (!working) { say('job', ''); say('thought', ''); next(); $('done').replaceChildren(); $('done').hidden = true; $('answer').hidden = true; done = ''; calm = false; say('now', 'One moment, I start to listen to what this computer plays.'); } checks(); hint(); return; }
   if (e.failed) { checking = false; if (!working) { clearInterval(tick); reins(false); state('Not done', 'bad'); say('now', e.failed); } else told(e.failed, true, 15000); hint(); return; }
-  if (e.ready && !working) say('now', 'I listen to what this computer plays, and look up what can be looked up.'); if (e.heard) { say('heard', e.heard); if (!working) say('now', ''); } if (e.fact) fact(e.fact); if (e.note) told(e.note, true, 12000); if (e.ending && !working) { say('heard', ''); state('Looks up the last ones'); }
+  if (e.ready && !working) say('now', `I listen to what this computer plays, and look up what can be looked up.${e.name ? ` Until I stop, I do not hear “Hey ${e.name}”: press Stop or your shortcut.` : ''}`); if (e.heard) { say('heard', e.heard); if (!working) say('now', ''); } if (e.fact) fact(e.fact); if (e.note) told(e.note, true, 12000); if (e.ending && !working) { say('heard', ''); state('Looks up the last ones'); }
   if (e.over) { checking = false; say('heard', ''); $('keep').hidden = !(e.list && e.list.length); if (!working) { clearInterval(tick); reins(false); state('Checked', 'good'); say('now', e.message); } else told(e.message, false, 12000); hint(); }
 }
 const hint = () => { $('t').disabled = working && !steers; invite(); $('talk').classList.toggle('ears', ears); ring(); };

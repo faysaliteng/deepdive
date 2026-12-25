@@ -3,7 +3,7 @@
  * The two modes for the time when the user cannot answer, put together: standby (standby.js) and the emergency mode (watch-over.js), with the hands that need no
  * AI, the voice for calls, and the jobs that the AI does in between. What an AI is told here is one thing; what it can do is held by the fence, step by step.
  */
-const { createHands } = require('./hands'); const { createStandby, SAYS_AI } = require('./standby'); const { createWatchOver } = require('./watch-over'); const { createSpeaker, createEar, createCallTalk } = require('./call-voice'); const { WORDS } = require('./help-words'); const { publicOf, namesPublic } = require('./public-lines'); const { SPEAKS } = require('./mouth');
+const { createHands } = require('./hands'); const { createStandby, SAYS_AI } = require('./standby'); const { createWatchOver } = require('./watch-over'); const { createSpeaker, createCallTalk } = require('./call-voice'); const { WORDS } = require('./help-words'); const { publicOf, namesPublic } = require('./public-lines'); const { SPEAKS } = require('./mouth');
 /** What is known about talking in calls, and is told where they are set up. */
 const CALLS = 'It talks through the loudspeaker of this computer, and the microphone of the call takes it up. In calls in a browser window this works. Programs that take the sound of the computer out of a call themselves, such as FaceTime, may let little or nothing of it through. Headphones must be off. Make one test call with somebody you know.';
 const lineOf = (t, n = 4000) => String(t || '').replace(/[«»]/g, '"').trim().slice(0, n);
@@ -43,13 +43,13 @@ function theTurn({ heard, last, config, person, bye, not = '' }) {
 }
 
 /**
- * @param {object} o { core, store, emit, run(job) → { ok, error, done }, busy(), stop(), agent() → a new agent, mouth?, voice?, spawnEar?, earConfig?, openEar?, awake?, loud?, openUrl?, now?, hands? }
+ * @param {object} o { core, store, emit, run(job) → { ok, error, done }, busy(), stop(), agent() → a new agent, mouth?, voice?, ear? (the line for calls out of hear.js), awake?, loud?, openUrl?, now?, hands? }
  */
 function createAbsent(o) {
   const { core, store, emit, run, busy, stop } = o; const now = o.now || Date.now; const keep = store.absent;
   const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
   const speaker = createSpeaker({ make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
-  const ear = createEar({ spawn: o.spawnEar || (() => { throw new Error('no speech engine'); }), config: o.earConfig || (() => null), open: o.openEar || (() => {}) });
+  const ear = o.ear || { able: () => false, start: async () => ({ ok: false, error: 'nothing here can hear' }), own() {}, close() {} };
   const on = new Set(); const awake = (who) => (is) => { const all = on; const was = all.size; if (is) all.add(who); else all.delete(who); if (!!was !== !!all.size && o.awake) o.awake(!!all.size); if (mouth && mouth.stay) mouth.stay(!!all.size); };
 
   /** One job of the AI with the fence around it. */
@@ -79,10 +79,10 @@ function createAbsent(o) {
     say: (x) => speaker.say(x), hush: () => speaker.hush(), make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)) });
 
   /** What has to be there before it can speak and hear in calls: offered when it is set up, never in the middle of a call. */
-  const needs = () => { const v = mouth && mouth.has ? mouth.has() : false; const lang = watch.setup().config.lang; return { voices: v, natural: v && SPEAKS.has(lang), hears: !!(o.earConfig && o.earConfig()), note: SPEAKS.has(lang) ? '' : 'For this language there is no natural voice yet; the voice of this computer reads the text.' }; };
+  const needs = () => { const v = mouth && mouth.has ? mouth.has() : false; const lang = watch.setup().config.lang; return { voices: v, natural: v && SPEAKS.has(lang), hears: ear.able(), note: SPEAKS.has(lang) ? '' : 'For this language there is no natural voice yet; the voice of this computer reads the text.' }; };
   const state = () => ({ standby: standby.state(), watch: watch.state(), setup: watch.setup(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS });
   return {
-    standby, watch, state, hands, ear, ask, hear: (samples) => ear.hear(samples),
+    standby, watch, state, hands, ask,
     /** The app has started: what was on goes on. */
     wake() { const a = standby.wake(); const b = watch.wake(); return a || b; }, lock(on) { standby.lock(on); watch.lock(on); },
     /** Words of the user, spoken or written, before anything else is done with them. */

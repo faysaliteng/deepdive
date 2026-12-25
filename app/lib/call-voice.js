@@ -31,37 +31,21 @@ function createSpeaker({ make, emit, sleep = wait }) {
   };
 }
 
-/** Hears what this computer plays, while a call is open. `open(on)`: starts or ends the window that takes up the sound. */
-function createEar({ spawn, config, open, platform = process.platform }) {
-  let engine = null; let to = null; let deaf = false; let n = 0; let fails = null; const op = (name, ...args) => engine && engine.postMessage({ op: name, args }); const listen = () => op('begin', 'tap', ++n, 3600000);
-  return {
-    /** `onSpeech(true)`: the other side has begun to speak; false: what was said is written down, or it was nothing. */
-    start({ lang, onText, onBroken, onSpeech = () => {} }) {
-      this.stop(); const c = config(); if (!c) return false; to = onText; fails = onBroken || (() => {}); deaf = false; let more = 2;
-      const begin = () => { const mine = spawn(); engine = mine; mine.on('message', (m) => { if (engine !== mine || !m) return; if (m.kind === 'broken') { fails(m.text); return; } if ((m.kind === 'speech' || m.kind === 'partial') && !deaf) onSpeech(true); if (m.kind === 'final') { listen(); if (!deaf) onSpeech(false); if (m.text && !deaf && to) to(m.text); } }); mine.on('exit', (code) => { if (engine !== mine) return; engine = null; onSpeech(false); if (more-- > 0) begin(); else fails(`the speech engine ended${code ? ` (${code})` : ''}`); }); // an engine that breaks off in a call is started again
-        mine.postMessage({ op: 'load', model: c.model, precise: c.precise, vad: c.vad, platform, lang }); if (!deaf) listen(); }; begin(); open(true); return true;
-    },
-    hear(samples) { if (engine && !deaf && samples instanceof Float32Array && samples.length && samples.length <= 16000) engine.postMessage(samples); },
-    /** Our own voice comes out of the same speakers. */
-    deafen(on) { deaf = !!on; if (on) op('cancel'); else listen(); }, broken(why) { if (engine && fails) fails(why); }, on: () => !!engine,
-    stop() { const e = engine; engine = null; to = null; open(false); if (e) e.kill(); },
-  };
-}
-
 /**
  * A whole call: says who it is, listens, answers sentence by sentence, and ends with the call, a goodbye or the time.
+ * @param {object} ear    the line of a call out of hear.js: { able(), start({ language, onPiece, onSpeech, onLost }), own(on), close() }
  * @param {function} ask  ({ heard, last, config, person, bye }) → { say, waits, bye }: what the AI answers
  */
 function createCallTalk({ speaker, ear, hands, ask, now = Date.now, sleep = wait, most = 10 * 60000, still = 20000 }) {
   let cut = false;
   return {
-    stop() { cut = true; speaker.hush(); ear.stop(); },
+    stop() { cut = true; speaker.hush(); ear.close(); },
     async run({ place, person, config }) {
       cut = false; const heard = []; const waits = []; let lang = person.lang || ''; let queue = []; let quiet = now(); let mute = ''; let speaks = 0; const theirs = () => speaks > 0 && now() - speaks < 60000; // since when the other side has been speaking; music does not hold it up for ever
       const t0 = now(); lang = lang || (config.how && langOf(config.how, 'en')) || 'en';
       const pass = () => (PASS[lang] || PASS.en).replace(/\{name\}/g, config.me || (lang === 'en' ? 'them' : ''));
-      const say = async (text, l = lang) => { while (theirs() && !cut) await sleep(200); if (cut) return; speaks = 0; heard.push({ me: true, text }); ear.deafen(true); await speaker.say({ text, lang: l }); await sleep(350); ear.deafen(false); quiet = now(); };
-      const ears = ear.start({ lang, onText: (t) => { queue.push(t); quiet = now(); }, onSpeech: (on) => { if (!on) speaks = 0; else if (!speaks) speaks = now(); quiet = now(); }, onBroken: (why) => { mute = why || 'the other side could not be heard'; } }); if (!ears) mute = 'the other side cannot be heard, because the speech model is not on this computer';
+      const say = async (text, l = lang) => { while (theirs() && !cut) await sleep(200); if (cut) return; speaks = 0; heard.push({ me: true, text }); ear.own(true); await speaker.say({ text, lang: l }); ear.own(false); quiet = now(); };
+      const deaf = (why) => { mute = `the other side could not be heard (${String(why || 'no sound').replace(/\.$/, '')})`; }; if (!ear.able()) mute = 'the other side cannot be heard, because the speech model is not on this computer'; else ear.start({ language: lang, onPiece: (p) => { queue.push(p.text); quiet = now(); }, onSpeech: (on) => { if (!on) speaks = 0; else if (!speaks) speaks = now(); quiet = now(); }, onLost: deaf }).then((r) => { if (!r.ok && !cut) deaf(r.error); }, (e) => deaf(e && e.message));
       try {
         await sleep(800); await say(hello(lang, config.me)); let end = false; let looked = now(); let greeted = 1;
         while (!cut && !end) {
@@ -69,12 +53,12 @@ function createCallTalk({ speaker, ear, hands, ask, now = Date.now, sleep = wait
           if (now() - t0 > most) { waits.push('was still speaking when the time for a call was over'); await say((await ask({ heard, last: '', config, person, bye: true })).say || '…'); break; }
           if (mute) { waits.push(`called, and ${mute}`); await say(pass()); break; } if (theirs()) continue;
           if (!queue.length) { const spoken = heard.some((h) => !h.me); if (now() - quiet > (spoken ? 2 * still : still)) { if (spoken || greeted > 1) break; greeted++; await say(hello(lang, config.me)); } continue; }
-          if (now() - quiet < 600) continue; const last = queue.join(' '); queue = []; heard.push({ me: false, text: last }); const l = langOf(last, lang); if (l !== lang && last.split(' ').length > 3) lang = l;
+          if (now() - quiet < 800) continue; const last = queue.join(' '); queue = []; heard.push({ me: false, text: last }); const l = langOf(last, lang); if (l !== lang && last.split(' ').length > 3) lang = l;
           const r = await ask({ heard, last, config, person, bye: false }); if (cut) break; waits.push(...(r.waits || [])); if (r.say || r.lost) await say(r.say || pass()); end = !!r.bye && !queue.length;
         }
-      } finally { ear.stop(); if (!cut) await hands.hangUp(place, [person]).catch(() => {}); }
+      } finally { ear.close(); if (!cut) await hands.hangUp(place, [person]).catch(() => {}); }
       return { heard: heard.map(({ me, text }) => ({ me, text })), waits };
     },
   };
 }
-module.exports = { createSpeaker, createEar, createCallTalk, hello, HELLO, PASS };
+module.exports = { createSpeaker, createCallTalk, hello, HELLO, PASS };
