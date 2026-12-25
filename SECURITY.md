@@ -19,6 +19,7 @@ We answer there, repair it, publish a new version and then the report, with your
 
 - A password, a key or a picture of a password field gets to the AI, into a file, a log or a command line.
 - A saved password is typed on another site than the one it was made for.
+- The number, the date, the name or the code of a card in the wallet gets to the AI, into the history, a log or a command line, or is typed anywhere but into a field for a card, or without the person having spoken of buying or paying.
 - A page, a mail or a document makes SwoopDive do something that the person's prompt did not ask for.
 - A skill from a file or from the internet gets something sent, posted or paid for without the question that belongs to it, or its text is run as a program.
 - While the person is away, on standby or in a plan, a message gets SwoopDive to pay, order, delete, give away a password or a code, or write to somebody who was not named. The [two gaps we know](README.md#standby-it-answers-while-you-are-away) stand in the manual.
