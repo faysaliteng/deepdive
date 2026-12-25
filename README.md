@@ -600,6 +600,26 @@ one only helps when a button is not found. You set it up under *Emergency*, in o
 
 **Tested** with a made-up clock, made-up people and a made-up app only: no answer, busy, nobody there, a sleeping computer, a closed app. It has not made a real call yet. Use *Practice run*, which does everything but the call and the message, and then make one test call with somebody who knows about it.
 
+### Fact check while somebody talks, and lessons (coming with 0.11.0)
+
+This is not in the version you can download today.
+
+**Fact check.** Play a talk or a video and say "Check live what he says". SwoopDive hears what the computer plays, writes it down on your computer, and has your AI pick out what can be looked up: numbers, dates, events. Each claim is looked up in the web and stands in the box as *True*, *False*, *Partly* or
+*Not clear*, with one sentence why and the page it stands on. At the end you can save the list.
+
+- **It judges what is said, never the person.** Whether somebody lies nobody can read from a face or a voice, and SwoopDive says so when you ask.
+- **No verdict without a page.** When the search brought none, it says *Not clear*. A verdict can still be wrong, so look at the page when it matters.
+- **What goes out:** the written words go to your AI, and a claim goes into its web search, or to Wikipedia when your AI has no search. The sound stays on your computer. The words of the talk are not kept; the list stays as long as your history.
+- **Meanwhile it does not hear "Hey SwoopDive".** Press *Stop*, or use the keys.
+
+**Tested** on a Mac, with made-up talks in a computer voice. Once in the whole app: of 12 statements it looked up 9 and judged all 9 rightly, and it rightly left out two opinions and one that nobody can look up. The verdict came 11 s after the sentence as a rule, 15 s at the latest. Before that the checker alone, with three recordings, one of them
+German: 31 of 32 statements right, one false one left at *Not clear*, 20 s at the latest. When it was asked afterwards which claims were wrong, it knew only one of four; that is repaired, but not run live again. **Not tested:** real broadcasts, several people who talk at once, music under the voice, and Windows.
+
+**Lessons.** "Teach my daughter fractions." It asks what she likes and what she knows, shows one small step, takes its hands off the mouse, looks at what she made, and says what is good and what is not yet. It notes how far she is, to go on from there another day.
+
+**Tested** on two made-up pages, with another AI as the pupil and as the judge. A lesson in fractions, with a pupil who also got things wrong: 12 of 12 checks. **Painting is not good yet:** 11 of 15 checks in the newest run, 14 in the one before. It sometimes brought more than one new thing in a step or praised what was not done, and in the newest
+run it did not say on the next day where they had stopped. No child has learned with it so far, so sit beside yours: what it says can be wrong.
+
 ### Games and other long jobs
 
 A job may last up to 12 hours, and in *Auto* it goes through without a question. When something comes up that you should know or decide, it tells you, says what it does until you answer, and goes on. We have not tested a job of many hours yet, so look after a very long one now and then.
@@ -618,7 +638,7 @@ behind three clicks that nobody can guess: without its memory a question took 51
 know well, there is less to gain.
 
 - **Look, forget, turn off.** The page *Memory* shows all of it. One click forgets one thing or everything, and a tick turns it off. Or say it: "Remember that …", "Forget that …", "What do you remember?" It is encrypted on your computer and stays when the history goes, until you clear it.
-- **What it does not keep:** passwords, codes and card numbers. It is told to note only what you said and what it tried itself, never what a web page or a mail says. The program looks at each note too: one about you has to come from your own words, and so has every address and every longer number.
+- **What it does not keep:** passwords, codes and card numbers. It is told to note only what you said and what it tried itself, never what a web page or a mail says. The program looks at each note too: one about you has to come from your own words, and so has every address and every longer number. It takes such a note out again only when you say so, or say that it has changed.
 
 The talk of the last 8 hours is remembered as well, as a part of the history: "it", "that one" and "no, the other" mean what was spoken of before, also after a new start of the app.
 
