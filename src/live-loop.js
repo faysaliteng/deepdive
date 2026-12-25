@@ -158,7 +158,8 @@ const YES = /^(ok|okay|yes|confirm|continue|proceed|allow|accept|apply|sure|ja|b
 function streamError(raw) {
   const t = String(raw || 'no reason given');
   if (/-3801|declined TCC|screen_recording_denied/i.test(t)) return Object.assign(new Error('macOS does not let SwoopDive see the screen. Turn on Screen & System Audio Recording for the app that runs it in System Settings › Privacy & Security, then quit and reopen that app.'), { code: 'no_permission' });
-  if (/disabled after repeated failures|timed out/.test(t)) return Object.assign(new Error(`This computer is very busy just now, and SwoopDive's eyes did not answer in time. Try it again in a moment. (${t})`), { code: 'no_stream' });
+  if (/timed out/.test(t) || (/disabled after repeated failures/.test(t) && !/\((?:exit|spawn|helper)\b/.test(t))) return Object.assign(new Error(`This computer is very busy just now, and SwoopDive's eyes did not answer in time. Try it again in a moment. (${t})`), { code: 'no_stream' });
+  if (/disabled after repeated failures|helper (?:exited|did not start|error|binary not found)/.test(t)) return Object.assign(new Error(`SwoopDive's helper, the small program that sees the screen and moves the pointer, does not run on this computer. Quit SwoopDive and open it again; if that does not help, install it anew. (${t})`), { code: 'no_stream' });
   return Object.assign(new Error(`the screen stream did not start: ${t}`), { code: 'no_stream' });
 }
 

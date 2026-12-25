@@ -19,3 +19,9 @@ test('three late answers in a minute: the hands rest for a moment, and a job tha
 test('another error of the eyes is told at once, and a busy computer in plain words', async () => {
   const w = createWatcher({ native: { watchStart: async () => { throw Object.assign(new Error('-3801'), { code: 'error' }); } } }); const t0 = Date.now(); assert.strictEqual((await w.start({})).ok, false); assert.ok(Date.now() - t0 < 300);
 });
+test('a helper that the system ends or that is not there is told as that, not as a busy computer', () => {
+  const { streamError } = require('../src/live-loop'); const said = (t) => streamError(t).message;
+  for (const t of ['helper exited (null, SIGKILL)', 'helper disabled after repeated failures (exit null SIGKILL)', 'helper disabled after repeated failures (exit 1)', 'helper disabled after repeated failures (spawn EACCES)', 'helper did not start: spawn ENOENT', 'helper binary not found']) { assert.match(said(t), /helper, the small program/, t); assert.doesNotMatch(said(t), /busy/, t); }
+  for (const t of ['helper disabled after repeated failures (watch_start timed out after 8000 ms)', 'watch_start timed out after 8000 ms']) assert.match(said(t), /very busy just now/, t);
+  assert.match(said('-3801'), /does not let SwoopDive see the screen/); assert.match(said('no display'), /did not start: no display/);
+});
