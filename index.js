@@ -255,6 +255,7 @@ module.exports = {
   planned: require('./src/planned'), // what a planned job may do when its time has come
   people: require('./src/people'), // who a chat, a mail or a call is with
   corrections: require('./src/corrections'), // what a correction of the user says for later jobs too: judged by a short question about their own words, looked at in code before it is kept
+  guides: require('./src/guides'), // how one program is used quickly and by hand: told only when a job needs that program
   skills: require('./src/skills'), // how the user wants a kind of job done, in their own words: a wish, never a permission
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked
   secrets: require('./src/secrets'), createVault, createSwoopDive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,

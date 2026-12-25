@@ -49,6 +49,7 @@
     "bin",
     "src",
     "providers",
+    "guides",
     "native",
     "build/computer-helper/akron-computer-helper",
     "LICENSE.md",

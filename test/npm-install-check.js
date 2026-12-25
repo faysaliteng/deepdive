@@ -52,7 +52,7 @@ async function talk(what, args, { cwd, env }) {
   told(`\n${what}: npx ${args.map((a) => a.replace(base, '…')).join(' ')}`);
   const hello = await ask('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'npm-install-check', version: '1' } }); const ms = Date.now() - t0;
   const who = hello && hello.result && hello.result.serverInfo; check(!!who, `initialize: ${who ? `${who.name} ${who.version}, protocol ${hello.result.protocolVersion}, ${ms} ms after the start` : `no answer. ${err.slice(-600)}`}`); say({ method: 'notifications/initialized' });
-  const list = await ask('tools/list', {}); const names = ((list && list.result && list.result.tools) || []).map((t) => t.name); check(names.length === 5 && names.includes('swoopdive_start'), `tools/list: ${names.join(', ')}`);
+  const list = await ask('tools/list', {}); const names = ((list && list.result && list.result.tools) || []).map((t) => t.name); const want = ['start', 'step', 'steps', 'mark', 'finish', 'stop'].map((n) => `swoopdive_${n}`); check(names.length === want.length && want.every((n) => names.includes(n)), `tools/list: ${names.join(', ')}`);
   const state = await ask('tools/call', { name: 'swoopdive_stop', arguments: {} }); const words = (((state || {}).result || {}).content || [{}])[0].text; check(words === 'No job is running.', `a call that touches nothing: ${words}`);
   let helper = null; for (let i = 0; (mac || win) && i < 40 && !helper && !gone; i++) { helper = below(p.pid).find((x) => HELPER.test(x.line)) || null; if (!helper) await new Promise((r) => setTimeout(r, 500)); }
   if (mac || win) check(!!helper, `the helper that runs: ${helper ? helper.line.split(base).join('…') : 'none'}`);

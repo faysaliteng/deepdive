@@ -174,6 +174,17 @@ test('live: a long text goes in at once and the clipboard keeps what it held; wh
   r = await at({ front: { name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 9 } }, [`echo ${'a'.repeat(700)}`]); assert.strictEqual(r.put.length, 0, 'every key by itself in a terminal');
 });
 
+test('live: in a program that draws itself the entry of the menu that was just opened is meant, not the same word that stood there before, and a click planned into that menu is made', async () => {
+  const title = ['AXCloseButton', 'AXMinimizeButton'].map((subrole, i) => ({ ...button('', 20 + 20 * i, 10), subrole })); const w = (text, x, y, find) => ({ text, x, y, w: 40, h: 12, ...(find === text ? { mx: x, my: y, mw: 40, mh: 12, whole: true } : { mx: 0, my: 0, mw: 0, mh: 0, whole: false }) });
+  const stood = [['Add', 100, 60], ['Cube', 600, 100]]; let open = []; let opensAt = 0; let menu = []; let pc = null; const words = async ({ find }) => { if (opensAt && pc.now() >= opensAt) { open = menu; opensAt = 0; } return [...stood, ...open].map((x) => w(...x, find)); };
+  pc = computer({ front: APP, controls: title, words, native: { patch: async () => ({ known: true, diff: 0.9 }) } }); await pc.begin('add a cube'); const spots = () => pc.calls.filter((c) => c[0] === 'click').map((c) => [c[1].x, c[1].y]);
+  assert.strictEqual((await pc.do('click', { name: 'Add' })).ok, true); menu = [['Mesh', 100, 90], ['Cube', 220, 90]]; opensAt = pc.now() + 200;
+  assert.strictEqual((await pc.do('click', { name: 'Cube' })).ok, true); assert.deepStrictEqual(spots(), [[120, 66], [240, 96]], 'the menu is waited for, and its entry taken');
+  await pc.end();
+  // Without a click before it, two of the same name stay two.
+  open = [['Cube', 220, 90]]; opensAt = 0; pc = computer({ front: APP, controls: title, words }); await pc.begin('click the cube'); assert.match((await pc.do('click', { name: 'Cube' })).reason, /2 times/); await pc.end();
+});
+
 test('live: letters follow each other quickly everywhere but in a calculator and a terminal', async () => {
   const pause = async (front) => { const pc = computer({ front }); await pc.begin('write'); await pc.do('type', { text: 'See you on Friday' }); const c = pc.calls.filter((x) => x[0] === 'type').map((x) => x[1]); await pc.end(); return Math.max(...c.map((x) => x.keyDelayMs)); };
   assert.ok((await pause(APP)) <= 4); assert.strictEqual(await pause({ name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 9 }), 20);

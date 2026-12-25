@@ -4,7 +4,7 @@
  * is carried out as soon as the line ends. No functions, so every model that can write can work, and a question is a
  * sixth as long. The screen is there with the very first question: the job starts at once, without asking what to look at.
  */
-const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
+const { createGuides, withGuides } = require('./guides'); const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
 const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
 const { wanted } = require('./marks'); const { KEEPS } = require('./memory');
@@ -41,10 +41,20 @@ const NO_PROOF = /is not on the screen, so the job is still open/;
 /** What the tools say, for somebody who knows no tools. */
 const plain = (t) => String(t).replace(/Picture \S+, \d+×\d+ pixels\.?/g, '').replace(/,? then call swoopdive_finish/g, ', then write done').replace(/Call swoopdive_step with "look" to wait(?: on| for it)?\.?/g, 'Write look to wait on.').replace(/swoopdive_finish/g, 'done').replace(/swoopdive_stop/g, 'stop').replace(/swoopdive_steps?|swoopdive_start/g, 'the next lines').replace(/\b\d+ steps? done\. (?=Done\.)/g, '').replace(/\s+/g, ' ').trim();
 
-async function lineJob({ ask, f, t, text, context = '', memory = null, skills = null, plans = null, mine, files = null, humanChecks = false, sees = true, hint = '', known = null, did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
+/** Which program is in front, and the address of its page, as the screen in words says it. Null when it does not speak of that this time. */
+function placeOf(screen) {
+  const m = /^In front: (.+?)(?:, window "|, from -?\d|\.(?:\s|$))/m.exec(String(screen || '')); const u = /(?:address|smart search|search bar)[^\n"]*"? ?[a-z ]*= "([^"\s]+\.[^"\s]+)"/i.exec(String(screen || '')); return m || u ? { app: m ? m[1] : '', url: u ? u[1] : '' } : null;
+}
+/** The system's own window for opening and saving files. */
+const PANEL = /"(?:Save As|Where|File name)[: ]*"/i;
+let shelf = null; const ours = () => shelf || (shelf = createGuides());
+
+async function lineJob({ ask, f, t, text, context = '', memory = null, skills = null, guides = ours(), plans = null, mine, files = null, humanChecks = false, sees = true, hint = '', known = null, did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
   // The first steps of a way that went well more than once are done while the AI is asked (known.js), unless files or words came along, or it needs no AI at all.
+  // How the program is used that this job is about: told once, when it is named or comes to the front (guides.js). Only that one, never all.
+  const guide = guides ? guides.forJob(text) : null; if (guides) skills = withGuides(skills, guides); const named = guide ? guide.start() : ''; const taught2 = (screen) => { const p = guide && placeOf(screen); return [p ? guide.front(p.app, p.url) : '', guide && PANEL.test(String(screen || '')) && /"Cancel" button/.test(screen) ? guide.panel() : ''].filter(Boolean).join('\n\n'); };
   const start = known && known.steps.length && early && !(files && files.own) && !mine.words.length && !meant(text) ? known : null;
-  const talk = f.talk({ system: checksFor(LINES, humanChecks) + (sees ? '' : BLIND) + (plans && plans.how ? `\n${plans.how}` : ''), pictures: (files && sees && files.pictures) || [], text: [text, (files && files.text) || '', context ? `(${String(context).trim().slice(0, 16000)})` : '', memory && memory.told ? `(${memory.told})` : '', skills && skills.text ? `(${skills.text})` : '', plans && plans.told ? `(${plans.told})` : '', t.marked ? t.marked(text) : '', start ? start.hint : hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
+  const talk = f.talk({ system: checksFor(LINES, humanChecks) + (sees ? '' : BLIND) + (plans && plans.how ? `\n${plans.how}` : ''), pictures: (files && sees && files.pictures) || [], text: [text, (files && files.text) || '', context ? `(${String(context).trim().slice(0, 16000)})` : '', memory && memory.told ? `(${memory.told})` : '', named ? `(${named})` : '', skills && skills.text ? `(${skills.text})` : '', plans && plans.told ? `(${plans.told})` : '', t.marked ? t.marked(text) : '', start ? start.hint : hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
   // As little thinking as there is, for the flow. Only when the AI wants to give up does it think harder, until another page is there (`hard`).
   talk.quick = true; talk.hard = false; let open = true; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
   let cut1 = null; const drop = () => { if (live) { cut1 = live; live.drop().catch(() => {}); live = null; } };
@@ -61,7 +71,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, skills = 
   const poor = (r) => { const fresh = !!r.unseen && r.unseen !== sawIt; if (r.unseen) sawIt = r.unseen; return !r.screen || !r.rich || r.look || misses > 1 || fresh || lost(r); };
   const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.');
   const foreign = strange(); foreign.said([text, context, memory && memory.told, ...(mine.words || [])]); foreign.shown(first.screen, split(first).said); const taught1 = (x) => { if (x && x.own) foreign.said([x.own]); if (x && x.file) foreign.from(x.file, x.allowed); }; for (const x of (skills && skills.given) || []) taught1(x); const places = createPlaces(); places.told(first.screen, true);
-  { mine.heard = () => { if (t.spoke) t.spoke(); }; const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); talk.told({ said: '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
+  { mine.heard = () => { if (t.spoke) t.spoke(); }; const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); const g1 = named ? '' : taught2(first.screen); talk.told({ said: g1 ? `(${g1})` : '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
   // "Scroll down", "next tab", "open Notes": nobody has to think about that, so no AI is asked. What brings nothing, or does not fit here, goes to the AI like any other job.
   const said0 = t.where && !(files && files.own) && !mine.words.length ? meant(text) : null; const want = said0 && !(context && said0.edit) && !/NOTFORME/.test(context) ? said0 : null; const near = want && await Promise.race([t.where(), new Promise((r) => { const w = setTimeout(r, 900, null); mine.stop.signal.addEventListener('abort', () => { clearTimeout(w); r(null); }, { once: true }); })]).catch(() => null); const straight = want && stepsFor(want, near); if (mine.stopped) return end('stopped', 'You stopped it.');
   if (straight) {
@@ -72,7 +82,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, skills = 
     talk.told({ said: `(Done already, without you: ${straight.slice(0, n).map(describe).join(', ') || 'nothing'}.${undone ? ` Then: ${plain(said)}` : moved ? '' : silent ? ' That shows nothing on the screen; it is done.' : ' Nothing on the screen is different after it.'} Go on from there.)`, screen: r.screen || '', whole: r.whole }, null, mine.words.splice(0));
   }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
-  let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); places.told(o.screen, o.whole); foreign.said(words); uttered.push(...(words || [])); const w1 = skills && words && words.length ? skills.hears(words.join('\n')) : ''; if (w1) o = { ...o, said: [o.said, `(${w1})`].filter(Boolean).join('\n') }; if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
+  let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); places.told(o.screen, o.whole); foreign.said(words); uttered.push(...(words || [])); const w1 = skills && words && words.length ? skills.hears(words.join('\n')) : ''; if (w1) o = { ...o, said: [o.said, `(${w1})`].filter(Boolean).join('\n') }; const g1 = taught2(o.screen); if (g1) o = { ...o, said: [o.said, `(${g1})`].filter(Boolean).join('\n') }; if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
   const walked = []; let hinted = false; let noted = 0; let idle = 0; let mute = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let unmet = null; let doubts = 0; let repeated = false; let pressed = ''; let echo = 0; let marked = 0; let taught = false; let written = false; let keepsakes = 0; let unkept = ''; let promised = false; let crafted = 0; let swore = false; const uttered = [text]; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
   // Plans for later: the program works out the time, looks whether anything is missing, and says itself what was planned. What it says stands above the AI's own sentence, so that no date is ever the AI's.
@@ -232,4 +242,4 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, skills = 
 /** Somebody who wants to learn a thing, or to understand how it works, gets a lesson (see the rules), not a finger that points at one button after the other. */
 const LESSON = /\b(?:teach|learn|explain|understand)\b|\bhow (?:\S+ ){1,8}works?\b|\bwie (?:\S+ ){1,8}funktionier|\bcomment (?:\S+ ){0,8}(?:fonctionne|marche)|\bc[oó]mo funciona/i;
 const TEACH = { test: (t) => SHOWS.test(t) && !LESSON.test(t) };
-module.exports = { lineJob, LINES, TEACH, spoken, plain };
+module.exports = { placeOf, lineJob, LINES, TEACH, spoken, plain };
