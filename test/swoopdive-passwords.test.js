@@ -256,3 +256,11 @@ test('live: a password is not typed while a button has the keyboard: its Return 
   for (const args of [{ text: 'Given-by-the-user-7\n', given: true }, { text: 'Given-by-the-user-7\n' }]) { const r = await run(task, args, allow); assert.deepStrictEqual([r.ok, r.text], [false, '']); assert.match(r.reason, /a button \("Allow"\) has the keyboard/); }
   assert.deepStrictEqual(await run('work out 63 times 27', { text: '63*27' }, { ...allow, label: 'Seven' }).then((r) => [r.ok, r.text]), [true, '63*27'], 'a calculator takes keys while one of its buttons has the keyboard');
 });
+
+test('secrets: a password that is given without the word is covered too, and what only looks like it is not', () => {
+  const { hide, given } = require('../src/secrets');
+  for (const [words, secret] of [['Sign in as sam@porter.example with copper-kite-3 and buy two packs of tea', 'copper-kite-3'], ['log in: sam@porter.example, copper-kite-3', 'copper-kite-3'], ['Log me in to the shop as sam with Blue77sky!', 'Blue77sky'], ['Anmelden als mia@haus.example mit wolke_9, dann bestellen', 'wolke_9'], ['Connecte-toi avec lea@maison.example et lune#42', 'lune#42'], ['Inicia sesión como ana@casa.example con sol2027', 'sol2027'], ['লগ ইন করো asha@haat.example / mango-tree-7', 'mango-tree-7'], ['sign in with my account sam@porter.example with "kite$moon"', 'kite$moon']]) {
+    assert.ok(!hide(words).includes(secret), hide(words)); assert.deepStrictEqual(given(words), [secret], words); assert.ok(/@/.test(words) ? /@/.test(hide(words)) : true, 'the address stays');
+  }
+  for (const words of ['Sign in with Google and open the calendar', 'log in with sam@porter.example', 'Sign in with Office365', 'sign in at shop.example with the usual account', 'Log in with +49 170 1234567', 'Register Omar for the course with 12 places', 'Sign in with https://id.example/login2 please', 'Buy a kite with 3 tails', 'write to sam@porter.example, room 12b is free', 'log the hours with sheet v2']) assert.strictEqual(hide(words), words);
+});
