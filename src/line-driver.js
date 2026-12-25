@@ -7,7 +7,7 @@
 const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
 const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
-const { wanted } = require('./marks');
+const { wanted } = require('./marks'); const { KEEPS } = require('./memory');
 
 /** What the owner's rules say about passwords, codes and checks holds in this language word for word. */
 const OWN = RULES.split('\n').filter((l) => /^- (?:A password field is yours|See it through|A job over many things|What goes out to other people|When the user only tells you|A call or a video call|Buying:|A game is played|Do only what the job says)/.test(l)).map((l) => l.replace(/call swoopdive_mark with it/g, 'write its mark line').replace(/call swoopdive_step with action mail/g, 'write a step with action mail')).join('\n');
@@ -67,16 +67,16 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
     talk.told({ said: `(Done already, without you: ${straight.slice(0, n).map(describe).join(', ') || 'nothing'}.${undone ? ` Then: ${plain(said)}` : moved ? '' : silent ? ' That shows nothing on the screen; it is done.' : ' Nothing on the screen is different after it.'} Go on from there.)`, screen: r.screen || '', whole: r.whole }, null, mine.words.splice(0));
   }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
-  let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); places.told(o.screen, o.whole); foreign.said(words); if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
+  let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); places.told(o.screen, o.whole); foreign.said(words); uttered.push(...(words || [])); if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
-  const walked = []; let hinted = false; let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let unmet = null; let doubts = 0; let repeated = false; let pressed = ''; let echo = 0; let marked = 0; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
+  const walked = []; let hinted = false; let noted = 0; let idle = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let unmet = null; let doubts = 0; let repeated = false; let pressed = ''; let echo = 0; let marked = 0; let keepsakes = 0; let unkept = ''; let promised = false; const uttered = [text]; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
   for (let round = 0; round < maxRounds; round++) {
     const reader = createLineReader({ held: (s) => foreign.why(s) });
     // What is through is kept: a mark counts when every line before it was carried out.
     const through = (upTo) => { for (const k of reader.marks.splice(0)) if (k.after <= upTo && t.mark) { const got = t.mark(k, text); if (got) { onEvent({ kind: 'action', command: `mark ${got.state} ${JSON.stringify(got.item)}${got.why ? ` ${got.why}` : ''}`, ms: null, ok: true }); if (got.state === 'done') marked++; } } };
     // What it wants to know in later jobs. It is looked at before it is taken; what is not taken is only left out.
-    const keepsake = () => { let n = 0; for (const k of reader.keeps.splice(0)) { n++; const got = memory && memory.keep ? memory.keep(k) : null; if (got && got.ok) onEvent({ kind: 'action', command: `remember ${JSON.stringify(got.item.text)}${got.item.app ? ` ${got.item.app}` : ''}`, ms: null, ok: true }); } return n; };
+    const keepsake = () => { let n = 0; for (const k of reader.keeps.splice(0)) { n++; const got = memory && memory.keep ? memory.keep(k) : null; if (got && got.ok) keepsakes++; else if (got) unkept = got.why; if (got && got.ok) onEvent({ kind: 'action', command: `${got.gone ? 'forget' : 'remember'} ${JSON.stringify(got.item.text)}${got.item.app ? ` ${got.item.app}` : ''}`, ms: null, ok: true }); } return n; };
     // What the user's words mean is for the AI to understand, in any language; whether they were asked at all, and said these words, the host looks up itself.
     const agreed = () => { const y = reader.yes; reader.yes = null; if (y) onEvent({ kind: 'yes', what: y.what, words: y.words }); };
     const tells = () => { for (const x of reader.tells.splice(0)) { talked++; onEvent({ kind: 'say', text: x }); } }; let talked = 0;
@@ -111,7 +111,13 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, hum
     talk.answer(m); close(); push(); hush(); tells(); const wrote = keepsake() + talked; let last = reader.end;
     // A number was asked for and it is not reached: the end is put back once for each thing that came through since.
     let more = ''; const sofar = marked + reader.marks.filter((k) => k.state === 'done').length;
-    if (last && last.how === 'done' && sofar && sofar < many && urged !== sofar && !mine.words.length) { urged = sofar; last = null; more = `(Not the end yet: ${many} were asked for, and ${sofar} are marked as done. Go on with the next one that is not dealt with, or look for new ones. Only when there really are no more, or the user meant something else, write done once again.)`; }  const words = mine.words.splice(0);
+    if (last && last.how === 'done' && sofar && sofar < many && urged !== sofar && !mine.words.length) { urged = sofar; last = null; more = `(Not the end yet: ${many} were asked for, and ${sofar} are marked as done. Go on with the next one that is not dealt with, or look for new ones. Only when there really are no more, or the user meant something else, write done once again.)`; }
+    // The user asked it to remember or to forget something, or it promises that, and no line did it: then nothing is kept, and in the next job the old one counts.
+    if (last && last.how === 'done' && !keepsakes && !promised && !mine.words.length && (KEEPS.test(uttered.join('\n')) || KEEPS.test(last.say || ''))) {
+      promised = true; last = null; more = !(memory && memory.keep) ? '(Not the end yet: nothing can be kept for later jobs here, the memory is off. If the user asked for that, or if you promised it, say so instead. Then write done once again.)'
+        : `(Not the end yet: ${unkept ? `that line was not kept: ${unkept}. ` : ''}nothing was put into your memory or taken out of it in this job. If the user asked you to remember or to forget something for later, write it now, in their own language and words: remember <what>, and for what is no longer true forget <what it was>. Then write done once again, with the same words for the user${unkept ? '; if it cannot be kept, say so' : ''}. If nothing is meant for later, only write done once again.)`;
+    }
+    const words = mine.words.splice(0);
     // The proof stands behind the bar instead of before it: words in quotation marks, or the sentence itself. When they are on the screen, they are the proof.
     if (!sent && last && last.how === 'done' && !last.proof && last.say && acted && t.shows) { const q = [...last.say.matchAll(/["“”„«»‘]([^"“”„«»‘’]{4,})["“”«»’]/g)].map((x) => x[1].trim()).filter((x) => x.length > 7 || /[\s\d]/.test(x)).sort((x, y) => y.length - x.length); last.proof = [...q, last.say].find((x) => t.shows(x)) || ''; }
     const over = async (say) => end('done', say || (proven && proven.message) || 'Done.');
