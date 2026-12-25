@@ -9,18 +9,23 @@
 <body class="box">
 <div id="box" class="bar" role="region" aria-label="SwoopDive: write or talk to it, and see what it does">
   <form id="f">
-    <span class="orb" aria-hidden="true"><img src="logo.svg" alt=""></span><strong id="state">Working</strong><button type="button" id="rest" class="rest" aria-pressed="false">Pause</button><button type="button" id="stop" class="stop">Stop</button>
-    <input id="t" aria-label="Write to SwoopDive" placeholder="What should SwoopDive do?" autocomplete="off"><button type="button" id="sends" class="sends" aria-pressed="false">Ask first</button><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk"></button>
+    <span class="orb" aria-hidden="true"><img src="logo.svg" alt=""></span>
+    <div id="title"><strong id="state">Working</strong><time id="time"></time></div>
+    <button type="button" id="rest" aria-pressed="false">Pause</button><button type="button" id="stop" class="stop">Stop</button>
+    <div id="field"><textarea id="t" rows="1" aria-label="Write to SwoopDive" placeholder="What should SwoopDive do?" autocomplete="off"></textarea><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk"></button></div>
+    <div id="sends" role="group" aria-label="Before something goes out or costs money"><button type="button" id="ask" aria-pressed="true" title="It asks before it sends, posts, orders or pays for anything">Ask first</button><button type="button" id="auto" aria-pressed="false" title="One command does everything, sending and buying included">Auto</button></div>
     <button type="button" id="set" class="small" aria-label="Settings and history" title="Settings and history"></button><button type="button" id="hide" class="small" aria-label="Close" title="Close">×</button>
   </form>
   <p id="told" role="status" hidden></p>
-  <p id="job" hidden></p>
-  <p id="now" role="status" hidden></p>
-  <p id="answer" hidden><button type="button" id="yes" class="yes">Yes, send it</button> <span>or tell me what to change</span></p>
-  <p id="next" hidden></p>
-  <p id="thought" hidden></p>
+  <div id="what">
+    <p id="job" hidden></p>
+    <p id="now" role="status" hidden></p>
+    <p id="answer" hidden><button type="button" id="yes" class="yes">Yes, send it</button> <span>or tell me what to change</span></p>
+    <p id="next" hidden></p>
+    <p id="thought" hidden></p>
+  </div>
   <ol id="done" aria-label="Done" hidden></ol>
-  <footer id="foot"><span id="count"></span><time id="time"></time></footer>
+  <footer id="foot"><span id="count"></span></footer>
 </div>
 <script src="box.js"></script>
 </body>
