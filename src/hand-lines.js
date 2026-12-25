@@ -114,15 +114,23 @@ function keysOf(t) {
   const n = /^(\S.*?)\s+(?:[x×]\s*(\d+)|(\d+)\s*(?:x|×|times))$/i.exec(t); const combo = (n ? n[1] : t).replace(/\s*\+\s*/g, '+').replace(new RegExp(`(?<=^|[+\\s-])(${MODS})(?:\\s+|-)(?=\\S)`, 'gi'), '$1+');
   return { steps: Array.from({ length: n ? Math.max(1, Math.min(100, +(n[2] || n[3]))) : 1 }, () => ({ action: 'key', combo })) };
 }
+/** "follow" and "when" written as JSON, as the line that they mean: a word that stands there alone is as good as one with true behind it. Null for anything that is not clear. */
+function madeReady(a) {
+  const on = (k) => a[k] === true || /^(?:true|yes)$/i.test(String(a[k])); const has = (k) => a[k] != null && a[k] !== false && typeof a[k] !== 'object'; const place = a.x != null && a.y != null ? `${a.x} ${a.y}` : '';
+  if (/^follow$/i.test(a.action)) return place ? `follow ${place}${on('hold') || on('press') ? ' hold' : ''}${on('click') || on('rest') ? ' click' : ''}${Number(a.ms) > 0 ? ` ${Math.round(a.ms / 100) / 10} s` : Number(a.seconds) > 0 ? ` ${a.seconds} s` : ''}` : '';
+  const then = a.then != null ? a.then : a.do; const t = then && typeof then === 'object' && !Array.isArray(then) ? then : null; const deed = typeof then === 'string' ? then.trim() : !t || typeof t.action !== 'string' ? '' : t.combo != null ? `key ${t.combo}` : /^follow$/i.test(t.action) ? madeReady(t) : t.x != null && t.y != null ? `${t.action} ${t.x} ${t.y}` : t.name != null ? `${t.action} ${t.name}` : '';
+  const what = has('heard') ? `heard ${a.heard}` : on('sound') ? 'sound' : place ? `${has('color') ? a.color : has('colour') ? a.colour : 'change'} ${place}` : ''; const times = on('always') ? ' always' : Number(a.times) > 1 ? ` x${Math.round(a.times)}` : ''; return what && deed && !/\n/.test(deed) ? `when ${what}${times}: ${deed}` : '';
+}
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
 function fromJson(a) {
-  if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note && !x.mark) ? { steps: all.flatMap((x) => x.steps) } : null; }
+  if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note && !x.mark && !x.when) ? { steps: all.flatMap((x) => x.steps) } : null; }
   if (!a || typeof a !== 'object' || typeof a.action !== 'string') return null; const pt = (p) => (Array.isArray(p) ? p : p && typeof p === 'object' ? [p.x, p.y] : null); const from = pt(a.from); const to = pt(a.to);
   if (ACTIONS.test(a.action)) { if (a.action === 'drag' && a.x == null && from && to) { const { from: _f, to: _t, ...rest } = a; return { steps: [{ ...rest, x: from[0], y: from[1], x2: to[0], y2: to[1] }] }; } return { steps: [a.action === 'wait' && a.ms != null && !a.text ? { ...a, full: true } : a] }; }
   const held = /^(?:press|longpress)$/i.test(a.action) && (a.x != null || a.name != null) ? Number(a.press != null ? a.press : a.ms != null ? a.ms : a.x != null ? a.value : NaN) : 0;
   if (held > 0) { const { action: _a, value: _v, ms: _m, ...rest } = a; return { steps: [{ ...rest, action: 'click', press: Math.max(50, Math.min(10000, held)) }] }; }
   const c = Object.fromEntries(['if', 'unless', 'until'].filter((k) => a[k]).map((k) => [k, a[k]])); const text = a.value != null ? a.value : a.text;
   if (/^fill$/i.test(a.action) && text != null && (a.name != null || a.x != null)) { const x = fillIn(a.x != null ? { x: a.x, y: a.y } : { name: String(a.name) }, real(text)); return { steps: under(x.steps, c) }; }
+  if (/^(?:follow|when)$/i.test(a.action)) { const l = madeReady(a); return l ? readLine(l) : null; }
   if (/^mark$/i.test(a.action)) return readLine(`mark ${a.state || 'done'} ${a.item || a.name || a.text || ''}${a.why ? ` | ${a.why}` : ''}`);
   const more = a.name != null && (a.value != null || a.text != null) ? `${a.name} = ${a.value != null ? a.value : a.text}` : a.name != null ? a.name : a.x != null ? `${a.x} ${a.y}` : a.text != null ? a.text : a.app != null ? a.app : ''; const x = readLine(`${a.action} ${/^(?:note|done|stop)$/i.test(a.action) ? String(more).replace(/\s*\n\s*/g, '; ') : more}`.trim()); return x && x.steps && x.steps.length ? { steps: under(x.steps, c) } : x && (x.end || x.note || x.keep) ? x : null;
 }
@@ -134,7 +142,7 @@ function readLine(line) {
   // Some services end a line with the sign of a web page for it. In what is to be typed, <br> may be meant; </br> is never.
   s = s.replace(/\s*<\/br\s*>\s*$/i, ''); if (!/^(?:(?:if|unless|until|each)\b.*?:\s+)?(?:type|fill|set)\b/i.test(s)) s = s.replace(/\s*<br\s*\/?\s*>\s*$/i, '');
   if (!s.trim() || /^```/.test(s)) return { steps: [] };
-  if (/^(?:\[\s*)?\{/.test(s)) { const all = parts(s); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
+  if (/^(?:\[\s*)?\{/.test(s)) { const all = parts(s) || (/"action"\s*:\s*"(?:follow|when)"/i.test(s) ? parts(s.replace(/([,{]\s*)"(hold|press|click|rest|always|change|sound)"(?=\s*[,}])/gi, (_, c, w) => `${c}"${w.toLowerCase()}":true`)) : null); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
   if (/^when\s/i.test(s)) return readWhen(s);
   // The words of a condition may have a colon in them ("until Status: Ready: click Refresh"): they end where an action begins.
   const cond = /^(if|unless|until)\s+(\S.*)$/i.exec(s); if (cond) { for (const last of [false, true]) for (const m of cond[2].matchAll(/:\s+(?=\S)/g)) { const then = cond[2].slice(m.index + m[0].length); const x = m.index && (last || !/^[a-z]+:\s/i.test(then)) ? readLine(then) : null; if (x && x.steps && x.steps.length) return { steps: under(x.steps, { [cond[1].toLowerCase()]: bare(cond[2].slice(0, m.index)) }) }; } return null; }

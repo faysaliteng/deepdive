@@ -134,3 +134,22 @@ test('beside the person: the helper takes a watched place and a thing to follow 
   const own = { beside: process.pid, host: 0 }; const a = spawnSync(HELPER, [], { input: `${[{ id: 1, cmd: 'trusted' }, { id: 2, cmd: 'spots_set', rule: 'a', x: 5, y: 5, combo: 'a', ...own }, { id: 3, cmd: 'react_start', to: 'follow', x: 5, y: 5, ...own }].map((l) => JSON.stringify(l)).join('\n')}\n`, encoding: 'utf8', timeout: 20000 }).stdout.trim().split('\n').map((l) => JSON.parse(l)); if (!a[0].trusted) { t.skip('no permission here'); return; }
   assert.deepStrictEqual(a.slice(1).map((x) => x.code), ['no_frame', 'no_frame'], 'only the picture is missing');
 });
+
+test('follow: the older the picture is that the AI saw it in, the further away the thing is looked for', { skip: !built }, () => {
+  const run = (age) => talk([DESK, { ...look(at(100, 200)), give: 7, age }, look(at(520, 200)), { cmd: 'react_start', to: 'follow', x: 100, y: 200, pid: 500, ms: 8000, frame: 7, hold: true }, look(at(524, 200)), { cmd: 'react_status' }]); const b = run(2); assert.ok(b[3].ok, b[3].error); const last = b[4].sent.at(-1); assert.ok(last && Math.abs(last.x - 524) < 30, JSON.stringify(b[4].sent)); assert.ok(run(0.2)[4].sent.every((e) => Math.abs(e.x - 524) > 100), 'so far it cannot have come in a moment');
+});
+
+test('follow and when: written as JSON they mean what the line means; the button is never lost, and what is unclear is nothing', () => {
+  const s = (l) => (readLine(l) || { steps: [null] }).steps[0]; const plain = ({ arm: _a, ...x }) => x; for (const l of ['{"action":"follow","x":320,"y":200,"hold"}', '{"action":"follow","x":320,"y":200,"hold":true}']) assert.deepStrictEqual(s(l), s('follow 320 200 hold'), l); assert.deepStrictEqual(s('{"action":"follow","x":320,"y":200,"hold":true,"ms":8000}'), s('follow 320 200 hold 8 s')); assert.deepStrictEqual(s('{"action":"follow","x":320,"y":200}'), s('follow 320 200'));
+  for (const l of ['{"action":"when","color":"green","x":30,"y":40,"then":"click 50 60"}', '{"action":"when","color":"green","x":30,"y":40,"then":{"action":"click","x":50,"y":60}}']) assert.deepStrictEqual(plain(s(l)), plain(s('when green 30 40: click 50 60')), l); assert.deepStrictEqual(plain(s('{"action":"when","change":true,"x":30,"y":40,"always":true,"then":{"action":"key","combo":"a"}}')), plain(s('when change 30 40 always: key a')));
+  assert.deepStrictEqual(readLine('{"action":"when","heard":"halt","then":"key space"}').when.any, [['halt']]); for (const l of ['{"action":"when","x":30,"y":40}', '{"action":"follow","name":"the car"}', '{"action":"click","x":30,"y":40,"hold"}', '[{"action":"when","heard":"halt","then":"key space"},{"action":"key","combo":"a"}]']) assert.strictEqual(readLine(l), null, l);
+});
+
+test('follow, watched places: to wait for words is the job then, and a screen that stands still ends nothing; without them it ends soon, as before', async () => {
+  const go = async (ready) => { const x = chase(); const y = lookouts(); const pc = computer({ controls: [button('Next', 100, 100)], native: { react: x.react, spots: y.spots }, onSleep: (c, t) => { if (t > 9000 && c.controls.length === 1) { c.controls.push(button('Finished', 100, 200)); c.frame++; c.still = 0; } } }); await pc.begin('Hold it until it is over'); if (ready === 'follow') assert.ok((await pc.do('react', { when: 'follow', x: 300, y: 200, press: true, ms: 60000 })).ok); if (ready === 'place') assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', combo: 'a', x2: 50, y2: 60, times: 5 })).ok); const r = await pc.do('wait', { text: 'Finished' }); await pc.end(); return r; };
+  for (const w of ['follow', 'place']) { const r = await go(w); assert.ok(r.ok, `${w}: ${r.reason}`); } const r = await go(''); assert.ok(!r.ok); assert.match(r.reason, /nothing has come up for/);
+});
+
+test('ready: a control that sounds like deleting is still no thing for a reflex, and it is said why', async () => {
+  const y = lookouts(); const pc = computer({ controls: [button('Reset all', 100, 100)], native: { spots: y.spots } }); await pc.begin('Press it when the lamp is on'); const r = await pc.do('react', { when: 'armed', arm: 'a1', name: 'Reset all', x2: 50, y2: 60, times: 1 }); assert.ok(!r.ok); assert.match(r.reason, /nothing for a reflex, because by its name .*Reset all.* delete/); assert.strictEqual(y.rules.size, 0); await pc.end();
+});

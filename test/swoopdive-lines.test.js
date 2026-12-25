@@ -86,6 +86,7 @@ test('lines: on a page where only something moves the answer counts: at once whe
     const r = await d.run({ task: 'pay' }); assert.strictEqual(r.status, 'done'); return begun[0]; };
   assert.strictEqual(await run('click Next'), 1); assert.strictEqual(await run('pick Town = Oslo'), 1); assert.strictEqual(await run('click 300 200'), 2, 'a place: once more'); assert.strictEqual(await run('type hello'), 2, 'keys: once more'); assert.strictEqual(await run('type hello', { whole: false }), 2);
   assert.strictEqual(await run('click Next', { calm: false }), 4, 'another page each time: three times anew, as before');
+  assert.strictEqual(await run('follow 100 200 hold', { whole: false, calm: false }), 1, 'what is followed moves on while the AI thinks: that is no reason to ask it again'); assert.strictEqual(await run('follow 100 200 hold', { calm: false }), 4, 'on another page it is');
 });
 
 test('lines: a line that comes packed in the marks of a function call is carried out like any other, once, and nobody is told that it was none', async () => {

@@ -1502,7 +1502,7 @@ final class WatchState {
     var error = ""
     var ended = ""               // why macOS ended the stream by itself (`endReason`), "" while it runs
     var veil = Veil.Look()       // where windows that stay hidden are in the kept picture
-    var given: [(id: Int, bgra: [UInt8], w: Int, h: Int)] = [] // the last two pictures handed out, in color (`react_start`)
+    var given: [(id: Int, bgra: [UInt8], w: Int, h: Int, at: Date)] = [] // the last two pictures handed out, in color (`react_start`)
     var looks: [(id: Int, luma: [UInt8], w: Int, h: Int)] = [] // what the last pictures handed out looked like, small and grey (`patch`)
 }
 let watch = WatchState()
@@ -2010,7 +2010,7 @@ let reflex = Reflex()
 // lost for long, when another app comes to the front, or with `react_stop`; the button is let go of in any case.
 // `keep: id` only keeps an eye on a thing, without the pointer: a later one with `use: id` goes to where that thing is by then.
 final class Track {
-    var look: [Int32], reach: Double, at: (x: Double, y: Double), pace = (x: 0.0, y: 0.0), seenAt = Date(), movedAt = Date(), moved = false, first = true, pick: [Double], lately: [Double], wasAt: UInt64 = 0, until: Date
+    var look: [Int32], reach: Double, at: (x: Double, y: Double), pace = (x: 0.0, y: 0.0), seenAt = Date(), movedAt = Date(), moved = false, first = true, pick: [Double], lately: [Double], wasAt: UInt64 = 0, until: Date, age = 0.0 // so many seconds old was the picture it was seen in
     let box: (x0: Int, y0: Int, x1: Int, y1: Int), hold: Bool, click: Bool, pid: pid_t
     init(look: [Int32], reach: Double, at: (x: Double, y: Double), box: (x0: Int, y0: Int, x1: Int, y1: Int), hold: Bool, click: Bool, pid: pid_t, until: Date) { self.look = look; pick = look.map(Double.init); lately = pick; self.reach = reach; self.at = at; self.box = box; self.hold = hold; self.click = click; self.pid = pid; self.until = until }
     static let side = 13 // so many points across are compared
@@ -2097,7 +2097,7 @@ final class Track {
         let dt = wasAt > 0 && shown > wasAt ? Swift.min(200, Double(shown - wasAt) * Reflex.tick) : 0; wasAt = shown; let gone = now.timeIntervalSince(seenAt)
         // The first look may be for a thing that has gone on since the picture the AI saw.
         if first {
-            let b = best(p, w, h, stride, at.x, at.y, far: 260 * pt, pull: stands * 0.12 / (260 * pt)); if b.off > Swift.max(20, stands * 0.75) { return false }
+            let far = 260 * pt * Swift.max(1, Swift.min(2.5, age)), b = best(p, w, h, stride, at.x, at.y, far: far, pull: stands * 0.12 / far); if b.off > Swift.max(20, stands * 0.75) { return false }
             let c = alike(p, w, h, stride, b.x, b.y, far: 1, worst: 999, known: [(b.x, b.y)]).first ?? (b.x, b.y, b.off); if hypot(c.x - at.x, c.y - at.y) > 1.5 * pt { movedAt = now; moved = true }; at = (c.x, c.y); seenAt = now; measure(p, w, h, stride); first = false
             others = alike(p, w, h, stride, at.x, at.y, far: 900 * pt, worst: stands * 0.35, known: []).filter { hypot($0.x - at.x, $0.y - at.y) > reach * 0.5 }.map { Like(at: ($0.x, $0.y)) }; return true
         }
@@ -2186,7 +2186,7 @@ final class Follow {
             let kx = Double(w) / pw, ky = Double(h) / ph; let x = (num(req["x"]) - ox) * kx, y = (num(req["y"]) - oy) * ky; guard x >= 0, y >= 0, x < Double(w), y < Double(h) else { throw bad("no_thing", "that point is not in the picture") }
             var box = (x0: 0, y0: 0, x1: w - 1, y1: h - 1); if let r = req["area"] as? [String: Any], num(r["w"]) >= 20, num(r["h"]) >= 20 { box = (Swift.max(0, Int((num(r["x"]) - ox) * kx)), Swift.max(0, Int((num(r["y"]) - oy) * ky)), Swift.min(w - 1, Int((num(r["x"]) + num(r["w"]) - ox) * kx)), Swift.min(h - 1, Int((num(r["y"]) + num(r["h"]) - oy) * ky))) }
             let from = old != nil && old!.w == w && old!.h == h ? old!.bgra : now, (look, reach, at) = from.withUnsafeBufferPointer { Track.picked($0.baseAddress!, w, h, x, y, box, kx) }
-            t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: wants)
+            t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: wants); if let o = old { t.age = -o.at.timeIntervalSinceNow }
         }
         if !keep.isEmpty { lock.lock(); if kept.count < 12 || kept[keep] != nil { kept[keep] = t }; count(); lock.unlock() } else {
             end("another one began"); if let g = grip { g.open(); grip = nil }
@@ -2984,7 +2984,7 @@ func watchFrame(_ req: [String: Any]) throws -> [String: Any] {
     guard w > 0, h > 0, bytes.count == w * h * 4 else { throw bad("no_frame", "no frame yet") }
     if watch.looks.last?.id != frameId {
         let grey = smallGrey(bytes, w, h)
-        watch.lock.lock(); watch.looks.append((id: frameId, luma: grey, w: w / 2, h: h / 2)); if watch.looks.count > 6 { watch.looks.removeFirst() }; watch.given.append((id: frameId, bgra: bytes, w: w, h: h)); if watch.given.count > 2 { watch.given.removeFirst() }; watch.lock.unlock()
+        watch.lock.lock(); watch.looks.append((id: frameId, luma: grey, w: w / 2, h: h / 2)); if watch.looks.count > 6 { watch.looks.removeFirst() }; watch.given.append((id: frameId, bgra: bytes, w: w, h: h, at: Date())); if watch.given.count > 2 { watch.given.removeFirst() }; watch.lock.unlock()
     }
     guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: w * 4, bitsPerPixel: 32),
           let dst = rep.bitmapData else { throw bad("encode", "could not make a bitmap") }
@@ -3652,9 +3652,9 @@ func runPlay() -> Never {
         case "beside": // windows that are made up, the front one first, and the program that is worked in; nothing is sent any more, only noted
             playWindows = ((q["list"] as? [[String: Any]]) ?? []).enumerated().map { i, d in appsLock.lock(); apps[pid_t(num(d["pid"]))] = true; appsLock.unlock(); return ScreenWindow(id: i + 1, pid: pid_t(num(d["pid"])), layer: Int(num(d["layer"])), box: box(d)) }
             beside = true; ownApp = pid_t(num(q["app"])); if playPosted == nil { playPosted = [] }
-        case "look": // the next picture of the stream, with boxes in it; then what the reflexes have sent for it
+        case "look": // the next picture of the stream, with boxes in it; then what the reflexes have sent for it. `give`: the AI got this one as number so and so, `age` seconds ago
             let w = Int(num(q["w"], 800)), h = Int(num(q["h"], 400)); var px = [UInt8](repeating: 255, count: w * h * 4); for d in (q["boxes"] as? [[String: Any]]) ?? [] { let c = (d["c"] as? [Any]) ?? [0, 0, 0], r = box(d); for y in Swift.max(0, Int(r.minY))..<Swift.max(0, Swift.min(h, Int(r.maxY))) { for x in Swift.max(0, Int(r.minX))..<Swift.max(0, Swift.min(w, Int(r.maxX))) { let i = (y * w + x) * 4; px[i + 2] = UInt8(num(c[0])); px[i + 1] = UInt8(num(c[1])); px[i] = UInt8(num(c[2])) } } }
-            watch.lock.lock(); watch.pointsW = Double(w); watch.pointsH = Double(h); watch.originX = 0; watch.originY = 0; watch.fps = 10; watch.bgra = px; watch.width = w; watch.height = h; watch.frames += 1; watch.keptFrame = watch.frames; watch.keptAt = Date(); watch.lock.unlock()
+            watch.lock.lock(); watch.pointsW = Double(w); watch.pointsH = Double(h); watch.originX = 0; watch.originY = 0; watch.fps = 10; watch.bgra = px; watch.width = w; watch.height = h; watch.frames += 1; watch.keptFrame = watch.frames; watch.keptAt = Date(); if q["give"] != nil { watch.given.append((id: Int(num(q["give"])), bgra: px, w: w, h: h, at: Date().addingTimeInterval(-num(q["age"])))) }; watch.lock.unlock()
             px.withUnsafeBufferPointer { b in lookouts.see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()); follow.see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) }; lookouts.hand.sync {}; follow.hand.sync {}
             res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
         case "sent": follow.hand.sync {}; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
