@@ -49,10 +49,10 @@ Windows 11 computer without a virtual machine. It does one job at a time, and it
 
 ### On a Mac
 
-**The floating bar.** An appointment is written into it, then a sum is spoken to it. When a job begins, the bar glides to the right side and tells every step; SwoopDive works with its own pointer, and the Mac's own arrow stays free.
-One run with version 0.10 and Claude Sonnet 5.6, in real time. The calendar and the names in it are made up, and the voice is one of the Mac's own.
+**The floating bar.** Three orders are typed into it: open a mail, say what it is about, write an answer. When a job begins, the bar glides to the right side and tells every step; then it comes back with the result, or with a question: the answer is written, and it goes out only after your yes. SwoopDive works with its own pointer, and the Mac's own arrow stays free.
+Part of one run with version 0.10.1 and Claude Sonnet 5.6, in real time. The mail page and the people in it are made up.
 
-![The floating bar: a job is written into it, it glides to the right side, tells each step, and comes back with the result](assets/demo-bar.webp)
+![The floating bar: an order is written into it, it glides to the right side, tells each step, and comes back with the result and a question](assets/demo-bar.webp)
 
 Claude Opus 5.6 does each of the other jobs below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
 of the whole job, Claude's thinking included. Each film shows one run, not an average.

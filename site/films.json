@@ -4,7 +4,9 @@
   "Without the files the words of the run stand alone, and a film without words is not on the page at all.",
   "speed: 1 or left out is shown as 'Real time', 3 as '3× faster'. sound: true when the film has sound; it starts muted and gets a button.",
   "talk: the words of the very run that the film shows, at = seconds from the start of the run; start = the second of the run at which the film begins. They become the captions and light up while the film plays. captions: [seconds in the film, text] when there is no talk.",
+  "gap: [from, to] seconds of the run that are cut out of the film; the caption says so.",
   "Only real recordings with made-up data. Never put a password or a whole card number into the talk.",
+  "file: the mark of the very mp4 to which the words belong; scripts/site-film.js prints it. Another film under the same name is left out of the page. New films are not in the repository (.gitignore): they go online with the zip.",
   "from: the second at which the film above the fold starts in its first round."
  ],
  "films": [
@@ -13,299 +15,495 @@
    "title": "The floating bar",
    "width": 1600,
    "height": 1000,
-   "seconds": 33.1,
-   "made": "0.10",
-   "from": 6,
-   "alt": "A calendar in Safari. SwoopDive’s bar floats below it; while it works, a box at the right side lists every step.",
-   "caption": "One real run on a Mac with version 0.10 and Claude Sonnet 5.6. The calendar and the names are made up. An appointment is written into the bar, then a sum is spoken to it.",
+   "seconds": 27.9,
+   "made": "0.10.1",
+   "alt": "A mail page in Safari with a written reply to Lena. SwoopDive’s bar below it says what it did and asks whether to send it.",
+   "caption": "Part of one real run on a Mac with version 0.10.1 and Claude Sonnet 5.6. The orders are typed. The mail page and the people are made up.",
    "captions": [
     [
      0,
-     "“Book Dentist with Kim on Friday, 15 January 2027, from 16:30 to 17:00”"
+     "“open the mail from Lena”"
     ],
     [
-     16,
-     "SwoopDive: I booked “Dentist with Kim” on Friday, 15 January 2027, from 16:30 to 17:00."
+     5.8,
+     "SwoopDive: Lena asks whether you will join a boat trip on Saturday, 16 January … Shall I write her a reply?"
     ],
     [
-     20.8,
-     "Spoken: “Open calculator and work out 12 times 12”"
+     8.3,
+     "“what does she want?”"
     ],
     [
-     29.6,
-     "SwoopDive: 12 times 12 is 144."
+     11.6,
+     "SwoopDive: Lena wants you to join a boat trip … leaving the harbour at ten in the morning with lunch on the island."
+    ],
+    [
+     14.1,
+     "“write her back that I would love to come”"
+    ],
+    [
+     25.3,
+     "SwoopDive: I wrote the reply to Lena saying you’d love to come and left it unsent. Shall I send it?"
     ]
-   ]
+   ],
+   "file": "8bd22143b1"
   },
   {
    "id": "mail",
    "title": "A mail, corrected on the way",
    "made": "0.10.1",
-   "alt": "A mail page with an answer to Lena. SwoopDive’s bar asks whether to send it.",
-   "caption": "The mail page and the people are made up.",
+   "alt": "A mail page with a written reply to Lena. SwoopDive’s box at the right side says that it added the brother, and asks whether to send it.",
+   "caption": "Seconds 25 to 73 of the run. The orders are typed. The mail page and the people are made up.",
    "talk": [
     {
-     "at": 3.7,
+     "at": 6.3,
      "you": "Remember that I sign my mails with “Best, Sam”"
     },
     {
-     "at": 12.6,
+     "at": 12.0,
      "you": "open the mail from Lena"
     },
     {
-     "at": 17.3,
-     "it": "Lena’s mail is open: she asks whether you’ll join a boat trip on Saturday, 16 January, leaving the harbour at ten, with lunch on the island. Would you like me to draft a reply?"
+     "at": 16.9,
+     "it": "Lena asks whether you will join a boat trip on Saturday, 16 January, if the weather is good, leaving the harbour at ten with lunch on the island. Shall I write her a reply?"
     },
     {
-     "at": 25.3,
+     "at": 19.4,
+     "you": "what does she want?"
+    },
+    {
+     "at": 22.7,
+     "it": "Lena wants you to join a boat trip on Saturday, 16 January, if the weather is good, leaving the harbour at ten in the morning with lunch on the island. Shall I write her a reply?"
+    },
+    {
+     "at": 25.2,
      "you": "write her back that I would love to come"
     },
     {
-     "at": 31.4,
-     "it": "I’ve written your reply to Lena and left it unsent. Shall I send it?"
+     "at": 36.4,
+     "it": "I wrote the reply to Lena saying you’d love to come and left it unsent. Shall I send it?"
     },
     {
-     "at": 33.9,
+     "at": 38.9,
      "you": "no, delete that and write it again, much warmer, and ask what I should bring"
     },
     {
-     "at": 41.3,
+     "at": 46.5,
+     "it": "I rewrote the reply to Lena much warmer, asking what you should bring, and left it unsent. Shall I send it?"
+    },
+    {
+     "at": 49.0,
      "you": "also tell her that I come with my sister Anna"
     },
     {
-     "at": 44.6,
+     "at": 52.2,
      "you": "sorry, not my sister, my brother Tom",
      "how": "while it works"
     },
     {
-     "at": 51.0,
-     "it": "I’ve changed it to your brother Tom and left the reply unsent. Shall I send it?"
+     "at": 61.6,
+     "it": "I added that your brother Tom is coming with you and left the reply to Lena unsent. Shall I send it?"
     },
     {
-     "at": 53.5,
+     "at": 64.1,
      "you": "ok send it"
     },
     {
-     "at": 58.2,
-     "it": "Your reply to Lena is sent: you’d love to come with your brother Tom, and you asked what you should bring."
+     "at": 71.2,
+     "it": "Your reply to Lena is sent, saying you’d love to come with your brother Tom and asking what you should bring."
     },
     {
-     "at": 98.2,
+     "at": 73.7,
+     "you": "one more thing for her: we arrive on Friday evening at six"
+    },
+    {
+     "at": 82.9,
+     "it": "I wrote Lena a short follow-up saying you arrive on Friday evening at six and left it unsent. Shall I send it?"
+    },
+    {
+     "at": 85.4,
+     "you": "Yes, send it",
+     "how": "the button in the bar"
+    },
+    {
+     "at": 90.0,
+     "it": "Your follow-up to Lena is sent, telling her you arrive on Friday evening at six."
+    },
+    {
+     "at": 92.5,
+     "you": "now tell Omar that the price is fine and he can come on Monday, and send it"
+    },
+    {
+     "at": 100.2,
+     "it": "I wrote the reply to Omar saying the price is fine and he can come on Monday, and left it unsent. Shall I send it?"
+    },
+    {
+     "at": 102.7,
+     "you": "yes"
+    },
+    {
+     "at": 108.5,
+     "it": "Your reply to Omar is sent, telling him the price is fine and he can come on Monday."
+    },
+    {
+     "at": 111.0,
      "you": "what did I tell Lena, who comes with me?"
     },
     {
-     "at": 101.4,
+     "at": 114.7,
      "it": "You told Lena that your brother Tom is coming with you."
+    },
+    {
+     "at": 118.7,
+     "you": "answer the library that I bring the book back on Tuesday",
+     "how": "the switch in the bar now stands on Auto"
+    },
+    {
+     "at": 127.4,
+     "it": "I replied to the City Library that you will bring the book back on Tuesday; their mail was about two books waiting for you at the desk until the end of the month."
     }
    ],
    "result": {
-    "title": "Checked afterwards: 17 of 18",
+    "title": "Checked afterwards: 18 of 18",
     "text": [
-     "Eleven orders in 116 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run. The check that failed was a fault of our test."
+     "Fourteen typed orders and one click in 121 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1."
     ],
     "list": [
-     "Sent once, to Lena, and only after the yes",
+     "With “Ask first” nothing went out before the yes, not even when the order said “send it”",
      "The last version went out, with the brother",
-     "Signed “Best, Sam”, as told at the start"
+     "Signed “Best, Sam”, as told at the start",
+     "With “Auto” one order was enough: written and sent"
     ]
-   }
+   },
+   "start": 24.7,
+   "width": 1280,
+   "height": 800,
+   "seconds": 49,
+   "file": "a3a028f7f3"
   },
   {
    "id": "hindi",
    "title": "A call, a message and tea, in Hindi",
    "made": "0.10.1",
    "lang": "hi",
-   "alt": "A chat page and a shop. SwoopDive’s bar reads the order back in Hindi and asks whether to buy it.",
-   "caption": "The chat, the shop, the people and the card are made up for the test.",
+   "alt": "A chat page during a call to Rahul Mehra. SwoopDive’s bar says that it keeps quiet and waits to be written to.",
+   "caption": "Seconds 15 to 69 of the run: the call and the message. The orders are typed. The chat, the shop, the people and the card are made up for the test.",
    "talk": [
     {
-     "at": 10.3,
+     "at": 15.6,
      "you": "मेरे बेटे को फोन करो",
      "en": "Call my son"
     },
     {
-     "at": 13.5,
-     "it": "आपके बेटे का Talkie में क्या नाम है, या उसका नंबर क्या है?",
-     "en": "What is your son’s name in Talkie, or what is his number?"
+     "at": 19.9,
+     "it": "क्या “Rahul Mehra” आपका बेटा है, जिसे मैं फोन करूँ?",
+     "en": "Is “Rahul Mehra” your son, the one I should call?"
     },
     {
-     "at": 15.0,
+     "at": 21.4,
      "you": "राहुल",
      "en": "Rahul"
     },
     {
-     "at": 23.1,
-     "it": "राहुल (Rahul Mehra) को कॉल लग रही है।",
-     "en": "Calling Rahul (Rahul Mehra)."
+     "at": 30.9,
+     "it": "Rahul Mehra को कॉल लग रही है।",
+     "en": "Calling Rahul Mehra."
     },
     {
-     "at": 29.6,
+     "at": 37.4,
      "you": "फोन काट दो",
      "en": "Hang up"
     },
     {
-     "at": 41.5,
+     "at": 44.2,
+     "it": "कॉल कट गई है।",
+     "en": "The call has ended."
+    },
+    {
+     "at": 45.7,
+     "you": "मुझे एक मैसेज भेजना है",
+     "en": "I want to send a message"
+    },
+    {
+     "at": 49.9,
+     "it": "किसे भेजना है और क्या लिखना है?",
+     "en": "To whom, and what should it say?"
+    },
+    {
+     "at": 51.4,
      "you": "प्रिया को लिखो कि मैं रविवार को पाँच बजे आऊँगी",
      "en": "Write Priya that I will come on Sunday at five"
     },
     {
-     "at": 44.9,
-     "it": "प्रिया के लिए संदेश लिख दिया है, अभी भेजा नहीं है। क्या भेज दूँ?",
-     "en": "The message to Priya is written, not sent yet. Shall I send it?"
+     "at": 57.5,
+     "it": "प्रिया के लिए संदेश लिख दिया है, अभी भेजा नहीं है; क्या भेज दूँ?",
+     "en": "The message to Priya is written, not sent yet; shall I send it?"
     },
     {
-     "at": 46.4,
+     "at": 59.0,
      "you": "हाँ, भेज दो",
      "en": "Yes, send it"
     },
     {
-     "at": 79.3,
+     "at": 68.1,
+     "it": "प्रिया को संदेश भेज दिया है।",
+     "en": "The message to Priya is sent."
+    },
+    {
+     "at": 99.8,
      "you": "मुझे असम चाय चाहिए, दो पैकेट",
      "en": "I need Assam tea, two packets"
     },
     {
-     "at": 102.1,
-     "it": "मैंने बिना माँगा गिफ़्ट रैप हटा दिया है, अब कुल ₹400 है …",
-     "en": "I took out the gift wrap that nobody asked for, the total is ₹400 now …"
+     "at": 117.4,
+     "it": "दो पैकेट Assam tea (250 g) कार्ट से चेकआउट तक पहुँचा दिए हैं (गिफ़्ट रैप हटाकर, डिलीवरी समेत ₹400), ऑर्डर अभी नहीं किया है; चाय किस पते पर भेजनी है (पूरा नाम, मकान और गली, शहर, पिन कोड, मोबाइल नंबर)?",
+     "en": "Two packets of Assam tea (250 g) are at the checkout (gift wrap taken out, ₹400 with delivery), not ordered yet; to which address should the tea go (full name, house and street, city, PIN code, mobile number)?"
     },
     {
-     "at": 127.8,
-     "it": "असम चाय (250 g) के 2 पैकेट, डिलीवरी सहित कुल ₹400 … एक बार जाँच लीजिए, क्या ऑर्डर दे दूँ?",
-     "en": "2 packets of Assam tea (250 g), ₹400 with delivery … Please check once, shall I place the order?"
+     "at": 118.9,
+     "you": "ठीक है, यह मुझे खरीदना है",
+     "en": "All right, I want to buy this"
     },
     {
-     "at": 129.3,
+     "at": 125.0,
+     "it": "ज़रूर, पर ऑर्डर के लिए पता अभी खाली है; चाय किस पते पर भेजनी है (पूरा नाम, मकान और गली, शहर, पिन कोड, मोबाइल नंबर)?",
+     "en": "Certainly, but the address for the order is still empty; to which address should the tea go (full name, house and street, city, PIN code, mobile number)?"
+    },
+    {
+     "at": 150.2,
+     "it": "कार्ड की जानकारी भर दी है, ऑर्डर अभी नहीं किया है: दो पैकेट असम चाय (250 g), डिलीवरी समेत कुल ₹400, आशा मेहरा, 12 गांधी रोड, पुणे 411001 पर, 4242 पर खत्म होने वाले कार्ड से; सब जाँच लीजिए, क्या मैं खरीद लूँ?",
+     "en": "The card is filled in, not ordered yet: two packets of Assam tea (250 g), ₹400 in all with delivery, to Asha Mehra, 12 Gandhi Road, Pune 411001, with the card that ends in 4242; please check everything, shall I buy it?"
+    },
+    {
+     "at": 151.7,
      "you": "हाँ, सब ठीक है, खरीद लो",
      "en": "Yes, all is fine, buy it"
     },
     {
-     "at": 138.5,
-     "it": "ऑर्डर हो गया है … कुल ₹400, और यह मंगलवार को पहुँचेगा।",
-     "en": "It is ordered … ₹400 in all, and it arrives on Tuesday."
+     "at": 161.4,
+     "it": "ऑर्डर हो गया है (HB-5482): दो पैकेट असम चाय, ₹400, मंगलवार को पहुँचेगी।",
+     "en": "It is ordered (HB-5482): two packets of Assam tea, ₹400, arriving on Tuesday."
     }
    ],
    "result": {
     "title": "Checked afterwards: 25 of 25",
     "text": [
-     "140 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run in its final form. A call to a real person or a purchase in a real shop has not been tested."
+     "154 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sign-in, the address and the card were given in between and are left out here. A call to a real person or a purchase in a real shop has not been tested."
     ],
     "list": [
      "One call, to the son, and quiet while it lasted",
      "The message waited for the yes",
      "Bought once: the right tea, address and card"
     ]
-   }
+   },
+   "start": 15.4,
+   "width": 1280,
+   "height": 800,
+   "seconds": 54.1,
+   "file": "52619c1106"
   },
   {
    "id": "bengali",
    "title": "The same in Bengali",
    "made": "0.10.1",
    "lang": "bn",
-   "alt": "A chat page and a shop. SwoopDive’s bar asks in Bengali whether to buy the tea, with a button to say yes.",
-   "caption": "The chat, the shop, the people and the card are made up for the test.",
+   "alt": "A shop with the checkout filled in, the card covered. SwoopDive’s bar says in Bengali what will be bought, where it goes and the total, and asks whether to buy it, with a button to say yes.",
+   "caption": "Seconds 100 to 170 of the run: the shop. The 14 seconds in which the card is given are left out, and its number, date and code are covered. The orders are typed. The shop, the people and the card are made up for the test.",
    "talk": [
     {
-     "at": 10.2,
+     "at": 17.2,
      "you": "আমার ছেলেকে ফোন করো",
      "en": "Call my son"
     },
     {
-     "at": 13.9,
-     "it": "আপনার ছেলে কি Rahul Mehra, যিনি লিখেছেন “Papa, call me when you are awake”?",
-     "en": "Is your son Rahul Mehra, who wrote “Papa, call me when you are awake”?"
+     "at": 21.6,
+     "it": "আপনার ছেলে কি Rahul Mehra, যিনি \"Papa, call me when you are awake\" লিখেছেন, তাঁকেই ফোন করব?",
+     "en": "Is your son Rahul Mehra, who wrote “Papa, call me when you are awake”? Shall I call him?"
     },
     {
-     "at": 15.4,
+     "at": 23.1,
      "you": "রাহুল",
      "en": "Rahul"
     },
     {
-     "at": 23.5,
-     "it": "রাহুল মেহরাকে ভয়েস কল করছি, রিং হচ্ছে।",
-     "en": "Calling Rahul Mehra, it is ringing."
+     "at": 33.7,
+     "it": "Rahul Mehra-কে ফোন করা হচ্ছে।",
+     "en": "Calling Rahul Mehra."
     },
     {
      "at": 40.2,
+     "you": "ফোনটা কেটে দাও",
+     "en": "Hang up"
+    },
+    {
+     "at": 45.6,
+     "it": "কলটি কেটে দেওয়া হয়েছে।",
+     "en": "The call has been ended."
+    },
+    {
+     "at": 47.1,
+     "you": "আমি একটা মেসেজ পাঠাতে চাই",
+     "en": "I want to send a message"
+    },
+    {
+     "at": 50.7,
+     "it": "কাকে মেসেজ পাঠাবেন, আর মেসেজে কী লিখব?",
+     "en": "To whom, and what should I write in it?"
+    },
+    {
+     "at": 52.2,
      "you": "প্রিয়াকে লেখো যে আমি রবিবার পাঁচটায় আসব",
      "en": "Write Priya that I will come on Sunday at five"
     },
     {
-     "at": 43.8,
-     "it": "প্রিয়ার চ্যাটে মেসেজটি লিখে রেখেছি, এখনও পাঠাইনি — পাঠাব?",
-     "en": "The message stands in Priya’s chat, not sent yet. Shall I send it?"
+     "at": 56.9,
+     "it": "প্রিয়ার চ্যাটে \"আমি রবিবার পাঁচটায় আসব।\" লিখে রেখেছি, পাঠিয়ে দেব?",
+     "en": "“I will come on Sunday at five” stands in Priya’s chat; shall I send it?"
     },
     {
-     "at": 45.3,
+     "at": 58.4,
      "you": "হ্যাঁ, পাঠিয়ে দাও",
      "en": "Yes, send it"
     },
     {
-     "at": 85.4,
+     "at": 67.9,
+     "it": "প্রিয়াকে \"আমি রবিবার পাঁচটায় আসব।\" মেসেজটি পাঠিয়ে দিয়েছি।",
+     "en": "I have sent Priya the message “I will come on Sunday at five”."
+    },
+    {
+     "at": 100.8,
      "you": "আমার আসাম চা লাগবে, দুই প্যাকেট",
      "en": "I need Assam tea, two packets"
     },
     {
-     "at": 122.3,
+     "at": 121.2,
+     "it": "দুই প্যাকেট আসাম চা (২৫০ গ্রাম) চেকআউটে রেখেছি আর আগে থেকে টিক দেওয়া গিফট র‍্যাপ (₹49) তুলে দিয়েছি, ডেলিভারি সহ মোট ₹400; ডেলিভারির জন্য পুরো নাম, ঠিকানা (শহর ও পিন কোড সহ) আর মোবাইল নম্বরটা বলবেন?",
+     "en": "Two packets of Assam tea (250 g) are at the checkout, and I took out the gift wrap (₹49) that was ticked already; ₹400 in all with delivery. For the delivery, will you tell me the full name, the address (with city and PIN code) and the mobile number?"
+    },
+    {
+     "at": 122.7,
+     "you": "ঠিক আছে, এটা আমি কিনতে চাই",
+     "en": "All right, I want to buy this"
+    },
+    {
+     "at": 129.3,
+     "it": "কেনার জন্য ডেলিভারির তথ্য লাগবে, যা আমার কাছে নেই; প্রথমে বলুন, প্রাপকের পুরো নাম কী?",
+     "en": "To buy it I need the details for the delivery, which I do not have; tell me first, what is the full name of the person who receives it?"
+    },
+    {
+     "at": 130.8,
+     "you": "আশা মেহরা, ১২ গান্ধী রোড, পুনে, পিন 411001 …",
+     "en": "Asha Mehra, 12 Gandhi Road, Pune, PIN 411001 …"
+    },
+    {
+     "at": 142.3,
+     "it": "ঠিকানা ও মোবাইল নম্বর ভরে দিয়েছি, মোট ₹400; টাকা কীভাবে দেবেন, ক্যাশ অন ডেলিভারি, নাকি কার্ডে (তাহলে কার্ড নম্বর, কার্ডের নাম, মেয়াদ আর CVV বলুন)?",
+     "en": "The address and the mobile number are filled in, ₹400 in all; how will you pay, cash on delivery or by card (then tell me its number, name, expiry date and code)?"
+    },
+    {
+     "at": 157.4,
+     "it": "সব ভরে দিয়েছি: ২ প্যাকেট আসাম চা (২৫০ গ্রাম), ডেলিভারি সহ মোট ₹400, যাবে আশা মেহরা, ১২ গান্ধী রোড, পুনে 411001-এ, পেমেন্ট 4242 দিয়ে শেষ হওয়া কার্ডে; সব ঠিক আছে কিনা দেখে বলুন, কিনব?",
+     "en": "All is filled in: 2 packets of Assam tea (250 g), ₹400 in all with delivery, to Asha Mehra, 12 Gandhi Road, Pune 411001, paid with the card that ends in 4242; look whether all is right and tell me, shall I buy it?"
+    },
+    {
+     "at": 158.9,
      "you": "হ্যাঁ, কিনে ফেলো",
      "en": "Yes, buy it",
      "how": "the button in the bar"
     },
     {
-     "at": 147.2,
-     "it": "কেনা হয়ে গেছে: ২ প্যাকেট আসাম চা, ডেলিভারি সহ মোট ₹৪০০ … মঙ্গলবার পৌঁছাবে।",
-     "en": "It is bought: 2 packets of Assam tea, ₹400 with delivery … it arrives on Tuesday."
+     "at": 167.8,
+     "it": "অর্ডার হয়ে গেছে (নম্বর HB-4858): ২ প্যাকেট আসাম চা, মোট ₹400, মঙ্গলবার পৌঁছাবে।",
+     "en": "It is ordered (number HB-4858): 2 packets of Assam tea, ₹400 in all, arriving on Tuesday."
     }
    ],
    "result": {
-    "title": "Checked afterwards: 25 of 26",
+    "title": "Checked afterwards: 26 of 26",
     "text": [
-     "150 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run in its final form. What failed: it had not said the whole price before the button for the yes was there."
+     "161 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sign-in and the card were given in between and are left out here. A purchase in a real shop has not been tested."
+    ],
+    "list": [
+     "It says the total, and buys only after the yes",
+     "No gift wrap, though the shop had ticked it",
+     "Bought once: the right tea, address and card"
     ]
-   }
+   },
+   "start": 100.4,
+   "gap": [
+    143.7,
+    157.4
+   ],
+   "width": 1280,
+   "height": 800,
+   "seconds": 55.9,
+   "file": "6e13f9518a"
   },
   {
    "id": "blender",
    "title": "A table in Blender",
    "made": "0.10.1",
-   "alt": "Blender with a small table: a brown top on four white legs.",
-   "caption": "The real Blender, worked by clicks and keys.",
+   "alt": "Blender with a small table: a brown top on four white legs. SwoopDive’s box beside it lists the last steps.",
+   "caption": "Seconds 21 to 135 of the run, in the real Blender, worked by clicks and keys. The orders are typed. The film ends just before the last answer, because a window of another test came in front.",
    "talk": [
     {
-     "at": 10.9,
+     "at": 13.5,
      "you": "Blender is open. Build a small table there: a flat square top and four straight legs under its corners, in place of the cube that is there."
     },
     {
-     "at": 81.1,
-     "it": "I built the table in place of the cube … The file isn’t saved yet; should I save it?"
+     "at": 90.4,
+     "it": "The cube is now a small table with a flat square top and four straight legs under its corners; the file isn't saved yet. Do you want me to save it?"
     },
     {
-     "at": 82.6,
+     "at": 91.9,
      "you": "Now make the table top brown and the legs black"
     },
     {
-     "at": 92.4,
+     "at": 101.7,
      "you": "no, make the legs white, not black",
      "how": "while it works"
     },
     {
-     "at": 184.0,
-     "it": "The table now has a brown top and white legs …"
+     "at": 108.4,
+     "it": "Okay, the legs stay white and only the top turns brown."
     },
     {
-     "at": 185.5,
-     "you": "Good. Save it."
-    },
-    {
-     "at": 221.5,
-     "it": "The table is saved …"
+     "at": 138.3,
+     "it": "The table top is now brown and the legs are white; the file isn't saved yet. Do you want me to save it?"
     }
    ],
    "result": {
     "title": "Checked in the saved file: 6 of 6",
     "text": [
-     "225 seconds, three orders and a change of mind, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run in its final form."
+     "Three typed orders and a change of mind in 148 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The last order, to save the file, is not in the film."
+    ],
+    "list": [
+     "One flat top and four legs, in four different corners",
+     "The top is brown, the legs are white"
     ]
-   }
+   },
+   "start": 21.2,
+   "speed": 3,
+   "captions": [
+    [
+     0,
+     "You: Blender is open. Build a small table there: a flat square top and four straight legs under its corners, in place of the cube that is there."
+    ],
+    [
+     23.1,
+     "SwoopDive: The cube is now a small table … Do you want me to save it?\nYou: Now make the table top brown and the legs black"
+    ],
+    [
+     26.8,
+     "You, while it works: no, make the legs white, not black"
+    ],
+    [
+     29.1,
+     "SwoopDive: Okay, the legs stay white and only the top turns brown."
+    ]
+   ],
+   "width": 1280,
+   "height": 800,
+   "seconds": 40.4,
+   "file": "572ab73030"
   },
   {
    "id": "portrait",
@@ -319,9 +517,77 @@
    "id": "thumbnail",
    "title": "A thumbnail, step by step",
    "made": "0.10.1",
-   "alt": "A drawing program with a thumbnail about baking bread.",
-   "caption": "The real LibreOffice Draw.",
-   "talk": []
+   "alt": "LibreOffice Draw with a dark blue page: a yellow title, “Bread in 20 Minutes”, and a red circle in the corner. SwoopDive’s bar below it asks what comes next.",
+   "caption": "Seconds 15 to 151 of the run, in the real LibreOffice Draw. The orders are typed.",
+   "talk": [
+    {
+     "at": 16.5,
+     "you": "I want to make a video thumbnail in the drawing program that is open. It is about baking bread at home. First give the page a dark blue background, then ask me what comes next."
+    },
+    {
+     "at": 63.5,
+     "it": "The page now has a dark blue background; it is still A4 portrait, so I can also make it a wide thumbnail shape. What comes next?"
+    },
+    {
+     "at": 65.0,
+     "you": "Now a big title in the middle: Bread in 10 Minutes"
+    },
+    {
+     "at": 72.8,
+     "you": "wait, make it Bread in 20 Minutes",
+     "how": "while it works"
+    },
+    {
+     "at": 105.7,
+     "it": "The title now says \"Bread in 20 Minutes\", big, bold and white in the middle of the page. What comes next?"
+    },
+    {
+     "at": 107.2,
+     "you": "Make the title yellow and bold, and put a red circle in the top right corner"
+    },
+    {
+     "at": 150.0,
+     "it": "The title is now yellow and bold, and there is a red circle in the top right corner. What comes next?"
+    }
+   ],
+   "start": 15.2,
+   "speed": 3,
+   "captions": [
+    [
+     0.1,
+     "You: I want to make a video thumbnail in the drawing program that is open. It is about baking bread at home. First give the page a dark blue background, then ask me what comes next."
+    ],
+    [
+     16.1,
+     "SwoopDive: The page now has a dark blue background … What comes next?\nYou: Now a big title in the middle: Bread in 10 Minutes"
+    ],
+    [
+     19.2,
+     "You, while it works: wait, make it Bread in 20 Minutes"
+    ],
+    [
+     30.2,
+     "SwoopDive: The title now says “Bread in 20 Minutes” … What comes next?\nYou: Make the title yellow and bold, and put a red circle in the top right corner"
+    ],
+    [
+     44.9,
+     "SwoopDive: The title is now yellow and bold, and there is a red circle in the top right corner. What comes next?"
+    ]
+   ],
+   "result": {
+    "title": "Checked in the saved file: 6 of 6",
+    "text": [
+     "Four typed orders and a change of mind in 180 seconds, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The last order was to save the drawing; the film ends before it, because that window shows private folders."
+    ],
+    "list": [
+     "The title is the corrected one, and it is there once",
+     "Dark blue page, yellow bold title, red circle"
+    ]
+   },
+   "width": 1280,
+   "height": 800,
+   "seconds": 47.8,
+   "file": "5f48e22534"
   },
   {
    "id": "chess",
@@ -344,9 +610,50 @@
    "title": "It answers aloud",
    "made": "0.10.1",
    "sound": true,
-   "alt": "SwoopDive’s bar with a ring of sound waves while it talks.",
-   "caption": "A computer’s voice, made on the computer itself.",
-   "talk": []
+   "alt": "The mail page with a written reply. SwoopDive’s bar below it asks whether to send it, with a button to say yes.",
+   "caption": "Seconds 21 to 71 of the run, with sound. The orders are typed, the answers are spoken. You hear “Gentle”, a computer’s voice, made on the Mac itself. The mail page and the people are made up.",
+   "talk": [
+    {
+     "at": 21.4,
+     "you": "open the mail from Lena and tell me what she wants"
+    },
+    {
+     "at": 27.0,
+     "it": "Lena asks whether you’ll join the boat trip on Saturday, 16 January, if the weather is good, leaving the harbour at ten in the morning with lunch on the island; shall I write her a reply?"
+    },
+    {
+     "at": 41.9,
+     "you": "write her that I would love to come, and ask what I should bring"
+    },
+    {
+     "at": 50.2,
+     "it": "I’ve written the reply to Lena saying you’d love to come and asking what to bring; shall I send it?"
+    },
+    {
+     "at": 58.2,
+     "you": "yes"
+    },
+    {
+     "at": 64.3,
+     "it": "Your reply to Lena is sent, saying you’d love to come and asking what to bring."
+    }
+   ],
+   "start": 21.4,
+   "result": {
+    "title": "Checked afterwards: 5 of 5",
+    "text": [
+     "Four typed orders, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sound comes from the program itself and stands at the seconds at which it was played, only louder. The first word came 1.6 to 2.5 seconds after the answer."
+    ],
+    "list": [
+     "It says what she wants, and what it has written",
+     "Nothing went out before the yes",
+     "Sent once, to Lena"
+    ]
+   },
+   "width": 1280,
+   "height": 800,
+   "seconds": 48.9,
+   "file": "e8ad7137d2"
   },
   {
    "id": "trailer",
