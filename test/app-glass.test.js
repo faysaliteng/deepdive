@@ -27,6 +27,12 @@ test('blue glass: what the user has set in the system counts, and nothing moves 
   assert.match(css, /:focus-visible \{ outline: 2px solid/);
 });
 
+test('blue glass: on Windows it goes up to the edge, and the page leaves a strip for the three buttons of the window', () => {
+  const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', f), 'utf8'); const high = /titleBarOverlay: \{ color: '#00000000', symbolColor: '#[0-9a-f]{6}', height: (\d+) \}/.exec(read('main.js')); assert.ok(high, 'the buttons lie on the glass');
+  const css = read('ui/style.css'); assert.ok(css.includes(`html.win32 body { grid-template-rows: ${high[1]}px minmax(0, 1fr); }`), 'the strip is as high as the buttons'); assert.match(css, /html\.win32 body::before \{[^}]*app-region: drag/);
+  assert.ok(!/html\.win32 [^{]*body\.box/.test(css)); assert.match(read('ui/box.html'), /<body class="box/);
+});
+
 test('the ring on the bar: talking, hearing, listening, working, waiting for its name', () => {
   const js = ui('box.js'); const line = js.split('\n').find((l) => l.startsWith('const ring = ')); assert.ok(line);
   const show = (s) => { const on = new Set(); vm.runInNewContext(`${line}\nring();`, { $: () => ({ classList: { toggle: (k, v) => (v ? on.add(k) : on.delete(k)) } }), aloud: false, talking: false, mic: {}, working: false, checking: false, rests: false, ears: false, calm: false, ...s }); return [...on].join(' '); };

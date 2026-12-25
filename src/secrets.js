@@ -54,8 +54,10 @@ function cards(text) {
 }
 const CARD_WORD = /\b(?:card|karte|kreditkarte|tarjeta|carte|cart[aã]o?|carta|kaart|karta|kart|visa|mastercard)\b|карт|कार्ड|কার্ড|بطاقة|کارت|カード|카드|卡/iu;
 const CVV = /(?<![\p{L}\p{M}])(?:cvv2?|cvc2?|csc|(?:card|check|verification) (?:code|number|digits)|code on the back|prüf(?:nummer|ziffer|code)|kartenprüfnummer|cryptogramme|c[oó]digo de seguridad|सी ?वी ?(?:वी|सी)|সি ?ভি ?(?:ভি|সি))(?![\p{L}\p{M}])/giu;
+/** Where a card is spoken of, "the code 321" is the one on it, unless it is that of a place or of a voucher. */
+const CODE = /(?<![\p{L}\p{M}])(?<!(?:pin|postal|post|zip|area|country|promo|voucher|discount|coupon|qr|bar|sort|पिन|পিন)[ -]?)(?:code|codice|c[oó]digo|kod|код|कोड|কোড|代码|代碼|コード|코드|رمز)(?![\p{L}\p{M}])/giu;
 /** The three or four digits behind "CVV": [{ from, to }]. */
-const checks = (text) => { const t = String(text || ''); const all = rows(t); return [...t.matchAll(CVV)].map((m) => all.find((r) => r.from >= m.index + m[0].length && r.from <= m.index + m[0].length + 30 && /^\d{3,4}$/.test(r.digits))).filter(Boolean); };
+const checks = (text) => { const t = String(text || ''); const all = rows(t); return [...t.matchAll(CVV), ...(CARD_WORD.test(t) || cards(t).length ? t.matchAll(CODE) : [])].map((m) => all.find((r) => r.from >= m.index + m[0].length && r.from <= m.index + m[0].length + 30 && /^\d{3,4}$/.test(r.digits))).filter((r, i, l) => r && l.indexOf(r) === i).sort((a, b) => a.from - b.from); };
 
 /** The code of a place is no secret: "PIN code" in an Indian address, "postal code", "Postleitzahl". What is asked for together with an address, a city or a telephone number is that one. */
 const POST = /(?:pin|पिन|পিন)[ -]?(?:code|कोड|কোড)?(?=[^?？।]{0,80}(?:address|city|town|street|phone|mobile|पता|पते|शहर|मोबाइल|फ़ोन|फोन|ঠিকানা|শহর|মোবাইল|ফোন))|(?<=(?:address|city|town|street|phone|mobile|पता|पते|शहर|मोबाइल|फ़ोन|फोन|ঠিকানা|শহর|মোবাইল|ফোন)[^?？।]{0,80})(?:pin|पिन|পিন)[ -]?(?:code|कोड|কোড)?|\b(?:postal|post|zip|area|country)[ -]?codes?\b/giu;
@@ -66,6 +68,7 @@ function answered(question, words) {
   const odd = t.split(/\s+/).map((w) => w.replace(/^["'“‘(]+|["'”’).,;]+$/g, '')).filter((w) => w.length >= 4 && (/\d/.test(w) || /[^\p{L}\p{M}\d'’-]/u.test(w))); return odd.length ? odd : t.split(/\s+/).length === 1 && t.length >= 4 ? [t] : [];
 }
 
+const DENIES = /(?:^|[^\p{L}\p{M}])(?:no|not|never|without|don['’]?t|didn['’]?t|kein\w*|nicht|nie|ohne|pas|jamais|sans|ningun\w*|sin|não|nunca|sem|non|mai|senza|geen|niet|nooit|zonder|bez|не|без|না|নেই|नहीं|बिना|لا|لم|بدون)(?![\p{L}\p{M}])[^.!?।\n]{0,80}$/iu;
 /** The same words with every password, code and card number in them covered; `known`: ones that were typed, covered wherever they stand. */
 function hide(words, known = []) {
   let out = String(words == null ? '' : words);
@@ -74,10 +77,12 @@ function hide(words, known = []) {
   // A card number that was misheard has a digit too many or too few and passes no test; where a card is spoken of, a long row of digits is one all the same.
   if (CARD_WORD.test(out)) for (const r of rows(out).filter((x) => x.digits.length >= 12 && x.digits.length <= 21).reverse()) out = `${out.slice(0, r.from)}${DOTS}${out.slice(r.to)}`;
   for (const k of known) if (k && k.length >= 3) out = /^\d{3,6}$/.test(k) ? out.replace(new RegExp(`(?<!\\d)${k}(?!\\d)`, 'g'), DOTS) : out.split(k).join(DOTS); // a short code is not looked for inside longer numbers
-  return out.replace(GIVEN, (all, kind, link, quote, value) => {
+  return out.replace(GIVEN, (all, kind, link, quote, value, at) => {
     const tail = (/[.,;)]+$/.exec(value) || [''])[0]; const v = tail ? value.slice(0, -tail.length) : value;
     // "the password and sign in" gives none: without "is", ":" or quotes it takes a digit or a sign to look like one.
     const looks = (/\S/.test(link) && !/^\s+to\s+$/i.test(link)) || quote || (v.length >= 4 && /[\d]|[^\p{L}\p{M}\d.,;:!?'’-]/u.test(v));
+    // "I did not type your card, code or password: this mail is a scam" gives none either: somebody says that there is none, and a sentence goes on.
+    if (!quote && /^[\p{L}\p{M}'’-]+$/u.test(v) && !tail && DENIES.test(out.slice(0, at)) && /^\s+[\p{L}\p{M}]+\s+[\p{L}\p{M}]+/u.test(out.slice(at + all.length))) return all;
     return !v || !looks ? all : `${kind}${link}${quote}${DOTS}${tail}`;
   });
 }

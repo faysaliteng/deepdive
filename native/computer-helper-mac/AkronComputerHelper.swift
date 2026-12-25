@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.15.2" // 1.15.2: a line may take its time; `hush`. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.15.3" // 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -1406,7 +1406,8 @@ final class Diary {
         let masks = ((req["mask"] as? [[String: Any]]) ?? []).map { CGRect(x: num($0["x"]), y: num($0["y"]), width: num($0["w"]), height: num($0["h"])) }
         let some = was.filter { q in let r = CGRect(x: ox + Double(q.x0) * kx, y: oy + Double(q.y0) * ky, width: Double(q.x1 - q.x0) * kx, height: Double(q.y1 - q.y0) * ky); return !masks.contains { $0.intersects(r) } && (area == nil || area!.contains(CGPoint(x: r.midX, y: r.midY))) }.suffix(80)
         if some.isEmpty { return ["ok": true, "events": []] }; let list = Array(some); var said = [String](repeating: "", count: list.count); let lock = NSLock(), from = Swift.max(0, list.count - 48)
-        if readerReady { DispatchQueue.concurrentPerform(iterations: list.count - from) { n in let v = Diary.words(list[from + n]); lock.lock(); said[from + n] = v; lock.unlock() } }
+        if readerReady { DispatchQueue.concurrentPerform(iterations: list.count - from) { k in let n = list.count - from - 1 - k; if Date().timeIntervalSince(t) > 0.9 { return }; let v = Diary.words(list[from + n]); // the newest first; on a busy computer the oldest go without their words, nothing waits for them
+            lock.lock(); said[from + n] = v; lock.unlock() } }
         let out: [[String: Any]] = list.enumerated().map { i, q in
             let c = now.withUnsafeBufferPointer { Diary.ground($0.baseAddress!, w * 4, q.x0, q.y0, Swift.min(w - 1, q.x1), Swift.min(h - 1, q.y1)) }
             var d: [String: Any] = ["x": Int(ox + Double(q.x0) * kx), "y": Int(oy + Double(q.y0) * ky), "w": Int(Double(q.x1 - q.x0) * kx), "h": Int(Double(q.y1 - q.y0) * ky), "ms": Int(q.ended.timeIntervalSince(q.began) * 1000), "ago": Int(t.timeIntervalSince(q.ended) * 1000), "color": [q.color.0, q.color.1, q.color.2], "now": [c.0, c.1, c.2]]
@@ -1959,8 +1960,14 @@ func readSample(_ words: String, all: Bool) {
     try? VNImageRequestHandler(cgImage: img, options: [:]).perform([ask])
 }
 let readerScripts = ["SwoopDive reads this 1969", "你好世界 设置", "こんにちは世界", "안녕하세요 세계", "Привет мир", "مرحبا بالعالم", "नमस्ते दुनिया", "สวัสดีชาวโลก"]
+/// One at a time on this computer: many short jobs in a row would each leave such a process behind, all of them asking macOS for the same
+/// work, and it does one after the other. The first goes on to its end, also alone, because what it has prepared stays for the next ones;
+/// one that waits for its turn goes when the helper that wanted it has gone.
 func runReader() -> Never {
-    setvbuf(stdout, nil, _IOLBF, 0); alarm(600)
+    setvbuf(stdout, nil, _IOLBF, 0)
+    let turn = open((NSTemporaryDirectory() as NSString).appendingPathComponent("swoopdive-reader.lock"), O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+    if turn >= 0 { while flock(turn, LOCK_EX | LOCK_NB) != 0 { if errno != EWOULDBLOCK && errno != EINTR { break }; if getppid() == 1 { exit(0) }; usleep(300_000) } }
+    alarm(600)
     readSample(readerScripts[0], all: false); print("latin")
     for w in readerScripts { autoreleasepool { readSample(w, all: true) } }; print("all"); exit(0)
 }

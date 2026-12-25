@@ -158,6 +158,7 @@ const YES = /^(ok|okay|yes|confirm|continue|proceed|allow|accept|apply|sure|ja|b
 function streamError(raw) {
   const t = String(raw || 'no reason given');
   if (/-3801|declined TCC|screen_recording_denied/i.test(t)) return Object.assign(new Error('macOS does not let SwoopDive see the screen. Turn on Screen & System Audio Recording for the app that runs it in System Settings › Privacy & Security, then quit and reopen that app.'), { code: 'no_permission' });
+  if (/disabled after repeated failures|timed out/.test(t)) return Object.assign(new Error(`This computer is very busy just now, and SwoopDive's eyes did not answer in time. Try it again in a moment. (${t})`), { code: 'no_stream' });
   return Object.assign(new Error(`the screen stream did not start: ${t}`), { code: 'no_stream' });
 }
 
@@ -595,6 +596,15 @@ function createLiveLoop(deps = {}) {
         const e = at(w); return `the field reads "${String((e && e.value) || '').slice(0, 60)}" and not what was typed; nothing was sent. Fill it in again`;
       }
       return '';
+    };
+    /** A password cannot be read again, but its dots can be counted: when some are missing it is typed once more. A field that takes only so many shows the same number twice, and that is right. */
+    const dotsCame = async ({ frame, text, whole }) => {
+      if (!frame || !whole) return ''; const want = [text.length, [...text].length];
+      const count = async () => { let n; for (const t1 = now(); stillGood() && !r.paused; await sleep(25)) { const v = await appSnapshot().catch(() => null); const e = ((v && v.elements) || []).find((x) => x.secure && x.frame && spot(x.frame) === spot(frame)); n = e ? e.dots : undefined; if (want.includes(n) || now() - t1 > 400 || (n === undefined && !(e && !e.filled))) break; } return n; };
+      const first = await count(); if (first === undefined || want.includes(first) || !stillGood() || r.paused) return '';
+      log({ kind: 'letters_lost' }); await native.clickAt({ x: frame.x + frame.w / 2, y: frame.y + frame.h / 2, button: 'left', clicks: 1 }); await sleep(60); await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a' }); await sleep(30); await native.type({ text, keyDelayMs }); await sleep(80);
+      const again = await count(); if (again === undefined || want.includes(again) || again === first) return '';
+      return `the password field shows ${again} characters and not all that were typed; nothing was sent. Fill it in again`;
     };
     const keepFront = async (appInfo) => {
       if (r.mode === 'background' || !appInfo || !(appInfo.pid > 0)) return true;
@@ -1167,11 +1177,12 @@ function createLiveLoop(deps = {}) {
         : { cmd: 'scroll', direction: Number(a.dy) < 0 ? 'up' : Number(a.dy) > 0 ? 'down' : Number(a.dx) > 0 ? 'right' : 'left', amount: Math.min(200, Math.max(1, Math.abs(Number(a.dy) || Number(a.dx) || 3))) };
       // Read the focus with the judged app in front, not whatever took over since the last frame.
       if (call.name === 'type' && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
-      let focused = null; let view = null; const home = a.fill && (call.name === 'type' || call.name === 'key') ? r.clicked : null; if (home && engine && call.name === 'key') { try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) {} }
+      let focused = null; let view = null; const plain = !a.fill && r.fresh && (call.name === 'type' || (call.name === 'key' && /(^|\+)(a|delete|backspace|return|enter)$/i.test(String(a.combo || '')))); if (call.name === 'type' || call.name === 'key') r.fresh = false; const home = (a.fill || plain) && (call.name === 'type' || call.name === 'key') ? r.clicked : null; if (home && engine && call.name === 'key') { try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) {} }
       if (engine) { try { view = call.name === 'type' || (call.name === 'key' && r.blind && /(^|\+)(return|enter|space|delete|backspace)$/i.test(String(a.combo || ''))) ? await appSnapshot() : engine.last && engine.last(); if (!view && engine.last) view = engine.last(); focused = view && view.focus ? view.focus : null; if (focused && focused.filled && !(r.field && r.field.open)) focused = { ...focused, filled: false }; } catch (_) {} }
       // Emptying a field is typing too: the select-all and the delete of a fill have to go into the field that was clicked.
       // After the click of a fill nothing was waited for: the keyboard has to have followed it before the first letter goes out.
-      const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); if (home && engine) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() ? 1500 : 300) && !(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h);) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
+      // Written as a click and then keys it is the same field: as long as the keyboard is still where it was before that click, nothing is typed there and told as done.
+      const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); if (home && engine && (a.fill || stays())) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() ? 1500 : 300) && !(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h);) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
       if (home && stays() && !(home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h)) return finish({ ok: false, reason: `the keyboard is still in ${focused.kind || 'the field'} "${focused.label || ''}" and did not go to the field that was clicked; nothing was typed` });
       if (call.name === 'type' || call.name === 'key') {
         // Secure keyboard entry with no readable focus: this may be a password prompt.
@@ -1258,7 +1269,7 @@ function createLiveLoop(deps = {}) {
         // No question, only time to stop it: the user sees what comes next.
         const what = PAUSE_WORDS[verdict.category] || 'do this';
         label(`About to ${what} (Esc twice to stop)`);
-        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: `${what}${under ? `: ${under}` : ''}`, ms: pauseMs });
+        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs });
         for (const t1 = now(); now() - t1 < pauseMs && stillGood() && !r.paused;) await sleep(100);
         log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: stillGood() && !r.paused });
         if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
@@ -1310,7 +1321,7 @@ function createLiveLoop(deps = {}) {
           return finish({ ok: true, via: 'hover', under });
         }
         if (call.name === 'click') {
-          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; }
+          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; r.fresh = !!r.clicked; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; }
           const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
           if (Number(a.press) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' });
           if (!(named && named.menu)) await follow(appInfo, !!(pt && isFixture(hit)), !!inPage);
@@ -1326,7 +1337,7 @@ function createLiveLoop(deps = {}) {
           if (!native.drag) return finish({ ok: false, reason: 'dragging is not possible here' });
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
           const bow = a.smooth ? curve([pt, ...way, to]) : null; const line = bow ? bow.slice(1, -1) : way; const reach = [pt, ...line, to].reduce((n, p, i, all) => n + (i ? Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0); const took = Number(a.ms) > 0 ? Math.min(10000, Number(a.ms)) : bow ? Math.round(Math.max(250, Math.min(4000, reach * 1.4))) : 0;
-          const lasts = Number(a.rest) > 0 || line.length > 0; let done = false; const idNow = async () => { try { const st = await watcher.status(); return st ? (st.changeId != null ? st.changeId : st.frameId) : null; } catch (_) { return null; } }; const alone = r.beside && platform === 'darwin' && !(Number(a.rest) > 0); const was = alone ? await idNow() : null; const xs = [pt, ...line, to].map((p) => p.x); const ys = [pt, ...line, to].map((p) => p.y); const part = { x: Math.min(...xs) - 24, y: Math.min(...ys) - 24, w: Math.max(...xs) - Math.min(...xs) + 48, h: Math.max(...ys) - Math.min(...ys) + 48 }; const seenThere = async () => { try { const f = await watcher.frame({ quality: 0.5, region: part }); return (f && f.jpeg) || ''; } catch (_) { return ''; } }; const there = alone ? await seenThere() : ''; const pull = (more = {}) => native.drag({ ...more, x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(line.length ? { through: line.map((p) => [p.x, p.y]) } : {}), ...(took ? { ms: took } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) }); const going = holding(lasts, () => pull()).finally(() => { done = true; });
+          const lasts = Number(a.rest) > 0 || line.length > 0; let done = false; const idNow = async () => { try { const st = await watcher.status(); return st ? (st.changeId != null ? st.changeId : st.frameId) : null; } catch (_) { return null; } }; const alone = r.beside && platform === 'darwin' && !(Number(a.rest) > 0); const was = alone ? await idNow() : null; const xs = [pt, ...line, to].map((p) => p.x); const ys = [pt, ...line, to].map((p) => p.y); const part = { x: Math.min(...xs) - 24, y: Math.min(...ys) - 24, w: Math.max(...xs) - Math.min(...xs) + 48, h: Math.max(...ys) - Math.min(...ys) + 48 }; const seenThere = async (more = {}) => { try { const f = await watcher.frame({ quality: 0.5, region: part }); return (f && f.jpeg) || ''; } catch (_) { return ''; } }; const there = alone ? await seenThere() : ''; const pull = (more = {}) => native.drag({ ...more, x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(line.length ? { through: line.map((p) => [p.x, p.y]) } : {}), ...(took ? { ms: took } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) }); const going = holding(lasts, () => pull()).finally(() => { done = true; });
           if (!line.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
           else { const all = [pt, ...line, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = took ? Math.max(0.5, long / (took / 9)) : Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // SwoopDive's pointer draws the line along with the mouse
           const did = await going; if (lasts && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); // the rest or the line was cut short
@@ -1362,6 +1373,7 @@ function createLiveLoop(deps = {}) {
             typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
+          if (own && own.secure && !pid && body.length > 2 && !/\n/.test(body)) { const why = await dotsCame({ frame: own.frame, text: body, whole: r.selected || !own.filled }); if (why) return finish({ ok: false, typed, reason: why }); }
           // Some apps (Notepad on Windows) are still working through the keys seconds after the last one: it is done when they have come to rest.
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           if (goes) {
@@ -1760,7 +1772,10 @@ const keyName = (c) => c.split('+').map((k) => { const n = k.trim().replace(/[\s
 function closest(own, name) {
   if (own.length < 2) return own;
   const listed = own.filter((e) => e.kind === 'menu item' && !e.windowIndex); if (listed.length === 1) return listed;
-  const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); return same.length ? same : own;
+  const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); const left = same.length ? same : own;
+  // A list one can also write in and the field inside it are one thing with one name, as "File name:" where Windows saves a file: the field is meant.
+  if (left.length === 2) { const field = left.find((e) => /field/.test(e.kind) && e.frame); const box = left.find((e) => e !== field && /pop-?up|combo/.test(e.kind) && e.frame); if (field && box && field.windowIndex === box.windowIndex && field.frame.x >= box.frame.x - 2 && field.frame.y >= box.frame.y - 2 && field.frame.x + field.frame.w <= box.frame.x + box.frame.w + 2 && field.frame.y + field.frame.h <= box.frame.y + box.frame.h + 2) return [field]; }
+  return left;
 }
 function isNamed(el, target) {
   const { plain } = rows; const name = plain(el && el.label); const kind = String((el && el.kind) || '');

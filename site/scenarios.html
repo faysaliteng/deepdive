@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwoopDive: {{jobs title}}</title>
+<meta name="description" content="Every job of our test of SwoopDive with its words, its checks, its result and its film, also those that went wrong.">
+<link rel="canonical" href="https://swoopdive.com/scenarios.html">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo.png">
+<meta property="og:title" content="SwoopDive: {{jobs title}}">
+<meta property="og:image" content="https://swoopdive.com/social.jpg">
+<meta name="theme-color" content="#0b3a70">
+<link rel="stylesheet" href="style.css">
+<script src="page.js" defer></script>
+<script src="scenarios.js" defer></script>
+</head>
+<body class="text">
+{{top}}
+<main id="main">
+  <h1>{{jobs title}}</h1>
+  <div class="tally">
+    <p class="score">{{jobs sum}}</p>
+    <div class="told">
+    {{jobs how}}
+    </div>
+  </div>
+  {{jobs map}}
+  <h2 class="who">The jobs</h2>
+  {{jobs sift}}
+  <div class="jobs" id="list">
+{{jobs list}}
+  </div>
+  <p class="none" hidden>No job fits. <button type="button" class="quiet">Show all</button></p>
+  <p class="fine">The list as a table: <a href="https://github.com/faysaliteng/swoopdive/blob/main/docs/scenarios.md">docs/scenarios.md</a>. Did one of them go differently for you? <a href="support.html">Tell us</a>.</p>
+</main>
+{{foot}}
+</body>
+</html>

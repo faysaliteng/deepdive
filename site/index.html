@@ -12,132 +12,294 @@
 <meta property="og:url" content="https://swoopdive.com/">
 <meta property="og:title" content="SwoopDive: your AI uses your computer">
 <meta property="og:description" content="Say it or write it, and SwoopDive does it in your apps and browsers. macOS and Windows, the AI you choose, free and open source.">
-<meta property="og:image" content="https://swoopdive.com/banner.png">
+<meta property="og:image" content="https://swoopdive.com/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#eef8f8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#071a2c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b3a70">
 <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<a class="skip" href="#main">Skip to the content</a>
-<header class="top">
-  <a class="brand" href="#main"><img src="logo.svg" alt="" width="34" height="34">SwoopDive</a>
-  <nav aria-label="Page">
-    <a href="#how">How it works</a>
-    <a href="#compare">Comparison</a>
-    <a href="#download">Download</a>
-    <a class="git" href="https://github.com/faysaliteng/swoopdive">GitHub</a>
-  </nav>
-</header>
-
-<main id="main">
-  <section class="hero">
-    <h1>Say it.<br>SwoopDive does it.</h1>
-    <p class="lead">Your AI gets a mouse and a keyboard. SwoopDive works in your real apps and browsers, on a Mac or a Windows PC, with a pointer of its own.</p>
-    <p class="get">
-      <a class="button" id="get" href="https://github.com/faysaliteng/swoopdive/releases/latest">Download</a>
-      <a class="quiet" href="#download">All files and how to start</a>
-    </p>
-    <p class="fine">Version <span data-version>{{version}}</span>. Free and open source under the MIT licence.</p>
-    <figure class="film">
-      <video src="bar.mp4" poster="bar.jpg" width="1280" height="800" muted loop playsinline controls preload="metadata"></video>
-      <figcaption>One real run on a Mac, in real time, with made-up data. An appointment is written into the bar, then a sum is spoken to it.</figcaption>
-    </figure>
-  </section>
-
-  <section id="how" class="how">
-    <h2>One small bar. That is the whole app.</h2>
-    <div class="acts">
-      <article>
-        <svg viewBox="0 0 160 100" aria-hidden="true"><rect class="scr" x="1" y="1" width="158" height="98" rx="9"/><rect class="bar" x="44" y="78" width="72" height="13" rx="6.5"/><circle class="dot" cx="52" cy="84.5" r="3"/></svg>
-        <h3>You ask</h3>
-        <p>Open SwoopDive and a bar floats over your apps. Write in it, or just talk.</p>
-      </article>
-      <article>
-        <svg viewBox="0 0 160 100" aria-hidden="true"><rect class="scr" x="1" y="1" width="158" height="98" rx="9"/><rect class="win" x="14" y="16" width="112" height="68" rx="5"/><rect class="bar" x="112" y="26" width="40" height="48" rx="5"/><path class="line" d="M118 36h20M118 44h28M118 52h24"/><path class="arrow" d="M60 44l0 20 5-4.5 3.4 7.6 3.6-1.6-3.4-7.4 6.4 0z"/></svg>
-        <h3>It works</h3>
-        <p>The bar glides to the right side and tells what is done, what it is doing and what comes next. It stays on top, and SwoopDive works underneath it.</p>
-      </article>
-      <article>
-        <svg viewBox="0 0 160 100" aria-hidden="true"><rect class="scr" x="1" y="1" width="158" height="98" rx="9"/><rect class="bar" x="36" y="68" width="88" height="23" rx="7"/><path class="tick" d="M45 79l4 4 7-8"/><path class="line" d="M64 79h48"/></svg>
-        <h3>It tells you</h3>
-        <p>When the job is done, the bar is back in its place with the result, ready for the next one.</p>
-      </article>
-    </div>
-  </section>
-
-  <section class="can">
-    <h2>Made to work beside you</h2>
-    <dl>
-      <div><dt>A pointer of its own</dt><dd>You see every move and every click. On a Mac your own mouse stays yours, and you can go on in another window while it works. On Windows there is only one system mouse, so there it waits while you click or type.</dd></div>
-      <div><dt>The AI you choose</dt><dd>The plan you already have, without a key: Claude, ChatGPT (Codex), Grok or OpenCode, each through its maker's own program. Or a key of OpenAI, Google, Anthropic, OpenRouter, DeepSeek and others. Or a model on your own computer.</dd></div>
-      <div><dt>Always listening for its name</dt><dd>With voice turned on, say “Hey SwoopDive”, or the name you give it: “Hey Minu”. Teach it your voice, and it answers only when it sounds like you. Speech is turned into text on your computer.</dd></div>
-      <div><dt>It stays with you</dt><dd>Open a mail, wait, write an answer, no, warmer, now send it. It remembers the talk, and you can correct it while it works.</dd></div>
-      <div><dt>Ask first, or Auto</dt><dd>One switch in the bar: it prepares everything and waits for your yes before anything is sent, ordered or paid for, or one command does the whole job.</dd></div>
-      <div><dt>Your language</dt><dd>Write in any language your AI knows, and say yes in any of them. For voice there are three speech models: 25 languages, 49 with Hindi, Bengali and Arabic, or more than 1,600.</dd></div>
-      <div><dt>Calls, messages, shopping</dt><dd>“Call my son.” It asks who that is, calls, and keeps quiet until you say its name. In a shop it fills in what you tell it, reads the order back, and buys when you say so.</dd></div>
-      <div><dt>It remembers and learns</dt><dd>It notes what you told it, how your apps work and which way went well, and gives that to your AI with the next job. The notes are encrypted on your computer, and you can look at them and clear them at any time.</dd></div>
-      <div><dt>It can talk back</dt><dd>Ten natural voices, female and male, in 31 languages, made on your own computer. In other languages your system’s own voice reads. Off until you turn it on.</dd></div>
-      <div><dt>It goes on until the job is done</dt><dd>It sees what is done already, skips it and takes the next one. Say “wait”, and it rests until you say “go on”. Your hand on the mouse does not end the job; pressing Escape twice does.</dd></div>
-      <div><dt>It checks its own work</dt><dd>“Done” counts only when the result stands on the screen or the file is there.</dd></div>
-      <div><dt>Nothing hidden</dt><dd>No account with us, no telemetry, no open port. The whole source code is on GitHub.</dd></div>
-    </dl>
-  </section>
-
-  <section id="compare" class="compare">
-    <h2>Measured, also where it loses</h2>
-    <p>26 small pages from easy to very hard, drawn just before the run, solved in a browser on the same Mac. The six free programs all got the same draw on 24 December 2026, with Claude Sonnet 5.6. Skydive has its own AI and got another draw of the same kinds of pages the day before.</p>
-    <div class="scroll">
-    <table>
-      <thead><tr><th scope="col">Program</th><th scope="col">Pages solved</th><th scope="col">Time</th><th scope="col">Wrong clicks</th></tr></thead>
-      <tbody>
-        <tr class="us"><th scope="row">SwoopDive 0.9.2</th><td><b style="--n:25">25 of 26</b></td><td>236 s</td><td>0</td></tr>
-        <tr><th scope="row">ChatGPT Skydive</th><td><b style="--n:25">25 of 26</b></td><td>251 s</td><td>7</td></tr>
-        <tr><th scope="row">Freefall 0.3.1</th><td><b style="--n:16">16 of 26</b></td><td>919 s</td><td>49</td></tr>
-        <tr><th scope="row">open-skydive 0.1.5</th><td><b style="--n:15">15 of 26</b></td><td>926 s</td><td>44</td></tr>
-        <tr><th scope="row">OpenSky 0.9.13</th><td><b style="--n:13">13 of 26</b></td><td>1,125 s</td><td>29</td></tr>
-        <tr><th scope="row">localdive 0.2.5</th><td><b style="--n:4">4 of 26</b></td><td>stopped by itself</td><td>0</td></tr>
-        <tr><th scope="row">DeskDive 0.5.0</th><td><b style="--n:0">0 of 26</b></td><td>stopped by itself</td><td>0</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p>Version 0.10 solved 30 of 30 pages of the longer test without a wrong click: in 193 s with GPT-6.2 Sol, in 201 s with Claude Sonnet 5.6 and in 202 s with Opus 5.6. Grok 4.7 solved all 30 in 182 s, with one wrong click.</p>
-    <p><strong>Where it loses.</strong> Skydive was quicker on 17 of the 26 pages. In a long prompt with nine everyday jobs, localdive with Claude Opus was quicker, 216 s against 238 s. open-skydive solved all seven of our Windows problems; SwoopDive has not.</p>
-    <p class="fine">Read it with care: we wrote these pages, SwoopDive was repaired with pages of this kind, and most programs ran once. DeskDive could not start because its Mac version refuses its own clicks. <a href="https://github.com/faysaliteng/swoopdive#how-it-compares">All numbers and how they came about</a>. Run it with any program: <a href="https://github.com/faysaliteng/ai-computer-use-benchmark-test">AI Computer Use Benchmark Test</a>.</p>
-  </section>
-
-  <section id="download" class="download">
-    <h2>Download</h2>
-    <ul class="files">
-      <li><a data-file="mac-arm64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-arm64.dmg"><b>Mac, Apple chip</b><span>M1 and later</span></a></li>
-      <li><a data-file="mac-x64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-x64.dmg"><b>Mac, Intel chip</b><span>Not yet tried by us on such a Mac</span></a></li>
-      <li><a data-file="win-x64.exe" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-x64.exe"><b>Windows, 64-bit</b><span>Tested on Windows Server 2022 and 2025 and on Windows 11 in a virtual machine, not yet on Windows 10</span></a></li>
-    </ul>
-    <ol class="start">
-      <li><b>Open it.</b> The files are not signed with a certificate from Apple or Microsoft yet, so your system warns at the first start. Mac: System Settings, Privacy &amp; Security, Open Anyway. Windows: More info, Run anyway.</li>
-      <li><b>Allow it.</b> A Mac asks once for the screen and for the control of the computer. The app shows what is missing and opens the right page.</li>
-      <li><b>Choose your AI.</b> With Claude Code, Codex, Grok or OpenCode on the computer it runs on the plan you are signed in to there. Otherwise paste a key, or let it look for a model on your computer.</li>
-    </ol>
-    <p>For Claude Code, Claude Desktop and other programs that speak MCP, SwoopDive is a server too: <a href="https://github.com/faysaliteng/swoopdive#use-it-from-claude-mcp">how to connect it</a>.</p>
-  </section>
-
-  <section class="know">
-    <h2>Good to know</h2>
-    <details><summary>What does the AI see?</summary><p>While a job runs, the AI you chose gets the words on your screen, and pictures of it when words are not enough. Password fields are black in every picture. With a model on your own computer, nothing leaves it.</p></details>
-    <details><summary>Does it ask before it acts?</summary><p>As you like it. With “Ask first”, as it is from the start, it writes and fills in everything, and waits for your yes before it sends, posts, orders or pays. With “Auto” one command does it all. In both it waits three seconds, so that you can stop it, before it pays and before it deletes something for good that you never spoke of.</p></details>
-    <details><summary>Can it make mistakes?</summary><p>Yes. It is early software and AI is not perfect. It can mishear a name or misread a price, so listen to what it reads back before you say yes. Stay near the screen while it works. Escape twice, or Stop in the box, ends the job at once.</p></details>
-    <details><summary>What does it keep, and for how long?</summary><p>Your jobs of the last 2 days, or as long as you set it, and its memory until you clear it. Both are encrypted on your computer. Passwords are not in them, and of a card number only the last four digits. One click deletes them, and “Erase everything” puts SwoopDive back to the first day. More under <a href="privacy.html">Privacy</a>.</p></details>
-    <details><summary>Can I give it my card?</summary><p>You can tell it the number for one purchase; it types it in that shop and does not keep it. But the words of your job go to the AI service you chose, the card’s numbers among them. If you do not want that, say “wait”, type them yourself, and say “go on”.</p></details>
-    <details><summary>Does it play games?</summary><p>Yes, to win and to the end, against the computer or, if you ask for it, online. Many games do not allow programs and suspend or ban accounts for it, for example <a href="https://support.riotgames.com/en-us/riot/events/third-party-applications">League of Legends</a> and <a href="https://support.activision.com/codpolicy">Call of Duty</a>; the rules and the account are yours. It does not get round a game’s protection, and it is too slow for fast shooters: one decision takes a second or two.</p></details>
-    <details><summary>What does it cost?</summary><p>SwoopDive is free. You pay for the AI you use, for example your Claude plan, or nothing with a model on your own computer.</p></details>
-    <details><summary>Is “Answer only to my voice” a lock?</summary><p>No. It keeps other people in the room from starting it by chance. A recording of your voice could fool it.</p></details>
-  </section>
-</main>
-
-<footer>
-  <p><a href="https://github.com/faysaliteng/swoopdive">Source code</a> <a href="https://github.com/faysaliteng/swoopdive/releases">All versions</a> <a href="privacy.html">Privacy</a> <a href="support.html">Help</a> <a href="https://github.com/faysaliteng/swoopdive/security/policy">Security</a> <a href="https://github.com/faysaliteng/akron-code">Akron Code</a></p>
-  <p>This page sets no cookies and counts nobody. Your browser asks GitHub for the number of the newest version. SwoopDive is an independent project and does not belong to OpenAI, Anthropic, xAI, Apple or Microsoft.</p>
-</footer>
 <script src="page.js" defer></script>
+<script src="play.js" defer></script>
+<script src="dive.js" defer></script>
+</head>
+<body class="start">
+{{top}}
+<main id="main">
+
+<section class="hero">
+  <div class="words">
+    <h1>Say it.<br>SwoopDive does it.</h1>
+    <div class="offer">
+      <p class="lead">Your AI gets a mouse and a keyboard. SwoopDive works in your real apps and browsers, on a Mac or a Windows PC, with a pointer of its own.</p>
+      <p class="get"><a class="button" id="get" href="#download">Download</a> <a class="quiet" href="#how">Try the bar</a></p>
+      <p class="fine">Version <span data-version>{{version}}</span>. Free and open source.</p>
+    </div>
+  </div>
+  {{film bar first}}
+</section>
+
+<section id="how">
+  <div class="head">
+    <h2>One small bar. Try it here.</h2>
+    <p>It floats over your apps. You write or talk, it glides aside and works, and it comes back with the result or with a question. The switch decides who has the last word: with <b>Ask first</b> it waits for your yes, with <b>Auto</b> one order does it all.</p>
+  </div>
+  <div class="stage" id="stage" hidden></div>
+  <noscript><p class="note">The bar to try needs JavaScript in your browser. The table says the same in words, and everything else on this page works without it.</p></noscript>
+  <details class="more"><summary>Ask first and Auto, side by side</summary>
+    {{table send}}
+    <p>This does not rest on the AI alone. With Ask first, the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay, in 17 languages, before you have said yes. Paying always gets three seconds in which you can stop it.</p>
+  </details>
+</section>
+
+<section id="films">
+  <div class="head">
+    <h2>Real runs, word for word</h2>
+    <p>Each of these talks took place, with the seconds counted from the start of the run. The mail page, the chat, the shop, the people and the card are made up, and we wrote the tests ourselves.</p>
+  </div>
+{{scene mail}}
+    <h3>Change your mind while it writes</h3>
+    <p>Warmer. With my sister. Sorry, my brother. SwoopDive remembers the talk of the last 8 hours, changes what is open on the screen, and takes a correction while it works.</p>
+{{/scene}}
+{{scene hindi}}
+    <h3><span lang="hi">“मेरे बेटे को फोन करो”</span></h3>
+    <p>“Call my son.” What it does not know, it asks. It calls only the person you named and keeps quiet until you say its name. In the shop it reads the order back, and buys when you say so.</p>
+    <p><a href="assist.html">For people who cannot use a mouse and a keyboard</a></p>
+{{/scene}}
+{{scene bengali}}
+    <h3><span lang="bn">“আমার আসাম চা লাগবে”</span></h3>
+    <p>“I need Assam tea.” You talk in your language and it answers in it. The yes counts in any language too, and there is a button for it in the bar.</p>
+    <p><a href="languages.html">Which languages it understands and speaks</a></p>
+{{/scene}}
+{{scene blender}}
+    <h3>It builds in 3D, too</h3>
+    <p>Three orders to the real Blender, by clicks and keys, with a “no, white, not black” while it was painting the legs.</p>
+    <p class="proof"><img src="img/table.webp" width="585" height="462" loading="lazy" decoding="async" alt="A table with a brown square top on four white legs."><small>The file that this run saved, rendered afterwards.</small></p>
+{{/scene}}
+{{scene thumbnail}}
+    <h3>A thumbnail, one wish at a time</h3>
+    <p>The background, then the title, then another title. It does one step, asks what comes next, and keeps what is there already.</p>
+{{/scene}}
+{{scene chess}}
+    <h3>A game, to the end</h3>
+    <p>It plays to win. Chess, cards and puzzles go well with it. It is too slow for fast shooters, because one decision takes a second or two, and many online games ban accounts for programs like this.</p>
+{{/scene}}
+{{scene windows}}
+    <h3>On Windows, the same talk</h3>
+    <p>There is only one mouse on Windows. SwoopDive borrows it for about 0.03 seconds per click and puts it back where you had it.</p>
+{{/scene}}
+</section>
+
+<!--jobs-->{{jobs tile}}
+<!--/jobs-->
+<!--next-->
+<section id="files">
+  <div class="head">
+    <h2>Drop a file on it</h2>
+    <p>Pull a photo, a film or any other file up to 300 MB onto the bar and say what should become of it. “Build this portrait in Blender and put the photo beside it.”</p>
+  </div>
+{{film portrait}}
+</section>
+<!--/next-->
+
+<section id="voice">
+  <div class="head">
+    <h2>It can answer aloud</h2>
+    <p>Ten natural voices, five female and five male, in 31 languages. They are made on your own computer: on a Mac with an M4 the first word comes 0.3 to 0.55 seconds after the answer is there. Off until you turn it on, and quiet at once when you talk.</p>
+  </div>
+{{scene voice}}
+    <h3>It reads the answer to you</h3>
+    <p>In the language you used.</p>
+{{/scene}}
+  <div class="voices">
+    <div class="ring" aria-hidden="true"><canvas id="ring" width="520" height="520"></canvas><img src="logo.svg" alt="" width="120" height="120"></div>
+    <div>
+      <ul class="names">
+        <li><a href="voices/gentle.m4a"><b>Gentle</b> <span>female</span></a></li>
+        <li><a href="voices/warm.m4a"><b>Warm</b> <span>male</span></a></li>
+        <li><a href="voices/bright.m4a"><b>Bright</b> <span>female</span></a></li>
+        <li><a href="voices/lively.m4a"><b>Lively</b> <span>male</span></a></li>
+        <li><a href="voices/calm.m4a"><b>Calm</b> <span>female</span></a></li>
+        <li><a href="voices/deep.m4a"><b>Deep</b> <span>male</span></a></li>
+        <li><a href="voices/clear.m4a"><b>Clear</b> <span>female</span></a></li>
+        <li><a href="voices/polished.m4a"><b>Polished</b> <span>male</span></a></li>
+        <li><a href="voices/crisp.m4a"><b>Crisp</b> <span>female</span></a></li>
+        <li><a href="voices/friendly.m4a"><b>Friendly</b> <span>male</span></a></li>
+      </ul>
+      <p class="fine">Each one says: “Hi! Your mail to Lena is ready, and it is open on your screen. Shall I send it?” These are computer voices, Supertonic 3 by Supertone, under a licence that forbids deceiving people with them. One download of 129 MB. In other languages your system’s own voice reads.</p>
+    </div>
+  </div>
+</section>
+
+<section id="languages">
+  <div class="head">
+    <h2>A yes is a yes</h2>
+    <p>Say it in one of these languages, or in the one you grew up with. Your AI understands how you mean it, and the program checks that they are your words.</p>
+  </div>
+  <p class="wall"><span>Yes</span> <span lang="hi">हाँ</span> <span lang="bn">হ্যাঁ</span> <span lang="es">Sí</span> <span lang="ar" dir="rtl">نعم</span> <span lang="ja">はい</span> <span lang="de">Ja</span> <span lang="ko">네</span> <span lang="fr">Oui</span> <span lang="ru">Да</span> <span lang="tr">Evet</span> <span lang="zh">是</span> <span lang="pl">Tak</span> <span lang="pt">Sim</span> <span lang="uk">Так</span> <span lang="it">Sì</span> <span lang="fa" dir="rtl">بله</span></p>
+  <div class="three">
+    <div><h3>Written</h3><p>Any language that your AI knows.</p></div>
+    <div><h3>Spoken by you</h3><p>25 languages with the smallest speech model, 49 with the next one, among them Hindi, Bengali and Arabic, and more than 1,600 with the largest. Speech becomes text on your computer.</p></div>
+    <div><h3>Spoken by it</h3><p>31 languages with the natural voices, others with the voice of your system.</p></div>
+  </div>
+  <p><a href="languages.html">How well it hears each language, with numbers</a></p>
+</section>
+
+<section id="memory">
+  <div class="head">
+    <h2>It remembers, and you can look</h2>
+    <p>SwoopDive notes what you tell it, how your apps work and which way went well. What fits a new job goes to your AI with it. These are notes; the AI model itself does not change. They are encrypted on your computer, without passwords and card numbers.</p>
+  </div>
+  <div class="recall" id="recall">
+    <div class="notes">
+      <h3>Memory</h3>
+      <ul>
+        <li data-note="sign"><div><b>I sign my mails with Best, Sam</b><small>You said so</small></div></li>
+        <li data-note="short"><div><b>I like short answers</b><small>You said so</small></div></li>
+        <li data-note="post"><div><b>In Post, an answer opens below the mail</b><small>Found out in a job</small></div></li>
+      </ul>
+      <p class="fine" role="status"></p>
+    </div>
+    <div class="goes">
+      <h3>The next job</h3>
+      <p class="ask">“Write Omar that the price is fine”</p>
+      <p>goes to your AI together with</p>
+      <ul class="along"><li data-for="sign">I sign my mails with Best, Sam</li><li data-for="post">In Post, an answer opens below the mail</li><li data-for="short">I like short answers</li></ul>
+      <div class="letter"><p>Hello Omar,</p><p>the price is fine.</p><p data-for="sign">Best, Sam</p></div>
+    </div>
+  </div>
+  <p class="fine">A model with made-up notes. In the app you also say “Remember that …”, “Forget that …” and “What do you remember?”. We have not measured yet how much later jobs gain from it.</p>
+</section>
+
+<section id="compare">
+  <div class="head">
+    <h2>Measured, also where it loses</h2>
+    <p>26 small web pages from easy to very hard, drawn just before the run, on the same Mac on 24 December 2026. Of the six open-source programs that could take part, all with Claude Sonnet 5.6, SwoopDive solved the most. ChatGPT Skydive has its own AI and got another draw the day before.</p>
+  </div>
+  {{table draw26}}
+  <div class="loses">
+    <h3>Where it loses</h3>
+    <ul>
+      <li><b>Skydive was quicker</b> on 17 of the 26 pages.</li>
+      <li><b>localdive was quicker</b> with nine everyday jobs in one order and Claude Opus, 216 seconds against 238, and with grading a photo.</li>
+      <li><b>open-skydive solved all seven</b> of our Windows problems. SwoopDive solved three of the four that count, before our test key was used up.</li>
+      <li><b>Cua Driver and Stormrider were quicker</b> at single clicks and forms on Windows without an AI, and they work behind your window there. SwoopDive does that only on a Mac.</li>
+      <li><b>OpenSky runs on Linux.</b> SwoopDive does not.</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <div>
+      <h3>30 pages with version 0.10</h3>
+      <p>A longer draw of the same kind, 24 December 2026, each AI once, with the least thinking.</p>
+    </div>
+    {{table pages30}}
+  </div>
+  <details class="more"><summary>Everyday jobs in real apps, in seconds</summary>
+    {{table jobs}}
+    <p>Each job once, 24 December 2026, with Claude Sonnet 5.6 on the same Mac, except the last line. The fastest is bold.</p>
+  </details>
+  <p class="fine">Read it with care: we wrote these pages and jobs, SwoopDive was repaired with pages of this kind, and most programs ran once. <a href="https://github.com/faysaliteng/swoopdive#how-it-compares">All numbers and how they came about</a>. Run it with any program: <a href="https://github.com/faysaliteng/ai-computer-use-benchmark-test">AI Computer Use Benchmark Test</a>.</p>
+</section>
+
+<section id="shelf">
+  <div class="head">
+    <h2>More films</h2>
+    <p>One run each, filmed with versions 0.8 and 0.9 and Claude Opus 5.6, when the bar still looked different. The clock in the picture is the real time of the whole job, the AI’s thinking included.</p>
+  </div>
+  <div class="shelf">
+{{film trailer}}
+{{film office}}
+{{film photo}}
+{{film report}}
+{{film calculator}}
+{{film pages}}
+  </div>
+  <h3>On Windows</h3>
+  <p class="beside">On a rented Windows Server 2025 without a graphics card. The clock here counts only the time SwoopDive worked.</p>
+  <div class="shelf">
+{{film windows-film}}
+{{film windows-paint}}
+{{film windows-app}}
+  </div>
+</section>
+
+<section id="plans">
+  <div class="head">
+    <h2>The AI you already have</h2>
+    <p>SwoopDive is the hands. The thinking comes from the AI you choose, and it costs what that AI costs you.</p>
+  </div>
+  <dl class="ways">
+    <div><dt>Your plan, without a key</dt><dd>Claude, ChatGPT through Codex, Grok or OpenCode. SwoopDive starts the maker’s own program that you are signed in to, and never reads the sign-in. These four are tested on a Mac. GitHub Copilot, Cursor and Kimi Code are built from their documentation and not tried yet. Google’s Antigravity is left out, because <a href="https://antigravity.google/docs/faq">its rules do not allow it</a>. Every maker’s rules apply, and they can change.</dd></div>
+    <div><dt>A key</dt><dd>OpenAI, Google, Anthropic, OpenRouter, DeepSeek and others. Paste it: the app finds out whose it is and which models it offers, and keeps it encrypted.</dd></div>
+    <div><dt>Your own computer</dt><dd>Ollama, LM Studio, Jan, llama.cpp or vLLM. Then nothing of your screen leaves the computer. How good it is depends on the model.</dd></div>
+  </dl>
+  <p><b>What we recommend:</b> Claude Sonnet 5.6, Claude Opus 5.6, GPT-6.2 Sol or Grok 4.7. Small and cheap models manage small jobs, and miss more on hard pages.</p>
+</section>
+
+<section id="trust" class="two">
+  <article>
+    <h2>Without a mouse and a keyboard</h2>
+    <p>Say “Hey SwoopDive”, or the name you give it, and tell it what you need. It asks for what is missing, one question at a time, reads an order back and waits for your yes.</p>
+    <p><a class="quiet" href="assist.html">What it can do for elderly and disabled people</a></p>
+  </article>
+  <article>
+    <h2>You have the last word</h2>
+    <p>Escape twice ends every job. Your hand on the mouse or the keyboard goes first. Password fields are black in every picture that the AI gets, and nothing goes to us.</p>
+    <p><a class="quiet" href="safety.html">What it does by itself, and what stops it</a></p>
+  </article>
+</section>
+
+<!--next-->
+<section id="standby" class="two">
+  <article>
+    <h2>Standby</h2>
+    <p>It waits quietly beside you, tells you when something needs you, and takes the next job from where the last one ended.</p>
+  </article>
+  <article>
+    <h2>In an emergency</h2>
+    <p>One word, and it calls the people you chose beforehand and shows what they need to know. It is no medical device and does not replace an emergency call.</p>
+  </article>
+</section>
+<!--/next-->
+
+<section id="download">
+  <div class="head">
+    <h2>Download</h2>
+    <p>Version <span data-version>{{version}}</span>, free, under the MIT licence.</p>
+  </div>
+  <ul class="files">
+    <li><a data-file="mac-arm64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-arm64.dmg"><b>Mac with an Apple chip</b><span>M1 and later</span></a></li>
+    <li><a data-file="win-x64.exe" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-x64.exe"><b>Windows, 64-bit</b><span>Tested on Windows Server 2022 and 2025 and on Windows 11 in a virtual machine, not yet on Windows 10</span></a></li>
+    <li><a data-file="mac-x64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-x64.dmg"><b>Mac with an Intel chip</b><span>Not yet tried by us on such a Mac</span></a></li>
+  </ul>
+  <ol class="begin">
+    <li><b>Open it.</b> The files are not signed with a certificate from Apple or Microsoft yet, so your system warns at the first start. Mac: System Settings, Privacy &amp; Security, Open Anyway. Windows: More info, Run anyway.</li>
+    <li><b>Allow it.</b> A Mac asks once for the screen and for the control of the computer. The app shows what is missing and opens the right page.</li>
+    <li><b>Choose your AI.</b> With Claude Code, Codex, Grok or OpenCode on the computer it runs on the plan you are signed in to there. Otherwise paste a key, or let it look for a model on your computer.</li>
+  </ol>
+  <p>Programs that speak MCP, such as Claude Code and Claude Desktop, can use SwoopDive as well: <a href="https://github.com/faysaliteng/swoopdive#use-it-from-claude-mcp">how to connect it</a>.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions and answers</h2>
+  <div class="asked">
+  <details><summary>What does the AI see?</summary><p>While a job runs, the AI you chose gets the words on your screen, and pictures of it when words are not enough. Password fields are black in every picture. With a model on your own computer, nothing leaves it.</p></details>
+  <details><summary>Can I go on working while it works?</summary><p>On a Mac, yes: it has a pointer of its own, and your mouse and your window stay yours. On Windows there is only one system mouse, so it waits while you click or type.</p></details>
+  <details><summary>Does it ask before it acts?</summary><p>As you like it. With “Ask first”, as it is from the start, it writes and fills in everything, and waits for your yes before it sends, posts, orders or pays. With “Auto” one order does it all. In both it waits three seconds, so that you can stop it, before it pays and before it deletes something for good that you never spoke of.</p></details>
+  <details><summary>Can it make mistakes?</summary><p>Yes. It is early software and AI is not perfect. It can mishear a name or misread a price, so listen to what it reads back before you say yes. Stay near the screen while it works. Escape twice, or Stop in the box, ends the job at once.</p></details>
+  <details><summary>What does it keep, and for how long?</summary><p>Your jobs of the last 2 days, or as long as you set it, and its memory until you clear it. Both are encrypted on your computer. Passwords are not in them, and of a card number only the last four digits. One click deletes them, and “Erase everything” puts SwoopDive back to the first day. More under <a href="privacy.html">Privacy</a>.</p></details>
+  <details><summary>Can I give it my card?</summary><p>You can tell it the number for one purchase; it types it in that shop and does not keep it. But the words of your job go to the AI service you chose, the card’s numbers among them. If you do not want that, say “wait”, type them yourself, and say “go on”.</p></details>
+  <details><summary>Does it play games?</summary><p>Yes, to win and to the end, against the computer or, if you ask for it, online. Many games do not allow programs and suspend or ban accounts for it, for example <a href="https://support.riotgames.com/en-us/riot/events/third-party-applications">League of Legends</a> and <a href="https://support.activision.com/codpolicy">Call of Duty</a>; the rules and the account are yours. It does not get round a game’s protection.</p></details>
+  <details><summary>Which keys do I need to know?</summary><p>Command+Shift+Space on a Mac, Ctrl+Shift+Space on Windows: write or talk. With Option or Alt added: pause, and go on. Escape twice: stop. The first two can be changed.</p></details>
+  <details><summary>What does it cost?</summary><p>SwoopDive is free. You pay for the AI you use, for example your Claude plan, or nothing with a model on your own computer.</p></details>
+  </div>
+</section>
+
+<section id="limits">
+  <h2>What we have not tested</h2>
+  <p>A PC with Windows 10, a Windows 11 computer that is not a virtual machine, a Mac with an Intel chip, a job of many hours, a call to a real person, a purchase in a real shop. If you try one of these, <a href="https://github.com/faysaliteng/swoopdive/issues">tell us how it went</a>.</p>
+</section>
+
+</main>
+{{foot}}
 </body>
 </html>

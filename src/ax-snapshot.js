@@ -48,6 +48,8 @@ function wholeOf(n, secure) { const t = String((n.role === 'AXHeading' ? n.title
 function labelOf(n) { return clip(n.title || n.desc || n.placeholder || usefulIdent(n.ident) || '', 60); }
 /** Is there anything in this password field? Only yes or no: never the text, never its length. */
 function isFilled(n) { return isSecureNode(n) && (n.filled === true || String(n.value || '').length > 0); }
+/** How many dots a password field shows, where the system tells: never what it holds. */
+function dotsOf(n) { const v = String(n.value || ''); return /^[•●∙*\u2022\u25cf]+$/.test(v) ? { dots: v.length } : {}; }
 function isSecureNode(n) { return !!n && (SECURE_ROLES.has(n.role) || SECURE_ROLES.has(n.subrole) || /password|secure/i.test(String(n.subrole || ''))); }
 function hasFrame(n) { return Number(n.w) > 0 && Number(n.h) > 0; }
 function isPressable(n) { return Array.isArray(n.actions) && n.actions.some((a) => PRESS_LIKE.has(a)); }
@@ -150,7 +152,7 @@ function buildSnapshot(raw, o = {}) {
       enabled: n.enabled !== false,
       focused: n.focused === true, ...(onTop(n) ? { over: true } : {}), ...(inPage(n) ? { page: true } : {}),
       secure,
-      ...(secure ? { filled: isFilled(n) } : {}),
+      ...(secure ? { filled: isFilled(n), ...dotsOf(n) } : {}),
       actions: Array.isArray(n.actions) ? n.actions.slice() : [],
       pressable: isPressable(n),
       windowIndex: win ? windows.indexOf(win) + 1 : 0,

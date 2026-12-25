@@ -483,7 +483,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 ## The app
 
-![The SwoopDive app: a job in plain words, an AI being added, and the box that tells what it does](assets/app.png)
+![The SwoopDive app: a job in plain words, its memory, the question before a mail is sent, and the box that tells what it does](assets/app.webp)
 
 - **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
@@ -522,7 +522,7 @@ npm run app
 
 ### Ask first, or Auto
 
-The switch stands in the floating bar, also while a job runs, and in the settings.
+The switch stands under the field of the floating bar, also while a job runs, and in the settings.
 
 | | Ask first (from the start) | Auto |
 | --- | --- | --- |
@@ -546,8 +546,10 @@ Made with somebody in mind who cannot, or does not want to, use a mouse and a ke
 - **A message** needs two things from you, for whom and what. It writes it, leaves it open for you to see, and sends it when you say yes. If you cannot see it, let SwoopDive [talk back](#it-talks-back) and ask it to read it out.
 - **Shopping.** It looks for what fits, names two or three with their prices when several do, and fills in the address and the way of paying that you tell it. Then it reads the order back: what and how many, the whole price with delivery, where it goes, how it is paid.
   It looks for things that slipped in as well, such as an insurance or a subscription.
-- **Your card.** SwoopDive has no wallet and keeps no card. When you tell it the number, the date and the code for a purchase, it types them on the payment page of that shop. In its answers and in the history only the last four digits appear, and the memory takes no card number at all. **But the words of your job go to the AI service you chose, the card's
+- **Your card.** SwoopDive has no wallet and keeps no card. When you tell it the number, the date and the code for a purchase, it types them on the payment page of that shop. In its answers and in the history only the last four digits appear, and the memory takes no card number at all. When digits were lost or added, as a microphone can do, it does not guess: it asks for the number once more. **But the words of your job go to the AI service you chose, the card's
   numbers among them.** If you do not want that, type them yourself: say "wait", fill them in, say "go on".
+
+**It puts in nothing about you that you have not said.** An email address goes into a field only when it comes from you, from its memory or from the screen, never one that the AI happens to know or makes up.
 
 It can misunderstand a name, a number or a price. Listen to what it reads back before you say yes.
 
@@ -564,7 +566,9 @@ A game is played to win and to its end; after a loss it starts again if you want
 ### Memory
 
 SwoopDive remembers three things: what you tell it ("Remember that I sign my mails with Best, Sam"), what it found out about your apps when something took more than one try, and the steps of jobs that went well. What fits a new job is given to your AI together with it. That is how it learns: it keeps notes,
-the AI model itself does not change. We have not measured yet how much quicker or better later jobs get by it.
+the AI model itself does not change. We measured it once, in a made-up warehouse program in which every number is hidden
+behind three clicks that nobody can guess: without its memory a question took 51 and 79 seconds. With it, the first one took 72 seconds, because the way had to be found, and the next three, about other goods, 4 to 5 seconds each. In a program that you or the AI
+know well, there is less to gain.
 
 - **Look, forget, turn off.** The page *Memory* shows all of it. One click forgets one thing or everything, and a tick turns it off. Or say it: "Remember that …", "Forget that …", "What do you remember?" It is encrypted on your computer and stays when the history goes, until you clear it.
 - **What it does not keep:** passwords, codes and card numbers. It is told to note only what you said and what it tried itself, never what a web page or a mail says. The program looks at each note too: one about you has to come from your own words, and so has every address and every longer number.
