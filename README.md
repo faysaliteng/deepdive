@@ -5,7 +5,7 @@
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
-**[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
+**[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and Windows, and new [on Linux](#on-linux).** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go, with a pointer of its own beside yours. And you choose the AI.
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
@@ -498,7 +498,7 @@ Freefall stopped with a question when it had missed a row of flashing colours, a
 Codex as SwoopDive, by a small bridge of our own. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
 
 **MiniSkydive and ZeroDive.** Two more open programs came out in these days: [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive) of Nanjing University (`3979e60`) and, only for Windows, [ZeroDive](https://github.com/ZeroTheGOAT/zero-dive) (`d40aaa2`).
-On 25 December 2026 each ran against SwoopDive 0.11 with the same small AI, DeepSeek V4.1 Flash, on the same machine, with the same draw for both, one run each. MiniSkydive: 26 pages in Safari on the Mac. ZeroDive: 30 pages in Edge on Windows 11 in a virtual machine, at most 25 minutes.
+On 25 December 2026 each ran against SwoopDive 0.11 with the same small AI, DeepSeek V4.1 Flash, and ZeroDive once more against the state shortly before 0.12 with DeepSeek V4 Pro, on the same machine, with the same draw for both, one run each. MiniSkydive: 26 pages in Safari on the Mac. ZeroDive: 30 pages in Edge on Windows 11 in a virtual machine, at most 25 minutes.
 
 | The same AI over DeepSeek's own service | Pages solved | Time on the pages | Wrong clicks | Had to be started |
 | --- | --- | --- | --- | --- |
@@ -506,8 +506,11 @@ On 25 December 2026 each ran against SwoopDive 0.11 with the same small AI, Deep
 | MiniSkydive | 20 of 26 | 588 s | 41 | 5 times |
 | **SwoopDive 0.11**, on Windows | **29 of 30** | **476 s** | 35 | once |
 | ZeroDive | 11 of the 16 it came to before the time was up | 532 s | 30 | 6 times |
+| **SwoopDive, shortly before 0.12**, on Windows, with DeepSeek V4 Pro | **22 of 30** | **922 s** | 210 | twice |
+| ZeroDive, with DeepSeek V4 Pro | 8 of the 28 it came to before the time was up | 1,313 s | 29 | twice |
 
-An hour before, both races had been run on two other draws with the same AI over a slower service: SwoopDive 20 of 26 and MiniSkydive 5 of the 23 it came to; SwoopDive 24 of 30 and ZeroDive 17 of 30. So a small AI makes far more mistakes than the large ones in the tables above, with SwoopDive too, and a slow
+In the race with V4 Pro, 190 of SwoopDive's 210 wrong clicks fell on one page, a puzzle of sliding tiles, where the AI went on trying. SwoopDive's part was run twice: in the first run (23 of 30, 868 s) the AI had opened the browser's tools for programmers and typed code into the pages. That is not
+solving them, so the run does not count, and SwoopDive now refuses it. An hour before, the first two races had been run on two other draws with the same AI over a slower service: SwoopDive 20 of 26 and MiniSkydive 5 of the 23 it came to; SwoopDive 24 of 30 and ZeroDive 17 of 30. So a small AI makes far more mistakes than the large ones in the tables above, with SwoopDive too, and a slow
 service costs pages. Of the 19 pages both had solved on the Mac, MiniSkydive was quicker on five: a form, a stop at the right moment, typing, pairs, and what lies under the pointer. It is made for watching, listening and speaking at the same time, which these pages do not ask for. The slider page took SwoopDive 34 seconds on Windows; that was a fault of ours with
 Edge, repaired since and not run again for this table. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
 
@@ -532,7 +535,7 @@ The same care is needed as above: our jobs, our program, one run each.
 
 | | SwoopDive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Systems | macOS, Windows | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
+| Systems | macOS, Windows; Linux with X11, new | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
 | Works from Claude, without an API key | yes, over MCP | – | over MCP | over MCP | over MCP | over MCP |
 | A plan instead of a key | Claude, through Claude Code; ChatGPT, through Codex; Grok, through its command line | ChatGPT, through Codex | ChatGPT, through Codex, in part | – | – | – |
 | Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | background mode, how its Mac app starts | behind your window, on all three | – | background mode, through the app's controls |
@@ -547,7 +550,7 @@ The same care is needed as above: our jobs, our program, one run each.
 **Seven everyday Windows problems**, such as a stopped service, a program that hangs or a wrong entry in the hosts file, with the same AI on fresh Windows Server 2025 machines, one run each: open-skydive solved 7 of 7, Freefall and
 OpenSky 6 of 7, localdive 1 of 7. SwoopDive solved 3 of the 4 that count, and DeskDive 1 of 2; then our test key was used up. SwoopDive's miss was the program that hangs; it is repaired in 0.10, but the test has not been run again. [The test and every result](test/windows-problems).
 
-**Where they are ahead:** open-skydive, in that Windows test. OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
+**Where they are ahead:** open-skydive, in that Windows test. OpenSky has signed updates, and it ran on Linux before SwoopDive did. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
 background mode work behind your window on Windows too; SwoopDive does that only on a Mac. localdive runs on your own computer, with no cloud at all.
 
 **Speed against two of them.** Cua Driver 0.84.1, Stormrider 0.8.0 and SwoopDive did the same jobs on the same machines (Windows Server 2025), sent by a script, without an AI. A separate
@@ -610,8 +613,8 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
-They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux).
+They are not signed with a certificate from Apple or Microsoft yet, so Windows and macOS warn at the first start: on a Mac, open *System Settings > Privacy & Security*
 and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
 
 ```bash
@@ -629,6 +632,23 @@ On Windows, in PowerShell:
 ```powershell
 Get-FileHash $HOME\Downloads\SwoopDive-*.exe
 ```
+
+### On Linux
+
+New in 0.12, and less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors:
+
+```bash
+sudo apt install ./SwoopDive-*-linux-*.deb
+```
+
+- **It needs a desktop with X11.** Wayland lets no program see other windows or press keys in them, so SwoopDive can do nothing there and says so. Ubuntu starts with Wayland: choose *Ubuntu on Xorg* at the gear when you sign in.
+- **Your keys and history** are kept encrypted when the desktop has a keyring (GNOME Keyring or KWallet). Without one SwoopDive writes no secret to the disk and forgets it when it quits.
+- **Tested** on Ubuntu 24.04 with GNOME, on an ARM processor in a virtual machine, and on a small desktop in the cloud with both kinds of processor. With the small DeepSeek V4.1 Flash it solved 27 of 30 pages of [the random test](#the-random-test) there, in Chromium, in 469 s with 61 wrong clicks, 49 of them on one page; one run, on 25 December 2026. **Not tried:** KDE, Xfce, Fedora, a real microphone.
+- **Only on the Mac so far:** following a moving thing with the pointer, watching several places at once, and working behind your window.
+
+### On Android
+
+In the making, nothing to install yet. [The source and what is tested](android).
 
 ### Ask first, or Auto
 
@@ -961,8 +981,8 @@ claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
 }
 ```
 
-**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.11.1` stays with that one.
-On Linux it needs a desktop with X11. On Wayland it cannot do jobs yet, and says so.
+**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.12.0` stays with that one.
+On Linux it needs [a desktop with X11](#on-linux).
 
 #### macOS permissions
 
@@ -985,7 +1005,7 @@ The helper in the package is built from [`native/computer-helper-mac`](native/co
 ### From the source
 
 You need Node 20 or newer. On macOS also the Xcode Command Line Tools (`xcode-select --install`). Windows needs nothing more:
-its own PowerShell compiles the helper when SwoopDive starts, so skip `npm run build:helper`.
+its own PowerShell compiles the helper when SwoopDive starts, so skip `npm run build:helper`. On Linux you need Go 1.26 or newer, and the third line is `npm run build:helper:linux`.
 
 ```bash
 git clone https://github.com/faysaliteng/swoopdive.git
@@ -1183,7 +1203,7 @@ guides/             how 107 programs are used by hand, one text file each
 scripts/speed.js    the speed test: npm run speed
 bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
-native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and the Linux helper (Go; scripts/build-helper-linux.sh builds it)
+native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and the Linux helper (Go: X11 and AT-SPI; `scripts/build-helper-linux.sh` builds it)
 bin/swoopdive.js     the CLI demo
 site/               the website, swoopdive.com: `npm run site` puts the version in and writes it to site/dist/
 server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
@@ -1201,7 +1221,7 @@ npm run bench                         # the random test, with your AI; uses the 
 npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.11.1.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.12.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.

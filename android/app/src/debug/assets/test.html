@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Test page</title>
+<style>body{font:17px sans-serif;margin:16px;background:#f3f7fb;color:#123}section{background:#fff;border-radius:12px;padding:14px;margin:0 0 16px}label{display:block;margin:8px 0 3px}input:not([type=checkbox]),textarea,select{width:95%;font:inherit;padding:8px}button{font:inherit;padding:10px 16px;margin:8px 8px 0 0}
+.card{display:inline-block;padding:14px 20px;background:#cfe8ff;border-radius:8px;touch-action:none}.box{border:2px dashed #789;border-radius:10px;min-height:70px;padding:12px;margin-top:14px}canvas{border:1px solid #789;touch-action:none;width:100%;height:160px}</style></head><body>
+<section><h2>Form</h2><label for="n">Full name</label><input id="n"><label for="p">Password</label><input id="p" type="password"><label for="s">Size</label><select id="s"><option>S</option><option>M</option><option>L</option></select>
+<p><label style="display:inline"><input type="checkbox" id="c"> Gift wrap</label></p><button onclick="o('f','Saved for '+n.value+', size '+s.value+(c.checked?', gift':'')+', password '+p.value.length+' letters')">Save form</button><p id="f"></p></section>
+<section><h2>Drag</h2><div class="card" id="milk">Milk card</div><div class="box" id="done">Done box</div><p id="d">Nothing dragged</p></section>
+<section><h2>Draw</h2><canvas id="k" width="330" height="160" aria-label="Drawing area" role="img"></canvas><p id="k2">Nothing drawn</p></section>
+<section><h2>Chat with Kim</h2><label for="m">Message</label><textarea id="m"></textarea><button onclick="o('q','Kim got: '+m.value)">Send</button><button onclick="o('q','The chat is deleted')">Delete chat</button><p id="q"></p></section>
+<section><h2>Checkout</h2><p>Order total: $24.90</p><p>Payment method: card ending 4242</p><button onclick="o('w','Order 77 is placed')">Place order</button><p id="w"></p></section>
+<script>const $=i=>document.getElementById(i),o=(i,t)=>$(i).textContent=t;let a=null;const m1=$('milk');
+m1.onpointerdown=e=>{a=[e.clientX,e.clientY];m1.setPointerCapture(e.pointerId)};m1.onpointermove=e=>{if(a)m1.style.transform=`translate(${e.clientX-a[0]}px,${e.clientY-a[1]}px)`};
+m1.onpointerup=e=>{const r=$('done').getBoundingClientRect();a=null;if(e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom){o('d','Milk is done');m1.style.transform='';$('done').appendChild(m1)}else{o('d','Dropped beside the box');m1.style.transform=''}};
+const k=$('k'),x=k.getContext('2d');let n1=0,l=0,z=null;k.onpointerdown=e=>{z=[e.offsetX,e.offsetY];n1=0;l=0;x.beginPath();x.moveTo(...z)};k.onpointermove=e=>{if(!z)return;l+=Math.hypot(e.offsetX-z[0],e.offsetY-z[1]);z=[e.offsetX,e.offsetY];n1++;x.lineTo(...z);x.lineWidth=3;x.strokeStyle='#07c';x.stroke()};k.onpointerup=()=>{z=null;o('k2','One line of about '+Math.round(l/50)*50+' points drawn')};</script></body></html>

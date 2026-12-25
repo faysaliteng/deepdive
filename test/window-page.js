@@ -2,7 +2,7 @@
 /**
  * All pages of the window, measured in a real page: started by `app-window-measure.test.js` as an Electron app without a visible window. It goes through every page and what opens on
  * it, from 340 to 1400 wide, with letters of 100 % and 130 %, in five languages, with empty and with very full lists, and writes what is wrong as JSON. With SHOTS=<folder> it also
- * keeps pictures; TONGUE=ar takes one language, ONLY=history one page, WINDOW_UI=<folder> another copy of app/ui.
+ * keeps pictures; TONGUE=ar or en,ar takes only these languages, ONLY=history one page, WINDOW_UI=<folder> another copy of app/ui.
  */
 const { app, BrowserWindow, ipcMain } = require('electron'); const path = require('path'); const fs = require('fs'); const { windowState } = require('./helpers/window-state');
 const UI = process.env.WINDOW_UI || path.join(__dirname, '..', 'app', 'ui'); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const shots = process.env.SHOTS || '';
@@ -94,5 +94,5 @@ async function through(jobs, found, n) {
   w.destroy();
 }
 app.dock && app.dock.hide(); app.on('window-all-closed', () => {});
-app.whenReady().then(async () => { const found = []; const jobs = []; try { for (const lang of process.env.TONGUE ? [process.env.TONGUE] : ['en', 'de', 'ar', 'hi', 'bn']) for (const much of lang === 'en' ? [0, 1, 2] : lang === 'ar' ? [1, 2] : [2]) for (const [page, kinds] of Object.entries(PAGES)) if (!process.env.ONLY || page === process.env.ONLY) for (const [kind, how] of Object.entries(kinds)) jobs.push([lang, much, page, kind, how]);
+app.whenReady().then(async () => { const found = []; const jobs = []; try { for (const lang of (process.env.TONGUE || 'en,de,ar,hi,bn').split(',')) for (const much of lang === 'en' ? [0, 1, 2] : lang === 'ar' ? [1, 2] : [2]) for (const [page, kinds] of Object.entries(PAGES)) if (!process.env.ONLY || page === process.env.ONLY) for (const [kind, how] of Object.entries(kinds)) jobs.push([lang, much, page, kind, how]);
   await Promise.all(Array.from({ length: 3 }, (_, n) => through(jobs, found, n))); /* three windows at the same time: that is quicker, and leaves the computer some room */ process.stdout.write(`\nMEASURED ${JSON.stringify(found)}\n`, () => app.exit(0)); } catch (e) { process.stdout.write(`\nBROKEN ${e.stack}\n`, () => app.exit(1)); } });

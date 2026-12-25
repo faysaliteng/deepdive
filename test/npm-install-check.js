@@ -6,7 +6,7 @@
  * helper's state. --real (for machines nobody works at) also starts a job in
  * Notepad, on Linux in Mousepad, and wants a picture back; not on a Mac.
  *
- *   npm pack && node test/npm-install-check.js swoopdive-0.11.1.tgz [--real]
+ *   npm pack && node test/npm-install-check.js swoopdive-0.12.0.tgz [--real]
  */
 const { spawn, spawnSync, execFileSync } = require('child_process'); const crypto = require('crypto'); const fs = require('fs'); const os = require('os'); const path = require('path');
 
@@ -60,6 +60,7 @@ async function talk(what, args, { cwd, env }) {
   if (real && (win || desk)) {
     const job = await ask('tools/call', { name: 'swoopdive_start', arguments: { task: `Open ${NOTES} and write hello`, app: NOTES, steps: [{ action: 'type', text: 'hello from npm' }] } }, 150000); const c = ((job || {}).result || {}).content || []; const pic = c.find((x) => x.type === 'image');
     check(!!pic && !job.result.isError, `a real job in ${NOTES}: ${pic ? `a picture of ${Math.round(pic.data.length * 0.75 / 1024)} KB` : 'no picture'}; ${(c.find((x) => x.type === 'text') || { text: 'no answer' }).text.slice(0, 260).replace(/\s+/g, ' ')}`);
+    if (linux && process.env.CI) require('child_process').spawnSync('killall', ['-q', 'mousepad']); // the next round finds an empty desk again: SwoopDive does not type over text it has not seen
     const fin = await ask('tools/call', { name: 'swoopdive_finish', arguments: { result: 'done' } }); told(`     ${((((fin || {}).result || {}).content || [{}])[0].text || '').slice(0, 160)}`);
   }
   p.stdin.end(); const code = await Promise.race([ended, new Promise((r) => { const t = setTimeout(() => r('still running'), 20000); t.unref(); })]); check(code === 0, `it ends when the client goes: ${code}`); if (code === 'still running') p.kill();

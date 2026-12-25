@@ -10,6 +10,7 @@
   const own = async () => {
     if (small) return;
     if (/Windows/.test(ua)) return choose('win-x64.exe', 'Download for Windows');
+    if (/Linux/.test(ua)) return choose(/aarch64|arm64/i.test(ua) ? 'linux-arm64.deb' : 'linux-amd64.deb', 'Download for Linux');
     if (!/Mac/.test(ua)) return;
     // Browsers do not say which chip a Mac has, except those that can be asked. Without an answer you choose below.
     const d = navigator.userAgentData && navigator.userAgentData.getHighEntropyValues ? await navigator.userAgentData.getHighEntropyValues(['architecture']).catch(() => null) : null;

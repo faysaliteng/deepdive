@@ -52,7 +52,7 @@ test('linux: password managers are known by their Linux names, and their windows
 test('linux: starting with the desktop is a file in its autostart folder, for an AppImage with the file itself, and it goes away again', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-linux-')); try {
     const f = L.openAtLogin(true, { home, env: {}, exec: '/opt/My Apps/Swoop$100%.AppImage' }); assert.strictEqual(f, path.join(home, '.config', 'autostart', 'swoopdive.desktop')); const t = fs.readFileSync(f, 'utf8'); assert.match(t, /^\[Desktop Entry\]\nType=Application\nName=SwoopDive\n/); assert.ok(t.includes('\nExec="/opt/My Apps/Swoop\\\\$100%%.AppImage" --hidden\n'), t); assert.strictEqual(L.openAtLogin(false, { home, env: {} }), f); assert.ok(!fs.existsSync(f)); L.openAtLogin(false, { home, env: {} });
-    assert.strictEqual(L.openAtLogin(false, { home, env: { XDG_CONFIG_HOME: '/else' } }), '/else/autostart/swoopdive.desktop');
+    assert.strictEqual(L.openAtLogin(false, { home, env: { XDG_CONFIG_HOME: '/else' } }), path.join('/else', 'autostart', 'swoopdive.desktop'));
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
