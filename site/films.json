@@ -610,9 +610,50 @@
    "title": "It answers aloud",
    "made": "0.10.1",
    "sound": true,
-   "alt": "SwoopDive’s bar with a ring of sound waves while it talks.",
-   "caption": "A computer’s voice, made on the computer itself.",
-   "talk": []
+   "alt": "The mail page with a written reply. SwoopDive’s bar below it asks whether to send it, with a button to say yes.",
+   "caption": "Seconds 21 to 71 of the run, with sound. The orders are typed, the answers are spoken. You hear “Gentle”, a computer’s voice, made on the Mac itself. The mail page and the people are made up.",
+   "talk": [
+    {
+     "at": 21.4,
+     "you": "open the mail from Lena and tell me what she wants"
+    },
+    {
+     "at": 27.0,
+     "it": "Lena asks whether you’ll join the boat trip on Saturday, 16 January, if the weather is good, leaving the harbour at ten in the morning with lunch on the island; shall I write her a reply?"
+    },
+    {
+     "at": 41.9,
+     "you": "write her that I would love to come, and ask what I should bring"
+    },
+    {
+     "at": 50.2,
+     "it": "I’ve written the reply to Lena saying you’d love to come and asking what to bring; shall I send it?"
+    },
+    {
+     "at": 58.2,
+     "you": "yes"
+    },
+    {
+     "at": 64.3,
+     "it": "Your reply to Lena is sent, saying you’d love to come and asking what to bring."
+    }
+   ],
+   "start": 21.4,
+   "result": {
+    "title": "Checked afterwards: 5 of 5",
+    "text": [
+     "Four typed orders, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sound comes from the program itself and stands at the seconds at which it was played, only louder. The first word came 1.6 to 2.5 seconds after the answer."
+    ],
+    "list": [
+     "It says what she wants, and what it has written",
+     "Nothing went out before the yes",
+     "Sent once, to Lena"
+    ]
+   },
+   "width": 1280,
+   "height": 800,
+   "seconds": 48.9,
+   "file": "e8ad7137d2"
   },
   {
    "id": "trailer",
