@@ -1567,6 +1567,8 @@ function createLiveLoop(deps = {}) {
           const tapped = before === 'clicked' && !pid && !PIECE.test(text); const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || tapped || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signsIn(text, (pad.get('.') || {}).label), pad, text.length));
+          // The browser was asked for its address field, but another app is in front (the browser is still starting, or was never opened): the address would land in the user's text.
+          if (before === 'elsewhere' && !pid && WEB.test(text.trim())) { const v = await appSnapshot().catch(() => null); const f = v && v.focus; if (f && f.role && !/field|combo|search/i.test(`${f.kind || ''} ${f.role}`)) return finish({ ok: false, typed: 0, reason: `${(appInfo && appInfo.name) || 'another app'} is in front and no browser, so the address was not written into it. Open the browser first` }); }
           const held = goes && before === 'open' ? await barHeld(focused) : ''; if (held) return finish({ ok: false, typed: 0, reason: held });
           const fresh = bar && await newTab(appInfo); if (!stillGood() || r.paused) return finish({ ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
           if (fresh && goes) { const why = await barHeld(); if (why) return finish({ ok: false, typed: 0, reason: why }); }
@@ -1628,7 +1630,7 @@ function createLiveLoop(deps = {}) {
           }
           r.selected = /^(?:cmd|command|meta|ctrl|control)\+a$/i.test(cmd.combo.replace(/\s/g, ''));
           await holding(Number(a.ms) > 0, () => native.key({ combo: cmd.combo, pid, ...(/\+./.test(cmd.combo) ? asKeys() : {}), ...(Number(a.ms) > 0 ? { holdMs: Math.min(5000, Number(a.ms)) } : {}) })); if (Number(a.ms) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
-          if (bill && bill.kind === 'pay') purse.paid(); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
+          if (bill && bill.kind === 'pay') purse.paid(); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, ''))) r.bar = gate.isBrowser(appInfo) ? 'open' : /\+l$/i.test(cmd.combo.replace(/\s/g, '')) ? 'elsewhere' : ''; return finish({ ok: true });
         }
         if (call.name === 'turn') { await holding(true, () => native.turn({ dx: clampTo(a.dx, 20000), dy: clampTo(a.dy, 20000), ms: Math.max(0, Math.min(5000, Number(a.ms) || 0)) })); return finish(!stillGood() || r.paused ? { ok: false, reason: r.paused ? 'the user took over' : 'stopped' } : { ok: true, via: 'turn' }); }
         if (call.name === 'react') return finish(await reflex(a, { pt, to, fr, appInfo, under, el }));
@@ -2152,6 +2154,7 @@ const isBar = (el, snap) => {
   const web = ((snap && snap.elements) || []).find((e) => /web area|text area/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150); return !!(web && el.frame && el.frame.y + el.frame.h <= web.frame.y + 4);
 };
 /** What is typed to go somewhere, and the keys that lead to the address bar. */
+const WEB = /^(?:https?:\/\/\S+|www\.\S+|[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|app|gov|edu)(?:\/\S*)?)$/i; // surely one of the web: "notes.txt" and a folder are not
 const ADDRESS = /^(?:https?:\/\/\S+|localhost(?::\d+)?(?:\/\S*)?|[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:\/\S*)?)$/i;
 /** The task is about the page that is open; and tabs with nothing in them. */
 const HERE = /\b(?:this|the current|the same|the open|my open) (?:browser )?(?:tab|page|web ?site|site|window)\b|\bin (?:diesem|dem offenen) tab\b|\bcet onglet\b|\besta pesta(?:ñ|n)a\b/i;
