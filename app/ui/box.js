@@ -136,9 +136,9 @@ function standing(e) {
 }
 /** "Are you OK?": the title, the seconds and the buttons, nothing else. While it calls, the same stands small in the bar. */
 function watching(e) {
-  watches = e; big = !!e.on && ['asks', 'loud'].includes(e.phase); const small = !!e.on && ['calls', 'over'].includes(e.phase); const a = e.ask || {}; const reached = e.phase === 'over' ? ((e.log || []).filter((l) => l.what === 'over').pop() || {}).reached || [] : [];
+  watches = e; big = !!e.on && ['asks', 'loud'].includes(e.phase); const small = !!e.on && ['calls', 'over'].includes(e.phase); const a = e.ask || {}; const end = (e.phase === 'over' && (e.log || []).filter((l) => l.what === 'over').pop()) || {}; const reached = end.reached || [];
   $('watch').hidden = !big && !small; $('watch').lang = big ? a.lang || '' : ''; const goes = (l) => (/^(?:ar|fa|he|ur)$/.test(l || '') ? 'rtl' : 'ltr'); $('watch').dir = goes(big && a.lang); $('watch-line').dir = goes(a.lang); $('watch').classList.toggle('loud', e.phase === 'loud');
-  $('watch-title').textContent = big ? a.title || '' : e.phase === 'over' ? (reached.length ? `I called for help. Reached: ${reached.join(', ')}.` : 'I called for help and reached nobody.') : small ? `I am calling ${e.who || 'for help'}` : '';
+  $('watch-title').textContent = big ? a.title || '' : e.phase === 'over' ? (reached.length ? `I called for help. Reached: ${reached.join(', ')}.` : end.called && !end.called.length ? `I could not call anybody${end.why ? `: ${end.why}` : ''}. Please call for help yourself.` : 'I called for help and reached nobody.') : small ? e.why || `I am calling ${e.who || 'for help'}` : '';
   $('watch-any').textContent = big ? a.any || '' : small ? 'A key, a click or a word from you stops this.' : ''; $('watch-left').textContent = big ? String(e.left) : ''; $('watch-left').hidden = !big; $('watch-fine').textContent = big ? a.fine || 'I am OK' : 'I am OK'; $('watch-help').textContent = a.help || 'I need help'; $('watch-help').hidden = !big; $('watch-line').textContent = a.self || ''; $('watch-line').lang = a.lang || ''; $('watch-line').hidden = !a.self; away();
 }
 
