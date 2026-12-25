@@ -40,7 +40,7 @@ jobs:
         run: npm run build:helper && npm test
       - name: The Linux helper, and all tests on that desktop
         if: runner.os == 'Linux'
-        # Without a graphics card the pages of the window take a quarter of an hour in five languages. Here it is Arabic, which runs the other way; the Mac measures all.
+        # Without a graphics card the pages of the window take a quarter of an hour in five languages. Here it is Arabic, which runs the other way; the Mac measures all. The bar and the box are measured in all five here too.
         env:
           TONGUE: ar
         run: |
