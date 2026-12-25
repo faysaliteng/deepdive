@@ -67,7 +67,7 @@ test('a film says how fast it is shown, and the page is whole without any film',
 });
 
 test('what belongs to the next version is hidden by one switch', () => {
-  assert.equal(site('site.json').next, false); const NEXT = ['files', 'standby'];
+  assert.equal(site('site.json').next, true); const NEXT = ['files', 'standby'];
   built({ next: false }, (dir, read) => { for (const id of NEXT) assert.ok(!read('index.html').includes(`id="${id}"`), id); });
   built({ next: true }, (dir, read, pages) => { for (const id of NEXT) assert.ok(read('index.html').includes(`id="${id}"`), id); assert.deepEqual(links(dir, read, pages), []); });
 });
