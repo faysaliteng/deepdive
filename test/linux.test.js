@@ -27,8 +27,8 @@ test('linux: a job on Wayland ends with the reason, and does not blame the app t
   const { createSwoopDiveTools } = require('../src/mcp'); for (const app of ['Text Editor', undefined]) { const tools = createSwoopDiveTools({ createAgent: require('..').createAgent, agentOptions: { native, badge: null } }); const r = await tools.call('swoopdive_start', { task: 'write a note', app, steps: [{ action: 'type', text: 'x' }] }); const t = r.content.map((c) => c.text || '').join(' '); assert.ok(r.isError); assert.ok(t.includes(note), t); assert.doesNotMatch(t, /did not open/); await tools.call('swoopdive_stop', {}); }
 });
 
-test('linux: a text for many lines is a text area, and a password field stays one whatever it is called', () => {
-  const r = N.normalizeTree({ nodes: [{ role: 'text', multi: true }, { role: 'text' }, { role: 'entry', multi: true }, { role: 'text', subrole: 'AXSecureTextField' }], focus: { role: 'text', multi: true } }, N.atspiRole); assert.deepStrictEqual(r.nodes.map((n) => n.role), ['AXTextArea', 'AXTextField', 'AXTextArea', 'AXSecureTextField']); assert.strictEqual(r.focus.role, 'AXTextArea');
+test('linux: a text for many lines is a text area, a list that can be written into (the address field of Firefox) is no mere list, and a password field stays one whatever it is called', () => {
+  const r = N.normalizeTree({ nodes: [{ role: 'text', multi: true }, { role: 'text' }, { role: 'entry', multi: true }, { role: 'text', subrole: 'AXSecureTextField' }], focus: { role: 'text', multi: true } }, N.atspiRole); assert.deepStrictEqual(r.nodes.map((n) => n.role), ['AXTextArea', 'AXTextField', 'AXTextArea', 'AXSecureTextField']); assert.strictEqual(r.focus.role, 'AXTextArea'); const f = N.normalizeTree({ nodes: [{ role: 'combo box', edit: true }, { role: 'combo box' }], focus: { role: 'combo box', edit: true } }, N.atspiRole); assert.deepStrictEqual([...f.nodes, f.focus].map((n) => n.role), ['AXComboBox', 'AXPopUpButton', 'AXComboBox']);
   assert.strictEqual(N.normalizeTree({ nodes: [], focus: { role: 'text', secure: true, multi: true } }, N.atspiRole).focus.role, 'AXSecureTextField');
 });
 

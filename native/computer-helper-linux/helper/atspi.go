@@ -899,6 +899,9 @@ func (n *Node) d2() D {
 	if has(n.state, sMulti) && n.role != "password text" {
 		d["multi"] = true // a place for many lines
 	}
+	if n.role == "combo box" && has(n.state, sEditable) {
+		d["edit"] = true // a list that can be written into, such as the address field of Firefox
+	}
 	if n.has {
 		d["x"], d["y"], d["w"], d["h"] = n.box.X, n.box.Y, n.box.W, n.box.H
 	}
