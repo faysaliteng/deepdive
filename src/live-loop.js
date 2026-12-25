@@ -681,7 +681,7 @@ function createLiveLoop(deps = {}) {
       if (words.length && words.filter((w) => seen.includes(plain(w))).length * 2 < words.length) return [String(claim).slice(0, 80)];
       let missing = (expected ? [expected] : [...new Set((String(claim).match(/\d[\d.,]*\d|\d/g) || []))]).filter((n) => !seen.includes(plain(n)));
       // The listing shortens long values: read the text of the front window's own text elements whole before saying no. It stays on this Mac.
-      const front = frontWindow(snap);
+      const front = frontWindow(snap); if (missing.length && known && known.whole) return missing.filter((n) => !known.whole.some((t) => plain(t).includes(plain(n)))); // a view from before the steps: the fields hold something else by now
       if (missing.length && native.node && front) for (const e of snap.elements.filter((x) => /text/.test(x.kind) && !x.secure && x.windowIndex === front).slice(0, 40)) {
         try { const t = plain((await native.node({ snap: snap.snap, index: e.index, action: 'text' })).text || ''); missing = missing.filter((n) => !t.includes(plain(n))); } catch (_) {}
         if (!missing.length) break;
@@ -689,7 +689,12 @@ function createLiveLoop(deps = {}) {
       return (await onPicture(missing)).slice(0, 5);
     };
 
-    /** Text that is to prove the end of the steps proves nothing when it was there before them: note that now. */
+    /** The view as it is now, to be asked later: the listing shortens long texts, and by then the fields hold something else, so those are read whole now. */
+    const asItIs = async () => {
+      const v = await engine.see({ app: r.app || undefined }); if (!v) return null; const front = frontWindow(v.snapshot); const whole = []; const t0 = now();
+      if (typeof native.node === 'function' && front) for (const e of v.snapshot.elements.filter((x) => /text|document/.test(x.kind) && !x.secure && x.windowIndex === front && (/…$/.test(String(x.value || '')) || (!x.value && x.focused))).slice(0, 8)) { if (now() - t0 > 300) break; try { const t = (await native.node({ snap: v.snapshot.snap, index: e.index, action: 'text' })).text; if (t) whole.push(String(t)); } catch (_) {} }
+      return { ...v, whole };
+    };
     /** The middle of the one control in the front window that carries the target's name, when it really lies on top there; else null. */
     const namedPoint = async (target) => {
       const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot;
@@ -1048,7 +1053,7 @@ function createLiveLoop(deps = {}) {
       }
       if (!INPUT.has(call.name)) return finish({ ok: false, reason: `unknown command ${call.name}` });
       if (r.mode === 'show') return finish({ ok: false, reason: SHOWING });
-      if (a.proof) await noteExpected(String(a.proof)); if (a.note) { r.before = null; try { r.before = (await engine.see({ app: r.app || undefined })) || null; } catch (_) {} r.gone = new Set(); }
+      if (a.proof) await noteExpected(String(a.proof)); if (a.note) { r.before = null; try { r.before = await asItIs(); } catch (_) {} r.gone = new Set(); }
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name) || (call.name === 'react' && a.x != null);
       if (call.name === 'react') { const why = reactWrong(a); if (why) return finish({ ok: false, reason: why }); if (!native.react) return finish({ ok: false, reason: 'this computer has no reflexes; use wait and click' }); }
@@ -1425,7 +1430,7 @@ function createLiveLoop(deps = {}) {
       const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null;
       const ms = Math.max(200, Math.min(120000, Number(a.ms) || 10000)); const times = Math.max(1, Math.min(500, Math.round(Number(a.times) || 1))); const began = now(); const key = a.combo ? String(a.combo) : '';
       if (ms > 4000) label('Here: Reacting by itself');
-      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
+      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
       let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = ''; let gone = null; let lookedAt = 0; // the first comparison comes soon: only then is it known what stays on this page
       const look = pageNow; const first = ms > 4000 ? look().then((v) => { page = v; }) : null;
