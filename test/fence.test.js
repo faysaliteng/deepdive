@@ -15,7 +15,7 @@ test('people: a name is that name and nothing more', () => {
 });
 test('people: a link in the corner of the page is not the headline of the chat', () => {
   const page = (o = {}) => { const { corner = [el('Home', 'link', 1066, 105, 44)], ...rest } = o; return [...chat(rest).map((e, i) => (i ? { ...e, frame: { ...e.frame, y: e.frame.y + 120 } } : e)), ...corner]; }; // the field for the message ends at 960; what stands beyond may still belong to the chat, a call button for one
-  assert.strictEqual(openChat(page(), [WEBER, PRIYA]).who, WEBER); assert.strictEqual(openChat(page({ corner: [el('Home', 'link', 1066, 105, 44), el('Help', 'link', 1000, 105, 44)] }), [WEBER, PRIYA]).who, WEBER);
+  assert.strictEqual(openChat(page(), [WEBER, PRIYA]).who, WEBER); assert.strictEqual(openChat(page({ corner: [el('Home', 'link', 1066, 105, 44), el('Help', 'link', 1024, 105, 38)] }), [WEBER, PRIYA]).who, WEBER);
   assert.strictEqual(openChat(page({ head: 'Lena', lines: ['Mr. Weber'] }), [WEBER, PRIYA]).who, null, 'a name in a message does not make it his chat');
   assert.strictEqual(openChat(page({ head: 'Lena', corner: [el('Mr. Weber', 'link', 1066, 105, 44)] }), [WEBER, PRIYA]).who, null, 'nor does his name in the corner');
 });

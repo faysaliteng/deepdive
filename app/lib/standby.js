@@ -26,7 +26,8 @@ const SAYS_AI = /(?<![\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}])(?:A\
 const same = (a, b) => words(a).toLowerCase() === words(b).toLowerCase();
 
 /** What a window shows of one person: their line in the list, and the last lines of the chat when it is open. `not`: names that only begin like this one, as their own chats have shown. */
-function reading(people, elements, person, not = []) {
+function reading(people, told, person, not = []) {
+  const elements = people.ofFront(told);
   const c = people.openChat(elements, [person]); const x = c.field ? c.field.frame.x - 40 : Infinity; const top = people.under(elements); const out = {};
   if (c.who) { const lines = c.lines.map(words).filter((t) => t && !STATUS.test(t)); if (lines.length) out.lines = lines.slice(-12); }
   const list = elements.filter((e) => e.frame && e.frame.y > top && !people.isField(e) && (!c.field || e.frame.x + e.frame.w <= x + 60 || e.frame.x < x));
@@ -161,7 +162,8 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
     if (!wait[k] || !same(wait[k], news)) { wait[k] = news; return ''; } delete wait[k]; return news;
   }
   /** Lines of people whom the user did not name: counted for the report, never answered and never shown to an AI. */
-  function strangers(place, elements) {
+  function strangers(place, told) {
+    const elements = people.ofFront(told);
     const c = people.openChat(elements, config.people); const x = c.field ? c.field.frame.x - 40 : Infinity; const k = `?${where(place)}`; const top = people.under(elements);
     const list = elements.filter((e) => e.frame && e.frame.y > top && !people.isField(e) && e.frame.x + e.frame.w <= x + 60 && e.frame.w > 140 && /button|row|cell|link|item/i.test(`${e.kind} ${e.role}`)).map((e) => words(people.text(e))).filter((t) => t.split(' ').length > 1).map((t) => words(t.replace(CLOCK, ' ').replace(AGO, ' '))); const named = (t) => config.people.some((p) => people.rowOf(t, p) !== null); const now1 = list.filter((t) => !named(t));
     const other = (t, who) => { if (!st.report.others.some((o) => o.text === t.slice(0, 120)) && st.report.others.length < 40) { st.report.others.push({ at: now(), where: where(place), who, text: t.slice(0, 120) }); save(); } };

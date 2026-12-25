@@ -27,12 +27,18 @@ const mid = (e) => e.frame.x + e.frame.w / 2;
 /** The lower edge of the browser's own bars, the one with its tabs too: what stands above belongs to no page. */
 function under(elements) { const a = elements.filter((e) => e.frame && isField(e) && finds(e) && e.frame.w > 200 && /address|adress|url|smart search|adresse|direcci|indirizzo/i.test(`${e.label || ''} ${e.placeholder || ''} ${e.ident || ''}`)).sort((x, y) => x.frame.y - y.frame.y)[0]; if (!a) return -Infinity; const low = a.frame.y + a.frame.h; const near = (e) => e.frame.y >= a.frame.y - 60 && e.frame.y < low + 60; const web = elements.find((e) => e.kind === 'web area' && e.frame && e.frame.w > 200 && e.frame.h > 150 && near(e)); const tabs = elements.filter((e) => e.frame && !e.page && /^tab(?! group)|^radio/.test(e.kind || '') && e.frame.h < 60 && near(e) && (!web || e.frame.y + e.frame.h <= web.frame.y + 8)); return Math.max(low + 6, web ? web.frame.y : -Infinity, ...tabs.map((e) => e.frame.y + e.frame.h)); }
 
+/** Two windows of one browser can lie on top of each other, and both are told with the same places on the screen: only what stands in the front one (it is told first) belongs to its page. Other apps show a chat or a call in a window of its own, so there all of them count. */
+function ofFront(elements, field = null) {
+  const all = elements || []; const w = (field && field.windowIndex) || (all.find((e) => e && e.windowIndex) || {}).windowIndex; if (!w || !all.some((e) => e && e.windowIndex && e.windowIndex !== w)) return all;
+  const front = all.filter((e) => e && (!e.windowIndex || e.windowIndex === w)); return under(front) > -Infinity ? front : all;
+}
+
 /**
  * The open chat: the field for the message, the headline above it, what stands between them, and which of these people it is with.
  * `who`: that person, or null; `why`: what was not clear.
  */
 function openChat(elements, people, { field = null } = {}) {
-  const all = (elements || []).filter((e) => e && e.frame && e.frame.w > 0); const top = under(all);
+  const all = ofFront(elements, field).filter((e) => e && e.frame && e.frame.w > 0); const top = under(all);
   const own = field && field.frame && isField(field) && !finds(field) ? field : all.filter((e) => isField(e) && !finds(e) && e.frame.y > top).sort((a, b) => b.frame.y - a.frame.y)[0];
   // A mail names the people it goes to in fields of their own: every one of them has to be one of these people.
   const to = all.filter((e) => e.frame.y > top && (TO.test(plain(e.label)) || TO.test(plain(e.placeholder)))); const filled = to.map((e) => String(e.value || '').trim()).filter((v) => v && !TO.test(plain(v)));
@@ -42,11 +48,12 @@ function openChat(elements, people, { field = null } = {}) {
     return known.every(Boolean) ? { who: known[0], all: known, field: own || null, lines: [], why: '' } : { who: null, field: own || null, lines: [], why: 'somebody stands in the line for the recipients whom the user did not name' };
   }
   if (!own) return { who: null, field: null, lines: [], why: 'no field for a message is open' };
-  const a = own.frame.x - 70; const b = own.frame.x + own.frame.w + 170; const column = all.filter((e) => e !== own && e.frame.y > top && e.frame.y + e.frame.h <= own.frame.y + 4 && mid(e) > a && mid(e) < b && text(e) && !finds(e)).sort((x, y) => x.frame.y - y.frame.y || x.frame.x - y.frame.x);
-  // The headline stands above the field for the message. What stands higher up and only beside it, a link in the corner of the page, is none.
-  const above = column.find((e) => e.frame.x < own.frame.x + own.frame.w && e.frame.x + e.frame.w > own.frame.x - 70); if (above) while (column.length && column[0].frame.y < above.frame.y - 46) column.shift();
+  const a = own.frame.x - 70; const b = own.frame.x + own.frame.w + 170; const mine = (e) => !own.windowIndex || !e.windowIndex || e.windowIndex === own.windowIndex; const column1 = all.filter((e) => e !== own && mine(e) && e.frame.y > top && e.frame.y + e.frame.h <= own.frame.y + 4 && mid(e) > a && mid(e) < b && text(e) && !finds(e)).sort((x, y) => x.frame.y - y.frame.y || x.frame.x - y.frame.x);
+  // A link or a button in the bar of the page ("Home"), well to the right of the field, is no part of the chat. Only such: words that stand there count, for they could be the headline.
+  const far = (e) => e.frame.x >= own.frame.x + own.frame.w + 60; const press = (e) => /link|button/i.test(`${e.kind || ''} ${e.role || ''}`); const inside = (e, l) => mid(e) >= l.frame.x && mid(e) <= l.frame.x + l.frame.w && e.frame.y >= l.frame.y - 4 && e.frame.y + e.frame.h <= l.frame.y + l.frame.h + 4;
+  const column = column1.filter((e) => !(far(e) && (press(e) || column1.some((l) => l !== e && far(l) && press(l) && inside(e, l)))));
   if (!column.length) return { who: null, field: own, lines: [], why: 'the headline of this chat cannot be read' };
-  const first = above ? above.frame.y : column[0].frame.y; const head = column.filter((e) => e.frame.y - first < 46); const who = people.find((p) => head.some((e) => named(text(e), p))) || null;
+  const first = column[0].frame.y; const head = column.filter((e) => e.frame.y - first < 46); const who = people.find((p) => head.some((e) => named(text(e), p))) || null;
   const lines = column.filter((e) => e.frame.y - first >= 46 && !/button|menu|image/i.test(e.kind || '')).map(text);
   // Two entries of the very same name in the list: nobody can tell from outside which of them is meant.
   const twice = who && all.filter((e) => e.frame.y > top && !(mid(e) > a && mid(e) < b) && named(text(e), who)).length > 1;
@@ -71,4 +78,4 @@ function callState(elements, people = []) {
   return { state: words.some((t) => /^\W*(?:connected|verbunden|connecté|conectad[oa]|connesso|соединено)(?![\p{L}\p{M}])/iu.test(t)) ? 'on' : words.some((t) => GOING.test(t) && !calls(t)) ? 'dials' : 'on?', who: from(), end, clocks };
 }
 const calls = (label) => { const t = String(label || '').trim(); return !!t && t.split(/\s+/).length <= 5 && CALL.test(t) && !NO_CALL.test(t); };
-module.exports = { TO, plain, named, rowOf, openChat, callState, calls, text, isField, finds, under, CALL, TAKE, END, RINGS, CLOCK };
+module.exports = { plain, named, rowOf, ofFront, openChat, callState, calls, text, isField, finds, under, CALL, TAKE, END, RINGS, CLOCK };
