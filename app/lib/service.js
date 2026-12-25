@@ -151,9 +151,9 @@ function createService(o) {
   let plan = null; let planFor = ''; let found = null;
   const agents = () => { if (!core.findAgent) return {}; if (!found || Date.now() - found.at > 15000) found = { at: Date.now(), all: Object.fromEntries(Object.keys(core.AGENTS).map((k) => [k, core.findAgent(k, o.agentPlaces)]).filter(([, c]) => c)) }; return found.all; };
   function thePlan() {
-    const { plan: kind, planModels, speed, captcha } = store.settings(); const command = kind && agents()[kind]; if (!command) return null; const m = planModels[kind] || {}; const effort = speed === 'deliberate' ? 'medium' : 'low'; const want = JSON.stringify([kind, command, m, effort, captcha]);
+    const { plan: kind, planModels, speed, captcha, planFast } = store.settings(); const command = kind && agents()[kind]; if (!command) return null; const m = planModels[kind] || {}; const effort = speed === 'deliberate' ? 'medium' : 'low'; const fast = planFast === true && kind === 'codex'; const want = JSON.stringify([kind, command, m, effort, captcha, fast]);
     if (plan && !plan.busy() && planFor !== want) { plan.close(); plan = null; }
-    if (!plan) { try { plan = core.createCliLines({ extra: ofItself(), ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, effort, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
+    if (!plan) { try { plan = core.createCliLines({ extra: ofItself(), ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, effort, fast, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
     return plan;
   }
   const askPlan = (id, m) => core.askAgent({ ...(o.agentPlaces || {}), kind: id, command: agents()[id], model: (m && m.id) || '' });

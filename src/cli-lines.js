@@ -90,7 +90,7 @@ function dressed(c, { kind, startMs = 45000 }, talk) {
   c.on('error', (e) => face.emit('error', e)); c.on('close', (code) => face.emit('close', code)); return face;
 }
 
-function codex(c, { dir, rules, model, effort, servers, sees, ...o }) {
+function codex(c, { dir, rules, model, effort, servers, sees, fast = false, ...o }) {
   return dressed(c, o, (me) => {
     let thread = ''; let turn = ''; let done = null; let think = effort; let why = ''; let cut = false;
     const own = (x) => !thread || !x.threadId || x.threadId === thread;
@@ -114,7 +114,7 @@ function codex(c, { dir, rules, model, effort, servers, sees, ...o }) {
       async begin() {
         await ask('initialize', { clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } }); tell('initialized');
         const who = await ask('account/read', { refreshToken: false }).catch(() => null); if (who && who.requiresOpenaiAuth && !who.account) throw new Error('not signed in');
-        const open = (m) => ask('thread/start', { ...(m ? { model: m } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules, config: codexConfig(servers) });
+        const open = (m) => ask('thread/start', { ...(m ? { model: m } : {}), ...(fast ? { serviceTier: 'fast' } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules, config: codexConfig(servers) });
         // An older Codex may take a model of its own that the plan no longer has: then the one its list names for this plan.
         const has = model ? null : ask('model/list', { limit: 100 }).then((x) => (x && x.data) || []).catch(() => []); let r = await open(model);
         if (has && r.model) { const list = await Promise.race([has, new Promise((y) => { const t = setTimeout(() => y([]), 4000); if (t.unref) t.unref(); })]); const seen = list.filter((m) => m && !m.hidden); if (seen.length && !list.some((m) => (m.model || m.id) === r.model)) { const m = seen.find((x) => x.isDefault) || seen[0]; r = await open(m.model || m.id); } }
@@ -238,9 +238,9 @@ async function agentModels({ kind, command, spawnFn = spawn, env = process.env, 
  * @param {string} [o.model]   one of its models; '' is its own choice
  * @param {boolean} [o.sees]   false: a model that takes no pictures
  */
-function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', sees = true, startMs = 45000, spawnFn = spawn, env = process.env, home = os.homedir(), ...rest }) {
+function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', fast = false, sees = true, startMs = 45000, spawnFn = spawn, env = process.env, home = os.homedir(), ...rest }) {
   if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); const name = NAMES[kind]; allowed(kind, model);
-  const open = ({ dir, rules }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: dir }), { dir, rules, model, effort, kind, sees, startMs, servers: kind === 'codex' ? serversOf(env, home) : [] });
+  const open = ({ dir, rules }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: dir }), { dir, rules, model, effort, kind, sees, fast, startMs, servers: kind === 'codex' ? serversOf(env, home) : [] });
   return createClaudeLines({ ...rest, command, model, effort, harder, env, open, name, plain: (t) => wordsFor(name, t) });
 }
 /** Does it answer, signed in and with this model? One word is asked for; nothing of the screen is sent. → what it said; throws what is wrong. */
