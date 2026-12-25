@@ -87,5 +87,5 @@ test('skills: one that was looked for on the internet is used in the job, shown 
 test('skills: "Add this skill" adds the one that was shown, not one that came in meanwhile', async () => {
   const { createSkillDesk } = require('../app/lib/skills'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swap-')); const file = (n) => { const p = path.join(dir, `${n}.md`); fs.writeFileSync(p, `---\nname: ${n}\n---\nPress the ${n} button first.`); return p; };
   let t = 1000; const desk = createSkillDesk({ core: { skills: require('../src/skills') }, store: {}, now: () => ++t }); const draft = () => desk.list().draft; assert.ok((await desk.op({ action: 'read', path: file('first') })).ok); const seen = draft().at; assert.ok((await desk.op({ action: 'read', path: file('second') })).ok);
-  const no = await desk.op({ action: 'accept', shown: seen }); assert.strictEqual(no.ok, false); assert.match(no.error, /meanwhile/); assert.strictEqual(desk.list().list.length, 0); assert.strictEqual((await desk.op({ action: 'accept', shown: draft().at })).name, 'second');
+  const no = await desk.op({ action: 'accept', shown: seen }); assert.strictEqual(no.ok, false); assert.match(no.error, /meanwhile/); assert.strictEqual(desk.list().list.length, 0); assert.strictEqual((await desk.op({ action: 'accept', shown: draft().at })).name, 'Second');
 });

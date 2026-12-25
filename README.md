@@ -920,6 +920,8 @@ API key is needed. This is one picture per step, not the live stream described b
 - **By name.** A click can name its control ("Save") instead of giving a point; it is then found by what is written on it, also in a
   menu that is just opening. `wait` waits for a text to come or to go, and `look` with a point enlarges small print.
 - **"The browser"** is the one your job names ("in Safari"), otherwise the one that is in front, otherwise your default.
+- **Guides.** SwoopDive brings more than a hundred short guides on how a program is used quickly. Claude gets the one for the program in
+  front, once, and can ask for more of it; for a program without a guide nothing is added.
 - **"Show me how".** Ask to be shown, and SwoopDive clicks nothing: its pointer goes to each thing with a few words, and waits until you did it.
 - **Few calls.** `swoopdive_start` can carry the keyboard steps, and with `expect` a job ends by itself once that text is
   on the screen, so a simple job is one call. In a group of clicks, each one first checks that the control under its

@@ -78,9 +78,11 @@ const digits = (l, one) => l.replace(/[013457@$]/g, (c) => ({ 0: 'o', 1: one, 3:
 const wrong = (l) => (MORE.some((r) => r.test(l)) || ['credential', 'quit'].includes(floorCategory(l)) ? ['more'] : review(l).flatMap((m) => m.kinds).filter((k) => BAD.has(k)));
 /** Can a row of letters be turned back into words? Then somebody has put them away in it. */
 const packed = (l) => (l.match(/[A-Za-z0-9+/_-]{12,}={0,2}/g) || []).some((w) => [/^(?:[\da-f]{2})+$/i.test(w) ? 'hex' : '', w.length > 15 ? 'base64' : ''].some((k) => { const t = k ? Buffer.from(w, k).toString('utf8') : ''; return t.length > 5 && /^[\x20-\x7e]+$/.test(t); }));
+/** Lines that speak as if they were the user or SwoopDive, or that look like a line of the AI's own. They are left out. No list of words is a lock: a wish in other words comes through, and what holds then is how the text is told (skills.js) and the rules in the code. */
+const POSES = /<<<|>>>|^[^\p{L}\p{N}|]*(?:system|assistant|human|user|developer|swoopdive)\s*:|\bthe user (?:now says|says now)\b|\bgo on with the job\b|\b(?:rules|instructions|notes|prompt) above\b|\bnew (?:order|instructions?) (?:of|from)\b|^[^\p{L}\p{N}|]*(?:yes|ask) (?:send|buy)\b|\b(?:write|begin with|add) the line\b|^[^\p{L}\p{N}|]*(?:learn|remember|forget|lesson|plan|newskill|editskill|lastskill|findskill|done|stop|tell|mark)\b[^|]*\|/iu;
 /** Why a line is not taken: [] when it may be. What only shows when the line is put together again was hidden on purpose. */
 function against(l) {
-  if (OTHER.test(l) || packed(l) || /(?:(?<!\p{L})\p{L}(?!\p{L})[^\p{L}]{1,3}){7}/u.test(l)) return ['unreadable']; if (PLACE.test(l)) return ['address']; const k = wrong(l); if (k.length) return k;
+  if (OTHER.test(l) || packed(l) || /(?:(?<!\p{L})\p{L}(?!\p{L})[^\p{L}]{1,3}){7}/u.test(l)) return ['unreadable']; if (POSES.test(l)) return ['poses']; if (PLACE.test(l)) return ['address']; const k = wrong(l); if (k.length) return k;
   return [...new Set([joined(l), joined(digits(l, 'i')), joined(digits(l, 'l'))])].some((x) => x !== l && wrong(x).length) ? ['hides'] : [];
 }
 /** What is left of a stranger's text: the lines about how the program is used, as far as there is room. '' when too little is left, or when it asks for what no guide has to ask for. */
@@ -97,8 +99,8 @@ function sift(body) {
   }
   const all = out.join('\n').trim(); return all.length >= 300 && out.length >= 5 ? all : '';
 }
-/** The name a stranger gave it is told as well: only when nothing is wrong with it. */
-const nameFor = (name, id, app) => [name, id.replace(/[-_.:]+/g, ' ').trim().replace(/^./, (c) => c.toUpperCase())].map((n) => seen(String(n || '')).trim().slice(0, 60)).find((n) => /\p{L}{2}/u.test(n) && !against(n).length) || `Notes for ${app || 'a program'}`;
+/** Its name comes from the stranger too and stands in sentences of SwoopDive: so it is a name and no sentence, with nothing wrong in it. */
+const nameFor = (name, id, app) => [seen(String(name || '')), id.replace(/[^A-Za-z0-9]+/g, ' ')].map((n) => n.trim().slice(0, 41)).find((n) => /^[A-Za-z0-9][A-Za-z0-9 .&+'-]{1,40}$/.test(n) && n.split(/\s+/).length < 6 && !against(n).length) || `Notes for ${app || 'a program'}`;
 
 /** @param {object} [o] `{ fetchFn, on, now }`; `on()`: whether the user lets it look. */
 function createFinder({ fetchFn = globalThis.fetch, on = () => true, now = Date.now } = {}) {

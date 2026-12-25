@@ -729,3 +729,9 @@ test('a missing macOS screen permission is said in words; every other reason is 
   const o = streamError('no display found');
   assert.equal(o.code, 'no_stream'); assert.match(o.message, /no display found/);
 });
+
+test('live: a live model hears with the task how the program is used that the job names or begins in; nothing when there is no guide, and no page or title goes along with a picture', async () => {
+  const guides = require('../src/guides').createGuides({ platform: 'darwin' }); const first = async (o, app, backend) => { const h = rig({ deps: { guides }, snapshot: { app: { name: app, bundleId: 'x', pid: 7 }, page: 'https://private.example/a' } }); const s = fakeSession(); const p = h.loop.run({ ...o, openSession: async (x) => ({ ...(await s.open(x)), ...(backend ? { backend } : {}) }) }); await settle(60); h.loop.stop('test'); await p; return { text: String(s.texts[0]), meta: s.frames[0] }; };
+  const named = await first({ task: 'Render the head in Blender' }, 'Harbor'); assert.match(named.text, /^Task: Render the head in Blender\nHow Blender is used quickly.*\nrender:\n/s); assert.doesNotMatch(named.text, /More, when you need it|skill Blender/, 'it has no way to ask for a part'); assert.ok(!('where' in named.meta)); assert.doesNotMatch(JSON.stringify(named.meta), /private/);
+  assert.match((await first({ task: 'Make a head', app: 'Blender' }, 'Blender')).text, /How Blender is used quickly/); assert.doesNotMatch((await first({ task: 'Look at the ships' }, 'Blender')).text, /used quickly/, 'in front only by chance'); assert.doesNotMatch((await first({ task: 'Look at the ships', app: 'Harbor' }, 'Harbor')).text, /used quickly/); assert.doesNotMatch((await first({ task: 'Make a head', app: 'Blender' }, 'Blender', 'caller')).text, /used quickly/, 'a caller of the tools hears it from them, not twice');
+});
