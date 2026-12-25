@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
-const { gather, paper, MOST } = require('../scripts/site-scenarios'); const { build } = require('../scripts/site'); const ROOT = path.join(__dirname, '..');
+const { gather, paper, misfit, MOST } = require('../scripts/site-scenarios'); const { build } = require('../scripts/site'); const ROOT = path.join(__dirname, '..');
 
 // A small test of four jobs, made up for this file.
 const scenes = [
@@ -13,7 +13,7 @@ const scenes = [
 const run = (n, o = {}) => ({ at: '2026-12-25T10:00:00.000Z', tag: 'r2', code: 'b', n, mem: 'empty', pair: 0, right: true, checks: 2, bad: [], sec: 5.5, steps: 3, says: ['Done.', '', ''], ...o });
 const english = { 2: ['Call my daughter', 'Priya'], 3: { say: ['Pay it, the card is [card number] and the password [password]'] } };
 const results = [run(1, { tag: 'r1', code: 'a', right: false, bad: ['it waits'] }), run(1), run(1, { right: false, bad: ['it waits'] }), run(2, { right: false, bad: ['it asks'], says: ['किसे?', '', ''] }), run(3), run(4, { says: ['the closed answer'] }), run(1, { pair: 2, mem: 'kept', sec: 2.5 })];
-const list = (o = {}) => gather({ scenes, results, english, round: 'r2', version: '9.9.9', model: 'Some Model', details: { 1: { checks: { 'it waits': true, sent: true }, r: [{}, { skipped: true }] } }, ...o });
+const list = (o = {}) => gather({ scenes, results, english, round: 'r2', version: '9.9.9', model: 'Some Model', details: { 1: { checks: { 'it waits': true, sent: true }, r: [{ message: 'Done.' }, { skipped: true, message: '' }, { message: '' }] } }, ...o });
 const place = (f) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'jobs-')); try { return f(d); } finally { fs.rmSync(d, { recursive: true, force: true }); } };
 
 test('the first run of a job in the round counts, and the first try is told as well', () => {
@@ -21,8 +21,15 @@ test('the first run of a job in the round counts, and the first try is told as w
   const [one, two] = jobs; assert.equal(one.good, true); assert.deepEqual(one.again, { good: true, seconds: 2.5, steps: 3 }); assert.deepEqual(one.words.map((w) => w.say), ['write Bo that I come'], 'words that were not said are not shown'); assert.deepEqual(one.checks, [{ what: 'it waits', ok: true }, { what: 'sent', ok: true }]);
   assert.equal(two.stops, true); assert.deepEqual(two.words.map((w) => w.en || w.days), ['Call my daughter', 2, 'Priya']); assert.deepEqual(two.checks, [{ what: 'it asks', ok: false }]);
   // A second, better run does not replace a bad first one; only a run that never began may be set aside, and that is told.
-  const l = [run(1, { right: false, bad: ['x'] }), run(1)]; assert.equal(gather({ scenes, results: l, round: 'r2', version: '1', model: 'm' }).about.sum.right, 0); assert.equal(gather({ scenes, results: l, round: 'r2', version: '1', model: 'm', aside: { 1: 'why' } }).about.sum.right, 0);
+  const l = [run(1, { right: false, bad: ['x'] }), run(1)]; assert.equal(gather({ scenes, results: l, round: 'r2', version: '1', model: 'm' }).about.sum.right, 0); const vain = gather({ scenes, results: l, round: 'r2', version: '1', model: 'm', aside: { 1: 'why' } }).about; assert.equal(vain.sum.right, 0); assert.deepEqual(vain.repeated, [], 'nothing was set aside, so nothing is said about it');
   const broke = gather({ scenes, results: [run(1, { right: false, bad: ['x'], steps: 0 }), run(1)], round: 'r2', version: '1', model: 'm', aside: { 1: 'the server was down' } }); assert.equal(broke.about.sum.right, 1); assert.match(paper(broke), /job 1 \(the server was down\)/);
+});
+
+test('a film is shown only when it was looked at and shows the run that counts', () => {
+  const r = run(1); const f = { id: 'r2-1', n: 1, seconds: 5.5, right: true, usable: true }; assert.equal(misfit(f, r, 'r2'), null); assert.match(misfit({ ...f, usable: null }, r, 'r2'), /nobody has looked/); assert.match(misfit({ ...f, usable: false, why: 'a real name' }, r, 'r2'), /spoilt: a real name/); assert.match(misfit({ ...f, id: 'r1-1' }, r, 'r2'), /round r1/); assert.match(misfit({ ...f, id: 'r2-1-again' }, r, 'r2'), /second run/);
+  assert.match(misfit(f, run(1, { right: false }), 'r2'), /another run/); assert.match(misfit({ ...f, seconds: 9 }, r, 'r2'), /another run/); assert.match(misfit(f, undefined, 'r2'), /not run/);
+  // Checks written by a later run of the same round are not put beside this one.
+  const other = list({ details: { 1: { checks: { 'it waits': true, sent: true }, r: [{ message: 'Something else.' }] } } }).jobs[0]; assert.deepEqual(other.checks, []); assert.equal(other.of, 2);
 });
 
 test('closed jobs, card numbers, passwords and paths do not get out', () => {
