@@ -15,6 +15,7 @@ test('people: a name is that name and nothing more', () => {
 });
 test('people: the open chat is told by its headline, not by the list beside it', () => {
   assert.strictEqual(openChat(chat(), [WEBER, PRIYA]).who, WEBER); assert.deepStrictEqual(openChat(chat(), [WEBER]).lines, ['Are the figures ready?']);
+  assert.deepStrictEqual(openChat(chat({ lines: ['My new address is 5 Mill Lane', 'Can you find the key?'] }), [WEBER]).lines, ['My new address is 5 Mill Lane', 'Can you find the key?'], 'a line is a line, whatever it speaks of');
   // Two tabs: their bar lies under the address, and its words are nobody's headline, whether or not the page itself is reported.
   const bars = (y) => [{ id: 'tab1', label: 'Team list', kind: 'tab button', value: '', frame: { x: 200, y, w: 400, h: 32 } }, { id: 'tab2', label: 'Talkie', kind: 'tab button', value: '1', frame: { x: 600, y, w: 400, h: 32 } }, { id: 'tab3', label: 'Team list', kind: 'text', value: '', frame: { x: 400, y: y + 7, w: 56, h: 18 } }]; const area = { id: 'web', label: 'Talkie', kind: 'web area', value: '', frame: { x: 0, y: 127, w: 1100, h: 640 } };
   const moved = (l, by) => l.map((e) => (e.frame.y > 95 ? { ...e, frame: { ...e.frame, y: e.frame.y + by } } : e)); const bar = { id: 'bar', label: 'smart search field', kind: 'field', role: 'AXTextField', value: '127.0.0.1', frame: { x: 300, y: 55, w: 500, h: 31 } }; const page = (o) => moved(chat(o).filter((e) => e.label !== 'smart search field'), 40);

@@ -98,3 +98,12 @@ test('hands: beside the person the message is written although another app is in
     assert.strictEqual(r.ok, ok, JSON.stringify(r)); assert.deepStrictEqual(w.sent, ok ? [['Mr. Weber', 'Please come.']] : []); assert.strictEqual(w.field, ''); assert.deepStrictEqual(turns, beside ? [true, false] : [], 'the pointer is given back'); if (!ok) assert.match(r.why, /not in front/);
   }
 });
+
+test('hands: "sent" is said only when the text stood in the field and then stands in the chat', async () => {
+  const { createHands } = require('../app/lib/hands'); const help = require('./helpers/chat'); const sleep = async () => {}; const at = [{ app: 'Safari', page: '127.0.0.1:4791' }, { name: 'Mr. Weber' }, 'My address is 5 Mill Lane, please come.'];
+  const made = (change) => { const w = help.world({ chats: { 'Mr. Weber': ['Hello'] } }); const agent = w.agent(); change(w, agent); return { w, h: createHands({ core: help.core, make: () => agent, sleep }) }; };
+  let x = made(() => {}); assert.deepStrictEqual(await x.h.write(...at), { ok: true }); assert.strictEqual(x.w.sent.length, 1);
+  x = made((w, a) => { a.native.type = async () => {}; }); let r = await x.h.write(...at); assert.strictEqual(r.ok, false); assert.match(r.why, /did not take the text/); assert.ok(!x.w.pressed.includes('send')); assert.strictEqual(x.w.sent.length, 0);
+  x = made((w) => { w.send = () => { w.field = ''; }; }); r = await x.h.write(...at); assert.strictEqual(r.ok, false); assert.ok(r.unsure); x = made((w) => { w.send = () => {}; }); r = await x.h.write(...at); assert.match(r.why, /still stands in its field/);
+  x = made((w) => { const el = w.elements; w.elements = () => el().map((e) => (e.id === 'msg' ? { ...e, value: e.value.replace('address', 'adress') } : e)); }); assert.ok((await x.h.write(...at)).ok, 'a spelling that the system changed does not stop it');
+});

@@ -9,7 +9,7 @@ const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unr
 
 /** @param {object} o { core, make: () → an agent, sleep?, now?, open?(url) } */
 function createHands({ core, make, sleep = wait, now = Date.now, open = null }) {
-  const { rowOf, openChat, callState, calls, text, isField, finds, under, named } = core.people; const { hostOf } = core.fence;
+  const { rowOf, openChat, callState, calls, text, isField, finds, under, named, plain } = core.people; const { hostOf } = core.fence;
   let agent = null; let beside = ''; let line = Promise.resolve(); const the = () => agent || (agent = make());
   /** With a pointer of their own where the system has that: the keys go to the app they are meant for, whichever window has the keyboard, our own question too. */
   const aside = (f) => async () => { const n = the().native; const on = typeof n.beside === 'function' && typeof n.person === 'function'; if (on) await n.beside(true); try { return await f(); } finally { beside = ''; if (on) { try { await n.beside(false); } catch (_) {} } } };
@@ -43,12 +43,22 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
   }
   /** Beside the person the keys go to that app itself, whichever one is in front. */
   const inFront = async (place) => { const n = the().native; if (!n.front || beside === place.app) return true; try { const f = await n.front(); const name = ((f && f.front) || f || {}).name || ''; return !name || core.fence.same(name, place.app); } catch (_) { return false; } };
-  /** Writes this text to this person and sends it. */
+  /** Nearly all the words of the text, in this or that order of the app: a spelling that the system "corrects" does not stop a call for help. */
+  const holds = (value, words) => { const a = plain(value).split(' '); const b = plain(words).split(' ').filter(Boolean); return b.length > 0 && b.filter((x) => a.includes(x)).length >= Math.ceil(b.length * 0.8); };
+  /** The keyboard into this field: with a pointer of its own a real click, which works whichever window is in front. */
+  const into = async (field, second) => { const n = the().native; if (beside && n.click && !second) await n.click({ x: Math.round(field.frame.x + Math.min(field.frame.w / 2, 120)), y: Math.round(field.frame.y + field.frame.h / 2) }); else await press(field, 'click'); };
+  /** Writes this text to this person and sends it. It says "sent" only when the text stood in the field, and then stands in the chat. */
   async function write(place, person, words) {
-    const r = await chat(place, person); if (!r.ok) return r; const one1 = String(words).replace(/\s*\n+\s*/g, ' ').trim();
-    try { await press(r.chat.field, 'click'); } catch (_) { return no('the field for the message cannot be used'); } await sleep(200); if (!(await inFront(place))) return no(`${place.app} is not in front`); await the().native.type({ text: one1 }); await sleep(250);
-    const v = await see(place); const c = openChat(v.elements || [], [person]); if (!v.ok || !c.who) return no('the chat was no longer open, so nothing was sent'); const x = c.field.frame; const send = v.elements.find((e) => /button/i.test(`${e.kind} ${e.role}`) && core.gate.decide({ command: { cmd: 'click' }, element: e, app: v.app }).category === 'send' && Math.abs(e.frame.y - x.y) < 90);
-    try { if (send) await press(send); else await the().native.key({ combo: 'return' }); } catch (_) { return no('the message could not be sent'); } await sleep(700); const w = await see(place); const f = openChat(w.elements || [], [person]).field; return f && String(f.value || '').includes(one1.slice(0, 40)) ? no('the message still stands in its field') : { ok: true };
+    const r = await chat(place, person); if (!r.ok) return r; const one1 = String(words).replace(/\s*\n+\s*/g, ' ').trim(); const key = process.platform === 'darwin' ? 'cmd' : 'ctrl'; const inChat = (v) => { const c = openChat(v.elements || [], [person]); return { c, times: c.lines.filter((l) => holds(l, one1)).length }; };
+    const before = inChat(r.view).times; let field = r.chat.field; let v = null; let c = null;
+    for (let i = 0; i < 2; i++) {
+      try { await into(field, i > 0); } catch (_) { return no('the field for the message cannot be used'); } await sleep(200); if (!(await inFront(place))) return no(`${place.app} is not in front`); if (String(field.value || '').trim()) { await the().native.key({ combo: `${key}+a` }); await sleep(80); }
+      await the().native.type({ text: one1 }); await sleep(250); v = await see(place); c = openChat(v.elements || [], [person]); if (!v.ok || !c.who) return no('the chat was no longer open, so nothing was sent'); if (holds(c.field.value, one1)) break; field = c.field; if (i) return no('the field did not take the text, so nothing was sent');
+    }
+    const x = c.field.frame; const send = v.elements.find((e) => /button/i.test(`${e.kind} ${e.role}`) && core.gate.decide({ command: { cmd: 'click' }, element: e, app: v.app }).category === 'send' && Math.abs(e.frame.y - x.y) < 90 && e.frame.x > x.x);
+    try { if (send) await press(send); else await the().native.key({ combo: 'return' }); } catch (_) { return no('the message could not be sent'); }
+    for (let i = 0; i < 6; i++) { await sleep(500); const w = await see(place); const now1 = inChat(w); if (w.ok && now1.c.field && !holds(now1.c.field.value, one1) && now1.times > before) return { ok: true }; if (i === 5) return now1.c.field && holds(now1.c.field.value, one1) ? no('the message still stands in its field') : { ...no('it cannot be seen in the chat whether the message went out'), unsure: true }; }
+    return no('the message could not be sent');
   }
   const phone = (el) => (/video/i.test(text(el)) ? 1 : 0);
   /** Finds the button that calls this person; `practice`: finds it and leaves it alone. */
