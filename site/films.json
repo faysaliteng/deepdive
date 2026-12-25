@@ -54,6 +54,72 @@
    "cut": true
   },
   {
+   "id": "lake",
+   "title": "An evening lake in brush strokes",
+   "width": 1280,
+   "height": 800,
+   "seconds": 28.4,
+   "speed": 20,
+   "made": "0.11.1",
+   "alt": "An evening lake with a low sun, purple hills, reeds and pink water lilies, painted with bristle brushes in Krita.",
+   "caption": "<b>“Paint a picture like an impressionist, only with brush strokes: evening over a lake …”</b> Real time 9 min 8 s, 544 steps.",
+   "file": "1f17876384",
+   "captions": [
+    [
+     0,
+     "“Paint like an impressionist, only with brush strokes.” SwoopDive paints it in Krita."
+    ],
+    [
+     26.4,
+     "The finished painting."
+    ]
+   ]
+  },
+  {
+   "id": "leonardo",
+   "title": "A page like Leonardo’s",
+   "width": 1280,
+   "height": 800,
+   "seconds": 29.5,
+   "speed": 16,
+   "made": "0.11.1",
+   "alt": "A flying machine with two ribbed bat wings in thin brown ink on parchment, with construction circles and lines of mirror writing, in Krita.",
+   "caption": "<b>“Make it a page from Leonardo da Vinci’s notebook, drawn by hand …”</b> Real time 7 min 37 s, 315 steps.",
+   "file": "e3cf344382",
+   "captions": [
+    [
+     0,
+     "“Make it a page from Leonardo da Vinci’s notebook.” SwoopDive draws it in Krita, line by line."
+    ],
+    [
+     27.4,
+     "The finished page."
+    ]
+   ]
+  },
+  {
+   "id": "villa",
+   "title": "A modern white villa",
+   "width": 1280,
+   "height": 826,
+   "seconds": 27.3,
+   "speed": 6,
+   "made": "0.11.1",
+   "alt": "A white villa of two storeys with big windows, a wooden terrace, a turquoise pool and trees, in Blender.",
+   "caption": "<b>“Build a modern white villa in Blender.”</b> Real time 2 min 43 s, 291 steps.",
+   "file": "fb4c5e755b",
+   "captions": [
+    [
+     0,
+     "“Build a modern white villa in Blender.” SwoopDive builds it with clicks, drags and keys."
+    ],
+    [
+     25,
+     "The finished villa."
+    ]
+   ]
+  },
+  {
    "id": "lotus",
    "title": "A lotus flower",
    "width": 1280,
