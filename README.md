@@ -648,7 +648,7 @@ sudo apt install ./SwoopDive-*-linux-*.deb
 - **It needs a desktop with X11.** Wayland lets no program see other windows or press keys in them, so SwoopDive can do nothing there and says so. Ubuntu starts with Wayland: choose *Ubuntu on Xorg* at the gear when you sign in.
 - **Your keys and history** are kept encrypted when the desktop has a keyring (GNOME Keyring or KWallet). Without one SwoopDive writes no secret to the disk and forgets it when it quits. When the keyring is locked, as after an automatic sign-in, your desktop asks for its password as SwoopDive starts, and a small window says why. After *Cancel* SwoopDive works without it.
 - **Tested** on Ubuntu 24.04 with GNOME, on an ARM processor in a virtual machine, and on a small desktop in the cloud with both kinds of processor. With the small DeepSeek V4.1 Flash it solved 27 of 30 pages of [the random test](#the-random-test) there, in Chromium, in 469 s with 61 wrong clicks, 49 of them on one page; one run, on 25 December 2026. **Not tried:** KDE, Xfce, Fedora, a real microphone.
-- **Only on the Mac so far:** following a moving thing with the pointer, watching several places at once, and working behind your window.
+- **Only on the Mac so far:** working behind your window.
 
 ### On Android
 
@@ -783,7 +783,7 @@ New in 0.12, tried on the Mac so far, and good for one thing at a time.
 
 - **What can be foreseen is made ready before it is said.** Your AI writes, for example, *when heard pause: press space*. From then on SwoopDive does that by itself, without asking the AI again. "Don't pause" or "he said pause" does not set it off: then the AI is asked.
 - **Sounds without words:** it can act on a signal, on the beat of the music, or when a tune comes again, in another key and speed too. That works for single tones, not for a whole band.
-- **What is too fast for any question:** on a Mac it can follow a thing that moves with the pointer, and press a key or click each time something comes to stand at a place, several places at once.
+- **Not yet, although the first text of 0.12.0 said so:** following a moving thing with the pointer, and watching several places at once to press a key when something comes. Both are in the code, but in 0.12.0 they refuse to start while SwoopDive works with its own pointer, and that is how it normally works. We are repairing it.
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes a picture of the moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
