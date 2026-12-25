@@ -66,6 +66,11 @@ test('skills: folders and zips give only texts; programs, links, ways out, bombs
   const bad = async (data, re) => { const p = path.join(dir, `bad${Math.random()}.zip`); fs.writeFileSync(p, data); const r = await read(p); assert.strictEqual(r.ok, false); assert.match(r.error, re); }; await bad(zip([{ name: 'a/SKILL.md', text: MD }, { name: 'b/SKILL.md', text: MD }]), /2 skills/); await bad(zip([{ name: 'a.txt', text: 'x' }, { name: 'b.txt', text: 'y' }]), /none is named/); await bad(zip(Array.from({ length: 400 }, (_, i) => ({ name: `${i}.txt`, text: 'x' }))), /400 files/); await bad(zip([{ name: 'SKILL.md', text: MD }]).subarray(0, 60), /no \.zip/); await bad(Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(3e6)]), /too large/); await bad(zip([{ name: 'SKILL.md', text: '---\nname: x\n---\n' }]), /nothing that says/);
 });
 
+test('skills: what is no file at all is refused at once, and a folder that lies too deep is named, not left out in silence', { skip: process.platform === 'win32' }, async () => {
+  const { readSkillFile } = require('../app/lib/skill-files'); const K = require('../src/skills'); const o = { parse: K.parse, limits: { FILES: 12, FILE: 20000 } }; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deep-')); fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: deep\n---\nPress the button first.'); fs.mkdirSync(path.join(dir, 'a/b/c/d/e'), { recursive: true }); fs.writeFileSync(path.join(dir, 'a/b/c/d/e/x.md'), 'x');
+  const r = await readSkillFile(dir, o); assert.ok(r.ok, r.error); assert.ok(r.left.some((l) => /a\/b\/c\/d\/e/.test(l.name) && /deep/.test(l.why)), JSON.stringify(r.left)); const no = await readSkillFile('/dev/null', o); assert.strictEqual(no.ok, false); assert.match(no.error, /no file/);
+});
+
 test('skills: none while the user is away, and the floating bar cannot add one', () => {
   const main = fs.readFileSync(path.join(__dirname, '../app/main.js'), 'utf8'); const list = /if \(float && !\[([^\]]+)\]/.exec(main)[1]; for (const op of ['skills', 'pickSkill', 'saveSkill']) assert.ok(!list.includes(`'${op}'`), op); assert.match(fs.readFileSync(path.join(__dirname, '../app/lib/service.js'), 'utf8'), /if \(!desk \|\| !busy \|\| busy\.away\) return null/);
 });
