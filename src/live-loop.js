@@ -1975,7 +1975,7 @@ function createLiveLoop(deps = {}) {
           }
           r.blind = false;
           let effect = null;
-          try { effect = await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: true, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
+          try { effect = await watcher.settle(r.mark ? { quietMs: call.name === 'scroll' ? 90 : 60, budgetMs: Math.max(call.name === 'scroll' ? 900 : 0, prof.settleBudgetMs || 500), intervalMs: 12, since: r.mark, tree: true, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
           if (key && r.mark && res.ok !== false && effect && effect.changed === false && !res.check) {
             r.same = again ? { ...r.same, n: r.same.n + 1 } : { key, n: 1, trail: r.trail };
             results[0].result = { ...results[0].result, unchanged: true, reason: results[0].result.reason || 'Nothing visible changed on the screen after that.' };
