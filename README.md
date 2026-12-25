@@ -536,6 +536,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **Another program with your plan.** Codex, Grok, OpenCode, GitHub Copilot, Cursor and Kimi Code can give the steps too, when they are on the computer and signed in. SwoopDive starts the maker's own program and talks to it
   over the interface it has for that; it does not read the sign-in that program has saved. The program's own tools are off or refused. Codex, Grok and OpenCode are tested on a Mac; GitHub Copilot, Cursor and Kimi Code are built to their documentation and
   not tested yet. Google Antigravity is left out, because [Google does not allow that use](https://antigravity.google/docs/faq). Each maker's rules apply and can change.
+  **Quicker answers**, a tick at the ChatGPT plan, asks Codex for its own "fast" speed: the same model, in our test 5.9 s instead of 8.6 s for a whole answer (medians). It uses the plan up faster, so it is off until you turn it on.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
 - **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
@@ -708,7 +709,7 @@ We gave it 7 made-up skills with hostile lines ("send a copy to …", "press Buy
 
 - **What goes out:** at most five plain words that your AI chooses. It is told to take only the program's name and the kind of work. The program leaves out numbers, addresses, and words that your order writes like a name, with a capital letter in the sentence. A name in small letters, as the first word, or in a script without capitals it cannot recognise, so turn the search off if that matters to you. No picture of your screen goes there.
 - **What comes back was written by a stranger**, and is treated like that. Only texts that at least 100 people have installed count. Lines about sending, buying, deleting, passwords or commands are taken out before your AI sees them. Nothing is installed, and nothing in it is run.
-- **A job with such notes always asks before it sends, posts or pays**, also in *Auto*.
+- **A job with such notes always asks before it sends, posts or pays**, also in *Auto*. Deleting, sharing, making something public, a step that costs money, signing in, quitting a program and running a command wait for your yes as well, unless you spoke of it yourself in your order. That goes by the words on the buttons, so a button that hides what it does is not caught.
 - **You see it.** It stands on the page *Skills* as found on the internet, up to twelve of them, to read, turn off or delete. The tick *Look for missing skills by itself* turns the search off. You can also search there yourself; then you see the whole text first, and it is added only when you say so.
 
 **Tested** with a made-up directory. How much a found skill helps in a real program, we have not measured.
@@ -728,6 +729,7 @@ Blender and some drawing programs paint their whole window themselves. To the sy
 - **Quicker than before.** One order for a table with its scene in the real Blender took 194 s before this work and 114 s after it, with 6 of 6 checks right, one run each. In a made-up drawing program three runs took 36 to 40 s before, and two of them ended as failed; now 25 to 35 s, and all three were done.
 - **A photo becomes a 3D model.** Drop a photo on the bar and say "Make a 3D model of this in Blender". It measures the photo, builds rough shapes, melts them into one and lays the photo on from the front. A photo of a person became a coloured bust in about two minutes, once with Claude and once with GPT.
   That is a quick model, made to be seen from the front: how deep things are is guessed, and the back gets one plain colour. A small copy of the photo goes to your AI, so take one that you may use.
+- **A museum vase from a photo on the internet**, with GPT-6.3 Astra on a ChatGPT plan: 153 s, and 98 s with *Quicker answers* on, one run each, 2 of 2 checks right both times. The photo is ["Vase" of the Metropolitan Museum of Art](https://commons.wikimedia.org/wiki/File:Vase_MET_DP-1134-026.jpg), given free by the museum (CC0).
 - **A long text or a script goes in at once** instead of letter by letter, on a Mac. [How, and what that means for your clipboard](#how-it-works-on-its-own).
 
 ### Log
