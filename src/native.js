@@ -45,11 +45,11 @@ function normalizeTree(res, mapRole) {
   if (!res || !Array.isArray(res.nodes)) return res;
   for (const n of res.nodes) {
     const was = n.role;
-    n.role = mapRole(was);
+    n.role = mapRole(was); if (n.multi && n.role === 'AXTextField') n.role = 'AXTextArea'; // GTK and Qt call both "text"
     if (n.subrole === 'AXSecureTextField') n.role = 'AXSecureTextField';
     if (was && n.role !== was && !n.nativeRole) n.nativeRole = was;
   }
-  if (res.focus && res.focus.role) { const was = res.focus.role; res.focus.role = res.focus.secure ? 'AXSecureTextField' : mapRole(was); }
+  if (res.focus && res.focus.role) { const was = res.focus.role; res.focus.role = res.focus.secure ? 'AXSecureTextField' : res.focus.multi && mapRole(was) === 'AXTextField' ? 'AXTextArea' : mapRole(was); }
   return res;
 }
 

@@ -808,6 +808,7 @@ func (s *Screen) tree(r D) D {
 			n.box.X += shifts[o][0]
 			n.box.Y += shifts[o][1]
 		}
+		s.cloak(n, pairs[o].f.coord == 1)
 		d := n.d2()
 		if n.up == nil {
 			p := pairs[o]
@@ -852,6 +853,7 @@ func (s *Screen) tree(r D) D {
 					n.box.X += shifts[0][0]
 					n.box.Y += shifts[0][1]
 				}
+				s.cloak(n, pairs[0].f.coord == 1)
 				focus = n
 			}
 		}
@@ -894,6 +896,9 @@ func (n *Node) d2() D {
 	put("desc", n.desc, 120)
 	put("ident", n.id, 120)
 	put("placeholder", n.hint, 120)
+	if has(n.state, sMulti) && n.role != "password text" {
+		d["multi"] = true // a place for many lines
+	}
 	if n.has {
 		d["x"], d["y"], d["w"], d["h"] = n.box.X, n.box.Y, n.box.W, n.box.H
 	}
@@ -1147,6 +1152,7 @@ func (s *Screen) hit(r D) D {
 		n.box.X += sh[0]
 		n.box.Y += sh[1]
 	}
+	s.cloak(n, h.coord == 1)
 	snap := keepSnap(h)
 	d := n.d2()
 	d["i"], d["snap"] = 0, snap
@@ -1185,6 +1191,7 @@ func (s *Screen) nodeCmd(r D) D {
 			n.box.X += shift[0]
 			n.box.Y += shift[1]
 		}
+		s.cloak(n, h.coord == 1)
 		n.i = i
 		d := n.d2()
 		d["i"] = i

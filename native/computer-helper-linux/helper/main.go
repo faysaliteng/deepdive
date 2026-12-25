@@ -159,7 +159,6 @@ loop:
 		s.giveKeysBack()
 		acting.Unlock()
 	}
-	endWayland()
 }
 
 func answerTo(r D) (res D) {

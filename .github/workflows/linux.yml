@@ -1,0 +1,47 @@
+name: Linux
+# SwoopDive on a real X11 desktop of Ubuntu, with an Intel and an ARM processor: every part of the Linux helper against real apps and whole jobs, then
+# the unit tests. The app itself is built and tried in app.yml.
+on:
+  push:
+    branches: [main, linux]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/computer-helper-linux/helper/go.mod
+          cache-dependency-path: native/computer-helper-linux/helper/go.sum
+      - name: A small desktop
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils mousepad gnome-calculator zenity
+      - run: npm ci --no-audit --no-fund
+      - name: The helper compiles, and its own tests
+        run: |
+          npm run build:helper:linux -- ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+          cd native/computer-helper-linux/helper; go vet .; go test .
+      - name: Real apps
+        run: sh scripts/linux-desk.sh node test/linux-live.js pictures
+      - name: Unit tests
+        if: always()
+        run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-pictures-${{ runner.arch }}
+          path: pictures
+          if-no-files-found: warn
+          retention-days: 5

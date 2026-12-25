@@ -179,6 +179,7 @@ function streamError(raw) {
   const t = String(raw || 'no reason given');
   if (/Windows asks for a permission$/.test(t)) return Object.assign(new Error('Windows asks for a permission just now, and SwoopDive cannot see or answer that. Answer it yourself and start the job again.'), { code: 'locked' });
   if (/(?:screen is locked|display is asleep)$/.test(t)) return Object.assign(new Error(`${t.replace(/^.*(?=the (?:screen|display))/, '').replace(/^t/, 'T')}, so SwoopDive cannot see or do anything. Unlock this computer and start the job again.`), { code: 'locked' });
+  if (/This desktop runs on Wayland|There is no desktop to work on/.test(t)) return Object.assign(new Error(t.slice(t.search(/This desktop runs on Wayland|There is no desktop to work on/))), { code: 'no_desktop' });
   if (/-3801|declined TCC|screen_recording_denied/i.test(t)) return Object.assign(new Error('macOS does not let SwoopDive see the screen. Turn on Screen & System Audio Recording for the app that runs it in System Settings › Privacy & Security, then quit and reopen that app.'), { code: 'no_permission' });
   if (/timed out/.test(t) || (/disabled after repeated failures/.test(t) && !/\((?:exit|spawn|helper)\b/.test(t))) return Object.assign(new Error(`This computer is very busy just now, and SwoopDive's eyes did not answer in time. Try it again in a moment. (${t})`), { code: 'no_stream' });
   if (/disabled after repeated failures|helper (?:exited|did not start|error|binary not found)/.test(t)) return Object.assign(new Error(`SwoopDive's helper, the small program that sees the screen and moves the pointer, does not run on this computer. Quit SwoopDive and open it again; if that does not help, install it anew. (${t})`), { code: 'no_stream' });
@@ -357,6 +358,7 @@ function createLiveLoop(deps = {}) {
     /** Point the capture at the target app's front window (the whole display when no app was named). Follows a moved, resized or new window. */
     async function scopeTo(snap) {
       // A named app that is not there: no picture at all, rather than one of the whole screen.
+      if (r.app && engine && !r.pid && native.platform === 'linux') { const p = await native.ping().catch(() => null); if (p && p.note) throw Object.assign(new Error(p.note), { code: 'no_desktop' }); } // no app opens where SwoopDive can do nothing at all: that is said, not blamed on the app
       if (r.app && engine && !r.pid) throw Object.assign(new Error(`${r.app} did not open, so there is nothing to look at`), { code: 'no_app' });
       const crop = !wide && r.app && snap && snap.windowFrame ? snap.windowFrame : null;
       const pid = !wide && r.app && r.pid ? r.pid : undefined;

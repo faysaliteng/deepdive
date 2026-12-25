@@ -14,7 +14,7 @@ func sessionNote() string {
 	case "none":
 		return "There is no desktop to work on: SwoopDive has to be started inside your desktop session."
 	case "wayland":
-		return waylandNote()
+		return waylandSays
 	}
 	return ""
 }
@@ -46,7 +46,7 @@ func check() (res D) {
 		}
 		missing = append(missing, d)
 	}
-	res = D{"ok": true, "session": sessionKind(), "version": version, "desktop": os.Getenv("XDG_CURRENT_DESKTOP")}
+	res = D{"ok": true, "session": sessionKind(), "version": version, "desktop": os.Getenv("XDG_CURRENT_DESKTOP"), "works": sessionKind() == "x11"}
 	if n := sessionNote(); n != "" {
 		res["note"] = n
 	}
@@ -77,9 +77,6 @@ func check() (res D) {
 				lack("the "+e[0]+" extension of the X server", e[1], "")
 			}
 		}
-	}
-	if sessionKind() == "wayland" {
-		missing = append(missing, waylandMissing()...)
 	}
 	return
 }
