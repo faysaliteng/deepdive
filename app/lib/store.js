@@ -20,17 +20,17 @@ const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p
 /** `shop`: the copy from the Microsoft Store. It has no tick for CAPTCHAs, whatever stands in its file. */
 function createStore({ dir, cipher = null, shop = false }) {
   const at = (f) => path.join(dir, f);
-  const write = (f, data) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${at(f)}.new`; fs.writeFileSync(tmp, data, { mode: 0o600 }); fs.renameSync(tmp, at(f)); };
+  const write = (f, data, sure = false) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${at(f)}.new`; fs.writeFileSync(tmp, data, { mode: 0o600, ...(sure ? { flush: true } : {}) }); fs.renameSync(tmp, at(f)); };
   let refused = false; const unread = new Set();
   const readSealed = (f, none) => {
     if (!cipher || !fs.existsSync(at(f))) return none;
     try { return JSON.parse(cipher.decrypt(fs.readFileSync(at(f), 'utf8'))) || none; } catch (_) { unread.add(f); return none; }
   };
-  const writeSealed = (f, v) => {
+  const writeSealed = (f, v, sure = false) => {
     if (!cipher) return;
     let data; try { data = cipher.encrypt(JSON.stringify(v)); refused = false; } catch (_) { refused = true; return; } // the user said no: it stays in memory
     if (unread.delete(f)) { try { fs.renameSync(at(f), `${at(f)}.unread`); } catch (_) {} }
-    write(f, data);
+    write(f, data, sure);
   };
   const AWAY = { standby: 'standby.bin', watch: 'watch.bin', sounds: 'sounds.bin' }; const away = {}; let settings = { ...DEFAULTS };
   try {
@@ -88,6 +88,8 @@ function createStore({ dir, cipher = null, shop = false }) {
     /** The user's own words on how they want things done. */
     skills: { read: () => readSealed('skills.bin', null), write: (all) => { if (all.skills.length) writeSealed('skills.bin', all); else { unread.delete('skills.bin'); fs.rmSync(at('skills.bin'), { force: true }); } } },
     /** What the user has set up for the time when they cannot answer, with names, addresses and the words that are ready to be said: encrypted, or not kept at all. */
+    /** The plans of the user (schedule.js), sealed like the memory: whom they write to, what, and when. */
+    schedule: { read: () => readSealed('schedule.bin', null), write: (all) => { if (all) { writeSealed('schedule.bin', all, true); if (refused && fs.existsSync(at('schedule.bin'))) throw new Error('the keychain did not let it'); } else { unread.delete('schedule.bin'); fs.rmSync(at('schedule.bin'), { force: true }); } } },
     absent: { read: (k) => (away[k] === undefined ? (away[k] = readSealed(AWAY[k], null)) : away[k]), write: (k, v) => { away[k] = v; if (v) writeSealed(AWAY[k], v); else { unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } }, clear: () => { for (const k of Object.keys(AWAY)) { away[k] = null; unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } } },
     /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory and the skills. */
     reset({ all = false } = {}) {

@@ -88,7 +88,7 @@ async function write(on) {
 async function send() {
   const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } $('t').value = ''; typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
   if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { $('t').value = text; told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
-  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) told(r.why, false, 20000);
+  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
 }
 /**
  * The whole thing can be taken hold of and moved, wherever the mouse is on it, except on a button or in words the user is writing. A press that does not
@@ -108,7 +108,9 @@ $('t').addEventListener('input', () => { typed = true; if (talking) api.call('un
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => { if (auto === (how === 'auto')) return; const r = await api.call('sends', { how }); if (r && r.ok) { sending(how); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
 $('unnote').addEventListener('click', async () => { noted(''); const r = await api.call('unnote'); told(r && r.ok ? 'Forgotten.' : (r && r.error) || 'That did not work.', !(r && r.ok)); });
-$('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); });
+$('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); else if (r.did === 'plan') { agreed(); told(r.why, false, 20000); } });
+/** The yes to a plan needs no job, so nothing else ends the question. */
+const agreed = () => { $('answer').hidden = true; state('Planned', 'good'); };
 $('stop').addEventListener('click', () => (working ? api.call('stop') : api.call('facts', { on: false }))); $('keepList').addEventListener('click', async () => { const r = await api.call('saveFacts'); if (r && !r.no) told(r.ok ? `Saved as ${r.name}.` : r.error || 'That did not work.', !r.ok, 12000); }); $('rest').addEventListener('click', () => api.call('rest', { on: !rests })); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));
 /** Enter sends, Shift and Enter begin a new line. The arrows bring back earlier orders as long as one line stands there; in several lines they move in the text. */
 const single = () => { const c = getComputedStyle($('t')); return $('t').scrollHeight < 2 * parseFloat(c.lineHeight) + parseFloat(c.paddingTop); };
@@ -140,6 +142,14 @@ function watching(e) {
   $('watch-any').textContent = big ? a.any || '' : small ? 'A key, a click or a word from you stops this.' : ''; $('watch-left').textContent = big ? String(e.left) : ''; $('watch-left').hidden = !big; $('watch-fine').textContent = big ? a.fine || 'I am OK' : 'I am OK'; $('watch-help').textContent = a.help || 'I need help'; $('watch-help').hidden = !big; $('watch-line').textContent = a.self || ''; $('watch-line').lang = a.lang || ''; $('watch-line').hidden = !a.self; away();
 }
 
+/** What was planned: twenty seconds before it begins, when it is a reminder, and when it could not be done. */
+let plan = null; let left = 0; const PLAN = { notice: [['Cancel', 'cancel'], ['In 10 minutes', 'later']], remind: [['OK', 'leave', 'yes'], ['In 10 minutes', 'later']], missed: [['Do it now', 'now', 'yes'], ['Leave it', 'leave']], asks: [['Yes, do it now', 'now', 'yes'], ['Leave it', 'leave']], unclear: [['It was done', 'leave', 'yes'], ['Do it again', 'now']], failed: [['OK', 'leave', 'yes'], ['Try again', 'now']], waits: [['Cancel', 'cancel']], speaks: [['Stop', 'stop', 'stop']] };
+function planned(s) {
+  clearInterval(left); const same = plan && s && plan.n === s.n && plan.type === s.type && plan.at === s.at; plan = s || null; $('plan').hidden = !s; if (!s) return; const t1 = Date.now() + (s.in || 0); const title = () => (s.type === 'notice' ? `${s.title}: in ${Math.max(0, Math.round((t1 - Date.now()) / 1000))} s` : s.text || s.title);
+  $('plan').dataset.type = s.type; $('plan-title').textContent = title(); if (s.type === 'notice') left = setInterval(() => { $('plan-title').textContent = title(); }, 500); const line = s.type === 'notice' || s.type === 'asks' ? s.line : ''; $('plan-line').textContent = line; $('plan-line').hidden = !line; if (same) return;
+  $('plan-row').replaceChildren(...PLAN[s.type].map(([text, action, cls = '']) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.addEventListener('click', async () => { const r = action === 'stop' ? await api.call('stop') : await api.call('schedule', { action, n: s.n }); if (r && r.ok === false && r.error) told(r.error, true, 12000); }); return b; }));
+}
+
 function voice(e) {
   const on = e.listening && e.from !== 'win'; const was = talking; talking = on; mic = e; ears = !!e.handsFree; if (on && !was) typed = false;
   $('talk').setAttribute('aria-pressed', String(on)); $('talk').setAttribute('aria-label', on ? 'Done talking' : 'Talk');   if ((on || was) && e.text !== undefined && !typed) { $('t').value = e.final ? '' : e.text; $('t').scrollTop = $('t').scrollHeight; }
@@ -148,16 +158,17 @@ function voice(e) {
 }
 async function look() {
   const s = await api.call('state'); if (!s) return; voiceOn = !!(s.voice && s.voice.usable); ears = !!(s.voice && s.voice.handsFree); name = (s.settings && s.settings.callName) || name; if (s.settings && s.settings.sends) sending(s.settings.sends); $('sends').hidden = !!s.settings && s.settings.approvals === 'ask'; pauseKey = s.settings ? keysOf(s.settings.pauseKey, s.platform) : ''; $('talk').title = !voiceOn ? 'Turn on voice' : ears ? `The microphone is on: say “Hey ${name}”, or click and talk` : 'Click and talk, or hold while you talk'; $('talk').classList.toggle('off', !voiceOn);
-  gifts.show(s.files || {}); if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint(); const [a, b] = await Promise.all(['standby', 'watch'].map((op) => api.call(op, { action: 'state' }))); if (a && a.config) standing({ on: a.on, until: a.config.until, first: true }); if (b && b.phase) watching(b);
+  gifts.show(s.files || {}); if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint(); const [a, b] = await Promise.all(['standby', 'watch'].map((op) => api.call(op, { action: 'state' }))); if (a && a.config) standing({ on: a.on, until: a.config.until, first: true }); if (b && b.phase) watching(b); const p = await api.call('schedule', { action: 'state' }); if (p && p.ok) planned(p.show);
 }
 api.on((e) => {
   if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); return; }
+  if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
   if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; if (!talking) $('t').focus(); } look(); return; }
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
   if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); write(true); return; }
-  if (e.kind === 'voice_did') { if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
+  if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
   if (e.kind === 'files') { gifts.show(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
   if (e.kind === 'sends') { sending(e.sends); return; }

@@ -12,7 +12,7 @@
  *
  * A step that has more to it may be written as JSON, with the fields of swoopdive_step.
  */
-const { readMark } = require('./marks'); const { readKeep } = require('./memory'); const { readSkill } = require('./skills'); const { covered } = require('./addresses');
+const { readMark } = require('./marks'); const { readKeep } = require('./memory'); const { readSkill } = require('./skills'); const { readPlan } = require('./plans'); const { covered } = require('./addresses');
 const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 
 const HANDS = `You write only lines like these, one action per line, no other words, no markdown:
@@ -137,6 +137,7 @@ function readLine(line) {
     case 'mark': { const k = readMark(t); return k ? { steps: [], mark: k } : null; }
     case 'remember': case 'forget': case 'learn': case 'lesson': { const k = readKeep(verb, t); return k ? { steps: [], keep: k } : null; }
     case 'skill': case 'newskill': case 'lastskill': case 'editskill': case 'dropskill': case 'offskill': case 'onskill': { const k = readSkill(verb, t); return k ? { steps: [], skill: k } : null; }
+    case 'plan': { const k = /^(?:add|change|yes|pause|go|now|skip|delete|back|list)\b/i.test(t) ? readPlan(t) : null; return k ? { steps: [], plan: k } : null; }
     case 'tell': return t && !/^(?:\S+\s+)?=/.test(t) ? { steps: [], tell: bare(t).slice(0, 400) } : null;
     case 'quiet': return t ? null : { steps: [], quiet: true };
     case 'facts': return t ? null : { steps: [], facts: true };
@@ -158,7 +159,7 @@ const ROUND = 60; const ENDLESS = 600;
 function createLineReader({ held = null, skill = null, done = null } = {}) {
   let at = done && done.length ? 0 : -1; const key = (s) => JSON.stringify(['action', 'app', 'name', 'combo', 'text'].map((k) => String(s[k] == null ? '' : s[k]).trim().toLowerCase())); const bare = (s) => !s.if && !s.unless && !s.until && !s.press && !s.hold && !s.button && s.on === undefined && !(s.clicks > 1);
   const again = (l) => { if (at < 0) return false; const fits = (k) => l.length && k + l.length <= done.length && l.every((s, i) => bare(s) && key(s) === key(done[k + i])); if (at) { if (fits(at)) { at += l.length; return true; } } else for (let k = 0; k < done.length; k++) if (fits(k)) { at = k + l.length; return true; } at = -1; return false; };
-  let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], skills: [], awaits: false, quiet: false, facts: false, asks: '', yes: null, tells: [], theirs: false, wild: false, held: '', upTo: 0, feed };
+  let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], skills: [], awaits: false, plans: [], quiet: false, facts: false, asks: '', yes: null, tells: [], theirs: false, wild: false, held: '', upTo: 0, feed };
   const round = () => r.from.length >= ROUND && new Set(r.from.slice(-ROUND)).size <= 3;
   function feed(all, over = false) {
     const text = String(all || '');
@@ -166,7 +167,7 @@ function createLineReader({ held = null, skill = null, done = null } = {}) {
       let i = text.indexOf('\n', from); if (i < 0) { if (!over || from >= text.length) break; i = text.length; }
       const line = text.slice(from, i); from = i + 1; const x = readLine(line); if (line.trim()) lines++; if (lines > ENDLESS) { r.wild = true; r.upTo = i - line.length; break; }
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
-      if (x && x.tell && !r.end) { r.tells.push(x.tell); continue; } if (r.awaits) continue; if (x && x.skill) { if (!skill) { r.odd.push(line.trim()); continue; } r.skills.push(x.skill); r.awaits = !r.end && !!skill(x.skill); continue; } if (x && (x.quiet || x.facts || x.asks || x.yes)) { r.quiet = r.quiet || !!x.quiet; r.facts = r.facts || !!x.facts; r.asks = x.asks || r.asks; r.yes = x.yes || r.yes; continue; } if (r.end) { if (x && x.keep) { r.keeps.push(x.keep); continue; } if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
+      if (x && x.plan) { r.plans.push(x.plan); continue; } if (x && x.tell && !r.end) { r.tells.push(x.tell); continue; } if (r.awaits) continue; if (x && x.skill) { if (!skill) { r.odd.push(line.trim()); continue; } r.skills.push(x.skill); r.awaits = !r.end && !!skill(x.skill); continue; } if (x && (x.quiet || x.facts || x.asks || x.yes)) { r.quiet = r.quiet || !!x.quiet; r.facts = r.facts || !!x.facts; r.asks = x.asks || r.asks; r.yes = x.yes || r.yes; continue; } if (r.end) { if (x && x.keep) { r.keeps.push(x.keep); continue; } if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
       if (r.theirs && !(x && (x.note || x.keep || x.end))) continue; // what comes after their turn is only known when they have had it
       if (r.stuck && !(x && (x.note || x.keep))) continue; // a mark behind a line that was not done says nothing
       if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { if (r.theirs) continue; r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else if (x.keep) r.keeps.push(x.keep); else {

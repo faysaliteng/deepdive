@@ -18,6 +18,16 @@ const SYSTEM = /^(?:system settings|system preferences|systemeinstellungen|setti
 const hostOf = (u) => { try { return new URL(/^[a-z]+:/i.test(u) ? u : `https://${u}`).host.toLowerCase().replace(/^www\./, ''); } catch (_) { return ''; } };
 const same = (a, b) => { const x = plain(a).replace(/\.(?:app|exe)$/, ''); const y = plain(b).replace(/\.(?:app|exe)$/, ''); return !!x && (x === y || x.endsWith(` ${y}`) || y.endsWith(` ${x}`)); };
 
+/** The number that is put together on a dial, one key at a time, or stands in a field, is looked at before the call: what of it nobody may call by machine, or ''. */
+function createDial(barred) {
+  let dials = '';
+  return function shut(cmd, combo, label, command, focused, elements) {
+    const key = cmd === 'key' && /^[\d*#+]$/.test(combo) ? combo : ['click', 'press'].includes(cmd) && /^[\d*#+](?:\s*,?\s*[\p{L}]{1,4}(?:\s*[\p{L}]{1,4})*)?$/u.test(label) ? label[0] : ''; if (key) { dials = `${dials}${key}`.slice(-24); return ''; }
+    if (cmd === 'type') { const t = String(command.text || '').trim(); if (barred(t)) return t; if (/^[\d*#+\s()-]+$/.test(t)) dials = `${dials}${t}`.slice(-24); return ''; }
+    const goes = ['click', 'press', 'double'].includes(cmd) ? calls(label) || barred(label) : cmd === 'key' && /^(?:return|enter)$/.test(combo); if (!goes) return ''; const had = dials; dials = ''; if (barred(label) && calls(label)) return label; if (barred(had)) return had; const f = [focused, ...elements].find((e) => e && isField(e) && barred(e.value)); return f ? String(f.value) : cmd !== 'key' && barred(label) ? label : '';
+  };
+}
+
 /**
  * @param {object} o
  * @param {object[]} o.people  { name, also: [other spellings, addresses, numbers] }
@@ -30,14 +40,8 @@ const same = (a, b) => { const x = plain(a).replace(/\.(?:app|exe)$/, ''); const
  * @param {number} [o.most]    so many messages in one job
  */
 function createFence({ people = [], apps = [], pages = [], may = {}, most = 3, first = null, from = null, barred = null } = {}) {
-  const refused = []; const typed = []; let sent = 0; let picks = false; let dials = ''; const hosts = pages.map((p) => hostOf(p)).filter(Boolean); const onPage = (url) => { const h = hostOf(url); return !!h && hosts.includes(h); };
+  const refused = []; const typed = []; let sent = 0; let picks = false; const shut = barred ? createDial(barred) : null; const hosts = pages.map((p) => hostOf(p)).filter(Boolean); const onPage = (url) => { const h = hostOf(url); return !!h && hosts.includes(h); };
   const no = (what, why) => { if (!refused.some((r) => r.what === what && r.why === why)) refused.push({ what, why }); return `The user is away and has not allowed this: ${why} Do not try it another way. Leave it, tell the person that you pass it on to the user, and write a tell line that says what waits for the user.`; };
-  /** The number that is put together on a dial, one key at a time, or stands in a field, is looked at before the call. */
-  function shut(cmd, combo, label, command, focused, elements) {
-    const key = cmd === 'key' && /^[\d*#+]$/.test(combo) ? combo : ['click', 'press'].includes(cmd) && /^[\d*#+](?:\s*,?\s*[\p{L}]{1,4}(?:\s*[\p{L}]{1,4})*)?$/u.test(label) ? label[0] : ''; if (key) { dials = `${dials}${key}`.slice(-24); return ''; }
-    if (cmd === 'type') { const t = String(command.text || '').trim(); if (barred(t)) return t; if (/^[\d*#+\s()-]+$/.test(t)) dials = `${dials}${t}`.slice(-24); return ''; }
-    const goes = ['click', 'press', 'double'].includes(cmd) ? calls(label) || barred(label) : cmd === 'key' && /^(?:return|enter)$/.test(combo); if (!goes) return ''; const had = dials; dials = ''; if (barred(label) && calls(label)) return label; if (barred(had)) return had; const f = [focused, ...elements].find((e) => e && isField(e) && barred(e.value)); return f ? String(f.value) : cmd !== 'key' && barred(label) ? label : '';
-  }
   /** Is this where somebody else puts things? */
   const theirs = (app, web, url) => !from || (from.page ? web && (!hostOf(url) || hostOf(url) === hostOf(from.page)) : same(from.app, (app && app.name) || ''));
   /** A file that somebody sent, taken hold of. The row of a person whose chat is not open yet may tell of a file in it: that opens the chat. The user's own files are chosen after "Attach", when they have allowed it. */
@@ -70,7 +74,7 @@ function createFence({ people = [], apps = [], pages = [], may = {}, most = 3, f
     if (verdict.verdict === 'deny') return ''; // the other rules say why
     if (verdict.verdict === 'handover' || /secure|captcha/.test(String(verdict.rule || '')) || (cmd === 'type' && focused && focused.secure) || (element && element.secure)) return no(label || 'fill in a password or a code', 'passwords, codes and checks are only for the user.');
     const file = theirs(app, web, url) ? brought(cmd, combo, element, focused, elements || []) : ''; if (file) return no(file.slice(0, 100), 'files that somebody sent are not opened or saved while the user is away.');
-    const line = barred && may.calls ? shut(cmd, combo, label, command, focused, elements || []) : ''; if (line) return no(`call ${line.slice(0, 40)}`, 'the line of a public emergency service is never called by a machine on its own.');
+    const line = shut && may.calls ? shut(cmd, combo, label, command, focused, elements || []) : ''; if (line) return no(`call ${line.slice(0, 40)}`, 'the line of a public emergency service is never called by a machine on its own.');
     if (['click', 'double', 'press', 'right'].includes(cmd)) {
       if (/link/i.test(`${element && element.kind} ${element && element.role}`) && /^(?:https?:|www\.)|\.[a-z]{2,}\//i.test(label) && !onPage(label)) return no(`open ${label.slice(0, 80)}`, 'links that somebody sent are not opened while the user is away.');
       if (goes !== 'send' && theirs(app, web, url) && linked(element, elements || [])) return no(`open ${label.slice(0, 80) || 'a link'}`, 'links that somebody sent are not opened while the user is away.');
@@ -92,4 +96,4 @@ function createFence({ people = [], apps = [], pages = [], may = {}, most = 3, f
   }
   return { check, refused: () => refused.map((r) => ({ ...r })), typed: () => typed.slice(), sent: () => sent };
 }
-module.exports = { createFence, hostOf, same, END };
+module.exports = { createFence, createDial, hostOf, same, END };

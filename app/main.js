@@ -138,7 +138,7 @@ function toggleBar() { if (box.isVisible() && (writes || testFile)) hideBar(); e
 /** What opening the app shows: the bar; the window as long as something is missing for the first job, or when the bar is there already. */
 function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || v.access.some((x) => x.needed && !x.on) || (box.isVisible() && !service.busy())) showWindow(); else showBar(); }).catch(showWindow); }
 /** Between jobs the bar stays, to write or talk to, unless the user wants it gone. In a talk it stays until they close it. */
-const lasts = () => store.settings().boxStays || !!(service && service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(voice && voice.on() && store.settings().voiceStay);
+const lasts = () => store.settings().boxStays || !!(service && service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service && service.schedule && service.schedule.show()) || !!(voice && voice.on() && store.settings().voiceStay);
 function hideSoon(ms) { clearTimeout(hiding); if (lasts()) return; hiding = setTimeout(() => { if (box.isVisible() && !writes && !service.busy() && !service.holds() && !picking && !service.facts() && !voice.status().listening) hideBar(); }, ms); } // a file that lies there waits for its words
 
 let pressed = 0; let letGo = null; let rests = false; // the user has paused the job
@@ -163,7 +163,7 @@ const told = (e) => {
 const tell = (e) => {
   if (absent && ['sound', 'speak', 'hush'].includes(e.kind)) hears.own(absent.speaks(e)); // what SwoopDive says itself is no part of a call or a talk
   if (e.kind === 'sound') { if (win && !win.isDestroyed()) win.webContents.send('event', e); toBoxWindow({ kind: 'talks', on: true }); return; } // our own voice: the main window plays it, the ring on the bar shows it
-  told(e); if (e.kind === 'voice_passed') return; toBox(e); if (e.kind === 'step') return; if (win && !win.isDestroyed()) win.webContents.send('event', e); if (voice && !e.away) voice.aloud(e); if (e.kind === 'watch') { askLoud(!!e.on && ['asks', 'loud'].includes(e.phase)); if (e.on && ['calls', 'over'].includes(e.phase) && !box.isVisible()) showBar(true); } if (e.kind === 'standby' && (e.on ? !box.isVisible() : e.report)) showBar(true); if (['started', 'idle', 'rests'].includes(e.kind)) { rests = e.kind === 'rests' && e.on; menus(); setKeys(); }
+  told(e); if (e.kind === 'voice_passed') return; toBox(e); if (e.kind === 'step') return; if (win && !win.isDestroyed()) win.webContents.send('event', e); if (voice && !e.away) voice.aloud(e); if (e.kind === 'watch') { askLoud(!!e.on && ['asks', 'loud'].includes(e.phase)); if (e.on && ['calls', 'over'].includes(e.phase) && !box.isVisible()) showBar(true); } if (e.kind === 'standby' && (e.on ? !box.isVisible() : e.report)) showBar(true); if (e.kind === 'schedule') { if (e.text && !box.isVisible()) showBar(true); if (e.text && e.show && e.show.type === 'remind') shell.beep(); if (!e.show && !service.busy() && !writes) hideSoon(e.text ? 20000 : 4000); return; } if (['started', 'idle', 'rests'].includes(e.kind)) { rests = e.kind === 'rests' && e.on; menus(); setKeys(); }
   if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); return; } if (service.busy() || writes) return;
   if (e.kind === 'voice_did' && e.did === 'bye') hideSoon(300); else if (e.kind === 'voice_did' && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error)) hideSoon(e.error ? 8000 : 3000);
 };
@@ -295,7 +295,7 @@ else {
     const heard = require('./lib/hear-window').createHearWindow({ electron: require('electron'), onSound: (x) => hears.hear(x), onOver: (why) => hears.lost(why) }); const one = require('./lib/one-ear').createOneEar(); // one window for the sound of the computer, and only one thing that listens, the microphone among them
     hears = require('./lib/hear').createHear({ one, models, settings: () => store.settings(), spawn: ears, sound: (fake && fake.computerSound && fake.computerSound((x) => hears.hear(x))) || ((on) => heard.open(on)) });
     absent = require('./lib/absent-host').createAbsentHost({ electron: require('electron'), ear: hears.line('call'), mouth: () => mouth, voice: () => voice, service: () => service });
-    service = require('./lib/service').createService({ absent: absent.options,
+    service = require('./lib/service').createService({ absent: absent.options, schedule: absent.plans,
       hear: hears.line('facts'), reader, core: require(CORE), store, shop: SHOP, cipher: seal, dir, peek: require('./lib/peek').createPeek({ BrowserWindow, session, nativeImage }), emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
@@ -316,11 +316,12 @@ else {
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'facts', 'saveFacts', 'unnote'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'schedule', 'facts', 'saveFacts', 'unnote'].includes(op)) return { ok: false, error: 'not allowed' };
       if (float && ['watch', 'standby'].includes(op) && !['ok', 'help', 'stop', 'state'].includes(payload && payload.action)) return { ok: false, error: 'not allowed' }; // it answers and ends, the setting up is in the window
+      if (float && op === 'schedule') { const { action, n } = payload || {}; if (action === 'state') return service.call('schedule', { action }).then((r) => ({ ok: r.ok, show: r.show })); return ['cancel', 'later', 'now', 'leave'].includes(action) ? service.call('schedule', { action, n }) : { ok: false, error: 'not allowed' }; }
       if (['run', 'tell', 'yes', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar';
       if (float) {
-        if (op === 'window') { if (writes) write(false, true); showWindow(); if (payload && ['standby', 'emergency'].includes(payload.page)) win.webContents.send('event', { kind: 'goto', page: payload.page }); return { ok: true }; }
+        if (op === 'window') { if (writes) write(false, true); showWindow(); if (payload && ['standby', 'emergency', 'schedule'].includes(payload.page)) win.webContents.send('event', { kind: 'goto', page: payload.page }); return { ok: true }; }
         if (op === 'settings') { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page: 'settings' }); return { ok: true }; }
         if (op === 'sends') return service.call('set', { sends: payload && payload.how === 'auto' ? 'auto' : 'ask' }); // the one setting it may change
         if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); return { ok: true }; } // it never listens on unseen; the list is in the history

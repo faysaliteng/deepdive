@@ -620,6 +620,24 @@ one only helps when a button is not found. You set it up under *Emergency*, in o
 
 **Tested** with a made-up clock, made-up people and a made-up app only: no answer, busy, nobody there, a sleeping computer, a closed app. It has not made a real call yet. Use *Practice run*, which does everything but the call and the message, and then make one test call with somebody who knows about it.
 
+### Plans: at another time, once or again and again (coming with 0.11.0)
+
+This is not in the version you can download today.
+
+"Write Anna on Signal tomorrow at 8:15 in the morning: Good luck!" "Every weekday at 7:30 remind me of my tablets." "Call the garage on Tuesday at four in the afternoon." Write it or say it, in your language. SwoopDive can remind you, send a message or a mail, start a call, say your words in one, or do another job at that time:
+once, every day, on chosen weekdays, every month or year, or every few minutes or hours, with an end if you want one. "Make it half past nine", "not on Friday", "pause that", "forget it" change it again, and the page *Schedule* does the same by hand.
+
+- **The date is worked out by the program, never by the AI.** It reads back weekday, date, time, person and words before anything counts. When something does not go together (Friday the 2nd, when the 2nd is a Saturday), has passed, does not exist or is open ("at 8", "next Friday"), it asks.
+- **What goes out is what you agreed to:** this person, these words, this time, once. If the chat, the name or the words are different then, it stops and asks. In *Auto* it plans without that question.
+- **Never twice.** Before it begins, it notes that on your computer. If it falls over in the middle, it tells you that it is not clear whether it was sent, and does not repeat it by itself. When the computer was off or asleep, it does the job if it is no more than ten minutes late, and otherwise asks you whether it still should.
+- **A notice comes 20 seconds before,** with *Cancel* and *In 10 minutes*.
+- **Paying, deleting and passwords always wait for you,** also in *Auto*. Public emergency numbers are never called. If it speaks in a call, it begins by saying that an AI assistant speaks; it says your words twice and does not hear the answer.
+
+The computer has to be on, awake and unlocked at that time, online for what goes out, and SwoopDive open; you can let it open when you sign in. The plans are encrypted on your computer. With a live voice key (OpenAI Realtime, Gemini Live) you add plans on the page only, not by words. A file that you give it is not kept with a plan.
+
+**Tested** with a made-up clock: both changes of the clocks, several time zones, short months, 29 February, a sleeping computer, and a crash at every point where it writes something down. With Claude Sonnet, 194 made-up orders in 24 languages: 185 were planned, changed, deleted or asked about exactly as they should be on the first try. Of the
+other nine, four asked once more or did nothing where it was clear, one looked through the apps before it asked, one lost the subject of a mail, two set a time that should have been asked about, and one planned a detour instead of leaving out a day. After repairs 188 of the 194 were right. **Not tested:** a planned message, mail or call in a real app, real people, and Windows.
+
 ### Fact check while somebody talks, and lessons (coming with 0.11.0)
 
 This is not in the version you can download today.
@@ -1001,6 +1019,7 @@ src/                perception (ax-snapshot, grounding, perceive, watch, web), t
 src/mcp.js          the MCP server for Claude (with caller-session, dialog and badge)
 src/claude-lines.js   jobs through the Claude Code of this computer; src/cli-lines.js through Codex, Grok and others; src/chat-driver.js through any AI service; src/line-driver.js the flow both share,
                     src/hand-lines.js its language, src/screen-stream.js the screen as a text that goes on
+src/schedule.js     when a plan is due; src/plans.js what the AI writes for one; src/planned.js what a planned job may do
 src/sending.js      asks before it sends or buys; src/memory.js what it remembers; src/secrets.js covers passwords, codes and card numbers
 scripts/speed.js    the speed test: npm run speed
 bench/              the random test and its pages: npm run bench
