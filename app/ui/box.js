@@ -86,7 +86,7 @@ async function write(on) {
 async function send() {
   const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } $('t').value = ''; typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
   if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { $('t').value = text; told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
-  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) told(r.why, false, 20000);
+  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
 }
 /**
  * The whole thing can be taken hold of and moved, wherever the mouse is on it, except on a button or in words the user is writing. A press that does not
@@ -105,7 +105,9 @@ for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').a
 $('t').addEventListener('input', () => { typed = true; if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => { if (auto === (how === 'auto')) return; const r = await api.call('sends', { how }); if (r && r.ok) { sending(how); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
-$('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); });
+$('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); else if (r.did === 'plan') { agreed(); told(r.why, false, 20000); } });
+/** The yes to a plan needs no job, so nothing else ends the question. */
+const agreed = () => { $('answer').hidden = true; state('Planned', 'good'); };
 $('stop').addEventListener('click', () => (working ? api.call('stop') : api.call('facts', { on: false }))); $('keepList').addEventListener('click', async () => { const r = await api.call('saveFacts'); if (r && !r.no) told(r.ok ? `Saved as ${r.name}.` : r.error || 'That did not work.', !r.ok, 12000); }); $('rest').addEventListener('click', () => api.call('rest', { on: !rests })); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));
 /** Enter sends, Shift and Enter begin a new line. The arrows bring back earlier orders as long as one line stands there; in several lines they move in the text. */
 const single = () => { const c = getComputedStyle($('t')); return $('t').scrollHeight < 2 * parseFloat(c.lineHeight) + parseFloat(c.paddingTop); };
@@ -163,7 +165,7 @@ api.on((e) => {
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
   if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); write(true); return; }
-  if (e.kind === 'voice_did') { if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
+  if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
   if (e.kind === 'files') { gifts.show(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
   if (e.kind === 'sends') { sending(e.sends); return; }
