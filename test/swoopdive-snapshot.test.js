@@ -139,3 +139,14 @@ test('a program that hangs is named as such to the AI, with its window and nothi
   assert.match(screenWords({ snapshot: s, frame: { width: 800, height: 600, scale: 1 } }).text, /In front: Books, window "Books", from 10,10 to 410,310\. It does not answer: this program hangs\./);
   const well = S.buildSnapshot({ ...raw, silent: undefined }, {}); assert.ok(!('silent' in well)); assert.doesNotMatch(S.renderSnapshot(well), /hangs/);
 });
+
+test('snapshot: a password field that is scrolled out of view is known by its name, and nothing of what is in it is told', () => {
+  const raw = { snap: 's2', app: { name: 'Fake', pid: 7 }, focusedWindow: 'Checkout', nodes: [
+    { i: 0, p: -1, d: 0, role: 'AXWindow', title: 'Checkout', x: 0, y: 0, w: 800, h: 600 },
+    { i: 1, p: 0, d: 1, role: 'AXScrollArea', x: 0, y: 80, w: 800, h: 520 },
+    { i: 2, p: 1, d: 2, role: 'AXTextField', title: 'Name', x: 20, y: 100, w: 300, h: 30 },
+    { i: 3, p: 1, d: 2, role: 'AXTextField', subrole: 'AXSecureTextField', title: 'Security code', value: '739', x: 20, y: 900, w: 300, h: 30 },
+    { i: 4, p: 1, d: 2, role: 'AXTextField', subrole: 'AXSecureTextField', value: '8264', x: 20, y: 950, w: 300, h: 30 },
+  ] };
+  const snap = S.buildSnapshot(raw); assert.deepStrictEqual(snap.away.map((e) => e.label), ['Security code']); assert.ok(!/739|8264/.test(JSON.stringify(snap)));
+});
