@@ -773,6 +773,8 @@ run it did not say on the next day where they had stopped. No child has learned 
 
 ### It hears while it works
 
+New in 0.12, tried on the Mac so far, and good for one thing at a time.
+
 "Listen to the voice message and do what it says." "Do what my colleague asks for in the call." In such a job SwoopDive hears what the computer plays, and what is said reaches your AI in pieces, while the speaker still goes on, with what stood on the screen when they began. A correction ("no, the other one") calls off what is under way.
 
 - **What can be foreseen is made ready before it is said.** Your AI writes, for example, *when heard pause: press space*. From then on SwoopDive does that by itself, without asking the AI again. "Don't pause" or "he said pause" does not set it off: then the AI is asked.
@@ -781,6 +783,8 @@ run it did not say on the next day where they had stopped. No child has learned 
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes a picture of the moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
+- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had 326 and 231 of 1000 points in one run each; Skydive has 994 and 972 there. So it is not reliable when words and pictures follow each other every second.
+- **Not proven in live jobs:** tunes and beats, whole voice messages, calls and dictation, and hearing during a job on Windows and Linux. When the computer is very busy it can fall behind by many seconds.
 
 ### Games and other long jobs
 
