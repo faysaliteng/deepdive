@@ -274,17 +274,19 @@
       <p class="soft how" id="approvals-how"></p>
       <label id="sends-row">Before something goes out or costs money<select id="sends"><option value="ask">Ask first</option><option value="auto">Auto</option></select></label>
       <p class="soft how" id="sends-how"></p>
-      <label>Mouse<select id="mode"><option value="drive">Uses the real mouse and keyboard</option><option value="background">Leaves the mouse to you where the app allows it</option></select></label>
+      <label>Mouse<select id="mode"><option value="drive">Its own pointer, beside your mouse</option><option value="background">In the background, where the app allows it</option></select></label>
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
       <label class="tick"><input type="checkbox" id="show-box"> While it works, the bar goes to the right side and shows what is done and what comes next</label>
       <label class="tick"><input type="checkbox" id="box-stays"> Keep the floating bar on the screen, to write or talk to</label>
+      <label>Keep this computer awake<select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label>
+      <p class="soft how" id="awake-how"></p>
       <label class="tick" id="login-row"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
       <label class="tick" id="captcha-row"><input type="checkbox" id="captcha"> Allow SwoopDive to solve CAPTCHAs (“I am not a robot”)</label>
       <p class="soft" id="captcha-note">When this is off, SwoopDive stops at such a check, you do it yourself, and it goes on. Many websites do not allow programs to do it. If SwoopDive is connected to Claude, restart Claude after a change.</p>
     </div>
     <div id="yes-row" class="card" hidden><p>You said yes: while a job runs, the AI you chose gets pictures of your screen and the words on it.</p><button id="unyes">Take it back</button></div>
     <p class="soft"><a href="https://swoopdive.com/privacy.html" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://swoopdive.com/support.html" target="_blank" rel="noreferrer">Help</a></p>
-    <p>To stop a job at any time, press Esc twice. Using the mouse or keyboard yourself pauses it.</p>
+    <p>To stop a job at any time, press Esc twice. You can move your mouse as you like. SwoopDive waits only while you click or type where it is working (on Windows: anywhere), and then it goes on by itself.</p>
     <h2>Keyboard shortcuts</h2>
     <p>They work in every app. Click a field and press the keys you want; Backspace turns that shortcut off.</p>
     <div class="card form">
@@ -338,7 +340,7 @@
     <h2>Factory settings</h2>
     <p>Puts every setting back to how it was on the first day. Your AI and its key, saved jobs, history, memory and skills stay.</p>
     <div class="row" id="reset-row"></div>
-    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, log, memory, skills and voice from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
+    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
   </section>
 </main>
 <div id="note" role="status" dir="auto" hidden></div>

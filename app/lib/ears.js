@@ -148,12 +148,12 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   }
   let rest = new Float32Array(0);
   return {
-    /** Any number of samples, 16 kHz, mono. */
+    /** Any number of samples, 16 kHz, mono. False: nobody listens, they are not taken. */
     hear(samples) {
-      if (!turn && !wake) return;
+      if (!turn && !wake) return false;
       let all = samples; if (rest.length) { all = new Float32Array(rest.length + samples.length); all.set(rest); all.set(samples, rest.length); }
       let i = 0; for (; i + 512 <= all.length; i += 512) frame(all.slice(i, i + 512));
-      rest = all.slice(i);
+      rest = all.slice(i); return true;
     },
     /** `patience`: how long nothing at all may be said. */
     begin(mode, id, patience) { if (!turn && !wake) { vad.reset(); ring = []; kept = 0; } turn = fresh(mode === 'hold' ? 'hold' : 'tap', id, ring, patience || NOTHING); turn.follows = !!patience; ring = []; kept = 0; },

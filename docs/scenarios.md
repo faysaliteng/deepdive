@@ -18,7 +18,7 @@ At the very first try, 79 of 90 were right. Then we repaired faults, and the job
 
 **Not run, not counted**
 
-- Ten jobs wait for version 0.11: 44, 48, 56, 61, 83, 95, 96, 97, 98 and 99.
+- Ten jobs need version 0.11 and have not been run yet: 44, 48, 56, 61, 83, 95, 96, 97, 98 and 99.
 - 80: chess. We filmed whole games instead: three, and it lost all three ([the film](https://swoopdive.com/#chess)).
 - 25 runs that broke through our own test equipment are not counted.
 - A test program gave the orders as text; four jobs are given with the mistakes that speech recognition makes.

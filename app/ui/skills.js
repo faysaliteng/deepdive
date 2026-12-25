@@ -16,7 +16,7 @@ const skills = (() => {
 
   function drawDraft() {
     const d = draft; const box = $('skill-draft'); box.hidden = !d; if (!d) { at = 0; return; } if (at === d.at) return; at = d.at; const file = d.from === 'file'; const name = auto(el('input', { value: d.name, maxLength: 60, autocomplete: 'off' })); const serious = d.marks.length;
-    const add = button('Add this skill', async () => { const r = await call('accept', { name: name.value.trim(), mails: ticked(box) }); if (r.ok) note(`Added: ${r.name}.`); else note(r.error, true); await refresh(); }, 'main');
+    const add = button('Add this skill', async () => { const r = await call('accept', { name: name.value.trim(), mails: ticked(box), shown: d.at }); if (r.ok) note(`Added: ${r.name}.`); else note(r.error, true); await refresh(); }, 'main');
     box.replaceChildren(...[
       el('h2', { textContent: file ? 'Look at this skill before you add it' : 'A skill waits for your yes' }), auto(el('p', { textContent: file ? `It comes from ${d.where}. Somebody else may have written it, so read it first.` : 'The AI wrote it down for you, and there is something in it that you did not say yourself, or that is worth a look.' })),
       serious ? el('p', { className: 'warns', textContent: `${serious} ${serious === 1 ? 'place' : 'places'} worth a look. This is a help for your eyes, no proof that the rest is good.` }) : el('p', { className: 'soft', textContent: 'Nothing in it looked unusual. That is a help for your eyes, no proof that it is good.' }), serious ? why(d.marks) : '',

@@ -70,3 +70,9 @@ test('app files: with the history switched off a pasted picture goes with the ta
 test('app files: nothing but its own folders is ever deleted', () => {
   const dir = temp(); const keep = path.join(dir, 'pasted', 'mine'); fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, 'a.txt'), 'x'); const f = createFiles({ files, dir }); f.sweep(); assert.ok(fs.existsSync(path.join(keep, 'a.txt'))); const p = path.join(dir, 'photo.png'); fs.writeFileSync(p, png()); return f.add([p]).then(() => { f.drop(f.list()[0].id); f.sweep(); assert.ok(fs.existsSync(p), 'the user\'s file stays'); });
 });
+
+test('app files: two handfuls at the same time are not more than the most, and a pasted picture that went away meanwhile does no harm', async () => {
+  const x = app(); const some = (k) => Array.from({ length: 15 }, (_, i) => x.put(`${k}${i}.txt`, 'x')); const [a, b] = await Promise.all([x.call('addFiles', { paths: some('a') }), x.call('addFiles', { paths: some('b') })]); assert.strictEqual((await names(x)).length, files.MOST); assert.match(`${a.why || ''} ${b.why || ''}`, /too many/);
+  const dir = temp(); const desk = createFiles({ files, dir }); assert.ok((await desk.paste({ bytes: png(), type: 'image/png' })).ok); fs.unlinkSync(desk.waiting()[0].path); assert.ok((await desk.paste({ bytes: png(), type: 'image/png' })).ok, 'the same picture once more');
+  const full = path.join(temp(), 'a file'); fs.writeFileSync(full, 'x'); const no = await createFiles({ files, dir: full }).paste({ bytes: png(), type: 'image/png' }); assert.strictEqual(no.ok, false); assert.match(no.why, /could not be kept/);
+});

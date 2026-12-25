@@ -41,14 +41,16 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
   const say = (me, o) => { const l = JSON.stringify(o); const pics = l.split('"type":"image"').length - 1; me.size += l.length > 40000 ? 6000 * Math.max(1, pics) : l.length; me.c.stdin.write(`${l}\n`); }; // a picture is long, but costs little
   const taken = () => { const me = ready && !ready.gone ? ready : start(); if (me === ready) ready = null; clearTimeout(me.timer); return me; };
 
-  /** One question and its answer. An answer that nobody wants any more is broken off; the next question waits until that has happened. */
+  /** One question and its answer. An answer that nobody wants any more is broken off; the next question waits until that has happened. The program writes that down as
+   *  "interrupted by user", and the AI ended a job with "I stopped because you interrupted": so it is told who it was. */
+  const OURS = '(SwoopDive broke off your last answer itself, because the screen had changed. The user has not interrupted anything. The job goes on.)';
   function turn(me, content, signal, grow, begun = null, count = null) {
     let done; let fail; const t = { text: '', stop: '', used: null }; me.free = new Promise((r) => { t.free = r; }); me.turn = t; let timer = null; let mute = null;
     const answer = new Promise((yes, no) => { done = yes; fail = no; });
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => t.lost(new Error(`${name === 'Claude Code' ? 'Claude' : name} did not answer.`)), silentMs); };
     const word = () => { clearTimeout(mute); mute = setTimeout(() => t.lost(new Error(`${name === 'Claude Code' ? 'Claude' : name} did not answer: it was busy for ${Math.round(wordlessMs / 60000)} minutes without writing a word.`)), wordlessMs); };
     const kept = () => !!(signal.reason && signal.reason.kept); // broken off, but what came until then was carried out
-    let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (!me.gone) say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, kept() ? 0 : 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
+    let cut = null; const off = () => { fail(signal.reason || new Error('broken off')); cut = setTimeout(() => { if (me.gone) return; me.broke = true; say(me, { type: 'control_request', request_id: `r${now()}`, request: { subtype: 'interrupt' } }); }, kept() ? 0 : 1200); if (cut.unref) cut.unref(); }; // a short answer is over sooner than it is broken off
     const rest = () => { clearTimeout(timer); clearTimeout(mute); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim() && !kept()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
     t.lost = (e) => { fail(e); rest(); };
     t.hear = (m) => {
@@ -62,7 +64,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
     };
     if (signal.aborted) { fail(signal.reason || new Error('broken off')); rest(); return answer; }
     const want = me.want || effort; if (want !== (me.effort || effort)) { me.effort = want; say(me, { type: 'control_request', request_id: `e${now()}`, request: { subtype: 'apply_flag_settings', settings: { effortLevel: want } } }); } // the same talk goes on; a Claude Code that does not know this only says so
-    signal.addEventListener('abort', off, { once: true }); alive(); word(); say(me, { type: 'user', message: { role: 'user', content } }); return answer;
+    signal.addEventListener('abort', off, { once: true }); alive(); word(); const own = me.broke ? OURS : ''; me.broke = false; say(me, { type: 'user', message: { role: 'user', content: !own ? content : typeof content === 'string' ? `${own}\n${content}` : [{ type: 'text', text: own }, ...content] } }); return answer;
   }
 
   /** The talk of one job. The process keeps what has been said; here stands only what goes out next. */

@@ -70,7 +70,8 @@ function createSchedule(o) {
   function tick() {
     if (closed) return; timer.clear(clock); const T = now(); let next = TICK;
     try {
-      moved(); if (cur && cur.phase === 'notice' && T >= cur.until) { const c = cur; const b = o.busy() || locked; if (b) { cur = null; } else begin(c); }
+      // The twenty seconds are over. What has come between them and the work meanwhile counts: another job, a call of the user, a yes that does not hold any more, a computer that fell asleep.
+      moved(); if (cur && cur.phase === 'notice' && T >= cur.until) { const c = cur; cur = null; if (!inTheWay(c.t) && !book.waits(c.t) && T - c.until <= GRACE) begin(c); }
       for (const w of look()) {
         if (w.t.kind === 'remind') { if (w.asked) { delete w.t.now; w.key = w.t.last; } remind(w.t, w, T - w.at > 60000 && !w.asked); continue; }
         if (!w.asked && book.waits(w.t)) { if (T < w.at) continue; w.t.last = w.key; delete w.t.later; held.delete(w.t.n); noted(w.t, 'asks', w.at, 'You had not said yes to it.'); card(w.t, 'asks', w.at); over(w.t); safe(); tell({ text: textOf(w.t), lang: 'en' }); continue; }
@@ -79,7 +80,7 @@ function createSchedule(o) {
       }
       for (const n of [...held.keys()]) { const t = book.get(n); if (!t || t.state !== 'on') held.delete(n); } if (book.tidy()) changed();
     } catch (e) { emit({ at: T, kind: 'schedule', show: null, failed: line((e && e.message) || e, 200) }); }
-    ticked = T; if (cur && cur.phase === 'notice') next = Math.min(next, Math.max(50, cur.until - T)); let soon1 = Infinity; for (const t of book.list()) { if (t.state !== 'on') continue; const x = t.later ? { at: t.later } : due(t); if (x) { const at = x.at - (t.kind === 'remind' ? 0 : NOTICE); soon1 = Math.min(soon1, x.at); if (at > T) next = Math.min(next, at - T); } }
+    ticked = T; if (cur && cur.phase === 'notice') next = Math.min(next, Math.max(50, cur.until - T)); let soon1 = Infinity; try { for (const t of book.list()) { if (t.state !== 'on') continue; const x = t.later ? { at: t.later } : due(t); if (x) { const at = x.at - (t.kind === 'remind' ? 0 : NOTICE); soon1 = Math.min(soon1, x.at); if (at > T) next = Math.min(next, at - T); } } } catch (_) {} // whatever is wrong with one of them, the clock goes on
     const stay = !!cur || held.size > 0 || soon1 - T < 180000; if (stay !== awake && o.awake) { awake = stay; o.awake(stay); } tell(); clock = timer.set(tick, Math.max(50, next));
   }
   const soon = () => { timer.clear(clock); clock = timer.set(tick, 50); };
@@ -88,18 +89,20 @@ function createSchedule(o) {
 
   /** Carried out now. First it is written down that it begins. */
   function begin(c) {
-    const t = c.t; const was = { last: t.last, later: t.later, now: t.now }; if (!c.asked) t.last = c.key; delete t.later; delete t.now; if (c.asked) delete t.card; t.open = { key: c.key, at: c.at, begun: now() }; const bad = safe();
+    const t = c.t; const was = { last: t.last, later: t.later, now: t.now }; if (!c.asked) t.last = c.key;
+    // A message for one time goes out once: when it is sent by hand before that, its time is used up by it.
+    const rest = P.SENDS.has(t.kind) && book.single(t) ? due(t) : null; if (rest) { c.back = t.last; t.last = rest.key; } delete t.later; delete t.now; if (c.asked) delete t.card; t.open = { key: c.key, at: c.at, begun: now() }; const bad = safe();
     if (bad) { Object.assign(t, was); delete t.open; delete t.now; t.last = c.asked ? was.last : c.key; delete t.later; card(t, 'failed', c.at, { why: `not done, because it could not be written down on this computer that it begins (${bad})` }); cur = null; tell({ text: textOf(t), lang: 'en' }); return; }
     cur = { ...c, phase: 'run' }; log('begins', t); tell(); work(t, c).catch((e) => ({ how: 'unclear', said: line((e && e.message) || e, 200) })).then((r) => ended(t, c, r));
   }
   function ended(t, c, r) {
-    if (closed) return; cur = null; delete t.open; noted(t, r.how, c.at, r.said); if (r.how === 'failed') card(t, 'failed', c.at, { why: r.said || 'it did not work' }); else if (r.how === 'unclear') card(t, 'unclear', c.at); over(t); const bad = safe();
+    if (closed) return; cur = null; delete t.open; if (c.back !== undefined && ['failed', 'stopped', 'asks'].includes(r.how)) { const used = t.last; t.last = c.back; const x = due(t); if (!x || x.at < now() + NOTICE) t.last = used; } noted(t, r.how, c.at, r.said); if (r.how === 'failed') card(t, 'failed', c.at, { why: r.said || 'it did not work' }); else if (r.how === 'unclear') card(t, 'unclear', c.at); over(t); const bad = safe();
     emit({ at: now(), kind: 'schedule', show: show(), changed: true, n: t.n, how: r.how, ...(r.told ? {} : r.said ? { text: t.card ? textOf(t) : `${P.inShort(t)}: ${r.said}`, lang: 'en' } : {}), ...(bad ? { failed: bad } : {}) }); shown = JSON.stringify(show()); soon();
   }
   /** The work itself: an AI does it, and planned.js looks at every step. */
   async function work(t, c) {
     const deed = { kind: t.kind, to: t.to, by: t.by, address: t.address, subject: t.subject, words: t.words, do: t.do }; const person = { name: t.to[0] || '', also: t.address ? [t.address] : [], number: /@/.test(t.address || '') ? '' : t.address }; const phone = t.kind === 'call' && person.number && (!t.by || /^(?:tele)?(?:phone|fon|telefon\w*|téléphone|teléfono|facetime|call)$/i.test(t.by)) && o.hands;
-    if (phone) { const r = await o.hands().call({ app: 'phone' }, person); if (!r.ok) return { how: 'failed', said: r.why }; return t.words ? speak({ app: 'phone' }, person, t) : { how: 'done', said: `${t.to[0]} is being called.` }; }
+    if (phone) { const me = ++cut; const gone = () => closed || me !== cut; const r = await o.hands().call({ app: 'phone' }, person, { gone }); if (gone()) return { how: 'stopped', said: 'You stopped it.' }; if (!r.ok) return { how: 'failed', said: r.why }; return t.words ? speak({ app: 'phone' }, person, t) : { how: 'done', said: `${t.to[0]} is being called.` }; }
     const guard = core.planned.createPlanned({ deed, barred: o.namesPublic || null }); const r = await o.run({ task: core.planned.taskOf(deed, { at: c.asked ? '' : say(c.at) }), planned: { check: guard.check, title: `${P.inShort(t)} (planned${c.asked ? '' : ` for ${hour(c.at)}`})`, sends: P.SENDS.has(t.kind), n: t.n } });
     if (!r.ok) return { how: 'failed', said: r.error || 'no AI is ready' }; const p = await r.done; const said = p.message || ''; const asks = p.status === 'done' && o.asksBack && o.asksBack(said);
     if (t.kind === 'do') return { how: p.status === 'done' ? (asks ? 'asks' : 'done') : p.status === 'stopped' ? 'stopped' : 'failed', said, told: true };
@@ -120,19 +123,22 @@ function createSchedule(o) {
     } finally { inCall = false; }
   }
 
+  /** The one time that waits for its turn is taken out, and no other: what was put off or begun by hand has no later time to lose. */
+  function thisOnce(t) { if (t.now) { delete t.now; return; } if (t.later) return; const x = due(t); if (x) t.last = x.key; }
   /** What the user presses, in the bar or on the page. */
   function press({ action, n, x } = {}) {
     const t = n ? book.get(n) : null; const you = (s) => String(s || '').replace(/\b[Dd]o they\b/g, (m) => `${m[0]}o you`).replace(/\bthey\b/g, 'you').replace(/\btheir\b/g, 'your'); const ok = (more = {}) => { soon(); changed(); return { ok: true, ...more }; }; if (action === 'state' || !action) return { ok: true, list: book.view(), show: show(), zone: zone(), present: S.present(now(), zone(), locale()) };
-    if (action === 'clear') { if (cur && cur.phase === 'notice') cur = null; if (cur) return { ok: false, error: 'A plan is being carried out. Stop it first.' }; book.clear(); held.clear(); return ok(); } if (action === 'add') { const r = book.add(x || {}, [], { page: true }); return r.ok ? ok({ n: r.n }) : { ok: false, error: you(r.ask || r.why) }; }
+    if (action === 'clear') { if (cur && cur.phase === 'notice') cur = null; if (cur) return { ok: false, error: 'A plan is being carried out. Stop it first.' }; const r = book.clear(); if (r) return { ok: false, error: you(r.why) }; held.clear(); return ok(); } if (action === 'add') { const r = book.add(x || {}, [], { page: true }); return r.ok ? ok({ n: r.n }) : { ok: false, error: you(r.ask || r.why) }; }
     if (!t) return { ok: false, error: 'This plan is not there any more.' }; const mine = cur && cur.t === t; if (mine && cur.phase === 'run') return { ok: false, error: 'This is being done right now.' };
-    if (action === 'cancel') { if (mine) { t.last = cur.key; delete t.later; delete t.now; noted(t, 'cancelled', cur.at); cur = null; } else if (held.has(n)) { const x1 = due(t); if (x1) t.last = x1.key; delete t.later; noted(t, 'cancelled', held.get(n).at); held.delete(n); } else return { ok: false, error: 'It is not about to begin.' }; over(t); safe(); return ok(); }
-    if (action === 'later') { if (mine) { t.last = cur.key; cur = null; } else if (t.card && t.card.kind === 'remind') delete t.card; else if (held.has(n)) { const x1 = due(t); if (x1) t.last = x1.key; held.delete(n); } else return { ok: false, error: 'It is not about to begin.' }; t.later = now() + SNOOZE; t.state = 'on'; safe(); return ok({ at: t.later }); }
+    if (action === 'cancel') { if (mine) { t.last = cur.key; delete t.later; delete t.now; noted(t, 'cancelled', cur.at); cur = null; } else if (held.has(n)) { thisOnce(t); delete t.later; noted(t, 'cancelled', held.get(n).at); held.delete(n); } else return { ok: false, error: 'It is not about to begin.' }; over(t); safe(); return ok(); }
+    if (action === 'later') { if (mine) { t.last = cur.key; cur = null; } else if (t.card && t.card.kind === 'remind') delete t.card; else if (held.has(n)) { thisOnce(t); held.delete(n); } else return { ok: false, error: 'It is not about to begin.' }; t.later = now() + SNOOZE; t.state = 'on'; safe(); return ok({ at: t.later }); }
     if (mine) cur = null; held.delete(n); if (action === 'now') { if (book.waits(t)) book.yes(t); delete t.card; t.now = now(); safe(); return ok(); } if (action === 'leave') { delete t.card; safe(); return ok(); }
-    if (action === 'yes') { book.yes(t); return ok(); } if (action === 'pause') { book.pause(t); return ok(); } if (action === 'go') return book.go(t) ? ok() : { ok: false, error: 'Its time has passed. Give it a new one.' }; if (action === 'delete') { book.drop([t]); return ok(); }
+    const then = (r) => (r && r.ok === false ? { ok: false, error: you(r.why) } : ok()); if (action === 'yes') return then(book.yes(t)); if (action === 'pause') return then(book.pause(t)); if (action === 'go') { const r = book.go(t); return r ? then(r) : { ok: false, error: 'Its time has passed. Give it a new one.' }; } if (action === 'delete') return then(book.drop([t]));
     if (action === 'set') { const r = book.change(t, x || {}, [], { page: true }); return r.ok ? ok() : { ok: false, error: you(r.ask || r.why) }; } return { ok: false, error: 'unknown request' };
   }
   /** SwoopDive was closed or fell over in the middle of a run. */
-  function wake() { let n = 0; for (const t of book.list()) { if (!t.open) continue; n++; noted(t, 'unclear', t.open.at, 'SwoopDive was closed in the middle of it.'); card(t, 'unclear', t.open.at); delete t.open; over(t); } if (n) { safe(); tell({ text: textOf(book.list().find((t) => t.card && t.card.kind === 'unclear')), lang: 'en' }); } soon(); }
+  function wake() { let n = 0; for (const t of book.list()) { if (!t.open) continue; n++; noted(t, 'unclear', t.open.at, 'SwoopDive was closed in the middle of it.'); card(t, 'unclear', t.open.at); delete t.open; over(t); } if (n) { safe(); tell({ text: textOf(book.list().find((t) => t.card && t.card.kind === 'unclear')), lang: 'en' }); }
+    const gone = [...(o.keep.lost ? o.keep.lost() : []), ...(book.lost ? [book.lost === 1 ? 'one of your planned jobs' : `${book.lost} of your planned jobs`] : [])]; if (gone.length) { const text = `What was saved for ${gone.join(', ')} could not be read any more, so nothing of it is carried out. Please set it up again.`; log(text, null, { ok: false }, true); emit({ at: now(), kind: 'schedule', show: show(), text, lang: 'en' }); } soon(); }
   /** For one job: what the AI is told, and where its lines go. A plan is taken out of the bar when it is changed there. */
   const forJob = (heard = () => []) => { let asked = null; return { how: '', told: book.told(), meant: book.meant, take: (p, said) => {
     // What the user has to be asked is not answered by the AI: it wrote the missing word itself, and they have said nothing since.
@@ -140,7 +146,7 @@ function createSchedule(o) {
     if (asked && said.length <= asked.n && !asked.again && ['add', 'change'].includes(p.op)) { asked.again = true; return { ok: false, why: 'this has to be asked first; only when their own words have said it already, write that line once more instead', ask: asked.r.ask }; }
     const was = p.op === 'delete' && p.n !== 'all' ? book.get(p.n) : null; const r = book.take(p, [...said, ...heard()]); asked = !r.ok && r.ask ? { n: said.length, r } : r.ok ? null : asked; if (r.ok) { did(p.op, was || book.get(r.n), p.n === 'all'); if (cur && cur.phase === 'notice' && (!book.get(cur.t.n) || book.get(cur.t.n) !== cur.t || cur.t.state !== 'on')) cur = null; soon(); changed(); } return r; } }; };
   /** A plain yes right after a plan was read back needs no AI. */
-  const agree = (list) => { const all = list.map(book.get).filter((t) => t && book.waits(t)); if (!all.length) return null; all.forEach((t) => { book.yes(t); did('yes', t); }); soon(); changed(); return all.map((t) => `✓ ${book.facts(t)}`).join('\n\n'); };
+  const agree = (list) => { const all = list.map(book.get).filter((t) => t && book.waits(t)); if (!all.length) return null; for (const t of all) { const r = book.yes(t); if (r && r.ok === false) return null; did('yes', t); } soon(); changed(); return all.map((t) => `✓ ${book.facts(t)}`).join('\n\n'); };
   return { book, tick, wake, press: (q = {}) => { const t = q && q.n ? book.get(q.n) : null; const r = press(q); if (r && r.ok && q) did(q.action, t || (r.n ? book.get(r.n) : null)); return r; }, forJob, agree, show, soon, running: () => !!cur && cur.phase === 'run', calling: () => inCall, waiting: () => book.waiting().map((t) => t.n), lock(on) { locked = !!on; soon(); }, stop() { cut++; }, forget() { cur = null; held.clear(); book.clear(); shown = ''; }, close() { closed = true; cut++; timer.clear(clock); if (awake && o.awake) o.awake(false); }, how: P.HOW };
 }
 module.exports = { createSchedule, NOTICE, GRACE, HOLD, SNOOZE };
