@@ -30,6 +30,14 @@ test('found: a job that ended because the hands had to stop is not told as done,
   }
 });
 
+test('found: "done" twice over is not believed when the last step had failed and nothing that worked came after it', async () => {
+  const no = 'Step 1 of 2 (later ones were not done): Not done: "File name" is not on the screen after 10312 ms. Picture 3, 1024×768 pixels.'; const open = '"poster" is not on the screen, so the job is still open.'; const over = 'Job ended (done): x [1 actions, 1.0 s]'; const said = (l) => l.map((t) => sent.openai([t], 'stop'));
+  const tools = (steps, ends) => { const d = desk(steps); const call = d.call; d.call = async (name, a) => (name === 'swoopdive_finish' ? { content: [{ type: 'text', text: a.expect ? ends.shift() : over }] } : call(name, a)); return d; };
+  const lie = await drive({ tools: tools([no], [open]) }, 'openai', said(['wait File name\nkey return\n', 'done poster | It is saved.\n'])); assert.strictEqual(lie.r.status, 'failed', lie.r.message); assert.match(lie.r.message, /not sure that this is done.*"File name" is not on the screen/); assert.doesNotMatch(lie.r.message, /Step \d|Picture \d|It is saved/); assert.match(lie.asked[3], /Nothing that worked came after it/);
+  const other = await drive({ tools: tools([no, 'Done.'], [open]) }, 'openai', said(['wait File name\nkey return\n', 'done poster | It is saved.\n', 'click Save\n', 'done poster | It is saved.\n'])); assert.deepStrictEqual([other.r.status, other.r.message], ['done', 'It is saved.'], 'another way worked');
+  const held = 'Step 2 of 2: Not done: The user wants to be asked before anything is sent or submitted, so this was not pressed.'; const asks = await drive({ tools: tools([held], [open]) }, 'openai', said(['click Reply\nclick Send\n', 'done poster | It is written. Shall I send it?\n'])); assert.deepStrictEqual([asks.r.status, asks.r.message], ['done', 'It is written. Shall I send it?'], 'what waits for a yes is no failure');
+});
+
 test('found: a step that still waits for the user, and those after it, are not told as done', async () => {
   const still = { content: [{ type: 'text', text: 'Step 2 of 4 (later ones were not done): Still going: an approval dialog is waiting for the user, or they are using the mouse or keyboard. Call swoopdive_step with "look" to wait on.' }], waiting: true };
   const { r, asked, events } = await drive({ tools: desk([still, 'Done.', 'Job ended (done): Paid [1 actions, 1.0 s]']) }, 'openai', [['click Cart\nclick Pay\nclick Close\nclick Next\n', 'stop'], ['look\n', 'stop'], ['click Close\ndone Paid | It is paid.\n', 'stop']].map(([t, s]) => sent.openai([t], s)), 'pay it');

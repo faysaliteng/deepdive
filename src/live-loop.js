@@ -1242,7 +1242,7 @@ function createLiveLoop(deps = {}) {
         // No question, only time to stop it: the user sees what comes next.
         const what = PAUSE_WORDS[verdict.category] || 'do this';
         label(`About to ${what} (Esc twice to stop)`);
-        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: `${what}${under ? `: ${under}` : ''}`, ms: pauseMs });
+        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs });
         for (const t1 = now(); now() - t1 < pauseMs && stillGood() && !r.paused;) await sleep(100);
         log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: stillGood() && !r.paused });
         if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
