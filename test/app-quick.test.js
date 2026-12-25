@@ -86,3 +86,9 @@ test('quick: a spoken line is whole, open to more words, or not a command; "agai
   for (const t of ['against', 'repeat after me', 'again and again', 'try to log in again']) assert.ok(!isAgain(t), t);
   assert.ok((() => { const t0 = Date.now(); for (let i = 0; i < 200; i++) parse(`search for ${'and then '.repeat(60)}x`); return Date.now() - t0 < 4000; })(), 'long lines stay cheap');
 });
+
+test('quick: an address of this computer or of one in the house is an address, not the name of an app', () => {
+  const at = (t) => (parse(t, 'win32') || []).map((s) => s.action === 'type' ? s.text : s.action === 'key' ? s.combo : s.action === 'open' ? `app ${s.app}` : s.action);
+  for (const [t, a] of [['open 127.0.0.1:54261', '127.0.0.1:54261'], ['go to localhost:3000/shop', 'localhost:3000/shop'], ['open 192.168.1.1.', '192.168.1.1']]) assert.deepStrictEqual(at(t), ['ctrl+l', a, 'return'], t);
+  assert.notDeepStrictEqual(at('open 1.2.3'), ['ctrl+l', '1.2.3', 'return']); assert.notDeepStrictEqual(at('open 300.1.1.1'), ['ctrl+l', '300.1.1.1', 'return']);
+});

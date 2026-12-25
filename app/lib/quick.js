@@ -82,6 +82,7 @@ function combo(text, platform) {
 /** "example dot com slash news" → example.com/news; '' when it is not an address. */
 function address(text) {
   const t = String(text).trim().replace(/[.!?]+$/, '').replace(/\s+(?:dot|punkt|point|punto|ponto)\s+/gi, '.').replace(/\s+(?:slash|schrägstrich|barra)\s+/gi, '/');
+  if (/^(?:https?:\/\/)?(?:localhost|(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$|[:/])|(?=$|[:/]))){4})(?::\d{1,5})?(?:\/\S*)?$/i.test(t)) return t; // this computer, or one in the house
   return /^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:\/\S*)?$/i.test(t) && !FILE.test(t) ? t : '';
 }
 const bare = (s) => { const m = /^(?:"([^"]+)"|“([^”]+)”|„([^“”]+)[“”]|«\s*([^»]+?)\s*»)$/.exec(s.trim()); return m ? m[1] || m[2] || m[3] || m[4] : ''; };
