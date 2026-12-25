@@ -281,3 +281,8 @@ test('passwords: what is written down for good covers more than what is shown: a
   const S = require('../src/secrets'); for (const [t, no] of [['remember my password sunshine', 'sunshine'], ['the password for the wifi is sunshine', 'sunshine'], ['the wifi password is correct horse battery staple', 'battery'], ['put sunshine in as the password', 'sunshine'], ['пароль солнышко', 'солнышко'], ['749201 is the code', '749201'], ['use 749201 to sign in', '749201'], ['unlock with 482193', '482193']]) { assert.ok(!S.veil(t).includes(no), `${t} -> ${S.veil(t)}`); assert.ok(S.tells(t), t); }
   for (const t of ['I use a password manager', 'My password manager is 1Password', 'Never type my password without asking', 'My postal code is 10115', 'Error code 1005', 'My phone is +49 151 23456789', 'What is my password']) { assert.strictEqual(S.veil(t), t); assert.ok(!S.tells(t), t); }
 });
+test('secrets: numbers of an account or of a person stay out of the log and the memory; ordinary numbers stay', () => {
+  const { veil, tells } = require('../src/secrets');
+  for (const t of ['my IBAN is DE89 3704 0044 0532 0130 00', 'GB82WEST12345698765432', 'SSN 078-05-1120', 'my Aadhaar number is 2345 6789 0124', 'passport number: M1234567', 'account number 00123456789', 'मेरा आधार नंबर 2345 6789 0124 है', 'Reisepass Nr. C01X00T478'.replace('X00T', '000')]) { assert.ok(!/\d{4}/.test(veil(t)), `${t} → ${veil(t)}`); assert.ok(tells(t), t); }
+  for (const t of ['order 1200 chairs for room 302', 'call +49 30 1234567 at 10:30', 'the account of 2025 was closed', 'write 2026-12-25 into cell B4', 'invoice 2026-0148 over 1,250.00', 'AB12 CD34', 'the passport photo is 35 by 45']) assert.strictEqual(veil(t), t);
+});
