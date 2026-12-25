@@ -85,7 +85,7 @@ class Pointer(private val c: Context) {
             getLocationOnScreen(off); c.save(); c.translate(-off[0].toFloat(), -off[1].toFloat())
             if (drawn) { light.color = Glass.RING; light.alpha = (150 * trailAlpha).toInt(); light.strokeWidth = 3 * d; light.strokeCap = Paint.Cap.ROUND; c.drawPath(trail, light) }
             if (ring < 1f) { light.color = Glass.RING; light.alpha = (230 * (1 - ring)).toInt(); light.strokeWidth = (3.4f - 2.4f * ring) * d; c.drawCircle(px, py, (5 + 19 * ring) * d, light) }
-            c.translate(px, py); if (down) c.scale(0.9f, 0.9f)
+            c.translate(px, py); if (down) c.scale(1.12f, 1.12f) else c.scale(1.28f, 1.28f)
             c.drawPath(arrow, edge); c.drawPath(arrow, fill)
             light.color = Color.WHITE; light.alpha = 235; light.strokeWidth = 1.5f * d; light.strokeCap = Paint.Cap.ROUND; c.drawPath(wave, light)
             if (writing) { light.color = Glass.SEA; light.strokeWidth = 2 * d; for (i in 0..2) c.drawPoint((20 + i * 6) * d, 22 * d, light.apply { strokeWidth = 4 * d }) }

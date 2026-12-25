@@ -27,6 +27,8 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
     private var nodes = HashMap<Long, AccessibilityNodeInfo>()
     /** What is covered in every picture: password fields and the windows of password managers. */
     private var covered = ArrayList<Area>()
+    /** Did the last look find no window at all? Then nobody knows what a picture would show. */
+    private var dark = false
 
     private fun key(window: Int, node: Int) = window.toLong() shl 32 or node.toLong()
 
@@ -41,7 +43,8 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
             val r = Rect(); w.getBoundsInScreen(r); val area = Area(units.told(r.left), units.told(r.top), units.told(r.right), units.told(r.bottom))
             val system = w.type == AccessibilityWindowInfo.TYPE_SYSTEM
             if (system && area.h < units.h * 0.3 && !w.isActive) continue // the bars at the edges
-            val root = (if (Build.VERSION.SDK_INT >= 33) w.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) else w.root) ?: continue
+            val root = (if (Build.VERSION.SDK_INT >= 33) w.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) else null) ?: w.root
+            if (root == null) { hide += area; continue } // nobody knows whose window this is: it could be a password manager's
             val pkg = root.packageName?.toString() ?: ""
             val active = w.isActive || w.isFocused
             val secret = rules.manager(pkg) != null
@@ -50,7 +53,7 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
             if (active && !system || app.isEmpty() && !system) app = apps.nameOf(pkg)
             out += Window(w.id, w.title?.toString() ?: "", pkg, area, list, active, system, if (s.pagePackage == pkg) s.pageClass else "")
         }
-        nodes = map; covered = hide
+        nodes = map; covered = hide; dark = out.isEmpty()
         return Reading(units.w, units.h, app.ifEmpty { "the phone's own screen" }, out, locked)
     }
 
@@ -85,18 +88,20 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
     }
 
     override fun picture(around: Pt?): Picture? {
-        read() // so that what is covered is what stands there now
-        val whole = without { s.shot() } ?: return null
+        // What is covered is what stands there before the picture and after it: a password manager may come up in between.
+        read(); if (dark) return null
+        val before = covered; val whole = without { s.camera() } ?: return null
+        read(); if (dark) { whole.recycle(); return null }
         val scale = units.w.toFloat() / whole.width
         val c = Canvas(whole); val black = Paint().apply { color = Color.BLACK }
-        for (a in covered) c.drawRect(a.l / scale, a.t / scale, a.r / scale, a.b / scale, black)
+        for (a in before + covered) c.drawRect(a.l / scale, a.t / scale, a.r / scale, a.b / scale, black)
         val out = if (around == null) Bitmap.createScaledBitmap(whole, units.w, units.h, true) else {
             val w = whole.width / 2; val h = whole.height / 4; val x = (around.x / scale - w / 2).toInt().coerceIn(0, whole.width - w); val y = (around.y / scale - h / 2).toInt().coerceIn(0, whole.height - h)
             Bitmap.createScaledBitmap(Bitmap.createBitmap(whole, x, y, w, h), w * 3 / 2, h * 3 / 2, true)
         }
         val b = ByteArrayOutputStream(); out.compress(Bitmap.CompressFormat.JPEG, 78, b)
         val p = Picture(Base64.encodeToString(b.toByteArray(), Base64.NO_WRAP), out.width, out.height)
-        s.desk.onPicture?.invoke(b.toByteArray())
+        Desk.watch?.picture(b.toByteArray())
         if (out !== whole) out.recycle(); whole.recycle()
         return p
     }
@@ -117,10 +122,11 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
     }
 
     override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean {
-        val real = points.map { units.real(it.x) to units.real(it.y) }
+        // Whole points: a part that goes on has to begin exactly where the one before it ended, else Android refuses it.
+        val real = points.map { Math.round(units.real(it.x)).toFloat() to Math.round(units.real(it.y)).toFloat() }
         point(points[0].x, points[0].y); pointer.press(true)
         val line = Path().apply { moveTo(real[0].first, real[0].second); real.drop(1).forEach { lineTo(it.first, it.second) } }
-        fun rest(at: Pair<Float, Float>) = Path().apply { moveTo(at.first, at.second); lineTo(at.first + 0.5f, at.second) }
+        fun rest(at: Pair<Float, Float>) = Path().apply { moveTo(at.first, at.second) } // a path without length is a finger that does not move
         // One finger, in up to three parts: it rests, it goes, it rests again.
         val ok = box.through(real) {
             var good = true; var last: GestureDescription.StrokeDescription? = null

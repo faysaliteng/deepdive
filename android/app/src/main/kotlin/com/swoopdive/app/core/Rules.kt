@@ -35,6 +35,8 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
         if (pkg == ownPackage) return Zone.Own
         if (SYSTEM.any { pkg == it || pkg.startsWith("$it.") } || SYSTEM_ENDS.containsMatchIn(pkg)) return Zone.System
         if (SYSTEM_PAGES.containsMatchIn(s.activity)) return Zone.System
+        // A page of its own that the system puts in front (not its bars and not the notices) is a question: recording the screen, a computer on the cable.
+        if (pkg == "com.android.systemui" && s.front?.system == false) return Zone.System
         manager(pkg)?.let { return Zone.Passwords(it) }
         if (PASSWORD_PAGES.containsMatchIn(s.activity) && (pkg.startsWith("com.google.android.gms") || pkg.contains("settings"))) return Zone.Passwords("The password page of this phone")
         if (settings(pkg) && about(s, page)) return Zone.Own

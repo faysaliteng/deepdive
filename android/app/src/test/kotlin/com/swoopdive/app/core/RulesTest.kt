@@ -44,6 +44,8 @@ class RulesTest {
         for (p in listOf("com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.google.android.packageinstaller", "com.android.credentialmanager")) assertEquals(p, Zone.System, rules.zone(tree { button("Allow") }.screen(p)))
         assertEquals(Zone.System, rules.zone(tree { button("Start") }.screen("com.android.systemui", activity = "com.android.systemui.mediaprojection.permission.MediaProjectionPermissionActivity")))
         assertEquals(Zone.System, rules.zone(tree { button("Activate") }.screen("com.android.settings", activity = "com.android.settings.applications.specialaccess.deviceadmin.DeviceAdminAdd")))
+        assertEquals(Zone.System, rules.zone(tree { button("Start now") }.screen("com.android.systemui")))
+        assertEquals(Zone.Free, rules.zone(ScreenReader.read(Reading(400, 800, "", listOf(tree { button("Clear all") }.window("com.android.systemui", system = true))))))
         assertEquals(Zone.Free, rules.zone(tree { switchRow("Bluetooth", "", true) }.screen("com.android.settings")))
     }
     @Test fun `it changes nothing about itself`() {
