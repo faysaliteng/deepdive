@@ -229,7 +229,7 @@ function createAgent(o = {}) {
 
   return {
     run, warm, close,
-    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w), hold: (on, why) => (typeof L().hold === 'function' ? L().hold(on, why) : Promise.resolve(false)),
+    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w), spoke: () => { if (typeof L().spoke === 'function') L().spoke(); }, hold: (on, why) => (typeof L().hold === 'function' ? L().hold(on, why) : Promise.resolve(false)),
     status: () => ({ ...L().status(), live: active, liveAvailable: liveAvailable(), warmed: !!warmed, warmSession: !!(liveSession && liveSession.isOpen && liveSession.isOpen()), platform }),
     liveInfo, liveAvailable,
     /** Microphone audio for the live session (PCM16 base64) — forwarded while a run is on. */
@@ -244,6 +244,7 @@ module.exports = {
   ...require('./src/chat-driver'), // createChatDriver, findDoor, listModels, baseOf: jobs by any AI service, in the OpenAI or the Anthropic format
   services: require('./src/services'), // the services known by name, whose key it is, AI servers on this computer
   ...(({ createCliLines, askAgent, findAgent, agentModels, NAMES }) => ({ createCliLines, askAgent, findAgent, agentModels, AGENTS: NAMES }))(require('./src/cli-lines')), // jobs through Codex, Grok, Copilot, Cursor, Kimi or OpenCode, with the plan the user has there
+  createAsker: require('./src/ask').createAsker, // short questions beside the jobs, with Claude Code's own search in the web where it is asked for
   createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
   createAgent, files: require('./src/files'), defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,

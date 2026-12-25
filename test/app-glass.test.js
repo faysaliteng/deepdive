@@ -35,8 +35,8 @@ test('blue glass: on Windows it goes up to the edge, and the page leaves a strip
 
 test('the ring on the bar: talking, hearing, listening, working, waiting for its name', () => {
   const js = ui('box.js'); const line = js.split('\n').find((l) => l.startsWith('const ring = ')); assert.ok(line);
-  const show = (s) => { const on = new Set(); vm.runInNewContext(`${line}\nring();`, { $: () => ({ classList: { toggle: (k, v) => (v ? on.add(k) : on.delete(k)) } }), aloud: false, talking: false, mic: {}, working: false, rests: false, ears: false, calm: false, ...s }); return [...on].join(' '); };
-  assert.strictEqual(show({}), ''); assert.strictEqual(show({ ears: true }), 'ears'); assert.strictEqual(show({ ears: true, calm: true }), '', 'quiet looks quiet'); assert.strictEqual(show({ working: true }), 'busy'); assert.strictEqual(show({ working: true, rests: true }), '');
+  const show = (s) => { const on = new Set(); vm.runInNewContext(`${line}\nring();`, { $: () => ({ classList: { toggle: (k, v) => (v ? on.add(k) : on.delete(k)) } }), aloud: false, talking: false, mic: {}, working: false, checking: false, rests: false, ears: false, calm: false, ...s }); return [...on].join(' '); };
+  assert.strictEqual(show({}), ''); assert.strictEqual(show({ ears: true }), 'ears'); assert.strictEqual(show({ ears: true, calm: true }), '', 'quiet looks quiet'); assert.strictEqual(show({ working: true }), 'busy'); assert.strictEqual(show({ working: true, rests: true }), ''); assert.strictEqual(show({ checking: true }), 'busy', 'it checks what somebody says');
   assert.strictEqual(show({ talking: true }), 'listens'); assert.strictEqual(show({ talking: true, mic: { hearing: true } }), 'hears'); assert.strictEqual(show({ aloud: true, talking: true, working: true }), 'talks');
   const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'); assert.match(main, /kind: 'talks', on: true/); assert.match(main, /kind: 'talks', on: false/);
 });

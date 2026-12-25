@@ -122,7 +122,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
         return await lineJob({ ask, f: form, t, text, context, memory, files, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean });
       } catch (e) { return mine.stopped ? finish('stopped', 'You stopped it.') : mine.late ? finish('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : finish('failed', clean(e && e.message) || `${name === 'Claude Code' ? 'Claude' : name} did not answer.`, 'live_error'); }
     },
-    steer(x, pictures = []) { const s = String(x || '').trim(); if (!live || !s) return { ok: false }; live.words.push(s); live.shown.push(...pictures); return { ok: true }; },
+    steer(x, pictures = []) { const s = String(x || '').trim(); if (!live || !s) return { ok: false }; live.words.push(s); live.shown.push(...pictures); if (live.heard) live.heard(); return { ok: true }; },
     stop() { if (!live) return false; live.stopped = true; live.stop.abort(); Promise.resolve(tools().call('swoopdive_stop', {})).catch(() => {}); return true; },
     close() { if (live) this.stop(); const r = ready; ready = null; end(r); },
   };

@@ -27,32 +27,34 @@ const POWER = /\b(?:permission|permitted|allowed|approv\w*|authori[sz]\w*|withou
 const LAME = (t) => /\b(?:click\w*|drag\w*|typ(?:e|es|ed|ing)|keys?|shortcuts?|scroll\w*|hover\w*|press\w*|mouse|pointer|slid\w*)\b/i.test(t) && /\b(?:do(?:es)? nothing|did nothing|no(?: visible)? effect|ignor(?:e|es|ed)|fail(?:s|ed)?|(?:do|does|did|is|are|will|can)(?: ?not|n['\u2019]t) (?:work|react|respond|land|register|arrive|draw|open|get|reach|take|taken|be)\w*|never (?:works?|reacts?|lands?|arrives?|opens?)|unreliabl\w*)\b/i.test(t);
 const idOf = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
-/** `remember …` and `learn App | …`: the words behind the verb, or null. */
+/** `remember …`, `learn App | …` and `lesson Who learns what | how far`: the words behind the verb, or null. */
 function readKeep(verb, t) {
-  const s = cut(t, 600).replace(/^(?:that|:)\s+/i, ''); if (!s) return null; if (verb !== 'learn') return { text: s };
-  const i = s.indexOf('|'); const app = i > 0 ? cut(s.slice(0, i), 60) : ''; const text = i > 0 ? cut(s.slice(i + 1), 600) : ''; return app && text ? { app, text } : null;
+  const s = cut(t, 600).replace(/^(?:that|:)\s+/i, ''); if (!s) return null; if (verb !== 'learn' && verb !== 'lesson') return { text: s };
+  const i = s.indexOf('|'); if (verb === 'lesson') { const lesson = i > 0 ? cut(s.slice(0, i), 80) : ''; const text = i > 0 ? cut(s.slice(i + 1), 500) : ''; return lesson && text ? { lesson, text } : null; } const app = i > 0 ? cut(s.slice(0, i), 60) : ''; const text = i > 0 ? cut(s.slice(i + 1), 600) : ''; return app && text ? { app, text } : null;
 }
 
 /** @param {object} [o] `{ read, write }`; without them it is gone with the process. */
 function createMemory({ read = null, write = null, now = Date.now, version = require('../package.json').version } = {}) {
   let all = null;
   const tidy = (x) => ({
-    facts: (x && Array.isArray(x.facts) ? x.facts : []).filter((f) => f && typeof f.text === 'string' && f.text && (!f.until || f.until === version)).slice(0, FACTS).map((f) => ({ id: String(f.id || idOf()), text: cut(f.text, LONG), app: cut(f.app, 60), by: f.by === 'user' ? 'user' : 'job', at: Number(f.at) || now(), ...(f.until ? { until: version } : {}) })),
+    facts: (x && Array.isArray(x.facts) ? x.facts : []).filter((f) => f && typeof f.text === 'string' && f.text && (!f.until || f.until === version)).slice(0, FACTS).map((f) => ({ id: String(f.id || idOf()), text: cut(f.text, LONG), app: cut(f.app, 60), by: f.by === 'user' ? 'user' : 'job', at: Number(f.at) || now(), ...(f.until ? { until: version } : {}), ...(f.lesson ? { lesson: cut(f.lesson, 80) } : {}) })),
     ways: (x && Array.isArray(x.ways) ? x.ways : []).filter((w) => w && w.task && Array.isArray(w.way) && w.way.length).slice(0, WAYS).map((w) => ({ id: String(w.id || idOf()), task: cut(w.task, 600), app: cut(w.app, 60), way: w.way, at: Number(w.at) || now(), ms: Number(w.ms) || 0, times: Number(w.times) || 1, missed: Number(w.missed) || 0 })),
   });
   const load = () => all || (all = tidy(read ? read() : null)); const save = () => { if (write) write(all); };
   /** One sentence. The same again is only made new; one that says all of an old one and more takes its place. */
-  function add(text, { app = '', by = 'user' } = {}) {
+  function add(text, { app = '', by = 'user', lesson = '' } = {}) {
     const whole = /^\s*(["'“„«])([^"“”„«»]+)["'”“»]\s*$/.exec(String(text || '')); const t = cut(whole ? whole[2] : text, LONG); if (t.length < 3) return { ok: false, why: 'There is nothing to remember in that.' };
     if (given(t).length || (speaks(t) && /\d{3,}|•/.test(t)) || covered(t)) return { ok: false, why: 'Passwords and codes are not kept in the memory.' };
-    const m = load(); const a = cut(app, 60); const w = wordsOf(t); const same = (f) => plain(f.app) === plain(a) && (plain(f.text) === plain(t) || ((x) => x.size > 1 && [...x].every((y) => w.has(y)))(wordsOf(f.text)));
-    const old = m.facts.find(same); const f = { id: old ? old.id : idOf(), text: t, app: a, by: by === 'user' || (old && old.by === 'user') ? 'user' : 'job', at: now() }; if (a && f.by === 'job' && LAME(t)) f.until = version;
+    const m = load(); const a = cut(app, 60); const w = wordsOf(t); const same = (f) => (lesson && f.lesson ? ((x, y) => shared(x, y) >= Math.max(1, Math.min(x.size, y.size) / 2))(wordsOf(f.lesson), wordsOf(lesson)) : false) || plain(f.app) === plain(a) && (plain(f.text) === plain(t) || ((x) => x.size > 1 && [...x].every((y) => w.has(y)))(wordsOf(f.text)));
+    const old = m.facts.find(same); const f = { id: old ? old.id : idOf(), text: t, app: a, by: by === 'user' || (old && old.by === 'user') ? 'user' : 'job', at: now() }; if (a && f.by === 'job' && LAME(t)) f.until = version; if (lesson) f.lesson = cut(lesson, 80);
     m.facts = [f, ...m.facts.filter((x) => !same(x))].slice(0, FACTS); save(); return { ok: true, item: { ...f } };
   }
   /** What the AI wrote down in a job. `said`: everything the user said in it. */
   function keep(k, said = '') {
     const t = cut(k && k.text, 600); const heard = plain(said); if (!t) return { ok: false, why: 'nothing' };
     for (const x of t.match(HARD) || []) { const y = plain(x).replace(/^https?:\/\/|^www\.|[.,;:!?)\]]+$/g, ''); if (!heard.replace(/\s/g, '').includes(y.replace(/\s/g, ''))) return { ok: false, why: 'the user never said that address or number' }; }
+    // How far somebody is in what they learn: that is what was done here, not what they said. The next one about the same takes its place.
+    if (k.lesson) return POWER.test(`${k.lesson} ${t}`) ? { ok: false, why: 'that is not about a lesson' } : add(`Lesson, ${cut(k.lesson, 80)}: ${t}`, { by: 'job', lesson: k.lesson });
     if (k.app) return POWER.test(t) ? { ok: false, why: 'that is not about how an app works' } : add(t, { app: k.app, by: 'job' });
     const w = wordsOf(t); if (!w.size || shared(w, wordsOf(said)) < Math.max(1, Math.ceil(w.size / 2))) return { ok: false, why: 'the user did not say that' };
     return add(t, { by: 'job' });

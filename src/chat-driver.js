@@ -223,7 +223,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
             if (mine.stopped) return await end('stopped', 'You stopped it.');
             const said = r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); const pic = r.content.find((x) => x.type === 'image'); if (pic) picture = pic;
             // Words are enough as long as they say something; the picture goes along when it was asked for, when there is little to read, and after a second miss.
-            misses = r.hand ? misses : r.isError ? misses + 1 : 0; if (!r.screen || !r.rich || r.look || misses > 1 || (a && (a.action === 'look' || (Array.isArray(a.steps) && a.steps.some((s) => s && s.action === 'look'))))) wanted = true;
+            misses = r.hand ? misses : r.isError ? misses + 1 : 0; if (!r.screen || !r.rich || r.look || r.drawn || misses > 1 || (a && (a.action === 'look' || (Array.isArray(a.steps) && a.steps.some((s) => s && s.action === 'look'))))) wanted = true;
             const steps = a ? [...(/_start$/.test(c.name) && a.app ? [{ action: 'open', app: a.app }] : []), ...(Array.isArray(a.steps) ? a.steps : /_step$/.test(c.name) ? [a] : [])] : [];
             if (r.isError || goesOn(said)) smooth = false; went.push(...steps); if (a && a.app && !where) where = String(a.app);
             const failedAt = r.isError || goesOn(said) ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
@@ -240,9 +240,11 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         return end('failed', `${who}: ${clean(e && e.message)}`, 'live_error');
       }
     },
-    steer(text, pictures = []) { const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.words.push(t); live.shown.push(...pictures); return { ok: true }; },
+    steer(text, pictures = []) { const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.words.push(t); live.shown.push(...pictures); if (live.heard) live.heard(); return { ok: true }; },
     stop() { if (!live) return false; const mine = live; mine.stopped = true; mine.stop.abort(); Promise.resolve(tools().call('swoopdive_stop', {})).catch(() => {}); return true; },
     close() { if (live) this.stop(); },
+    /** One short question beside a job: no tools, no picture, only words. */
+    async question(text, { rules = '', ms = 45000 } = {}) { const talk = f.talk({ system: rules, text }); talk.quick = true; const m = await ask(talk, AbortSignal.timeout(ms), []); return m.text.trim(); },
   };
 }
 

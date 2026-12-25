@@ -145,19 +145,19 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (!job) return say('No job is running. Call swoopdive_start first.', true);
     if (caller.pending()) { if (name !== 'look') return say('The step before is not finished; this one was not done. Call swoopdive_step with "look" to wait for it.', true); return answer(); }
     const from = Date.now(); kinOf(name, args); caller.command(name, args); // refused when the job has ended by itself: the answer is then how it ended
-    const out = await answer(['wait', 'react'].includes(name) && Number(args.ms) >= 10000 ? { ...o, ms: Math.min(120000, Number(args.ms)) + 8000 } : inWords && name === 'type' && String(args.text || '').length > 1000 ? { ...o, ms: stepMs + String(args.text).length * 30 } : o); // a whole script is typed for minutes
+    const out = await answer(name === 'yours' ? { ...o, ms: 3600000 } : ['wait', 'react'].includes(name) && Number(args.ms) >= 10000 ? { ...o, ms: Math.min(120000, Number(args.ms)) + 8000 } : inWords && name === 'type' && String(args.text || '').length > 1000 ? { ...o, ms: stepMs + String(args.text).length * 30 } : o); // a whole script is typed for minutes
     // After a deed a row of lights begins anew, and what lights up right after it is the answer to it. A click that was not done, on a button that is still off, leaves the row as it is.
     if (!['look', 'wait'].includes(name) && !out.isError) { lights.list = []; lights.after = from + 400; } return out;
   }
   async function step({ action, ...rest } = {}, plan = {}) {
-    if (!STEP.properties.action.enum.includes(action)) return say(`Unknown action "${action}".`, true);
+    if (action !== 'yours' && !STEP.properties.action.enum.includes(action)) return say(`Unknown action "${action}".`, true);
     if (action === 'scroll' && rest.x == null && rest.y == null && caller.view()) { const v = caller.view(); rest.x = Math.round(v.width / 2); rest.y = Math.round(v.height / 2); } // without a point: the middle
     if (action === 'wait' && !rest.text && stale && Number(rest.ms) > 50 && Number(rest.ms) < 10000) rest.ms = 50; stale = false; // it has happened already, while the model was writing
     if (['click', 'point'].includes(action) && rest.x == null && /^(?:the )?address (?:field|bar)$/i.test(String(rest.name || '').trim())) { const m = /^address field.* (-?\d+),(-?\d+)(?: has the keyboard)?$/m.exec(read); if (m) { delete rest.name; rest.x = +m[1]; rest.y = +m[2]; } }
     // A name copied with its kind, as the listing says it: button "Save".
     const full = /^(?:(?:(?:tab|menu|radio|pop-?up|push) )?(?:button|item|bar item)|segment|(?:text |search )?field|text area|check ?box|combo box|pop-?up|link|tab|switch|toggle|slider|image|cell|row|(?:static )?text)? ?["“]([^"“”]+)["”]$/i.exec(String(rest.name || '').trim()); if (full) rest.name = full[1];
     // A row, or a thing without a name, called as the screen language calls it: "Ana | Lisbon | 75", "orange box". Its place is known.
-    if (['click', 'point', 'drag'].includes(action) && rest.x == null && rest.name) { const p = placeOf(String(rest.name)); if (p) { delete rest.name; [rest.x, rest.y] = p; } }
+    if (['click', 'point', 'drag', 'yours'].includes(action) && rest.x == null && rest.name) { const p = placeOf(String(rest.name)); if (p) { delete rest.name; [rest.x, rest.y] = p; } }
     if (action === 'drag' && rest.x2 == null && rest.onto) { const p = placeOf(String(rest.onto)); if (p) { delete rest.onto; [rest.x2, rest.y2] = p; } }
     if (action === 'react' && rest.when === 'steer') Object.assign(rest, { looks: looksAt(rest.x, rest.y), goalLooks: looksAt(rest.x2, rest.y2) });
     const slides = action === 'drag' && rest.value != null && rest.value !== ''; const named = (['click', 'point', 'drag'].includes(action)) && rest.x == null && rest.y == null && !!String(rest.name || '').trim();
@@ -326,10 +326,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const mine = run().catch(() => null); glance = mine; mine.then(() => { if (glance === mine) glance = null; }); return { done: mine, quiet: () => { off = true; return mine; } };
   }
   async function call(name, a = {}) {
-    if (glance) await glance;
+    if (glance) await glance; const had = toldAt;
     post = []; const out = await does(name, a); const f = caller.view(); if (out && out.hand && !inWords) delete out.isError; if (post.length && out && out.content && out.content[0]) out.content[0].text += ` ${post.join(' ')}`;
     // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
-    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
+    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
     return out;
   }
   const LEFT_OPEN = /no step came/; // nobody ended it: the chat was silent for a while, perhaps because the user had the mouse
@@ -393,7 +393,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   };
   /** The next screen is told as a whole. */
   const anew = () => stream.reset();
-  return { marks, marked: (task) => marks.told(task), mark: (m, task) => marks.add({ ...m, job: task || (prior && prior.task) || '' }), humanChecks: humanChecks === true, call, begin, news, anew, shows, where, warm, hold: (on, why) => (agent && typeof agent.hold === 'function' ? agent.hold(on, why) : Promise.resolve(false)), stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
+  return { marks, marked: (task) => marks.told(task), mark: (m, task) => marks.add({ ...m, job: task || (prior && prior.task) || '' }), humanChecks: humanChecks === true, call, begin, news, anew, shows, where, warm, hush: async () => { const n = agent && agent.native; if (n && typeof n.hush === 'function') await n.hush(); }, spoke: () => { if (agent && job && typeof agent.spoke === 'function') agent.spoke(); }, hold: (on, why) => (agent && typeof agent.hold === 'function' ? agent.hold(on, why) : Promise.resolve(false)), stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
 }
 
 /** Newline-delimited JSON-RPC. `input`/`output` are streams; resolves when the client goes away. */
