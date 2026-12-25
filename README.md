@@ -551,7 +551,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
 - **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history. The same holds for a card number: only its last four digits stay, and its check code not at all.
 - **History.** Your jobs of the last 2 days and the list of [what is dealt with already](#jobs-over-many-things), encrypted. You can keep them for a day, a week, a month, 90 days, until you clear them, or not at all. One click deletes one job or all of them.
-  Coming from an older version, whose history went further back: what is older than 2 days is deleted when 0.10.1 starts for the first time, so copy what you still need before you update.
+  Coming from an older version, whose history went further back: what is older than 2 days is deleted when 0.10.1 or a newer one starts for the first time, so copy what you still need before you update.
 - **Keyboard shortcuts.** In every app: Command+Shift+Space (Ctrl+Shift+Space on Windows) to write or talk, Command+Option+Shift+Space (Ctrl+Alt+Shift+Space) to pause a job and to go on, and one for the window, if you set it. All of them can be changed. In the bar, the up and
   down arrows bring back earlier orders and Command+, (Ctrl+,) opens the settings. Escape twice always stops.
 - **Wait, and go on.** Say or write "wait", or press *Pause*: it rests for as long as you like. "Go on", or anything else you tell it, and it continues.
@@ -866,7 +866,7 @@ claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
 }
 ```
 
-**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.10.1` stays with that one.
+**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.11.0` stays with that one.
 On Linux it starts and lists its tools, but it cannot do jobs there yet.
 
 #### macOS permissions
@@ -1101,7 +1101,7 @@ npm run speed                         # how fast it is on this machine; uses the
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.10.1.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.11.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
