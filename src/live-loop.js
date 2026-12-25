@@ -803,6 +803,8 @@ function createLiveLoop(deps = {}) {
         const all = ((snap && snap.elements) || []).filter((e) => hereabouts(e) && e.enabled !== false && e.label && e.center);
         const away = ((snap && snap.away) || []).filter((e) => hereabouts(e) && (bears(e, name) || isNamed(e, name) || (e.kind === 'text' && same(e.label, name)))); const out = new Set(away.map((e) => e.index));
         const named = all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index)); const lying = named.filter(front.over); const own = closest(lying.length ? lying : named, name); // an open menu or list lies on top of everything else
+        // "The job" is no second name of the button "Job" that was pressed a moment ago: what that click opens is still on its way.
+        const p = r.pressed; if (own.length === 1 && p && t1 - p.at < 1500 && !same(p.name, name) && !same(own[0].label, name) && same(own[0].label, p.label) && spot(own[0].frame) === p.frame) { if (now() - t1 > 1500) return { why: `"${name}" has not come: there is only "${p.label}", which was just clicked. Look first` }; await sleep(60); continue; }
         many = own.length;
         // It is there but greyed out: something is still going on, or still missing. A person waits a moment, and does not press it for nothing.
         const gray = own.length ? [] : ((snap && snap.elements) || []).filter((e) => e.enabled === false && e.label && e.center && hereabouts(e) && (bears(e, name) || isNamed(e, name)));
@@ -1199,8 +1201,11 @@ function createLiveLoop(deps = {}) {
       // After the click of a fill nothing was waited for: the keyboard has to have followed it before the first letter goes out.
       // Written as a click and then keys it is the same field: as long as the keyboard is still where it was before that click, nothing is typed there and told as done.
       if (a.unseen && (call.name === 'type' || call.name === 'key')) { const why = await oldPage(a.unseen); if (why) return finish({ ok: false, reason: why, typed: 0 }); if (engine && engine.last) { view = engine.last() || view; focused = view && view.focus ? view.focus : null; } }
-      const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); if (home && engine && (a.fill || stays())) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() ? 1500 : 300) && !(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h);) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
-      if (home && stays() && !(home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h)) return finish({ ok: false, reason: `the keyboard is still in ${focused.kind || 'the field'} "${focused.label || ''}" and did not go to the field that was clicked; nothing was typed` });
+      // The page itself has it, in an app that told a single control a moment before: that is not the field either, and the text would go nowhere.
+      const stays = () => !!(focused && focused.frame && r.keysWere && spot(focused.frame) === r.keysWere); const onPage = () => !!(home && r.keysTold && focused && /area/i.test(String(focused.role || '')) && around(focused.frame, home));
+      const keysIn = () => !!(focused && focused.frame && home.x + home.w / 2 >= focused.frame.x && home.x + home.w / 2 <= focused.frame.x + focused.frame.w && home.y + home.h / 2 >= focused.frame.y && home.y + home.h / 2 <= focused.frame.y + focused.frame.h) && !onPage();
+      if (home && engine && (a.fill || stays() || onPage())) for (const t1 = now(); stillGood() && !r.paused && now() - t1 < (stays() || onPage() ? 1500 : 300) && !keysIn();) { await sleep(10); try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) { break; } }
+      if (home && (stays() || onPage()) && !keysIn()) return finish({ ok: false, reason: onPage() ? 'the page itself has the keyboard, not the field that was clicked; nothing was typed. Look, and click into the field again' : `the keyboard is still in ${focused.kind || 'the field'} "${focused.label || ''}" and did not go to the field that was clicked; nothing was typed` });
       // A password with a Return behind it, while a button has the keyboard: the Return would press that button. A password belongs into a field.
       if (call.name === 'type' && r.mode !== 'background' && focused && /button/.test(`${focused.kind || ''} ${focused.role || ''}`.toLowerCase()) && (a.given === true || a.password || (speaks(r.given) && holds(r.given, String(a.text || ''))))) return finish({ ok: false, typed: 0, reason: `not typed: a button${focused.label ? ` ("${String(focused.label).slice(0, 40)}")` : ''} has the keyboard, not a field. Look, and click into the password field first` });
       if (call.name === 'type' || call.name === 'key') {
@@ -1340,8 +1345,9 @@ function createLiveLoop(deps = {}) {
           return finish({ ok: true, via: 'hover', under });
         }
         if (call.name === 'click') {
-          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; r.fresh = !!r.clicked; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; }
+          cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; r.fresh = !!r.clicked; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; r.keysTold = !!r.keysWere && !/combo/.test(String(el.kind || '')) && !around(f.frame, r.clicked); }
           const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
+          r.pressed = byName && el && el.frame && !(named && named.menu) ? { at: now(), name: byName, label: el.label, frame: spot(el.frame) } : null;
           if (Number(a.press) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' });
           if (!(named && named.menu)) await follow(appInfo, !!(pt && isFixture(hit)), !!inPage);
           if (!r.onAsked && el && /button/.test(String(el.kind || ''))) await sent();
@@ -1837,6 +1843,9 @@ function bears(el, target) {
   const kindless = words(raw(target).replace(/(\s+(key|button|link|icon|item|tab|text|input|entry|number|field|combo|box|check|checkbox|sign|drop-?down|down|drop|select|list|menu|spinner))+$/, '').trim());
   return name === plain(target) || words(raw(el.label)) === kindless;
 }
+
+/** A frame that has the other one well inside it: the page around a field, not the field. */
+const around = (f, g) => !!(f && g && f.x <= g.x + 1 && f.y <= g.y + 1 && f.x + f.w >= g.x + g.w - 1 && f.y + f.h >= g.y + g.h - 1 && f.w * f.h > 3 * g.w * g.h);
 
 /** The keys held during a click or a drag, as the helpers know them ("cmd+shift"); '' for none, null for something else. "primary" is ⌘ on a Mac and Ctrl on Windows, and so is ⌘ there. */
 function holdOf(hold, platform) {
