@@ -1,9 +1,11 @@
 'use strict';
 const $ = (id) => document.getElementById(id); const api = window.swoopdive;
+for (const [k, v] of new URLSearchParams(location.search)) if (/^(?:mac|win32|linux|clear|solid)$/.test(v) && ['os', 'glass'].includes(k)) document.documentElement.classList.add(v); // which system it is, and whether the system blurs what is behind the window
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null && k !== '')); return n; };
 const NAMES = { openai: 'OpenAI', gemini: 'Google Gemini' }; const CLAUDE = 'Claude Code (no key)';
 const EXAMPLES = ['open Calculator, type 12*34, press return', 'scroll down', 'press page down', 'open Notes, wait 1 s, type "Hello"'];
 const TALK = 'Click and talk, or hold while you talk'; const MB = (n) => `${Math.round(n / 1e6)} MB`;
+const HOWS = { approvals: { task: 'It works without asking. It only stops for 3 seconds before paying, or before deleting what you never named.', ask: 'You say yes or no each time.' }, sends: { ask: 'It prepares everything, reads it back to you, and waits for your yes before it sends, posts, orders or pays.', auto: 'One command does everything, sending and buying what you ordered included.' } };
 const KEYS = ['shortcut', 'pauseKey', 'windowKey']; let S = null; let t0 = 0; let noteTimer = 0;
 
 function note(text, bad = false) { $('note').textContent = text; $('note').className = bad ? 'bad' : ''; $('note').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('note').hidden = true; }, bad ? 9000 : 4000); }
@@ -99,11 +101,20 @@ function draw() {
   const on = (at) => new Date(at).toLocaleDateString(); $('memory-list').replaceChildren(...known('About you', facts.filter((f) => !f.app).map((f) => [f.text, `${f.by === 'user' ? 'You said so' : 'From a job'} · ${on(f.at)}`, f.id])), ...known('About your apps', facts.filter((f) => f.app).map((f) => [f.text, `${f.app} · ${on(f.at)}`, f.id])), ...known('Jobs it knows the way for', ways.map((w) => [w.task, `${w.steps} ${w.steps === 1 ? 'step' : 'steps'}${w.ms ? ` · ${took(w.ms)}` : ''} · ${w.times === 1 ? 'went well once' : `went well ${w.times} times`} · ${on(w.at)}`, w.id])));
   if (!facts.length && !ways.length) $('memory-list').replaceChildren(el('p', { className: 'soft', textContent: 'Nothing yet.' })); $('clear-memory').hidden = !facts.length && !ways.length;
 
-  for (const k of ['approvals', 'mode', 'speed', 'sends']) $(k).value = s[k]; $('sends-row').hidden = s.approvals === 'ask';
+  for (const k of ['approvals', 'mode', 'speed', 'sends']) $(k).value = s[k]; $('sends-row').hidden = s.approvals === 'ask'; for (const k of ['approvals', 'sends']) $(`${k}-how`).textContent = HOWS[k][s[k]] || ''; $('sends-how').hidden = s.approvals === 'ask'; glow();
   for (const k of KEYS) $(k).value = pretty(s[k]); $('key-settings').textContent = pretty('CommandOrControl+,'); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('openAtLogin').checked = s.openAtLogin; $('captcha').checked = s.captcha;
   $('logins-note').textContent = `When you have it open an account, SwoopDive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
   $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, l.site.replace(/^app /, ''), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.')))));
   drawVoice(s, S.voice);
+}
+/** The ring around the sign, as on the bar. */
+let aloud = false; let ear = {};
+function glow() { const on = { talks: aloud, hears: !aloud && !!ear.listening && !!ear.hearing, listens: !aloud && !!ear.listening && !ear.hearing, busy: !aloud && !ear.listening && !!(S && S.busy), ears: !!(S && S.voice && S.voice.handsFree) }; for (const k of Object.keys(on)) $('brand').classList.toggle(k, on[k]); }
+/** The speech model for the languages this computer is set to: the first of them that is not among the languages of "Quick" decides. */
+function suits(models, tongues) {
+  const quick = models.find((m) => m.id === 'quick'); const precise = models.find((m) => m.id === 'precise'); if (!quick || !precise) return null;
+  for (const t of tongues || []) { const [base] = String(t).split('-'); const l = { no: 'nb', nn: 'nb', tl: 'fil', iw: 'he', in: 'id' }[base] || base; if (!l || quick.languages.includes(l)) continue; return { language: l, id: precise.languages.includes(l) ? 'precise' : 'world' }; }
+  return null;
 }
 /** What cannot be undone takes a second click. */
 const twice = (b, again, f) => () => { if (b.dataset.sure) { delete b.dataset.sure; f(); } else { const text = b.textContent; b.dataset.sure = '1'; b.textContent = again; setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 4000); } };
@@ -118,8 +129,10 @@ function drawVoice(s, v) {
   $('voice-language').hidden = s.voiceModel !== 'precise';
   if (!$('voiceLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('voiceLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'Find out by itself' }))); }
   $('voiceLanguage').value = s.voiceLanguage;
+  const best = suits(v.models, S.tongues); const named = best ? new Intl.DisplayNames(['en'], { type: 'language' }).of(best.language) : ''; const title = (id) => (v.models.find((m) => m.id === id) || {}).name || '';
+  $('voice-which').textContent = `${best ? `This computer also uses ${named}: take ${title(best.id)} for it. ` : ''}For Hindi and Bengali take Precise, and then choose yours under “Language you speak”. For a language that neither Quick nor Precise knows, take Worldwide.`;
   const load = async (m) => { getting({ id: m.id, part: 0 }); const r = await api.call('getModel', { id: m.id }); if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
-  $('voice-models').replaceChildren(...v.models.map((m) => el('li', {}, el('div', {}, m.name, el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
+  $('voice-models').replaceChildren(...v.models.map((m) => el('li', {}, el('div', {}, m.name, best && best.id === m.id ? el('span', { className: 'tag', textContent: `For ${named}` }) : '', el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
     m.has && s.voiceModel === m.id ? el('span', { className: 'good', textContent: 'In use' }) : '', m.has && s.voiceModel !== m.id ? button('Use this one', () => act('set', { voiceModel: m.id, voice: true })) : '',
     m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting }))));
   $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT. Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0. Hearing your own name for it: keyword spotter by the k2-fsa project, Apache 2.0.`;
@@ -131,7 +144,7 @@ function drawTalk(s, v) {
   const n = v.natural; const here = !!(n && n.has); $('talks').value = s.talks; $('talks-more').hidden = s.talks === 'off' && !here; $('talk-get').hidden = !n || here; $('talk-drop').hidden = !here;
   const list = [...(here ? ['Female', 'Male'].map((sex) => Object.assign(el('optgroup', {}, ...n.voices.filter((x) => x.sex === sex).map((x) => el('option', { value: x.id, textContent: `${x.name}, ${x.sex.toLowerCase()}: ${x.about}` }))), { label: sex })) : []), el('option', { value: 'system', textContent: 'The computer’s own voice' })];
   $('talkVoice').replaceChildren(...list); $('talkVoice').value = here ? s.talkVoice : 'system'; $('talkTone').value = s.talkTone; $('talkSpeed').value = String(s.talkSpeed);
-  if (n) { $('talk-licence').href = n.licence; $('talk-load').textContent = `Agree and download (${MB(n.bytes)})`; $('talk-load').disabled = !!v.getting; }
+  $('talk-credit').textContent = n ? `${n.credit}.` : ''; if (n) { $('talk-licence').href = n.licence; $('talk-load').textContent = `Agree and download (${MB(n.bytes)})`; $('talk-load').disabled = !!v.getting; }
 }
 /** It learns the user's voice: one sentence after the other to read aloud. */
 function lesson(e) {
@@ -140,7 +153,7 @@ function lesson(e) {
 }
 async function teach() { $('teach').disabled = true; const r = await api.call('teach'); if (!r.ok) { if (r.error) note(r.error, true); refresh(); } }
 function getting(g) {
-  $('voice-get').hidden = !g; if (!g) return;
+  const home = $(g && g.id === 'talk' ? 'talk-get' : 'voice-get-home'); if ($('voice-get').parentNode !== home) home.append($('voice-get')); $('voice-get').hidden = !g; if (!g) return; if (g.id === 'talk') $('talk-load').disabled = true; // next to the button that started it
   $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : g.id === 'talk' ? ' the natural voices' : ''}: ${Math.round((g.part / 0.8) * 100)} %` : 'Checked. Unpacking…'; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
 }
 const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
@@ -156,7 +169,7 @@ function event(e) {
   if (e.kind === 'note') return note(e.text, true);
   if (e.kind === 'goto') { page(e.page); return refresh(); }
   if (e.kind === 'mic') return mic(e.on);
-  if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
+  if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'sends') return refresh();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
@@ -192,18 +205,20 @@ async function mic(on) {
 /** The system's own voices only: nothing that is read aloud leaves the computer. */
 function speak({ text, lang }) {
   const u = new SpeechSynthesisUtterance(text); u.lang = lang; const own = speechSynthesis.getVoices().filter((v) => v.localService && v.lang.toLowerCase().startsWith(lang)); u.voice = own.find((v) => v.default) || own[0] || null;
-  u.onend = u.onerror = () => { if (!speechSynthesis.pending) api.call('speaking', { text: '' }); }; speechSynthesis.speak(u);
+  u.onend = u.onerror = () => { if (!speechSynthesis.pending) { quietAgain(); api.call('speaking', { text: '' }); } }; speechSynthesis.speak(u);
 }
 /** The natural voices come as sound, sentence by sentence, and are played one right after the other. */
 let out = null; let until = 0; let playing = [];
 function play({ samples, rate, last }) {
   if (!samples || !samples.length) return; if (!out) out = new AudioContext(); out.resume(); const b = out.createBuffer(1, samples.length, rate); b.copyToChannel(samples instanceof Float32Array ? samples : new Float32Array(samples), 0);
   const s = out.createBufferSource(); s.buffer = b; s.connect(out.destination); const at = Math.max(out.currentTime + 0.03, until); s.start(at); until = at + b.duration + 0.12; playing.push(s);
-  s.onended = () => { playing = playing.filter((x) => x !== s); if (last && !playing.length) { api.call('speaking', { text: '' }); setTimeout(() => { if (!playing.length && out) out.suspend(); }, 500); } };
+  s.onended = () => { playing = playing.filter((x) => x !== s); if (last && !playing.length) { quietAgain(); api.call('speaking', { text: '' }); setTimeout(() => { if (!playing.length && out) out.suspend(); }, 500); } };
 }
-function silence() { for (const s of playing) { s.onended = null; try { s.stop(); } catch (_) {} } playing = []; until = 0; }
+const quietAgain = () => { aloud = false; glow(); };
+function silence() { quietAgain(); for (const s of playing) { s.onended = null; try { s.stop(); } catch (_) {} } playing = []; until = 0; }
 let talking = false;
 function heard(e) {
+  ear = e; glow();
   const mine = e.listening && e.from === 'win'; $('talk').setAttribute('aria-pressed', String(mine)); $('talk').setAttribute('aria-label', mine ? 'Done talking' : 'Talk'); $('talk').classList.toggle('hears', mine && e.hearing); $('mic-on').hidden = !e.handsFree;
   if (mine && !talking) { page('job'); $('talk').focus(); }
   if ((mine || talking) && e.text) (S && S.busy ? $('steer') : $('task')).value = e.text;
