@@ -95,18 +95,20 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
 
     private class Spot(val x: Int, val y: Int, val thing: Thing?, val said: String, val screen: Screen)
 
-    private fun spot(aim: Aim, field: Boolean = false): Spot = when (aim) {
+    private enum class Want { ANY, FIELD, LIST }
+    private fun spot(aim: Aim, want: Want = Want.ANY): Spot = when (aim) {
         is Aim.Place -> { hands.calm(600); val s = guarded(screen()); if (aim.x !in 0 until s.w || aim.y !in 0 until s.h) throw Fail("${aim.x} ${aim.y} is not on the screen, which is ${s.w} wide and ${s.h} high"); Spot(aim.x, aim.y, s.at(aim.x, aim.y), aim.says, s) }
-        is Aim.Beside -> { val (s, t) = find(aim.name, false); val x = t.x + aim.dx; val y = t.y + aim.dy; if (x !in 0 until s.w || y !in 0 until s.h) throw Fail("that place beside \"${aim.name}\" is not on the screen"); Spot(x, y, s.at(x, y), "", s) }
-        is Aim.Name -> { val (s, t) = find(aim.name, field); Spot(t.x, t.y, t, aim.name, s) }
+        is Aim.Beside -> { val (s, t) = find(aim.name, Want.ANY); val x = t.x + aim.dx; val y = t.y + aim.dy; if (x !in 0 until s.w || y !in 0 until s.h) throw Fail("that place beside \"${aim.name}\" is not on the screen"); Spot(x, y, s.at(x, y), "", s) }
+        is Aim.Name -> { val (s, t) = find(aim.name, want); Spot(t.x, t.y, t, aim.name, s) }
     }
 
     /** Waits for the name, then looks for it further down and further up. */
-    private fun find(name: String, field: Boolean): Pair<Screen, Thing> {
+    private fun find(name: String, want: Want): Pair<Screen, Thing> {
+        val field = want == Want.FIELD
         val until = System.nanoTime() + WAIT_MS * 1_000_000L; var s: Screen
         while (true) {
             hands.calm(600); s = guarded(screen())
-            hit(s, name, field)?.let { return s to it }
+            hit(s, name, want)?.let { return whole(s, it, name, want) }
             if (System.nanoTime() > until) break
             control.nap(120)
         }
@@ -115,25 +117,31 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
             val m = s.main ?: break
             if (!m.upright || !(if (down) m.forward else m.backward)) break
             val was = s.print; s = swipe(s, m.area, if (down) Way.DOWN else Way.UP, 0.7)
-            hit(s, name, field)?.let { t -> return if (inSight(s, t)) s to t else { hands.calm(400); val again = guarded(screen()); again to (hit(again, name, field) ?: t) } }
+            hit(s, name, want)?.let { t -> return whole(s, t, name, want) }
             if (s.print == was) break
         }
         val near = s.things.filter { it.control && it.name.isNotEmpty() && Names.norm(name).split(' ').any { w -> w.length > 2 && Names.norm(it.words).contains(w) } }.take(4)
         throw Fail(if (field) "no field here is called \"$name\"" + s.things.filter { it.field }.take(6).joinToString("; ") { it.line }.let { if (it.isEmpty()) "; there is no field on this page" else "; the fields are: $it" }
             else "nothing here is called \"$name\"" + if (near.isEmpty()) "" else "; near to it: " + near.joinToString("; ") { it.line })
     }
-    private fun inSight(s: Screen, t: Thing) = t.y in (s.h * 0.06).toInt()..(s.h * 0.94).toInt()
-    private fun hit(s: Screen, name: String, field: Boolean): Thing? = when (val f = Names.find(s, name, field)) {
+    /** At the very edge of the screen the phone keeps a tap for its own bars. What scrolls is moved a little way in first. */
+    private fun whole(s: Screen, t: Thing, name: String, want: Want): Pair<Screen, Thing> {
+        val low = t.y > s.h * 0.94; if (!low && t.y > s.h * 0.06) return s to t
+        val m = s.scrollers.firstOrNull { it.node == t.holder && it.window == t.window && it.upright && (if (low) it.forward else it.backward) } ?: return s to t
+        val now = swipe(s, m.area, if (low) Way.DOWN else Way.UP, 0.3); return now to (hit(now, name, want) ?: throw Fail("\"$name\" went out of sight when the page moved"))
+    }
+    private fun hit(s: Screen, name: String, want: Want): Thing? = when (val f = if (want == Want.LIST) Names.findPick(s, name) else Names.find(s, name, want == Want.FIELD)) {
         is Names.Found.One -> f.thing
         is Names.Found.Many -> throw Fail("\"$name\" is there ${f.things.size} times: " + f.things.take(8).joinToString("; ") { it.line } + ". Say which one by its place, like click ${f.things[0].x} ${f.things[0].y}")
         Names.Found.None -> null
     }
 
     /** What the rules say, and the person's yes where it is needed. false: the page may have changed meanwhile, so what is meant has to be found anew. */
-    private fun allowed(v: Verdict, s: Screen): Boolean {
+    private fun allowed(v: Verdict, s: Screen, at: Pt? = null): Boolean {
         if (v is Verdict.Go) return true
         if (v is Verdict.No) throw Fail(v.why)
         v as Verdict.Ask
+        if (at != null) hands.point(at.x, at.y) // the person sees what is meant: the pointer stands there, and the box does not cover it
         val detail = if (v.pay) s.things.filter { TOTAL.containsMatchIn(it.name) }.take(2).joinToString("\n") { it.words }.ifEmpty { s.app } else s.app
         return when (val r = control.ask(Question(v.why, v.what, detail))) {
             Reply.Yes -> false
@@ -143,9 +151,9 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     }
 
     private fun click(c: Step.Click) {
-        var p = spot(c.aim)
-        if (p.thing?.enabled == false && p.thing!!.control) { control.nap(700); p = spot(c.aim); if (p.thing?.enabled == false) throw Fail("${p.thing!!.line} cannot be pressed now") }
-        if (!allowed(rules.click(p.screen, p.thing, p.said, control.mode), p.screen)) p = spot(c.aim)
+        val want = if (c.list) Want.LIST else Want.ANY; var p = spot(c.aim, want)
+        if (p.thing?.enabled == false && p.thing!!.control) { control.nap(700); p = spot(c.aim, want); if (p.thing?.enabled == false) throw Fail("${p.thing!!.line} cannot be pressed now") }
+        if (!allowed(rules.click(p.screen, p.thing, p.said, control.mode), p.screen, Pt(p.x, p.y))) p = spot(c.aim, want)
         if (!hands.tap(p.x, p.y, c.holdMs, c.times)) throw Fail("the phone did not take the click")
     }
 
@@ -154,21 +162,19 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         if (t.on == null) throw Fail("${t.line} is no switch: it says neither on nor off")
         if (t.on == c.on) { hands.point(t.x, t.y); remarks += "\"${c.name}\" was ${if (c.on) "on" else "off"} already."; return }
         if (!t.enabled) throw Fail("${t.line} cannot be changed now")
-        allowed(rules.click(p.screen, t, "", control.mode), p.screen)
+        allowed(rules.click(p.screen, t, "", control.mode), p.screen, Pt(t.x, t.y))
         if (!hands.tap(t.x, t.y, 0, 1)) throw Fail("the phone did not take the click")
         for (i in 1..8) { hands.calm(300); val now = guarded(screen()); val f = Names.find(now, c.name); if (f is Names.Found.One && f.thing.on == c.on) return; if (f !is Names.Found.One) return; control.nap(150) }
         throw Fail("\"${c.name}\" was pressed, and it is still ${if (c.on) "off" else "on"}")
     }
 
     private fun fill(c: Step.Fill) {
-        val p = spot(c.aim, field = c.aim is Aim.Name); var t = p.thing ?: throw Fail("there is no field at this place")
+        val p = spot(c.aim, Want.FIELD); var t = p.thing ?: throw Fail("there is no field at this place")
         if (!t.field && c.aim is Aim.Name) throw Fail("${t.line} is no field")
         val text = c.text.trimEnd('\n'); val enter = c.text.endsWith("\n") && c.text.isNotBlank()
         allowed(rules.type(t, text, given()), p.screen)
         if (!t.focused) { if (!hands.tap(p.x, p.y, 0, 1)) throw Fail("the phone did not take the click"); hands.calm(500) } else hands.point(p.x, p.y)
-        // Some fields open into another one when they are pressed: a search box, an address bar.
-        var s = guarded(screen()); val f = s.focus
-        t = f ?: (if (c.aim is Aim.Name) (Names.find(s, c.aim.name, true) as? Names.Found.One)?.thing else s.at(p.x, p.y)?.takeIf { it.field }) ?: throw Fail("no field opened when it was pressed")
+        var s = guarded(screen()); t.let { was -> val (now, field2) = opened(c.aim, was, p, s); s = now; t = field2 }
         allowed(rules.type(t, text, given()), s)
         val said = t.name
         fun now(): Thing? { s = screen(); return s.focus ?: s.things.firstOrNull { it.field && it.name == said } }
@@ -180,6 +186,20 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         if (v != null && !right(v, text)) remarks += "The field \"$said\" says now \"${v.value}\"."
         if (enter) enter()
     }
+    /**
+     * The field that has the keyboard after [was] was pressed. That is mostly the same one; but some open into another: a search box, an address bar.
+     * For a moment the phone may still name the field from before; writing then would put a last name in the place of the first.
+     */
+    private fun opened(aim: Aim, was: Thing, p: Spot, first: Screen): Pair<Screen, Thing> {
+        var s = first; val before = p.screen.focus; val end = System.nanoTime() + 900_000_000L
+        while (true) {
+            val f = s.focus; val me = (if (aim is Aim.Name) (Names.find(s, aim.name, true) as? Names.Found.One)?.thing else null) ?: s.things.firstOrNull { it.field && same(it, was) }
+            if (f != null && (me == null || same(f, me) || before == null || !same(f, before))) return s to f
+            if (System.nanoTime() > end) return s to (me ?: f ?: throw Fail("no field opened when it was pressed"))
+            control.nap(60); s = guarded(screen())
+        }
+    }
+    private fun same(a: Thing, b: Thing) = a.window == b.window && a.name == b.name && a.viewId == b.viewId && Math.abs(a.x - b.x) < 12 && Math.abs(a.y - b.y) < 12
     private fun right(t: Thing?, text: String): Boolean = t != null && (if (t.kind == Kind.PASSWORD) (t.value.isNotEmpty() == text.isNotEmpty()) else Names.loose(t.value) == Names.loose(text) && (text.isEmpty() == t.value.isEmpty()))
 
     private fun setTo(c: Step.SetTo) {
@@ -264,7 +284,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
 
     private fun drag(c: Step.Drag) {
         val a = spot(c.from); val b = spot(c.to); val from = if (c.from is Aim.Name) spot(c.from) else a
-        allowed(rules.click(from.screen, from.thing, from.said, control.mode), from.screen)
+        allowed(rules.click(from.screen, from.thing, from.said, control.mode), from.screen, Pt(from.x, from.y))
         if (!hands.path(listOf(Pt(from.x, from.y), Pt(b.x, b.y)), c.ms, c.holdMs, c.restMs)) throw Fail("the phone did not take the drag")
     }
     private fun stroke(c: Step.Stroke) {

@@ -73,6 +73,14 @@ class JobTest {
     @Test(timeout = 20000) fun `a text that shows late is not written twice`() {
         phone.lag = 4; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved); assertFalse(phone.did.toString(), phone.did.any { it == "replace" || it == "insert" })
     }
+    @Test(timeout = 20000) fun `what lies at the edge of the screen is moved in before it is pressed`() {
+        var up = 0; val p = PaperPhone(mapOf<String, Pair<String, Page.() -> Unit>>("Shop" to ("com.example.shop" to {
+            val box = t.node(area = Area(0, 100, t.w, t.h)) { it.copy(scrollable = true, forward = up == 0, backward = up > 0) }; press[t.button("Add", Area(20, 1360 - up, 300, 1400 - up), parent = box)] = { saved = "added" }; button("Bar") {} })))
+        p.onPath = { a, b -> up += a.y - b.y }; assertTrue(Job("x", p, ScriptAi("open Shop\nclick Add\ndone Bar | Done."), rules, Control(Mode.AUTO)).run().done); assertEquals("added", saved); assertTrue("moved by $up", up in 100..700)
+    }
+    @Test(timeout = 20000) fun `a phone that names the field from before for a moment`() {
+        phone.slowFocus = 5; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)
+    }
     @Test(timeout = 20000) fun `a field that ignores the text gets it by the keyboard, in place of what stood there`() {
         phone.lag = 100000; phone.texts["first"] = "Old"; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)
     }

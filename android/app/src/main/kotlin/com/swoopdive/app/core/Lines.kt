@@ -18,7 +18,8 @@ enum class Key { BACK, HOME, RECENTS, ENTER, DELETE, NOTIFICATIONS, QUICK_SETTIN
 
 sealed interface Step {
     data class Open(val app: String) : Step
-    data class Click(val aim: Aim, val times: Int = 1, val holdMs: Int = 0) : Step
+    /** [list]: a list is to open, so a label means the list beside it. */
+    data class Click(val aim: Aim, val times: Int = 1, val holdMs: Int = 0, val list: Boolean = false) : Step
     data class Turn(val name: String, val on: Boolean) : Step
     data class Fill(val aim: Aim, val text: String) : Step
     data class SetTo(val aim: Aim, val value: Double, val percent: Boolean) : Step
@@ -151,7 +152,7 @@ object LineParser {
                 val n = Regex("^(-?\\d+(?:[.,]\\d+)?)\\s*(%?)$").find(v.trim())
                 if (n != null) aim(a)?.let { step(Step.SetTo(it, n.groupValues[1].replace(',', '.').toDouble(), n.groupValues[2] == "%")) } else if (v.isBlank()) null else aim(a)?.let { step(Step.Fill(it, signs(plainQuotes(v)))) }
             }
-            "pick" -> pair(rest)?.let { (a, v) -> val from = aim(a); if (from == null || v.isBlank()) null else Line(raw, listOf(Step.Click(from), Step.Click(Aim.Name(bare(v))))) }
+            "pick" -> pair(rest)?.let { (a, v) -> val from = aim(a); if (from == null || v.isBlank()) null else Line(raw, listOf(Step.Click(from, list = true), Step.Click(Aim.Name(bare(v))))) }
             "type" -> if (rest.isEmpty()) null else step(Step.Type(signs(plainQuotes(rest))))
             "key", "keys" -> step(key(t))
             "back", "home", "recents" -> if (t.isEmpty()) step(key(verb)) else null

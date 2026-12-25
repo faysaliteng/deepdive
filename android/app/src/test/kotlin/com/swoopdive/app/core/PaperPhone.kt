@@ -6,7 +6,7 @@ class Page(val phone: PaperPhone, val t: Tree) {
     fun text(s: String) { t.text(s) }
     fun button(s: String, on: Boolean = true, f: () -> Unit) { press[t.button(s, on = on)] = f }
     fun switch(s: String, on: Boolean, f: () -> Unit) { press[t.switchRow(s, "", on)] = f }
-    fun field(hint: String, key: String, secret: Boolean = false) { val n = t.field(hint, phone.texts[key] ?: "", secret, phone.focus == key); press[n] = { phone.focus = key }; write[n] = { phone.texts[key] = it } }
+    fun field(hint: String, key: String, secret: Boolean = false) { val n = t.field(hint, phone.texts[key] ?: "", secret, phone.named == key); press[n] = { phone.focus(key) }; write[n] = { phone.texts[key] = it } }
     fun picture(s: String, area: Area) { t.node("android.widget.ImageView", area = area) { it.copy(desc = s) } }
     /** Rows of which a window shows only some. */
     fun list(rows: List<String>, seen: Int, f: (String) -> Unit) {
@@ -25,12 +25,17 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     var keeps: (Pt) -> Boolean = { false }; var kept = 0
     /** After so many looks at the screen a text that was written stands there, as in some browsers. */
     var lag = 0; private var wait = 0; private val late = ArrayList<() -> Unit>()
+    /** So many looks long the phone still names the field that had the keyboard before. */
+    var slowFocus = 0; private var before: String? = null; private var turns = 0
+    val named: String? get() = if (turns > 0) before else focus
+    var onPath: (Pt, Pt) -> Unit = { _, _ -> }
     var pictures = 0; var onRead: () -> Unit = {}
     private var page: Page? = null; private var read: Reading? = null
+    fun focus(key: String) { before = focus; turns = if (focus == null || focus == key) 0 else slowFocus; focus = key }
     fun go(name: String) { app = name; focus = null; top = 0 }
 
     override fun read(): Reading {
-        onRead(); if (wait > 0 && --wait == 0) { late.forEach { it() }; late.clear() }; val p = Page(this, Tree(630, 1400)); val a = apps[app]; if (a == null) p.text("Home screen") else a.second(p); page = p
+        onRead(); if (turns > 0) turns--; if (wait > 0 && --wait == 0) { late.forEach { it() }; late.clear() }; val p = Page(this, Tree(630, 1400)); val a = apps[app]; if (a == null) p.text("Home screen") else a.second(p); page = p
         return Reading(630, 1400, app, if (locked) emptyList() else listOf(p.t.window(a?.first ?: "com.example.home")), locked).also { read = it }
     }
     override fun calm(mostMs: Int) {}
@@ -45,7 +50,7 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     override fun point(x: Int, y: Int) {}
     private fun under(x: Int, y: Int) = page!!.t.nodes.filter { it.clickable && it.area.has(x, y) }.minByOrNull { it.area.size() }
     override fun tap(x: Int, y: Int, holdMs: Int, times: Int): Boolean { val n = under(x, y); did += "tap ${n?.let { a -> a.text.ifEmpty { a.hint.ifEmpty { page!!.t.nodes.firstOrNull { it.parent == a.id && it.text.isNotEmpty() }?.text } } }}"; n?.let { page!!.press[it.id]?.invoke() }; return true }
-    override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean { did += "path ${points.first()} ${points.last()}"; if (keeps(points.first())) { kept++; return true }; val up = points.first().y - points.last().y; if (up > 100) top = minOf(maxOf(0, rows), top + 6); if (up < -100) top = maxOf(0, top - 6); return true }
+    override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean { did += "path ${points.first()} ${points.last()}"; if (keeps(points.first())) { kept++; return true }; onPath(points.first(), points.last()); val up = points.first().y - points.last().y; if (up > 100) top = minOf(maxOf(0, rows), top + 6); if (up < -100) top = maxOf(0, top - 6); return true }
     override fun replace(text: String): Boolean { val f = focus ?: return false; did += "replace"; texts[f] = text; return true }
     override fun roll(s: Scroller, way: Way): Boolean { did += "roll $way"; top = if (way == Way.DOWN) minOf(maxOf(0, rows), top + 6) else maxOf(0, top - 6); return true }
     override fun setText(t: Thing, text: String): Boolean { did += "write ${t.name}"; val w = page!!.write[t.node] ?: return false; if (lag == 0) w(text) else { late += { w(text) }; wait = lag }; return true }

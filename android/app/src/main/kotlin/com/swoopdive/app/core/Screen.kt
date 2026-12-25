@@ -91,6 +91,8 @@ data class Thing(
     val focused: Boolean = false,
     val range: Range? = null,
     val settable: Boolean = false,
+    /** The part of the page it scrolls with: that node, or -1. */
+    val holder: Int = -1,
 ) {
     val x get() = area.cx
     val y get() = area.cy
@@ -139,7 +141,10 @@ object ScreenReader {
         val shown = visible(r.windows)
         val front = shown.firstOrNull { it.active && !it.system } ?: shown.firstOrNull { !it.system } ?: shown.firstOrNull()
         val things = ArrayList<Thing>(); val scrollers = ArrayList<Scroller>()
-        for (w in shown) of(w, r, things, scrollers)
+        for (w in shown) {
+            val from = things.size; of(w, r, things, scrollers); val at = w.nodes.associateBy { it.id }
+            for (i in from until things.size) { var n = at[at[things[i].node]?.parent]; while (n != null && !(n.scrollable && (n.forward || n.backward))) n = at[n.parent]; if (n != null) things[i] = things[i].copy(holder = n.id) }
+        }
         return Screen(r.w, r.h, r.app, front?.pkg ?: "", front?.activity ?: "", front?.title ?: "", things.take(MOST), scrollers, r.locked, front)
     }
 
@@ -184,9 +189,12 @@ object ScreenReader {
                 val more = (if (n.editable) emptyList() else words.filter { it != name && !own.contains(it) }).joinToString(" · ").let { if (n.state.isNotBlank() && n.range == null && !checks(n, switch)) listOf(it, n.state).filter(String::isNotEmpty).joinToString(" · ") else it }
                 inner.forEach { used.add(it.id) }
                 val c = switch ?: n
-                val on = if (checks(n, switch)) c.checked else null
+                val on = if (checks(n, switch)) c.checked else null; val k = kind(n, switch, words.size)
+                // A list to pick from shows what is picked. Its name is what it says of itself, or the label beside it.
+                val label = if (k != Kind.PICK) "" else n.desc.trim().ifEmpty { n.hint.trim() }.ifEmpty { beside(n, at, kids, 90) }.let { if (it == name && n.text.isBlank()) "" else it }
+                if (label.isNotEmpty()) { val v = n.text.trim().ifEmpty { words.firstOrNull() ?: "" }; out.add(Thing(label, "", k, if (v == label) "" else v, null, a, n.id, w.id, called(n.viewId), n.enabled, n.selected)); continue }
                 val value = when { n.password -> if (n.filled) "(filled in, not shown)" else ""; n.editable -> n.text.trim(); n.range != null -> n.state.ifBlank { number(n.range.now) + " of " + number(n.range.max) }; else -> "" }
-                out.add(Thing(name, more, kind(n, switch, words.size), value, on, a, n.id, w.id, called(n.viewId), n.enabled, n.selected, n.focused && n.editable, n.range, n.settable))
+                out.add(Thing(name, more, k, value, on, a, n.id, w.id, called(n.viewId), n.enabled, n.selected, n.focused && n.editable, n.range, n.settable))
             } else if (own.isNotEmpty()) {
                 val k = when { simple(n.cls) == "ImageView" || n.role.contains("image", true) || n.role.contains("graphic", true) -> Kind.IMAGE; n.range != null -> Kind.PROGRESS; else -> Kind.TEXT }
                 // The page's own title on its outermost node says nothing that the first line does not say.
@@ -217,7 +225,12 @@ object ScreenReader {
     private fun fieldName(n: Node, at: Map<Int, Node>, kids: Map<Int, List<Node>>, inside: String): String {
         if (n.desc.isNotBlank()) return n.desc.trim(); if (n.hint.isNotBlank()) return n.hint.trim(); if (inside.isNotEmpty()) return inside
         val p = at[n.parent] ?: return ""; if (p.hint.isNotBlank()) return p.hint.trim()
-        return kids[p.id].orEmpty().filter { it.id != n.id && !control(it) && it.text.isNotBlank() && it.area.cy <= n.area.b }.minByOrNull { Math.abs(it.area.cy - n.area.cy) + Math.abs(it.area.l - n.area.l) }?.text?.trim() ?: ""
+        return beside(n, at, kids, Int.MAX_VALUE)
+    }
+    /** The words next to it, above or to the left, not further away than [most]. */
+    private fun beside(n: Node, at: Map<Int, Node>, kids: Map<Int, List<Node>>, most: Int): String {
+        val p = at[n.parent] ?: return ""; fun far(x: Node) = Math.abs(x.area.cy - n.area.cy) + Math.abs(x.area.l - n.area.l)
+        return kids[p.id].orEmpty().filter { it.id != n.id && !control(it) && it.text.isNotBlank() && it.area.cy <= n.area.b }.minByOrNull { far(it) }?.takeIf { far(it) <= most }?.text?.trim() ?: ""
     }
     private fun number(f: Float) = if (f == Math.round(f).toFloat()) Math.round(f).toString() else String.format(java.util.Locale.ROOT, "%.2f", f)
     /** "com.app:id/fab_new_note" → "fab new note" */
@@ -238,7 +251,7 @@ object Names {
         val all = s.things; val word = Regex("(?<![\\p{L}\\p{M}\\p{N}])" + Regex.escape(n) + "(?![\\p{L}\\p{M}\\p{N}])")
         val ways = ArrayList<(Thing) -> Boolean>()
         ways += { it.control && norm(it.name) == n }
-        ways += { it.control && (norm(it.words) == n || (it.field && norm(it.value) == n)) }
+        ways += { it.control && (norm(it.words) == n || ((it.field || it.kind == Kind.PICK) && norm(it.value) == n)) }
         ways += { !it.control && norm(it.name) == n }
         if (last) {
             ways += { it.control && norm(it.name).startsWith(n) && word.containsMatchIn(norm(it.name)) }
@@ -248,6 +261,12 @@ object Names {
         }
         for (f in ways) { val hit = one(all.filter(f)); if (hit !is Found.None) return hit }
         return Found.None
+    }
+    /** What opens the list of that name: a control of that name, or the one that stands under this label or beside it. */
+    fun findPick(s: Screen, name: String): Found {
+        val f = find(s, name); val l = (f as? Found.One)?.thing ?: return f; if (l.control) return f
+        val c = s.things.filter { it.control && it.window == l.window && (it.area.t >= l.area.cy - 4 && it.area.t - l.area.b < 60 && it.area.l < l.area.r && it.area.r > l.area.l || it.area.l >= l.area.cx && Math.abs(it.y - l.y) < 30) }
+        return c.minByOrNull { Math.abs(it.area.t - l.area.b) + Math.abs(it.area.l - l.area.l) }?.let { Found.One(it) } ?: f
     }
     private fun findField(s: Screen, n: String): Found {
         val fields = s.things.filter { it.field }

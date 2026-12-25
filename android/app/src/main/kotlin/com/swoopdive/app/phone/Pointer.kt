@@ -39,7 +39,7 @@ class Pointer(private val c: Context) {
     /** Goes there, on a light curve as a hand does, and is there when this returns. */
     fun go(x: Float, y: Float) {
         val v = view ?: return; val far = hypot(x - v.px, y - v.py); if (far < 3) return
-        val ms = (90 + far * 0.13f).toLong().coerceIn(110, 330)
+        val ms = (70 + far * 0.1f).toLong().coerceIn(90, 240)
         onMain { v.fly(x, y, ms) }; SystemClock.sleep(ms + 12)
     }
     /** Runs along while the finger is pulled. */

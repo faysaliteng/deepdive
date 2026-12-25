@@ -95,6 +95,7 @@ class PhoneTest {
     private fun job(order: String, vararg a: String) { answers = a.toList(); world(); s.desk.start(order, AiAccount("http://127.0.0.1:${server.address.port}/v1", "script", "x")) }
     private fun views(): List<View> = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(s.getSystemService(WindowManager::class.java)).views
     private fun box(): View = views().first { find(it) { v -> v is TextView && v.text.toString() == "Ask first" } != null }
+    private fun pointer(n: String): Float { val p = views().first { it.javaClass.simpleName == "Sheet" }; return p.javaClass.getDeclaredField(n).apply { isAccessible = true }.getFloat(p) }
     private fun find(v: View, f: (View) -> Boolean): View? = if (f(v)) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it), f) } }
     private fun press(t: String) { val v = find(box()) { it is TextView && it.text.toString() == t && it.isShown || it.contentDescription == t && it.isShown }; assertNotNull("no \"$t\" in the box: ${words()}", v); v!!.performClick() }
     private fun words(): String { val out = ArrayList<String>(); fun go(v: View) { if (v.visibility != View.VISIBLE) return; if (v is TextView && v.text.isNotEmpty()) out += v.text.toString(); if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i)) }; go(box()); return out.joinToString(" | ") }
@@ -108,7 +109,9 @@ class PhoneTest {
 
     @Test(timeout = 60000) fun `writes and sends with a yes from the box`() {
         job("Tell Kim hello", "fill Message = Hello Kim\nclick Send\ndone Sent at | Kim has your message."); until("the question") { shown.any { it.phase == Phase.ASKING } }; turn()
-        assertEquals("Hello Kim", text); assertFalse(sent); assertTrue(words(), words().contains("Shall I press “Send”? Then it is sent.")); picture("box-asks"); press("Yes, send"); until("the end") { end != null }; turn()
+        assertEquals("Hello Kim", text); assertFalse(sent)
+        assertEquals("the pointer stands where the question is about", sendAt.centerX().toFloat(), pointer("px"), 4f); assertEquals(sendAt.centerY().toFloat(), pointer("py"), 4f)
+        assertTrue(words(), words().contains("Shall I press “Send”? Then it is sent.")); picture("box-asks"); press("Yes, send"); until("the end") { end != null }; turn()
         assertTrue(end!!.say, end!!.done); assertTrue(sent); assertTrue(words(), words().contains("Kim has your message.")); picture("box-end")
         assertTrue(asked[0], asked[0].contains("\"Message\" text field") && asked[0].contains("\"Wi-Fi\" switch off") && asked[0].contains("The job: Tell Kim hello"))
         // The places the AI is told are those of the smaller picture; the finger goes to those of the screen.
@@ -117,8 +120,7 @@ class PhoneTest {
     @Test(timeout = 60000) fun `the pointer is where it writes and clicks`() {
         s.desk.mode(Mode.AUTO); job("Wi-Fi on", "on Wi-Fi\nwait 5000"); until("the switch") { wifi }; until("waiting") { shown.last().now == "Waiting" }
         val p = views().first { it.javaClass.simpleName == "Sheet" }
-        fun f(n: String) = p.javaClass.getDeclaredField(n).apply { isAccessible = true }.getFloat(p)
-        assertEquals(wifiAt.centerX().toFloat(), f("px"), 4f); assertEquals(wifiAt.centerY().toFloat(), f("py"), 4f)
+        assertEquals(wifiAt.centerX().toFloat(), pointer("px"), 4f); assertEquals(wifiAt.centerY().toFloat(), pointer("py"), 4f)
         val flags = (p.layoutParams as WindowManager.LayoutParams).flags; assertTrue("it takes no touch", flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
         p.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY)); p.layout(0, 0, 1080, 2400); val m = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888); Canvas(m).apply { drawColor(Color.rgb(214, 224, 236)); translate(-wifiAt.centerX() + 110f, -wifiAt.centerY() + 110f); p.draw(this) }; File("build/pictures").apply { mkdirs() }.resolve("pointer.png").outputStream().use { m.compress(Bitmap.CompressFormat.PNG, 100, it) }
         picture("box-works"); press("Stop"); val t = System.currentTimeMillis(); until("the end") { end != null }; assertTrue(end!!.stopped); assertTrue(System.currentTimeMillis() - t < 1500); turn(); assertTrue("the pointer is gone", views().none { it.javaClass.simpleName == "Sheet" })

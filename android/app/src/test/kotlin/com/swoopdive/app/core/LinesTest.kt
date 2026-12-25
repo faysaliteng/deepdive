@@ -26,7 +26,7 @@ class LinesTest {
         assertEquals(Step.Fill(Aim.Name("Search"), ""), step("fill Search ="))
         assertEquals(Step.Turn("Wi-Fi", true), step("on Wi-Fi")); assertEquals(Step.Turn("Bluetooth", false), step("off Bluetooth"))
         assertEquals(Step.SetTo(Aim.Name("Volume"), 60.0, true), step("set Volume = 60%")); assertEquals(Step.SetTo(Aim.Name("Volume"), 9.0, false), step("set Volume = 9"))
-        val p = LineParser.read("pick Size = L")!!; assertEquals(listOf(Step.Click(Aim.Name("Size")), Step.Click(Aim.Name("L"))), p.steps)
+        val p = LineParser.read("pick Size = L")!!; assertEquals(listOf(Step.Click(Aim.Name("Size"), list = true), Step.Click(Aim.Name("L"))), p.steps)
     }
     @Test fun `keys, typing and moving`() {
         assertEquals(Step.Type("Hello\n"), step("type Hello\\n")); assertEquals(Step.Press(Key.ENTER), step("key enter")); assertEquals(Step.Press(Key.DELETE, 3), step("key delete x3"))

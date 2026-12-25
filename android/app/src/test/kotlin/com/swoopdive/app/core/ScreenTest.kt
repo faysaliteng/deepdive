@@ -21,6 +21,15 @@ class ScreenTest {
         val s = tree { field("First name"); text("E-mail:"); field(""); text("Phone", Area(10, 300, 90, 330)); field("", area = Area(100, 296, 380, 336)) }.screen()
         assertEquals("First name", one(s, "first name", true).name); assertTrue(one(s, "E-mail", true).field); assertEquals(316, one(s, "Phone", true).y); assertTrue(Names.find(s, "Street", true) is Names.Found.None)
     }
+    @Test fun `a list to pick from by its label, with what is picked`() {
+        val t = Tree(); t.text("Size"); t.node("android.widget.Spinner") { it.copy(text = "S", clickable = true) }; t.text("Far away", Area(20, 500, 380, 530)); val s = t.screen()
+        val p = s.things.single { it.kind == Kind.PICK }; assertEquals("Size", p.name); assertEquals("S", p.value); assertTrue(p.line, p.line.startsWith("\"Size\" list to pick from = \"S\"")); assertEquals(p, (Names.find(s, "Size") as Names.Found.One).thing); assertEquals(p, (Names.find(s, "S") as Names.Found.One).thing)
+        val u = Tree(); u.text("Mobile", parent = u.node("android.widget.Spinner") { it.copy(clickable = true) }); assertEquals("Mobile", u.screen().things.single().name)
+    }
+    @Test fun `a label leads to the list below it only when a list is meant`() {
+        val t = Tree(); t.text("Size"); t.button("S"); t.button("Save"); val s = t.screen()
+        assertEquals("S", (Names.findPick(s, "Size") as Names.Found.One).thing.name); assertEquals(Kind.TEXT, (Names.find(s, "Size") as Names.Found.One).thing.kind); assertEquals("Save", (Names.findPick(s, "Save") as Names.Found.One).thing.name)
+    }
     @Test fun `a field by the label that stands in it`() {
         val t = Tree(); t.field("").let { f -> t.text("First name", Area(30, 66, 120, 90), f) }; t.field("", "Lind").let { f -> t.text("Last name", Area(30, 112, 120, 124), f); t.text("Lind", Area(30, 126, 120, 146), f) }; val s = t.screen()
         assertEquals(listOf("First name", "Last name"), s.things.filter { it.field }.map { it.name }); assertEquals("Lind", s.things.first { it.name == "Last name" }.value); assertTrue(Names.find(s, "First name", true) is Names.Found.One)
