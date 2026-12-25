@@ -113,7 +113,7 @@ async function main() {
   if (cmd === 'help' || cmd === '--help') { console.error(require('fs').readFileSync(__filename, 'utf8').split('\n').slice(3).filter((l, i, all) => i < all.indexOf(' */')).map((l) => l.replace(/^ \* ?/, '')).join('\n')); return; }
   if (cmd === 'mcp') {
     const { createSwoopDiveTools, serve } = require('../src/mcp');
-    await serve({ tools: createSwoopDiveTools({ createAgent: dd.createAgent, humanChecks: CAPTCHA, marks: marks(), ...(process.argv.includes('--ask') ? { approvals: 'ask' } : {}) }), version: require('../package.json').version });
+    await serve({ tools: createSwoopDiveTools({ createAgent: dd.createAgent, humanChecks: CAPTCHA, marks: marks(), guides: dd.guides.ours(), ...(process.argv.includes('--ask') ? { approvals: 'ask' } : {}) }), version: require('../package.json').version });
     process.exit(0);
   }
   if (cmd === 'services') {

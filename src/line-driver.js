@@ -4,7 +4,7 @@
  * is carried out as soon as the line ends. No functions, so every model that can write can work, and a question is a
  * sixth as long. The screen is there with the very first question: the job starts at once, without asking what to look at.
  */
-const { createGuides, withGuides } = require('./guides'); const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
+const { ours, withGuides } = require('./guides'); const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
 const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
 const { wanted } = require('./marks'); const { KEEPS } = require('./memory');
@@ -48,13 +48,12 @@ function placeOf(screen) {
 /** What belongs to the system or to SwoopDive itself is no program to look up. */
 const SYSTEM = /^(?:swoopdive|electron|dock|desktop|spotlight|loginwindow|control cent(?:er|re)|notification cent(?:er|re)|start|search|taskbar|program manager|explorer|terminal|iterm2?|powershell|command prompt|windows terminal)$/i;
 /** The system's own window for opening and saving files. */
-const PANEL = /"(?:Save As|Where|File name)[: ]*"/i;
-let shelf = null; const ours = () => shelf || (shelf = createGuides());
+const PANEL = /"(?:Save As|Where|File name)[: ]*"/i; const panelOn = (screen) => PANEL.test(String(screen || '')) && /"Cancel" button/.test(screen);
 
 async function lineJob({ ask, f, t, text, context = '', memory = null, skills = null, guides = ours(), plans = null, mine, files = null, humanChecks = false, sees = true, hint = '', known = null, did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean }) {
   // The first steps of a way that went well more than once are done while the AI is asked (known.js), unless files or words came along, or it needs no AI at all.
   // How the program is used that this job is about: told once, when it is named or comes to the front (guides.js). Only that one, never all.
-  const guide = guides ? guides.forJob(text) : null; if (guides) skills = withGuides(skills, guides); const named = guide ? guide.start() : ''; const met = new Set(); let inFront = ''; const newTo = (p) => { const a = String(p.app || '').trim(); if (!a || p.url || !skills || !skills.unknown || met.size || met.has(a) || guides.of(a) || SYSTEM.test(a)) return ''; met.add(a); return skills.unknown(a); }; const taught2 = (screen) => { const p = guide && placeOf(screen); if (p && p.app) inFront = p.app; return [p ? guide.front(p.app, p.url, p.title) || newTo(p) : '', guide && PANEL.test(String(screen || '')) && /"Cancel" button/.test(screen) ? guide.panel() : ''].filter(Boolean).join('\n\n'); };
+  const guide = guides ? guides.forJob(text) : null; if (guides) skills = withGuides(skills, guides); const named = guide ? guide.start() : ''; const met = new Set(); let inFront = ''; const newTo = (p) => { const a = String(p.app || '').trim(); if (!a || p.url || !skills || !skills.unknown || met.size || met.has(a) || guides.of(a) || SYSTEM.test(a)) return ''; met.add(a); return skills.unknown(a); }; const taught2 = (screen) => { const p = guide && placeOf(screen); if (p && p.app) inFront = p.app; return [p ? guide.front(p.app, p.url, p.title) || newTo(p) : '', guide && panelOn(screen) ? guide.panel() : ''].filter(Boolean).join('\n\n'); };
   const start = known && known.steps.length && early && !(files && files.own) && !mine.words.length && !meant(text) ? known : null;
   const talk = f.talk({ system: checksFor(LINES, humanChecks) + (sees ? '' : BLIND) + (plans && plans.how ? `\n${plans.how}` : ''), pictures: (files && sees && files.pictures) || [], text: [text, (files && files.text) || '', context ? `(${String(context).trim().slice(0, 16000)})` : '', memory && memory.told ? `(${memory.told})` : '', named ? `(${named})` : '', skills && skills.text ? `(${skills.text})` : '', plans && plans.told ? `(${plans.told})` : '', t.marked ? t.marked(text) : '', start ? start.hint : hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
   // As little thinking as there is, for the flow. Only when the AI wants to give up does it think harder, until another page is there (`hard`).
@@ -244,4 +243,4 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, skills = 
 /** Somebody who wants to learn a thing, or to understand how it works, gets a lesson (see the rules), not a finger that points at one button after the other. */
 const LESSON = /\b(?:teach|learn|explain|understand)\b|\bhow (?:\S+ ){1,8}works?\b|\bwie (?:\S+ ){1,8}funktionier|\bcomment (?:\S+ ){0,8}(?:fonctionne|marche)|\bc[oó]mo funciona/i;
 const TEACH = { test: (t) => SHOWS.test(t) && !LESSON.test(t) };
-module.exports = { placeOf, lineJob, LINES, TEACH, spoken, plain };
+module.exports = { placeOf, panelOn, lineJob, LINES, TEACH, spoken, plain };

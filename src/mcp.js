@@ -15,7 +15,7 @@ const gate = require('./gate'); const userFiles = require('./files');
 const { LEFT, checksFor } = require('./human-check');
 const { readScreen } = require('./screen-words'); const inList = require('./rows'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
 const { deep } = require('./words'); const { createMarks, MANY, BY_HAND } = require('./marks');
-const { lastOfWay } = require('./live-loop');
+const { lastOfWay } = require('./live-loop'); const { begins, BY_TOOL } = require('./guides');
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TERMINAL_HOST = /terminal|iterm|warp|ghostty|kitty|alacritty|hyper|wezterm|tabby/i;
@@ -73,7 +73,7 @@ function strictGate(base = gate) {
 const cutTo = (t, n) => { const x = String(t || ''); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
 const plainText = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** @param {object} o `{ createAgent, confirm?, hostBundle?, stepMs?, idleMs?, maxMs?, agentOptions? }` */
-function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 12 * 3600000, approvals = 'task', humanChecks = false, agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null, marks = createMarks() } = {}) {
+function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 12 * 3600000, approvals = 'task', humanChecks = false, agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null, marks = createMarks(), guides = null } = {}) {
   const caller = createCallerSession();
   let prior = null; // the job before: what it was and how it ended
   let given = []; // files of the user for this job: these may be opened, no others
@@ -335,9 +335,19 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     };
     const mine = run().catch(() => null); glance = mine; mine.then(() => { if (glance === mine) glance = null; }); return { done: mine, quiet: () => { off = true; return mine; } };
   }
+  // The guides are for another AI that looks at the pictures (a driver of ours tells them itself): the one of the program in front, once in a talk.
+  // One server serves many talks one after the other: after an hour without a call it is taken for another one.
+  const taught = { had: new Set(), at: 0, job: null, guide: null, begun: false };
+  function lesson(name, a, asked) {
+    if (Date.now() - taught.at > 3600000) taught.had.clear(); taught.at = Date.now(); if (!job) return asked;
+    if (taught.job !== job) Object.assign(taught, { job, guide: guides.forJob(prior.task, { more: BY_TOOL, had: taught.had }), begun: false }); if (begins(name, a)) taught.begun = true;
+    return [asked, taught.guide.at((caller.view() || {}).where, taught.begun)].filter(Boolean).join('\n\n');
+  }
   async function call(name, a = {}) {
-    if (glance) await glance; const had = toldAt;
+    if (glance) await glance; const had = toldAt; const ask = guides ? guides.asked(a) : { text: '', only: false }; if (ask.only) { if (job) stillThere(); return say(ask.text); }
     post = []; const out = await does(name, a); const f = caller.view(); if (out && out.hand && !inWords) delete out.isError; if (post.length && out && out.content && out.content[0]) out.content[0].text += ` ${post.join(' ')}`;
+    if (!inWords && job && f && f.where && f.where.silent && out && out.content && out.content.length > 1) out.content[0].text += ` ${f.where.app} does not answer just now: it hangs or is busy. What was done may still come, so do not do it again; wait and look.`;
+    const more = guides && out && !out.waiting && out.content ? lesson(name, a, ask.text) : ''; if (more) out.content[0].text += `\n\n${more}`;
     // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
     if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
     return out;
