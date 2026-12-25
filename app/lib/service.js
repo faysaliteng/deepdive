@@ -42,7 +42,7 @@ function createService(o) {
    * The raw log: `jot(kind, { text, ok, why, … })` from every part of the app. What belongs to the running job gets its number. Words that were heard without the name are not noted
    * before it is clear that they were meant for SwoopDive. When no history is kept, the words of the user and of the AI are not in the log either.
    */
-  const raw = createRawLog({ dir: o.dir ? require('path').join(o.dir, 'log') : '', cipher: o.cipher || null, days: () => store.settings().logDays, hide: core.secrets ? core.secrets.hide : undefined, keys: () => Object.keys(store.keyInfo()).map((b) => store.key(b)).filter(Boolean), ...(o.rawLog || {}) });
+  const raw = createRawLog({ dir: o.dir ? require('path').join(o.dir, 'log') : '', cipher: o.cipher || null, days: () => store.settings().logDays, hide: core.secrets ? core.secrets.veil || core.secrets.hide : undefined, keys: () => Object.keys(store.keyInfo()).map((b) => store.key(b)).filter(Boolean), ...(o.rawLog || {}) });
   const jot = (kind, data = {}, more = {}) => { try { if (busy && busy.open && !busy.sure) { busy.unsure.push([kind, data, { when: Date.now(), ...more }]); return; } if (busy) raw.know(busy.secrets); raw.log(kind, data, { job: busy ? busy.at : 0, ...more }); } catch (_) {} };
   const sure = () => { if (!busy || !busy.open || busy.sure) return; busy.sure = true; for (const x of busy.unsure.splice(0)) jot(...x); };
   const told = (t) => (store.settings().history ? hide(t) : '(the words are not kept, because the history is off)'); const heard = createHeard({ note: jot, told }); const emit = (e) => { heard(e); out1(e); };
