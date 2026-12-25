@@ -2196,6 +2196,7 @@ final class Follow {
         reflex.speed(true); if known == nil || keep.isEmpty { now.withUnsafeBufferPointer { b in see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) } } // a still screen sends no new picture
         return ["ok": true, "kind": "follow", "reach": Int(t.reach * pw / Double(w))]
     }
+    func later(_ s: Double) { lock.lock(); now1?.movedAt.addTimeInterval(-s); lock.unlock(); watch.lock.lock(); watch.lastChangeAt.addTimeInterval(-s); watch.lock.unlock() }
     /// The thing has come to rest, and so has everything else: also when no new picture comes, because nothing moves.
     private func rests(_ t: Track) -> Bool { t.click && !t.first && Date().timeIntervalSince(t.movedAt) > (t.moved ? 0.6 : 2.5) && Date().timeIntervalSince(watch.lastChangeAt) > 0.35 }
     func status() -> [String: Any] {
@@ -3657,6 +3658,7 @@ func runPlay() -> Never {
             watch.lock.lock(); watch.pointsW = Double(w); watch.pointsH = Double(h); watch.originX = 0; watch.originY = 0; watch.fps = 10; watch.bgra = px; watch.width = w; watch.height = h; watch.frames += 1; watch.keptFrame = watch.frames; watch.keptAt = Date(); if q["give"] != nil { watch.given.append((id: Int(num(q["give"])), bgra: px, w: w, h: h, at: Date().addingTimeInterval(-num(q["age"])))) }; watch.lock.unlock()
             px.withUnsafeBufferPointer { b in lookouts.see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()); follow.see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) }; lookouts.hand.sync {}; follow.hand.sync {}
             res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
+        case "later": follow.later(num(q["s"])) // the thing that is followed, and the screen, have been still for so much longer: the tests do not wait for a clock
         case "sent": follow.hand.sync {}; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
         case "over": watch.lock.lock(); streamOver(text(q["why"])); watch.lock.unlock()
         case "moves": // pictures with boxes in them, one after the other, `dt` ms apart (or `times`: when the next one comes, for each): where the thing at `at` is followed to (`track`), how often each of the `spots` calls, and what is kept of the last looks (`past`); nothing is clicked
