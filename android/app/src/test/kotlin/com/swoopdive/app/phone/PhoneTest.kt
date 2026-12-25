@@ -60,9 +60,10 @@ class PhoneTest {
         kids.addChild(node("android.widget.Switch", "Wi-Fi", wifiAt) { isClickable = true; isCheckable = true; @Suppress("DEPRECATION") run { isChecked = wifi } })
         if (sent) kids.addChild(node("android.widget.TextView", "Sent at 9:41", Rect(40, 700, 500, 780)))
         kids.addChild(node("android.widget.EditText", text, fieldAt) { isEditable = true; isClickable = true; isFocused = focused; hintText = "Message"; addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT); shadowOf(this).setOnPerformActionListener { a, b -> if (a == AccessibilityNodeInfo.ACTION_SET_TEXT) { this@PhoneTest.text = b.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE).toString(); true } else a == AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id } })
-        kids.addChild(node("android.widget.Button", "Send", sendAt) { isClickable = true })
+        kids.addChild(node("android.widget.Button", "Send", sendAt) { isClickable = true }); more.forEach { kids.addChild(it) }
         return AccessibilityWindowInfo().also { w -> shadowOf(w).apply { setRoot(root); setId(7); setLayer(3); setType(AccessibilityWindowInfo.TYPE_APPLICATION); setBoundsInScreen(Rect(0, 0, 1080, 2400)); setActive(true); setFocused(true); setTitle("Chat") } }
     }
+    private var more = listOf<AccessibilityNodeInfo>()
     private var besides: () -> List<AccessibilityWindowInfo> = { emptyList() }
     private fun window(n: Int, at: Rect, root: AccessibilityNodeInfo?) = AccessibilityWindowInfo().also { w -> shadowOf(w).apply { root?.let { setRoot(it) }; setId(n); setLayer(1); setType(AccessibilityWindowInfo.TYPE_APPLICATION); setBoundsInScreen(at) } }
     private var done = 0
@@ -116,6 +117,13 @@ class PhoneTest {
         assertTrue(asked[0], asked[0].contains("\"Message\" text field") && asked[0].contains("\"Wi-Fi\" switch off") && asked[0].contains("The job: Tell Kim hello"))
         // The places the AI is told are those of the smaller picture; the finger goes to those of the screen.
         assertTrue("$taps", taps.any { sendAt.contains(it.first, it.second) && Math.abs(it.first - sendAt.centerX()) < 3 })
+    }
+    @Test(timeout = 60000) fun `a frame that nobody sees does not hide the field in it`() {
+        fun frame(at: Rect, seen: Boolean, name: String) = node("a.b", "", at) { isVisibleToUser = false }.also { shadowOf(it).addChild(node("android.widget.EditText", "", at) { isEditable = true; isClickable = true; hintText = name; isVisibleToUser = seen }) }
+        more = listOf(frame(Rect(40, 900, 800, 1040), true, "First name"), frame(Rect(40, 1100, 800, 1240), false, "Not there"), frame(Rect(1200, 900, 1900, 1040), true, "On the next page"),
+            node("android.view.View", "S", Rect(40, 1300, 800, 1400)) { isClickable = true; hintText = "Size"; extras.putCharSequence("AccessibilityNodeInfo.chromeRole", "comboBoxSelect") })
+        job("Look", "done First name | Seen."); until("the end") { end != null }
+        assertTrue(asked[0], asked[0].contains("\"First name\" text field") && asked[0].contains("\"Size\" list to pick from = \"S\"")); assertFalse(asked[0], asked[0].contains("Not there") || asked[0].contains("On the next page"))
     }
     @Test(timeout = 60000) fun `the pointer is where it writes and clicks`() {
         s.desk.mode(Mode.AUTO); job("Wi-Fi on", "on Wi-Fi\nwait 5000"); until("the switch") { wifi }; until("waiting") { shown.last().now == "Waiting" }

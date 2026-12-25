@@ -62,17 +62,24 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
     }
 
     private fun walk(root: AccessibilityNodeInfo, window: Int, out: ArrayList<Node>, map: HashMap<Long, AccessibilityNodeInfo>, hide: ArrayList<Area>) {
-        val r = Rect()
+        val r = Rect(); val screen = s.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
         fun go(n: AccessibilityNodeInfo, parent: Int, deep: Int) {
             if (out.size >= 2500 || deep > 70) return
             if (out.size and 15 == 0) control.check() // an app that answers slowly must not keep Stop waiting
-            if (!n.isVisibleToUser && parent >= 0) return
-            n.getBoundsInScreen(r); val a = Area(units.told(r.left), units.told(r.top), units.told(r.right), units.told(r.bottom)); val id = out.size
+            n.getBoundsInScreen(r)
+            if (!n.isVisibleToUser && parent >= 0) {
+                // Newer apps say of the frame around an older field that nobody sees it, and mean only the frame. What is in it speaks for itself.
+                if (Rect.intersects(r, screen)) for (i in 0 until n.childCount) n.getChild(i)?.let { go(it, parent, deep + 1) }
+                return
+            }
+            val a = Area(units.told(r.left), units.told(r.top), units.told(r.right), units.told(r.bottom)); val id = out.size
             val secret = n.isPassword; if (secret) hide += a
             val hint = n.hintText?.toString() ?: ""; val raw = n.text?.toString() ?: ""; val text = if (n.isShowingHintText) "" else raw
             val acts = n.actionList; fun can(x: AccessibilityNodeInfo.AccessibilityAction) = acts.any { it.id == x.id }
             val g = n.rangeInfo
-            out += Node(id, parent, n.className?.toString() ?: "", n.extras?.getCharSequence("AccessibilityNodeInfo.roleDescription")?.toString() ?: "",
+            // Newer browsers call a list to pick from a plain view and leave its kind only in their own mark.
+            val cls = if (n.extras?.getCharSequence("AccessibilityNodeInfo.chromeRole")?.toString() in LISTS) "android.widget.Spinner" else n.className?.toString() ?: ""
+            out += Node(id, parent, cls, n.extras?.getCharSequence("AccessibilityNodeInfo.roleDescription")?.toString() ?: "",
                 if (secret) "" else text, n.contentDescription?.toString() ?: "", hint.ifEmpty { if (n.isShowingHintText) raw else "" }, n.viewIdResourceName ?: "", a,
                 n.isClickable, n.isLongClickable, n.isCheckable, n.isChecked, n.isEditable, secret, secret && text.isNotEmpty(), n.isFocused, n.isEnabled, n.isSelected, n.isHeading,
                 can(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD), can(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD), n.isScrollable,
@@ -158,6 +165,8 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
         try { return timed("write") { put(n, text) } } finally { pointer.writes(false) }
     }
 
+    override fun typesInto(t: Thing): Boolean = node(t)?.let { it.refresh() && it.isFocused } ?: false
+
     override fun insert(text: String): Boolean {
         pointer.writes(true)
         try {
@@ -216,5 +225,5 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
 
     override fun did(line: String, ms: Long) { Desk.watch?.did(line, ms) }
 
-    private companion object { const val TYPE_MAGNIFICATION = 6 }
+    private companion object { const val TYPE_MAGNIFICATION = 6; val LISTS = setOf("comboBoxSelect", "popUpButton") }
 }

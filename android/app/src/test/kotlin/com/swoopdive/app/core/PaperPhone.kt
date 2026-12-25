@@ -2,11 +2,11 @@ package com.swoopdive.app.core
 
 /** A page of the phone on paper: what stands there, and what a press on it does. */
 class Page(val phone: PaperPhone, val t: Tree) {
-    val press = HashMap<Int, () -> Unit>(); val write = HashMap<Int, (String) -> Unit>()
+    val press = HashMap<Int, () -> Unit>(); val write = HashMap<Int, (String) -> Unit>(); val keys = HashMap<Int, String>()
     fun text(s: String) { t.text(s) }
     fun button(s: String, on: Boolean = true, f: () -> Unit) { press[t.button(s, on = on)] = f }
     fun switch(s: String, on: Boolean, f: () -> Unit) { press[t.switchRow(s, "", on)] = f }
-    fun field(hint: String, key: String, secret: Boolean = false) { val n = t.field(hint, phone.texts[key] ?: "", secret, phone.named == key); press[n] = { phone.focus(key) }; write[n] = { phone.texts[key] = it } }
+    fun field(hint: String, key: String, secret: Boolean = false) { val n = t.field(hint, phone.texts[key] ?: "", secret, phone.named == key); press[n] = { phone.focus(key) }; keys[n] = key; write[n] = { phone.texts[key] = it } }
     fun picture(s: String, area: Area) { t.node("android.widget.ImageView", area = area) { it.copy(desc = s) } }
     /** Rows of which a window shows only some. */
     fun list(rows: List<String>, seen: Int, f: (String) -> Unit) {
@@ -51,6 +51,9 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     private fun under(x: Int, y: Int) = page!!.t.nodes.filter { it.clickable && it.area.has(x, y) }.minByOrNull { it.area.size() }
     override fun tap(x: Int, y: Int, holdMs: Int, times: Int): Boolean { val n = under(x, y); did += "tap ${n?.let { a -> a.text.ifEmpty { a.hint.ifEmpty { page!!.t.nodes.firstOrNull { it.parent == a.id && it.text.isNotEmpty() }?.text } } }}"; n?.let { page!!.press[it.id]?.invoke() }; return true }
     override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean { did += "path ${points.first()} ${points.last()}"; if (keeps(points.first())) { kept++; return true }; onPath(points.first(), points.last()); val up = points.first().y - points.last().y; if (up > 100) top = minOf(maxOf(0, rows), top + 6); if (up < -100) top = maxOf(0, top - 6); return true }
+    /** Asked itself, the field knows at once that it has the keyboard. */
+    var honest = false
+    override fun typesInto(t: Thing) = honest && focus != null && page!!.keys[t.node] == focus
     override fun replace(text: String): Boolean { val f = focus ?: return false; did += "replace"; texts[f] = text; return true }
     override fun roll(s: Scroller, way: Way): Boolean { did += "roll $way"; top = if (way == Way.DOWN) minOf(maxOf(0, rows), top + 6) else maxOf(0, top - 6); return true }
     override fun setText(t: Thing, text: String): Boolean { did += "write ${t.name}"; val w = page!!.write[t.node] ?: return false; if (lag == 0) w(text) else { late += { w(text) }; wait = lag }; return true }

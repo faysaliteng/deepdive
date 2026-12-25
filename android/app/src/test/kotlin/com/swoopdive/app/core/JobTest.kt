@@ -81,6 +81,11 @@ class JobTest {
     @Test(timeout = 20000) fun `a phone that names the field from before for a moment`() {
         phone.slowFocus = 5; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)
     }
+    @Test(timeout = 20000) fun `a field that says itself that it has the keyboard is not waited for`() {
+        phone.slowFocus = 400; phone.honest = true; val from = System.nanoTime()
+        assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)
+        val ms = (System.nanoTime() - from) / 1_000_000; assertTrue("$ms ms", ms < 850)
+    }
     @Test(timeout = 20000) fun `a field that ignores the text gets it by the keyboard, in place of what stood there`() {
         phone.lag = 100000; phone.texts["first"] = "Old"; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)
     }
