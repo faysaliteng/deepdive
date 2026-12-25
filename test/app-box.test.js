@@ -17,6 +17,12 @@ test('box: it goes to the right when a job begins and back when it is over; it s
   assert.match(part('function become(kind)', 'async function write(on'), /^[^/]*if \(kind === 'box' && was !== kind\) putAt\.box = null; toBoxWindow\(\{ kind: 'shape', shape: kind \}\);/m, 'where it was dragged to counts for that job, and the page is told its new shape');
 });
 
+test('box: on Windows another window that comes to lie over it does not stay there; while the user writes, their letters are left alone', () => {
+  const main = app('main.js'); assert.match(part('function makeBox()', 'function stayOnTop()'), /if \(!mac\) setInterval\(stayOnTop, 300\)/); const code = main.slice(main.indexOf('function stayOnTop()'), main.indexOf('\n', main.indexOf('function stayOnTop()'))); assert.ok(code.length > 60);
+  const run = (o = {}) => { const did = []; const x = { gone: false, seen: true, writes: false, ...o }; const box = x.none ? null : { isDestroyed: () => x.gone, isVisible: () => x.seen, setAlwaysOnTop: (on, level) => did.push([on, level]) }; new Function('box', 'writes', `${code} stayOnTop();`)(box, x.writes); return did; };
+  assert.deepStrictEqual(run(), [[true, 'pop-up-menu']]); for (const o of [{ writes: true }, { seen: false }, { gone: true }, { none: true }]) assert.deepStrictEqual(run(o), [], JSON.stringify(o));
+});
+
 test('box: it can be taken hold of anywhere but on a button, goes with the mouse, and stays where it was let go, whole on the screen', async () => {
   const css = app('ui/style.css'); const own = css.split('\n').filter((l) => /#box|body\.box/.test(l)).join('\n'); assert.ok(!/app-region/.test(own), 'the page itself takes hold: a drag region leaves out the text and the field, and hides the press from the page');
   let cursor = { x: 500, y: 800 }; let at = { x: 430, y: 782, width: 580, height: 160 }; const area = { x: 0, y: 33, width: 1440, height: 867 };

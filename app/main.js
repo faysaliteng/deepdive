@@ -47,8 +47,10 @@ function makeBox() {
   box.setAlwaysOnTop(true, 'pop-up-menu'); /* above every window, menus and full-screen apps too; only SwoopDive's own pointer goes over it */ if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else box.setContentProtection(true);
   secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'));
   box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
-  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); });
+  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref();
 }
+/** Now and then Windows lays an ordinary window over one that is on top of everything, and leaves it there. So it is said again as long as the box is seen; not while the user writes in it: the small window for Chinese or Japanese letters lies over the field. */
+function stayOnTop() { if (box && !box.isDestroyed() && box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
 const WIDE = { bar: 580, box: 420, ask: 860 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 148; let gliding = 0; let turning = null;
 const GAP = 56; const FULL = 560; // half an inch to the edge; the height of the box with a full list, by which it stands in the middle: so its top, with the field, stays where it is while the list grows
 const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); };

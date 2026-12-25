@@ -414,12 +414,12 @@ The films are single runs, not averages. **Not proven yet:** it has run on Windo
 
 ## How it compares
 
-As of 24 December 2026. What stands here about others comes from their own pages, from reading their code, or from our own runs of them where we say so; "–" means that we did not find it.
+As of 25 December 2026. What stands here about others comes from their own pages, from reading their code, or from our own runs of them where we say so; "–" means that we did not find it.
 Something wrong or out of date? Open an issue and we correct it.
 
 ### Who solved what
 
-Our own hard test, 26 small pages from easy to very hard, drawn just before the run, and a long prompt with nine everyday jobs in real apps. All on the same Mac, 23 and 24 December 2026; the free programs got the same draw of the pages, Skydive another one the day before. **We wrote both tests, and SwoopDive was
+Our own hard test, 26 small pages from easy to very hard, drawn just before the run, and a long prompt with nine everyday jobs in real apps. All on the same Mac, 23 to 25 December 2026; the free programs got the same draw of the pages, Skydive another one the day before, and Freefall a second one in its newest state. **We wrote both tests, and SwoopDive was
 repaired with pages of this kind;** most programs ran once. The details stand below.
 
 | Program | AI | Random pages solved | Time | Wrong clicks | Nine jobs in one prompt |
@@ -432,6 +432,8 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | **SwoopDive 0.10.1** | Grok 4.7, on a Grok plan | **30 of 30**, the longer test | 182 s | 1 | – |
 | ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) 0.3.1 | Claude Sonnet 5.6 | 16 of 26 | 919 s | 49 | cannot use a Claude plan |
+| **SwoopDive 0.11**, 25 December, a new draw | GPT-6.2 Sol, on a ChatGPT plan | **26 of 26** | **219 s** | **0** | – |
+| [Freefall](https://github.com/walidboulanouar/freefall) of 25 December, the same new draw | GPT-6.2 Sol, on the same plan | 19 of 25 | 851 s | 39 | – |
 | [open-skydive](https://github.com/Anil-matcha/open-skydive) 0.1.5 | Claude Sonnet 5.6 | 15 of 26 | 926 s | 44 | 9 of 9 in 732 s |
 | [OpenSky](https://github.com/saadkamal/opensky) 0.9.13 | Claude Sonnet 5.6 | 13 of 26 | 1,125 s | 29 | cannot use a Claude plan |
 | [localdive](https://github.com/EschatiaLabs/localdive) 0.2.5 | Claude Sonnet 5.6 | 4 of 26 | stopped by itself | 0 | 9 of 9 in 332 s; **with Opus 9 of 9 in 216 s, the fastest of all** |
@@ -481,6 +483,17 @@ service, in Safari, one run each, at most 20 minutes. A program that stopped by 
 
 **Read this with care.** We wrote these pages, and SwoopDive was built and repaired with pages of this kind, and it had started on this draw once before, a run that broke off after 76 seconds and left no result; the others saw the pages for the first time. It is one run each. SwoopDive missed one page, "do and leave",
 and so did everybody else. DeskDive's published Mac version refuses its own clicks, which is why it could not start; localdive ends a job at the first action that has no visible effect. TipTour cannot take part: it does not type.
+
+**Freefall once more, in its newest state.** On 25 December 2026 we took Freefall as it stood that day on its main branch (`a85dec9`, it calls itself 0.3.1) and SwoopDive 0.11, both with GPT-6.2 Sol at low effort on the same ChatGPT plan, in Safari on
+the same Mac, one after the other, with one new draw of the 26 pages, one run each:
+
+| Program | Pages solved | Time | Wrong clicks | Had to be started |
+| --- | --- | --- | --- | --- |
+| **SwoopDive 0.11** | **26 of 26** | **219 s** | **0** | **once** |
+| Freefall of 25 December | 19 of 25 | 851 s | 39 | 13 times |
+
+Freefall stopped with a question when it had missed a row of flashing colours, and was started again each time. Its last page does not count: somebody used the Mac at that moment, and Freefall rests as long as a person does. It got no key from us but asked GPT through the same
+Codex as SwoopDive, by a small bridge of our own. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
@@ -900,7 +913,7 @@ claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
 }
 ```
 
-**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.11.0` stays with that one.
+**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.11.1` stays with that one.
 On Linux it starts and lists its tools, but it cannot do jobs there yet.
 
 #### macOS permissions
@@ -1138,7 +1151,7 @@ npm run speed                         # how fast it is on this machine; uses the
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.11.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.11.1.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
