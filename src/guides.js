@@ -6,7 +6,7 @@
  */
 const fs = require('fs'); const path = require('path');
 
-const BASE = 1700; const PART = 1300; const PARTS = 5;
+const BASE = 1900; const PART = 1500; const PARTS = 6;
 const plain = (t) => String(t || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\.(?:app|exe)$/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** One file → { id, name, mac, win, sites, about, base, parts } or null when it is none. */
 function parse(text) {

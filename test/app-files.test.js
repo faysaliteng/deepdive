@@ -4,7 +4,7 @@ require('./helpers/seal');
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const files = require('../src/files'); const { createStore } = require('../app/lib/store'); const { createService } = require('../app/lib/service'); const { createFiles } = require('../app/lib/files'); const WIN = process.platform === 'win32';
 const cipher = { encrypt: (s) => Buffer.from(s).reverse().toString('base64'), decrypt: (b) => Buffer.from(b, 'base64').reverse().toString() };
-const temp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'app-files-'))); const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms)); const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await tick(); assert.ok(f()); };
+const temp = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'app-files-'))); const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms)); const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await tick(); assert.ok(f()); };
 const png = (w = 8, h = 4, more = '') => { const b = Buffer.alloc(40 + more.length); b.writeUInt32BE(0x89504e47, 0); b.writeUInt32BE(0x0d0a1a0a, 4); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); b.write(more, 40); return b; };
 const peek = async (f) => { await tick(1); return f.kind === 'picture' ? { pictures: [{ mimeType: 'image/jpeg', data: Buffer.from(`P:${f.name}`).toString('base64') }], thumb: 'data:image/png;base64,QQ==', width: 8, height: 4 } : null; };
 

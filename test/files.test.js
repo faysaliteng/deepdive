@@ -2,7 +2,7 @@
 /** Files the user gives to a job: what is found out about them, what the AI is told, and which of them a step may open. */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const zlib = require('node:zlib');
 const F = require('../src/files'); const gate = require('../src/gate'); const { computer } = require('./helpers/computer'); const WIN = process.platform === 'win32';
-const temp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'files-'))); const put = (dir, name, data) => { const p = path.join(dir, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); return p; };
+const temp = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'files-'))); const put = (dir, name, data) => { const p = path.join(dir, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); return p; };
 /** A zip with these files in it, packed or not. */
 function zip(files, packed = true) {
   const parts = []; const dir = []; let at = 0; for (const [name, text] of Object.entries(files)) {

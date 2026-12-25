@@ -21,6 +21,7 @@ sources: https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-edit
 - [win] shift+f1 gets the mouse back from the game.
 - [mac] shift+fn+f1 gets the mouse back from the game.
 - Save: Save in the main toolbar for the level, Save All in the Content Browser for everything else. The bar at the bottom counts what is unsaved.
+- Menu names here are English; in another language go by place, icon or shortcut.
 - Careful: letters move the camera or choose tools only while the view has the focus.
 
 ## blueprints
@@ -31,35 +32,36 @@ sources: https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-edit
 - Connect: drag from pin to pin. White lines are the order of steps, coloured ones carry values.
 - Remove lines: alt+click the pin (option on a Mac). ctrl+drag moves them to another pin.
 - Move the graph with right-drag, zoom with the wheel.
-- Then Compile and Save, both in the toolbar of that window. Compile marks nodes with mistakes.
+- Then Compile and Save, both in the toolbar of that window. Without Compile the change does not count.
 - Drag the Blueprint from the Content Browser into the level to use it.
 
 ## materials
 - Create: Content Browser > Add > Material, name it, double-click it.
 - The big node is the result: wire a colour or texture into Base Color, a number into Roughness or Metallic.
-- Nodes: right-click the graph, type the name (Texture Sample, Constant), click it. Set its value in Details at the left.
+- Nodes: right-click the graph, type the name (Texture Sample, Constant), click it. Select a node and set its value or picture in the Details panel.
 - Press Apply or Save at the top: before that nothing changes in the level.
 - Use it: drag the material from the Content Browser onto the object in the level.
-- Pictures: Import in the Content Browser, then drag the picture into the material graph.
-- Careful: after Apply the engine prepares the shader for a while and the object can look plain until then.
+- Pictures: Import in the Content Browser first, then choose the picture in the Texture Sample node.
+- Settings of the whole material (see-through, two-sided): click the big node or an empty place in the graph, then look in Details.
 
 ## landscape
-- Mode menu at the left of the main toolbar > Landscape (shift+2). Back to normal: Selection (shift+1).
-- Manage tab > New, set the size, Create.
+- Mode menu in the main toolbar > Landscape (shift+2). Back to normal: Selection in the same menu.
+- Manage tab, New Landscape section: Create New, a Material if there is one, the size, then the Create button.
 - Sculpt tab: choose Sculpt, set brush size and strength in the panel, drag over the ground to raise it, shift+drag to lower it.
 - Smooth, Flatten, Ramp, Erosion and Noise are tools in the same tab.
 - Work in short strokes and look after each one; cmd+z or ctrl+z takes back a stroke.
 
 ## animation
 - Cinematics button in the main toolbar > Add Level Sequence, name it, Save. Sequencer opens; later: Window > Cinematics > Sequencer.
-- Add an object: drag it from the Outliner into the track list at the left of Sequencer.
-- First key: drag the playhead to the start, select the object, press s. Move the playhead, move the object, press s again.
+- First key: drag the playhead to the start, click the object in the view, press s. That makes a transform track with a key. Drag the playhead on, move the object, press s again.
+- shift+w, shift+e and shift+r key only the location, rotation or scale.
 - One value only: the key button beside the property in Details, or the add key button on the track.
 - Auto Key button in Sequencer: every change writes a key, but only on tracks that already have one.
-- Play with the buttons at the bottom of Sequencer. Drag keys to change the timing.
+- A key placed on an older one replaces it.
 
 ## export
 - Platforms in the main toolbar > the platform > Package Project, choose a folder. A small window at the lower right shows progress; Show Output Log tells what went wrong.
 - Save everything first. Packaging takes long: wait for the message, do not start it twice.
-- Start level and game name: Edit > Project Settings, search field at the top.
-- Careful: a platform that is greyed out needs extra files to be installed. Ask the user.
+- The level that starts first must be set before: Edit > Project Settings, Game Default Map. Without it the finished game has nothing to load.
+- Other settings: Platforms > Packaging Settings.
+- Careful: phones, Linux and headsets need extra kits to be installed. Ask the user.

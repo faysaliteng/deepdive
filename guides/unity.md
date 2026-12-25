@@ -20,6 +20,7 @@ sources: https://docs.unity.com/en-us/engine/6000.7/manual/unity-editor/editor-w
 - Try it: the Play triangle at the top centre, again to stop.
 - Save: File > Save (cmd+s or ctrl+s) keeps the scene and the project settings.
 - Any menu command: cmd+k or ctrl+k, type m: and the words, `return`.
+- Menu names here are English; in another language go by place, icon or shortcut.
 - Careful: everything changed while Play is on is lost when it stops; look at the Play button first. The rest of the window is darker in Play. Asset settings count only after Apply at the bottom of the Inspector. Red lines in the Console (Window > General > Console) from scripts block Play.
 
 ## scripts

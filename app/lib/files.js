@@ -34,7 +34,7 @@ function createFiles({ files: core, dir, peek = null, sees = () => true, emit = 
     const base = path.basename(String(name).replace(/\\/g, '/'), path.extname(String(name))).replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, ' ').trim().slice(0, 60); const id = randomUUID(); const place = path.join(pasted, id); making.add(id); try { fs.mkdirSync(pasted, { recursive: true, mode: 0o700 }); fs.mkdirSync(place, { mode: 0o700 }); const file = path.join(place, `${!base || /^\.|^(?:image|blob|unknown)$/i.test(base) ? 'Pasted picture' : base}.${end}`); fs.writeFileSync(file, b, { mode: 0o600, flag: 'wx' });
     const r = await add([file]); for (const f of here) if (path.dirname(path.dirname(f.path)) === realOf(pasted)) f.pasted = true; making.delete(id); if (!r.ok) sweep(); return r; } finally { making.delete(id); }
   }
-  const realOf = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+  const realOf = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return p; } };
   /** The words take the files along. They come back when the job could not be begun. */
   const take = () => { const all = here; here = []; if (all.length) tell(); return all; };
   const putBack = (all) => { if (!all.length) return; here = [...all, ...here.filter((f) => !all.some((x) => x.path === f.path))]; tell(); };

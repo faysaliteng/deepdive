@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.18.0" // 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.19.0" // 1.19.0: the keys of the number pad; `real`, modifiers pressed for a program that draws itself while the person works beside it. 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -103,7 +103,16 @@ func postMouse(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: In
     if clicks > 0 { e.setIntegerValueField(.mouseEventClickState, value: clicks) }
     postEvent(e)
 }
+var wayFrom: CGPoint? = nil
 func glide(_ req: [String: Any]) {
+    // A program that draws itself closes a small window of its own only when it sees the pointer leave it: three places on the way, as a hand passes them, and one beside the end.
+    if realKeys, req["path"] == nil, req["x"] != nil {
+        let to = point(req); if let from = wayFrom, hypot(to.x - from.x, to.y - from.y) > 6 {
+            for t in [0.35, 0.7, 0.92] { postMouse(.mouseMoved, CGPoint(x: (from.x + (to.x - from.x) * t).rounded(), y: (from.y + (to.y - from.y) * t).rounded()), .left, passing: true); sleepMs(5) }
+            postMouse(.mouseMoved, CGPoint(x: to.x + 1, y: to.y), .left, passing: true); sleepMs(3)
+        }
+        wayFrom = to
+    }
     guard let path = req["path"] as? [[Any]] else { return }
     for pt in path.prefix(40) where pt.count >= 2 {
         postMouse(.mouseMoved, CGPoint(x: num(pt[0]), y: num(pt[1])), .left, passing: true)
@@ -264,8 +273,11 @@ func releaseModifiers(_ flags: CGEventFlags) {
 let MOD_SIDE: [(CGEventFlags, UInt64)] = [(.maskCommand, 0x8), (.maskShift, 0x2), (.maskAlternate, 0x20), (.maskControl, 0x1)]
 /// Cmd, Shift, Alt and Control pressed as keys of their own, the way a hand does it. A program that draws itself (Blender, a
 /// game) counts only what was really pressed: a shortcut that merely says so in its event is a plain letter to it.
+/// `real`: such a program is in front while the person works beside it. The keys go to that program alone, so the person's own typing and clicking stays as it is.
+var realKeys = false
 func pressModifiers(_ flags: CGEventFlags) {
-    if targetPid != nil || beside { return }
+    if targetPid != nil || beside, !realKeys { return }
+    let was = targetPid; if beside, targetPid == nil { targetPid = ownApp }; defer { targetPid = was }
     var down: CGEventFlags = []
     for (f, code) in MOD_CODES where flags.contains(f) {
         down.insert(f); var say = down.rawValue; for (g, bit) in MOD_SIDE where down.contains(g) { say |= bit }
@@ -402,6 +414,8 @@ let NAMED: [String: CGKeyCode] = [
     "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100,
     "f9": 101, "f10": 109, "f11": 103, "f12": 111, "f13": 105, "f14": 107, "f15": 113,
     "cmd": 55, "command": 55, "meta": 55, "shift": 56, "alt": 58, "option": 58, "ctrl": 59, "control": 59,
+    "numpad0": 82, "numpad1": 83, "numpad2": 84, "numpad3": 85, "numpad4": 86, "numpad5": 87, "numpad6": 88, "numpad7": 89, "numpad8": 91, "numpad9": 92,
+    "numpaddecimal": 65, "numpadmultiply": 67, "numpadadd": 69, "numpaddivide": 75, "numpadenter": 76, "numpadsubtract": 78, "numpadequal": 81,
 ]
 
 /// Signs that are said by name, the plus above all: it is what stands between the keys of a combination.
@@ -447,6 +461,7 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
         throw bad("bad_request", "unknown key: \(main)")
     }
     pressModifiers(flags)
+    if main.hasPrefix("numpad") { flags.insert(.maskNumericPad) }
     postKey(code, down: true, flags: flags, unicode: unicode)
     if holdMs > 30 { holdOn(holdMs) } else { sleepMs(holdMs > 0 ? holdMs : 12) } // held for long it comes up as soon as it is called off
     postKey(code, down: false, flags: flags, unicode: unicode)
@@ -2470,6 +2485,7 @@ func runMonitor() -> Never {
 func handle(_ req: [String: Any]) throws -> [String: Any] {
     let cmd = text(req["cmd"])
     // Background mode: a request that names a pid has its events delivered to that process only.
+    realKeys = req["real"] as? Bool ?? false
     if let n = req["pid"] as? NSNumber, n.intValue > 0 { targetPid = pid_t(n.intValue) } else { targetPid = nil }
     // `beside`: the app SwoopDive worked in, for a helper that has just taken over from another; 0 is the one in front.
     aimed = nil; defer { if cmd != "down" { arrow.back() } }
@@ -2547,7 +2563,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
             return ["ok": true, "opened": appInfo(ra)]
         }
         glide(req)
-        held = holdKeys(text(req["hold"])); pressModifiers(held); defer { if targetPid == nil, !beside { releaseModifiers(held) }; held = [] }
+        held = holdKeys(text(req["hold"])); pressModifiers(held); defer { if targetPid == nil, !beside { releaseModifiers(held) } else if realKeys, !held.isEmpty { sleepMs(25); let was = targetPid; if targetPid == nil { targetPid = ownApp }; releaseModifiers(held); targetPid = was }; held = [] }
         let menus = openMenuWindows(), onMenu = menus.contains { $0.box.contains(point(req)) }
         clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)), press: num(req["pressMs"], 0))
         // A menu blinks and fades after a choice, and until it is gone it swallows the next click. A submenu opening is the end of the wait too.
@@ -2588,7 +2604,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         // `through`: the points of a line that is drawn, in order; without them it is one straight pull.
         let through = ((req["through"] as? [[Any]]) ?? []).prefix(80).filter { $0.count >= 2 }.map { CGPoint(x: num($0[0]).rounded(), y: num($0[1]).rounded()) }
         glide(req)
-        held = holdKeys(text(req["hold"])); pressModifiers(held); defer { if targetPid == nil, !beside { releaseModifiers(held) }; held = [] }
+        held = holdKeys(text(req["hold"])); pressModifiers(held); defer { if targetPid == nil, !beside { releaseModifiers(held) } else if realKeys, !held.isEmpty { sleepMs(25); let was = targetPid; if targetPid == nil { targetPid = ownApp }; releaseModifiers(held); targetPid = was }; held = [] }
         let real = DragEscort()
         postMouse(.mouseMoved, p1, .left)
         postMouse(t.down, p1, b, clicks: 1)
@@ -2634,6 +2650,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     case "key":
         let tab = beside && targetPid == ownApp && !isRealFront(ownApp) && text(req["combo"]).lowercased().range(of: "^(cmd|command|meta)\\+[tn]$", options: .regularExpression) != nil && NSRunningApplication(processIdentifier: ownApp).map(isChromium) == true
         let title = tab ? frontTitle(ownApp) : ""
+        if realKeys, beside, targetPid == nil, text(req["combo"]).contains("+") { targetPid = ownApp } // the whole shortcut goes one way, so it arrives in its order
         let done = try pressCombo(text(req["combo"]), holdMs: num(req["holdMs"], 0)); openedAt = Date()
         // A new tab of a browser that is not in front does not give its address bar the keyboard by itself.
         if tab {

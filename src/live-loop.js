@@ -753,7 +753,7 @@ function createLiveLoop(deps = {}) {
     const onSight = async (name, snap) => {
       if (typeof watcher.words !== 'function') return null;
       const read = async () => watcher.words({ find: name, mask: (snap && snap.secureFrames) || [], budgetMs: 1500, sleep }); let lines = await read(); if (!lines) return null;
-      const found = () => lines.filter((l) => l.mw > 0).map((l) => ({ l, x: Math.round(l.mx + l.mw / 2), y: Math.round(l.my + l.mh / 2) })); let all = found(); const took = (w) => { r.sight = lines; return { pt: { x: w.x, y: w.y }, read: String(w.l.text).slice(0, 120), part: !w.l.whole }; };
+      const found = () => { const sure = lines.filter((l) => l.mw > 0).map((l) => ({ l, x: Math.round(l.mx + l.mw / 2), y: Math.round(l.my + l.mh / 2) })); return sure.length ? sure : lines.filter((l) => l.w > 0 && lookAlike(l.text, name)).map(wholeLine); }; let all = found(); const took = (w) => { r.sight = lines; return { pt: { x: w.x, y: w.y }, read: String(w.l.text).slice(0, 120), part: !w.l.whole }; };
       // A menu that the click before has opened: its entry is meant, not the same word that stood somewhere before ("Cube" in the list of things). It is known by not having been there; in a program that draws itself it is waited for.
       const old = r.sight; const since = r.clickedAt ? now() - r.clickedAt : Infinity; const isNew = (w) => w.l.whole && !old.some((o) => o.text === w.l.text && Math.abs(o.x - w.l.x) < 8 && Math.abs(o.y - w.l.y) < 8);
       if (old && since < 4000) {
@@ -765,8 +765,12 @@ function createLiveLoop(deps = {}) {
         const own = all.filter(fits); if (own.length > 1) return { many: own.length };
         if (own.length === 1) return took(own[0]);
       }
-      return null;
+      // A narrow window cuts its words off: "Base C..." is "Base Color", when nothing else there begins like that.
+      const cut = lines.map((l) => ({ l, m: /^\W*(\S.{2,}?)\s*(?:\u2026|\.{2,3})$/.exec(String(l.text || '').trim()) })).filter((w) => w.m && w.l.w > 0 && String(name).length > w.m[1].length && String(name).toLowerCase().startsWith(w.m[1].toLowerCase())).map(({ l }) => wholeLine(l)).filter(inside);
+      return cut.length === 1 ? took(cut[0]) : null;
     };
+    /** A program that draws itself counts only keys that are really pressed, not those that an event speaks of. */
+    const asKeys = () => { const v = platform === 'darwin' && r.mode !== 'background' && engine && engine.last ? engine.last() : null; return v && (v.elements || []).length > 0 && drawsItself(v, v.focus) ? { real: true } : {}; };
     /** A slider is brought to a value: its knob is taken to where the value lies, what it says then is read, and what is still missing is made good, with the hand and at the end with the arrow keys. */
     const slideTo = async (pt, known, a, pid) => {
       const of = async () => { const all = ((await appSnapshot().catch(() => null)) || {}).elements || []; const near = (e) => (known && known.frame ? Math.abs(e.center.x - pt.x) + Math.abs(e.center.y - pt.y) < 12 : e.frame && pt.x >= e.frame.x - 3 && pt.x <= e.frame.x + e.frame.w + 3 && pt.y >= e.frame.y - 8 && pt.y <= e.frame.y + e.frame.h + 8); const e = all.find((x) => /slider/.test(x.kind) && x.frame && near(x)); const v = e ? parseFloat(String(e.value).replace(',', '.')) : NaN; return e && Number.isFinite(v) ? { ...e, v } : null; };
@@ -1137,7 +1141,9 @@ function createLiveLoop(deps = {}) {
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
       // "Bold on": a switch that is where it shall be is left alone, a second click would undo it.
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
-      let pt = named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null; const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
+      // "120 to the right of these words": in a program that draws itself, what is meant has no name of its own, but the words beside it do.
+      let by = null; if (named && call.name === 'click' && (Number(a.dx) || Number(a.dy))) { const k = ((fr && fr.meta) || frameMeta || {}).scale || 1; by = { x: Math.round(named.pt.x + (Number(a.dx) || 0) / k), y: Math.round(named.pt.y + (Number(a.dy) || 0) / k) }; named = null; }
+      let pt = by || (named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null); const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
       if (goal && !named && r.scrolled !== lay) return finish({ ok: false, stale: true, reason: `the list was scrolled to bring "${String(a.onto).trim()}" into view, so what you want to drag stands elsewhere now; look at the fresh frame` });
       let to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
       if (hold === null) return finish({ ok: false, reason: `hold takes primary, shift, alt or ctrl, not "${String(a.hold).slice(0, 30)}"` });
@@ -1159,15 +1165,15 @@ function createLiveLoop(deps = {}) {
         cursor(pt.x, pt.y, '', false); await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
       }
       // Aim twice: a click on the whole picture only chooses where to look closer; the click in the enlarged part runs.
-      let aimed = !named && call.name === 'click' && r.session.closer && !fr.closer ? elFromHit(await elementAt(pt)) : null;
+      let aimed = !named && !by && call.name === 'click' && r.session.closer && !fr.closer ? elFromHit(await elementAt(pt)) : null;
       // This model names its target well and places it roughly: one control of that very name on the screen is the one it means.
-      let placed = false;
-      if (!named && call.name === 'click' && r.session.closer && !fr.closer && !bears(aimed, a.target)) {
+      let placed = !!by;
+      if (!named && !by && call.name === 'click' && r.session.closer && !fr.closer && !bears(aimed, a.target)) {
         const own = await namedPoint(a.target);
         if (own) { log({ kind: 'placed', target: String(a.target).slice(0, 60), from: pt, to: own.pt }); pt = own.pt; aimed = own.el; placed = true; cursor(pt.x, pt.y, '', false); }
         else log({ kind: 'unplaced', target: String(a.target || '').slice(0, 60), under: aimed ? `${aimed.kind} "${aimed.label.slice(0, 40)}"` : '', listed: ((r.lastView && r.lastView.v && r.lastView.v.snapshot && r.lastView.v.snapshot.elements) || []).length });
       }
-      if (!named && call.name === 'click' && r.session.closer && !fr.closer && !(aimed && bears(aimed, a.target))) {
+      if (!named && !by && call.name === 'click' && r.session.closer && !fr.closer && !(aimed && bears(aimed, a.target))) {
         if (++r.closerInARow > 4) { r.closerInARow = 0; return finish({ ok: false, reason: 'that target could not be placed; use the keyboard, or another way' }); }
         r.closerUntil = now() + 6000;
         safe = `aim ${Math.round(a.x)} ${Math.round(a.y)}`;
@@ -1383,7 +1389,7 @@ function createLiveLoop(deps = {}) {
           if (named && named.menu) return finish({ ok: false, reason: 'an entry of a menu is chosen with a click, nothing opens when the pointer rests on it', under });
           if (!native.move) return finish({ ok: false, reason: 'the pointer cannot rest on something here' });
           const idNow = async () => { try { const st = await watcher.status(); return st ? (st.changeId != null ? st.changeId : st.frameId) : null; } catch (_) { return null; } }; const was = await idNow();
-          cursor(pt.x, pt.y, safe.slice(0, 40), false); await native.move(pt);
+          cursor(pt.x, pt.y, safe.slice(0, 40), false); await native.move({ ...pt, ...asKeys() });
           if (a.brief) { await sleep(30); return finish({ ok: true, via: 'hover', under }); } // a key comes next: the pointer only has to be there
           // What opens under a resting pointer takes about half a second to do so: the next screen has to have it.
           await sleep(550); for (const t1 = now(); now() - t1 < 500 && was != null && (await idNow()) === was;) await sleep(50);
@@ -1391,7 +1397,7 @@ function createLiveLoop(deps = {}) {
         }
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; r.fresh = !!r.clicked; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; r.keysTold = !!r.keysWere && !/combo/.test(String(el.kind || '')) && !around(f.frame, r.clicked); }
-          r.clickedAt = r.actedAt = now(); const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
+          r.clickedAt = r.actedAt = now(); const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...asKeys(), ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
           r.pressed = byName && el && el.frame && !(named && named.menu) ? { at: now(), name: byName, label: el.label, frame: spot(el.frame) } : null;
           if (Number(a.press) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' });
           if (!(named && named.menu)) await follow(appInfo, !!(pt && isFixture(hit)), !!inPage);
@@ -1407,7 +1413,7 @@ function createLiveLoop(deps = {}) {
           if (!native.drag) return finish({ ok: false, reason: 'dragging is not possible here' });
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
           const bow = a.smooth ? curve([pt, ...way, to]) : null; const line = bow ? bow.slice(1, -1) : way; const reach = [pt, ...line, to].reduce((n, p, i, all) => n + (i ? Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0); const took = Number(a.ms) > 0 ? Math.min(10000, Number(a.ms)) : bow ? Math.round(Math.max(250, Math.min(4000, reach * 1.4))) : 0;
-          const lasts = Number(a.rest) > 0 || line.length > 0; let done = false; const idNow = async () => { try { const st = await watcher.status(); return st ? (st.changeId != null ? st.changeId : st.frameId) : null; } catch (_) { return null; } }; const alone = r.beside && platform === 'darwin' && !(Number(a.rest) > 0); const was = alone ? await idNow() : null; const xs = [pt, ...line, to].map((p) => p.x); const ys = [pt, ...line, to].map((p) => p.y); const part = { x: Math.min(...xs) - 24, y: Math.min(...ys) - 24, w: Math.max(...xs) - Math.min(...xs) + 48, h: Math.max(...ys) - Math.min(...ys) + 48 }; const seenThere = async (more = {}) => { try { const f = await watcher.frame({ quality: 0.5, region: part }); return (f && f.jpeg) || ''; } catch (_) { return ''; } }; const there = alone ? await seenThere() : ''; const pull = (more = {}) => native.drag({ ...more, x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(line.length ? { through: line.map((p) => [p.x, p.y]) } : {}), ...(took ? { ms: took } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) }); const going = holding(lasts, () => pull()).finally(() => { done = true; });
+          const lasts = Number(a.rest) > 0 || line.length > 0; let done = false; const idNow = async () => { try { const st = await watcher.status(); return st ? (st.changeId != null ? st.changeId : st.frameId) : null; } catch (_) { return null; } }; const alone = r.beside && platform === 'darwin' && !(Number(a.rest) > 0); const was = alone ? await idNow() : null; const xs = [pt, ...line, to].map((p) => p.x); const ys = [pt, ...line, to].map((p) => p.y); const part = { x: Math.min(...xs) - 24, y: Math.min(...ys) - 24, w: Math.max(...xs) - Math.min(...xs) + 48, h: Math.max(...ys) - Math.min(...ys) + 48 }; const seenThere = async (more = {}) => { try { const f = await watcher.frame({ quality: 0.5, region: part }); return (f && f.jpeg) || ''; } catch (_) { return ''; } }; const there = alone ? await seenThere() : ''; const pull = (more = {}) => native.drag({ ...more, ...asKeys(), x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(line.length ? { through: line.map((p) => [p.x, p.y]) } : {}), ...(took ? { ms: took } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) }); const going = holding(lasts, () => pull()).finally(() => { done = true; });
           if (!line.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
           else { const all = [pt, ...line, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = took ? Math.max(0.5, long / (took / 9)) : Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // SwoopDive's pointer draws the line along with the mouse
           const did = await going; if (lasts && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); // the rest or the line was cut short
@@ -1482,7 +1488,7 @@ function createLiveLoop(deps = {}) {
           if (/^(return|enter)$/i.test(cmd.combo)) { const why = await arrived(); if (why) return finish({ ok: false, reason: why }); }
           if (!stillGood() || r.paused) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
           r.selected = /^(?:cmd|command|meta|ctrl|control)\+a$/i.test(cmd.combo.replace(/\s/g, ''));
-          await holding(Number(a.ms) > 0, () => native.key({ combo: cmd.combo, pid, ...(Number(a.ms) > 0 ? { holdMs: Math.min(5000, Number(a.ms)) } : {}) })); if (Number(a.ms) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
+          await holding(Number(a.ms) > 0, () => native.key({ combo: cmd.combo, pid, ...(/\+./.test(cmd.combo) ? asKeys() : {}), ...(Number(a.ms) > 0 ? { holdMs: Math.min(5000, Number(a.ms)) } : {}) })); if (Number(a.ms) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
           if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
         }
         if (call.name === 'turn') { await holding(true, () => native.turn({ dx: clampTo(a.dx, 20000), dy: clampTo(a.dy, 20000), ms: Math.max(0, Math.min(5000, Number(a.ms) || 0)) })); return finish(!stillGood() || r.paused ? { ok: false, reason: r.paused ? 'the user took over' : 'stopped' } : { ok: true, via: 'turn' }); }
@@ -1815,6 +1821,10 @@ const LONGEST = 30000;
 /** What the system itself puts on a window: a program that shows no more than this draws the rest on its own. */
 const OF_WINDOW = /^AX(?:Close|Minimize|Zoom|FullScreen)Button$|^AXWindow$/;
 /** Does this program draw everything itself (a 3D program, a game)? Then the system knows only its window and what stands in the title bar, and one letter is taken from each key. */
+/** Read from a picture, small letters are taken for one another: "Proiect" is "Project". Only for words without numbers, and only when nothing there bears the name itself. */
+const folded = (s) => String(s || '').toLowerCase().replace(/[jl1|!]/g, 'i').replace(/0/g, 'o').replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const lookAlike = (read, name) => !/\d/.test(name) && String(name).trim().length > 3 && folded(read) === folded(name);
+const wholeLine = (l) => ({ l: { ...l, whole: true }, x: Math.round(l.x + l.w / 2), y: Math.round(l.y + l.h / 2) });
 function drawsItself(view, focused) {
   if (!view || (focused && /text|field|web|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`))) return false; const all = view.elements || [];
   const win = all.find((e) => (e.role || '') === 'AXWindow' && e.frame) || (focused && /AXWindow/.test(focused.role || '') && focused.frame ? focused : null); const bar = win ? win.frame.y + 40 : -Infinity;
@@ -1889,7 +1899,9 @@ async function stillMissing(files, state) { const out = []; for (const f of file
 const CLOSES = /^(cmd|ctrl|command|control|meta)\+(shift\+|alt\+|option\+)*[wq]$|^alt\+f4$/i;
 const CLOSING = /\b(clos(e|es|ed|ing)|quit|exit|end|shut|leave|kill|tabs?|clean up|tidy)\b|schlie(ß|ss)|beend|ferme|quitte|cerrar|cierra|salir|chiud|esci|fecha|sair|বন্ধ|закр|выйд|выйт|关闭|關閉|退出|閉じ|終了|닫|종료|إغلاق|أغلق|बंद|kapat|çık|zamkn|sluit/i;
 /** Keys under the names other programs give them: ArrowDown, down arrow, spacebar, PgDn. */
-const keyName = (c) => c.split('+').map((k) => { const n = k.trim().replace(/[\s_-]+/g, ''); const a = /^(?:arrow|key)?(up|down|left|right)(?:arrow|key)?$/.exec(n); return a ? a[1] : { spacebar: 'space', pgdn: 'pagedown', pgup: 'pageup', pagedn: 'pagedown', del: 'delete', esc: 'escape' }[n] || (n.length > 1 && n !== k.trim() && !/^f\d/.test(n) ? n : k.trim()); }).join('+');
+/** The keys of the number pad, by the names people and programs give them: numpad 1, num1, kp_1, numpad period. */
+const PAD = /^(?:numpad|numericpad|keypad|num|kp)(\d|period|point|dot|decimal|\.|plus|add|minus|subtract|slash|divide|\/|asterisk|star|times|multiply|\*|enter|return|equals?|=)$/; const PADS = { period: 'decimal', point: 'decimal', dot: 'decimal', '.': 'decimal', plus: 'add', minus: 'subtract', slash: 'divide', '/': 'divide', asterisk: 'multiply', star: 'multiply', times: 'multiply', '*': 'multiply', return: 'enter', equals: 'equal', '=': 'equal' };
+const keyName = (c) => c.split('+').map((k) => { const n = k.trim().replace(/[\s_-]+/g, ''); const a = /^(?:arrow|key)?(up|down|left|right)(?:arrow|key)?$/.exec(n); const p = PAD.exec(n); if (p) return `numpad${PADS[p[1]] || p[1]}`; return a ? a[1] : { spacebar: 'space', pgdn: 'pagedown', pgup: 'pageup', pagedn: 'pagedown', del: 'delete', esc: 'escape' }[n] || (n.length > 1 && n !== k.trim() && !/^f\d/.test(n) ? n : k.trim()); }).join('+');
 /** Of several controls that fit a name: the entry of a list that has just opened (it lies on top, outside the window), then those called exactly so, then all. */
 function closest(own, name) {
   if (own.length < 2) return own;

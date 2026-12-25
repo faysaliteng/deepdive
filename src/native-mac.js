@@ -27,21 +27,21 @@ function createMacNative({ helper, helperDir = '', side = null } = {}) {
     ping: () => h.ping(),
     tree: (args) => h.call('ax_tree', compact(args)),
     node: (args) => h.call('ax_node', compact(args)),
-    clickAt: ({ x, y, button = 'left', clicks = 1, pid, menu, pressMs, hold }) => h.call('click', compact({ x, y, button, clicks, pid, pressMs, hold: hold || undefined, menu: menu || undefined, noGlide: pid ? true : undefined })),
+    clickAt: ({ x, y, button = 'left', clicks = 1, pid, menu, pressMs, hold, real }) => h.call('click', compact({ real: real || undefined, x, y, button, clicks, pid, pressMs, hold: hold || undefined, menu: menu || undefined, noGlide: pid ? true : undefined })),
     /** `lend`: this app reads the place of the person's arrow and not that of the event, so it gets it for the pull (false: it does not, after all; with `only` nothing is pulled). */
-    drag: ({ x, y, x2, y2, button = 'left', pid, through, restMs, ms, hold, lend, only }) => h.call('drag', compact({ x, y, x2, y2, button, pid, restMs, ms, lend, only, through: through && through.length ? through : undefined, hold: hold || undefined })),
+    drag: ({ x, y, x2, y2, button = 'left', pid, through, restMs, ms, hold, lend, only, real }) => h.call('drag', compact({ real: real || undefined, x, y, x2, y2, button, pid, restMs, ms, lend, only, through: through && through.length ? through : undefined, hold: hold || undefined })),
     letGo: () => (h.letGo ? h.letGo() : false),
     type: ({ text, pid, keyDelayMs, holdMs, chunks, prose }) => h.call('type', compact({ text, pid, keyDelayMs, holdMs, chunks: chunks && !pid ? true : undefined, prose: prose && !pid ? true : undefined })),
     /** A long text at once, over the clipboard, which holds afterwards what it held before: `{ pasted, why }`. Not pasted: nothing was touched, or the program did not take it. */
     paste: ({ text, restMs, waitMs }) => h.call('paste', compact({ text, restMs, waitMs })),
-    key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
+    key: ({ combo, pid, holdMs, real }) => h.call('key', compact({ real: real || undefined, combo, pid, holdMs })),
     hush: () => h.call('hush', {}),
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),
     /** Where the next letter goes: { x, y, w, h, caret } or nothing. */
     caret: () => h.call('caret', {}),
     /** Is a small window of the app open at this field, as Safari's list of accounts is? `{ open }` */
     listAt: (at = {}) => h.call('list_at', { x: at.x, y: at.y, w: at.w, h: at.h, pid: at.pid }),
-    move: ({ x, y }) => h.call('move', { x, y, noGlide: true }),
+    move: ({ x, y, real }) => h.call('move', { x, y, noGlide: true, ...(real ? { real: true } : {}) }),
     // `windowMs`: how far back user input still counts (the loop passes the time since its last check);
     // `rebaseline`: forget where an earlier run or Computer Use left the pointer.
     activity: (args = {}) => h.call('activity', compact({ windowMs: args.windowMs, rebaseline: args.rebaseline ? true : undefined })),

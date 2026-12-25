@@ -9,19 +9,27 @@ checked: 5.3.1, 2026-12-25
 sources: https://github.com/blender/blender/blob/v5.3.1/scripts/presets/keyconfig/keymap_data/blender_default.py, https://github.com/blender/blender/blob/v5.3.1/scripts/startup/bl_ui/space_view3d.py, https://github.com/blender/blender/blob/v5.3.1/scripts/startup/bl_ui/space_toolsystem_toolbar.py, https://github.com/blender/blender/blob/v5.3.1/scripts/startup/bl_ui/space_topbar.py, https://github.com/blender/blender/blob/v5.3.1/scripts/startup/bl_ui/space_time.py, https://github.com/blender/blender/blob/v5.3.1/scripts/startup/bl_ui/properties_data_mesh.py, https://github.com/blender/blender/blob/v5.3.1/scripts/startup/bl_ui/properties_material.py, https://github.com/blender/blender/blob/v5.3.1/scripts/startup/bl_ui/properties_output.py, https://github.com/blender/blender/blob/v5.3.1/source/blender/editors/space_view3d/view3d_gizmo_navigate.cc, https://github.com/blender/blender/blob/v5.3.1/scripts/modules/bpy_extras/anim_utils.py, https://github.com/blender/blender/blob/v5.3.1/source/blender/makesrna/intern/rna_action.cc
 ---
 - Splash in front: `escape`, or click beside it.
-- Keys act on the area under the mouse pointer: move the pointer over the 3D view, timeline or node area first.
-- Add: Add menu above the 3D view (shift+a). Exact size and detail right after, in the box at the lower left of the view (f9).
-- Move, Rotate, Scale: icons at the left (t shows the bar), then drag a coloured arrow, ring or box handle.
-- Exact: n opens the sidebar, Item tab: click a Location, Rotation, Scale or Dimensions field, type, `return`. Or g, r, s, then x, y or z, a number, `return`.
-- Number fields: click and type, drag sideways to slide, `tab` to the next one.
-- View: drag the axis ball at the top right to turn, click its X, Y or Z to look along it; hand and magnifier beside it. Or View > Viewpoint, View > Frame Selected. Wheel zooms.
-- Without a numpad the number keys do NOT change the view.
-- Mode menu (Object, Edit, Sculpt) is at the upper left of the view; `tab` switches Object and Edit Mode.
-- Shading: the four round buttons at the upper right; colours of materials show only in the last two.
-- Settings: Properties at the lower right, one icon per tab (hover for its name). The tabs depend on the selected object.
-- f3 searches every menu command. cmd+z or ctrl+z undoes.
-- Save: File > Save As. In the file window type the name at the bottom; the path field at the top takes a whole folder path; the button at the lower right confirms.
-- Careful: `escape` or a right-click ends a move that hangs on the pointer. x asks before deleting, `delete` does not. Menus missing above the view: another mode is on.
+- Keys act on the area under the pointer: move it over the 3D view, timeline or nodes first.
+- Quickest, many lines in one answer: `key shift+a`, `type uv sphere\n` adds a thing by its name. `key f3`, `type shade smooth\n` runs any menu command by its name.
+- Transforms are typed over the 3D view, one line each: `type gz1.5\n` moves up by 1.5, `type s0.5\n` halves, `type sy2\n` stretches y, `type rx90\n` turns. x goes right, y away from you, z up; new things stand at the middle, a sphere is 2 wide.
+- By mouse: icons at the left (t shows the bar), then drag a coloured arrow or handle. Number fields: click, type, `tab`; sidebar n > Item for Location, Scale, Dimensions.
+- Views: `key numpad1` front, `numpad3` right side, `numpad7` top, `numpad4` turns, `numpaddecimal` shows the selected thing. The number keys above the letters do something else. Or click X, Y, Z on the axis ball; wheel zooms.
+- Mode menu at the upper left of the view; `tab` switches Object and Edit Mode.
+- a selects all, x deletes, ctrl+j joins, cmd+z or ctrl+z undoes.
+- Settings: Properties at the lower right, one icon per tab. They depend on the selection.
+- File window: click the path field at the top, type the whole path with the file's name, `\n`, then the button at the lower right. Save: File > Save As.
+- Menu names differ in other languages: go by place and icon.
+- Careful: `escape` or a right-click ends a move that hangs on the pointer. Menus missing above the view: another mode is on.
+
+## photo
+- A photo becomes a solid thing: rough shapes first, then the photo laid on them from the front.
+- Measure in the photo first. It will stand 10 high around the middle: a point at u (0 left to 1 right) and v (0 top to 1 bottom) lies at x = (u - 0.5) * 10 * width / height, z = 5 - 10 * v. Read u and v of every edge you need; do not guess.
+- `key numpad1`, then all shapes in one answer, each: `key shift+a`, `type uv sphere\n`, `type s` half its width, `type sz` its stretch, `type sy` its depth, `type gx`, `type gz` its place, `type gy-` forward. For a person: hair, head, nose, neck, shoulders. Every shape just inside its outline and inside the edge of the photo.
+- Melt them: `key a`, `key ctrl+j`, f3 `remesh\n`, f3 `convert mesh\n`, f3 `shade smooth\n`.
+- The photo: Add > Image > Mesh Plane, path field at the top, whole path and `\n`, Import. Pointer over the view, `type rx90\n`, `type s10\n`.
+- Lay it on: `key a`, f3 `link materials\n`, `key ctrl+j`, `key numpaddecimal`, `key tab`, `key a`, `key u`, click Project from View (Bounds).
+- Take the flat picture away: `key alt+a`, pointer over a corner of it, `key l`, `key x`, click Faces, `key tab`. f3 `material preview\n` shows the colours.
+- Look once from the front and once turned (`numpad4` three times) before saving.
 
 ## modelling
 - Block out with Add > Mesh, then place and stretch with the Move and Scale handles. Object > Duplicate Objects (shift+d), click to drop.
@@ -33,7 +41,8 @@ sources: https://github.com/blender/blender/blob/v5.3.1/scripts/presets/keyconfi
 - Careful: an object stretched in Object Mode gets uneven bevels; Object > Apply > Scale first.
 
 ## materials
-- Select the object, Properties > Material tab (ball icon), New. In Surface click the Base Color swatch and pick; drag Metallic, Roughness, Alpha; Emission has Color and Strength.
+- Select the object, Properties > Material tab (ball icon), New. Colour: `click Base Color +80 +0`, `fill Hex +70 +0 = #C04020\n`, then click an empty place of the view to close it. Metallic, Roughness, Alpha are below.
+- Give the active object's material to all selected: f3 `link materials\n`.
 - See it: third (Material Preview) or fourth (Rendered) button at the upper right of the 3D view.
 - Image on it: click the small yellow dot left of the Base Color swatch, choose Image Texture, then the folder button (Open) that appears, and pick the file.
 - The picture needs a UV map: Edit Mode, a selects all, UV menu (u) > Smart UV Project or Unwrap. Added basic shapes have one already.
@@ -64,12 +73,12 @@ sources: https://github.com/blender/blender/blob/v5.3.1/scripts/presets/keyconfi
 - Careful: render one frame and look at it before a long film. Existing files are replaced while Overwrite is on.
 
 ## scripting
-Only when the user asks for a script or the job cannot be done by hand.
+- Only when the user asks for a script or the job cannot be done by hand.
 - `escape` closes the splash. Pointer over the 3D view, shift+f11 turns it into the text editor; shift+f5 brings the view back. Or the Scripting workspace tab.
 - New button (alt+n), paste the whole code; typed line breaks indent by themselves and spoil it. Run: the arrow button or alt+p. Success shows nothing; an error pops up and marks the line.
 - Console: shift+f4. C is bpy.context, D is bpy.data; it shows print output. After pasting several lines press `return`.
 - Operators need the right mode and area, or fail with "context is incorrect": use bpy.data, or context.temp_override.
-Changed from 4.x to 5.x:
+- Changed from 4.x to 5.x:
 - action.fcurves is gone: curves sit in a channelbag, bpy_extras.anim_utils.action_ensure_channelbag_for_slot(action, slot).fcurves. keyframe_insert still works.
 - Engine name BLENDER_EEVEE, no longer BLENDER_EEVEE_NEXT.
 - scene.node_tree is now scene.compositing_node_group. use_nodes is always on.

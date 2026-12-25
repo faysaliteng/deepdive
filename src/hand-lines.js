@@ -19,6 +19,7 @@ const HANDS = `You write only lines like these, one action per line, no other wo
 open Calculator            an app comes to the front ("browser" is the user's browser)
 click Next                 a control by its name, exactly as it stands on the screen, also when it is out of sight further down or up; it waits by itself until that name is there, so does fill; menus: click Format > Text > Center
 click 511 413              the middle of a thing that has no name, or whose name is there more than once
+click Color +120 +0        a thing without a name, by the words beside it: 120 to the right of "Color", 0 below (fill Width +90 +0 = 20 as well). It waits for these words, so it can be written before they are there
 double 511 413             also: right 511 413, double Name, right Name
 hover Name                 the pointer only rests on it, nothing is pressed: for a menu or a hint that opens under the pointer (also hover 511 413)
 press Name = 1500          the button stays down that many ms: for what wants a long press (also press 511 413 = 1500)

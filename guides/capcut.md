@@ -6,7 +6,7 @@ win: CapCut.exe
 sites:
 about: quick video editing for social media with captions, text, effects and sound
 checked: 9.9 and 10.0, 2026-12-25
-sources: https://www.capcut.com/resource/capcut-desktop-tutorial, https://www.capcut.com/resource/how-to-use-capcut-on-pc, https://www.capcut.com/help/export-clip-of-video, https://www.capcut.com/features/how-to-split-a-video-capcut-workflow, https://www.capcut.com/resource/best-export-settings-for-tiktok-reels-and-shorts-in-capcut
+sources: https://www.capcut.com/resource/capcut-desktop-tutorial, https://www.capcut.com/resource/how-to-use-capcut-on-pc, https://www.capcut.com/resource/how-to-fade-in-and-fade-out-video-and-audio-in-capcut, https://www.capcut.com/help/export-clip-of-video, https://www.capcut.com/features/how-to-split-a-video-capcut-workflow, https://www.capcut.com/resource/best-export-settings-for-tiktok-reels-and-shorts-in-capcut
 ---
 - [win] In the keys below read cmd as ctrl, option as alt.
 - Four areas: material at the upper left (Media, Audio, Text, Captions, Effects, Transitions), player in the middle, settings of the chosen clip at the upper right, timeline below.
@@ -27,7 +27,7 @@ sources: https://www.capcut.com/resource/capcut-desktop-tutorial, https://www.ca
 ## text
 - Text > Add text, or cmd+t: a clip appears at the playhead. Type the words at the upper right, choose font, size and colour below.
 - Drag the text in the player to its place, pull a corner for the size, drag the clip end in the timeline for the length.
-- Captions from speech: Text or Captions > Auto captions, language, start. Then read them all; click a line to correct it. `return` makes two lines of one.
+- Captions from speech: Text or Captions > Auto captions, language, start. Then read them all; click a line to correct it. `return` splits one caption in two, cmd+`return` only starts a new line.
 - Subtitle file: Captions > Add Captions, choose the SRT file.
 
 ## motion
@@ -38,7 +38,7 @@ sources: https://www.capcut.com/resource/capcut-desktop-tutorial, https://www.ca
 
 ## audio
 - Music file: Import, drag it under the main track. Lock the track (padlock) before cutting the film above.
-- Volume: click the sound clip, Audio > Basic, drag Volume or type the dB. Fades are there too.
+- Volume: click the sound clip, Audio > Basic, drag Volume or type the dB. Fade-in and Fade-out in seconds are there too.
 - Quieter under speech: diamond beside Volume before the speech, a few frames later 6 to 12 dB less, and the other way round at its end.
 - Sound out of a film: right-click the clip > Extract audio (cmd+shift+s).
 
@@ -46,5 +46,5 @@ sources: https://www.capcut.com/resource/capcut-desktop-tutorial, https://www.ca
 - Only a part: i at its start, o at its end.
 - Export button: type the name, choose the folder, tick Video, Resolution, Bit rate, Codec H.264, Format MP4, Frame rate. Then Export in that window.
 - Tick Audio for a sound file, Caption Export for SRT or TXT.
-- 4K grey: the project itself is smaller, change it in Project Settings.
+- Size and frame rate of the project itself: Project Settings at the upper right while no clip is chosen.
 - When it is done a window offers sharing to services: close it unless the user asked for it.

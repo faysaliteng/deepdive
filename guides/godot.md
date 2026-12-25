@@ -20,6 +20,7 @@ sources: https://docs.godotengine.org/en/stable/getting_started/introduction/fir
 - [win] f5 runs, f6 runs this scene, f8 stops.
 - Find any command: cmd+shift+p or ctrl+shift+p. Any file: cmd+p or ctrl+p.
 - Save the scene: Scene > Save Scene (cmd+s or ctrl+s).
+- Menu names here are English; in another language go by place, icon or shortcut.
 - Careful: the first run asks for a main scene; Select Current is quickest. A physics body needs a CollisionShape child with a Shape set. The letters q, w, e, r choose tools only after a click into the view, not while a text field has the focus.
 
 ## scripts

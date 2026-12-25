@@ -68,7 +68,7 @@ test('hands: a thin light line that was drawn is not drawn a second time with th
     const w = k.screen([T('Canvas', 100, 40)]); let pic = 'one'; const pulls = []; w.parts.native.beside = async () => ({ ok: true }); const frame = w.parts.watcher.frame; w.parts.watcher.frame = async (o = {}) => ({ ...(await frame(o)), ...(o.region ? { jpeg: pic } : {}) });
     w.parts.native.drag = async (o) => { pulls.push(o); if (draws(o)) { pic = 'two'; w.thin(); } return { ok: true, lent: !!o.lend }; }; const f = k.claude(['stroke 100 200 > 150 160 > 200 200\n', 'done | Drawn.\n']); const d = k.claudeDriver(f, w.tools); await d.run({ task: 'draw a thin line', onEvent() {} }); await w.tools.close(); return pulls.map((o) => (o.only ? 'back' : o.lend ? 'lent' : 'own'));
   };
-  assert.deepStrictEqual(await run(() => true), ['own']); assert.deepStrictEqual((await run((o) => !!o.lend)).slice(0, 2), ['own', 'lent']);
+  assert.deepStrictEqual(await run(() => true), ['own']); if (process.platform !== 'win32') assert.deepStrictEqual((await run((o) => !!o.lend)).slice(0, 2), ['own', 'lent']); // the arrow is lent on the Mac only
 });
 
 test('drawing: a picture that changes without a word is told as that, with the picture, and is no standstill', async () => {

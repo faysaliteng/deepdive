@@ -162,6 +162,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     // A row, or a thing without a name, called as the screen language calls it: "Ana | Lisbon | 75", "orange box". Its place is known.
     if (['click', 'point', 'drag', 'yours'].includes(action) && rest.x == null && rest.name) { const p = placeOf(String(rest.name)); if (p) { delete rest.name; [rest.x, rest.y] = p; } }
     if (action === 'drag' && rest.x2 == null && rest.onto) { const p = placeOf(String(rest.onto)); if (p) { delete rest.onto; [rest.x2, rest.y2] = p; } }
+    // "Base Color +120 +0": the place 120 to the right of these words.
+    const by = action === 'click' && rest.x == null && /^(.+?)\s+([+-]\d{1,4})[ ,]+([+-]\d{1,4})$/.exec(String(rest.name || '').trim()); if (by) Object.assign(rest, { name: by[1], dx: Number(by[2]), dy: Number(by[3]) });
     if (action === 'react' && rest.when === 'steer') Object.assign(rest, { looks: looksAt(rest.x, rest.y), goalLooks: looksAt(rest.x2, rest.y2) });
     const slides = action === 'drag' && rest.value != null && rest.value !== ''; const named = (['click', 'point', 'drag'].includes(action)) && rest.x == null && rest.y == null && !!String(rest.name || '').trim();
     // A path through menus, "Format > Text > Center": one click after the other.
