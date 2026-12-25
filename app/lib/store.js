@@ -32,7 +32,7 @@ function createStore({ dir, cipher = null, shop = false }) {
     if (unread.delete(f)) { try { fs.renameSync(at(f), `${at(f)}.unread`); } catch (_) {} }
     write(f, data);
   };
-  let settings = { ...DEFAULTS };
+  const AWAY = { standby: 'standby.bin', watch: 'watch.bin', sounds: 'sounds.bin' }; const away = {}; let settings = { ...DEFAULTS };
   try {
     const was = JSON.parse(fs.readFileSync(at('settings.json'), 'utf8'));
     // Up to version 0.7 there was room for one service.
@@ -85,6 +85,8 @@ function createStore({ dir, cipher = null, shop = false }) {
     forget() { jobs.past = []; jobs.marks = []; writeSealed('jobs.bin', jobs); },
     /** What it has learned stands in a file of its own: it stays when the history goes. Up to 0.10.0 the ways that worked were part of the history; they come along once. */
     memory: { read: () => readSealed('memory.bin', null) || { ways: jobs.past.filter((j) => j.way && j.status === 'done').map(({ task, app, way, at: t, ms }) => ({ task, app, way, at: t, ms })) }, write: (all) => { if (all.facts.length || all.ways.length) writeSealed('memory.bin', all); else { unread.delete('memory.bin'); fs.rmSync(at('memory.bin'), { force: true }); } } },
+    /** What the user has set up for the time when they cannot answer, with names, addresses and the words that are ready to be said: encrypted, or not kept at all. */
+    absent: { read: (k) => (away[k] === undefined ? (away[k] = readSealed(AWAY[k], null)) : away[k]), write: (k, v) => { away[k] = v; if (v) writeSealed(AWAY[k], v); else { unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } }, clear: () => { for (const k of Object.keys(AWAY)) { away[k] = null; unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } } },
     /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory. */
     reset({ all = false } = {}) {
       const ai = all ? {} : Object.fromEntries(['backend', 'models', 'services', 'service', 'plan', 'planModels', 'agreed', 'welcomed'].map((k) => [k, settings[k]]));

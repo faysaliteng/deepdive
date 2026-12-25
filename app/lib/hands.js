@@ -1,0 +1,72 @@
+'use strict';
+/**
+ * Hands that need no AI: they look at one chosen window, find a chat by the name of the person, write a text that is ready, start a call, take one and end it.
+ * They work by the names of the controls, the same in every app that tells them. Standby uses them to look, for nothing; the emergency mode to call when no AI
+ * answers. Nothing goes out unless the headline of the open chat says that it is this person's.
+ */
+const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
+
+/** @param {object} o { core, make: () → an agent, sleep?, now?, open?(url) } */
+function createHands({ core, make, sleep = wait, now = Date.now, open = null }) {
+  const { rowOf, openChat, callState, calls, text, isField, finds, under, named } = core.people; const { hostOf } = core.fence;
+  let agent = null; let line = Promise.resolve(); const the = () => agent || (agent = make());
+  /** One thing at a time: what is pressed belongs to the last look. */
+  const one = (f) => { const r = line.then(f, f); line = r.catch(() => {}); return r; };
+  const no = (why) => ({ ok: false, why });
+  const at = (place, url) => { if (!place.page) return true; return !!url && hostOf(url) === hostOf(place.page); };
+  async function see(place) {
+    try {
+      const { snapshot: s } = await the().see({ app: place.app, maxElements: 400, budgetMs: 1500, full: true }); const url = s.page || (s.app && s.app.url) || '';
+      if (place.page && !at(place, url)) return { ...no(`${place.page} is not the page that is open in ${place.app}`), elements: [], url }; return { ok: true, elements: s.elements || [], url, app: s.app || {} };
+    } catch (e) { return { ...no(/not running|no_app|not found/i.test(String(e && (e.code || e.message))) ? `${place.app} is not open` : `${place.app} cannot be read (${String((e && e.message) || e).slice(0, 80)})`), elements: [] }; }
+  }
+  const press = async (el, how = 'press') => { await the().act(el.id, { action: how }); };
+  /** The app in front, and the right page in it. */
+  async function front(place) {
+    const n = the().native; if (n.activate) { try { await n.activate(place.app, { waitMs: 3000 }); } catch (_) { return no(`${place.app} cannot be brought to the front`); } } await sleep(250);
+    let v = await see(place); if (v.ok || !place.page) return v; if (!core.gate.isBrowser({ name: place.app })) return v;
+    const key = process.platform === 'darwin' ? 'cmd' : 'ctrl'; await n.key({ combo: `${key}+t` }); await sleep(400); await n.key({ combo: `${key}+l` }); await sleep(200); await n.type({ text: place.page }); await n.key({ combo: 'return' });
+    for (const t0 = now(); now() - t0 < 15000;) { await sleep(500); v = await see(place); if (v.ok && v.elements.length > 8) return v; } return v;
+  }
+  const rows = (v, person) => { const top = under(v.elements); const c = openChat(v.elements, [person]); const x = c.field ? c.field.frame.x - 40 : Infinity; return v.elements.filter((e) => e.frame && e.frame.y > top && !isField(e) && e.frame.x < x && rowOf(text(e), person) !== null); };
+  /** The chat with this person, open. A row whose name goes on ("Rahul Mehra Office") is tried and left again: only the headline counts. */
+  async function chat(place, person) {
+    let v = await front(place); if (!v.ok) return v; const is = () => { const c = openChat(v.elements, [person]); return c.who ? { ok: true, chat: c, view: v } : null; }; let r = is(); if (r) return r;
+    const settle = async (ms = 3000) => { for (const t0 = now(); now() - t0 < ms;) { await sleep(250); v = await see(place); r = v.ok && is(); if (r) return r; } return null; };
+    const tried = new Set(); const others = []; const all = async () => { for (let i = 0; i < 4; i++) { const next = rows(v, person).filter((e) => !tried.has(text(e))).sort((a, b) => Number(named(text(b), person)) - Number(named(text(a), person)))[0]; if (!next) return null; tried.add(text(next)); try { await press(next); } catch (_) { continue; } const ok = await settle(); if (ok) return { ...ok, others }; const h = ((openChat(v.elements || [], [person]).head) || []).find((t) => rowOf(t, person)); if (h) others.push(h); } return null; };
+    r = await all(); if (r) return r;
+    const find = v.elements.find((e) => isField(e) && finds(e) && e.frame.y > under(v.elements) && !/address|url/i.test(text(e))); if (!find) return { ...no(`no chat with ${person.name} was found in ${place.page || place.app}`), others };
+    try { await press(find, 'click'); await sleep(200); await the().native.type({ text: person.name }); } catch (_) { return no('the field to search in did not take the name'); } await sleep(1200); v = await see(place); r = await all(); return r || { ...no(`no chat with ${person.name} was found in ${place.page || place.app}`), others };
+  }
+  const inFront = async (place) => { const n = the().native; if (!n.front) return true; try { const f = await n.front(); const name = ((f && f.front) || f || {}).name || ''; return !name || core.fence.same(name, place.app); } catch (_) { return false; } };
+  /** Writes this text to this person and sends it. */
+  async function write(place, person, words) {
+    const r = await chat(place, person); if (!r.ok) return r; const one1 = String(words).replace(/\s*\n+\s*/g, ' ').trim();
+    try { await press(r.chat.field, 'click'); } catch (_) { return no('the field for the message cannot be used'); } await sleep(200); if (!(await inFront(place))) return no(`${place.app} is not in front`); await the().native.type({ text: one1 }); await sleep(250);
+    const v = await see(place); const c = openChat(v.elements || [], [person]); if (!v.ok || !c.who) return no('the chat was no longer open, so nothing was sent'); const x = c.field.frame; const send = v.elements.find((e) => /button/i.test(`${e.kind} ${e.role}`) && core.gate.decide({ command: { cmd: 'click' }, element: e, app: v.app }).category === 'send' && Math.abs(e.frame.y - x.y) < 90);
+    try { if (send) await press(send); else await the().native.key({ combo: 'return' }); } catch (_) { return no('the message could not be sent'); } await sleep(700); const w = await see(place); const f = openChat(w.elements || [], [person]).field; return f && String(f.value || '').includes(one1.slice(0, 40)) ? no('the message still stands in its field') : { ok: true };
+  }
+  const phone = (el) => (/video/i.test(text(el)) ? 1 : 0);
+  /** Finds the button that calls this person; `practice`: finds it and leaves it alone. */
+  async function call(place, person, { practice = false } = {}) {
+    if (place.app === 'phone') { const n = String(person.number || '').replace(/[^\d+*#]/g, ''); if (!n) return no('there is no number'); if (practice) return { ok: true, button: `tel:${n}` }; if (!open) return no('this computer cannot open a phone number'); await open(`tel:${n}`); return { ok: true }; }
+    const r = await chat(place, person); if (!r.ok) return r; const y = Math.min(...(r.chat.head || []).length ? r.view.elements.filter((e) => named(text(e), person) && e.frame.x > r.chat.field.frame.x - 80).map((e) => e.frame.y) : [0]);
+    const buttons = r.view.elements.filter((e) => /button|link|menu/i.test(`${e.kind} ${e.role}`) && calls(text(e)) && (!Number.isFinite(y) || Math.abs(e.frame.y - y) < 120)).sort((a, b) => phone(a) - phone(b)); if (!buttons.length) return no(`there is no button for a call in the chat with ${person.name}`);
+    if (practice) return { ok: true, button: text(buttons[0]) }; try { await press(buttons[0]); } catch (_) { return no('the button for the call did not work'); } return { ok: true, button: text(buttons[0]) };
+  }
+  let clocks = []; let ticks = false;
+  const state = async (place, folk) => {
+    const v = await see(place); if (!v.ok) return v; const s = callState(v.elements, folk); if (!s.clocks) { clocks = []; ticks = false; return { ok: true, ...s }; }
+    // The time of a call goes on between two looks. Once it did, the call is on until its window is gone.
+    if (s.clocks.some((c) => clocks.some((k) => k.at === c.at && c.s > k.s && c.s - k.s < 15))) ticks = true; clocks = s.clocks; return { ok: true, ...s, state: ticks ? 'on' : s.state };
+  };
+  async function answer(place, folk) { const s = await state(place, folk); if (!s.ok || s.state !== 'rings' || !s.who) return no('nobody whom the user named is calling'); try { await press(s.take); } catch (_) { return no('the call could not be taken'); } return { ok: true, who: s.who }; }
+  async function hangUp(place, folk) { const s = await state(place, folk); if (!s.ok || !s.end) return no('there is no call to end'); try { await press(s.end); } catch (_) { return no('the call could not be ended'); } return { ok: true }; }
+  return {
+    look: (place) => one(() => see(place)), chat: (p, who) => one(() => chat(p, who)), write: (p, who, t) => one(() => write(p, who, t)), call: (p, who, o) => one(() => call(p, who, o)), state: (p, folk) => one(() => state(p, folk)), answer: (p, folk) => one(() => answer(p, folk)), hangUp: (p, folk) => one(() => hangUp(p, folk)),
+    /** The user's own keys, clicks and mouse, as they happen; what SwoopDive does itself is not among them. */
+    input(fn) { const m = the().monitor; if (!m) return () => {}; m.start(); return m.on((e) => { if (e.type === 'input' || e.type === 'stop') fn(e.type === 'stop' ? 'key' : e.kind); }) || (() => {}); },
+    warm: () => Promise.resolve().then(() => the().native.ping()).catch(() => {}), async close() { const a = agent; agent = null; if (a) await a.close(); },
+  };
+}
+module.exports = { createHands };
