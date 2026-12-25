@@ -361,7 +361,9 @@ function createService(o) {
     if (busy && isStop(t)) { await stop(); return { ok: true, did: 'stop' }; }
     if (!busy && schedule && schedule.calling() && isStop(t)) { schedule.stop(); return { ok: true, did: 'stop' }; } if (!busy && facts && facts.on() && isStop(t)) return endFacts(); if (facts && factsAsked(t) && !busy) return checkFacts();
     if (!busy && isPause(t)) return { ok: true, did: 'nothing', why: 'I am here when you want something.' };
-    if (!busy && isStop(t) && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: 'Nothing is running.' };
+    // "Cancel" right after something was planned means that plan, so it goes to the AI, which knows what was said. Otherwise it never touches one.
+    const fresh = !busy && isStop(t) && schedule && talked().slice(-1).some((x) => (x.plans || []).some((n) => schedule.book.get(n)) && Date.now() - x.at < 600000);
+    if (!busy && isStop(t) && !fresh && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: schedule && schedule.book.list().length ? 'Nothing is running. Your plans stay as they are.' : 'Nothing is running.' };
     if (!busy) { const m = about(t) || planYes(t); if (m) return m; }
     if (busy && isPause(t)) return rest(true); if (busy && busy.rests && isGoOn(t)) return rest(false);
     if (busy && !busy.quick) { const r = await steerWith(t); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }

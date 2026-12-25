@@ -38,7 +38,7 @@ function moment(n, min, zone, second = false) {
 
 /** Does the rule name this day? */
 function names(r, n) {
-  const from = day(r.from); if (n < from || (r.until && n > day(r.until.slice(0, 10)))) return false; const { y, m, d } = ymd(n); const end = length(y, m);
+  if (r.off && r.off.includes(iso(n))) return false; const from = day(r.from); if (n < from || (r.until && n > day(r.until.slice(0, 10)))) return false; const { y, m, d } = ymd(n); const end = length(y, m);
   if (r.kind === 'day') return (n - from) % r.n === 0; if (r.kind === 'minutes') return !r.days || r.days.includes(weekday(n)); if (r.kind === 'week') return r.days.includes(weekday(n)) && (week(n) - week(from)) % r.n === 0;
   if (r.kind === 'month') { const a = ymd(from); if ((y * 12 + m - a.y * 12 - a.m) % r.n) return false; return r.dates.some((x) => (x.last ? d === end : x.nth ? weekday(n) === x.wd && (x.nth > 0 ? Math.ceil(d / 7) === x.nth : d + 7 > end) : d === x.d || (r.short === 'last' && x.d > end && d === end))); }
   if (r.kind === 'year') { if ((y - ymd(from).y) % r.n) return false; return r.dates.some((x) => x.m === m && (x.d === d || (r.short === 'last' && x.d > end && d === end))); } return false;
@@ -51,7 +51,7 @@ const keyOf = (r, at, zone) => { if (absolute(r)) return new Date(at).toISOStrin
 function next(r, after, zone) {
   if (r.kind === 'moment') { const key = keyOf(r, r.at, zone); return !after || key > after ? { key, at: r.at } : null; } const z = r.zone || zone;
   if (r.kind === 'once') { const key = `${r.date}T${clock(r.time)}`; return !after || key > after ? { key, ...moment(day(r.date), r.time, z, r.second) } : null; }
-  if (absolute(r)) { const step = r.n * MIN; const from = after ? Date.parse(`${after}Z`) : -Infinity; let k = Math.max(0, Math.floor((from - r.at) / step)); for (; ; k++) { const at = r.at + k * step; const key = keyOf(r, at, zone); if (after && key <= after) continue; if ((r.end && key > r.end) || (r.until && at > moment(day(r.until.slice(0, 10)), r.until.length > 10 ? minutes(r.until.slice(11)) : 1439, z).at + 59999)) return null; return { key, at }; } }
+  if (absolute(r)) { const step = r.n * MIN; const from = after ? Date.parse(`${after}Z`) : -Infinity; let k = Math.max(0, Math.floor((from - r.at) / step)); for (; ; k++) { const at = r.at + k * step; const key = keyOf(r, at, zone); if (after && key <= after) continue; if ((r.end && key > r.end) || (r.until && at > moment(day(r.until.slice(0, 10)), r.until.length > 10 ? minutes(r.until.slice(11)) : 1439, z).at + 59999)) return null; if (r.off && r.off.includes(iso(wall(at, z).n))) continue; return { key, at }; } }
   const first = Math.max(day(r.from), after ? day(after.slice(0, 10)) - 1 : -Infinity); const list = timesOf(r);
   for (let n = first; n < first + FAR; n++) {
     if (r.until && n > day(r.until.slice(0, 10))) return null; if (!names(r, n)) continue;
@@ -62,6 +62,13 @@ function next(r, after, zone) {
     }
   }
   return null;
+}
+/** A plan that comes again, without one day: "not tomorrow". The day as it was said → { ok, rule, day } or a question. */
+function without(r, text, { now, zone }) {
+  if (r.kind === 'once' || r.kind === 'moment') return no('that plan comes only once; it can be deleted or changed'); const z = r.zone || zone; const w = wall(now, z);
+  const comes = (n) => { let x = next(r, absolute(r) ? new Date(moment(n, 0, z).at - 1000).toISOString().slice(0, 19) : `${iso(n - 1)}T24:00`, zone); while (x && x.at <= now) x = next(r, x.key, zone); return !!x && wall(x.at, z).n === n; };
+  const d = dayOf(text, w, comes); if (!('n' in d)) return d; if (!comes(d.n)) return no('that plan does not come on that day', `On ${long(d.n)} it does not come. Which day do they mean?`);
+  return { ok: true, day: d.n, rule: { ...r, off: [...(r.off || []).filter((t) => day(t) >= w.n), iso(d.n)].sort() } };
 }
 /** The next few of them. */
 function some(r, after, zone, most = 3) { const out = []; for (let k = after; out.length < most;) { const x = next(r, k, zone); if (!x) break; out.push(x); k = x.key; } return out; }
@@ -160,7 +167,7 @@ const twelve = (locale) => { try { return /h1[12]/.test(new Intl.DateTimeFormat(
 const city = (z) => String(z).split('/').pop().replace(/_/g, ' ');
 /** A moment as weekday, date and time in the words of the language; with the zone when it is another one than that of this computer. */
 function say(at, { locale = 'en', zone, own = '', short = false } = {}) {
-  const f = (z, o) => new Intl.DateTimeFormat(locale, { timeZone: z, ...o }).format(new Date(at)); const time = { hour: 'numeric', minute: '2-digit' }; const d = short ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+  const f = (z, o) => { const t = new Intl.DateTimeFormat(locale, { timeZone: z, ...o }).format(new Date(at)); return /[ap]m/i.test(t) ? t.replace(/ बजे/, '') : t; }; const time = { hour: 'numeric', minute: '2-digit' }; const d = short ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
   const z = own || zone; return `${f(z, { ...d, ...time })}${own && own !== zone ? ` (${city(own)}) = ${f(zone, { ...(wall(at, own).n === wall(at, zone).n ? {} : { weekday: 'short', day: 'numeric', month: 'short' }), ...time })} (${city(zone)})` : ''}`;
 }
 const and = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`); const th = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`; const nice = (t) => { const n = day(t.slice(0, 10)); const { y, m, d } = ymd(n); return `${d} ${MONTHS[m - 1]} ${y}${t.length > 10 ? `, ${t.slice(11)}` : ''}`; };
@@ -169,7 +176,7 @@ function plain(r, zone) {
   const z = r.zone ? ` (${city(r.zone)} time)` : ''; if (r.kind === 'moment') return `once, ${say(r.at, { locale: 'en-GB', zone })}`; if (r.kind === 'once') return `once, ${long(day(r.date))}, ${clock(r.time)}${r.second ? ' (the second one of that night)' : ''}${z}`; const each = (u) => (r.n === 1 ? `every ${u}` : `every ${r.n} ${u}s`); const at = () => ` at ${and(r.times.map(clock))}`;
   const s = r.kind === 'day' ? each('day') + at() : r.kind === 'week' ? (r.n === 1 ? (r.days.length === 7 ? 'every day' : r.days.join() === '1,2,3,4,5' ? 'Monday to Friday' : `every ${and(r.days.map((d) => FULL[d - 1]))}`) : `every ${r.n} weeks on ${and(r.days.map((d) => FULL[d - 1]))}`) + at() : r.kind === 'month' ? `${each('month')} on the ${and(r.dates.map((d) => (d.last ? 'last day' : d.nth ? `${d.nth < 0 ? 'last' : th(d.nth)} ${FULL[d.wd - 1]}` : th(d.d))))}${r.short ? (r.short === 'last' ? ', in shorter months on the last day,' : ', not in shorter months,') : ''}${at()}`
     : r.kind === 'year' ? `${each('year')} on ${and(r.dates.map((d) => `${d.d} ${MONTHS[d.m - 1]}`))}${r.short ? (r.short === 'last' ? ', in other years on the 28th,' : ', in leap years only,') : ''}${at()}` : `every ${r.n % 60 ? `${r.n} ${r.n === 1 ? 'minute' : 'minutes'}` : r.n === 60 ? 'hour' : `${r.n / 60} hours`}${r.a != null && !(r.a === 0 && r.b === 1439) ? ` from ${clock(r.a)} to ${clock(r.b)}` : ''}${r.days ? `, ${r.days.join() === '1,2,3,4,5' ? 'Monday to Friday' : and(r.days.map((d) => FULL[d - 1]))}` : ''}`;
-  return `${s.replace(/^every 1 /, 'every ')}${z}${r.until ? `, until ${nice(r.until)}` : r.end ? `, for the last time on ${absolute(r) ? say(Date.parse(`${r.end}Z`), { locale: 'en-GB', zone }) : nice(r.end)}` : ''}`;
+  return `${s.replace(/^every 1 /, 'every ')}${z}${r.off && r.off.length ? `, not on ${and(r.off.map(nice))}` : ''}${r.until ? `, until ${nice(r.until)}` : r.end ? `, for the last time on ${absolute(r) ? say(Date.parse(`${r.end}Z`), { locale: 'en-GB', zone }) : nice(r.end)}` : ''}`;
 }
 /** When something that comes again comes for the last time, or 0. */
 function lastOf(r, zone) { const end = r.end || (r.until && (r.until.length > 10 ? r.until : `${r.until}T${clock(r.times && r.times.length ? r.times[r.times.length - 1] : 1439)}`)); if (!end) return 0; if (absolute(r) && r.end) return Date.parse(`${r.end}Z`); return moment(day(end.slice(0, 10)), minutes(end.slice(11, 16)), r.zone || zone).at; }
@@ -178,4 +185,4 @@ function present(now, zone, locale = 'en') {
   const w = wall(now, zone); const o = Math.round(offset(now, zone) / MIN); const p = new Intl.DateTimeFormat(tag(locale), { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(Date.UTC(2026, 10, 23))).map((x) => x.type).filter((t) => t === 'day' || t === 'month');
   return `It is ${long(w.n)}, ${clock(w.min)} now, in ${zone} (UTC${o < 0 ? '-' : '+'}${two(Math.floor(Math.abs(o) / 60))}:${two(Math.abs(o) % 60)}). In a date of numbers the ${p[0] === 'day' ? 'day' : 'month'} stands first here.`;
 }
-module.exports = { make, next, some, lastOf, keyOf, wall, moment, say, plain, present, localeOf, tag, twelve, isZone, absolute, city, half, day, iso, clock, minutes, weekday, FULL, WD, MONTHS };
+module.exports = { make, next, some, without, lastOf, keyOf, wall, moment, say, plain, present, localeOf, tag, twelve, isZone, absolute, city, half, day, iso, clock, minutes, weekday, FULL, WD, MONTHS };

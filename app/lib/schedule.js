@@ -129,7 +129,10 @@ function createSchedule(o) {
   /** SwoopDive was closed or fell over in the middle of a run. */
   function wake() { let n = 0; for (const t of book.list()) { if (!t.open) continue; n++; noted(t, 'unclear', t.open.at, 'SwoopDive was closed in the middle of it.'); card(t, 'unclear', t.open.at); delete t.open; over(t); } if (n) { safe(); tell({ text: textOf(book.list().find((t) => t.card && t.card.kind === 'unclear')), lang: 'en' }); } soon(); }
   /** For one job: what the AI is told, and where its lines go. A plan is taken out of the bar when it is changed there. */
-  const forJob = (heard = () => []) => ({ how: '', told: book.told(), meant: book.meant, take: (p, said) => { const r = book.take(p, [...said, ...heard()]); if (r.ok) { if (cur && cur.phase === 'notice' && (!book.get(cur.t.n) || book.get(cur.t.n) !== cur.t || cur.t.state !== 'on')) cur = null; soon(); changed(); } return r; } });
+  const forJob = (heard = () => []) => { let asked = null; return { how: '', told: book.told(), meant: book.meant, take: (p, said) => {
+    // What the user has to be asked is not answered by the AI: it wrote the missing word itself, and they have said nothing since.
+    if (asked && said.length <= asked.n && p.x && ['clear', 'short', 'second'].some((k) => p.x[k])) return asked.r;
+    const r = book.take(p, [...said, ...heard()]); asked = !r.ok && r.ask ? { n: said.length, r } : r.ok ? null : asked; if (r.ok) { if (cur && cur.phase === 'notice' && (!book.get(cur.t.n) || book.get(cur.t.n) !== cur.t || cur.t.state !== 'on')) cur = null; soon(); changed(); } return r; } }; };
   /** A plain yes right after a plan was read back needs no AI. */
   const agree = (list) => { const all = list.map(book.get).filter((t) => t && book.waits(t)); if (!all.length) return null; all.forEach(book.yes); soon(); changed(); return all.map((t) => `✓ ${book.facts(t)}`).join('\n\n'); };
   return { book, tick, wake, press, forJob, agree, show, soon, running: () => !!cur && cur.phase === 'run', calling: () => inCall, waiting: () => book.waiting().map((t) => t.n), lock(on) { locked = !!on; soon(); }, stop() { cut++; }, forget() { cur = null; held.clear(); book.clear(); shown = ''; }, close() { closed = true; cut++; timer.clear(clock); if (awake && o.awake) o.awake(false); }, how: P.HOW };
