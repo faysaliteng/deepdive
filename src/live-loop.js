@@ -1044,7 +1044,9 @@ function createLiveLoop(deps = {}) {
       const byName = (call.name === 'click' || call.name === 'point' || call.name === 'yours' || (call.name === 'react' && a.when === 'armed' && !a.combo) || (call.name === 'drag' && (a.value != null || a.onto != null || a.x2 != null))) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
       const needsFrame = (!byName || (call.name === 'drag' && (a.x2 != null || Array.isArray(a.path)))) && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name); // a named thing that is let go at a point needs the picture of that point
       // Stale: the frame the command was based on is older than the user's last own input, or than SwoopDive's own last action.
-      if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || fid < r.minFrame)) {
+      // A plain key goes where the keyboard is, not to a place in a picture: when nothing was done since that picture but a key that was made ready, it is as good as before.
+      const same1 = call.name === 'key' && r.fired && r.fired.min === r.minFrame && fid >= r.fired.was && !/\+|^(?:return|enter|delete|backspace|forwarddelete)$/i.test(String(a.combo || '').trim());
+      if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || (fid < r.minFrame && !same1))) {
         r.timing.nacks++;
         const why = !fr ? 'unknown frame' : fr.asOf <= r.lastUserInputAt ? 'user input since' : 'action since';
         log({ kind: 'nack', cmd: safe, frameId: fid, why });
@@ -1630,7 +1632,7 @@ function createLiveLoop(deps = {}) {
       } catch (e) {
         log({ kind: 'action_error', cmd: safe, code: (e && e.code) || 'error', error: String(e && e.message || e).slice(0, 200) });
         return finish({ ok: false, reason: String(e && e.message || e).slice(0, 160), under });
-      } finally { r.actions++; r.wordsWere = wordsNow(); r.minFrame = r.seq + 1; r.verified = false; r.nudges = 0; r.waits = 0; r.looks = 0; }
+      } finally { r.actions++; r.wordsWere = wordsNow(); r.fired = null; r.minFrame = r.seq + 1; r.verified = false; r.nudges = 0; r.waits = 0; r.looks = 0; }
     }
 
     /**
@@ -1703,12 +1705,14 @@ function createLiveLoop(deps = {}) {
       seen.all.set(id, { key, pt, what: key ? `key ${key}` : `click ${el && el.label ? JSON.stringify(el.label.slice(0, 40)) : `${pt.x} ${pt.y}`}`, at: `${to.x} ${to.y}`, under }); if (!seen.runs) seen.runs = (async () => {
         for (;;) {
           await sleep(40); if (!stillGood() || r.paused || r.lookouts !== seen) { await native.spots.clear().catch(() => null); break; } const st = await native.spots.status(seen.after).catch(() => null); if (!st || st.ok === false) break;
-          for (const d of st.done || []) { seen.after = Math.max(seen.after, d.n || 0); const x = seen.all.get(d.id); if (!x) continue; if (d.ok) { if (x.pt && !x.key) cursor(x.pt.x, x.pt.y, '', true); pulse(); r.actedAt = now(); r.minFrame = r.seq + 1; r.actions++; try { audit({ actor: 'swoopdive', runId: r.runId, action: x.what, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { await native.spots.clear().catch(() => null); } } seen.news.push({ what: x.what, at: x.at, ok: d.ok, why: d.why || '', when: d.at }); log({ kind: 'lookout', what: x.what, ok: d.ok, lagMs: d.lagMs }); }
+          for (const d of st.done || []) { seen.after = Math.max(seen.after, d.n || 0); const x = seen.all.get(d.id); if (!x) continue; if (d.ok) { if (x.pt && !x.key) cursor(x.pt.x, x.pt.y, '', true); pulse(); wentOff(!!x.key); try { audit({ actor: 'swoopdive', runId: r.runId, action: x.what, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { await native.spots.clear().catch(() => null); } } seen.news.push({ what: x.what, at: x.at, ok: d.ok, why: d.why || '', when: d.at }); log({ kind: 'lookout', what: x.what, ok: d.ok, lagMs: d.lagMs }); }
           if (!st.on) break;
         }
         if (r.lookouts === seen) seen.runs = null;
       })(); return { ok: true, via: 'arm', under, note: 'It is watched.' };
     }
+    /** Something made ready was done. `key`: only a key, so what the model saw before still holds for the next key. */
+    function wentOff(key) { const was = r.fired && r.fired.min === r.minFrame ? r.fired.was : r.minFrame; r.actedAt = now(); r.minFrame = r.seq + 1; r.fired = key ? { min: r.minFrame, was } : null; r.actions++; }
     /** What was made ready and went off by itself since this was asked last. */
     r.wentOff = () => (r.lookouts ? r.lookouts.news.splice(0) : []); r.unready = () => { if (r.armed) r.armed.clear(); const x = r.lookouts; r.lookouts = null; if (x && native.spots) return native.spots.clear().catch(() => null); return null; };
     /** What was on the screen so many ms ago, and what stood there before it: for words that are spoken while it changes. Password fields are black in it, where they are and where they were. */
@@ -1725,7 +1729,7 @@ function createLiveLoop(deps = {}) {
       if (x.chased) { const f = await pursue({ ...x.chased, use: String(id) }, { under: x.under, waits: false }); return f.ok ? { ok: true, ms: now() - t0 } : null; } if (x.pt && !x.combo) await release();
       if (x.pt && x.label) { const h = elFromHit(await elementAt(x.pt)); if (!h || h.label !== x.label || h.kind !== x.kind) return null; } if (!stillGood() || r.paused) return null;
       try { audit({ actor: 'swoopdive', runId: r.runId, action: x.combo ? `key ${x.combo}` : `click ${x.pt.x} ${x.pt.y}`, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { return null; }
-      if (x.pt) cursor(x.pt.x, x.pt.y, '', true); pulse(); if (x.combo) await native.key({ combo: x.combo, pid }); else await native.clickAt({ x: x.pt.x, y: x.pt.y, pid }); r.actedAt = now(); r.minFrame = r.seq + 1; r.actions++; log({ kind: 'armed_done', ms: now() - t0 }); return { ok: true, ms: now() - t0 };
+      if (x.pt) cursor(x.pt.x, x.pt.y, '', true); pulse(); if (x.combo) await native.key({ combo: x.combo, pid }); else await native.clickAt({ x: x.pt.x, y: x.pt.y, pid }); wentOff(!!x.combo); log({ kind: 'armed_done', ms: now() - t0 }); return { ok: true, ms: now() - t0 };
     };
     async function reflex(a, { pt, to, fr, appInfo, under, el }) {
       if (a.when === 'armed') return arm(a, { pt, to, el, appInfo, under, fr }); if (a.when === 'follow' && a.rest === true && purse && purse.typed()) return { ok: false, reason: CARD_STANDS, under }; if (a.when === 'follow') return pursue(chase(a, { pt, fr, appInfo }), { under, waits: a.rest === true });

@@ -52,24 +52,31 @@ function createPieces({ vad, write, emit, breath = 0.45, short = 0.16, long = 5,
  * @param {Function} o.settings → { voiceModel, voiceLanguage }
  * @param {Function} o.sound    (on) → opens or closes the sound of the computer; what comes goes to `hear`. Resolves to { ok } or { ok: false, error }
  * @param {object} [o.one]      createOneEar(), shared with the microphone
+ * The speech process can hang without a word, then nobody would be heard any more and nothing would say so: it is asked every few seconds how far it has listened, and one that is stuck is ended and started again.
  */
-function createHear({ spawn, models, settings, sound, one = createOneEar(), platform = process.platform, readyMs = 60000, again = 2, soon = 300, now = Date.now }) {
+function createHear({ spawn, models, settings, sound, one = createOneEar(), platform = process.platform, readyMs = 60000, again = 4, soon = 300, now = Date.now, watchMs = 2000, stuckMs = 5000 }) {
   const all = new Map(); let at = null; const ours = new Map(); let still = 0; // who listens; who of them has the ear; whose words of SwoopDive are in the room, and until when; and a moment after them
   /** The best model that is there: the one the user listens with, else the most exact one. */
   const model = () => { const s = settings(); return [s.voiceModel, 'precise', 'quick', 'world'].find((id) => models.has(id)) || ''; };
   const loud = () => { const t = now(); for (const [by, until] of ours) if (until <= t) ours.delete(by); return ours.size > 0 || still > t; };
   /** The end of one listener: the sound goes first. */
-  function end(me, why = 'You stopped it.') { me.over = true; if (all.get(me.who) === me) all.delete(me.who); one.drop(me.who); const e = me.engine; me.engine = null; if (e) { try { e.kill(); } catch (_) {} } if (me.ended) me.ended(); me.fail(new Error(why)); }
-  /** Something broke. What had worked is tried again, twice; then the listener is told, and is one no more. */
+  function end(me, why = 'You stopped it.') { me.over = true; clearInterval(me.guard); if (all.get(me.who) === me) all.delete(me.who); one.drop(me.who); const e = me.engine; me.engine = null; if (e) { try { e.kill(); } catch (_) {} } if (me.ended) me.ended(); me.fail(new Error(why)); }
+  /** Something broke. What had worked is tried again a few times, after a longer pause each time; then the listener is told, and is one no more. */
   function broke(me, why, redo, wait = soon) {
-    if (me.over) return; me.onSpeech(false); if (now() - me.good > 30000) me.tries = 0; if (me.tries++ < again) { me.good = now(); if (!wait) { redo(); return; } const t = setTimeout(() => { if (!me.over) redo(); }, wait * me.tries); if (t.unref) t.unref(); return; }
+    if (me.over) return; me.onSpeech(false); if (now() - me.good > 30000) me.tries = 0; if (me.tries++ < again) { me.good = now(); if (!wait) { redo(); return; } const t = setTimeout(() => { if (!me.over) redo(); }, wait * (me.tries * me.tries)); if (t.unref) t.unref(); return; }
     const { up } = me; end(me, why); if (up) me.onLost(why);
   }
   function engine(me) {
-    const e = me.engine = spawn();
-    e.on('message', (m) => { if (me.engine !== e || !m) return; if (m.kind === 'ready') me.ready(); else if (m.kind === 'broken') { const { up } = me; const why = m.text || 'The speech model does not start.'; end(me, why); if (up) me.onLost(why); } else if (m.kind === 'speech') me.onSpeech(true, me.first && m.from != null ? me.first + m.from * 1000 : now()); else if (m.kind === 'still') me.onSpeech(false); else if (m.kind === 'piece' || m.kind === 'partial') { const f = m.kind === 'piece' ? me.onPiece : me.onPartial; if (f && (!me.over || me.ended)) f({ ...m, at: me.first + m.to * 1000, ...(me.quick ? { began: me.first + m.from * 1000 } : {}) }); } else if (m.kind === 'sound') { if (me.onSound && !me.over) me.onSound({ ...m, at: me.first + m.from * 1000 }); } else if (m.kind === 'finished') { if (me.ended) me.ended(); } else if (m.kind === 'error') me.onError(m.text); });
+    const e = me.engine = spawn(); watched(me, e);
+    e.on('message', (m) => { if (me.engine !== e || !m) return; if (m.kind === 'alive') me.lives(m); else if (m.kind === 'ready') { e.ready = true; me.ready(); } else if (m.kind === 'broken') { const { up } = me; const why = m.text || 'The speech model does not start.'; end(me, why); if (up) me.onLost(why); } else if (m.kind === 'speech') me.onSpeech(true, me.first && m.from != null ? me.first + m.from * 1000 : now()); else if (m.kind === 'still') me.onSpeech(false); else if (m.kind === 'piece' || m.kind === 'partial') { const f = m.kind === 'piece' ? me.onPiece : me.onPartial; if (f && (!me.over || me.ended)) f({ ...m, at: me.first + m.to * 1000, ...(me.quick ? { began: me.first + m.from * 1000 } : {}) }); } else if (m.kind === 'sound') { if (me.onSound && !me.over) me.onSound({ ...m, at: me.first + m.from * 1000 }); } else if (m.kind === 'finished') { if (me.ended) me.ended(); } else if (m.kind === 'error') me.onError(m.text); });
     e.on('exit', () => { if (me.engine !== e) return; me.engine = null; if (me.over) { if (me.ended) me.ended(); return; } me.first = 0; broke(me, 'The speech process ended.', () => engine(me), 0); });
     e.postMessage({ op: 'load', pieces: true, model: models.config(me.model, ''), precise: me.model === 'precise', vad: models.vadFile, platform, lang: me.lang, ...(me.quick ? { quick: true } : {}) });
+  }
+  /** Is it still listening? No answer for so long, one piece that takes far too long, or sound that goes in and is not listened to: a new process takes its place, and what is said from then on is heard. */
+  function watched(me, e) {
+    clearInterval(me.guard); me.sent = 0; let lived = now(); let took = 0; let upto = 0; let looked = now(); const renew = () => { if (me.engine !== e || me.over) return; me.engine = null; clearInterval(me.guard); try { e.kill(); } catch (_) {} me.first = 0; broke(me, 'The speech process did not answer any more.', () => engine(me), 0); };
+    me.lives = (m) => { lived = now(); if (m.busy > stuckMs + 3 * (m.long || 0)) { renew(); return; } if (m.took > took) { took = m.took; upto = m.sent; } else if (m.sent - upto >= (2 * stuckMs * RATE) / 1000) renew(); };
+    me.guard = setInterval(() => { const t = now(); const slept = t - looked > 3 * watchMs + 2000; looked = t; if (slept || !e.ready) { lived = t; return; } if (t - lived > stuckMs) { renew(); return; } try { e.postMessage({ op: 'alive', sent: me.sent }); } catch (_) {} }, watchMs); if (me.guard.unref) me.guard.unref();
   }
   /** It has the ear: the sound is opened. After a pause the times go on where they were. */
   function open(me) {
@@ -101,7 +108,7 @@ function createHear({ spawn, models, settings, sound, one = createOneEar(), plat
   return {
     line, own, on: () => !!at,
     /** Samples from the window that holds the sound, 16 kHz. While SwoopDive speaks silence goes in, so that the times stay right. */
-    hear(samples) { const me = at; if (!me || me.over || !me.engine || !(samples instanceof Float32Array) || !samples.length || samples.length > RATE) return; if (!me.first) me.first = now(); me.engine.postMessage(loud() ? new Float32Array(samples.length) : samples); },
+    hear(samples) { const me = at; if (!me || me.over || !me.engine || !(samples instanceof Float32Array) || !samples.length || samples.length > RATE) return; if (!me.first) me.first = now(); me.sent += samples.length; me.engine.postMessage(loud() ? new Float32Array(samples.length) : samples); },
     /** The window has lost the sound (another screen, a sleep): it is opened anew. */
     lost(why) { if (at) again1(at, String(why || 'the sound of the computer ended')); },
     close() { for (const me of [...all.values()]) end(me); },
