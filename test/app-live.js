@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The app on a real Windows desktop: its own window starts a simple command, the real engine does it in Calculator, and
+ * The app on a real Windows or Linux desktop: its own window starts a simple command, the real engine does it in Calculator, and
  * the result is read back from Calculator. Run: SWOOPDIVE_APP_TEST=test/app-live.js SHOTS=<folder> electron app
  */
 const fs = require('fs'); const path = require('path');
