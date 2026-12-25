@@ -50,7 +50,7 @@ const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
-const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides');
+const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides'); const exact = require('./named');
 
 const POINT = { x: { type: 'number' }, y: { type: 'number' }, frame_id: { type: 'number' } };
 const TOOLS = deep([
@@ -236,7 +236,7 @@ function createLiveLoop(deps = {}) {
     // A pointer of its own beside the person, who goes on with theirs, wherever the computer can do that.
     r.beside = r.mode === 'drive' && ownPointer !== false && typeof native.beside === 'function';
     if (r.beside) native.beside(true); if (hud.beside) hud.beside(r.beside, typeof native.person !== 'function'); // on Windows the keys go to the window in front: there only the mouse is shared
-    r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0;
+    r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0; r.names = exact.namesIn(hide(r.words)); r.namesTold = new Set();
     log({ kind: 'run_start', runId: r.runId, task: hide(r.task).slice(0, 200), app, mode: 'live', speed: prof.name });
     emit({ type: 'swoopdive', kind: 'started', runId: r.runId, task: hide(r.task), app, mode: 'live', background: r.mode === 'background', ...(r.mode === 'show' ? { show: true } : {}), speed: prof.name, surface: 'native', live: true });
     label('SwoopDive is watching your screen');
@@ -949,6 +949,7 @@ function createLiveLoop(deps = {}) {
       const goAhead = () => { if (r.paused || !stillGood()) return; const p = toPoint(a.then[0], a.then[1], fr ? fr.meta : frameMeta); if (p) cursor(p.x, p.y, '', false); };
       const finish = (res) => {
         const execMs = now() - t0; if (res.ok !== false && res.via && !res.entries) r.changedAt = now(); if (res.ok !== false && Array.isArray(a.then)) goAhead();
+        if (r.names.length && res.ok !== false) { const used = [a.text, a.name, a.target, a.app, res.under, ...exact.titles(engine && engine.last && engine.last())].filter(Boolean).join('\n'); r.names = r.names.filter((n) => !exact.stands(n, used)); } // typed, chosen, opened, or the title of a window
         if (obsToCmdMs != null) r.timing.obsToCmd.push(obsToCmdMs);
         r.timing.queue.push(queueMs); r.timing.exec.push(execMs);
         if (r.timing.steps.length < 200) r.timing.steps.push({ cmd: safe, obsToCmdMs, queueMs, execMs, ok: res.ok !== false, under: res.under || undefined });
@@ -1279,6 +1280,11 @@ function createLiveLoop(deps = {}) {
       const goes = !a.hover && (asksFirst || saidBefore) ? sending.goesOut({ command: cmd, element: care && !(el && el.label) ? { label: care.word } : el, app: appInfo, focused, verdict }) : ''; const leave = goes && asksFirst ? asksFirst(goes) : false;
       if (leave === true) {
         auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'held', detail: { rule: 'asks-first', kind: goes } }); log({ kind: 'asks_first', cmd: safe }); emit({ type: 'swoopdive', kind: 'asks_first', runId: r.runId, goes, what: under || '' }); return finish({ ok: false, refused: true, reason: goes === 'pay' ? sending.HELD_PAY : sending.HELD, under });
+      }
+      // "Export", and a name the user gave for it was typed nowhere so far: that is told before it is pressed, once for each name. A wrong file is not made first and put right afterwards.
+      if (call.name === 'click' && !a.hover && r.names.length && engine && exact.keeps(el)) {
+        const v = await appSnapshot(); const front = v && frontWindows(v); const web = v && gate.isBrowser(v.app) && (v.elements || []).some((e) => e.page); const g = v && exact.gaps({ names: r.names, snap: v, mine: (e) => front.has(e) && (!web || !!e.page), told: a.inAdvance ? new Set(r.namesTold) : r.namesTold });
+        if (g) { log({ kind: 'names_open', cmd: safe, names: g.missing.length }); return finish({ ok: false, refused: true, reason: a.inAdvance ? 'this is not done in advance' : hide(exact.gapWords(g, el.label)), under }); }
       }
       if (r.tried && !(call.name === 'click' && el && el.frame && spot(el.frame) === r.tried)) r.tried = ''; // only two clicks in a row mean that nothing helped; the next page may have its field in the same place
       if (approvals === 'task' && verdict.rule === 'secure-field' && call.name === 'click' && el && el.frame && r.tried !== spot(el.frame)) {
