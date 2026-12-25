@@ -42,8 +42,8 @@ object Services {
         val port = if (u.port > 0) ":${u.port}" else ""
         return ("${u.scheme.lowercase()}://$host$port${u.rawPath ?: ""}").trimEnd('/').replace(Regex("/(?:chat/completions|messages|responses|models)$"), "").trimEnd('/')
     }
-    /** Is this address without encryption, in the own network? */
-    fun open(url: String) = url.trim().startsWith("http://", true)
+    /** Does this address go through the own network without encryption? */
+    fun open(url: String) = url.trim().startsWith("http://", true) && !HERE.matches(try { URI(url.trim()).host ?: "" } catch (_: Exception) { "" })
 
     fun nameOf(url: String): String { val b = try { base(url) } catch (_: Wrong) { return "" }; return all.firstOrNull { it.url == b }?.name ?: (URI(b).host ?: "") }
 

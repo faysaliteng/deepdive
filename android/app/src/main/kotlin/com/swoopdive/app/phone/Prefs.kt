@@ -47,6 +47,7 @@ class Prefs(c: Context) {
     val vault = KeyVault(c)
     /** The person has read what SwoopDive needs and why, and said yes. */
     var agreed get() = p.getBoolean("agreed", false); set(v) = p.edit().putBoolean("agreed", v).apply()
+    var askedNotice get() = p.getBoolean("notice", false); set(v) = p.edit().putBoolean("notice", v).apply()
     var service get() = p.getString("service", "") ?: ""; set(v) = p.edit().putString("service", v).apply()
     var url get() = p.getString("url", "") ?: ""; set(v) { if (v != url) p.edit().putString("url", v).remove("door").apply() }
     var model get() = p.getString("model", "") ?: ""; set(v) = p.edit().putString("model", v).apply()

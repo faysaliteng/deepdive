@@ -44,13 +44,15 @@ class MainActivity : Activity() {
         val root = FrameLayout(this).apply { background = Glass.Pane(0f, true); addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
         root.setOnApplyWindowInsetsListener { _, i ->
             val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-            scroll.setPadding(s.left + dp(20f), s.top + dp(14f), s.right + dp(20f), s.bottom + dp(20f)); WindowInsets.CONSUMED
+            // With the keyboard the page itself gets smaller, so that the field one writes in comes into view.
+            val keys = i.isVisible(WindowInsets.Type.ime()); root.setPadding(s.left, s.top, s.right, if (keys) s.bottom else 0)
+            scroll.setPadding(dp(20f), dp(14f), dp(20f), (if (keys) 0 else s.bottom) + dp(20f)); WindowInsets.CONSUMED
         }
         window.setDecorFitsSystemWindows(false); setContentView(root); microphone(intent)
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); microphone(i) }
     private fun microphone(i: Intent) { if (i.getBooleanExtra(MIC, false)) { i.removeExtra(MIC); if (prefs.agreed && !Voice.allowed(this)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) } }
-    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); if (r.isEmpty() || r[0] != 0) if (!shouldShowRequestPermissionRationale(p.firstOrNull() ?: return)) info(); draw() }
+    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); if (code == 3) return waits?.let { waits = null; begin(it) } ?: Unit; if (r.isEmpty() || r[0] != 0) if (!shouldShowRequestPermissionRationale(p.firstOrNull() ?: return)) info(); draw() }
     override fun onResume() { super.onResume(); HandsService.onLive = { runOnUiThread { draw() } }; draw() }
     override fun onPause() { super.onPause(); HandsService.onLive = null }
 
@@ -65,6 +67,10 @@ class MainActivity : Activity() {
     private fun row(vararg v: View) = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; v.forEachIndexed { i, x -> addView(x, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8f) }) } }
     private fun field(hint: Int, value: String, type: Int) = EditText(this).apply { setHint(hint); setText(value); inputType = type; setTextColor(Glass.INK); setHintTextColor(Glass.SOFT); textSize = 15.5f; background = Glass.field(context); setPadding(dp(13f), dp(11f), dp(13f), dp(11f)) }
     private fun label(id: Int, of: View) = text(getString(id), 13f, Glass.SOFT).apply { if (of.id == View.NO_ID) of.id = View.generateViewId(); labelFor = of.id }
+
+    /** What is typed and not saved yet, by its field: the page may be drawn anew at any time. */
+    private val drafts = HashMap<Int, String>()
+    private fun EditText.draft(of: Int) = apply { drafts[of]?.let { if (it != text.toString()) setText(it) }; addTextChangedListener(object : TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} override fun afterTextChanged(s: Editable?) { drafts[of] = s.toString() } }) }
 
     private fun draw() {
         page.removeAllViews()
@@ -84,22 +90,29 @@ class MainActivity : Activity() {
         page.put(button(R.string.agree, Glass.Look.MAIN) { prefs.agreed = true; refused = false; draw() }, 18f)
         page.put(button(R.string.not_now, Glass.Look.PLAIN) { refused = true; draw() }, 10f)
         if (refused) page.put(text(getString(R.string.not_agreed), 15f, Glass.ASK), 12f)
-        page.put(button(R.string.privacy, Glass.Look.QUIET, true) { read(R.string.privacy, R.string.privacy_text) }, 8f)
+        page.put(button(R.string.privacy, Glass.Look.QUIET, true) { read(R.string.privacy, R.raw.privacy) }, 8f)
     }
 
     private fun job() = card {
-        val f = field(R.string.order_hint, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE).apply { minLines = 2; maxLines = 5; gravity = Gravity.TOP; contentDescription = null }
-        put(f); put(row(button(R.string.start, Glass.Look.MAIN) { val t = f.text.toString(); if (t.isNotBlank()) { hideKeyboard(f); f.setText(""); desk?.start(t); moveTaskToBack(true) } }, button(R.string.open_box, Glass.Look.PLAIN) { hideKeyboard(f); desk?.open(); moveTaskToBack(true) }), 10f)
+        val f = field(R.string.order_hint, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE).apply { minLines = 2; maxLines = 5; gravity = Gravity.TOP }.draft(R.string.order_hint)
+        put(f); put(row(button(R.string.start, Glass.Look.MAIN) { val t = f.text.toString(); if (t.isNotBlank()) { hideKeyboard(f); f.setText(""); begin(t) } }, button(R.string.open_box, Glass.Look.PLAIN) { hideKeyboard(f); desk?.open(); moveTaskToBack(true) }), 10f)
         put(soft(R.string.open_box_text), 10f)
+    }
+    private var waits: String? = null
+    /** Before the first job Android asks whether the notice may be shown. Whatever the answer is, the job begins; the box stands in any case. */
+    private fun begin(t: String) {
+        if (!Notice.allowed(this) && !prefs.askedNotice) { prefs.askedNotice = true; waits = t; return requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 3) }
+        desk?.start(t); moveTaskToBack(true)
     }
     private fun hideKeyboard(v: View) = getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
 
     private fun state(on: Boolean) = text(if (on) "✓" else "○", 17f, if (on) Glass.GOOD else Glass.ASK).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private fun access(on: Boolean) = card {
         put(row(state(on), title(R.string.step_access)))
-        put(soft(if (on) R.string.step_access_on else R.string.step_access_off), 6f)
+        val idle = !on && HandsService.switchedOn(context)
+        put(soft(if (on) R.string.step_access_on else if (idle) R.string.step_access_idle else R.string.step_access_off), 6f)
         put(button(R.string.open_access, if (on) Glass.Look.PLAIN else Glass.Look.MAIN, on) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, 10f, !on)
-        if (!on) { put(soft(R.string.step_access_blocked), 12f); put(button(R.string.open_info, Glass.Look.PLAIN, true) { info() }, 8f, false) }
+        if (!on && !idle) { put(soft(R.string.step_access_blocked), 12f); put(button(R.string.open_info, Glass.Look.PLAIN, true) { info() }, 8f, false) }
     }
     private fun info() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
@@ -110,16 +123,16 @@ class MainActivity : Activity() {
         put(label(R.string.service, which), 12f); put(which, 4f)
         if (known == null) return@card
         val plain = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        val address = field(R.string.address_hint, prefs.url, plain or InputType.TYPE_TEXT_VARIATION_URI)
+        val address = field(R.string.address_hint, prefs.url, plain or InputType.TYPE_TEXT_VARIATION_URI).draft(R.string.address)
         if (known.url.isEmpty()) {
             put(label(R.string.address, address), 12f); put(address, 4f)
-            val warn = text(getString(R.string.no_encryption), 13.5f, Glass.ASK); warn.visibility = if (Services.open(prefs.url)) View.VISIBLE else View.GONE; put(warn, 6f)
+            val warn = text(getString(R.string.no_encryption), 13.5f, Glass.ASK); warn.visibility = if (Services.open(address.text.toString())) View.VISIBLE else View.GONE; put(warn, 6f)
             address.addTextChangedListener(object : TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} override fun afterTextChanged(s: Editable?) { warn.visibility = if (Services.open(s.toString())) View.VISIBLE else View.GONE } })
         }
-        val key = field(if (prefs.vault.has) R.string.key_kept else R.string.key_hint, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply { importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO; imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING }
+        val key = field(if (prefs.vault.has) R.string.key_kept else R.string.key_hint, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply { importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO; imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING; typeface = Typeface.DEFAULT }.draft(R.string.key)
         put(label(R.string.key, key), 12f); put(key, 4f)
         if (known.get.isNotEmpty()) put(button(R.string.get_key, Glass.Look.QUIET, true) { web(known.get) }, 2f, false)
-        val model = field(R.string.model_hint, prefs.model, plain); put(label(R.string.model, model), 10f); put(model, 4f)
+        val model = field(R.string.model_hint, prefs.model, plain).draft(R.string.model); put(label(R.string.model, model), 10f); put(model, 4f)
         put(button(R.string.models, Glass.Look.QUIET, true) { if (keep(known, address, key, model)) list() }, 2f, false)
         put(button(if (trying) R.string.trying else R.string.save_and_try, Glass.Look.MAIN) { if (!trying && keep(known, address, key, model)) attempt() }, 12f)
         if (result.isNotEmpty()) put(text(result, 14.5f, if (resultGood) Glass.GOOD else Glass.BAD).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }, 10f)
@@ -127,7 +140,7 @@ class MainActivity : Activity() {
     }
     private fun says(id: Int, good: Boolean) { result = getString(id); resultGood = good; draw() }
     private fun choose() = AlertDialog.Builder(this).setTitle(R.string.service).setItems(Services.all.map { it.name }.toTypedArray()) { _, i ->
-        val s = Services.all[i]; if (s.id != prefs.service) { prefs.service = s.id; prefs.url = s.url; prefs.model = ""; prefs.vault.put(""); result = "" } // a key belongs to one service and never goes to another
+        val s = Services.all[i]; if (s.id != prefs.service) { prefs.service = s.id; prefs.url = s.url; prefs.model = ""; prefs.vault.put(""); result = ""; drafts.clear() } // a key belongs to one service and never goes to another
         draw()
     }.show()
     private fun keep(s: Service, address: EditText, key: EditText, model: EditText): Boolean {
@@ -136,7 +149,7 @@ class MainActivity : Activity() {
         val typed = key.text.toString().trim()
         if (typed.isEmpty() && prefs.url.isNotEmpty() && base != (try { Services.base(prefs.url) } catch (_: Services.Wrong) { "" })) prefs.vault.put("") // the old key was for the old address
         prefs.url = url; prefs.model = model.text.toString().trim(); if (typed.isNotEmpty()) prefs.vault.put(typed)
-        hideKeyboard(model); return true
+        drafts.remove(R.string.address); drafts.remove(R.string.key); drafts.remove(R.string.model); hideKeyboard(model); return true
     }
     private fun attempt() {
         if (prefs.model.isEmpty()) return says(R.string.need_model, false)
@@ -150,7 +163,7 @@ class MainActivity : Activity() {
         val a = prefs.account(); trying = true; result = ""; draw()
         Thread({
             val (l, wrong) = try { AiClient.models(a) to null } catch (e: Exception) { emptyList<String>() to (e.message ?: e.javaClass.simpleName) }
-            runOnUiThread { trying = false; if (wrong != null || l.isEmpty()) { result = wrong ?: ""; resultGood = false }; draw(); if (l.isNotEmpty() && !isFinishing) AlertDialog.Builder(this).setTitle(R.string.model).setItems(l.toTypedArray()) { _, i -> prefs.model = l[i]; draw() }.show() }
+            runOnUiThread { trying = false; if (wrong != null || l.isEmpty()) { result = wrong ?: ""; resultGood = false }; draw(); if (l.isNotEmpty() && !isFinishing) AlertDialog.Builder(this).setTitle(R.string.model).setItems(l.toTypedArray()) { _, i -> prefs.model = l[i]; drafts.remove(R.string.model); draw() }.show() }
         }, "swoopdive-models").start()
     }
 
@@ -173,11 +186,11 @@ class MainActivity : Activity() {
     private fun grant(has: Boolean, permission: String): View = if (has) text(getString(R.string.allowed), 14f, Glass.GOOD) else button(R.string.allow, Glass.Look.PLAIN, true) { requestPermissions(arrayOf(permission), 2) }
 
     private fun foot() {
-        page.put(row(button(R.string.privacy, Glass.Look.QUIET, true) { read(R.string.privacy, R.string.privacy_text) }, button(R.string.licences, Glass.Look.QUIET, true) { read(R.string.licences, R.string.licences_text) }, button(R.string.take_back, Glass.Look.QUIET, true) { takeBack() }), 12f)
+        page.put(row(button(R.string.privacy, Glass.Look.QUIET, true) { read(R.string.privacy, R.raw.privacy) }, button(R.string.licences, Glass.Look.QUIET, true) { read(R.string.licences, R.raw.licences) }, button(R.string.take_back, Glass.Look.QUIET, true) { takeBack() }), 12f)
         page.put(text(getString(R.string.version, packageManager.getPackageInfo(packageName, 0).versionName), 12.5f, Glass.SOFT), 6f)
     }
     private fun takeBack() { prefs.agreed = false; HandsService.live?.let { it.desk.close(); it.disableSelf() }; android.widget.Toast.makeText(this, R.string.taken_back, android.widget.Toast.LENGTH_LONG).show(); draw() }
-    private fun read(title: Int, body: Int) { AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton(R.string.ok, null).show() }
+    private fun read(title: Int, body: Int) { AlertDialog.Builder(this).setTitle(title).setMessage(resources.openRawResource(body).bufferedReader().use { it.readText() }).setPositiveButton(R.string.ok, null).show() }
     private fun web(url: String) = try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: android.content.ActivityNotFoundException) {}
 
     companion object { const val MIC = "microphone" }

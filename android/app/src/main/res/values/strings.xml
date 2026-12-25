@@ -71,7 +71,8 @@
     <string name="works_now">A job is running. You see it in the box.</string>
     <string name="step_access">Accessibility service</string>
     <string name="step_access_on">On. You can switch it off there at any time.</string>
-    <string name="step_access_off">Android asks you to switch it on yourself. Open the page, choose “SwoopDive”, and switch it on.</string>
+    <string name="step_access_off">Android asks you to switch it on yourself. Open the page, choose “SwoopDive”, and switch it on. Android then asks in strong words whether it may have full control. That is what it needs to use your apps for you.</string>
+    <string name="step_access_idle">It is switched on, but Android is not running it at the moment. Switch it off and on again. While a test tool controls this phone, Android lets no such service run.</string>
     <string name="step_access_blocked">If Android says that this setting is not allowed: open the app info, press the three dots at the top, choose “Allow restricted settings”, and come back.</string>
     <string name="open_access">Open the settings page</string>
     <string name="open_info">App info</string>
@@ -115,42 +116,4 @@
     <string name="ok">OK</string>
     <string name="version">Version %1$s, a first test version</string>
 
-    <string name="privacy_text"><![CDATA[The maker of SwoopDive gets nothing from you: no account, no statistics, no crash reports. The AI you choose does get to see your screen while a job runs. That is how it works, so here it is in detail.
-
-What goes to the AI you choose
-While a job runs, these go to the address that you have set up, and to no other:
-• the words of your job, and what you write or say to SwoopDive while it works. A password, a code or a card number that you put into them is among them;
-• the names and texts that stand on the screen in the app in front, also private ones of yours and of other people;
-• pictures of the screen, when words are not enough or the AI asks for one. You can turn pictures off. Password fields are blacked out in them;
-• what SwoopDive did, the date and time, and the language of the phone;
-• the names of your apps, when the AI looks for one that is not there;
-• your earlier jobs since you opened the box, in short. Closing the box forgets them.
-What the service keeps, and for how long, stands in its own privacy policy. With a model on your own computer none of this leaves your own network.
-
-What it does not read
-Without a job, SwoopDive reads nothing. What stands in a password field is not read. The windows of the password managers it knows are not read and are covered in pictures; an unknown one it may not recognise. Close what the AI must not see before you start a job.
-
-Your voice
-The microphone is on only after you press its button, and only until you stop speaking. The phone\'s own recognition turns the sound into text, on the phone. SwoopDive neither stores nor sends the sound.
-
-What stays on the phone
-Your settings and your key. The key is encrypted with the Android Keystore. Neither is part of a backup. SwoopDive keeps no history and no log of your jobs. Removing the app removes all of it.
-
-What it may do
-It taps, scrolls and types in your apps, only while a job of yours runs. A notice and the box show it. You stop it with Stop in the box or in the notice, by switching off the screen, or by switching off the service in Android\'s settings.]]></string>
-
-    <string name="licences_text"><![CDATA[SwoopDive
-MIT License. Copyright (c) 2026 AkronLogic
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-Kotlin standard library
-Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors. Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
-
-JetBrains annotations
-Copyright JetBrains s.r.o. Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0]]></string>
 </resources>
