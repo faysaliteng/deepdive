@@ -15,7 +15,7 @@ const links = (dir, read, pages) => {
 };
 
 test('the website is built with the version of the package, and no link in it is dead', () => built({}, (dir, read, pages) => {
-  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html']) assert.ok(pages.includes(f), f);
+  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html', 'windows.html']) assert.ok(pages.includes(f), f);
   for (const f of fs.readdirSync(dir).filter((n) => /\.(html|css|js)$/.test(n))) assert.ok(!/\{\{|<!--\/?(?:next|now)-->/.test(read(f)), f);
   assert.deepEqual(links(dir, read, pages), []);
   // The pages for privacy and help, whose addresses stand in the app and at the Microsoft Store, work without any script.
@@ -35,7 +35,7 @@ test('nothing is loaded from other places, and no two things on a page have one 
 }));
 
 test('the list of films is in order', () => {
-  const F = Object.values(films()); const page = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8'); assert.equal(new Set(site('films.json').films.map((f) => f.id)).size, site('films.json').films.length);
+  const F = Object.values(films()); const page = fs.readdirSync(path.join(ROOT, 'site')).filter((f) => /\.html$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, 'site', f), 'utf8')).join('\n'); assert.equal(new Set(site('films.json').films.map((f) => f.id)).size, site('films.json').films.length);
   for (const f of F) {
     assert.match(f.id, /^[a-z0-9-]+$/); for (const k of ['title', 'alt', 'caption', 'made']) assert.ok(f[k], `${f.id}: ${k}`); assert.ok(new RegExp(`\\{\\{(?:film|scene|talk) ${f.id}[ }]`).test(page), `${f.id} is on no page`); assert.ok(!f.speed || f.speed >= 1, f.id);
     assert.ok(!/\b(?:\d[ -]?){12,}\b/.test(JSON.stringify(f.talk || [])), `${f.id}: a whole card number`); assert.ok(!/pass ?word|पासवर्ड|পাসওয়ার্ড/i.test(JSON.stringify(f.talk || [])), `${f.id}: a password`);
@@ -54,13 +54,15 @@ test('a film never carries the words of another run', () => {
 test('captions leave out what was said before the film, and in the seconds that are cut out of it', () => {
   const v = captions({ seconds: 20, start: 10, speed: 2, gap: [20, 30], talk: [{ at: 3, you: 'before' }, { at: 12, you: 'first' }, { at: 25, you: 'in the gap' }, { at: 32, it: 'after' }] });
   assert.ok(!/before|in the gap/.test(v), v); assert.match(v, /00:00:01\.000 --> 00:00:06\.000\nYou: first/); assert.match(v, /00:00:06\.000 --> .*\nSwoopDive: after/);
+  const two = captions({ seconds: 20, start: 10, gap: [[12, 14], [20, 25]], talk: [{ at: 11, you: 'first' }, { at: 13, you: 'in a gap' }, { at: 16, it: 'between' }, { at: 24, you: 'in a gap' }, { at: 30, it: 'after both' }] });
+  assert.ok(!/in a gap/.test(two), two); assert.match(two, /00:00:04\.000 --> 00:00:13\.000\nSwoopDive: between/); assert.match(two, /00:00:13\.000 --> .*\nSwoopDive: after both/);
 });
 
 test('a film says how fast it is shown, and the page is whole without any film', () => {
-  built({}, (dir, read) => { for (const f of Object.values(films())) if (f.there) { const cut = read('index.html').split(`data-film="${f.id}"`)[1].split('</figure>')[0]; assert.ok(cut.includes(f.speed > 1 ? `>${f.speed}× faster<` : '>Real time<'), f.id); assert.ok(fs.existsSync(path.join(dir, 'films', `${f.id}.vtt`)), f.id); } });
-  built({ without: site('films.json').films.map((f) => f.id) }, (dir, read, pages) => {
-    const page = read('index.html'); assert.deepEqual(links(dir, read, pages), []); assert.ok(!page.includes('data-film=')); assert.deepEqual(fs.readdirSync(path.join(dir, 'films')), []);
-    for (const f of site('films.json').films.filter((x) => (x.talk || []).length)) { assert.ok(page.includes(`id="${f.id}"`), f.id); assert.ok(page.includes('Checked'), f.id); } for (const f of site('films.json').films.filter((x) => x.id !== 'voice' && !(x.talk || []).length)) assert.ok(!page.includes(`id="${f.id}"`), `${f.id} has nothing to show`);
+  built({}, (dir, read, pages) => { const whole = pages.map(read).join('\n'); for (const f of Object.values(films())) if (f.there) { const cut = whole.split(`data-film="${f.id}"`)[1].split('</figure>')[0]; assert.ok(cut.includes(f.speed > 1 ? `>${f.speed}× faster<` : '>Real time<'), f.id); assert.ok(fs.existsSync(path.join(dir, 'films', `${f.id}.vtt`)), f.id); } });
+  built({ without: site('films.json').films.map((f) => f.id), jobs: null }, (dir, read, pages) => {
+    const page = pages.map(read).join('\n'); assert.deepEqual(links(dir, read, pages), []); assert.ok(!page.includes('data-film=')); assert.deepEqual(fs.readdirSync(path.join(dir, 'films')), []);
+    for (const f of site('films.json').films.filter((x) => (x.talk || []).length)) { assert.ok(page.includes(`id="${f.id}"`), f.id); assert.ok(page.includes('Checked'), f.id); } for (const f of site('films.json').films.filter((x) => x.id !== 'voice' && !(x.talk || []).length)) assert.ok(!new RegExp(`<article[^>]* id="${f.id}"`).test(page), `${f.id} has nothing to show`);
   });
 });
 

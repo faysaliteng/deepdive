@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
-const { gather, paper, misfit, MOST } = require('../scripts/site-scenarios'); const { build } = require('../scripts/site'); const ROOT = path.join(__dirname, '..');
+const { gather, gatherTotal, newest, tell, paper, misfit, MOST } = require('../scripts/site-scenarios'); const { build } = require('../scripts/site'); const ROOT = path.join(__dirname, '..');
 
 // A small test of four jobs, made up for this file.
 const scenes = [
@@ -51,6 +51,27 @@ test('the page of the jobs: every job with its result, films only on demand, and
   fs.writeFileSync(path.join(clips, 's1.mp4'), Buffer.alloc(MOST + 1)); assert.throws(() => build(path.join(d, 'out'), { jobs, clips }), /s1\.mp4 is larger than 2 MB/);
   // Without the list there is no page, no tile and no link to it.
   const bare = build(path.join(d, 'bare'), { jobs: null }); assert.ok(!fs.existsSync(path.join(bare, 'scenarios.html'))); for (const f of fs.readdirSync(bare).filter((x) => /\.html$/.test(x))) assert.ok(!/scenarios\.html|id="jobs"/.test(fs.readFileSync(path.join(bare, f), 'utf8')), f);
+}));
+
+// The same jobs in several rounds: 1 was wrong at first by our own check, 2 went wrong later, 4 is the control set, 5 waits, 6 was filmed apart; a run through broken equipment is no run.
+const more = [...scenes.slice(0, 4), { ...scenes[4], v11: true }, { n: 6, group: 'games', who: 'Ben, 12', lang: 'en', mode: 'auto', t: ['chess'] }];
+const rounds = [run(1, { tag: 'p1', right: false, bad: ['it waits'], test: 'our check' }), run(2, { tag: 'r1', says: ['किसे?', '', ''] }), run(3, { tag: 'r1' }), run(4, { tag: 'r1', right: false, bad: ['x'] }), run(1, { tag: 'r3', void: 'the helper was gone', right: false }), run(1, { tag: 'r3', sec: 7 }), run(1, { tag: 'r3', right: false, bad: ['it waits'] }), run(3, { tag: 'r2', pair: 1, sec: 9 }), run(3, { tag: 'r2', pair: 2, mem: 'kept', knew: '0 facts, 1 ways', sec: 4 }), run(2, { tag: 'r10', right: false, bad: ['it asks'], says: ['किसे?', '', ''] }), run(4, { tag: 'r10', mem: 'kept' })];
+const says = (n, round, right, first, o = {}) => ({ n, round, code: 'b', right, seconds: 5.5, first: { round: first[0], right: first[1] }, film: `${round}-${n}`, filmOfThisRun: true, ...o }); const total = [says(1, 'r3', true, ['p1', false], { seconds: 7 }), says(2, 'r10', false, ['r1', true]), says(3, 'r2', true, ['r1', true], { seconds: 9 }), says(4, 'r10', true, ['r1', false])];
+const reasons = { wrong: { 2: 'It called at once.' }, apart: { 6: 'chess, see [the film](https://swoopdive.com/#chess).' } }; const several = (o = {}) => gatherTotal({ scenes: more, results: rounds, total, english, version: '9.9.9', model: 'Some Model', open: true, why: reasons, ...o });
+
+test('of several rounds the first run of the newest one counts, wrong stays wrong, and the first try is told', () => {
+  const { about, jobs } = several(); assert.deepEqual(jobs.map((j) => [j.n, j.good, j.seconds]), [[1, true, 7], [2, false, 5.5], [3, true, 9], [4, true, 5.5]]); assert.deepEqual(about.sum, { right: 3, of: 4 }); assert.deepEqual(about.firstTry, { right: 2, of: 4, ours: [1] }); assert.deepEqual(about.control, { right: 1, of: 1, before: { right: 0, of: 1 }, kept: true }); assert.equal(about.void, 1); assert.deepEqual(about.waits, { version: '0.11', n: [5] });
+  const { lead, notes } = tell({ about, jobs }); assert.match(lead[1], /At the very first try, 2 of 4 were right\..*In their newest round, 3 of 4 are right.*One of the first misses \(#1\) was a mistake of our own check; it still counts/); assert.match(lead[2], /0 of 1 were right before the repairs, 1 of 1 after/); assert.deepEqual(notes[0], { title: 'Still wrong', items: ['#2: It called at once.'] }); assert.match(notes[1].items.join(' '), /One jobs? waits? for version 0\.11: 5\. 6: chess.* 1 runs? that broke/); assert.match(notes[2].items[0], /With a note from the first run: #3 took 9\.0 seconds and then 4\.0/);
+  // The list of the test is not believed: it has to agree with the runs, name every job, and every miss needs its reason.
+  const changed = (i, o) => total.map((x, k) => (k === i ? { ...x, ...o } : x)); assert.throws(() => several({ total: changed(1, { right: true }) }), /job 2: the list says right in r10, the runs say wrong in r10/); assert.throws(() => several({ total: changed(0, { seconds: 1 }) }), /job 1/); assert.throws(() => several({ total: total.slice(1) }), /leaves out 1/); assert.throws(() => several({ total: changed(0, { first: { round: 'r1', right: true } }) }), /two first tries/);
+  assert.throws(() => several({ why: { ...reasons, wrong: {} } }), /job 2 is wrong: why/); assert.throws(() => several({ why: { ...reasons, wrong: { 1: 'x', 2: 'y' } } }), /job 1 is not wrong/); assert.throws(() => several({ why: { ...reasons, apart: {} } }), /job 6 was not run: why/); assert.equal(newest(rounds, total).get(1).sec, 7);
+});
+
+test('a film of another run needs the same result, and the page says so', () => place((d) => {
+  const f = { id: 'r2-1', n: 1, seconds: 8, right: true, usable: true }; const r = run(1, { tag: 'r3', sec: 7 }); assert.match(misfit(f, r, 'r3'), /round r2/); assert.equal(misfit(f, r, 'r3', true), null); assert.match(misfit({ ...f, right: false }, r, 'r3', true), /another result/); assert.match(misfit({ ...f, usable: null }, r, 'r3', true), /not marked as usable/); assert.match(misfit({ ...f, id: 'r2-1-again' }, r, 'r3', true), /second run/);
+  const clips = path.join(d, 's'); fs.mkdirSync(clips); for (const e of ['mp4', 'webp']) fs.writeFileSync(path.join(clips, `s1.${e}`), e); const jobs = several({ films: { 1: { seconds: 12, width: 1280, height: 800, factor: 1, other: 8, note: 'The card is covered.' } } }); const out = build(path.join(d, 'out'), { jobs, clips }); const page = fs.readFileSync(path.join(out, 'scenarios.html'), 'utf8'); const start = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(page, /Another run of this job, which took 8 s\. The card is covered\.<\/figcaption>/); assert.match(page, /2 of 4 at the very first try/); assert.match(page, /<a href="#s2">2<\/a>: It called at once\./); assert.match(page, /<a href="\.\/#chess">the film<\/a>/); assert.match(page, /At the very first try it was not right \(5\.5 s\), by a mistake of our own check\./); assert.match(page, /At the very first try it was right \(5\.5 s\)\./); assert.match(page, /Missed at first \(2\)/); assert.match(page, /Run twice in a row, first with an empty memory: 9 s \(right\), then 4 s \(right\)\./); assert.match(start, /At the very first try it was 2 of 4/);
+  const p = paper(jobs); assert.match(p, /\*\*2 of 4 right at the very first try, 3 of 4 in their newest round\.\*\*/); assert.match(p, /\| \*\*not right\*\* \(our check\), 5\.5 s \| right, 2 of 2 checks \| 7 \|/); assert.ok(!/repaired between|closed set/.test(p));
 }));
 
 test('the list and the table in the repository belong together', () => {
