@@ -151,7 +151,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     spokenJob = true; asking++; said = ''; let r;
     try { r = await service.say(text, { spoken: true, open: again }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false;
-    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || r.did === 'memory') && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
+    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'plan'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
   }
   /** Our own voice stops the moment the user has something to say. */
   function quiet() { if (speaking) { if (mouth) mouth.hush(); emit({ kind: 'hush' }); spoken(''); } }
@@ -164,6 +164,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   let said = ''; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
   /** Reads aloud what the user has to know: the job's messages, its questions and its result. */
   function aloud(e) {
+    if (e.kind === 'schedule') { if (e.text && s().talks !== 'off' && !(service.quiet && service.quiet())) say(e.text); return; } // a reminder is said, unless they are talking with somebody
     if (e.kind === 'ended') { room = !!e.passed; asked = !e.passed && e.status === 'done' && /[?？؟]\W*$/.test(String(e.message || '')); if (e.quiet) { said = ''; return; } } // in a call nothing is said aloud: the other one would hear it
     if (e.kind === 'started' && reader) reader.look().catch(() => {}); if (e.kind === 'started') { said = ''; short = !!e.quick; quiet(); if (mouth && !short && (s().talks === 'always' || spokenJob)) mouth.warm(); return; }
     if (e.kind === 'switched') short = false; if (e.kind === 'paused') { if (e.still && (s().talks === 'always' || (spokenJob && s().talks !== 'off'))) say(LET_GO); return; }
@@ -178,7 +179,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     say(t);
   }
   function say(text) {
-    const t = String(text || '').replace(/https?:\/\/(?:www\.)?([^/\s]+)\S*/g, '$1').replace(/[*_`#]+/g, '').trim().slice(0, 8000);
+    const t = String(text || '').replace(/https?:\/\/(?:www\.)?([^/\s]+)\S*/g, '$1').replace(/[*_`#✓✕⏸▶]+/g, '').trim().slice(0, 8000);
     if (!t || t === said) return; if (reader && reader.on() && service.hush) service.hush();
     said = t; const lang = langOf(t, s().voiceLanguage || 'en'); if (!mouth || !mouth.say({ text: t, lang })) emit({ kind: 'speak', text: t, lang }); spoken(speaking ? `${speaking} ${t}` : t);
   }

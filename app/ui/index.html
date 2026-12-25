@@ -16,6 +16,7 @@
   <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
   <button data-page="history">History</button>
   <button data-page="memory">Memory</button>
+  <button data-page="schedule">Schedule<i class="dot" id="schedule-dot" hidden title="Something waits for you"></i></button>
   <button data-page="standby">Standby<i class="dot" id="standby-dot" hidden title="It is on"></i></button>
   <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" hidden title="It is on"></i></button>
   <button data-page="settings">Settings</button>
@@ -117,6 +118,26 @@
     </div>
     <div id="memory-list"></div>
     <div class="row"><button id="clear-memory" hidden>Clear memory</button></div>
+  </section>
+
+  <section id="schedule" hidden>
+    <h1>Schedule</h1>
+    <p>What SwoopDive does at another time, once or again and again: remind you, write a message or a mail, call somebody, do a job. Write or say it in your own words, in your language, and change it or delete it the same way. Or do it here.</p>
+    <div id="plan-now" class="card" role="status" hidden></div>
+    <div class="row"><button id="plan-new" class="main">New plan</button></div>
+    <div id="plan-add"></div>
+    <p class="soft" id="plan-none">Nothing is planned. You could say: “Remind me at half past six to take the cake out of the oven.”</p>
+    <ul id="plan-list" class="plans"></ul>
+    <h2 id="plan-over-title" hidden>Over</h2>
+    <ul id="plan-over" class="plans"></ul>
+    <div class="row"><button id="plan-clear" hidden>Delete all</button></div>
+    <div class="card form">
+      <p>This computer has to be on and awake at that time, unlocked, and SwoopDive has to be open. What comes up to ten minutes late is still done. After that I do not do it by myself: I tell you and ask.</p>
+      <label class="tick" id="plan-login-row"><input type="checkbox" id="plan-login"> Open SwoopDive when I sign in, so that it is there for my plans</label>
+      <p class="soft" id="plan-ask"></p>
+      <p class="soft">Twenty seconds before something begins, the bar says so, with “Cancel” and “In 10 minutes”. Paying, deleting and giving out passwords are never done alone: they wait for your yes at that time. Public emergency numbers are never called. The plans are kept encrypted on this computer.</p>
+      <p class="soft" id="plan-zone"></p>
+    </div>
   </section>
 
   <section id="standby" hidden>
@@ -268,5 +289,6 @@
 <script src="picker.js"></script>
 <script src="app.js"></script>
 <script src="absent.js"></script>
+<script src="schedule.js"></script>
 </body>
 </html>

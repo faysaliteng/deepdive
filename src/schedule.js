@@ -152,7 +152,9 @@ function make(x = {}, { now, zone, twelve = false } = {}) {
 function wrong(x, n) { const w = x.weekday ? wdOf(x.weekday) : 0; if (x.weekday && !w) return no(`“${x.weekday}” is no weekday; write it like fri`); return w && w !== weekday(n) ? no('date and weekday do not go together', `${long(n)} is a ${FULL[weekday(n) - 1]}, not a ${FULL[w - 1]}. Which of the two is right?`) : null; }
 
 // For people.
-const localeOf = (lang, system = 'en') => { const l = String(lang || '').trim().replace('_', '-'); try { if (!l || String(system).toLowerCase().split('-')[0] === l.toLowerCase()) return Intl.getCanonicalLocales(system)[0] || 'en'; return Intl.getCanonicalLocales(l)[0]; } catch (_) { return 'en'; } };
+/** A language as Intl reads it. macOS tells English with the habits of Poland as "en-US@rg=plzzzz": that is en-PL, with its clock and the order of its dates. */
+const tag = (l) => { const t = String(l || '').trim().replace(/_/g, '-'); const base = t.split(/[@.]/)[0]; const own = /[@;]rg=([a-z]{2})zzzz/i.exec(t); try { return Intl.getCanonicalLocales(own ? `${base.split('-').filter((p, k) => !k || p.length === 4).join('-')}-${own[1].toUpperCase()}` : base)[0] || 'en'; } catch (_) { return 'en'; } };
+const localeOf = (lang, system = 'en') => { const l = String(lang || '').trim(); const own = tag(system); return !l || own.toLowerCase().split('-')[0] === l.toLowerCase() ? own : tag(l); };
 /** Does this language count the hours to twelve? */
 const twelve = (locale) => { try { return /h1[12]/.test(new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hourCycle); } catch (_) { return false; } };
 const city = (z) => String(z).split('/').pop().replace(/_/g, ' ');
@@ -169,9 +171,11 @@ function plain(r, zone) {
     : r.kind === 'year' ? `${each('year')} on ${and(r.dates.map((d) => `${d.d} ${MONTHS[d.m - 1]}`))}${r.short ? (r.short === 'last' ? ', in other years on the 28th,' : ', in leap years only,') : ''}${at()}` : `every ${r.n % 60 ? `${r.n} ${r.n === 1 ? 'minute' : 'minutes'}` : r.n === 60 ? 'hour' : `${r.n / 60} hours`}${r.a != null && !(r.a === 0 && r.b === 1439) ? ` from ${clock(r.a)} to ${clock(r.b)}` : ''}${r.days ? `, ${r.days.join() === '1,2,3,4,5' ? 'Monday to Friday' : and(r.days.map((d) => FULL[d - 1]))}` : ''}`;
   return `${s.replace(/^every 1 /, 'every ')}${z}${r.until ? `, until ${nice(r.until)}` : r.end ? `, for the last time on ${absolute(r) ? say(Date.parse(`${r.end}Z`), { locale: 'en-GB', zone }) : nice(r.end)}` : ''}`;
 }
+/** When something that comes again comes for the last time, or 0. */
+function lastOf(r, zone) { const end = r.end || (r.until && (r.until.length > 10 ? r.until : `${r.until}T${clock(r.times && r.times.length ? r.times[r.times.length - 1] : 1439)}`)); if (!end) return 0; if (absolute(r) && r.end) return Date.parse(`${r.end}Z`); return moment(day(end.slice(0, 10)), minutes(end.slice(11, 16)), r.zone || zone).at; }
 /** For the AI: what day and what time it is here. */
 function present(now, zone, locale = 'en') {
-  const w = wall(now, zone); const o = Math.round(offset(now, zone) / MIN); const p = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(Date.UTC(2026, 10, 23))).map((x) => x.type).filter((t) => t === 'day' || t === 'month');
+  const w = wall(now, zone); const o = Math.round(offset(now, zone) / MIN); const p = new Intl.DateTimeFormat(tag(locale), { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(Date.UTC(2026, 10, 23))).map((x) => x.type).filter((t) => t === 'day' || t === 'month');
   return `It is ${long(w.n)}, ${clock(w.min)} now, in ${zone} (UTC${o < 0 ? '-' : '+'}${two(Math.floor(Math.abs(o) / 60))}:${two(Math.abs(o) % 60)}). In a date of numbers the ${p[0] === 'day' ? 'day' : 'month'} stands first here.`;
 }
-module.exports = { make, next, some, keyOf, wall, moment, say, plain, present, localeOf, twelve, isZone, absolute, city, half, day, iso, clock, minutes, weekday, FULL, WD, MONTHS };
+module.exports = { make, next, some, lastOf, keyOf, wall, moment, say, plain, present, localeOf, tag, twelve, isZone, absolute, city, half, day, iso, clock, minutes, weekday, FULL, WD, MONTHS };

@@ -61,8 +61,8 @@ const deedIn = (t, n = 0) => (t.kind === 'do' ? (n ? short(t.do, n) : t.do) : [[
 const inShort = (t, n = 90) => ({ remind: () => `Reminder: ${short(t.words, n).replace(/\.$/, '')}`, message: () => `Message to ${t.to.join(', ')}${t.by ? ` on ${t.by}` : ''}`, mail: () => `Mail to ${t.to.join(', ')}`, call: () => `Call ${t.to.join(', ')}${t.by ? ` with ${t.by}` : ''}`, do: () => short(t.do, n) }[t.kind]());
 /** The line above the AI's sentence: when, exactly, and what. Of a plan that comes again its next three times. */
 function facts(t, { zone, locale = 'en', at = 0, after = '' }) {
-  const loc = schedule.localeOf(t.lang, locale); const o = { locale: loc, zone, own: t.rule.zone || '' }; const next = t.rule.kind === 'once' || t.rule.kind === 'moment' ? [] : schedule.some(t.rule, after, zone, 3); const first = next.length ? next[0].at : at;
-  return `${first ? schedule.say(first, o) : '–'}${next.slice(1).map((x) => ` · ${schedule.say(x.at, { ...o, short: true })}`).join('')}${next.length === 3 ? ' …' : ''}\n${deedIn(t)}`;
+  const loc = schedule.localeOf(t.lang, locale); const o = { locale: loc, zone, own: t.rule.zone || '' }; const next = t.rule.kind === 'once' || t.rule.kind === 'moment' ? [] : schedule.some(t.rule, after, zone, 3); const first = next.length ? next[0].at : at; const last = schedule.lastOf(t.rule, zone);
+  return `${first ? schedule.say(first, o) : '–'}${next.slice(1).map((x) => ` · ${schedule.say(x.at, { ...o, short: true })}`).join('')}${next.length === 3 ? ' …' : ''}${last && next.length === 3 ? ` → ${schedule.say(last, { ...o, short: true })}` : ''}\n${deedIn(t)}`;
 }
 /** What a yes is for: exactly this person, these words, this app and this time. Whatever is changed in one of them needs a new one. */
 const seal = (t) => JSON.stringify([t.kind, t.to, t.address, t.by, t.subject, t.words, t.do, t.rule]);

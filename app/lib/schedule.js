@@ -26,7 +26,7 @@ function createSchedule(o) {
 
   /** What the bar shows of it now: what is about to begin, then what asks something, then what waits for its turn. */
   function show() {
-    const one = (t) => ({ n: t.n, title: P.inShort(t), line: P.deedIn(t, 200) }); if (cur && cur.phase === 'notice') return { type: 'notice', ...one(cur.t), at: cur.at, until: cur.until, in: Math.max(0, cur.until - now()) };
+    const one = (t) => ({ n: t.n, title: P.inShort(t), line: P.deedIn(t, 200), lang: t.lang }); if (inCall && cur) return { type: 'speaks', ...one(cur.t), text: `${P.inShort(cur.t)}: I say your words when somebody answers.` }; if (cur && cur.phase === 'notice') return { type: 'notice', ...one(cur.t), at: cur.at, until: cur.until, in: Math.max(0, cur.until - now()) };
     const c = book.list().filter((t) => t.card).sort((a, b) => (b.card.kind === 'remind') - (a.card.kind === 'remind') || a.card.at - b.card.at)[0]; const more = book.list().filter((t) => t.card).length - 1;
     if (c) return { type: c.card.kind, ...one(c), at: c.card.at, when: say(c.card.at), text: textOf(c), again: c.kind !== 'remind', more }; const w = [...held.keys()].map((n) => book.get(n)).find(Boolean); return w ? { type: 'waits', ...one(w), at: held.get(w.n).at, text: held.get(w.n).why } : null;
   }
@@ -103,7 +103,7 @@ function createSchedule(o) {
   }
   /** The words are said into the call as soon as somebody has taken it, twice, since the first word is often not heard. Then it hangs up. */
   async function speak(place, person, t) {
-    const me = ++cut; const gone = () => closed || me !== cut; const hands = o.hands && o.hands(); if (!hands || !o.speak) return { how: 'failed', said: 'nothing here can speak in a call' }; const t0 = now(); let seen1 = false; let blank = 0; let blind = false; inCall = true;
+    const me = ++cut; const gone = () => closed || me !== cut; const hands = o.hands && o.hands(); if (!hands || !o.speak) return { how: 'failed', said: 'nothing here can speak in a call' }; const t0 = now(); let seen1 = false; let blank = 0; let blind = false; inCall = true; tell();
     try {
       for (;;) {
         await sleep(1000); if (gone()) { await hands.hangUp(place, [person]).catch(() => {}); return { how: 'stopped', said: 'You stopped it.' }; } const s = place.app === 'phone' ? { ok: false } : await hands.state(place, [person]).catch(() => ({ ok: false })); const ms = now() - t0; const is = s.ok ? s.state : '';
@@ -117,14 +117,14 @@ function createSchedule(o) {
 
   /** What the user presses, in the bar or on the page. */
   function press({ action, n, x } = {}) {
-    const t = n ? book.get(n) : null; const ok = (more = {}) => { soon(); changed(); return { ok: true, ...more }; }; if (action === 'state' || !action) return { ok: true, list: book.view(), show: show(), zone: zone(), present: S.present(now(), zone(), locale()) };
-    if (action === 'clear') { if (cur && cur.phase === 'notice') cur = null; if (cur) return { ok: false, error: 'A plan is being carried out. Stop it first.' }; book.clear(); held.clear(); return ok(); } if (action === 'add') { const r = book.add(x || {}, [], { page: true }); return r.ok ? ok({ n: r.n }) : { ok: false, error: r.ask || r.why }; }
+    const t = n ? book.get(n) : null; const you = (s) => String(s || '').replace(/\b[Dd]o they\b/g, (m) => `${m[0]}o you`).replace(/\bthey\b/g, 'you').replace(/\btheir\b/g, 'your'); const ok = (more = {}) => { soon(); changed(); return { ok: true, ...more }; }; if (action === 'state' || !action) return { ok: true, list: book.view(), show: show(), zone: zone(), present: S.present(now(), zone(), locale()) };
+    if (action === 'clear') { if (cur && cur.phase === 'notice') cur = null; if (cur) return { ok: false, error: 'A plan is being carried out. Stop it first.' }; book.clear(); held.clear(); return ok(); } if (action === 'add') { const r = book.add(x || {}, [], { page: true }); return r.ok ? ok({ n: r.n }) : { ok: false, error: you(r.ask || r.why) }; }
     if (!t) return { ok: false, error: 'This plan is not there any more.' }; const mine = cur && cur.t === t; if (mine && cur.phase === 'run') return { ok: false, error: 'This is being done right now.' };
     if (action === 'cancel') { if (mine) { t.last = cur.key; delete t.later; delete t.now; noted(t, 'cancelled', cur.at); cur = null; } else if (held.has(n)) { const x1 = due(t); if (x1) t.last = x1.key; delete t.later; noted(t, 'cancelled', held.get(n).at); held.delete(n); } else return { ok: false, error: 'It is not about to begin.' }; over(t); safe(); return ok(); }
     if (action === 'later') { if (mine) { t.last = cur.key; cur = null; } else if (t.card && t.card.kind === 'remind') delete t.card; else if (held.has(n)) { const x1 = due(t); if (x1) t.last = x1.key; held.delete(n); } else return { ok: false, error: 'It is not about to begin.' }; t.later = now() + SNOOZE; t.state = 'on'; safe(); return ok({ at: t.later }); }
     if (mine) cur = null; held.delete(n); if (action === 'now') { if (book.waits(t)) book.yes(t); delete t.card; t.now = now(); safe(); return ok(); } if (action === 'leave') { delete t.card; safe(); return ok(); }
     if (action === 'yes') { book.yes(t); return ok(); } if (action === 'pause') { book.pause(t); return ok(); } if (action === 'go') return book.go(t) ? ok() : { ok: false, error: 'Its time has passed. Give it a new one.' }; if (action === 'delete') { book.drop([t]); return ok(); }
-    if (action === 'set') { const r = book.change(t, x || {}, [], { page: true }); return r.ok ? ok() : { ok: false, error: r.ask || r.why }; } return { ok: false, error: 'unknown request' };
+    if (action === 'set') { const r = book.change(t, x || {}, [], { page: true }); return r.ok ? ok() : { ok: false, error: you(r.ask || r.why) }; } return { ok: false, error: 'unknown request' };
   }
   /** SwoopDive was closed or fell over in the middle of a run. */
   function wake() { let n = 0; for (const t of book.list()) { if (!t.open) continue; n++; noted(t, 'unclear', t.open.at, 'SwoopDive was closed in the middle of it.'); card(t, 'unclear', t.open.at); delete t.open; over(t); } if (n) { safe(); tell({ text: textOf(book.list().find((t) => t.card && t.card.kind === 'unclear')), lang: 'en' }); } soon(); }
