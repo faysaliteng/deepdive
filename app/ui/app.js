@@ -61,7 +61,7 @@ function draw() {
   $('who').textContent = planned ? `${planned.name} does the job, on ${PLANS[planned.id][0]}${planned.model ? ` (${planned.model})` : ''}. It sees your whole screen while it runs.` : S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : S.who === 'service' && S.service.own === 'here' ? `${S.service.model} in ${S.service.name} does the job. It runs on this computer, so nothing of your screen leaves it.` : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : !S.agreed ? 'Until you say yes, only simple commands run, without an AI.' : 'No AI yet, and no Claude Code on this computer: only simple commands will run.';
   const mine = S.services.find((x) => x.id === s.service); if (!jobAi.isOpen()) jobAi.set(S.who, planned ? `${planned.name}${planned.model ? ` · ${planned.model}` : ''}` : S.who === 'claude' ? 'Claude Code' : S.who === 'service' && mine ? `${mine.model} · ${mine.name}` : S.who ? `${NAMES[S.who]} (live video)` : '');
   $('job-ai').hidden = !S.claudeCode && !S.plans.length && !S.services.length && !Object.keys(NAMES).some((b) => S.keys[b].saved);
-  $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
+  gifts.show(S.files || {}); $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
   $('stop').hidden = !S.busy; $('steer-form').hidden = !S.busy;
   $('saved-title').hidden = !S.jobs.saved.length;
   $('saved').replaceChildren(...S.jobs.saved.map((j) => el('li', {}, el('div', {}, j.name, j.app ? el('small', { textContent: `in ${j.app}` }) : ''), button('Start', () => start(j.task, j.app)), button('Edit', () => fill(j)), button('Remove', () => act('unsave', { id: j.id })))));
@@ -94,7 +94,7 @@ function draw() {
   $('access-list').replaceChildren(...S.access.map((a) => el('li', {}, el('div', {}, a.name, el('small', { textContent: a.why })), a.on ? el('span', { className: 'good', textContent: a.needed ? 'On' : 'Ready' }) : button('Turn on', () => act('access', { id: a.id }), 'main'))));
 
   $('history-note').textContent = !s.history ? 'No history is kept.' : S.sealed ? 'Your jobs, kept encrypted on this computer.' : 'Your jobs until SwoopDive quits.';
-  $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, j.task, el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)} · ${j.message}`)), button('Again', () => start(j.task, j.app)), button('Save', () => act('save', j, 'Saved under Job.')), button('Delete', () => act('unpast', { at: j.at })))));
+  $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, j.task, el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)}${j.files ? ` · with ${j.files.map((f) => f.name).join(', ')}` : ''} · ${j.message}`)), button('Again', () => start(j.task, j.app, j.files ? j.at : 0)), button('Save', () => act('save', j, 'Saved under Job.')), button('Delete', () => act('unpast', { at: j.at })))));
   $('forget').hidden = !S.jobs.past.length; if (document.activeElement !== $('historyDays')) $('historyDays').value = s.history ? String(s.historyDays) : 'off';
   const { facts, ways } = S.memory; $('memory-on').checked = s.memory; $('remember-form').hidden = !s.memory; $('memory-note').textContent = `${S.sealed ? 'It is kept encrypted on this computer' : 'This copy cannot keep it encrypted, so it is gone when SwoopDive quits'}. What fits a job goes to the AI that does it. Passwords are never kept here.${s.memory ? '' : ' It is off now: nothing is added and nothing is used.'}`;
   const known = (title, list) => (list.length ? [el('h2', { textContent: title }), el('ul', { className: 'list' }, ...list.map(([text, small, id]) => el('li', {}, el('div', {}, text, small ? el('small', { textContent: small }) : ''), button('Forget', () => act('memory', { action: 'drop', id })))))] : []);
@@ -159,8 +159,10 @@ function getting(g) {
 const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 
 function fill(j) { page('job'); $('task').value = j.task; $('app').value = j.app || ''; $('task').focus(); }
-async function start(task, app = '') {
-  const r = await api.call('run', { task, app });
+/** Files dropped on the window, pasted or chosen: the next job takes them along, or the one that is running with the next word to it. */
+const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) note(r.why || r.error, true); if (r.ok !== false) { page('job'); (S && S.busy ? $('steer') : $('task')).focus(); } } });
+async function start(task, app = '', from = 0) {
+  const r = await api.call('run', { task, app, from });
   if (r.said) { note(r.said); refresh(); return; }
   if (!r.ok) { note(r.error, true); if (r.needsKey) page('ai'); if (r.needsAccess) page('access'); if (r.needsYes) page('job'); } else page('job');
 }
@@ -170,7 +172,7 @@ function event(e) {
   if (e.kind === 'goto') { page(e.page); return refresh(); }
   if (e.kind === 'mic') return mic(e.on);
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
-  if (e.kind === 'sends') return refresh();
+  if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends') return refresh();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
   if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
@@ -179,7 +181,7 @@ function event(e) {
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }
   if (e.kind === 'voice_did') { if (e.did === 'steer' && e.ok) line(`You: ${e.text}`); if (e.error) { note(e.error, true); if (e.needsKey) page('ai'); if (e.needsAccess) page('access'); if (e.needsYes) page('job'); } return undefined; }
-  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: not done${e.why ? `, ${e.why}` : ''}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { if (!e.still) line(`Paused: ${e.reason}. Let go, and it goes on.`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'rests') { line(e.on ? 'You paused it' : 'Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); }
+  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.files ? `${e.task} (${e.files.join(', ')})` : e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: not done${e.why ? `, ${e.why}` : ''}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { if (!e.still) line(`Paused: ${e.reason}. Let go, and it goes on.`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'rests') { line(e.on ? 'You paused it' : 'Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); }
   if (['started', 'ended', 'idle'].includes(e.kind)) refresh();
   return undefined;
 }
@@ -246,7 +248,7 @@ $('job-form').addEventListener('submit', (e) => { e.preventDefault(); start($('t
 $('task').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); start($('task').value, $('app').value); } });
 $('keep').addEventListener('click', () => act('save', { task: $('task').value, app: $('app').value }, 'Saved.'));
 $('stop').addEventListener('click', () => api.call('stop'));
-$('steer-form').addEventListener('submit', async (e) => { e.preventDefault(); const text = $('steer').value.trim(); if (!text) return; $('steer').value = ''; const r = await api.call('steer', { text }); if (r && r.ok) line(`You: ${text}`); });
+$('steer-form').addEventListener('submit', async (e) => { e.preventDefault(); const text = $('steer').value.trim(); if (!text && $('files').hidden) return; $('steer').value = ''; const r = await api.call('steer', { text }); if (r && r.ok) line(text ? `You: ${text}` : 'It has your file.'); });
 $('examples').append(...EXAMPLES.map((x) => button(x, () => fill({ task: x }))));
 
 // One form for every AI: paste a key, or choose a service, or let it look on this computer.

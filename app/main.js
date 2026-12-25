@@ -6,7 +6,7 @@
  * no Node, and talk to this process through one channel; no port is opened. Sound comes from the main window only, goes to
  * the speech engine in a process of its own, and stays on this computer.
  */
-const { app, BrowserWindow, clipboard, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, safeStorage, screen, session, shell, systemPreferences, utilityProcess } = require('electron');
+const { app, BrowserWindow, clipboard, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, protocol, safeStorage, screen, session, shell, systemPreferences, utilityProcess } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -16,6 +16,7 @@ const testFile = !app.isPackaged && process.env.SWOOPDIVE_APP_TEST; // drives th
 if (!app.isPackaged && process.env.SWOOPDIVE_APP_DATA) app.setPath('userData', process.env.SWOOPDIVE_APP_DATA);
 const sealedAs = testFile ? '' : require('./lib/moved').takeAlong(app.getPath('userData'));
 app.setName(sealedAs || 'SwoopDive'); // the Keychain looks for the key under the name the app has before it is ready
+require('./lib/peek').register(protocol);
 if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdive');
 
 /** The copy from the Microsoft Store: updates come from there, and it asks once before an AI sees the screen. */
@@ -112,12 +113,18 @@ function showBar(quietly = false) {
   clearTimeout(hiding); asker = 'bar'; if (!service.busy()) { clearTimeout(turning); shape = 'bar'; }
   if (!box.isVisible()) { gliding = 0; set(spotFor(shape)); box.showInactive(); } toBoxWindow({ kind: 'shape', shape }); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
+/** The + button: the system's own dialog. A running job rests meanwhile, so that nothing it types can land there. */
+let picking = false;
+async function pick(inWindow) {
+  if (picking) return { ok: true, none: true }; picking = true; const o = { title: 'Files for SwoopDive', message: 'Photos, videos, documents or any other file, up to 300 MB each', buttonLabel: 'Add', properties: ['openFile', 'multiSelections'] };
+  try { await service.writing(true); if (mac && !inWindow) app.focus({ steal: true }); const r = await (inWindow ? dialog.showOpenDialog(win, o) : dialog.showOpenDialog(o)); return r.canceled || !r.filePaths.length ? { ok: true, none: true } : await service.call('addFiles', { paths: r.filePaths }); } finally { picking = false; if (!writes) await service.writing(false); if (!inWindow && !writes && !win.isVisible()) await handBack(); }
+}
 function toggleBar() { if (box.isVisible() && (writes || testFile)) hideBar(); else showBar(); }
 /** What opening the app shows: the bar; the window as long as something is missing for the first job, or when the bar is there already. */
 function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || v.access.some((x) => x.needed && !x.on) || (box.isVisible() && !service.busy())) showWindow(); else showBar(); }).catch(showWindow); }
 /** Between jobs the bar stays, to write or talk to, unless the user wants it gone. In a talk it stays until they close it. */
 const lasts = () => store.settings().boxStays || !!(voice && voice.on() && store.settings().voiceStay);
-function hideSoon(ms) { clearTimeout(hiding); if (lasts()) return; hiding = setTimeout(() => { if (box.isVisible() && !writes && !service.busy() && !voice.status().listening) hideBar(); }, ms); }
+function hideSoon(ms) { clearTimeout(hiding); if (lasts()) return; hiding = setTimeout(() => { if (box.isVisible() && !writes && !service.busy() && !service.holds() && !picking && !voice.status().listening) hideBar(); }, ms); } // a file that lies there waits for its words
 
 let pressed = 0; let letGo = null; let rests = false; // the user has paused the job
 /** The shortcut: with voice on it listens at once, for as long as it is held or until the sentence is over; without, it opens the bar. */
@@ -245,7 +252,7 @@ else {
     const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
     store = require('./lib/store').createStore({ dir, cipher: seal, shop: SHOP });
     service = require('./lib/service').createService({
-      core: require(CORE), store, shop: SHOP, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
+      core: require(CORE), store, shop: SHOP, cipher: seal, dir, peek: require('./lib/peek').createPeek({ BrowserWindow, session, nativeImage }), emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
       entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
@@ -265,7 +272,7 @@ else {
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (float && !['fit', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles'].includes(op)) return { ok: false, error: 'not allowed' };
       if (['run', 'tell', 'yes', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar';
       if (float) {
         if (op === 'window') { if (writes) write(false, true); showWindow(); return { ok: true }; }
@@ -276,6 +283,7 @@ else {
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
         if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'box' ? 560 : 420, Math.round(Number(payload && payload.height)) || 72), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
+      if (op === 'pickFiles') return pick(theirs);
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages() } : s));
       return service.call(op, payload);

@@ -40,6 +40,7 @@ const ENV_MORE = { opencode: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ permiss
 
 const SIGNED_OUT = /not (?:logged|signed) in|log ?in (?:again|required|first)|\/login|unauthori[sz]ed|authentication|auth_required|\b401\b/i;
 const NO_PICTURE = '(There is a picture of the screen, but you cannot be shown one: go by the text.)';
+const unseen = (content, i) => (content[i - 1] && content[i - 1].type === 'text' && /^From the file /.test(content[i - 1].text) ? '(You cannot be shown pictures. Go by its name, and by what the screen says when it is open; say so when that is not enough.)' : NO_PICTURE);
 
 /**
  * What does not go through OpenCode: a Claude plan belongs in Claude's own program, and Google allows this use of its
@@ -72,7 +73,7 @@ function dressed(c, { kind, startMs }, talk) {
     alive: () => event({ type: 'ping' }),
     piece() { if (!ended) { text = true; event({ type: 'content_block_start', content_block: { type: 'text', text: '' } }); } },
     words(t) { if (ended || !t) return; if (!text) me.piece(); event({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } }); },
-    used(u) { used = u; },
+    used(u) { used = u; }, blind: () => say({ type: 'system', subtype: 'no_pictures' }),
     over(bad) { if (ended) return; ended = true; event({ type: 'message_start', message: { usage: { input_tokens: Math.max(0, (used.in || 0) - (used.cached || 0)), cache_read_input_tokens: used.cached || 0 } } }); event({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: used.out || 0 } }); say(bad ? { type: 'result', subtype: 'error', is_error: true, result: String(bad) } : { type: 'result', subtype: 'success' }); },
   };
   const it = talk(me); let slow = null; const ready = Promise.race([it.begin(), new Promise((_, no) => { slow = setTimeout(() => no(new Error(`${NAMES[kind]} did not answer.`)), startMs); })]).finally(() => clearTimeout(slow)); ready.catch(() => {}); let line = Promise.resolve();
@@ -117,7 +118,7 @@ function codex(c, { dir, rules, model, effort, servers, sees, ...o }) {
       },
       async send(content) {
         cut = false; const over = new Promise((r) => { done = r; });
-        const r = await ask('turn/start', { threadId: thread, ...(think ? { effort: think } : {}), input: content.map((p) => (p.type === 'image' && !sees ? { type: 'text', text: NO_PICTURE } : p.type === 'image' ? { type: 'image', url: `data:${p.source.media_type};base64,${p.source.data}` } : { type: 'text', text: p.text })) });
+        const r = await ask('turn/start', { threadId: thread, ...(think ? { effort: think } : {}), input: content.map((p, i) => (p.type === 'image' && !sees ? { type: 'text', text: unseen(content, i) } : p.type === 'image' ? { type: 'image', url: `data:${p.source.media_type};base64,${p.source.data}` } : { type: 'text', text: p.text })) });
         turn = turn || (r.turn && r.turn.id) || ''; if (cut) stop(); await over;
       },
       cut() { cut = true; stop(); }, think(x) { think = x; },
@@ -159,7 +160,8 @@ function acp(c, { dir, rules, kind, model, effort, sees: may, startMs }) {
         if (effort) await choose(['effort', 'thought_level'], effort).catch(() => {});
       },
       async send(content) {
-        const prompt = content.map((p) => (p.type !== 'image' ? { type: 'text', text: p.text } : sees ? { type: 'image', mimeType: p.source.media_type, data: p.source.data } : { type: 'text', text: NO_PICTURE }));
+        if (may && !sees && content.some((p, i) => p.type === 'image' && unseen(content, i) !== NO_PICTURE)) me.blind();
+        const prompt = content.map((p, i) => (p.type !== 'image' ? { type: 'text', text: p.text } : sees ? { type: 'image', mimeType: p.source.media_type, data: p.source.data } : { type: 'text', text: unseen(content, i) }));
         // Where the protocol has no place for the rules they stand before the first message.
         if (first && kind !== 'grok') prompt.unshift({ type: 'text', text: `${rules}\n\nYou have no tools of your own here, and you must not try any: no shell, no files, no web. Answer with lines of the hand language only.` }); first = false; wrote = false; shut = false; other = false;
         const r = await ask('session/prompt', { sessionId: session, prompt }); const u = r.usage || (r._meta && r._meta.usage) || {}; me.used({ in: u.inputTokens || u.input_tokens, cached: u.cachedReadTokens || u.cachedInputTokens, out: u.outputTokens || u.output_tokens });

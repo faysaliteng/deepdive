@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -10,9 +10,10 @@
 <div id="box" class="bar" role="region" aria-label="SwoopDive: write or talk to it, and see what it does">
   <form id="f">
     <span class="orb" aria-hidden="true"><img src="logo.svg" alt=""></span><strong id="state">Working</strong><button type="button" id="rest" class="rest" aria-pressed="false">Pause</button><button type="button" id="stop" class="stop">Stop</button>
-    <input id="t" aria-label="Write to SwoopDive" placeholder="What should SwoopDive do?" autocomplete="off"><button type="button" id="sends" class="sends" aria-pressed="false">Ask first</button><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk"></button>
+    <button type="button" id="plus" class="small" aria-label="Add a file, a photo or a video" title="Add a file, a photo or a video, up to 300 MB. You can also drop it here">+</button><input id="t" aria-label="Write to SwoopDive" placeholder="What should SwoopDive do?" autocomplete="off"><button type="button" id="sends" class="sends" aria-pressed="false">Ask first</button><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk"></button>
     <button type="button" id="set" class="small" aria-label="Settings and history" title="Settings and history"></button><button type="button" id="hide" class="small" aria-label="Close" title="Close">×</button>
   </form>
+  <ul id="files" class="files" aria-label="Files for the job" hidden></ul><p id="files-note" hidden></p>
   <p id="told" role="status" hidden></p>
   <p id="job" hidden></p>
   <p id="now" role="status" hidden></p>
@@ -22,6 +23,7 @@
   <ol id="done" aria-label="Done" hidden></ol>
   <footer id="foot"><span id="count"></span><time id="time"></time></footer>
 </div>
+<script src="files.js"></script>
 <script src="box.js"></script>
 </body>
 </html>

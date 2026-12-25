@@ -10,7 +10,7 @@ function inWords(command, { under = '', target = '', platform = process.platform
   const [, verb, more = ''] = /^(\S+)\s*([\s\S]*)$/.exec(whole) || ['', '', '']; const spot = /^-?\d+ -?\d+\b/.test(more);
   const what = bare((/^[^"]*("[\s\S]*")$/.exec(under) || [])[1] || '') || bare(target) || (spot ? '' : bare(more)); const on = what ? ` ${named(what)}` : '';
   switch (verb) {
-    case 'open': return `Open ${bare(more) || 'an app'}`;
+    case 'open': return `Open ${bare(bare(more).replace(/^(["'“‘`]?)(?:file:\/\/|~|[a-z]:)?[\\/](?:.*[\\/])?(?=[^\\/]+$)/i, '$1')) || 'an app'}`;
     case 'click': return `Click${on}${held}`;
     case 'double': return `Double-click${on}`;
     case 'right': return `Right-click${on}`;

@@ -38,7 +38,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
     c.on('error', (e) => over(e.message)); c.on('close', (code) => over(`ended with ${code}`)); return me;
   }
   function end(me) { if (!me || me.gone) return; try { me.c.stdin.end(); } catch (_) {} const t = setTimeout(() => { try { me.c.kill(); } catch (_) {} }, 1500); if (t.unref) t.unref(); }
-  const say = (me, o) => { const l = JSON.stringify(o); me.size += l.length > 40000 ? 6000 : l.length; me.c.stdin.write(`${l}\n`); }; // a picture is long, but costs little
+  const say = (me, o) => { const l = JSON.stringify(o); const pics = l.split('"type":"image"').length - 1; me.size += l.length > 40000 ? 6000 * Math.max(1, pics) : l.length; me.c.stdin.write(`${l}\n`); }; // a picture is long, but costs little
   const taken = () => { const me = ready && !ready.gone ? ready : start(); if (me === ready) ready = null; clearTimeout(me.timer); return me; };
 
   /** One question and its answer. An answer that nobody wants any more is broken off; the next question waits until that has happened. */
@@ -52,7 +52,7 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
     const rest = () => { clearTimeout(timer); clearTimeout(mute); clearTimeout(cut); signal.removeEventListener('abort', off); if (me.turn === t) me.turn = null; if (t.text.trim() && !kept()) me.unused = true; if (count && t.used) count(t.used); t.free(); };
     t.lost = (e) => { fail(e); rest(); };
     t.hear = (m) => {
-      alive(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; } if (e && /^message/.test(e.type)) t.used = fromClaude(t.used, e);
+      alive(); if (m.type === 'system' && m.subtype === 'no_pictures' && live && live.blind) live.blind(); const e = m.type === 'stream_event' ? m.event : null; if (e && begun) { begun(); begun = null; } if (e && /^message/.test(e.type)) t.used = fromClaude(t.used, e);
       if (e && e.type === 'content_block_start' && t.text && e.content_block && e.content_block.type === 'text' && !/\n$/.test(t.text)) t.text += '\n';
       if (e && e.type === 'content_block_start' && e.content_block && e.content_block.type === 'text' && e.content_block.text) t.text += e.content_block.text;
       if (e && e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') { t.text += e.delta.text; word(); if (grow && !signal.aborted) grow({ text: t.text }); }
@@ -66,11 +66,12 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
   }
 
   /** The talk of one job. The process keeps what has been said; here stands only what goes out next. */
+  const blocks = (all) => all.flatMap((p) => [{ type: 'text', text: p.label }, { type: 'image', source: { type: 'base64', media_type: p.mimeType || 'image/jpeg', data: p.data } }]);
   const form = {
-    talk({ text }) {
-      const empty = () => ({ head: '', said: [], screens: [], words: [], pic: null, whole: false }); let next = { ...empty(), head: text, whole: true }; const did = []; let seen = []; const notes = [];
+    talk({ text, pictures = [] }) {
+      const empty = () => ({ head: '', said: [], screens: [], words: [], given: [], pic: null, whole: false }); const given = blocks(pictures); let next = { ...empty(), head: text, given: [...given], whole: true }; const did = []; let seen = []; const notes = [];
       return {
-        did, text, notes, seen: () => seen.join('\n\n'), take() { const n = next; next = empty(); return n; },
+        given, show(more) { const b = blocks(more); given.push(...b); next.given.push(...b); }, did, text, notes, seen: () => seen.join('\n\n'), take() { const n = next; next = empty(); return n; },
         told(r, pic, words) { if (r.said) next.said.push(r.said); if (r.screen) { if (r.whole) { next.screens = []; next.whole = true; seen = []; } next.screens.push(r.screen); seen.push(r.screen); } if (pic) next.pic = pic; if (words && words.length) next.words.push(...words); },
         user(words) { next.words.push(...words); }, answer(m) { if (m.counts) m.counts(); if (m.text.trim()) { for (const l of m.text.split('\n')) { const n = /note/i.test(l) && (readLine(l) || {}).note; if (n && !notes.includes(n)) { notes.push(n); if (notes.length > 400) notes.shift(); } } did.push(m.text.trim().slice(0, 400)); if (did.length > 30) did.shift(); } },
       };
@@ -80,8 +81,8 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
   return {
     warm() { if (ready || live) return; try { const me = start(); ready = me; me.timer = setTimeout(() => { if (ready === me) { ready = null; end(me); } }, warmMs); if (me.timer.unref) me.timer.unref(); } catch (_) {} },
     busy: () => !!live,
-    async run({ task, context = '', memory = null, onEvent = () => {}, before = null }) {
-      const t0 = now(); const text = String(task || '').trim(); const mine = { stop: new AbortController(), words: [], stopped: false, touched: false }; live = mine; let t = null; let me = null;
+    async run({ task, context = '', memory = null, files = null, onEvent = () => {}, before = null }) {
+      const t0 = now(); const text = String(task || '').trim(); const mine = { stop: new AbortController(), words: [], shown: [], stopped: false, touched: false }; live = mine; mine.blind = () => onEvent({ kind: 'blind' }); let t = null; let me = null;
       try { t = tools(); me = taken(); } catch (e) { live = null; const out = { status: 'failed', message: plain(String((e && e.message) || e)).slice(0, 300) || `${name} could not be started.`, actions: 0, touched: false, ms: 0, code: 'live_error' }; onEvent({ kind: 'ended', ...out }); return out; } // nothing was begun, so nothing stays open
       let spare = null; let falls = 0; const begins = []; let actions = 0; const used = createUsed(); const count = (x) => { used.add(x); onEvent({ kind: 'usage', used: used.sum() }); }; const went = []; let smooth = true; let where = '';
       const limit = setTimeout(() => { mine.late = true; mine.stop.abort(); }, maxMs); if (limit.unref) limit.unref(); const clean = (x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -91,14 +92,14 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
       };
       const ask = async (talk, signal, _, grow) => {
         let stuck = false; if (me.free) { let t1 = null; let off = null; await Promise.race([me.free, new Promise((r) => { t1 = setTimeout(() => { stuck = true; r(); }, freeMs); off = r; signal.addEventListener('abort', off, { once: true }); })]); clearTimeout(t1); signal.removeEventListener('abort', off); }
-        if (signal.aborted) throw signal.reason || new Error('broken off'); const n = talk.take(); let head = n.head; if (me.size > long * 0.7 && !spare) spare = start(); // ready before it is needed
+        if (signal.aborted) throw signal.reason || new Error('broken off'); const n = talk.take(); let head = n.head; let given = n.given; if (me.size > long * 0.7 && !spare) spare = start(); // ready before it is needed
         if (me.gone && falls++ > 1) throw new Error(plain(me.err) || `${name} ${me.why}.`);
-        if (stuck || me.gone || (me.size > long && n.whole)) { const old = me; me = spare && !spare.gone ? spare : start(); spare = null; end(old); if (!n.whole) n.screens = [talk.seen()]; if (!head) head = `${talk.text}\n\n(The job is going on. ${FULL}${kept1(talk)} The lines you wrote last:\n${talk.did.slice(-12).join('\n')})`; }
+        if (stuck || me.gone || (me.size > long && n.whole)) { const old = me; me = spare && !spare.gone ? spare : start(); spare = null; end(old); given = talk.given; if (!n.whole) n.screens = [talk.seen()]; if (!head) head = `${talk.text}\n\n(The job is going on. ${FULL}${kept1(talk)} The lines you wrote last:\n${talk.did.slice(-12).join('\n')})`; }
         // It remembers what it wrote, so it has to be told when nothing came of it.
         const unused = me.unused ? '(The screen had become another one by the time your last answer was there: not one line of it was carried out. This is new:)' : ''; me.unused = false;
         const words = [head, unused, ...n.said, ...n.screens, n.words.length ? `The user says now: ${n.words.join('\n')}` : ''].filter(Boolean).join('\n\n') || 'Go on.'; const pic = n.pic && n.pic.data ? [{ type: 'image', source: { type: 'base64', media_type: n.pic.mimeType || 'image/jpeg', data: n.pic.data } }] : [];
-        const content = [...pic, { type: 'text', text: words }];
-        const everything = () => [...pic, { type: 'text', text: [`${talk.text}\n\n(The job is going on.${kept1(talk)}${talk.did.length ? ` The lines you wrote last:\n${talk.did.slice(-12).join('\n')}` : ''})`, ...n.said, talk.seen(), n.words.length ? `The user says now: ${n.words.join('\n')}` : ''].filter(Boolean).join('\n\n') }]; // what somebody who knows nothing of the job yet needs
+        const content = [...given, ...pic, { type: 'text', text: words }];
+        const everything = () => [...talk.given, ...pic, { type: 'text', text: [`${talk.text}\n\n(The job is going on.${kept1(talk)}${talk.did.length ? ` The lines you wrote last:\n${talk.did.slice(-12).join('\n')}` : ''})`, ...n.said, talk.seen(), n.words.length ? `The user says now: ${n.words.join('\n')}` : ''].filter(Boolean).join('\n\n') }]; // what somebody who knows nothing of the job yet needs
         // Not even a beginning of an answer for unusually long: another process gets the same question as well, and whoever answers first goes on with the job.
         return new Promise((yes, no) => {
           const on = []; const t1 = now(); let won = null; let tries = 0; let soon = null; let late = null; const quiet = () => { clearTimeout(soon); clearTimeout(late); };
@@ -118,10 +119,10 @@ function createClaudeLines({ command, tools, humanChecks = false, model = 'sonne
       };
       onEvent({ kind: 'started', task: text });
       try {
-        return await lineJob({ ask, f: form, t, text, context, memory, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean });
+        return await lineJob({ ask, f: form, t, text, context, memory, files, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean });
       } catch (e) { return mine.stopped ? finish('stopped', 'You stopped it.') : mine.late ? finish('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : finish('failed', clean(e && e.message) || `${name === 'Claude Code' ? 'Claude' : name} did not answer.`, 'live_error'); }
     },
-    steer(x) { const s = String(x || '').trim(); if (!live || !s) return { ok: false }; live.words.push(s); return { ok: true }; },
+    steer(x, pictures = []) { const s = String(x || '').trim(); if (!live || !s) return { ok: false }; live.words.push(s); live.shown.push(...pictures); return { ok: true }; },
     stop() { if (!live) return false; live.stopped = true; live.stop.abort(); Promise.resolve(tools().call('swoopdive_stop', {})).catch(() => {}); return true; },
     close() { if (live) this.stop(); const r = ready; ready = null; end(r); },
   };
