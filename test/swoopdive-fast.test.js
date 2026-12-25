@@ -162,6 +162,21 @@ test('live: a program that draws everything itself shows no field and takes one 
   const page = computer({ front: APP, controls: [...bar, button('Post', 300, 400)] }); await page.begin('write'); await page.do('type', { text: 'x'.repeat(300) }); assert.ok(page.calls.filter((x) => x[0] === 'type').every((x) => x[1].chunks), 'a program with controls takes it in pieces'); await page.end();
 });
 
+test('live: Windows, too, gives a program that draws itself real keys, on a fine screen as well; everything else gets letters as before', async () => {
+  const parts = (k) => [{ ...button('', 400, 300), kind: 'window', role: 'AXWindow', frame: { x: 0, y: 0, w: 800, h: 600 } }, ...['Minimize', 'Maximize', 'Close'].map((t, i) => ({ ...button(t, 0, 0), frame: { x: 800 - (3 - i) * 46 * k, y: 1, w: 46 * k, h: 30 * k } }))];
+  const typed = async (controls, texts) => { const pc = computer({ front: { name: 'Draws', pid: 5 }, controls, deps: { platform: 'win32' } }); await pc.begin('write'); for (const t of texts) await pc.do('type', { text: t }); const c = pc.calls.filter((x) => x[0] === 'type').map((x) => x[1]); await pc.end(); return c; };
+  for (const k of [1, 2]) { const c = await typed(parts(k), ['s', 'x'.repeat(300)]); assert.ok(c.length > 1 && c.every((x) => x.keys && !x.chunks && x.holdMs >= 1 && x.holdMs <= 5), `${k}: ${JSON.stringify(c[0])}`); assert.strictEqual(c.map((x) => x.text).join('').length, 301); }
+  const page = await typed([...parts(2), button('Post', 300, 400)], ['x'.repeat(300)]); assert.ok(page.every((x) => x.chunks && !x.keys), JSON.stringify(page[0]));
+});
+
+test('live: a text that may already have gone in is not typed a second time', async () => {
+  const letter = `Dear Kim,\n\n${'We look forward to it. '.repeat(12)}\n\nAll the best\nLena\n`;
+  for (const [e, again] of [[{ code: 'busy' }, false], [{ sent: true }, false], [{ code: 'bad_cmd' }, true]]) {
+    const pc = computer({ front: APP, native: { paste: async () => { throw Object.assign(new Error('the app does not answer; look before typing again'), e); } } }); await pc.begin('write it'); const r = await pc.do('type', { text: letter });
+    const n = pc.calls.filter((c) => c[0] === 'type').length; assert.strictEqual(r.ok, again, JSON.stringify([e, r])); assert.strictEqual(n > 0, again, JSON.stringify(e)); await pc.end();
+  }
+});
+
 test('live: a long text goes in at once and the clipboard keeps what it held; where that cannot be, it is typed, and nobody waits a second time', async () => {
   const title = ['AXCloseButton', 'AXMinimizeButton'].map((subrole, i) => ({ ...button('', 20 + 20 * i, 10), subrole })); const code = 'import bpy\nfor i in range(3):\n    print(i)'; const letter = `Dear Kim,\n\n${'We look forward to it. '.repeat(12)}\n\nAll the best\nLena\n`;
   const at = async (over, texts, answer = { ok: true, pasted: true }, task = 'write it') => { const put = []; const pc = computer({ front: APP, ...over, native: { paste: async (o) => { put.push(o.text); return answer; }, ...(over.native || {}) } }); await pc.begin(task); const got = []; for (const t of texts) got.push(await pc.do('type', { text: t })); const typed = pc.calls.filter((c) => c[0] === 'type').map((c) => c[1].text).join(''); const keys = pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo); await pc.end(); return { put, typed, keys, got }; };
