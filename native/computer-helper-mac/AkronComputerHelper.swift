@@ -2101,7 +2101,14 @@ final class Track {
     /// Which of the places seen belongs to whom, or -1. Everybody has one place, nobody goes further than `far` from where they were going; the squares of the ways are added, so that two that pass each other are not swapped. One that has only just come up (`miss` 0) gets what the others leave. The first one, the thing itself, is the last to go without; whoever goes by another one (`hid`) is most likely behind it.
     static func whose(_ to: [(x: Double, y: Double)], _ far: [Double], _ miss: [Double], _ seen: [(x: Double, y: Double, off: Double)], _ hid: [Bool]) -> [Int] {
         var best = [Int](repeating: -1, count: to.count), cost = Double.infinity, taken = [Bool](repeating: false, count: seen.count), now = best, left = 20000
-        let ways = to.indices.map { i in seen.indices.map { c in (c: c, d: pow(hypot(seen[c].x - to[i].x, seen[c].y - to[i].y), 2)) }.filter { $0.d <= far[i] * far[i] }.sorted { $0.d < $1.d }.prefix(4) }
+        // Written out step by step: older compilers give up on it as one expression.
+        typealias Way = (c: Int, d: Double)
+        func near(_ i: Int) -> [Way] {
+            var all: [Way] = []; let reach: Double = far[i] * far[i]
+            for c in seen.indices { let dx: Double = seen[c].x - to[i].x, dy: Double = seen[c].y - to[i].y; let d: Double = dx * dx + dy * dy; if d <= reach { all.append((c: c, d: d)) } }
+            all.sort { (a: Way, b: Way) -> Bool in a.d < b.d }; return Array(all.prefix(4))
+        }
+        let ways: [[Way]] = to.indices.map(near)
         func go(_ i: Int, _ sum: Double) {
             left -= 1; if sum >= cost || left < 0 { return }; if i == to.count { cost = sum; best = now; return }; if miss[i] == 0 { go(i + 1, sum); return }
             for w in ways[i] where !taken[w.c] { taken[w.c] = true; now[i] = w.c; go(i + 1, sum + w.d); taken[w.c] = false; now[i] = -1 }
