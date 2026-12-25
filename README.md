@@ -210,7 +210,9 @@ Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. C
 
 | Versions 0.12.0, 0.11.0 and 0.10.1, 25 December, in the evening | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
-| 0.12.0 | f100-12140662 | 30 of 30 | 178.3 s | 0 |
+| 0.12.0 as published | f100-12140662 | 30 of 30 | 192.5 s | 0 |
+| 0.12.0 as published; on one page, the snake, the AI ran into a wall three times: 92 s instead of 15 | f100-12140662 | 30 of 30 | 266.6 s | 3 |
+| 0.12.0, a state from an hour earlier | f100-12140662 | 30 of 30 | 178.3 s | 0 |
 | 0.12.0, a state from some hours earlier | f100-12140662 | 30 of 30 | 179.9 s | 0 |
 | 0.11.0 | f100-12140662 | 30 of 30 | 177.9 s | 0 |
 | 0.11.0 | f100-12140662 | 30 of 30 | 191.9 s | 0 |
