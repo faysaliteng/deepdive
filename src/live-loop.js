@@ -86,7 +86,7 @@ function instructions({ coords = 'px', platform = process.platform, humanChecks 
     coords === 'k1000' ? 'Clicks on controls you can see in the frame may go into one do together (the keys of a keypad, for example). Name each target exactly as it is written on the control. When a click missed, you get an enlarged part of the screen and are told so: click there, with that frame\'s id.' : 'Clicks are never part of do: send each as a click of its own.',
     'After a command a fresh frame arrives by itself, so decide what comes next from it; use wait only for something that is still loading. Never state a result you have not read in a frame.',
     BY_HAND, 'Type whole expressions and field contents (type "7*8" then key return) rather than clicking keys one by one; end a calculation with return or =, never both; cmd+l for an address bar.',
-    platform === 'win32'
+    platform !== 'darwin'
       ? 'In a form: click the first field and fill the rest with the keyboard, all in one do: type, key tab, type. Tab goes to the next field, typing the first letters of an entry chooses it in a list, space ticks a box. Select what a field already holds with cmd+a before you type.'
       : 'In a form, put the fields into one do: click a field, select what it already holds with cmd+a, type, and so on.',
     'Never use a page\'s find (cmd+f) to reach a field or a button: click it. A value you pass on, such as an order number or a total, has to be read in a frame first; never make one up.',
@@ -103,7 +103,7 @@ function instructions({ coords = 'px', platform = process.platform, humanChecks 
 function startText({ task, app, width, height, coords, frameId, wish = '' }) {
   return [`Task: ${task}`, wish, app ? `Target app: ${app}. It is already open and in front.` : '', `Pictures are ${width}×${height} pixels${coords === 'k1000' ? ' (coordinates on the 0–1000 grid)' : ''}.`, `Start from the frame you have${frameId ? ` (frame ${frameId})` : ''}.`].filter(Boolean).join('\n');
 }
-const TERMINALS = process.platform === 'win32' ? /^((windows )?(terminal|powershell)|command prompt|cmd)$/i : /^(terminal|com\.apple\.terminal)$/i;
+const TERMINALS = { win32: /^((windows )?(terminal|powershell)|command prompt|cmd)$/i, darwin: /^(terminal|com\.apple\.terminal)$/i }[process.platform] || /^((gnome|xfce|mate|lx)[- ]?)?terminal( emulator)?$|^(konsole|xterm|ptyxis|tilix|terminator|console|kgx)$/i;
 const SHOWING = 'this job only shows: use point, and the user does the step';
 /** What a password in this field belongs to: the site of its page, or the app. '' when that cannot be told. */
 const siteFor = (f, app, web) => (!f || f.page === undefined ? '' : f.page ? f.site || '' : app && app.name && !web ? `app ${app.name}` : '');
@@ -593,11 +593,11 @@ function createLiveLoop(deps = {}) {
       return true;
     };
     // Edge lays windows of its own over the page ("Use recommended settings", "Extensions were turned off"), and they keep the keyboard: an address
-    // would go nowhere, and Return would say yes to them. inBar: the address field has the keyboard, as far as Windows tells.
+    // would go nowhere, and Return would say yes to them. inBar: the address field has the keyboard, as far as the system tells.
     // barHeld: it is waited for, asked for once more, and then the answer is why nothing was typed; '' when all is well.
     const inBar = async (f) => { if (f === undefined) { const v = await appSnapshot(); f = v && v.focus; } return !f || !f.role || /field|text|combo|edit|search/i.test(`${f.kind || ''} ${f.role || ''}`); };
     const barHeld = async (f) => {
-      if (platform !== 'win32') return '';
+      if (platform === 'darwin') return '';
       for (let k = 0; k < 2; k++) {
         for (const t1 = now(); stillGood() && !r.paused; f = undefined) { if (await inBar(f)) return ''; if (now() - t1 > 700) break; await sleep(60); }
         if (!stillGood() || r.paused) return ''; if (!k) await native.key({ combo: 'ctrl+l' });
@@ -612,7 +612,7 @@ function createLiveLoop(deps = {}) {
     const sent = async () => { if (r.mayAsk) { r.mayAsk = false; r.sentAt = now(); await notNow({ name: 'sent' }); } };
     const saveAsked = async () => {
       const v = await appSnapshot(); const s = v && v.sheet; if (!s || s.buttons.length < 2 || s.secure || !speaks(s.words)) return null; if (!s.popup) return s;
-      // A small window of Edge or Chrome on Windows: Escape goes to the page behind it, so its own "Not now" is pressed, or its cross. "Never" would be remembered for good.
+      // A small window of Edge or Chrome on Windows and Linux: Escape goes to the page behind it, so its own "Not now" is pressed, or its cross. "Never" would be remembered for good.
       const no = s.names.find((x) => NOT_NOW.test(x.name)) || s.names.find((x) => NO_THANKS.test(x.name)) || (s.filled && s.names.find((x) => CROSS.test(x.name))); return no && gate.isBrowser(v.app) && typeof native.node === 'function' ? { ...s, no, snap: v.snap } : null;
     };
     const notNow = async (call, name, at) => {
@@ -630,11 +630,11 @@ function createLiveLoop(deps = {}) {
       const list = r.swift; r.swift = []; if (!list.length) return ''; let bad = list; let at = () => null;
       // The list of controls carries only the beginning of a long text: that one is asked for as a whole, or judged by its beginning.
       // A document on Windows (Notepad) says nothing about its text there: it is asked, and one that does not tell is believed.
-      const holds = async (v, e, t) => { const want = letters(t); if (letters(e.value).includes(want)) return true; if (/\n/.test(t) && !letters(e.value)) return true; if (/^[\d\s()+\/:.,-]+$/.test(t) && digits(e.value).includes(digits(t))) return true; const mute = platform === 'win32' && !e.value && /area|document/.test(e.kind); if (String(e.value).length < 78 && !mute) return false; if (typeof native.node === 'function') { const x = await native.node({ snap: v.snap, index: e.index, action: 'text' }).catch(() => null); if (x && typeof x.text === 'string') { if (mute && (!x.text.trim() || x.text.trim() === String(e.label || '').trim())) return true; e.value = x.text; return letters(x.text).includes(want); } } if (mute) return true; const head = letters(String(e.value).replace(/…$/, '')); return want.startsWith(head) || head.startsWith(want); };
-      for (const t1 = now(); stillGood() && !r.paused; await sleep(20)) { const v = await appSnapshot(); at = (w) => ((v && v.elements) || []).find((e) => e.frame && spot(e.frame) === spot(w.frame) && typeof e.value === 'string'); bad = []; for (const w of list) { const e = at(w); if (e && !e.secure && !(await holds(v, e, w.text))) bad.push(w); } if (!bad.length || now() - t1 > (platform === 'win32' ? 1200 : 300)) break; }
+      const holds = async (v, e, t) => { const want = letters(t); if (letters(e.value).includes(want)) return true; if (/\n/.test(t) && !letters(e.value)) return true; if (/^[\d\s()+\/:.,-]+$/.test(t) && digits(e.value).includes(digits(t))) return true; const mute = platform !== 'darwin' && !e.value && /area|document/.test(e.kind); if (String(e.value).length < 78 && !mute) return false; if (typeof native.node === 'function') { const x = await native.node({ snap: v.snap, index: e.index, action: 'text' }).catch(() => null); if (x && typeof x.text === 'string') { if (mute && (!x.text.trim() || x.text.trim() === String(e.label || '').trim())) return true; e.value = x.text; return letters(x.text).includes(want); } } if (mute) return true; const head = letters(String(e.value).replace(/…$/, '')); return want.startsWith(head) || head.startsWith(want); };
+      for (const t1 = now(); stillGood() && !r.paused; await sleep(20)) { const v = await appSnapshot(); at = (w) => ((v && v.elements) || []).find((e) => e.frame && spot(e.frame) === spot(w.frame) && typeof e.value === 'string'); bad = []; for (const w of list) { const e = at(w); if (e && !e.secure && !(await holds(v, e, w.text))) bad.push(w); } if (!bad.length || now() - t1 > (platform !== 'darwin' ? 1200 : 300)) break; }
       for (const w of bad) {
         if (!stillGood() || r.paused) return 'the user took over'; if (w.app) r.lame.add(w.app.pid); log({ kind: 'letters_lost' });
-        if (w.whole) { const c = { x: w.frame.x + w.frame.w / 2, y: w.frame.y + w.frame.h / 2 }; await native.clickAt({ ...c, button: 'left', clicks: 1 }); await sleep(60); await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a' }); await sleep(30); await native.type({ text: w.text.replace(/\n+$/, ''), keyDelayMs }); await sleep(120); const v = await appSnapshot(); const e = ((v && v.elements) || []).find((x) => x.frame && spot(x.frame) === spot(w.frame)); if (!e || await holds(v, e, w.text)) continue; at = () => e; }
+        if (w.whole) { const c = { x: w.frame.x + w.frame.w / 2, y: w.frame.y + w.frame.h / 2 }; await native.clickAt({ ...c, button: 'left', clicks: 1 }); await sleep(60); await native.key({ combo: platform !== 'darwin' ? 'ctrl+a' : 'cmd+a' }); await sleep(30); await native.type({ text: w.text.replace(/\n+$/, ''), keyDelayMs }); await sleep(120); const v = await appSnapshot(); const e = ((v && v.elements) || []).find((x) => x.frame && spot(x.frame) === spot(w.frame)); if (!e || await holds(v, e, w.text)) continue; at = () => e; }
         const e = at(w); return `the field reads "${String((e && e.value) || '').slice(0, 60)}" and not what was typed; nothing was sent. Fill it in again`;
       }
       return '';
@@ -670,7 +670,7 @@ function createLiveLoop(deps = {}) {
       if (!frame || !whole) return ''; const want = [text.length, [...text].length];
       const count = async () => { let n; for (const t1 = now(); stillGood() && !r.paused; await sleep(25)) { const v = await appSnapshot().catch(() => null); const e = ((v && v.elements) || []).find((x) => x.secure && x.frame && spot(x.frame) === spot(frame)); n = e ? e.dots : undefined; if (want.includes(n) || now() - t1 > 400 || (n === undefined && !(e && !e.filled))) break; } return n; };
       const first = await count(); if (first === undefined || want.includes(first) || !stillGood() || r.paused) return '';
-      log({ kind: 'letters_lost' }); await native.clickAt({ x: frame.x + frame.w / 2, y: frame.y + frame.h / 2, button: 'left', clicks: 1 }); await sleep(60); await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a' }); await sleep(30); await native.type({ text, keyDelayMs }); await sleep(80);
+      log({ kind: 'letters_lost' }); await native.clickAt({ x: frame.x + frame.w / 2, y: frame.y + frame.h / 2, button: 'left', clicks: 1 }); await sleep(60); await native.key({ combo: platform !== 'darwin' ? 'ctrl+a' : 'cmd+a' }); await sleep(30); await native.type({ text, keyDelayMs }); await sleep(80);
       const again = await count(); if (again === undefined || want.includes(again) || again === first) return '';
       return `the password field shows ${again} characters and not all that were typed; nothing was sent. Fill it in again`;
     };
@@ -809,7 +809,7 @@ function createLiveLoop(deps = {}) {
       // A menu that the click before has opened: its entry is meant, not the same word that stood somewhere before ("Cube" in the list of things). It is known by not having been there; in a program that draws itself it is waited for.
       const old = r.sight; const since = r.clickedAt ? now() - r.clickedAt : Infinity; const isNew = (w) => w.l.whole && !old.some((o) => o.text === w.l.text && Math.abs(o.x - w.l.x) < 8 && Math.abs(o.y - w.l.y) < 8);
       if (old && since < 4000) {
-        let come = all.filter(isNew); if (snap && drawsItself(snap, snap.focus, platform === 'win32')) while (!come.length && now() - r.clickedAt < 700 && stillGood() && !r.paused) { await sleep(30); lines = (await read()) || lines; all = found(); come = all.filter(isNew); }
+        let come = all.filter(isNew); if (snap && drawsItself(snap, snap.focus, platform !== 'darwin')) while (!come.length && now() - r.clickedAt < 700 && stillGood() && !r.paused) { await sleep(30); lines = (await read()) || lines; all = found(); come = all.filter(isNew); }
         if (come.length === 1) return took(come[0]);
       }
       const box = snap && snap.windowFrame; const inside = (w) => !box || (w.x >= box.x && w.x <= box.x + box.w && w.y >= box.y && w.y <= box.y + box.h);
@@ -872,7 +872,7 @@ function createLiveLoop(deps = {}) {
      */
     const headFor = (name) => {
       const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; if (!snap || r.paused || !stillGood() || !snap.app || !r.appInfo || snap.app.pid !== r.appInfo.pid) return;
-      if (drawsItself(snap, snap.focus, platform === 'win32')) return; // it names no element: its words are read in the picture
+      if (drawsItself(snap, snap.focus, platform !== 'darwin')) return; // it names no element: its words are read in the picture
       const own = closest((snap.elements || []).filter((e) => e.enabled !== false && !e.off && e.label && e.center && (bears(e, name) || isNamed(e, name))), name); if (own.length === 1) cursor(Math.round(own[0].center.x), Math.round(own[0].center.y), '', false);
     };
     const byItsName = async (name) => {
@@ -901,7 +901,7 @@ function createLiveLoop(deps = {}) {
           const words = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && e.windowIndex === own[0].windowIndex && low(e.value || e.label).length > 1 && low(own[0].label).includes(low(e.value || e.label)) && inIt(e.frame)).sort((m, n) => low(n.value || n.label).length - low(m.value || m.label).length)[0];
           if (words) { const w = words.center; const h = elFromHit(await elementAt(w)); if (h && (bears(h, name) || isNamed(h, name) || low(h.value || h.label) === low(words.value || words.label))) return { pt: { x: Math.round(w.x), y: Math.round(w.y) }, el: h, state: null }; }
           // Only the browser's own list of earlier entries lies there: it is put away, as a person would, and the field is free.
-          const o = snap && snap.offers; if (o && !offered && platform === 'win32' && r.mode !== 'background' && gate.isBrowser(snap.app) && c.x >= o.x && c.x <= o.x + o.w && c.y >= o.y && c.y <= o.y + o.h && stillGood() && !r.paused) { offered = true; await native.key({ combo: 'escape' }); log({ kind: 'offers_closed', name }); r.changedAt = now(); await sleep(120); continue; }
+          const o = snap && snap.offers; if (o && !offered && platform !== 'darwin' && r.mode !== 'background' && gate.isBrowser(snap.app) && c.x >= o.x && c.x <= o.x + o.w && c.y >= o.y && c.y <= o.y + o.h && stillGood() && !r.paused) { offered = true; await native.key({ combo: 'escape' }); log({ kind: 'offers_closed', name }); r.changedAt = now(); await sleep(120); continue; }
           if (covers && now() - t1 > 500) break;
           covers = { what: el && el.label && !/web area|window/.test(el.kind) ? `"${String(el.label).slice(0, 60)}"` : '' };
         } else covers = null;
@@ -912,7 +912,7 @@ function createLiveLoop(deps = {}) {
           const said = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !out.has(e.index));
           const box = snap && snap.windowFrame; const within = (c) => !box || (c.x >= box.x && c.x <= box.x + box.w && c.y >= box.y && c.y <= box.y + box.h);
           if (said.length === 1 && within(said[0].center)) { const c = said[0].center; const h = elFromHit(await elementAt(c)); if (h && (same(h.label, name) || same(h.value, name))) return { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el: h }; }
-          if (gate.isBrowser(r.appInfo) || now() - t1 > 500 || (snap && drawsItself(snap, snap.focus, platform === 'win32'))) { const seen = await onSight(name, snap); if (seen && seen.pt && !seen.part) return seen; if (seen && !seen.pt) many = seen.many;
+          if (gate.isBrowser(r.appInfo) || now() - t1 > 500 || (snap && drawsItself(snap, snap.focus, platform !== 'darwin'))) { const seen = await onSight(name, snap); if (seen && seen.pt && !seen.part) return seen; if (seen && !seen.pt) many = seen.many;
             // Only in the middle of a sentence ("Click Blue Orchard in the list")? Then the thing itself may be hidden behind the edge of its list.
             const over = (f, p) => !!f && p.x >= f.x - 2 && p.x <= f.x + f.w + 2 && p.y >= f.y - 2 && p.y <= f.y + f.h + 2; const covered = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !(seen && seen.pt && over(e.frame, seen.pt)) && !out.has(e.index)); if (covered.length) many = 0;
             // Nowhere to be seen, but the app has it further down in a list or a page: it is asked to bring it into view, and then it is looked for again.
@@ -958,7 +958,7 @@ function createLiveLoop(deps = {}) {
     const toCaret = async () => {
       let p = null; const before = ways; const snap = r.lastView && r.lastView.v && r.lastView.v.snapshot; const win = snap && snap.app && r.appInfo && snap.app.pid === r.appInfo.pid ? snap.windowFrame : null;
       const inside = (q, f) => !!(q && f && q.x >= f.x && q.y >= f.y && q.x <= f.x + f.w && q.y <= f.y + f.h);
-      const mute = !!win && (snap.elements || []).length > 0 && drawsItself(snap, snap.focus, platform === 'win32'); // it knows no field and no caret, and the question costs it a turn of its own loop
+      const mute = !!win && (snap.elements || []).length > 0 && drawsItself(snap, snap.focus, platform !== 'darwin'); // it knows no field and no caret, and the question costs it a turn of its own loop
       try { const c = typeof native.caret === 'function' && !mute ? await native.caret() : null; if (c && c.h > 0) p = c.caret ? { x: c.x + 3, y: c.y + c.h * 0.8 } : { x: c.x + Math.min(c.w / 2, 40), y: c.y + Math.min(c.h / 2, 40) }; } catch (_) {}
       const f = win && snap.focus && snap.focus.frame; if (!p && f && f.w > 0 && f.h > 0) p = { x: f.x + Math.min(f.w / 2, 40), y: f.y + Math.min(f.h / 2, 40) };
       if (!p && win && !inside(seenAt, win)) p = { x: win.x + win.w / 2, y: win.y + win.h / 2 };
@@ -1083,7 +1083,7 @@ function createLiveLoop(deps = {}) {
           if (between) await markSeen();
           const c0 = lastSeen; const t1 = now(); let changed = false;
           // In a program that draws itself a wait after an own click or key is for what that brings: when it has come and rests, the wait is over.
-          const v1 = a.full && !a.tail && ms <= 1500 && r.actedAt && t1 - r.actedAt < 400 && engine && engine.last ? engine.last() : null; const brings = !!v1 && (v1.elements || []).length > 0 && drawsItself(v1, v1.focus, platform === 'win32');
+          const v1 = a.full && !a.tail && ms <= 1500 && r.actedAt && t1 - r.actedAt < 400 && engine && engine.last ? engine.last() : null; const brings = !!v1 && (v1.elements || []).length > 0 && drawsItself(v1, v1.focus, platform !== 'darwin');
           const whole = a.full && !a.tail && !brings; while (brings && stillGood() && !r.paused && now() - t1 < ms) { await sleep(25); const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 140 && st.stillMs < now() - r.actedAt) return finish({ ok: true, waitedMs: now() - t1 }); }
           while (stillGood() && !r.paused && now() - t1 < ms) { await sleep(Math.max(1, Math.min(whole ? 100 : 40, ms - (now() - t1)))); if (whole) continue; const st = await watcher.status(); if (st && st.frameId && isNew(st.changeId != null ? st.changeId : st.frameId, c0)) { changed = true; break; } }
           if (goesOn && changed && !whole) { try { await watcher.settle({ quietMs: 150, budgetMs: Math.max(0, Math.min(500, ms - (now() - t1))), intervalMs: 50, sleep }); } catch (_) {} }
@@ -1262,7 +1262,7 @@ function createLiveLoop(deps = {}) {
       // After other steps nobody has looked again: a point with nothing known under it is not clicked blind.
       // One click on one picture: the place has to look as it did there. Asked for once more at the same point, it is done.
       // Later clicks of an answer that is still being written: the place has to look as it did in the picture they were planned on.
-      const v0 = a.seen && engine && engine.last ? engine.last() : null; const ownDoing = !!v0 && !!r.actedAt && now() - r.actedAt < 6000 && (v0.elements || []).length > 0 && drawsItself(v0, v0.focus, platform === 'win32'); const plan = a.seen ? r.frames.get(a.seen) : null; const pic = a.seen ? plan && plan.pic : fr && fr.pic;
+      const v0 = a.seen && engine && engine.last ? engine.last() : null; const ownDoing = !!v0 && !!r.actedAt && now() - r.actedAt < 6000 && (v0.elements || []).length > 0 && drawsItself(v0, v0.focus, platform !== 'darwin'); const plan = a.seen ? r.frames.get(a.seen) : null; const pic = a.seen ? plan && plan.pic : fr && fr.pic;
       if (pt && a.seen && !pic) return finish({ ok: false, stale: true, reason: 'that place may look different now; look at the fresh frame and click again' });
       if (pt && fr && pic && ((call.name === 'click' && !a.hover) || (call.name === 'drag' && a.seen && !(el && SURFACE.test(el.kind)))) && !named && !placed && (a.seen || (!call.chained && !a.quick)) && typeof native.patch === 'function' && !ownDoing && !(el && (bears(el, a.target) || isNamed(el, a.target)))) {
         const again = !a.seen && r.spot && Math.abs(r.spot.x - pt.x) <= 12 && Math.abs(r.spot.y - pt.y) <= 12;
@@ -1325,7 +1325,7 @@ function createLiveLoop(deps = {}) {
         if (f && f.secureInput && !focused) { r.endWith = { status: 'handover', message: 'A password prompt seems to have the keyboard. SwoopDive stops here: the keyboard is yours.' }; auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'handover', detail: { rule: 'secure-input' } }); if (await personDoes('type your password, then I go on')) { r.endWith = null; return finish({ ...THEIRS, under }); } return finish({ ok: false, handover: true, reason: r.endWith.message }); }
         // Terminal: only the window SwoopDive opened, never the user's.
         // Windows' own shortcuts (win+r, win+e) never reach a window, whatever is in front.
-        if (openTerminal && gate.isTerminal(appInfo) && !(call.name === 'key' && platform === 'win32' && /^(?:win|windows|super|meta)(?:\+|$)/i.test(String(a.combo || '').trim()))) {
+        if (openTerminal && gate.isTerminal(appInfo) && !(call.name === 'key' && platform !== 'darwin' && /^(?:win|windows|super|meta)(?:\+|$)/i.test(String(a.combo || '').trim()))) {
           const w = view && view.windowFrame;
           if (!r.ownWindow || (r.ownWindow.w > 0 && w && (Math.abs(w.x - r.ownWindow.x) > 2 || Math.abs(w.y - r.ownWindow.y) > 2))) return finish({ ok: false, reason: r.ownWindow ? 'another Terminal window is in front; SwoopDive types only in the one it opened' : 'open Terminal first: SwoopDive types only in a window of its own' });
         }
@@ -1393,9 +1393,9 @@ function createLiveLoop(deps = {}) {
         }
       }
       if (wants && (r.fromVault || holds(r.given, cmd.text) || (trustGiven && a.given === true && !covered(cmd.text)) || verdict.verdict === 'allow')) {
-        safe = verdict.rule === 'secure-field' ? 'type the password' : 'type the code'; const secret = String(cmd.text).replace(/[\r\n]+$/, ''); if (!r.typedSecrets.includes(secret)) r.typedSecrets.push(secret); if (verdict.rule === 'secure-field' && (lists(appInfo, r.mode === 'background') || (platform === 'win32' && gate.isBrowser(appInfo)))) r.mayAsk = true;
+        safe = verdict.rule === 'secure-field' ? 'type the password' : 'type the code'; const secret = String(cmd.text).replace(/[\r\n]+$/, ''); if (!r.typedSecrets.includes(secret)) r.typedSecrets.push(secret); if (verdict.rule === 'secure-field' && (lists(appInfo, r.mode === 'background') || (platform !== 'darwin' && gate.isBrowser(appInfo)))) r.mayAsk = true;
         verdict = { ...verdict, verdict: 'allow', rule: r.fromVault ? 'vault' : 'given' }; r.fromVault = false;
-        if (view && view.focus && view.focus.filled && !r.paused && stillGood()) await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a', pid: r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined }); // in place of what stands there
+        if (view && view.focus && view.focus.filled && !r.paused && stillGood()) await native.key({ combo: platform !== 'darwin' ? 'ctrl+a' : 'cmd+a', pid: r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined }); // in place of what stands there
       }
       if (approvals === 'task') {
         // "OK" alone says nothing: the window around it does.
@@ -1441,7 +1441,7 @@ function createLiveLoop(deps = {}) {
       // Just before acting: the user's hand wins, the judged app is in front, and (after a card) the same control is still there.
       if (call.name !== 'open') {
         // A click on Windows brings the window under it to the front by itself, and the taskbar has none to bring.
-        if (!(pt && (isFixture(hit) || (platform === 'win32' && r.mode !== 'background'))) && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
+        if (!(pt && (isFixture(hit) || (platform !== 'darwin' && r.mode !== 'background'))) && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
         if (pt && (asked || raised) && el) { const own = named && named.menu ? await inMenus(el.label, el.kind === 'menu item') : null; const again = named && named.menu ? own && own.el : elFromHit(await elementAt(pt)); if (!again || again.label !== el.label || again.kind !== el.kind) return finish({ ok: false, stale: true, reason: raised ? 'another window came to the front and lies over that point; look at the fresh frame' : 'the screen changed while the user was asked; look at the fresh frame' }); }
       }
       if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
@@ -1535,7 +1535,7 @@ function createLiveLoop(deps = {}) {
           }
           if (box && r.selected) await sleep(12); // the first letter after a shortcut would still count as one
           // A program that draws everything itself (a 3D program, a game) shows the system no field at all, and takes one letter from each key: there pieces would lose the rest.
-          const bare = platform !== 'linux' && !pid && !gate.isTerminal(appInfo) && !isCalculator(appInfo) && drawsItself(view, focused, platform === 'win32'); const drawn = long && bare;
+          const bare = (platform !== 'linux' || typeof native.paste === 'function') && !pid && !gate.isTerminal(appInfo) && !isCalculator(appInfo) && drawsItself(view, focused, platform !== 'darwin'); const drawn = long && bare;
           // An editor for code begins a new line with the indentation it thinks right, on top of what is typed. So the empty lines are made first, and each is filled where it lies.
           const lines = /\n/.test(body) && /(?:^|\n)[ \t]+\S/.test(body) && !bar && !signs && !pid && !gate.isTerminal(appInfo) ? body.split(/\r?\n/) : null; const press = async (combo) => { if (stillGood() && !r.paused) await native.key({ combo }); };
           // A long text, code above all, goes in at once, the way a person pastes it: no editor closes brackets or indents in between, and nobody waits for letters.
@@ -1553,7 +1553,7 @@ function createLiveLoop(deps = {}) {
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             if (part === null) { await press('down'); typed++; continue; }
             pulse();
-            const sent = await native.type({ text: part, pid, keyDelayMs: box ? 1 : bare ? (body.length > 12 ? 1 : 5) : pace, ...held1, chunks: (long && !drawn) || undefined, keys: (bare && platform === 'win32') || undefined, prose: (!long && !pid && !signs && platform === 'darwin' && inSentences(body) && (box || /text|field|web|combo|search/i.test(`${(focused && focused.kind) || ''} ${(focused && focused.role) || ''}`)) && !gate.isTerminal(appInfo)) || undefined });
+            const sent = await native.type({ text: part, pid, keyDelayMs: box ? 1 : bare ? (body.length > 12 ? 1 : 5) : pace, ...held1, chunks: (long && !drawn) || undefined, keys: (bare && platform !== 'darwin') || undefined, prose: (!long && !pid && !signs && platform === 'darwin' && inSentences(body) && (box || /text|field|web|combo|search/i.test(`${(focused && focused.kind) || ''} ${(focused && focused.role) || ''}`)) && !gate.isTerminal(appInfo)) || undefined });
             typed += part.length; if (!(sent && sent.via === 'insert')) queued += part.length; toCaret(); // the pointer goes along with the text
           }
           if (box && body) { r.swift = r.swift.filter((w) => spot(w.frame) !== spot(focused.frame)); r.swift.push({ frame: focused.frame, text: body, whole: r.selected || !own.value, app: appInfo }); if (goes || sends || /\n/.test(body)) { const why = await arrived(); if (why) return finish({ ok: false, typed, reason: why }); } }
@@ -1562,7 +1562,7 @@ function createLiveLoop(deps = {}) {
           if (long && queued > 160) { await sleep(60); for (const t1 = now(); stillGood() && !r.paused && now() - t1 < Math.min(moving ? 1500 : 12000, queued * 12);) { const st = await watcher.status(); if (!st || st.stillMs >= 150) break; await sleep(50); } }
           if (goes) {
             // It came up while the address was being typed: the letters went to it. Once more into the field, and only then Return.
-            if (platform === 'win32' && stillGood() && !r.paused && !(await inBar())) { const why = await barHeld(); if (why) return finish({ ok: false, typed, reason: why }); await native.key({ combo: 'ctrl+l' }); await sleep(60); await native.type({ text: body, keyDelayMs: Math.min(keyDelayMs, longTextDelayMs), chunks: true }); log({ kind: 'address_again' }); }
+            if (platform !== 'darwin' && stillGood() && !r.paused && !(await inBar())) { const why = await barHeld(); if (why) return finish({ ok: false, typed, reason: why }); await native.key({ combo: 'ctrl+l' }); await sleep(60); await native.type({ text: body, keyDelayMs: Math.min(keyDelayMs, longTextDelayMs), chunks: true }); log({ kind: 'address_again' }); }
             if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++;
           } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
@@ -1602,12 +1602,12 @@ function createLiveLoop(deps = {}) {
     };
     async function steer(a, { pt, to, appInfo, under }) {
       const ms = Math.max(1000, Math.min(120000, Number(a.ms) || 60000)); const times = Math.max(1, Math.min(200, Math.round(Number(a.times) || 1))); const s = createSteer({ from: pt, to, looks: a.looks || '', goalLooks: a.goalLooks || '', times, keys: a.keys === 'wasd' ? 'wasd' : 'arrows' });
-      const began = now(); let end = null; const pid = !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined; label('Here: Steering by itself');
-      const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null; const where = win && platform !== 'win32' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : null; let page = where; let tries = 3; // a browser that is busy does not say at once which page it is
-      // Windows has no helper that knows its page: there the words of the page are read, and when none of those that had stayed is left, it is another one. A single line that reads differently can be a message.
+      const began = now(); let end = null; const pid = !r.beside && appInfo && appInfo.pid > 0 && platform === 'darwin' ? appInfo.pid : undefined; label('Here: Steering by itself');
+      const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null; const where = win && platform === 'darwin' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : null; let page = where; let tries = 3; // a browser that is busy does not say at once which page it is
+      // The helpers of Windows and Linux do not know their page: there the words of the page are read, and when none of those that had stayed is left, it is another one. A single line that reads differently can be a message.
       let words = null; let other = false; let reading = false; let readAt = 0; let had = 0; let put = 0;
       // It has no pictures while it reads. So it reads when a new page may have come, after each goal and when the thing is suddenly elsewhere, and seldom otherwise.
-      const read = () => { if (where || platform !== 'win32' || reading || (now() < readAt && s.news() === had)) return null; reading = true; had = s.news();
+      const read = () => { if (where || platform === 'darwin' || reading || (now() < readAt && s.news() === had)) return null; reading = true; had = s.news();
         return pageNow().then((v) => { if (!v || !v.words.size) return; if (!words) { words = v; return; } const left = [...words.words].filter((x) => v.words.has(x)); const elsewhere = !!words.at && !!v.at && words.at !== v.at;
           if (left.length) { if (elsewhere && left.length * 2 <= words.words.size) other = true; else words = { ...words, words: new Set(left), sure: true }; } else if (elsewhere || words.words.size > 2 || (words.sure && (words.words.size > 1 || v.words.size > 2))) other = true; }).finally(() => { reading = false; readAt = now() + 2500; }); };
       while (!end) {
@@ -1628,7 +1628,7 @@ function createLiveLoop(deps = {}) {
       const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null;
       const ms = Math.max(200, Math.min(120000, Number(a.ms) || 10000)); const times = Math.max(1, Math.min(500, Math.round(Number(a.times) || 1))); const began = now(); const key = a.combo ? String(a.combo) : '';
       if (ms > 4000) label('Here: Reacting by itself');
-      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform !== 'win32' ? appInfo.pid : undefined, area: win || undefined, page: win && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
+      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform === 'darwin' ? appInfo.pid : undefined, area: win || undefined, page: win && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
       let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = ''; let gone = null; let lookedAt = 0; // the first comparison comes soon: only then is it known what stays on this page
       const look = pageNow; const first = ms > 4000 ? look().then((v) => { page = v; }) : null;
@@ -1846,7 +1846,7 @@ function createLiveLoop(deps = {}) {
           const quick = call.args && call.args.quick;
           if (quick && res.ok && !res.check && (res.under || call.name !== 'click') && r.session.looked) {
             // A program that draws itself takes its keys one after the other as they come, and has no field that could be read before the next: nothing is waited for between them.
-            const v3 = ['key', 'type'].includes(call.name) && ['settle', 'read'].includes(quick) && !call.args.onward && engine && engine.last ? engine.last() : null; const inLine = !!v3 && (v3.elements || []).length > 0 && drawsItself(v3, v3.focus, platform === 'win32');
+            const v3 = ['key', 'type'].includes(call.name) && ['settle', 'read'].includes(quick) && !call.args.onward && engine && engine.last ? engine.last() : null; const inLine = !!v3 && (v3.elements || []).length > 0 && drawsItself(v3, v3.focus, platform !== 'darwin');
             if (quick !== 'fast' && !inLine && call.name !== 'wait') { try { await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: quick === 'read', sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {} } else await sleep(8);
             // The expected text stood there from before (the same sum again), and a step has just cleared it: when it comes back, it is new.
             if (r.already && quick !== 'fast') { try { if ((await notOnScreen('', r.already)).length) r.already = null; } catch (_) {} }
@@ -2058,7 +2058,7 @@ function withBoxes(named, all, name) {
 /** A frame that has the other one well inside it: the page around a field, not the field. */
 const around = (f, g) => !!(f && g && f.x <= g.x + 1 && f.y <= g.y + 1 && f.x + f.w >= g.x + g.w - 1 && f.y + f.h >= g.y + g.h - 1 && f.w * f.h > 3 * g.w * g.h);
 
-/** The keys held during a click or a drag, as the helpers know them ("cmd+shift"); '' for none, null for something else. "primary" is ⌘ on a Mac and Ctrl on Windows, and so is ⌘ there. */
+/** The keys held during a click or a drag, as the helpers know them ("cmd+shift"); '' for none, null for something else. "primary" is ⌘ on a Mac and Ctrl elsewhere, and so is ⌘ there. */
 function holdOf(hold, platform) {
   const all = String(hold == null ? '' : hold).toLowerCase().split(/[\s+,]+/).filter(Boolean); const mac = platform === 'darwin';
   const names = { primary: mac ? 'cmd' : 'ctrl', cmd: mac ? 'cmd' : 'ctrl', command: mac ? 'cmd' : 'ctrl', meta: mac ? 'cmd' : 'ctrl', ctrl: 'ctrl', control: 'ctrl', shift: 'shift', alt: 'alt', option: 'alt' };

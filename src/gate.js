@@ -23,7 +23,7 @@
 
 // A checkout, payment or billing page (URL or title): the lexical floor asks before anything is pressed there.
 const CHECKOUT_RE = /checkout|payment|billing|\/pay\b|\bpay\b|purchase|order\/confirm|cart\/review|subscribe|wallet|invoice/i;
-const TERMINAL_APPS = /\b(terminal|iterm|iterm2|warp|ghostty|kitty|alacritty|hyper|wezterm|tabby|rio|powershell|pwsh|command prompt|windows command processor|cmd|conhost|console window host|git bash|mintty|putty|mobaxterm)\b/i;
+const TERMINAL_APPS = /\b(terminal|iterm|iterm2|warp|ghostty|kitty|alacritty|hyper|wezterm|tabby|rio|powershell|pwsh|command prompt|windows command processor|cmd|conhost|console window host|git bash|mintty|putty|mobaxterm|konsole|ptyxis|tilix|terminator|guake|yakuake|[a-z]*term|foot|kgx|gnome[- ]console)\b|^console$/i;
 const CHAT_APPS = /\b(mail|messages|slack|discord|telegram|whatsapp|signal|teams|zoom|outlook|spark|airmail|mimestream|skype|wechat|line|messenger|x|twitter|mastodon|bluesky|linkedin)\b/i;
 
 // The lexical floor: a control whose own label says one of these always asks.
@@ -77,7 +77,7 @@ function localRe(words) {
   return new RegExp(parts.join('|'), 'iu');
 }
 const LOCAL_FLOOR_RE = Object.fromEntries(Object.entries(LOCAL_FLOOR).map(([k, v]) => [k, localRe(v)]));
-const BROWSER_APPS = /\b(safari|chrome|chromium|firefox|edge|brave|arc|opera|vivaldi|orion|zen|webkit|akron browser)\b/i;
+const BROWSER_APPS = /\b(safari|chrome|chromium|firefox|edge|brave|arc|opera|vivaldi|orion|zen|webkit|librewolf|waterfox|epiphany|gnome web|falkon|konqueror|akron browser)\b|^web$/i;
 
 // Phrases with a risky word in them that change nothing for good.
 const HARMLESS = /\b(?:reset|clear|remove|discard)\s+(?:the\s+)?(?:zoom|view|filters?|formatting|format|search|selection|highlights?|sort(?:ing)?|styles?)\b|\b(?:text|number|date|file|paper|cell|paragraph)\s+format\b|\bformat\s+(?:text|cells?|painter|selection|paragraph|as)\b|\bshare\s+price\b|\bpost\s+date\b|\b(?:sort|order|filter|group)\s+by\b[^\n]*|\breply\s+count\b|\bsleep\s+(?:mode|timer)\b|\bpassword\s+(?:manager|settings)\b/gi;
