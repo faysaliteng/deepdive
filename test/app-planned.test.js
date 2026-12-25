@@ -56,3 +56,8 @@ test('planned: a live voice engine writes no plan lines, so it is told to send t
   const y = desk(); assert.ok(!/Nothing can be planned/.test((await y.job('hello')).context || '')); y.finish('Hello.'); await y.idle();
 });
 
+test('plans in the app: a file that cannot be read any more is said at the start, with the emergency mode and standby, until it is set up again', async () => {
+  const dir = fs.mkdtempSync(path.join(os.homedir(), 'planned-')); for (const f of ['schedule.bin', 'watch.bin', 'standby.bin']) fs.writeFileSync(path.join(dir, f), 'not to be read'); const said = (y) => y.events.filter((e) => e.kind === 'schedule' && e.text).map((e) => e.text).join('\n');
+  const s = createStore({ dir, cipher }); for (const k of ['watch', 'standby']) s.absent.read(k); s.schedule.read(); assert.deepStrictEqual(s.schedule.lost(), ['your planned jobs', 'the emergency mode', 'standby']); s.absent.write('watch', { config: {} }); assert.deepStrictEqual(s.schedule.lost(), ['your planned jobs', 'standby']);
+  const x = desk({ dir }); await rest(5); assert.match(said(x), /^What was saved for your planned jobs could not be read any more, so nothing of it is carried out\. Please set it up again\.$/); assert.ok(x.service.schedule.press({ action: 'add', x: { kind: 'remind', words: 'Tea', day: 'tomorrow', at: '08:00' } }).ok); await x.service.close(); const z = desk({ dir }); await rest(5); assert.strictEqual(said(z), ''); await z.service.close();
+});
