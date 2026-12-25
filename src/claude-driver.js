@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { LEFT, checksFor } = require('./human-check'); const { MANY, BY_HAND } = require('./marks');
+const { LEFT, checksFor } = require('./human-check'); const { MANY, BY_HAND } = require('./marks'); const { partSaid } = require('./wallet-rules');
 const RULES = `You are SwoopDive. You use the user's own computer for them: you see its screen and work with the real mouse and keyboard, in any app and any browser, through the swoopdive tools. Those are your only tools.
 - The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on. Two things are never guessed: which one of several is to be deleted, sent or paid for when neither the job nor the screen says it, and facts about the user (name, address, email, dates) that are nowhere to be found. Then do everything up to there, leave it open, and end the job with one short question for the first thing that is missing ("Which name does your son have in WhatsApp, or what is his number?"). One question at a time; the answer comes as the next job, and you go on where you are.
 - Be fast. Start with swoopdive_start and give it the first steps you already know (open an app, type, keys, clicks by name). Then use swoopdive_steps with as many steps as are clear, up to 20, and look only when you must see something new. Click by name.
@@ -78,7 +78,7 @@ function envFor(env, bin) {
 /** Pictures of the files the user gave, each with the words that say which one it is. */
 const pictured = (all) => (all || []).flatMap((p) => [{ type: 'text', text: p.label }, { type: 'image', source: { type: 'base64', media_type: p.mimeType || 'image/jpeg', data: p.data } }]);
 const describe = (s = {}) => ({
-  open: () => `open ${s.app || ''}`, type: () => (s.given === true || s.password ? 'type the password' : `type ${String(s.text || '').length} characters`), key: () => `${s.ms > 0 ? 'hold' : 'press'} ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
+  open: () => `open ${s.app || ''}`, type: () => (s.card != null || s.address != null ? `type the ${partSaid(s)}` : s.given === true || s.password ? 'type the password' : `type ${String(s.text || '').length} characters`), key: () => `${s.ms > 0 ? 'hold' : 'press'} ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
   scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `${s.hover ? 'rest on' : s.press > 0 ? 'hold' : 'click'} ${s.name || s.target || `${s.x} ${s.y}`}${s.hold ? ` holding ${s.hold}` : ''}`, drag: () => (s.smooth ? `drag ${s.x} ${s.y} through ${(s.path || []).length + 2} points` : Array.isArray(s.path) && s.path.length ? `drag ${s.x} ${s.y} through ${s.path.length} points` : 'drag'), look: () => 'look', yours: () => 'your turn',
   react: () => (s.combo ? `react with ${s.combo}` : 'react by itself'), turn: () => 'turn the view',
 }[s.action] || (() => String(s.action || 'step')))().slice(0, 80);
