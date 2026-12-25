@@ -77,3 +77,9 @@ test('watched places: in the helper, each thing that comes calls once, however l
 test('the moment: what stood there so many ms ago, with the ones before it, small and only as long as it is kept', { skip: !built }, () => {
   const show = (c, n) => Array.from({ length: n }, () => [{ x: 200, y: 100, w: 400, h: 200, c }]); const frames = [...show([200, 30, 30], 12), ...show([30, 160, 30], 12), ...show([30, 30, 200], 12), ...show([20, 20, 20], 6)]; const r = moves({ frames, dt: 40, past: { ago: 480, n: 3 } }); assert.ok(r.kept >= 4, String(r.kept)); const m = r.moment; assert.ok(m.other); assert.strictEqual(m.tiles.length, 3); assert.ok(m.tiles[0] > m.tiles[1] && m.tiles[1] > m.tiles[2]); assert.ok(m.width > 800 && m.jpeg.length > 1000); assert.strictEqual(moves({ frames, dt: 40, past: { ago: 0, n: 1 } }).moment.other, false);
 });
+
+test('watched places: the name of a rule goes to the helper beside the number of the request; the same name again replaces it, and the end of all of them leaves none', { skip: !built }, async () => {
+  const { createHelperClient } = require('../src/helper-client'); const { createMacNative } = require('../src/native-mac'); const { spawn } = require('child_process'); const helper = createHelperClient({ platform: 'darwin', binPath: HELPER, spawnFn: (f, args, o) => spawn(f, ['--play'], o) }); const n = createMacNative({ helper });
+  await helper.call('picture', { play: 'picture', words: [] }); const set = (id, x) => n.spots.set({ id, x, y: 50, combo: 'a', times: 5 }); for (const [id, x] of [['w1', 40], ['w2', 90], ['w1', 140]]) assert.ok((await set(id, x)).ok); assert.strictEqual((await n.spots.status(0)).on, 2);
+  await n.spots.clear('w1'); assert.strictEqual((await n.spots.status(0)).on, 1); await set('w3', 200); await n.spots.clear(); assert.strictEqual((await n.spots.status(0)).on, 0, 'nothing is left that could go off'); (helper.close || helper.stop || (() => {})).call(helper);
+});

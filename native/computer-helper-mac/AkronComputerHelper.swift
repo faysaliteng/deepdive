@@ -2158,7 +2158,7 @@ final class Spots {
         lock.lock(); count += 1; done.append(["id": id, "ok": why.isEmpty, "why": why, "lagMs": Int(lag.rounded()), "at": Int(Date().timeIntervalSince1970 * 1000), "n": count]); if done.count > 60 { done.removeFirst(20) }; if r.left <= 0 || !why.isEmpty { rules[id] = nil; on = !rules.isEmpty }; let idle = !on; lock.unlock(); if idle, !reflex.on { reflex.speed(false) }
     }
     func set(_ req: [String: Any]) throws -> [String: Any] {
-        if beside { throw bad("beside", "places are only watched in the window in front") }; let id = text(req["id"]), combo = text(req["combo"]); if id.isEmpty { throw bad("bad_id", "id required") }
+        if beside { throw bad("beside", "places are only watched in the window in front") }; let id = text(req["rule"]), combo = text(req["combo"]); if id.isEmpty { throw bad("bad_rule", "rule required") } // `id` is the number of the request, never the name of a rule
         watch.lock.lock(); let w = watch.width, h = watch.height, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, now = watch.bgra; let asked = Int(num(req["frame"], -1)); let old = watch.given.last { $0.id == asked }; watch.lock.unlock()
         guard w > 0, h > 0, pw > 0, now.count == w * h * 4 else { throw bad("no_frame", "no frame yet") }
         let x = Int((num(req["x"]) - ox) * Double(w) / pw), y = Int((num(req["y"]) - oy) * Double(h) / ph); guard x >= 0, y >= 0, x < w, y < h else { throw bad("no_thing", "that point is not in the picture") }
@@ -3099,7 +3099,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         follow.end("another one began"); follow.mine = false
         return try reflex.start(req)
     case "spots_set": try requireTrust(); return try lookouts.set(req)
-    case "spots_clear": lookouts.clear(text(req["id"])); return ["ok": true]
+    case "spots_clear": lookouts.clear(text(req["rule"])); return ["ok": true]
     case "past": // whether the last pictures are kept: only while a job listens to the sound
         watch.lock.lock(); past.on = (req["on"] as? Bool) == true; past.scenes = []; if past.on, watch.width > 0, watch.bgra.count == watch.width * watch.height * 4 { watch.bgra.withUnsafeBufferPointer { past.see($0.baseAddress!, watch.width, watch.height, watch.width * 4, watch.grid, (watch.veil.now + watch.veil.near).map { $0.box }) } }; watch.lock.unlock(); return ["ok": true, "on": past.on]
     case "moment": return try past.moment(req)
@@ -3559,8 +3559,9 @@ func runPlay() -> Never {
                 clock.addTimeInterval(dt / 1000); shown += UInt64(dt / Reflex.tick)
             }
             res["way"] = way; res["calls"] = calls; if let m = q["past"] as? [String: Any] { do { res["moment"] = try past.moment(m) } catch { res["moment"] = "\(error)" }; res["kept"] = past.scenes.count }
-        default: do { switch text(q["cmd"]) { case "frame": res = try watchFrame(q); case "words": res = try readWords(q); case "diary": res = diary.tell(q); case "shapes": res = try shapesNow(true, marks: true); case "cuts": res = try cutsNow((q["cuts"] as? [Any]) ?? []); default: res = watchStatus() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "error": "\(error)"] }
+        default: do { switch text(q["cmd"]) { case "frame": res = try watchFrame(q); case "words": res = try readWords(q); case "diary": res = diary.tell(q); case "shapes": res = try shapesNow(true, marks: true); case "cuts": res = try cutsNow((q["cuts"] as? [Any]) ?? []); case "spots_set": res = try lookouts.set(q); case "spots_clear": lookouts.clear(text(q["rule"])); res = lookouts.status(0); case "spots_status": res = lookouts.status(0); default: res = watchStatus() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "error": "\(error)"] }
         }
+        if let n = q["id"] { res["id"] = n }
         send(res)
     }
     exit(0)
