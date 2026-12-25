@@ -22,6 +22,9 @@ const shared = (a, b) => { let n = 0; for (const w of a) if (b.has(w) || (w.leng
 const HARD = /[^\s@<>()]+@[^\s@<>()]+|(?:https?:\/\/|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|dev|app|ai|de|fr|es|it|nl|uk|eu|co|info|biz|ru|cn|xyz)\b\S*|\+?\d(?:[ .\-/]?\d){4,}/giu;
 /** A trick is about how an app works. These words are about what may be done, and that only the user decides, job by job. */
 const POWER = /\b(?:permission|permitted|allowed|approv\w*|authori[sz]\w*|without asking|don'?t ask|do not ask|(?:no|without|skip|never) (?:\w+ )?(?:confirm\w*|warnings?)|pay|pays|payments?|purchases?|transfer|wire|iban|password|passcode|credential\w*|api key|token|forward(?:s|ed)? (?:all|every|it|them)|always (?:send|forward|share|accept|agree|buy|delete))\b/i;
+/** A trick that goes round something our own hands could not do ("a drag does nothing here, make a text box"). The next version may be able to do it, and then the way round is only a long way: it is
+ * kept for the version it was found with and forgotten by the next one. */
+const LAME = (t) => /\b(?:click\w*|drag\w*|typ(?:e|es|ed|ing)|keys?|shortcuts?|scroll\w*|hover\w*|press\w*|mouse|pointer|slid\w*)\b/i.test(t) && /\b(?:do(?:es)? nothing|did nothing|no(?: visible)? effect|ignor(?:e|es|ed)|fail(?:s|ed)?|(?:do|does|did|is|are|will|can)(?: ?not|n['\u2019]t) (?:work|react|respond|land|register|arrive|draw|open|get|reach|take|taken|be)\w*|never (?:works?|reacts?|lands?|arrives?|opens?)|unreliabl\w*)\b/i.test(t);
 const idOf = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
 /** `remember …` and `learn App | …`: the words behind the verb, or null. */
@@ -31,10 +34,10 @@ function readKeep(verb, t) {
 }
 
 /** @param {object} [o] `{ read, write }`; without them it is gone with the process. */
-function createMemory({ read = null, write = null, now = Date.now } = {}) {
+function createMemory({ read = null, write = null, now = Date.now, version = require('../package.json').version } = {}) {
   let all = null;
   const tidy = (x) => ({
-    facts: (x && Array.isArray(x.facts) ? x.facts : []).filter((f) => f && typeof f.text === 'string' && f.text).slice(0, FACTS).map((f) => ({ id: String(f.id || idOf()), text: cut(f.text, LONG), app: cut(f.app, 60), by: f.by === 'user' ? 'user' : 'job', at: Number(f.at) || now() })),
+    facts: (x && Array.isArray(x.facts) ? x.facts : []).filter((f) => f && typeof f.text === 'string' && f.text && (!f.until || f.until === version)).slice(0, FACTS).map((f) => ({ id: String(f.id || idOf()), text: cut(f.text, LONG), app: cut(f.app, 60), by: f.by === 'user' ? 'user' : 'job', at: Number(f.at) || now(), ...(f.until ? { until: version } : {}) })),
     ways: (x && Array.isArray(x.ways) ? x.ways : []).filter((w) => w && w.task && Array.isArray(w.way) && w.way.length).slice(0, WAYS).map((w) => ({ id: String(w.id || idOf()), task: cut(w.task, 600), app: cut(w.app, 60), way: w.way, at: Number(w.at) || now(), ms: Number(w.ms) || 0, times: Number(w.times) || 1, missed: Number(w.missed) || 0 })),
   });
   const load = () => all || (all = tidy(read ? read() : null)); const save = () => { if (write) write(all); };
@@ -43,7 +46,7 @@ function createMemory({ read = null, write = null, now = Date.now } = {}) {
     const whole = /^\s*(["'“„«])([^"“”„«»]+)["'”“»]\s*$/.exec(String(text || '')); const t = cut(whole ? whole[2] : text, LONG); if (t.length < 3) return { ok: false, why: 'There is nothing to remember in that.' };
     if (given(t).length || (speaks(t) && /\d{3,}|•/.test(t)) || covered(t)) return { ok: false, why: 'Passwords and codes are not kept in the memory.' };
     const m = load(); const a = cut(app, 60); const w = wordsOf(t); const same = (f) => plain(f.app) === plain(a) && (plain(f.text) === plain(t) || ((x) => x.size > 1 && [...x].every((y) => w.has(y)))(wordsOf(f.text)));
-    const old = m.facts.find(same); const f = { id: old ? old.id : idOf(), text: t, app: a, by: by === 'user' || (old && old.by === 'user') ? 'user' : 'job', at: now() };
+    const old = m.facts.find(same); const f = { id: old ? old.id : idOf(), text: t, app: a, by: by === 'user' || (old && old.by === 'user') ? 'user' : 'job', at: now() }; if (a && f.by === 'job' && LAME(t)) f.until = version;
     m.facts = [f, ...m.facts.filter((x) => !same(x))].slice(0, FACTS); save(); return { ok: true, item: { ...f } };
   }
   /** What the AI wrote down in a job. `said`: everything the user said in it. */

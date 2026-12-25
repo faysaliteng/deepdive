@@ -56,9 +56,11 @@ const BAN = /\b(?:not|never|don['’]?t|without|nicht|ohne|ne|pas|sans|sin|não|
 const ONLY = /^\W*(?:(?:please|now|ok|okay|yes|and|then|just|you can|great|perfect|good)\W+)*(?:send|submit|post|publish)(?:\s+(?:it|that|this|them|both|(?:the|my|this|that)\s+(?:mail|e-?mail|message|form|post|reply|answer|draft|application|order)))?(?:\W+(?:now|off|out|please|then|as it is|like that|like this|right away))*\W*$/i;
 const few = (t, n) => (CJK.test(t) ? t.length <= n * 4 : t.split(/\s+/).length <= n);
 
+/** "Send it" in languages in which the words on a button are others than the ones that are said. */
+const SEND_IT = /পাঠি(?:\u09df|\u09af\u09bc)ে\s?(?:দাও|দিন|দে|দেন)|পাঠাও|भेज\s?(?:दो|दीजिए|दीजिये|दें|दे)(?!\p{L})/u;
 /** Do these words of the user let it go out? `waits`: something is ready and they were asked. A short answer in a language that is not in the list is no yes here, it may be a no: what it means, the AI tells (LINES.yes). */
 function lets(words, { waits = false } = {}) {
-  const t = String(words || '').trim(); if (!t) return false; const sends = GOES.test(t);
+  const t = String(words || '').trim(); if (!t) return false; const sends = GOES.test(t) || SEND_IT.test(t);
   if (sends && BAN.test(t)) return false; if (ONLY.test(t)) return true; if (!waits) return sends && few(t, 3) && !/\b(?:send|submit|post|publish)\b/i.test(t);
   if (NO.test(t)) return sends && !/^\W*(?:not|don)/i.test(t); return sends || (YES.test(t) && few(t, 6));
 }
