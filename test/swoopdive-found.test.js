@@ -22,6 +22,10 @@ async function live({ openMs = 0, turnMs = 0, warm = false, stopAt, under = null
 test('found: a stop while the job is still starting ends it, and nothing is clicked', async () => {
   for (const [o, within] of [[{ openMs: 600, warm: true, stopAt: 60 }, 300], [{ turnMs: 600, stopAt: 60 }, 300], [{ openMs: 300, stopAt: 60 }, 600]]) { const r = await live(o); assert.strictEqual(r.stopped, true); assert.strictEqual(r.out.status, 'stopped'); assert.strictEqual(r.clicks, 0); assert.ok(r.ms < within, `${r.ms} ms`); assert.strictEqual(r.events.filter((k) => k === 'ended').length, 1); }
 });
+test('found: in a job that goes by notes from the internet, a button that deletes or shares stays unpressed; in every other job it is pressed', async () => {
+  for (const under of ['Share', 'Public gallery', 'Upgrade to Pro 49.00', 'Sign in']) { let r = await live({ stopAt: 700, under, more: { strange: () => true } }); assert.strictEqual(r.clicks, 0, under); assert.ok(r.events.includes('asks_first'), under); r = await live({ stopAt: 700, under, more: { strange: () => false } }); assert.strictEqual(r.clicks, 1, `${under}, an ordinary job`); }
+  assert.strictEqual((await live({ stopAt: 700, under: 'Next page', more: { strange: () => true } })).clicks, 1, 'an ordinary button');
+});
 test('found: “Ask first” reaches the hands through the way in that the app takes: a button that sends or buys stays unpressed until the yes', async () => {
   for (const [under, goes] of [['Send', 'send'], ['Place order', 'pay']]) {
     const asked = []; let r = await live({ stopAt: 700, under, more: { asksFirst: (g) => { asked.push(g); return true; } } }); assert.strictEqual(r.clicks, 0, under); assert.deepStrictEqual(asked, [goes]); assert.ok(r.events.includes('asks_first'));

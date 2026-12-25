@@ -47,7 +47,7 @@ const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
 const { signsIn, padOf, isCalculator } = require('./keypad');
-const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
+const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const stray = require('./stray'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides');
@@ -169,7 +169,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, fence = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, strange = null, fence = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
@@ -1279,6 +1279,11 @@ function createLiveLoop(deps = {}) {
       const goes = !a.hover && (asksFirst || saidBefore) ? sending.goesOut({ command: cmd, element: care && !(el && el.label) ? { label: care.word } : el, app: appInfo, focused, verdict }) : ''; const leave = goes && asksFirst ? asksFirst(goes) : false;
       if (leave === true) {
         auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'held', detail: { rule: 'asks-first', kind: goes } }); log({ kind: 'asks_first', cmd: safe }); emit({ type: 'swoopdive', kind: 'asks_first', runId: r.runId, goes, what: under || '' }); return finish({ ok: false, refused: true, reason: goes === 'pay' ? sending.HELD_PAY : sending.HELD, under });
+      }
+      // The notes of a stranger allow nothing: what the user has not spoken of waits for their yes (stray.js).
+      const odd = !leave && !a.hover && strange && strange() ? stray.strays({ command: cmd, element: care && !(el && el.label) ? { ...(el || {}), label: care.word } : el, focused, verdict, said: [r.words, ...(saidBefore ? saidBefore() : [])], says: (t, k) => partsOf(t).some((x) => says(x, k) && !bans(x, k)) }) : '';
+      if (odd) {
+        auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'held', detail: { rule: 'stranger', kind: odd } }); log({ kind: 'asks_first', cmd: safe, stray: odd }); emit({ type: 'swoopdive', kind: 'asks_first', runId: r.runId, goes: 'other', stray: odd, what: under || '' }); return finish({ ok: false, refused: true, reason: stray.HELD(odd), under });
       }
       if (r.tried && !(call.name === 'click' && el && el.frame && spot(el.frame) === r.tried)) r.tried = ''; // only two clicks in a row mean that nothing helped; the next page may have its field in the same place
       if (approvals === 'task' && verdict.rule === 'secure-field' && call.name === 'click' && el && el.frame && r.tried !== spot(el.frame)) {

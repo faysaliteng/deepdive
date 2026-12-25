@@ -64,7 +64,7 @@ function createService(o) {
     else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
   };
   /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
-  const heldBack = (e) => { if (busy) { busy.held = (e && e.goes) || 'send'; busy.rule = `ask first (${busy.held})`; } };
+  const heldBack = (e) => { if (busy && e && e.goes === 'other') { busy.rule = `a stranger's notes (${e.stray})`; return; } if (busy) { busy.held = (e && e.goes) || 'send'; busy.rule = `ask first (${busy.held})`; } };
   const watched = { onEvent: (e) => { step(e); if (e.kind === 'asks_first') heldBack(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
   /**
    * "Ask first": nothing is sent, submitted, posted, published, ordered or paid for before the user's yes. Whether they gave it is read from their own words here, not left
@@ -80,6 +80,8 @@ function createService(o) {
   const how = () => { const s = store.settings(); return busy && busy.away ? { ...s, approvals: 'task' } : s; };
   /** The talk without what was done for others while the user was away. What stands there was written by somebody else: it is never the user's yes, order or wish, however it is worded. */
   const own1 = () => talked().filter((x) => !x.away);
+  /** The job goes by notes from the internet, and the user has not said yes to anything in it yet. */
+  const strange = () => !!(busy && busy.strange && !(busy.sends && !busy.planned));
   const saidBefore = () => { if (busy && (busy.away || busy.planned)) return []; const all = own1().filter((x) => Date.now() - x.at < 3600000); return [...all.slice(all.map((x) => !!x.bought).lastIndexOf(true) + 1).flatMap((x) => [x.task, ...x.words]), ...(busy && busy.wants ? ['buy it'] : [])]; };
   /** What was held in this job and not let go after it. */
   const still = () => (busy.held === 'pay' ? (busy.bought ? '' : 'pay') : busy.sends ? '' : busy.held);
@@ -133,7 +135,7 @@ function createService(o) {
   const noted = createNoted({ core, memory, thinks: () => thinks(), learns, hide: (t) => hide(t), emit: (e) => emit(e) });
   const saidBy = (task, mine) => [task, ...(mine ? mine.words : []), ...own1().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n');
   function skilled(task) {
-    if (!desk || !busy || busy.away) return null; const mine = busy; const careful = (s) => { if (s && (s.from === 'file' || s.from === 'online')) mine.careful = true; };
+    if (!desk || !busy || busy.away) return null; const mine = busy; const careful = (s) => { if (s && (s.from === 'file' || s.from === 'online')) mine.careful = true; if (s && s.from === 'online') mine.strange = true; };
     const job = desk.forJob(task, { said: () => saidBy(task, mine), now1: () => ({ task: hide(task), words: mine.words, steps: mine.did }), used: careful }); careful(job.skill); const take = job.take.bind(job);
     return { ...job, take: async (k) => { const was = asking(); const r = await take(k); if (r && r.say && !was && asking()) r.say += `\n${sending.TOLD.ask}`; return r; } };
   }
@@ -142,7 +144,7 @@ function createService(o) {
     if (!learns()) return null; let n = 0; const mine = busy; if (mine && mine.planned) return { shut: true, told: memory.told(task, { lines: true }), known: memory.told(task), keep: () => ({ ok: false, why: 'nothing is learned from a planned job' }) }; if (mine && mine.away) return { shut: true, told: memory.told(mine.away.title), known: memory.told(mine.away.title), keep: () => ({ ok: false, why: 'while the user is away nothing is learned from what others write' }) };
     return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; if (r.ok && !k.lesson && !k.app && mine) mine.noted = true; return r; })(memory.keep({ ...k, text: hide(k.text) }, saidBy(task, mine), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
-  const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), asksFirst, saidBefore, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
+  const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -185,7 +187,7 @@ function createService(o) {
     if (!agent) {
       made = want;
       agent = core.createAgent({
-        realtime, approvals, asksFirst, saidBefore, files: known1, fence, humanChecks: captcha, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, approvals, asksFirst, saidBefore, strange, files: known1, fence, humanChecks: captcha, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
