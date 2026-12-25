@@ -29,7 +29,7 @@ const CHAT_APPS = /\b(mail|messages|slack|discord|telegram|whatsapp|signal|teams
 // The lexical floor: a control whose own label says one of these always asks.
 const FLOOR = [
   ['pay', /\b(pay|buy|purchase|checkout|check out(?! (?:the|our|my|your|this|these|how|what|new)\b)|(?:submit|send|make|confirm|complete|place) (?:(?:your|the|my|an?) )?(?:order|payment|money)|order now|subscribe|donate|transfer|withdraw|deposit|confirm payment|add to cart|complete purchase|upgrade plan)\b/i],
-  ['delete', /\b(delete|remove|trash|erase|empty trash|uninstall|move to bin|discard|clear all|reset|wipe|format|revoke|unsubscribe|cancel subscription|deactivate|close account)\b/i],
+  ['delete', /\b(delete|remove|trash|erase|empty (?:the )?(?:trash|(?:recycle |waste ?)?bin|recycling|wastebasket)|uninstall|move to (?:the )?(?:recycle )?bin|discard|clear all|reset|wipe|format|revoke|unsubscribe|cancel subscription|deactivate|close account)\b/i],
   ['send', /\b(send|reply|reply all|forward|submit|post|publish|tweet|share|invite)\b/i],
   ['credential', /\b(password|passcode|sign in|log in|login|signin|authenticate|verify identity|security code|2fa|two-factor|one-time|otp|passkey|credit card|card number|cvv|iban|routing|ssn|social security)\b/i],
   ['quit', /\b(quit|force quit|shut down|restart|log out)\b|^\W*sleep(?:\s+now)?\W*(?:(?:button|menu item|menu button|link|image|icon|group|text|static text|cell|pane|custom)\b.*)?$/i], // "Why sleep matters" is a title

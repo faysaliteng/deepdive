@@ -33,7 +33,7 @@
     <h1>What should SwoopDive do?</h1>
     <div id="yes" class="card" hidden>
       <h3>Your AI sees your screen</h3>
-      <p>While a job runs, SwoopDive sends pictures of your whole screen, and the words on it, to the AI you choose: for example Anthropic, OpenAI or Google. They can show private things, of you or of others, so close what the AI must not see. Password fields are blacked out. With a model on your own computer nothing leaves it. SwoopDive's maker gets nothing.</p>
+      <p>While a job runs, SwoopDive sends pictures of your whole screen, and the words on it, to the AI you choose: for example Anthropic, OpenAI or Google. They can show private things, of you or of others, so close what the AI must not see. Password fields are blacked out. With a model that runs on your own computer nothing leaves it; the cloud models in Ollama run on Ollama's servers. SwoopDive's maker gets nothing.</p>
       <p>The AI decides what is clicked and typed, and it can make mistakes. You can take your yes back in Settings. <a href="https://swoopdive.com/privacy.html" target="_blank" rel="noreferrer">Privacy</a></p>
       <button class="main" id="say-yes">Yes, my AI may see my screen while a job runs</button>
     </div>
@@ -66,7 +66,7 @@
 
   <section id="ai" hidden>
     <h1>AI and keys</h1>
-    <p>A job in plain words needs an AI. Use Claude Code or another command-line program with your plan, such as Codex or Grok, a key of any AI service, or a model that runs on this computer. The service you choose receives the words on your screen and pictures of it while a job runs. With a model on this computer nothing leaves it.</p>
+    <p>A job in plain words needs an AI. Use Claude Code or another command-line program with your plan, such as Codex or Grok, a key of any AI service, or a model that runs on this computer. The service you choose receives the words on your screen and pictures of it while a job runs. With a model that runs on this computer nothing leaves it; the cloud models in Ollama run on Ollama's servers.</p>
     <div id="claude-code" class="card"></div>
     <div id="plans"></div>
     <div id="providers"></div>
@@ -92,7 +92,7 @@
     <p>Claude looks at the screen and gives each step itself. This needs no key: it is part of your Claude plan. The pictures become part of your conversation with Claude.</p>
     <div class="card"><h3>Claude Desktop</h3><p id="claude-state"></p><div class="row"><button class="main" id="connect">Connect</button><button id="disconnect" hidden>Disconnect</button></div></div>
     <div class="card"><h3>Claude Code</h3><p>Paste this line in a terminal:</p><pre id="claude-line" tabindex="0"></pre><button id="copy">Copy</button></div>
-    <p class="soft" id="claude-mac" hidden>On a Mac, Claude needs Accessibility and Screen Recording too, in System Settings, under Privacy &amp; Security.</p>
+    <p class="soft" id="claude-mac" hidden>On a Mac, Claude needs Accessibility (in macOS 27: Device Control and Data Access) and Screen Recording too, in System Settings, under Privacy &amp; Security.</p>
   </section>
 
   <section id="access" hidden>

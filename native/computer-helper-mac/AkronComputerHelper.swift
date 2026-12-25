@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.21.0" // 1.21.0: a stream that ends by itself (locked screen, sleeping display, the user, the permission) says so and gives no picture of before; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture and whose words are left out. 1.20.0: a tree asks for the actions of an element only where they say something new, and the page of an Electron program is asked for every five seconds and not with every question. 1.19.0: the keys of the number pad; `real`, modifiers pressed for a program that draws itself while the person works beside it. 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.21.0" // 1.21.0: a stream that ends by itself (locked screen, sleeping display, the user, the permission) says so and gives no picture of before; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture and whose words are left out. 1.20.1: a window that only floats where menus do (SwoopDive's own box) is no open menu, so no click waits for it to close. 1.20.0: a tree asks for the actions of an element only where they say something new, and the page of an Electron program is asked for every five seconds and not with every question. 1.19.0: the keys of the number pad; `real`, modifiers pressed for a program that draws itself while the person works beside it. 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -576,7 +576,11 @@ func dockApp(_ p: CGPoint) -> URL? {
     return axAttr(el, kAXURLAttribute) as? URL
 }
 
-func openMenuWindows() -> [ScreenWindow] { windowsNow().filter { $0.layer == 101 && $0.box.width > 20 && $0.box.height > 12 } }
+/// Menus stand in a layer of their own, and so does whatever wants to float above everything: SwoopDive's own box (the program that started this one), or a bar of somebody else. Those do not close when
+/// something is chosen. One that stayed where it was through a whole wait is known from then on.
+let mother = getppid()
+var floats = Set<Int>()
+func openMenuWindows() -> [ScreenWindow] { windowsNow().filter { $0.layer == 101 && $0.box.width > 20 && $0.box.height > 12 && $0.pid != mother && !floats.contains($0.id) } }
 
 let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
 func symbol<T>(_ name: String, _ type: T.Type) -> T? {
@@ -1417,6 +1421,10 @@ final class WatchOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), stride = CVPixelBufferGetBytesPerRow(pb)
         let p = base.assumingMemoryBound(to: UInt8.self)
         if reflex.on { reflex.see(p, w, h, stride, shown: ((CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first?[.displayTime] as? UInt64) ?? mach_absolute_time()) }
+        keep(p, w, h, stride)
+    }
+    /// The new picture, and where hidden windows are in it.
+    func keep(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int) {
         let g = lumaGrid(p, w, h, stride), hidden = veil.look()
         watch.lock.lock(); defer { watch.lock.unlock() }
         if !over.isEmpty { return } // a late one, of before the end
@@ -2729,7 +2737,11 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         let menus = openMenuWindows(), onMenu = menus.contains { $0.box.contains(point(req)) }
         clickAt(point(req), button: mouseButton(text(req["button"])), clicks: Int(num(req["clicks"], 1)), press: num(req["pressMs"], 0))
         // A menu blinks and fades after a choice, and until it is gone it swallows the next click. A submenu opening is the end of the wait too.
-        if onMenu { for _ in 0..<35 { let now = openMenuWindows(); if now.isEmpty || now.count > menus.count { break }; sleepMs(16) } }
+        if onMenu {
+            var over = false
+            for _ in 0..<35 { let now = openMenuWindows(); if now.isEmpty || now.count > menus.count { over = true; break }; sleepMs(16) }
+            if !over { let still = Set(openMenuWindows().map { $0.id }); if floats.count > 200 { floats = [] }; for w in menus where still.contains(w.id) { floats.insert(w.id) } }
+        }
         return ["ok": true]
     case "shapes":
         if let q = req["page"] as? [String: Any] { steeredPage = num(q["pid"]) > 0 ? Reflex.pageAt(pid_t(Int(num(q["pid"]))), CGPoint(x: num(q["x"]), y: num(q["y"]))) : nil }
@@ -3171,6 +3183,16 @@ func runPlay() -> Never {
         case "cost": // how many ms the search takes with the windows that are open here, without and with one of them to be hidden; nothing of them is told
             var ms: [Double] = []; veil.begin(q, out: []); for _ in 0..<301 { let t = DispatchTime.now().uptimeNanoseconds; _ = veil.look(); ms.append(Double(DispatchTime.now().uptimeNanoseconds - t) / 1e6) }
             let first = ms.removeFirst(); ms.sort(); res["first"] = first; res["median"] = ms[150]; res["most"] = ms[285]; res["windows"] = windowsNow(clear: true).count; res["found"] = veil.look().now.count
+        case "screen": // a white picture as large as the main screen, with the windows that are open here: how much of what is given of it is black, and how much belongs to the windows to be hidden
+            let b = CGDisplayBounds(CGMainDisplayID()), w = Int(b.width / 2), h = Int(b.height / 2); let white = [UInt8](repeating: 255, count: w * h * 4)
+            veil.begin(q, out: []); watch.pointsW = b.width; watch.pointsH = b.height; watch.originX = b.minX; watch.originY = b.minY; watch.fps = 10
+            if #available(macOS 12.3, *) { white.withUnsafeBufferPointer { WatchOutput().keep($0.baseAddress!, w, h, w * 4) } }
+            if let f = try? watchFrame(["quality": 0.9]), let jpeg = Data(base64Encoded: text(f["jpeg"])), let c = NSBitmapImageRep(data: jpeg)?.cgImage {
+                let W = c.width, H = c.height; var px = [UInt8](repeating: 0, count: W * H * 4), black = 0, there = 0, n = 0
+                px.withUnsafeMutableBytes { m in CGContext(data: m.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.draw(c, in: CGRect(x: 0, y: 0, width: W, height: H)) }
+                for y in stride(from: 2, to: H, by: 4) { for x in stride(from: 2, to: W, by: 4) { n += 1; if px[(y * W + x) * 4] < 40 { black += 1 }; let at = CGPoint(x: b.minX + (Double(x) + 0.5) * b.width / Double(W), y: b.minY + (Double(y) + 0.5) * b.height / Double(H)); if watch.veil.near.contains(where: { $0.box.contains(at) }) { there += 1 } } }
+                res["black"] = Double(black) / Double(n); res["there"] = Double(there) / Double(n); res["hidden"] = ((f["hidden"] as? [String]) ?? []).count
+            }
         case "over": watch.lock.lock(); streamOver(text(q["why"])); watch.lock.unlock()
         default: do { switch text(q["cmd"]) { case "frame": res = try watchFrame(q); case "words": res = try readWords(q); case "diary": res = diary.tell(q); case "shapes": res = try shapesNow(true, marks: true); case "cuts": res = try cutsNow((q["cuts"] as? [Any]) ?? []); default: res = watchStatus() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "error": "\(error)"] }
         }

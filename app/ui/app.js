@@ -81,7 +81,7 @@ function draw() {
       el('div', { className: 'row' }, using ? '' : button('Use this one', () => act('set', { backend: b }), 'main'), button('Test', (e) => trial(e.target, 'testKey', { backend: b }, NAMES[b])), button('Remove key', () => act('removeKey', { backend: b }, 'The key is removed from this computer.'))));
   });
   const others = S.services.map((x) => {
-    const using = S.who === 'service' && s.service === x.id; const about = [x.own === 'here' ? 'on this computer' : x.own === 'near' ? 'in your network' : '', x.key.saved ? `key ends in ${x.key.end}` : 'no key', `${x.format === 'anthropic' ? 'Anthropic' : 'OpenAI'} format`].filter(Boolean).join(' · ');
+    const using = S.who === 'service' && s.service === x.id; const about = [x.own === 'here' ? 'on this computer' : x.own === 'cloud' ? 'runs on Ollama’s servers' : x.own === 'near' ? 'in your network' : '', x.key.saved ? `key ends in ${x.key.end}` : 'no key', `${x.format === 'anthropic' ? 'Anthropic' : 'OpenAI'} format`].filter(Boolean).join(' · ');
     return card(x.name, about, using, modelOf(x, using).node, x.sees ? '' : el('p', { className: 'soft', textContent: 'This model does not see pictures. It works from the names and words on the screen, so jobs with drawings, photos or videos are not for it.' }), x.own === 'near' ? el('p', { className: 'soft', textContent: 'The way to this address is not encrypted. Use it only in a network you trust.' }) : '',
       el('div', { className: 'row' }, using ? '' : button('Use this one', () => act('useService', { id: x.id }), 'main'), button('Test', (e) => trial(e.target, 'testService', { id: x.id }, x.name)), button('Remove', () => act('removeService', { id: x.id }, 'The address and its key are removed from this computer.'))));
   });
@@ -291,7 +291,7 @@ $('ai-form').addEventListener('submit', async (e) => {
 $('find-local').addEventListener('click', async () => {
   const b = $('find-local'); b.disabled = true; b.textContent = 'Looking…'; const r = await api.call('findLocal'); b.disabled = false; b.textContent = 'Find AI on this computer'; const found = (r && r.found) || [];
   if (!found.length) note('No AI server answers on this computer. Start Ollama, LM Studio or another one, switch its server on, then look again.', true);
-  $('found').replaceChildren(...found.map((x) => el('li', {}, el('div', {}, x.name, el('small', { textContent: x.models.length ? `${x.models.length === 1 ? '1 model' : `${x.models.length} models`}: ${x.models.slice(0, 4).join(', ')}${x.models.length > 4 ? '…' : ''}` : 'It runs, but it has no model that writes text.' })),
+  $('found').replaceChildren(...found.map((x) => el('li', {}, el('div', {}, x.name, el('small', { textContent: x.models.length ? `${x.models.length === 1 ? '1 model' : `${x.models.length} models`}: ${x.models.slice(0, 4).map((m) => ((x.cloud || []).includes(m) ? `${m} (runs on Ollama’s servers)` : m)).join(', ')}${x.models.length > 4 ? '…' : ''}` : 'It runs, but it has no model that writes text.' })),
     x.models.length ? button('Choose', () => { picked = true; choose(x.id, { url: x.url, model: x.models[0] }); $('ai-model').scrollIntoView({ block: 'center' }); }, 'main') : '')));
 });
 
