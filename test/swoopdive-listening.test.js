@@ -1,7 +1,7 @@
 'use strict';
 require('./helpers/seal');
 /** A job that listens along: what a prepared line answers to, what the AI is told, and when. The ear is made up. */
-const test = require('node:test'); const assert = require('node:assert'); const { createListening, meets, readWords, speaksOfSound } = require('../src/listening');
+const test = require('node:test'); const assert = require('node:assert'); const { createListening, meets, readWords, namesIn, speaksOfSound } = require('../src/listening');
 const rest = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 function ear() { const x = { starts: 0, stops: 0, able: () => true, async start(o) { x.starts++; x.o = o; return { ok: true }; }, async stop() { x.stops++; } }; return x; }
 
@@ -10,6 +10,19 @@ test('listening: a prepared line answers to its words, in any of the ways they a
   assert.strictEqual(hit('pause | halt', 'Halt!'), 1); assert.strictEqual(hit('Priya + pause', 'Pause, Priya.'), 1); assert.strictEqual(hit('Priya + pause', 'Prya, pause please.'), 1); assert.strictEqual(hit('Priya + pause', 'Tom, pause.'), 0); assert.strictEqual(hit('next', 'Next. Next one, next.'), 3);
   for (const t of ["Don't pause, Priya.", 'Priya, never pause there.', 'If I say pause, Priya, wait.', 'He said pause, Priya.', 'Bitte nicht pause, Priya.']) { const m = meets(r('Priya + pause'), t); assert.strictEqual(m.hits, 0, t); assert.ok(m.unsure, t); } assert.strictEqual(hit('pause', "Don't worry. Pause!"), 1); assert.strictEqual(hit('Priya + pause', 'No, pause, Priya!'), 1, 'no with a comma is a call'); assert.strictEqual(hit('left without right', 'left, no, right'), 0);
   assert.strictEqual(hit('volume', 'turn the vol', false), 0); assert.strictEqual(hit('pause', 'Pause', false), 0, 'the last word may still go on'); assert.strictEqual(hit('pause', 'Pause it', false), 1); assert.strictEqual(hit('5 | five', 'number five'), 1); assert.strictEqual(hit('5', '15'), 0); assert.strictEqual(hit('暂停', '请暂停一下'), 1); assert.strictEqual(readWords('  '), null);
+});
+
+test('listening: a prepared line is not for what somebody else is told by name, nor for a thing that is called like the word', () => {
+  const known = [...namesIn('You are Kim. Pause when the voice says so.'), 'left', 'right']; assert.deepStrictEqual(known.slice(0, 1), ['kim']); const m = (rule, text, whole = true) => meets(readWords(rule), text, whole, known);
+  for (const [rule, t] of [['pause', 'Pause!'], ['pause', 'Kim, pause.'], ['pause', 'Kim pause'], ['pause', 'Okay, pause now.'], ['pause', 'Hey Kim, pause!'], ['pause', 'Please pause.'], ['pause', 'You can pause now.'], ['right', 'Left, right.'], ['right', 'Turn left, then right.'], ['left', 'To the left.'], ['Omar + pause', 'Omar, pause!'], ['next pause', 'The next pause.'], ['pause', 'Thank you. Now pause.']]) assert.deepStrictEqual(m(rule, t), { hits: 1, unsure: false }, `${rule}: ${t}`);
+  for (const [rule, t] of [['pause', 'Omar, pause!'], ['pause', 'Omar pause'], ['pause', 'Hey Omar, pause!'], ['left', 'Omar, go left.'], ['pause', 'The next pause is at noon.'], ['pause', 'Last pause before the summit.'], ['pausa', 'La próxima pausa.']]) assert.deepStrictEqual(m(rule, t), { hits: 0, unsure: true }, `${rule}: ${t}`);
+  assert.deepStrictEqual(namesIn('Du bist Priya, und du heißt Kim. You are the second player. Tu es Omar.'), ['priya', 'kim', 'omar']); assert.strictEqual(m('pause', 'Omar, pause', false).hits, 0, 'not while they still speak either');
+});
+
+test('listening: what is still open comes again with what stood there before and after, three times at most, and not once it is done', async () => {
+  const e = ear(); let t = 50000; const asked = []; const l = createListening({ ear: e, now: () => t, around: async (since) => { asked.push(since); return { data: 'REVG', before: 1, after: 2, other: true }; } }); await l.start(); const say = async (text) => { e.o.onSpeech(true, t); e.o.onPiece({ text }); await l.take(); }; assert.strictEqual(await l.owed(), null, 'nothing was said'); await say('Take the next one.'); t += 6000;
+  const o = await l.owed(); assert.deepStrictEqual(asked, [50000]); assert.strictEqual(o.pic.data, 'REVG'); assert.match(o.said, /Still open.*“Take the next one\.” 6\.0 s ago.*2 is the moment.*the one before it is 1; 3 to 4 came after it\..*do it now/); await l.owed(); await l.owed(); assert.strictEqual(await l.owed(), null, 'three times'); await say('And this one.'); assert.match((await l.owed()).said, /And this one/); l.settle(); assert.strictEqual(await l.owed(), null, 'done');
+  l.rule({ id: 'a', any: [['next']], not: [], left: 1, says: 'key right' }); await say('Next.'); assert.strictEqual(await l.owed(), null, 'its own line did it'); await say('Hello.'); t += 100000; assert.strictEqual(await l.owed(), null, 'long gone'); await l.stop();
 });
 
 test('listening: an order that speaks of the sound is known, another is not', () => {
@@ -29,7 +42,7 @@ test('listening: who goes on after a pause is heard once more, whole; who waits 
 });
 
 test('listening: what was on the screen when they began to speak goes along as a picture, once, and it is said what it shows', async () => {
-  const e = ear(); let t = 50000; let asked = null; const l = createListening({ ear: e, now: () => t, moment: async (since) => { asked = since; return { text: '', pic: { data: 'QUJD', before: 2, other: true } }; } }); await l.start(); e.o.onSpeech(true, 49800); await rest(); assert.strictEqual(asked, 49800, 'the moment of the sound, not of the news of it'); e.o.onPiece({ text: 'Take that one.' }); const told = await l.take(); assert.match(told, /the last one of the 3 in it/); assert.strictEqual(l.picture().data, 'QUJD'); assert.strictEqual(l.picture(), null);
+  const e = ear(); let t = 50000; let asked = null; const l = createListening({ ear: e, now: () => t, moment: async (since) => { asked = since; return { text: '', pic: { data: 'QUJD', before: 2, other: true } }; } }); await l.start(); e.o.onSpeech(true, 49800); await rest(); assert.strictEqual(asked, 49800, 'the moment of the sound, not of the news of it'); e.o.onPiece({ text: 'Take that one.' }); const told = await l.take(); assert.match(told, /each with its number: 3 is the moment in which they began to say it, so “this” and “that” are 3, and the one before it is 2\./); assert.strictEqual(l.picture().data, 'QUJD'); assert.strictEqual(l.picture(), null);
 });
 
 const tone = (at, n) => ({ at, tone: n, fresh: false }); const tuneAt = (from, up, k, l) => l.map((n, i) => tone(from + i * 300 * k, n + up));

@@ -763,7 +763,7 @@ function createLiveLoop(deps = {}) {
       if (!engine) return unknown;
       let text = ''; let snap = null;
       try { const v = known || await engine.see({ app: r.app || undefined }); if (!known) r.lastView = { v, at: now(), actions: r.actions }; text = String(v.text || ''); snap = v.snapshot; } catch (_) { return unknown; }
-      if (expected && snap && gate.isBrowser(snap.app)) text = withoutKeyButton(text, snap);
+      if (expected && snap && gate.isBrowser(snap.app)) text = withoutKeyButton(inFront(text, snap), snap);
       const plain = (x) => String(x).replace(/[\s.,'\u2019\u00a0\u202f\u200b-\u200f\u2066-\u2069]/g, '').toLowerCase();
       // Element ids and frames of the listing are not screen text.
       const seen = plain(screenText(text));
@@ -868,7 +868,8 @@ function createLiveLoop(deps = {}) {
       return near(e.v) ? { ok: true } : { ok: false, reason: `the slider stands at ${e.value} now, not at ${a.value}` };
     };
     /** The words and controls of the last look, to tell later what has come up since. */
-    const wordsNow = () => new Set((((r.lastView && r.lastView.v && r.lastView.v.snapshot) || {}).elements || []).filter((e) => e.label && /text|heading|button|link|alert|dialog/.test(e.kind) && !/field|area/.test(e.kind)).map((e) => String(e.label)));
+    const viewNow = () => (r.lastView && r.lastView.v && r.lastView.v.snapshot) || {};
+    const wordsNow = () => { const up = abovePage(viewNow(), r.appInfo); return new Set((viewNow().elements || []).filter((e) => e.label && !up(e) && !up.behind(e) && /text|heading|button|link|alert|dialog/.test(e.kind) && !/field|area/.test(e.kind)).map((e) => String(e.label))); };
     /**
      * An entry of an open list that lies past the edge of the screen, as in a long list of times: the list is rolled until it is in view, as a person
      * does. The wheel does it where SwoopDive has the real pointer; an open menu does not listen to a wheel of its own pointer, but it goes to the entry whose first letters are typed.
@@ -1072,7 +1073,7 @@ function createLiveLoop(deps = {}) {
           // Between steps nobody has seen the screen yet: there it is the next change that counts, and the time asked for.
           const between = !!(call.chained || a.quick || r.blind); const goesOn = !!(call.chained || a.quick); // before a picture the screen is let come to rest anyway
           if (a.text) {
-            const want = String(a.text).slice(0, 200); const t1 = now(); const limit = Math.max(200, Math.min(120000, Number(a.ms) || 5000)); let there = false; let k = 0; const slow = limit > 15000 && !a.gone; const said = () => String((r.lastView && r.lastView.v && r.lastView.v.text) || ''); let first = null; let last = ''; let since = t1; let other = false; let still = false; const again = r.waitedFor === want; r.waitedFor = null; const prior = again ? wordsNow() : r.wordsWere || wordsNow(); r.wordsWere = null; let fresh = false; if (slow) label(`Here: Waiting: ${a.gone ? 'until this is over: ' : ''}${want.slice(0, 40)}`);
+            const want = String(a.text).slice(0, 200); const t1 = now(); const limit = Math.max(200, Math.min(120000, Number(a.ms) || 5000)); let there = false; let k = 0; const slow = limit > 15000 && !a.gone; const said = () => { const up = abovePage(viewNow(), r.appInfo); return up.page ? viewNow().elements.filter((e) => !up(e) && !up.behind(e)).map((e) => `${e.kind} ${e.label || ''} ${e.value || ''} ${Math.round((e.center || {}).x)},${Math.round((e.center || {}).y)}`).join('\n') : String((r.lastView && r.lastView.v && r.lastView.v.text) || ''); }; let first = null; let last = ''; let since = t1; let other = false; let still = false; const again = r.waitedFor === want; r.waitedFor = null; const prior = again ? wordsNow() : r.wordsWere || wordsNow(); r.wordsWere = null; let fresh = false; let turns = 0; const loads = async () => { if (now() - turns < 700) return true; if (!(await topMoves(watcher, r.lastView && r.lastView.v && r.lastView.v.snapshot, r.appInfo, sleep))) return false; turns = now(); return true; }; if (slow) label(`Here: Waiting: ${a.gone ? 'until this is over: ' : ''}${want.slice(0, 40)}`);
             for (;;) {
               there = !(await notOnScreen('', want, null, { read: k++ % 4 === 3 })).length; if (a.gone && !there && k % 4) there = !(await notOnScreen('', want, null, { read: true })).length;
               // The browser's own question ("Save your password?") is not the page that is waited for.
@@ -1086,9 +1087,9 @@ function createLiveLoop(deps = {}) {
               const empty = emptyPage(r.lastView && r.lastView.v, r.appInfo); if (empty) since = now();
               if (!a.gone && !slow && (v !== first || fresh) && now() - since >= 1000) { other = true; break; }
               // Where nothing at all moves, nothing is on its way: that is told soon. Whoever asks for the same words once more waits the whole time.
-              if (!a.gone && !slow && !again && now() - t1 >= 2200) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 2200) { still = true; r.waitedFor = want; break; } }
+              if (!a.gone && !slow && !again && now() - t1 >= 2200) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 2200 && !(await loads())) { still = true; r.waitedFor = want; break; } }
               // Something moves all the time, but no word has changed: a ball that rolls on brings no words.
-              if (!a.gone && !slow && !again && now() - since >= 3500) { r.waitedFor = want; other = v !== first; still = !other; break; }
+              if (!a.gone && !slow && !again && now() - since >= 3500 && !(await loads())) { r.waitedFor = want; other = v !== first; still = !other; break; }
               { const st = now() - t1 < 20000 ? await watcher.status() : null; await sleep(st && st.stillMs < 400 ? 30 : now() - t1 < 5000 ? 100 : now() - t1 < 20000 ? 300 : 1000); } // a long wait costs the computer next to nothing
             }
             if (slow) label('');
@@ -1722,7 +1723,7 @@ function createLiveLoop(deps = {}) {
     /** What was made ready and went off by itself since this was asked last. */
     r.wentOff = () => (r.lookouts ? r.lookouts.news.splice(0) : []); r.unready = () => { if (r.armed) r.armed.clear(); const x = r.lookouts; r.lookouts = null; if (x && native.spots) return native.spots.clear().catch(() => null); return null; };
     /** What was on the screen so many ms ago, and what stood there before it: for words that are spoken while it changes. Password fields are black in it, where they are and where they were. */
-    r.moment = async (o) => { if (!native.moment || !stillGood() || r.held || r.dark || (purse && purse.typed())) return null; const m = await native.moment({ ago: o.ago, n: o.n, mask: [...(r.masks || new Map()).values()].flat().slice(0, 40) }).catch(() => null); return m && m.ok && m.jpeg ? m : null; }; r.keepPast = (on) => (native.past ? native.past(on).catch(() => null) : null);
+    r.moment = async (o) => { if (!native.moment || !stillGood() || r.held || r.dark || (purse && purse.typed())) return null; const m = await native.moment({ ago: o.ago, n: o.n, after: o.after, strip: o.strip, label: o.label, mask: [...(r.masks || new Map()).values()].flat().slice(0, 40) }).catch(() => null); return m && m.ok && m.jpeg ? m : null; }; r.keepPast = (on) => (native.past ? native.past(on).catch(() => null) : null);
     async function arm(a, { pt, to, el, appInfo, under, fr }) {
       if (purse && purse.typed()) return { ok: false, reason: CARD_STANDS, under };
       if (to) return lookout(a, { pt, to, el, appInfo, under, fr });
@@ -2096,10 +2097,36 @@ const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).f
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
 /** The button that leaves a browser's question unanswered. */
+const pageIn = (all) => (all || []).filter((e) => /^(web area|document)$/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150).sort((a, b) => b.frame.w * b.frame.h - a.frame.w * a.frame.h)[0];
+/** What stands above the page of a browser's front window: the browser's own buttons and tabs, no words of the page. */
+function abovePage(snap, app) {
+  const page = isBrowser(app) ? pageIn(snap && snap.elements) : null; const f = page ? frontWindow(snap) : 0;
+  const up = ((snap && snap.windows) || []).filter((w) => w.popup).map((w) => w.n);
+  return Object.assign((e) => !!page && !!e.center && e.center.y < page.frame.y && (!f || !e.windowIndex || e.windowIndex === f), { page, behind: (e) => !!f && !!e.windowIndex && e.windowIndex !== f && !up.includes(e.windowIndex) });
+}
+/** The listing of a browser without its windows behind: a word that stands in one of them is no word of the page that is waited for. */
+function inFront(text, snap) {
+  const f = frontWindow(snap); if (!f) return text; const has = frontWindows(snap).has;
+  return String(text).split('\n').filter((l) => { const m = /\) w(\d+)(?= |$)/.exec(l); return !m || has({ windowIndex: Number(m[1]) }); }).join('\n');
+}
 /** A browser whose page has no thing with words on it: white, while the page is on its way. */
 function emptyPage(v, app) {
-  if (!isBrowser(app)) return false; const all = ((v && v.snapshot) || {}).elements || []; const page = all.filter((e) => /^(web area|document)$/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150).sort((a, b) => b.frame.w * b.frame.h - a.frame.w * a.frame.h)[0];
+  if (!isBrowser(app)) return false; const all = ((v && v.snapshot) || {}).elements || []; const page = pageIn(all);
   return !!page && !all.some((e) => e !== page && e.center && String(e.label || e.value || '').trim() && !/^(web area|document|window)$/.test(e.kind) && e.center.x >= page.frame.x && e.center.x <= page.frame.x + page.frame.w && e.center.y >= page.frame.y && e.center.y <= page.frame.y + page.frame.h);
+}
+/** What Safari calls that button while it loads, in each of its languages. */
+const STOPS_LOADING = new Set('atura la càrrega de la pàgina.|avbryt inläsning av den här sidan|berhenti memuat halaman ini|bu sayfanın yüklenmesini durdur|detener la carga de esta página|dừng tải trang này|interrompe l’apertura di questa pagina|interrompre le chargement de cette page|laden dieser seite beenden|lopeta sivun lataaminen|oldal betöltésének leállítása|opriți încărcarea acestei pagini|parar de carregar esta página.|parar o carregamento desta página|pozwala zatrzymać wczytywanie tej strony.|stop het laden van deze pagina|stop indlæsning af denne side|stop loading this page|stopp innlasting av denne siden|ustavi nalaganje te strani|zastaví načítavanie tejto stránky|zastaví načítání této stránky|zaustavi učitavanje ove stranice|διακοπή φόρτωσης αυτής της σελίδας|зупинити завантаження цієї сторінки|остановить загрузку этой страницы|הפסקת טעינת עמוד זה|إيقاف تحميل هذه الصفحة|यह पृष्ठ लोड करना रोकें|เลิกโหลดหน้าเว็บนี้|このページの読み込みを中止します|停止加载此页面|停止載入此網頁|이 페이지의 로드를 중단합니다'.split('|').map((x) => x.normalize('NFC')));
+/**
+ * Whether a browser is still fetching a page. While the server says nothing the old page stands there without a change. In Safari the
+ * button that loads it again says "Stop" for that time; in Chrome and Edge only the small circle in the tab turns, too small to
+ * count as a change of the screen: so the strip above the page is looked at by itself.
+ * With the keyboard in that strip nothing is concluded, because the cursor blinks there.
+ */
+async function topMoves(watcher, snap, app, sleep) {
+  const w = snap && snap.windowFrame; if (!isBrowser(app) || !w || !(w.w > 200) || !(w.h > 200)) return false; const page = pageIn(snap.elements); const up = abovePage(snap, app);
+  if ((snap.elements || []).some((e) => e.kind === 'button' && e.label && up(e) && STOPS_LOADING.has(String(e.label).normalize('NFC').trim().toLowerCase()))) return true;
+  const h = Math.round(Math.min(180, Math.max(40, page ? page.frame.y - w.y : 100))); const f = snap.focus && snap.focus.frame; if (f && !/^(web area|document|window)$/.test(snap.focus.kind || '') && f.y + f.h / 2 < w.y + h) return false;
+  let was = null; try { for (let i = 0; i < 3; i++) { const pic = await watcher.frame({ quality: 0.9, region: { x: w.x, y: w.y, w: w.w, h } }); const is = pic && pic.jpeg ? Buffer.from(pic.jpeg, typeof pic.jpeg === 'string' ? 'base64' : undefined) : null; if (!is) return false; if (was && !was.equals(is)) return true; was = is; if (i < 2) await sleep(80); } } catch (_) {} return false;
 }
 const SURFACE = /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/;
 /** The same said otherwise, and the cross of the small window. */

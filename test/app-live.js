@@ -16,7 +16,8 @@ exports.start = async ({ app, win, service, store }) => {
     await js("fill({ task: 'open Calculator, wait 2 s, type 12*34, press return' }); $('run').click()"); await sleep(1000);
     for (let i = 0; i < 120 && service.busy(); i++) await sleep(500);
     const past = store.jobs().past[0]; say(`job: ${past && past.status}, ${past && past.message} ${past && past.ms} ms`); await sleep(800); await shot('after');
-    const a = require('..').createAgent({}); const v = await a.see({ app: 'Calculator' }); await a.close(); const right = /408/.test(v.text); say(`Calculator shows 408: ${right}`);
+    const a = require('..').createAgent({}); let v = null; const t0 = Date.now(); do { v = await a.see({ app: 'Calculator' }); if (/408/.test(v.text)) break; await sleep(300); } while (Date.now() - t0 < 5000); await a.close(); // a slow computer needs a moment for the result
+    const right = /408/.test(v.text); say(`Calculator shows 408: ${right}, after ${Date.now() - t0} ms`); if (!right) say(`it shows: ${v.text.split('\n').filter((l) => !/ button "/.test(l)).join(' | ').slice(0, 900)}`);
     const back = win.isVisible() && !win.isMinimized(); say(`the window is back: ${back}`);
     if (past && past.status === 'done' && right && back) code = 0;
   } catch (e) { say(String(e.stack || e)); }
