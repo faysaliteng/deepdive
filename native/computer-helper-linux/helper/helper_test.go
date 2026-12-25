@@ -179,3 +179,23 @@ func TestSilenceIsNoAnswer(t *testing.T) {
 		t.Errorf("that is kept: %q, %v", k, said)
 	}
 }
+
+// Whose window it is, is asked again before "not a password manager's" is believed.
+func TestNoIsNotBelievedAtFirstSight(t *testing.T) {
+	r := &recheck{since: 1000}
+	var at []int64
+	for now := int64(1000); r.next(now, true); now = r.due {
+		at = append(at, r.due-1000)
+	}
+	if len(at) != 4 || at[0] != 100 || at[3] != 2500 {
+		t.Errorf("a program that is known is asked again after %v ms", at)
+	}
+	r = &recheck{since: 1000}
+	now := int64(1000)
+	for i := 0; i < 20; i++ {
+		if !r.next(now, false) {
+			t.Fatal("one that nobody knows is never settled")
+		}
+		now = r.due
+	}
+}

@@ -61,6 +61,11 @@ const button = (s, re) => { const e = s.elements.find((x) => x.kind === 'button'
       const s = await until(async () => { try { const v = await view('Sign in test'); return v.focus && v.focus.secure ? v : null; } catch (_) { return null; } }, 8000, 'the field was not seen as secure'); must(s.secureFrames.length >= 1, 'no place to black out'); save('password-masked', await native.frame({ quality: 0.7, mask: s.secureFrames }));
       const raw = await native.tree({ app: 'Sign in test' }); must(!/hunter2/.test(JSON.stringify(raw)), 'the text of the field left the helper'); const i = raw.nodes.find((n) => n.role === 'AXSecureTextField').i; let no = ''; try { await native.node({ snap: raw.snap, index: i, action: 'text' }); } catch (e) { no = e.code; } must(no === 'secure', `text was given: ${no}`);
     } finally { c.kill(); } });
+  await check('the window of a password manager is black in the pictures', async () => {
+    const c = spawn('xmessage', ['-name', 'keepassxc', '-geometry', '420x240+500+320', 'nobody may read this'], { stdio: 'ignore' }); let gone = ''; c.on('error', (e) => { gone = e.message; });
+    try {
+      await native.watchStop(); await native.watchStart({ fps: 15, hide: ['keepassxc'] }); let f = null; await until(async () => { must(!gone, `xmessage: ${gone}`); f = await native.frame({ quality: 0.6 }); return (f.hidden || []).length; }, 8000, 'it is not hidden'); save('password-manager', f); return JSON.stringify(f.hidden);
+    } finally { c.kill(); await native.watchStop(); await native.watchStart({ fps: 15 }); } });
   await check('SwoopDive does not take its own keys and clicks for the person\u2019s', async () => {
     const m = createMonitor({ binPath: native.monitorBin(), spawnFn: native.monitorSpawn }); const ev = []; m.on((e) => ev.push(e)); m.start(); await until(() => m.status().ready, 10000, `monitor: ${m.status().error}`); await sleep(200); ev.length = 0;
     await native.open('Calculator'); await native.move({ x: 300, y: 300 }); await native.key({ combo: 'escape' }); await native.key({ combo: 'escape' }); await native.type({ text: '1' }); await sleep(300); m.stop(); must(!ev.length, `own input was reported: ${JSON.stringify(ev)}`); });
