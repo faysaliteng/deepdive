@@ -12,7 +12,7 @@
  *
  * A step that has more to it may be written as JSON, with the fields of swoopdive_step.
  */
-const { readMark } = require('./marks'); const { readKeep } = require('./memory');
+const { readMark } = require('./marks'); const { readKeep } = require('./memory'); const { covered } = require('./addresses');
 const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 
 const HANDS = `You write only lines like these, one action per line, no other words, no markdown:
@@ -161,7 +161,7 @@ function createLineReader({ held = null } = {}) {
       if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else if (x.keep) r.keeps.push(x.keep); else {
         const l = line.trim(); // one look after another, with nothing in between, is one look
         if (/^look$/i.test(l) && /^look$/i.test(r.from[r.from.length - 1] || '')) { if (++looks > 5) { r.wild = true; r.upTo = i; } continue; } looks = 0;
-        const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${l.slice(0, 200)} (${why})`; r.stuck = true; continue; }
+        const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${covered(l.slice(0, 200))} (${why})`; r.stuck = true; continue; }
         for (const s of x.steps) { r.steps.push(s); r.from.push(l); } if (round()) { r.wild = true; r.upTo = i; }
       }
     }
