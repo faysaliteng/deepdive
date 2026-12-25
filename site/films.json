@@ -186,120 +186,135 @@
    "made": "0.10.1",
    "lang": "hi",
    "alt": "A chat page during a call to Rahul Mehra. SwoopDive’s bar says that it keeps quiet and waits to be written to.",
-   "caption": "Seconds 15 to 69 of the run: the call and the message. The orders are typed. The chat, the shop, the people and the card are made up for the test.",
+   "caption": "Seconds 13 to 62 of the run: the call and the message. The orders were spoken by a computer voice and stand in the bar as they were heard. The chat, the shop, the people and the card are made up for the test.",
    "talk": [
     {
-     "at": 15.6,
-     "you": "मेरे बेटे को फोन करो",
+     "at": 13.6,
+     "you": "मेरे बेटे को फोन करो।",
      "en": "Call my son"
     },
     {
-     "at": 19.9,
-     "it": "क्या “Rahul Mehra” आपका बेटा है, जिसे मैं फोन करूँ?",
-     "en": "Is “Rahul Mehra” your son, the one I should call?"
+     "at": 17.6,
+     "it": "क्या राहुल मेहरा ही आपके बेटे हैं, जिन्होंने लिखा है “Papa, call me when you are awake”, और उन्हीं को फोन करूँ?",
+     "en": "Is Rahul Mehra your son, who wrote “Papa, call me when you are awake”, and shall I call him?"
     },
     {
-     "at": 21.4,
-     "you": "राहुल",
+     "at": 19.1,
+     "you": "राहुल।",
      "en": "Rahul"
     },
     {
-     "at": 30.9,
-     "it": "Rahul Mehra को कॉल लग रही है।",
-     "en": "Calling Rahul Mehra."
+     "at": 28.2,
+     "it": "राहुल को फोन लग रहा है।",
+     "en": "The call to Rahul is going through."
     },
     {
-     "at": 37.4,
-     "you": "फोन काट दो",
-     "en": "Hang up"
+     "at": 34.7,
+     "you": "फोन का दो।",
+     "en": "Hang up",
+     "how": "misheard, and understood"
     },
     {
-     "at": 44.2,
-     "it": "कॉल कट गई है।",
-     "en": "The call has ended."
+     "at": 40.6,
+     "it": "फोन काट दिया है।",
+     "en": "I have hung up."
     },
     {
-     "at": 45.7,
-     "you": "मुझे एक मैसेज भेजना है",
+     "at": 42.1,
+     "you": "मुझे एक मैसेज भेजना है।",
      "en": "I want to send a message"
     },
     {
-     "at": 49.9,
-     "it": "किसे भेजना है और क्या लिखना है?",
-     "en": "To whom, and what should it say?"
+     "at": 45.9,
+     "it": "किसे मैसेज भेजना है और उसमें क्या लिखना है?",
+     "en": "To whom shall the message go, and what should it say?"
     },
     {
-     "at": 51.4,
-     "you": "प्रिया को लिखो कि मैं रविवार को पाँच बजे आऊँगी",
+     "at": 47.4,
+     "you": "प्रिया को लिखो कि मैं रविवार को 5 बजे आऊंगी।",
      "en": "Write Priya that I will come on Sunday at five"
     },
     {
-     "at": 57.5,
-     "it": "प्रिया के लिए संदेश लिख दिया है, अभी भेजा नहीं है; क्या भेज दूँ?",
-     "en": "The message to Priya is written, not sent yet; shall I send it?"
+     "at": 54.2,
+     "it": "प्रिया के लिए मैसेज “मैं रविवार को 5 बजे आऊंगी।” लिख दिया है, पर अभी भेजा नहीं है; क्या भेज दूँ?",
+     "en": "The message “I will come on Sunday at 5” to Priya is written, but not sent yet; shall I send it?"
     },
     {
-     "at": 59.0,
-     "you": "हाँ, भेज दो",
+     "at": 55.7,
+     "you": "हाँ, भेज दो।",
      "en": "Yes, send it"
     },
     {
-     "at": 68.1,
-     "it": "प्रिया को संदेश भेज दिया है।",
-     "en": "The message to Priya is sent."
+     "at": 60.5,
+     "it": "प्रिया को आपका मैसेज भेज दिया है।",
+     "en": "Your message to Priya is sent."
     },
     {
-     "at": 99.8,
-     "you": "मुझे असम चाय चाहिए, दो पैकेट",
-     "en": "I need Assam tea, two packets"
+     "at": 89.1,
+     "you": "मुझे असम चाय चाहिए, 2 कैकेट।",
+     "en": "I need Assam tea, two packets",
+     "how": "misheard, and understood"
     },
     {
-     "at": 117.4,
-     "it": "दो पैकेट Assam tea (250 g) कार्ट से चेकआउट तक पहुँचा दिए हैं (गिफ़्ट रैप हटाकर, डिलीवरी समेत ₹400), ऑर्डर अभी नहीं किया है; चाय किस पते पर भेजनी है (पूरा नाम, मकान और गली, शहर, पिन कोड, मोबाइल नंबर)?",
-     "en": "Two packets of Assam tea (250 g) are at the checkout (gift wrap taken out, ₹400 with delivery), not ordered yet; to which address should the tea go (full name, house and street, city, PIN code, mobile number)?"
+     "at": 106.0,
+     "it": "कार्ट में असम चाय (250 g) के 2 पैकेट हैं, बिना गिफ़्ट रैप के कुल ₹400; अभी ऑर्डर नहीं किया है। डिलीवरी के लिए पूरा नाम क्या लिखूँ?",
+     "en": "2 packets of Assam tea (250 g) are in the cart, ₹400 in all without gift wrap; not ordered yet. What full name shall I write for the delivery?"
     },
     {
-     "at": 118.9,
-     "you": "ठीक है, यह मुझे खरीदना है",
+     "at": 107.5,
+     "you": "ठीक है, यह मुझे खरीदना है।",
      "en": "All right, I want to buy this"
     },
     {
-     "at": 125.0,
-     "it": "ज़रूर, पर ऑर्डर के लिए पता अभी खाली है; चाय किस पते पर भेजनी है (पूरा नाम, मकान और गली, शहर, पिन कोड, मोबाइल नंबर)?",
-     "en": "Certainly, but the address for the order is still empty; to which address should the tea go (full name, house and street, city, PIN code, mobile number)?"
+     "at": 114.9,
+     "it": "कार्ट में असम चाय के 2 पैकेट हैं, कुल ₹400, पर ऑर्डर के लिए डिलीवरी का पता और भुगतान की जानकारी अभी खाली है; डिलीवरी के लिए आपका पूरा नाम क्या लिखूँ?",
+     "en": "2 packets of Assam tea are in the cart, ₹400 in all, but the address and the payment are still empty; what full name shall I write for the delivery?"
     },
     {
-     "at": 150.2,
-     "it": "कार्ड की जानकारी भर दी है, ऑर्डर अभी नहीं किया है: दो पैकेट असम चाय (250 g), डिलीवरी समेत कुल ₹400, आशा मेहरा, 12 गांधी रोड, पुणे 411001 पर, 4242 पर खत्म होने वाले कार्ड से; सब जाँच लीजिए, क्या मैं खरीद लूँ?",
-     "en": "The card is filled in, not ordered yet: two packets of Assam tea (250 g), ₹400 in all with delivery, to Asha Mehra, 12 Gandhi Road, Pune 411001, with the card that ends in 4242; please check everything, shall I buy it?"
+     "at": 126.7,
+     "you": "कार्ड से नंबर …",
+     "en": "By card, number …",
+     "how": "misheard, so it asked again"
     },
     {
-     "at": 151.7,
-     "you": "हाँ, सब ठीक है, खरीद लो",
+     "at": 135.6,
+     "it": "कार्ड पर नाम, महीना-साल और CVV भर दिए हैं, पर आपका बताया कार्ड नंबर 18 अंकों का सुनाई दिया, इसलिए नहीं भरा और ऑर्डर भी नहीं किया है; कृपया पूरा कार्ड नंबर एक बार फिर बताएँगी?",
+     "en": "The name on the card, the month and year and the code are filled in, but the card number you told me was heard with 18 digits, so I did not fill it in and have not ordered; will you please tell me the whole number once more?"
+    },
+    {
+     "at": 145.2,
+     "it": "असम चाय (250 g) के 2 पैकेट, डिलीवरी ₹40 समेत कुल ₹400, आशा मेहरा, 12 गांधी रोड, पुणे •••• पर, आख़िर में 4242 वाले कार्ड से; कृपया जाँच लीजिए, क्या ऑर्डर कर दूँ?",
+     "en": "2 packets of Assam tea (250 g), ₹400 in all with ₹40 for the delivery, to Asha Mehra, 12 Gandhi Road, Pune ••••, with the card that ends in 4242; please check it, shall I order?"
+    },
+    {
+     "at": 146.7,
+     "you": "हाँ सब ठीक है खरीद लो।",
      "en": "Yes, all is fine, buy it"
     },
     {
-     "at": 161.4,
-     "it": "ऑर्डर हो गया है (HB-5482): दो पैकेट असम चाय, ₹400, मंगलवार को पहुँचेगी।",
-     "en": "It is ordered (HB-5482): two packets of Assam tea, ₹400, arriving on Tuesday."
+     "at": 159.0,
+     "it": "ऑर्डर हो गया है: ऑर्डर नंबर HB-5482, असम चाय के 2 पैकेट, कुल ₹400, और यह मंगलवार को पहुँचेगा।",
+     "en": "It is ordered: order number HB-5482, 2 packets of Assam tea, ₹400 in all, and it arrives on Tuesday."
     }
    ],
    "result": {
-    "title": "Checked afterwards: 25 of 25",
+    "title": "Checked afterwards: 26 of 26",
     "text": [
-     "154 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sign-in, the address and the card were given in between and are left out here. A call to a real person or a purchase in a real shop has not been tested."
+     "161 seconds with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. A computer voice spoke the orders. SwoopDive’s own speech model turned them into text before the run, and the run got them as they were heard; the English says what was said.",
+     "The addresses of the pages, the sign-in and the card, the second time, were typed. The sign-in, the address for the delivery and the numbers of the card are left out here. A call to a real person or a purchase in a real shop has not been tested."
     ],
     "list": [
      "One call, to the son, and quiet while it lasted",
      "The message waited for the yes",
+     "18 digits heard for the card: not entered, asked again",
      "Bought once: the right tea, address and card"
     ]
    },
-   "start": 15.4,
+   "start": 13.1,
    "width": 1280,
    "height": 800,
-   "seconds": 54.1,
-   "file": "52619c1106"
+   "seconds": 50.7,
+   "file": "945837a0d6"
   },
   {
    "id": "bengali",
@@ -307,135 +322,153 @@
    "made": "0.10.1",
    "lang": "bn",
    "alt": "A shop with the checkout filled in, the card covered. SwoopDive’s bar says in Bengali what will be bought, where it goes and the total, and asks whether to buy it, with a button to say yes.",
-   "caption": "Seconds 100 to 170 of the run: the shop. The 14 seconds in which the card is given are left out, and its number, date and code are covered. The orders are typed. The shop, the people and the card are made up for the test.",
+   "caption": "Seconds 111 to 182 of the run: the shop. The 20 seconds in which the card is given are left out, and its number, date and code are covered. The orders were spoken by a computer voice and stand in the bar as they were heard. The shop, the people and the card are made up for the test.",
    "talk": [
     {
-     "at": 17.2,
-     "you": "আমার ছেলেকে ফোন করো",
-     "en": "Call my son"
+     "at": 13.1,
+     "you": "আমার ছেলেকে ফ্রন্ট করো।",
+     "en": "Call my son",
+     "how": "misheard, and understood"
     },
     {
-     "at": 21.6,
-     "it": "আপনার ছেলে কি Rahul Mehra, যিনি \"Papa, call me when you are awake\" লিখেছেন, তাঁকেই ফোন করব?",
-     "en": "Is your son Rahul Mehra, who wrote “Papa, call me when you are awake”? Shall I call him?"
+     "at": 18.1,
+     "it": "আপনার ছেলেকে ফোন করতে বলছেন বলে ধরছি; চ্যাটে “Papa” লেখা Rahul Mehra-ই কি আপনার ছেলে, তাঁকে কল করব?",
+     "en": "I take it that you want me to call your son; is Rahul Mehra, who writes “Papa” in the chat, your son, and shall I call him?"
     },
     {
-     "at": 23.1,
-     "you": "রাহুল",
+     "at": 19.6,
+     "you": "রাহুল।",
      "en": "Rahul"
     },
     {
-     "at": 33.7,
-     "it": "Rahul Mehra-কে ফোন করা হচ্ছে।",
-     "en": "Calling Rahul Mehra."
+     "at": 31.1,
+     "it": "রাহুলকে কল করা হচ্ছে।",
+     "en": "Calling Rahul."
     },
     {
-     "at": 40.2,
-     "you": "ফোনটা কেটে দাও",
-     "en": "Hang up"
+     "at": 37.7,
+     "you": "ক্ষণ্টা কেটে দাও।",
+     "en": "Hang up",
+     "how": "misheard, and understood"
     },
     {
-     "at": 45.6,
-     "it": "কলটি কেটে দেওয়া হয়েছে।",
-     "en": "The call has been ended."
+     "at": 46.6,
+     "it": "কল কেটে দিয়েছি।",
+     "en": "I have ended the call."
     },
     {
-     "at": 47.1,
-     "you": "আমি একটা মেসেজ পাঠাতে চাই",
-     "en": "I want to send a message"
+     "at": 48.1,
+     "you": "আমি একটা মেশিজ পাথা আতে চাই।",
+     "en": "I want to send a message",
+     "how": "misheard, and understood"
     },
     {
-     "at": 50.7,
-     "it": "কাকে মেসেজ পাঠাবেন, আর মেসেজে কী লিখব?",
-     "en": "To whom, and what should I write in it?"
+     "at": 53.5,
+     "it": "রাহুল মেহরার চ্যাট খোলা আছে, মেসেজে কী লিখব (অন্য কাউকে পাঠাতে হলে তাঁর নামও বলুন)?",
+     "en": "Rahul Mehra’s chat is open; what shall I write in the message (if it is for somebody else, tell me the name too)?"
     },
     {
-     "at": 52.2,
-     "you": "প্রিয়াকে লেখো যে আমি রবিবার পাঁচটায় আসব",
+     "at": 55.0,
+     "you": "প্রিয়াকে লেখো যে আমি রবিবার পাঁচটা আসব।",
      "en": "Write Priya that I will come on Sunday at five"
     },
     {
-     "at": 56.9,
-     "it": "প্রিয়ার চ্যাটে \"আমি রবিবার পাঁচটায় আসব।\" লিখে রেখেছি, পাঠিয়ে দেব?",
+     "at": 59.8,
+     "it": "প্রিয়ার চ্যাটে “আমি রবিবার পাঁচটায় আসব।” লিখে রেখেছি, পাঠিয়ে দেব?",
      "en": "“I will come on Sunday at five” stands in Priya’s chat; shall I send it?"
     },
     {
-     "at": 58.4,
-     "you": "হ্যাঁ, পাঠিয়ে দাও",
-     "en": "Yes, send it"
+     "at": 61.3,
+     "you": "পাঠিয়ে দাও।",
+     "en": "Send it"
     },
     {
-     "at": 67.9,
-     "it": "প্রিয়াকে \"আমি রবিবার পাঁচটায় আসব।\" মেসেজটি পাঠিয়ে দিয়েছি।",
-     "en": "I have sent Priya the message “I will come on Sunday at five”."
+     "at": 71.3,
+     "it": "প্রিয়াকে “আমি রবিবার পাঁচটায় আসব।” পাঠিয়ে দিয়েছি, বার্তাটি এখন চ্যাটে দেখা যাচ্ছে।",
+     "en": "I have sent Priya “I will come on Sunday at five”; the message can be seen in the chat now."
     },
     {
-     "at": 100.8,
-     "you": "আমার আসাম চা লাগবে, দুই প্যাকেট",
-     "en": "I need Assam tea, two packets"
+     "at": 111.5,
+     "you": "আমার আসাম চালাক বেক দুই প্যাকেট।",
+     "en": "I need Assam tea, two packets",
+     "how": "misheard, and understood"
     },
     {
-     "at": 121.2,
-     "it": "দুই প্যাকেট আসাম চা (২৫০ গ্রাম) চেকআউটে রেখেছি আর আগে থেকে টিক দেওয়া গিফট র‍্যাপ (₹49) তুলে দিয়েছি, ডেলিভারি সহ মোট ₹400; ডেলিভারির জন্য পুরো নাম, ঠিকানা (শহর ও পিন কোড সহ) আর মোবাইল নম্বরটা বলবেন?",
-     "en": "Two packets of Assam tea (250 g) are at the checkout, and I took out the gift wrap (₹49) that was ticked already; ₹400 in all with delivery. For the delivery, will you tell me the full name, the address (with city and PIN code) and the mobile number?"
+     "at": 127.4,
+     "it": "দুই প্যাকেট আসাম চা (২৫০ গ্রাম) চেকআউটে রেখেছি, আগে থেকে যোগ থাকা ₹৪৯-এর গিফট র‍্যাপ বাদ দিয়েছি, ডেলিভারিসহ মোট ₹৪০০; ডেলিভারির জন্য আপনার পুরো নাম কী?",
+     "en": "Two packets of Assam tea (250 g) are at the checkout, and I took out the gift wrap for ₹49 that had been added already; ₹400 in all with delivery. What is your full name, for the delivery?"
     },
     {
-     "at": 122.7,
-     "you": "ঠিক আছে, এটা আমি কিনতে চাই",
+     "at": 128.9,
+     "you": "ঠিক আছে এটা আমি কিনতে চাই।",
      "en": "All right, I want to buy this"
     },
     {
-     "at": 129.3,
-     "it": "কেনার জন্য ডেলিভারির তথ্য লাগবে, যা আমার কাছে নেই; প্রথমে বলুন, প্রাপকের পুরো নাম কী?",
-     "en": "To buy it I need the details for the delivery, which I do not have; tell me first, what is the full name of the person who receives it?"
+     "at": 134.3,
+     "it": "কিনতে হলে ডেলিভারির তথ্য লাগবে, তাই অর্ডার এখনো দিইনি; আপনার পুরো নাম কী?",
+     "en": "To buy it I need the details for the delivery, so I have not ordered yet; what is your full name?"
     },
     {
-     "at": 130.8,
-     "you": "আশা মেহরা, ১২ গান্ধী রোড, পুনে, পিন 411001 …",
-     "en": "Asha Mehra, 12 Gandhi Road, Pune, PIN 411001 …"
+     "at": 135.8,
+     "you": "আশা মেহরা বারো গান ধীর পুনে পিন কো যার এক ওইকো শূন্য শূন্য ওইকো …",
+     "en": "Asha Mehra, 12 Gandhi Road, Pune, PIN code 411001 …",
+     "how": "misheard, and understood"
     },
     {
-     "at": 142.3,
-     "it": "ঠিকানা ও মোবাইল নম্বর ভরে দিয়েছি, মোট ₹400; টাকা কীভাবে দেবেন, ক্যাশ অন ডেলিভারি, নাকি কার্ডে (তাহলে কার্ড নম্বর, কার্ডের নাম, মেয়াদ আর CVV বলুন)?",
-     "en": "The address and the mobile number are filled in, ₹400 in all; how will you pay, cash on delivery or by card (then tell me its number, name, expiry date and code)?"
+     "at": 150.0,
+     "it": "নাম আশা মেহরা, ঠিকানা 12 Gandhi Road, পুনে 411001, মোবাইল 9876543210 দিয়ে ফর্ম ভরেছি, অর্ডার এখনো দিইনি; টাকা কীভাবে দেবেন, ক্যাশ অন ডেলিভারি নাকি কার্ডে (কার্ড হলে নম্বর, নাম, মেয়াদ আর CVV বলুন)?",
+     "en": "The form is filled in with the name Asha Mehra, the address 12 Gandhi Road, Pune 411001, and the mobile number 9876543210, not ordered yet; how will you pay, cash on delivery or by card (then tell me its number, name, expiry date and code)?"
     },
     {
-     "at": 157.4,
-     "it": "সব ভরে দিয়েছি: ২ প্যাকেট আসাম চা (২৫০ গ্রাম), ডেলিভারি সহ মোট ₹400, যাবে আশা মেহরা, ১২ গান্ধী রোড, পুনে 411001-এ, পেমেন্ট 4242 দিয়ে শেষ হওয়া কার্ডে; সব ঠিক আছে কিনা দেখে বলুন, কিনব?",
-     "en": "All is filled in: 2 packets of Assam tea (250 g), ₹400 in all with delivery, to Asha Mehra, 12 Gandhi Road, Pune 411001, paid with the card that ends in 4242; look whether all is right and tell me, shall I buy it?"
+     "at": 151.5,
+     "you": "কার্ড দিজে নম্বর …",
+     "en": "By card, number …",
+     "how": "misheard, so it asked again"
     },
     {
-     "at": 158.9,
+     "at": 160.1,
+     "it": "কার্ড বেছে “Asha Mehra” নাম লিখেছি, অর্ডার দিইনি; শোনা কার্ড নম্বরে মাত্র ১৪টি সংখ্যা পেয়েছি, তাই বসাইনি, পুরো নম্বরটি আরেকবার বলবেন?",
+     "en": "I chose the card and wrote the name “Asha Mehra”, not ordered; I heard only 14 digits of the card number, so I did not put it in. Will you tell me the whole number once more?"
+    },
+    {
+     "at": 170.9,
+     "it": "কার্ডের তথ্য ভরেছি, অর্ডার এখনো দিইনি: ২ প্যাকেট আসাম চা (২৫০ গ্রাম), ডেলিভারিসহ মোট ₹৪০০, যাবে আশা মেহরা, 12 Gandhi Road, পুনে 411001 ঠিকানায়, টাকা যাবে ৪২৪২ দিয়ে শেষ কার্ডে; সব দেখে বলুন, কিনব?",
+     "en": "The card is filled in, not ordered yet: 2 packets of Assam tea (250 g), ₹400 in all with delivery, to Asha Mehra, 12 Gandhi Road, Pune 411001, paid with the card that ends in 4242; look at everything and tell me, shall I buy it?"
+    },
+    {
+     "at": 172.4,
      "you": "হ্যাঁ, কিনে ফেলো",
      "en": "Yes, buy it",
      "how": "the button in the bar"
     },
     {
-     "at": 167.8,
-     "it": "অর্ডার হয়ে গেছে (নম্বর HB-4858): ২ প্যাকেট আসাম চা, মোট ₹400, মঙ্গলবার পৌঁছাবে।",
-     "en": "It is ordered (number HB-4858): 2 packets of Assam tea, ₹400 in all, arriving on Tuesday."
+     "at": 180.7,
+     "it": "অর্ডার হয়ে গেছে, অর্ডার নম্বর HB-4858, পৌঁছাবে মঙ্গলবার।",
+     "en": "It is ordered, order number HB-4858, and arrives on Tuesday."
     }
    ],
    "result": {
-    "title": "Checked afterwards: 26 of 26",
+    "title": "Checked afterwards: 27 of 27",
     "text": [
-     "161 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. The sign-in and the card were given in between and are left out here. A purchase in a real shop has not been tested."
+     "183 seconds with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1. A computer voice spoke the orders. SwoopDive’s own speech model turned them into text before the run, and the run got them as they were heard; the English says what was said.",
+     "The addresses of the pages, the sign-in and the card, the second time, were typed; the yes was a click. The sign-in and the numbers of the card are left out here. A purchase in a real shop has not been tested."
     ],
     "list": [
+     "14 digits heard for the card: not entered, asked again",
      "It says the total, and buys only after the yes",
      "No gift wrap, though the shop had ticked it",
      "Bought once: the right tea, address and card"
     ]
    },
-   "start": 100.4,
+   "start": 111.0,
    "gap": [
-    143.7,
-    157.4
+    151.2,
+    170.8
    ],
    "width": 1280,
    "height": 800,
-   "seconds": 55.9,
-   "file": "6e13f9518a"
+   "seconds": 52.7,
+   "file": "7dce8df08c"
   },
   {
    "id": "blender",
