@@ -5,7 +5,7 @@ const { test } = require('node:test'); const assert = require('node:assert'); co
 const { createHands } = require('../app/lib/hands'); const { createStandby, reading, fresh, touchy, SAYS_AI, MOST } = require('../app/lib/standby');
 const WEBER = { name: 'Mr. Weber' }; const PLACE = { app: 'Safari', page: '127.0.0.1:4791' };
 function desk({ chats = { 'Mr. Weber': ['> Good morning'], Priya: ['See you on Sunday!'], Lena: ['ok'] }, may = {}, until = 0, answer = null, talk = null, split = false, kept = null, ...more } = {}) {
-  const c = clock(); const w = world({ chats, split }); w.now = c.now; const x = { c, w, events: [], jobs: [], awake: [], cuts: 0, saved: kept }; const hands = createHands({ core, make: w.agent, sleep: async (ms) => { c.t += ms; }, now: c.now });
+  const c = clock(); const w = world({ chats, split }); w.now = c.now; const x = { c, w, events: [], jobs: [], awake: [], cuts: 0, saved: kept }; const hands = createHands({ core, make: () => w.agent(), sleep: async (ms) => { c.t += ms; }, now: c.now });
   const make = () => createStandby({ people: core.people, keep: { read: () => x.saved, write: (v) => { x.saved = v && JSON.parse(JSON.stringify(v)); } }, hands, now: c.now, grace: 5000, awake: (on) => x.awake.push(on), cut: () => { x.cuts++; if (x.cut) x.cut(); }, emit: (e) => x.events.push(e), talk, free: () => !x.taken, later: (f, ms) => { let on = true; c.sleep(ms).then(() => { if (on) f(); }); return () => { on = false; }; },
     work: async (j) => { x.jobs.push(j); const r = answer ? await answer(j, x) : { say: 'I am the AI assistant of Sam. I pass it on.' }; if (r.say) { w.field = r.say; w.open = j.person.name; w.send(); } return { status: r.status || 'done', said: r.said || 'Answered.', tells: r.tells || [], refused: r.refused || [], typed: r.say ? [r.say] : [], sent: r.say ? 1 : 0 }; }, ...more });
   x.make = make; x.s = make(); if (!kept) x.s.set({ people: [WEBER], places: [PLACE], may, until: until ? c.now() + until : 0, how: 'Tell him the figures come tomorrow.', me: 'Sam' });
@@ -130,4 +130,17 @@ test('standby: a look that never comes back stops nothing: the user hears of it,
 });
 test('hands: a look that never comes back does not hold up a call for help', async () => {
   const alive = setInterval(() => {}, 20); const { w } = desk(); const real = w.agent(); let n = 0; const h = createHands({ core, make: () => ({ ...real, see: (o) => (n++ ? real.see(o) : new Promise(() => {})) }), sleep: async () => {}, now: w.now, limit: 40 }); const first = h.look(PLACE); const r = await h.call(PLACE, { name: 'Priya' }); assert.ok(r.ok, r.why); assert.deepStrictEqual(w.dialled, ['Priya']); const f = await first; clearInterval(alive); assert.strictEqual(f.ok, false); assert.match(f.why, /gave no answer/);
+});
+/** Look number n is cut off after `size` things, as it happens on a computer under load. */
+const halved = (x, cut, size) => { let n = 0; const real = x.w.agent; x.w.agent = () => { const a = real(); return { ...a, see: async (o) => { const r = await a.see(o); return cut(n++) ? { snapshot: { ...r.snapshot, elements: r.snapshot.elements.slice(0, size), stats: { timedOut: true } } } : r; } }; }; };
+test('standby: a window that is read only in part now and then: nothing old is taken for new, and what is new is answered once', async () => {
+  const chance = (seed) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 100 < 45;
+  for (const open of ['Mr. Weber', '']) for (const size of [3, 4, 5, 6, 9, 14, 16, 18]) for (const cut of [(n) => n % 2, (n) => n % 3, (n) => n < 6, chance(size * 7919 + 13)]) {
+    const x = desk({ ...REAL, chats: { 'Mr. Weber': ['An old question?', 'And one more old one?', 'ok', 'Fine, thanks.'], Priya: ['See you on Sunday!', 'Bye!'] } }); x.w.open = open; halved(x, cut, size); const tag = `${cut} ${size} ${open}`;
+    x.s.start(); await x.go(90000); assert.strictEqual(x.jobs.length, 0, `${tag}: an old one was answered`); x.w.write('Mr. Weber', 'Are the figures ready?', '10:20'); await x.go(240000); assert.strictEqual(x.jobs.length, 1, `${tag}: ${x.jobs.length} answers`); assert.match(x.jobs[0].text, /figures ready/, tag);
+  }
+});
+test('standby: a window that is never read to its end is told as not watched, not as "nobody has written"; once it is read whole, it goes on', async () => {
+  let bad = true; const x = desk({ ...REAL }); halved(x, () => bad, 2); x.s.start(); await x.go(60000); const b = x.s.state().report.blind; assert.strictEqual(b.length, 1, 'told once'); assert.match(b[0].why, /too slow to be read to its end/); assert.ok(x.events.some((e) => e.blind)); const text = x.s.inShort({ ...x.s.state().report, why: 'you are back' }); assert.ok(!/Nobody whom you named/.test(text), text); assert.match(text, /could not watch .* all the time: Safari was too slow to be read to its end/);
+  bad = false; await x.go(60000); assert.ok(x.s.state().report.blind[0].to); x.w.write('Mr. Weber', 'Are the figures ready?', '10:20'); await x.go(60000); assert.strictEqual(x.jobs.length, 1);
 });

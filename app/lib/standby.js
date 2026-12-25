@@ -90,7 +90,7 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
   function touched(kind) { if (st.on && clock() >= st.starts && /key|click/.test(kind)) end('you are back'); }
   function start(patch) {
     if (patch) config = clean({ ...config, ...patch }); const why = lacks(); if (why) return { ok: false, error: why }; if (st.on) end('it was started anew');
-    const t = now(); ends++; st = { on: true, since: t, starts: t + grace, last: t, seen: {}, told: {}, not: {}, owed: {}, sent: [], report: { from: t, to: 0, why: '', items: [], waits: [], others: [], blind: [], gaps: [] } }; wait = {}; rang = {}; base = {}; last = null; begins = true; save(); arm(); tick().catch(() => {}); if (closing) closing(); closing = later(() => { tick().catch(() => {}); }, Math.max(0, grace - 300)); emit({ kind: 'standby', on: true, starts: st.starts, until: config.until }); return { ok: true, starts: st.starts };
+    const t = now(); ends++; st = { on: true, since: t, starts: t + grace, last: t, seen: {}, told: {}, not: {}, owed: {}, sent: [], report: { from: t, to: 0, why: '', items: [], waits: [], others: [], blind: [], gaps: [] } }; wait = {}; rang = {}; base = {}; half = {}; last = null; begins = true; save(); arm(); tick().catch(() => {}); if (closing) closing(); closing = later(() => { tick().catch(() => {}); }, Math.max(0, grace - 300)); emit({ kind: 'standby', on: true, starts: st.starts, until: config.until }); return { ok: true, starts: st.starts };
   }
   function lacks() {
     if (!config.people.length) return 'Say first who may be answered.'; if (!config.places.length) return 'Say first in which app they write.'; if (config.until && config.until <= now()) return 'The time until when it goes on has passed already.'; return '';
@@ -109,6 +109,7 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
   }
   function lock(on) { if (!st.on) return; if (on) { if (!locked) locked = now(); } else if (locked) { st.report.gaps.push({ from: locked, to: now(), why: 'the screen was locked' }); locked = 0; st.last = now(); save(); } }
 
+  let half = {}; // how often in a row a window was read only in part, with somebody missing in it whom the user has named
   async function tick() {
     if (!st.on || busy) return; const t = clock(); if (config.until && t >= config.until) { end('the time was over'); return; }
     if (t - st.last > GAP && !locked) st.report.gaps.push({ from: st.last, to: t, why: 'the computer was asleep' }); st.last = t; if (locked || !free()) return;
@@ -118,8 +119,9 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
     try {
       for (const place of config.places) {
         if (gone()) return; const v = await look(place); if (gone()) return;
-        if (!v.ok) { if (!st.report.blind.some((b) => b.where === where(place) && !b.to)) { st.report.blind.push({ where: where(place), why: v.why, at: now() }); save(); emit({ kind: 'standby', on: true, blind: { where: where(place), why: v.why } }); } continue; }
-        for (const b of st.report.blind) if (b.where === where(place) && !b.to) b.to = now();
+        const w = where(place); half[w] = v.ok && v.part && config.people.some((p) => { const is = reading(people, v.elements, p, st.not[id(place, p)]); return !is.lines && is.row === undefined; }) ? (half[w] || 0) + 1 : 0; const cut1 = half[w] >= 5; const why = v.ok ? `${place.app} was too slow to be read to its end` : v.why;
+        if ((!v.ok || cut1) && !st.report.blind.some((b) => b.where === w && !b.to)) { st.report.blind.push({ where: w, why, at: now() }); save(); emit({ kind: 'standby', on: true, blind: { where: w, why } }); } if (!v.ok) continue;
+        if (!cut1) for (const b of st.report.blind) if (b.where === where(place) && !b.to) b.to = now();
         if (early) { for (const person of config.people) notice(place, person, v, true); continue; }
         if (await ring(place, v, gone)) continue; if (gone()) return;
         for (const person of config.people) { const news = notice(place, person, v); if (news) { await meet(place, person, news, gone); if (gone()) return; } }
