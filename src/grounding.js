@@ -33,7 +33,7 @@ function fail(code, message) { const e = new Error(message); e.code = code; retu
  */
 function createSwoopDive({ native, now = Date.now, staleMs = 1500, journal = null, maxElements = 150 } = {}) {
   if (!native || typeof native.tree !== 'function') throw new Error('createSwoopDive needs a native adapter with tree(), node() and clickAt()');
-  let current = null; let covers = '';
+  let current = null; let covers = ''; let cards = []; let cardsAt = 0;
 
   function record(entry) { if (journal && typeof journal.append === 'function') { try { journal.append({ t: now(), ...entry }); } catch (_) {} } }
 
@@ -47,6 +47,8 @@ function createSwoopDive({ native, now = Date.now, staleMs = 1500, journal = nul
       focusedWindowOnly: Boolean(opts.focusedWindowOnly),
     });
     const s = snap.buildSnapshot(raw, { maxElements: opts.maxElements || maxElements, now: now(), full: !!opts.full, covers });
+    // Where fields for a card stood a moment ago, and how long ago there were any: words read from the picture can be older than this look (screen-words.js).
+    const t = now(); if (s.cardFrames) { cardsAt = t; cards.push(...s.cardFrames.map((f) => ({ f, t }))); } cards = cards.filter((c) => t - c.t < 3000); if (cardsAt) { s.cardsAgo = t - cardsAt; if (cards.length) s.cardsLately = cards.map((c) => c.f); }
     const prev = current;
     current = s;
     const diff = prev && prev.app.name === s.app.name ? snap.diffSnapshots(prev, s) : null;

@@ -244,6 +244,8 @@ function createAgent(o = {}) {
     act: (id, opts) => engine.act(id, opts),
     /** Text without the number of a card that was typed out of the wallet, wherever a page may show it once more. */
     veil: (t) => (typeof L().veil === 'function' ? L().veil(t) : t),
+    /** Does this line of the screen show the name, the date or the code of that card? */
+    bares: (t) => (typeof L().bares === 'function' ? L().bares(t) : false),
     engine, native, journal, grants, model, judge, watcher, monitor, web, live, gate, speeds: speed.NAMES,
   };
 }

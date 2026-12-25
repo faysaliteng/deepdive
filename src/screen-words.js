@@ -234,6 +234,8 @@ async function markCovered(native, snap, { most = 48, budgetMs = 120 } = {}) {
   for (const l of over.values()) if (l.length > 1 && l.length < own.length && l.some((e) => /button|field|text area/.test(e.kind))) for (const e of l) e.covered = true;
 }
 
+/** When it was last told what came and went, for each agent: what is told now is of the time since then. */
+const toldAt = new WeakMap();
 /** Reads all three at the same time; what the computer cannot say is left out. */
 const inVain = new Set(); // windows of a browser that never said what is on their page (on Windows the page is a document, not a web area)
 const pageOf = (v) => { const s = v && v.snapshot; const n = s ? (s.elements || []).length : 0; return { n, page: !!s && s.elements.some((e) => e.kind === 'web area' || e.page), key: s ? `${(s.app || {}).pid}|${((s.windows || [])[0] || {}).title || ''}` : '' }; };
@@ -257,11 +259,13 @@ async function readScreen({ agent, frame, before, told = false, kept = null, isB
   let inks = null; if (!lines && v && v.snapshot && typeof native.shapes === 'function') { const t = (v.snapshot.elements || []).filter((e) => e.frame && e.frame.h >= 8 && /^(?:text|heading.*|static text|button)$/.test(e.kind) && !e.secure).slice(0, 160).map((e) => e.frame); const r = t.length ? await quiet(native.shapes({ boxes: t })) : null; if (r && Array.isArray(r.inks)) inks = t.map((f, i) => ({ ...f, ink: r.inks[i] })).filter((x) => Array.isArray(x.ink)); }
   if (v && v.snapshot && isBrowser(v.snapshot.app || {})) await quiet(markCovered(native, v.snapshot));
   icons = await icons; if (icons.view !== v) icons = await looks(v); // the page came up in between
-  const snapshot = (v && v.snapshot) || null; const hidden = (snapshot && snapshot.secureFrames) || []; // password fields stay out of it, as they stay out of the pictures
+  const snapshot = (v && v.snapshot) || null; const hidden = [...((snapshot && snapshot.secureFrames) || []), ...((snapshot && snapshot.cardsLately) || [])]; // password fields and those for a card stay out of it, as they stay out of the pictures
   // What came and went since the last time it was told.
   const past = typeof native.diary === 'function' ? await quiet(native.diary({ mark: told, ago: Date.now() - began, area: (snapshot && snapshot.windowFrame) || undefined, mask: hidden })) : null; const heard = Date.now();
+  // What stood in a field for a card is in the diary as soon as the page goes away, and nobody can tell any more where the field was then. So for the time in which there was one, no words of the diary are told, only lights.
+  const cardsAt = snapshot && snapshot.cardsAgo != null ? heard - snapshot.cardsAgo : 0; if (cardsAt && past && past.events && (cardsAt >= (toldAt.get(agent) || 0) - 4000 || heard - cardsAt < 120000)) past.events = past.events.filter((e) => !e.text); if (told && past) toldAt.set(agent, heard);
   // The number of a card that was typed out of the wallet stands in no word that goes out, also where the page or a word reader shows it once more.
-  const clean = (x) => { if (!x || typeof agent.veil !== 'function') return x; const t = JSON.stringify(x); const c = agent.veil(t); return c === t ? x : JSON.parse(c); }; lines = clean(lines); if (past && past.events) past.events = clean(past.events);
+  const clean = (x) => { if (!x || typeof agent.veil !== 'function') return x; const t = JSON.stringify(x); const c = agent.veil(t); return c === t ? x : JSON.parse(c); }; if (lines && typeof agent.bares === 'function') lines = lines.filter((l) => !agent.bares(l.text)); lines = clean(lines); if (past && past.events) past.events = clean(past.events);
   const words1 = screenWords({ snapshot, lines: lines && lines.filter((l) => !hidden.some((f) => l.x < f.x + f.w && l.x + l.w > f.x && l.y < f.y + f.h && l.y + l.h > f.y)), menus: (m && m.items) || null, shapes: ((await forms) || {}).shapes || null, inks, guesses: icons.l, frame, before, browser: isBrowser((snapshot && snapshot.app) || {}) });
   const web = snapshot && (snapshot.elements || []).find((e) => e.kind === 'web area' && e.frame && e.frame.w > 200); const bar = web && snapshot.elements.find((e) => /field/.test(e.kind) && e.center && e.center.y < web.frame.y && e.value);
   words1.meanwhile = meanwhile(past && past.events, frame, kept, `${((snapshot && snapshot.app) || {}).pid || ''}|${bar ? bar.value : ''}`, heard); return words1;

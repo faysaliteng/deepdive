@@ -30,8 +30,8 @@ function cut(number, of) { if (of === 3 && number.length === 15) return [number.
 
 /** @param {object} o `{ wallet, shut?, native, cover?, now?, sleep?, platform?, typeMs? }` · `shut()`: why nothing of it may be used in this job, or '' */
 function createWalletHand({ wallet, shut = null, native, cover = () => {}, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), platform = process.platform, typeMs = 14 } = {}) {
-  let form = null; let timer = null; let seen = null; const shown = new Set();
-  const forget = () => { form = null; seen = null; clearTimeout(timer); timer = null; cover(''); };
+  let form = null; let timer = null; let seen = null; let bare = null; const shown = new Set();
+  const forget = () => { form = null; seen = null; bare = null; clearTimeout(timer); timer = null; cover(''); };
   const MOD = platform === 'darwin' ? 'cmd' : 'ctrl'; const all = (s) => (s && s.elements) || [];
   const what = (a) => { const card = a.card != null; const part = String(a.part || '').toLowerCase(); return { kind: card ? 'card' : 'address', part, say: card ? SAID[part] || 'card' : `${part || 'line'} of the address` }; };
 
@@ -56,7 +56,7 @@ function createWalletHand({ wallet, shut = null, native, cover = () => {}, now =
   /** Type it. `look()` the controls as they are now, `good()` nobody stopped or took over, `go(x, y)` the pointer goes there, `inView(y)`. */
   async function put(p, { look, good, go = async () => {}, inView = () => true, pid, run = '' }) {
     const { kind, part, value, entry } = p; const say = kind === 'card' ? SAID[part] : `${part} of the address`; const bad = (reason) => ({ ok: false, typed: 0, reason }); const halt = () => bad('stopped before all of it was typed');
-    if (kind === 'card') { form = { card: entry, shop: p.shop, frame: p.frame, key: p.key, first: form && form.key === p.key ? form.first : !(await wallet.knows(p.key)), at: now(), run, pid }; shown.add(`${run} ${p.key}`); cover(value.number); seen = new RegExp(`(?<!\\d)${[...value.number].join('[\\s.\u00b7\u2010-\u2015-]{0,3}')}(?!\\d)`, 'g'); clearTimeout(timer); timer = setTimeout(forget, HOLDS); if (timer.unref) timer.unref(); }
+    if (kind === 'card') { form = { card: entry, shop: p.shop, frame: p.frame, key: p.key, first: form && form.key === p.key ? form.first : !(await wallet.knows(p.key)), at: now(), run, pid }; shown.add(`${run} ${p.key}`); cover(value.number); seen = new RegExp(`(?<!\\d)${[...value.number].join('[\\s.\u00b7\u2010-\u2015-]{0,3}')}(?!\\d)`, 'g'); bare = { name: tight(value.holder), code: String(value.code || ''), date: new RegExp(`(?<!\\d)0?${value.month}\\s?[/.\u2010-\u2015-]\\s?(?:20)?${String(value.year).slice(-2)}(?!\\d)`) }; clearTimeout(timer); timer = setTimeout(forget, HOLDS); if (timer.unref) timer.unref(); }
     const mates = (s, card) => all(s).filter((x) => x.card === card && x.site === p.site && x.frame && x.windowIndex === p.e.windowIndex); const again = (s, e) => { const l = e.card ? mates(s, e.card).filter((x) => (x.group || 0) === (e.group || 0)) : all(s); return l.find((x) => x.frame && spot(x.frame) === spot(e.frame)) || (e.card && l.length === 1 ? l[0] : null); };
     const click = async (at, more = {}) => { await go(at.x, at.y); if (!good()) return false; await native.clickAt({ x: at.x, y: at.y, button: 'left', clicks: 1, pid, ...more }); return true; };
     /** One box: into it, in place of what stands there, and looked at again by the number of its digits. */
@@ -110,6 +110,8 @@ function createWalletHand({ wallet, shut = null, native, cover = () => {}, now =
     over() { shown.clear(); if (form && (form.paid || now() - form.at > HOLDS)) forget(); },
     /** A text in which the number that was typed does not stand, wherever a page shows it once more. */
     veil: (t) => (seen && typeof t === 'string' ? t.replace(seen, () => `•••• ${form ? form.card.last4 : ''}`.trim()) : t),
+    /** Does a line that was read from the picture show the name, the date or the code of that card? The picture may be older than the look that says where its fields are. */
+    bares: (t) => !!bare && ((bare.name.length > 3 && tight(t).includes(bare.name)) || (!!bare.code && String(t || '').trim() === bare.code) || bare.date.test(String(t || ''))),
     forget,
   };
 }
