@@ -540,11 +540,37 @@
   },
   {
    "id": "portrait",
-   "title": "A photo becomes a model in Blender",
+   "title": "A drawn portrait becomes a head in Blender",
    "made": "0.11.0",
-   "alt": "Blender with a model of a head, and the photo beside it.",
-   "caption": "The real Blender, with a photo that was dropped on the bar.",
-   "talk": []
+   "alt": "Blender with a model of a head and shoulders that wears the face of a drawn portrait. SwoopDive’s window beside it lists its steps.",
+   "caption": "The first 116 seconds of the run, three times as fast. The 5 seconds with Blender’s file window are left out, because it showed private folders. The portrait is drawn; the person does not exist.",
+   "talk": [
+    {
+     "at": 0,
+     "you": "Here is a drawn portrait. Make a 3D head from it in Blender, which is open, put the picture on it, and save it as head.blend"
+    },
+    {
+     "at": 127.5,
+     "it": "I made a 3D head with neck and shoulders in Blender, put your portrait on it (plain hair colour on the back of the head) and saved it as head.blend in the same folder as the picture; it looks best from the front, as the sides are only projected. Would you like me to touch up the sides?"
+    }
+   ],
+   "width": 1280,
+   "height": 798,
+   "seconds": 39.5,
+   "speed": 3,
+   "file": "cf889c4db7",
+   "result": {
+    "title": "Checked afterwards: 3 of 3",
+    "text": [
+     "127.5 seconds and 195 steps with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run. The file was saved, a head stands in it, and the picture is on it.",
+     "The likeness is simple: the face is laid on from the front, so the sides show it stretched."
+    ]
+   },
+   "start": -2,
+   "gap": [
+    55.6,
+    61.0
+   ]
   },
   {
    "id": "thumbnail",
