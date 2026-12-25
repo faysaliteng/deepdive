@@ -510,7 +510,7 @@ function createLiveLoop(deps = {}) {
       const isIt = (f) => !!(f && f.app && String(f.app.name || '').toLowerCase() === n.toLowerCase());
       const was = term ? false : isIt(await frontNow()); let opened = null;
       if (term && openTerminal && !r.ownWindow) await openTerminal(n);
-      else if (opener) opened = await opener(n);
+      else if (opener) opened = await (async () => opener(n))().catch((e) => { throw /Unable to find application|Command failed/i.test(String(e && e.message)) ? Object.assign(new Error(`Unable to find application named '${n}'. It is not on this computer. Do not get it from the internet unless the user asked for that: use another program if the task allows one, or end the job and say what is missing.`), { code: 'no_app' }) : e; });
       else if (native.activate) opened = await native.activate(n);
       // What was in front already has its keyboard: nothing to wait for. Windows also says itself when the app is there.
       r.frontChangedAt = was || (opened && opened.was) ? 0 : now(); const known = !term && !!(opened && opened.front === true);
