@@ -227,6 +227,7 @@ public static class Helper {
       case "drag": return Drag(r);
       case "beside": return Beside(Yes(r, "on"));
       case "move": lock (hand) { Borrow(); MoveTo((int)Math.Round(Num(r, "x", 0)), (int)Math.Round(Num(r, "y", 0))); Native.GetCursorPos(out seen); Mark(); } return D("ok", true); // it stays there: what opens under it needs it
+      case "hush": lock (hand) { int[] ctrl = HoldKeys("ctrl"); Hold(ctrl, false); Thread.Sleep(20); Hold(ctrl, true); } return D("ok", true); // the key by which every screen reader falls silent
       case "scroll": return Scroll(r);
       case "shapes": return r.ContainsKey("boxes") ? Inks(r) : r.ContainsKey("cuts") ? Cuts(r) : Shapes(Is(Get(r, "all")), Is(Get(r, "marks")));
       case "react_start": return ReactStart(r);
@@ -873,7 +874,7 @@ public static class Helper {
     List<double[]> way = new List<double[]>(); way.Add(new double[] { x, y }); object[] through = Get(r, "through") as object[];
     if (through != null) foreach (object o in through) { object[] q = o as object[]; if (q != null && q.Length >= 2 && way.Count < 81) way.Add(new double[] { Num(q[0], 0), Num(q[1], 0) }); }
     way.Add(new double[] { x2, y2 }); double length = 0; for (int i = 1; i < way.Count; i++) length += Far(way[i - 1], way[i]);
-    double pace = Math.Max(10, length / 300); int[] keys = HoldKeys(Str(r, "hold"));
+    double ms = Clamp(Num(r, "ms", 0), 0, 10000), pace = ms > 0 ? Math.Max(0.5, length / (ms / 10)) : Math.Max(10, length / 300); int[] keys = HoldKeys(Str(r, "hold"));
     lock (hand) {
       Borrow(); MoveTo(x, y); Thread.Sleep(20); Hold(keys, false); if (keys.Length > 0) Thread.Sleep(25);
       try {

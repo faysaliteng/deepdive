@@ -254,17 +254,18 @@ else {
     const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
     store = require('./lib/store').createStore({ dir, cipher: seal, shop: SHOP });
     const models = require('./lib/models').createModels({ dir: path.join(dir, 'voice'), fetch: (url, o) => net.fetch(url, o) }); const ears = () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' });
+    const reader = (fake && fake.reader) || require('./lib/reader').createReader(); reader.look().catch(() => {});
     const heard = require('./lib/hear-window').createHearWindow({ electron: require('electron'), onSound: (x) => hears.hear(x), onOver: (why) => tell({ kind: 'facts', on: true, note: `I do not hear this computer any more: ${why}.` }) });
     hears = require('./lib/hear').createHear({ models, settings: () => store.settings(), spawn: ears, sound: (fake && fake.computerSound && fake.computerSound((x) => hears.hear(x))) || ((on) => heard.open(on)) });
     service = require('./lib/service').createService({
-      hear: hears, core: require(CORE), store, shop: SHOP, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
+      hear: hears, reader, core: require(CORE), store, shop: SHOP, cipher: seal, dir, emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
       entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
     });
     const mouth = require('./lib/mouth').createMouth({ store, models, emit: tell, spawn: () => utilityProcess.fork(path.join(__dirname, 'lib', 'talk-worker.js'), [], { serviceName: 'SwoopDive talks', stdio: 'ignore' }) });
     voice = createVoice({
-      mouth,
+      mouth, reader,
       store, service, models, emit: tell, changed: menus, warm: () => service.warm(), show: () => showBar(true),
       mic: (fake && fake.mic) || micSwitch(),
       spawn: ears,

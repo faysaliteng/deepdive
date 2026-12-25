@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.15.1" // 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.15.2" // 1.15.2: a line may take its time; `hush`. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -1207,6 +1207,7 @@ func axNode(_ req: [String: Any]) throws -> [String: Any] {
 func idleMs(_ t: CGEventType) -> Int {
     Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: t) * 1000)
 }
+var hushedAt: Date? = nil
 func activity(_ req: [String: Any]) -> [String: Any] {
     // Round 21: a run starts (or resumes) from where the pointer is now. Without this a Computer Use click
     // from minutes ago left `lastPostedPoint` behind and every later probe read "the user moved the mouse".
@@ -2480,6 +2481,12 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         let t = mouseTypes(b)
         postMouse(cmd == "down" ? t.down : t.up, point(req), b, clicks: 1)
         return ["ok": true]
+    case "hush": // Control alone: the key by which a screen reader falls silent
+        // For VoiceOver it is also the key by which it goes on: pressed again only when a key or a click since the last time has made it talk anew.
+        if let h = hushedAt, Swift.min(idleMs(.keyDown), idleMs(.leftMouseDown), idleMs(.scrollWheel)) > Int(Date().timeIntervalSince(h) * 1000) { return ["ok": true, "silent": true] }
+        _ = _markSet; hushedAt = Date()
+        for down in [true, false] { if let e = CGEvent(keyboardEventSource: src, virtualKey: 59, keyDown: down) { e.type = .flagsChanged; e.flags = down ? .maskControl : []; e.post(tap: .cghidEventTap) }; sleepMs(20) }
+        return ["ok": true]
     case "drag":
         let b = mouseButton(text(req["button"]))
         let t = mouseTypes(b)
@@ -2497,7 +2504,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         var end = p2 // called off, a line ends where it is
         if !through.isEmpty {
             let way = [p1] + through + [p2]
-            let long = zip(way, way.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }.reduce(0, +), step = max(10, long / 400)
+            let long = zip(way, way.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }.reduce(0, +), ms = min(num(req["ms"], 0), 10000), step = ms > 0 ? max(0.5, long / (ms / 9)) : max(10, long / 400) // ms: as slowly as a stroke is painted
             var there = p1
             line: for (a, b2) in zip(way, way.dropFirst()) {
                 let n = max(1, Int((hypot(b2.x - a.x, b2.y - a.y) / step).rounded(.up)))

@@ -381,3 +381,26 @@ test('voice: every speech model that can be downloaded can also be chosen, and s
   const { createStore } = require('../app/lib/store'); const { MODELS } = require('../app/lib/models'); const dir = require('fs').mkdtempSync(require('path').join(require('os').homedir(), 'models-')); const plain = { encrypt: (s) => s, decrypt: (s) => s };
   for (const id of Object.keys(MODELS)) { createStore({ dir, cipher: plain }).set({ voiceModel: id }); assert.strictEqual(createStore({ dir, cipher: plain }).settings().voiceModel, id); }
 });
+
+test('voice: in a lesson the teacher is heard, and the answer needs no name, although the job goes on; whoever paints instead of talking is not kept waiting', async () => {
+  const x = desk({ settings: { voiceStay: true } }); x.voice.begin({ from: 'bar' }); x.hears({ kind: 'final', id: 1, text: 'teach me to paint' }); x.busy = true; await rest(); x.voice.aloud({ kind: 'started', task: 'teach me to paint' });
+  x.voice.aloud({ kind: 'your_turn', lesson: true, what: 'What do you like to look at?' }); assert.strictEqual(x.kinds('speak').pop().text, 'What do you like to look at?'); assert.strictEqual(x.voice.status().listening, false, 'not while it still talks'); x.voice.spoken(''); await rest(450); assert.strictEqual(x.voice.status().listening, true);
+  const id = () => x.posts.filter((p) => p.op === 'begin').pop().args[1]; x.hears({ kind: 'final', id: id(), text: 'the sea' }); await rest(); assert.deepStrictEqual(x.said, ['teach me to paint', 'the sea']); x.voice.aloud({ kind: 'resumed', lesson: true });
+  x.voice.aloud({ kind: 'your_turn', lesson: true, what: 'Draw a line.' }); x.voice.spoken(''); await rest(450); assert.strictEqual(x.voice.status().listening, true); x.voice.aloud({ kind: 'resumed', lesson: true }); assert.strictEqual(x.voice.status().listening, false, 'they did it without a word'); const n = x.kinds('speak').length; x.voice.aloud({ kind: 'your_turn', lesson: true, what: 'Draw a line.', again: true }); assert.strictEqual(x.kinds('speak').length, n, 'it does not say it twice'); x.voice.close();
+  const y = desk({ settings: { voiceStay: true, talks: 'off' } }); y.voice.aloud({ kind: 'started', task: 'typed' }); y.voice.aloud({ kind: 'your_turn', lesson: true, what: 'Draw a line.' }); await rest(450); assert.deepStrictEqual([y.kinds('speak').length, y.voice.status().listening], [0, false], 'a typed lesson opens no microphone'); y.voice.close();
+});
+
+test('voice: beside a screen reader only answers, questions and warnings are said, the reader falls silent first, and a long text is read to its end', async () => {
+  const done = []; const reader = { on: () => 'VoiceOver', look: async () => 'VoiceOver' }; const x = desk({ settings: { talks: 'always' }, reader }); x.voice.close();
+  const service = { busy: () => false, stop: async () => ({ ok: true }), say: async () => ({ ok: true }), hush: () => { done.push('hush'); } }; const models = { has: () => false, config: () => ({}), home: () => '', list: () => [], busy: () => null, stop() {}, hasWho: () => false };
+  const v = createVoice({ store: x.store, service, models, spawn: () => ({ postMessage() {}, on() {}, kill() {} }), emit: (e) => { if (e.kind === 'speak') done.push(e.text); }, mic: () => {}, reader });
+  v.aloud({ kind: 'started', task: 'What is on my screen?' }); v.aloud({ kind: 'say', text: 'I opened Notes.' }); assert.deepStrictEqual(done, [], 'the reader tells such things itself'); v.aloud({ kind: 'confirm', reason: 'Pay 12 euros?' }); assert.deepStrictEqual(done, ['hush', 'Pay 12 euros?']);
+  const long = Array.from({ length: 160 }, (_, i) => `This is sentence number ${i}.`).join(' '); v.aloud({ kind: 'ended', status: 'done', message: long }); assert.strictEqual(done.pop(), long); v.close();
+});
+
+test('screen readers: VoiceOver, Narrator and the others are known by the program that runs, looked up again only after a while', async () => {
+  const { createReader } = require('../app/lib/reader'); let t = 0; const asked = []; const r = (platform, out) => createReader({ platform, now: () => t, exec: (cmd, args, o, f) => { asked.push(cmd); f(out.v ? null : new Error('none'), out.v); } });
+  const mac = { v: '' }; const m = r('darwin', mac); assert.strictEqual(m.on(), ''); assert.strictEqual(await m.look(), ''); mac.v = '812\n'; assert.strictEqual(await m.look(), '', 'asked a moment ago'); t = 30000; assert.strictEqual(await m.look(), 'VoiceOver'); assert.strictEqual(m.on(), 'VoiceOver'); assert.strictEqual(asked.length, 2);
+  for (const [exe, name] of [['Narrator.exe', 'Narrator'], ['nvda.exe', 'NVDA'], ['jfw.exe', 'JAWS'], ['notepad.exe', '']]) assert.strictEqual(await r('win32', { v: `"System","4","Services"\r\n"${exe}","812","Console","1","20 K"\r\n` }).look(), name);
+  assert.strictEqual(await r('linux', { v: 'x' }).look(), '');
+});

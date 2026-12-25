@@ -239,7 +239,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
         return end('failed', `${who}: ${clean(e && e.message)}`, 'live_error');
       }
     },
-    steer(text) { const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.words.push(t); return { ok: true }; },
+    steer(text) { const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.words.push(t); if (live.heard) live.heard(); return { ok: true }; },
     stop() { if (!live) return false; const mine = live; mine.stopped = true; mine.stop.abort(); Promise.resolve(tools().call('swoopdive_stop', {})).catch(() => {}); return true; },
     close() { if (live) this.stop(); },
     /** One short question beside a job: no tools, no picture, only words. */

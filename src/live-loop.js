@@ -46,7 +46,7 @@ const { browserIn } = require('./simple'); const { profile: speedProfile } = req
 const { chunksOf } = require('./loop');
 const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
-const { speaks, holds, hide, covered } = require('./secrets'); const { careAt } = require('./icons');
+const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail');
 
@@ -581,7 +581,7 @@ function createLiveLoop(deps = {}) {
       log({ kind: 'not_now' }); return true;
     };
     /** Is what was typed fast there, letter for letter? What is not is typed again, slowly. Says what is wrong when that did not help. */
-    const letters = (t) => String(t || '').replace(/[\s.,'"\u2018-\u201f\u2013\u2014\u2026-]+/g, '').toLowerCase();
+    const letters = (t) => String(t || '').replace(/[\s.,'"\u2018-\u201f\u2013\u2014\u2026-]+/g, '').replace(/^[^\p{L}\p{N}]+(?=[\p{L}\p{N}])/u, '').toLowerCase(); // a field may leave out a sign before it, like the # of a colour
     const digits = (t) => String(t || '').replace(/\D+/g, '');
     const arrived = async () => {
       const list = r.swift; r.swift = []; if (!list.length) return ''; let bad = list; let at = () => null;
@@ -895,7 +895,7 @@ function createLiveLoop(deps = {}) {
         emit({ type: 'swoopdive', kind: 'action', runId: r.runId, command: safe, ms: execMs, obsToCmdMs, queueMs, frameId: fid, live: true, ok: res.ok !== false, under: res.under, via: res.via, ...(res.ok === false && res.reason ? { why: String(res.reason).slice(0, 160) } : {}) });
         return { ...res, ...(r.hint && res.ok !== false && !res.note ? { note: r.hint } : {}), ms: execMs, obsToCmdMs, queueMs };
       };
-      const byName = (call.name === 'click' || call.name === 'point' || (call.name === 'drag' && (a.value != null || a.onto != null || a.x2 != null))) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
+      const byName = (call.name === 'click' || call.name === 'point' || call.name === 'yours' || (call.name === 'drag' && (a.value != null || a.onto != null || a.x2 != null))) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
       const needsFrame = (!byName || (call.name === 'drag' && (a.x2 != null || Array.isArray(a.path)))) && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name); // a named thing that is let go at a point needs the picture of that point
       // Stale: the frame the command was based on is older than the user's last own input, or than SwoopDive's own last action.
       if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || fid < r.minFrame)) {
@@ -1001,6 +1001,23 @@ function createLiveLoop(deps = {}) {
           if (open) missing.push(r.files[0]);
           r.endWith = missing.length ? { status: 'done', message: `${claim} (not confirmed: ${missing.join(', ')} was not found on the screen)`, unconfirmed: missing } : { status: 'done', message: claim };
           return finish({ ok: true });
+        }
+        // Their turn: what they are to do is said, nothing of ours touches mouse or keyboard, and it ends when they have done something and rest, or say something. Their time is not the job's.
+        case 'yours': {
+          const own = byName ? await byItsName(byName) : null; if (own && !own.pt) return finish({ ok: false, reason: own.why || 'that name is not on the screen' }); const pt = own ? own.pt : a.x != null ? toPoint(a.x, a.y, fr ? fr.meta : frameMeta) : null; if (a.x != null && !pt) return finish({ ok: false, reason: 'that point is outside the picture' });
+          const text = String(a.text || '').trim().slice(0, 600); if (text) { r.lesson = text; r.idleTurns = 0; } if (pt) cursor(pt.x, pt.y, text.slice(0, 60), false);
+          if (r.beside && r.appInfo && r.appInfo.pid > 0 && typeof native.person === 'function') { try { const p = await native.person(); if (p && p.front && p.front.pid !== r.appInfo.pid) await native.activate(r.appInfo.bundleId || r.appInfo.name); } catch (_) {} } // they need the window in front of them
+          const look = async () => { try { const st = await watcher.status(); return st ? { id: st.changeId != null ? st.changeId : st.frameId, any: st.frameId, still: Number.isFinite(st.stillMs) ? st.stillMs : 0 } : null; } catch (_) { return null; } };
+          const t0 = now(); r.asking = true; r.theirs = { did: false, last: 0 }; label('Your turn'); emit({ type: 'swoopdive', kind: 'your_turn', lesson: true, runId: r.runId, what: text || r.lesson || '', again: !text }); log({ kind: 'your_turn', lesson: true, what: text.slice(0, 200) });
+          const rest = Number(a.ms) > 0 ? Math.min(20000, Number(a.ms)) : pt ? 1200 : 3000; const patience = [90000, 300000, 900000][Math.min(2, r.idleTurns || 0)]; let v0 = await look(); const calm = !!v0 && v0.still >= 500; let why = '';
+          // A thin light line changes the picture but not the coarse grid by which changes are told: after their own hand any new picture counts, and without one it is looked at all the same after a longer rest.
+          while (!why && stillGood()) {
+            await sleep(120); const T = r.theirs; const v = await look(); if (!v0 && !T.did) v0 = v; const other = !!v && !!v0 && (v.id !== v0.id || (T.did && v.any !== v0.any)); const quiet = now() - T.last;
+            if (r.spokeAt > t0) why = 'spoke'; else if (T.did && quiet >= rest && ((other && (v.still >= 500 || quiet >= rest * 2)) || quiet >= rest * 3)) why = 'did'; else if (!T.did && calm && other && v.still >= rest) why = 'did'; else if (now() - Math.max(t0, T.last) >= patience) why = 'none';
+          }
+          r.theirs = null; r.asking = false; r.askedMs += now() - t0; r.graceUntil = now() + graceMs; r.idleTurns = why === 'none' ? (r.idleTurns || 0) + 1 : 0; r.lastUserInputAt = now() - 1; r.minFrame = r.seq + 1; r.paused = false; if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
+          label('SwoopDive is watching your screen'); emit({ type: 'swoopdive', kind: 'resumed', lesson: true, runId: r.runId, afterMs: now() - t0 }); log({ kind: 'your_turn_done', why, ms: now() - t0 });
+          return finish({ ok: true, waitedMs: now() - t0, note: why === 'spoke' ? 'They said something: it stands below.' : why === 'did' ? 'They did something and rest now. The picture shows how it looks after it. Hold it against what you asked for: is it there, is it that and not something else, is it where and how it should be? Tell them what you see, kindly and truly, then what comes next. Only when nothing but a beginning of it is there, write yours again without a word.' : `They have done nothing and said nothing for ${Math.round(patience / 60000) || 1.5} minutes. ${r.idleTurns > 2 ? 'End here, kindly, and remember where they stopped.' : 'Offer help in one short sentence, or wait on.'}` });
         }
         // Showing how: SwoopDive's own pointer goes to the control and the sign says what to do there; the user does it.
         case 'point': {
@@ -1308,12 +1325,13 @@ function createLiveLoop(deps = {}) {
         if (call.name === 'drag') {
           if (!native.drag) return finish({ ok: false, reason: 'dragging is not possible here' });
           cursor(pt.x, pt.y, safe.slice(0, 40), true);
-          const lasts = Number(a.rest) > 0 || way.length > 0; let done = false; const idNow = async () => { try { const st = await watcher.status(); return st ? (st.changeId != null ? st.changeId : st.frameId) : null; } catch (_) { return null; } }; const alone = r.beside && platform === 'darwin' && !(Number(a.rest) > 0); const was = alone ? await idNow() : null; const pull = (more = {}) => native.drag({ ...more, x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(way.length ? { through: way.map((p) => [p.x, p.y]) } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) }); const going = holding(lasts, () => pull()).finally(() => { done = true; });
-          if (!way.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
-          else { const all = [pt, ...way, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // SwoopDive's pointer draws the line along with the mouse
+          const bow = a.smooth ? curve([pt, ...way, to]) : null; const line = bow ? bow.slice(1, -1) : way; const reach = [pt, ...line, to].reduce((n, p, i, all) => n + (i ? Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0); const took = Number(a.ms) > 0 ? Math.min(10000, Number(a.ms)) : bow ? Math.round(Math.max(250, Math.min(4000, reach * 1.4))) : 0;
+          const lasts = Number(a.rest) > 0 || line.length > 0; let done = false; const idNow = async () => { try { const st = await watcher.status(); return st ? (st.changeId != null ? st.changeId : st.frameId) : null; } catch (_) { return null; } }; const alone = r.beside && platform === 'darwin' && !(Number(a.rest) > 0); const was = alone ? await idNow() : null; const xs = [pt, ...line, to].map((p) => p.x); const ys = [pt, ...line, to].map((p) => p.y); const part = { x: Math.min(...xs) - 24, y: Math.min(...ys) - 24, w: Math.max(...xs) - Math.min(...xs) + 48, h: Math.max(...ys) - Math.min(...ys) + 48 }; const seenThere = async () => { try { const f = await watcher.frame({ quality: 0.5, region: part }); return (f && f.jpeg) || ''; } catch (_) { return ''; } }; const there = alone ? await seenThere() : ''; const pull = (more = {}) => native.drag({ ...more, x: pt.x, y: pt.y, x2: to.x, y2: to.y, pid, ...(line.length ? { through: line.map((p) => [p.x, p.y]) } : {}), ...(took ? { ms: took } : {}), ...(hold ? { hold } : {}), ...(Number(a.rest) > 0 ? { restMs: Math.min(10000, Number(a.rest)) } : {}) }); const going = holding(lasts, () => pull()).finally(() => { done = true; });
+          if (!line.length) cursor(to.x, to.y, safe.slice(0, 40), false, 200);
+          else { const all = [pt, ...line, to]; const far = (i) => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y); const long = all.reduce((n, _, i) => n + (i ? far(i) : 0), 0); const pace = took ? Math.max(0.5, long / (took / 9)) : Math.max(10, long / 400); going.catch(() => {}); for (let i = 1; i < all.length && !done; i++) { const ms = Math.max(1, Math.ceil(far(i) / pace)) * 9; cursor(all[i].x, all[i].y, '', false, ms); await sleep(ms); } } // SwoopDive's pointer draws the line along with the mouse
           const did = await going; if (lasts && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); // the rest or the line was cut short
-          // Not one point of the screen has changed, and nothing was carried: a program that asks macOS for the arrow has seen the person's, not ours. Once more with that one lent to it; when that does nothing either, it is not the arrow.
-          if (alone && was != null && did && did.lent === false && !did.carried) { const same = async () => { for (const t1 = now(); now() - t1 < 350; await sleep(40)) if ((await idNow()) !== was) return false; return true; }; if (await same() && stillGood() && !r.paused) { await holding(true, () => pull({ lend: true })); if (await same()) await pull({ lend: false, only: true }).catch(() => {}); else log({ kind: 'arrow_lent', app: appInfo && appInfo.name }); } }
+          // Not one point of the screen has changed, and nothing was carried: a program that asks macOS for the arrow has seen the person's, not ours. Once more with that one lent to it; when that does nothing either, it is not the arrow. A thin light line changes too little to be told, so the picture of that part is compared as well: nothing is drawn twice.
+          if (alone && was != null && did && did.lent === false && !did.carried) { const same = async () => { for (const t1 = now(); now() - t1 < 350; await sleep(40)) if ((await idNow()) !== was) return false; return (await seenThere()) === there; }; if (await same() && stillGood() && !r.paused) { await holding(true, () => pull({ lend: true })); if (await same()) await pull({ lend: false, only: true }).catch(() => {}); else log({ kind: 'arrow_lent', app: appInfo && appInfo.name }); } }
           await follow(appInfo, false, !!inPage);
           return finish({ ok: true, via: 'drag', under });
         }
@@ -1526,6 +1544,7 @@ function createLiveLoop(deps = {}) {
         const hand = (e) => {
           if (r.status !== 'running') return;
           if (e.type === 'stop') { stop('esc2'); return; }
+          if (e.type === 'input' && r.theirs) { r.handAt = r.theirs.last = now(); if (e.kind !== 'mouse') r.theirs.did = true; return; } // it is their turn: nothing to give way to
           // The hand that just pressed Allow is still moving, and that click itself may be reported late: neither is a takeover (a key is).
           const fromCard = now() < r.graceUntil && (e.kind === 'mouse' || (e.kind === 'click' && (e.at || now()) < r.graceUntil - graceMs + 200));
           // Beside the person only one thing is in the way: their hand in the very app SwoopDive works in.
@@ -1582,7 +1601,7 @@ function createLiveLoop(deps = {}) {
         if (r.expect && INPUT.has(call.name) && res.ok && !r.endWith) {
           for (const t1 = now(); stillGood() && !r.paused && now() - t1 < 800;) { if (!(await notOnScreen('', r.expect)).length) { if (await unfinished({ dialog: true })) break; r.endWith = { status: 'done', message: `"${r.expect}" is on the screen.` }; break; } await sleep(100); }
         }
-        const acted = call.name === 'do' || INPUT.has(call.name) || call.name === 'wait' || call.name === 'look' || call.name === 'point' || res.check;
+        const acted = call.name === 'do' || INPUT.has(call.name) || call.name === 'wait' || call.name === 'look' || call.name === 'point' || call.name === 'yours' || res.check;
         // One step at a time: what else the model queued was planned before it saw this step's result.
         const rest = acted ? queue.splice(0, queue.length) : [];
         if (res.ok === false && (r.paused || /^(?:the user (?:took over|acted after|is using)|user input since)/.test(String(res.reason || '')))) res.hand = true;
@@ -1665,12 +1684,14 @@ function createLiveLoop(deps = {}) {
   /** Microphone audio (PCM16 base64) into the open session; false when no live run is on. */
   function sendAudio(pcm16) { if (!current || current.status !== 'running' || !current.session) return false; try { current.session.sendAudio(String(pcm16 || '')); return true; } catch (_) { return false; } }
   /** The person writes to SwoopDive itself, in a window of the host: the hands rest until `hold(false)`, whatever app is in front. Resolves when nothing is under way any more. */
+  /** The user has said something to the job: whoever waits for them need not wait any longer. */
+  function spoke() { if (current) current.spokeAt = now(); }
   async function hold(on, why = 'you are writing') {
     const r = current; if (!r || r.status !== 'running') return false; if (!on) { if (r.writes) { r.writes = false; r.lastUserInputAt = 0; } return true; }
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
-  return { run, stop, steer, hold, status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
+  return { run, stop, steer, spoke, hold, status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
 /** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
@@ -1772,7 +1793,7 @@ function holdOf(hold, platform) {
 /** A drag that only gives its path ends at the path's last point. */
 function lastOfWay(a) { if (a.x2 == null && a.y2 == null && Array.isArray(a.path) && a.path.length) { const p = a.path[a.path.length - 1]; [a.x2, a.y2] = Array.isArray(p) ? p : [p && p.x, p && p.y]; a.path = a.path.slice(0, -1); } }
 /** Steps a person is told of when they begin, not only when they are done. */
-const SHOWN = new Set(['open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point', 'react', 'turn']);
+const SHOWN = new Set(['open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point', 'react', 'turn', 'yours']);
 const clampTo = (v, most) => Math.max(-most, Math.min(most, Math.round(Number(v) || 0)));
 /** What is missing in a reflex, or nothing. */
 function reactWrong(a) {
@@ -1793,6 +1814,7 @@ function describeCall(c) {
     case 'do': return `do ${Array.isArray(a.steps) ? a.steps.length : 0} steps`;
     case 'type': return `type (${String(a.text || '').length} chars)`;
     case 'key': return `key ${String(a.combo || '')}`;
+    case 'yours': return 'your turn';
     case 'point': return `point to ${JSON.stringify(String(a.name || a.target || a.text || '').slice(0, 40))}`;
     case 'open': return `open ${JSON.stringify(String(a.app || '').slice(0, 40))}`;
     case 'scroll': return `scroll ${Math.round(a.x)} ${Math.round(a.y)} ${a.dx || 0} ${a.dy || 0}`;

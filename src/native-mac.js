@@ -29,10 +29,11 @@ function createMacNative({ helper, helperDir = '', side = null } = {}) {
     node: (args) => h.call('ax_node', compact(args)),
     clickAt: ({ x, y, button = 'left', clicks = 1, pid, menu, pressMs, hold }) => h.call('click', compact({ x, y, button, clicks, pid, pressMs, hold: hold || undefined, menu: menu || undefined, noGlide: pid ? true : undefined })),
     /** `lend`: this app reads the place of the person's arrow and not that of the event, so it gets it for the pull (false: it does not, after all; with `only` nothing is pulled). */
-    drag: ({ x, y, x2, y2, button = 'left', pid, through, restMs, hold, lend, only }) => h.call('drag', compact({ x, y, x2, y2, button, pid, restMs, lend, only, through: through && through.length ? through : undefined, hold: hold || undefined })),
+    drag: ({ x, y, x2, y2, button = 'left', pid, through, restMs, ms, hold, lend, only }) => h.call('drag', compact({ x, y, x2, y2, button, pid, restMs, ms, lend, only, through: through && through.length ? through : undefined, hold: hold || undefined })),
     letGo: () => (h.letGo ? h.letGo() : false),
     type: ({ text, pid, keyDelayMs, holdMs, chunks }) => h.call('type', compact({ text, pid, keyDelayMs, holdMs, chunks: chunks && !pid ? true : undefined })),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
+    hush: () => h.call('hush', {}),
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, x, y })),
     /** Where the next letter goes: { x, y, w, h, caret } or nothing. */
     caret: () => h.call('caret', {}),
