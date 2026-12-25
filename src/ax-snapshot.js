@@ -183,9 +183,17 @@ function buildSnapshot(raw, o = {}) {
   }
   if (focus && focus.secure && focus.frame) addFrame(focus.frame);
   // A question of the app itself over its front window, as Safari's "Do you want to save this password?" is.
+  // On Windows Edge and Chrome ask the same in a small window of their own. It is told as such, with its buttons, so that one of them can be pressed.
+  const below = (top) => nodes.filter((n) => { for (let q = byIndex.get(n.p), k = 0; q && k < 40; q = byIndex.get(q.p), k++) if (q === top) return true; return false; });
   const asking = nodes.find((n) => n.role === 'AXSheet' && windowOf(n) === focusedWin) || null; let sheet = null;
+  const small = asking ? null : nodes.find((n) => n.role === 'AXWindow' && n.popup === true && String(n.title || '').trim() && below(n).filter((x) => x.role === 'AXButton' && labelOf(x)).length > 1);
+  if (small) {
+    const inside = below(small); const names = inside.filter((n) => n.role === 'AXButton' && labelOf(n)).map((n) => ({ index: n.i, name: labelOf(n) }));
+    sheet = { popup: true, words: clip([small.title, ...inside.filter((n) => n.role === 'AXStaticText').map((n) => String(n.value || n.title || n.desc || ''))].join(' ').trim(), 300), buttons: names.map((x) => x.name), names,
+      secure: inside.some((n) => isSecureNode(n) && !isFilled(n)), filled: inside.some(isFilled), frame: hasFrame(small) ? { x: Number(small.x), y: Number(small.y), w: Number(small.w), h: Number(small.h) } : null };
+  }
   if (asking) {
-    const inside = nodes.filter((n) => { for (let q = byIndex.get(n.p), k = 0; q && k < 40; q = byIndex.get(q.p), k++) if (q === asking) return true; return false; });
+    const inside = below(asking);
     sheet = { words: clip(inside.filter((n) => n.role === 'AXStaticText').map((n) => String(n.value || n.title || n.desc || '')).join(' ').trim(), 300), buttons: inside.filter((n) => n.role === 'AXButton').map((n) => labelOf(n)).filter(Boolean),
       secure: inside.some(isSecureNode), frame: hasFrame(asking) ? { x: Number(asking.x), y: Number(asking.y), w: Number(asking.w), h: Number(asking.h) } : null };
   }
