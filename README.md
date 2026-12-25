@@ -633,11 +633,9 @@ once, every day, on chosen weekdays, every month or year, or every few minutes o
 The computer has to be on, awake and unlocked at that time, online for what goes out, and SwoopDive open; you can let it open when you sign in. The plans are encrypted on your computer. With a live voice key (OpenAI Realtime, Gemini Live) you add plans on the page only, not by words. A file that you give it is not kept with a plan.
 
 **Tested** with a made-up clock: both changes of the clocks, several time zones, short months, 29 February, a sleeping computer, and a crash at every point where it writes something down. With Claude Sonnet, 194 made-up orders in 24 languages: 185 were planned, changed, deleted or asked about exactly as they should be on the first try. Of the
-other nine, four asked once more or did nothing where it was clear, one looked through the apps before it asked, one lost the subject of a mail, two set a time that should have been asked about, and one planned a detour instead of leaving out a day. After repairs 188 of the 194 were right. **Not tested:** a planned message, mail or call in a real app, real people, and Windows.
+other nine, four asked once more or did nothing where it was clear, one looked through the apps before it asked, one lost the subject of a mail, two set a time that should have been asked about, and one planned a detour instead of leaving out a day. After repairs 188 of the 194 were right. And once live on a Mac, with a made-up chat and mailbox in the browser: a reminder, a message, a mail and a spoken call were planned by words, one was changed, one deleted, and each came in its minute, once, 23 of 23 checks right. **Not tested:** real apps, real people, orders spoken into the microphone, and Windows.
 
 ### Fact check while somebody talks, and lessons
-
-This is not in the version you can download today.
 
 **Fact check.** Play a talk or a video and say "Check live what he says". SwoopDive hears what the computer plays, writes it down on your computer, and has your AI pick out what can be looked up: numbers, dates, events. Each claim is looked up in the web and stands in the box as *True*, *False*, *Partly* or
 *Not clear*, with one sentence why and the page it stands on. At the end you can save the list.
