@@ -30,4 +30,15 @@ function tuneIn(heard, tunes, { least = 4, off = 0.55, clear = 0.25 } = {}) {
   }
   all.sort((a, b) => a.off - b.off); const [one, two] = all; return one && one.off <= off && (!two || two.off - one.off >= clear) ? one : null;
 }
-module.exports = { beatOf, tuneIn, apart };
+/** Do the last tones that were heard make this tune, tone for tone? Another key and another speed are the same; one other tone is another tune. A tune without times is told by its steps alone. */
+function same(heard, own, { off = 0.45, beat = 0.75 } = {}) {
+  const n = own.length; const a = heard.filter((x) => x.tone != null).slice(-n); if (n < 3 || a.length < n) return false; const up = mid(a.map((x, i) => x.tone - own[i].tone)); if (a.some((x, i) => Math.abs(x.tone - own[i].tone - up) > off)) return false; if (own.some((x) => x.at == null)) return true;
+  const g = a.slice(1).map((x, i) => Math.log2(Math.max(1, x.at - a[i].at) / Math.max(1, own[i + 1].at - own[i].at))); const m = mid(g); return g.every((x) => Math.abs(x - m) <= beat);
+}
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']; const nameOf = (t) => { const n = Math.round(t); return `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`; };
+/** "C4 E4 G4", or steps from the first tone, "0 4 7": the tones of a tune, or null. */
+function readTune(t) {
+  const l = String(t).trim().split(/[\s,]+/).filter(Boolean); if (l.length < 3 || l.length > 40) return null; if (l.every((x) => /^[+-]?\d{1,2}$/.test(x))) return l.map((x) => ({ tone: 60 + Number(x), at: null }));
+  const out = []; for (const x of l) { const m = /^([A-Ga-g])([#♯b♭]?)(-?\d)?$/.exec(x); if (!m) return null; const base = NAMES.indexOf(m[1].toUpperCase()) + (/[#♯]/.test(m[2]) ? 1 : m[2] ? -1 : 0); out.push({ tone: base + 12 * ((m[3] == null ? 4 : Number(m[3])) + 1), at: null }); } return out;
+}
+module.exports = { beatOf, tuneIn, apart, same, nameOf, readTune };

@@ -12,6 +12,8 @@ const RATE = 16000; const WINDOW = 512; const secs = (n) => n / RATE;
 function createPieces({ vad, write, emit, breath = 0.45, short = 0.16, long = 5, least = 1.2, most = 12, lead = 0.25, soon = 0, notes = null }) {
   let at = 0; let held = []; let from = 0; let spoke = 0; let quiet = 0; let open = false; let before = []; let busy = Promise.resolve(); let left = 0; let lows = [];
   const loud = (w) => { let s = 0; for (const x of w) s += x * x; return Math.sqrt(s / w.length); };
+  /** Where in what is held the sound itself began: the recogniser gets a little of the silence before it. */
+  const onset = (l) => { const most = Math.max(...l); let i = l.length - 1; while (i > 0 && l[i - 1] > most * 0.12) i--; return i; };
   /** What was said so far of a piece that still goes on: one look at a time, the newest state counts. `talked`: how far somebody had spoken by then; when nobody says more, the piece need not be written down a second time. */
   let look = null; let looked = 0; let talked = 0; const joined = (l) => { const x = new Float32Array(l.length * WINDOW); l.forEach((w, i) => x.set(w, i * WINDOW)); return x; };
   function peek(pause) {
@@ -29,7 +31,7 @@ function createPieces({ vad, write, emit, breath = 0.45, short = 0.16, long = 5,
   let top = 0; const even = (w) => { let p = 0; for (const x of w) if (Math.abs(x) > p) p = Math.abs(x); top = Math.max(p, top * 0.998); const k = top > 0.002 ? Math.max(1, Math.min(20, 0.35 / top)) : 1; return k > 1.05 ? w.map((x) => x * k) : w; };
   function window1(w0) {
     if (notes) notes.hear(w0, at / RATE); const w = even(w0); const talks = vad.accept(w); at += WINDOW;
-    if (!open) { before.push(w); if (before.length > Math.ceil((lead * RATE) / WINDOW)) before.shift(); if (!talks) return; open = true; emit({ kind: 'speech' }); held = before; before = []; from = at - held.length * WINDOW; lows = held.map(loud); spoke = 0; quiet = 0; looked = 0; talked = 0; } else { held.push(w); lows.push(loud(w)); }
+    if (!open) { before.push(w); if (before.length > Math.ceil((lead * RATE) / WINDOW)) before.shift(); if (!talks) return; open = true; held = before; before = []; from = at - held.length * WINDOW; lows = held.map(loud); emit({ kind: 'speech', from: Math.round(secs(from + onset(lows) * WINDOW) * 100) / 100 }); spoke = 0; quiet = 0; looked = 0; talked = 0; } else { held.push(w); lows.push(loud(w)); }
     if (talks) { spoke += WINDOW; talked = held.length * WINDOW; quiet = 0; } else quiet += WINDOW; if (soon) peek(!talks);
     if (secs(quiet) >= (secs(held.length * WINDOW) > long ? short : breath) && (secs(held.length * WINDOW) >= least || secs(quiet) >= breath * 2)) { flush(); open = false; quiet = 0; } else if (secs(held.length * WINDOW) >= most) cut();
   }
@@ -65,7 +67,7 @@ function createHear({ spawn, models, settings, sound, one = createOneEar(), plat
   }
   function engine(me) {
     const e = me.engine = spawn();
-    e.on('message', (m) => { if (me.engine !== e || !m) return; if (m.kind === 'ready') me.ready(); else if (m.kind === 'broken') { const { up } = me; const why = m.text || 'The speech model does not start.'; end(me, why); if (up) me.onLost(why); } else if (m.kind === 'speech') me.onSpeech(true); else if (m.kind === 'still') me.onSpeech(false); else if (m.kind === 'piece' || m.kind === 'partial') { const f = m.kind === 'piece' ? me.onPiece : me.onPartial; if (f && (!me.over || me.ended)) f({ ...m, at: me.first + m.to * 1000, ...(me.quick ? { began: me.first + m.from * 1000 } : {}) }); } else if (m.kind === 'sound') { if (me.onSound && !me.over) me.onSound({ ...m, at: me.first + m.from * 1000 }); } else if (m.kind === 'finished') { if (me.ended) me.ended(); } else if (m.kind === 'error') me.onError(m.text); });
+    e.on('message', (m) => { if (me.engine !== e || !m) return; if (m.kind === 'ready') me.ready(); else if (m.kind === 'broken') { const { up } = me; const why = m.text || 'The speech model does not start.'; end(me, why); if (up) me.onLost(why); } else if (m.kind === 'speech') me.onSpeech(true, me.first && m.from != null ? me.first + m.from * 1000 : now()); else if (m.kind === 'still') me.onSpeech(false); else if (m.kind === 'piece' || m.kind === 'partial') { const f = m.kind === 'piece' ? me.onPiece : me.onPartial; if (f && (!me.over || me.ended)) f({ ...m, at: me.first + m.to * 1000, ...(me.quick ? { began: me.first + m.from * 1000 } : {}) }); } else if (m.kind === 'sound') { if (me.onSound && !me.over) me.onSound({ ...m, at: me.first + m.from * 1000 }); } else if (m.kind === 'finished') { if (me.ended) me.ended(); } else if (m.kind === 'error') me.onError(m.text); });
     e.on('exit', () => { if (me.engine !== e) return; me.engine = null; if (me.over) { if (me.ended) me.ended(); return; } me.first = 0; broke(me, 'The speech process ended.', () => engine(me), 0); });
     e.postMessage({ op: 'load', pieces: true, model: models.config(me.model, ''), precise: me.model === 'precise', vad: models.vadFile, platform, lang: me.lang, ...(me.quick ? { quick: true } : {}) });
   }
