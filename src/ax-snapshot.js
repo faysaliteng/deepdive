@@ -170,7 +170,7 @@ function buildSnapshot(raw, o = {}) {
   }
   // Which site a password field belongs to: that of the page (or the frame in it) around the field, as the browser tells it.
   const siteAround = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea' || q.url) return { page: true, site: siteOf(q.url) }; return { page: false, site: '' }; };
-  for (const e of elements) if (e.secure || e.card) Object.assign(e, siteAround(byIndex.get(e.index)));
+  for (const e of elements) if (e.secure || e.card) Object.assign(e, siteAround(byIndex.get(e.index))); else if (e.page && /field|combo|pop[ -]?up|text ?area/i.test(e.kind)) e.site = siteAround(byIndex.get(e.index)).site;
   const byId = new Map(elements.map((e) => [e.id, e]));
   const app = raw && raw.app && typeof raw.app === 'object' ? raw.app : {};
   // Every password field in the walked tree, not only the ones that made the capped element list (the helper
@@ -185,10 +185,10 @@ function buildSnapshot(raw, o = {}) {
   const focusedNode = nodes.find((n) => n.focused === true) || null;
   const rf = raw && raw.focus && typeof raw.focus === 'object' ? raw.focus : null;
   let focus = null;
-  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, ...(!focusedEl.secure && (focusedEl.value.trim() || (focusedEl.card && focusedEl.filled)) ? { holds: true } : {}), page: siteAround(byIndex.get(focusedEl.index)).page, ...(focusedEl.secure || focusedEl.card ? { filled: focusedEl.filled, site: focusedEl.site } : {}), ...(focusedEl.card ? { card: focusedEl.card, ...(focusedEl.group ? { group: focusedEl.group, of: focusedEl.of } : {}) } : {}), frame: focusedEl.frame };
+  if (focusedEl) focus = { inView: true, id: focusedEl.id, role: focusedEl.role, subrole: focusedEl.subrole, kind: focusedEl.kind, label: focusedEl.label, placeholder: focusedEl.placeholder, secure: focusedEl.secure, ...(!focusedEl.secure && (focusedEl.value.trim() || (focusedEl.card && focusedEl.filled)) ? { holds: true } : {}), ...siteAround(byIndex.get(focusedEl.index)), ...(focusedEl.secure || focusedEl.card ? { filled: focusedEl.filled } : {}), ...(focusedEl.card ? { card: focusedEl.card, ...(focusedEl.group ? { group: focusedEl.group, of: focusedEl.of } : {}) } : {}), frame: focusedEl.frame };
   else if (focusedNode || rf) {
     const fn = focusedNode || rf;
-    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), ...(!isSecureNode(fn) && !(rf && rf.secure) && String(fn.value || '').trim() ? { holds: true } : {}), ...(focusedNode ? { page: siteAround(focusedNode).page } : {}), ...(focusedNode && (cardy.get(focusedNode.i) || {}).card ? { card: cardy.get(focusedNode.i).card, site: siteAround(focusedNode).site } : {}), ...(isFilled(fn) ? { filled: true } : {}), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
+    focus = { inView: false, id: '', role: String(fn.role || ''), subrole: String(fn.subrole || ''), kind: roleWord(fn.role, fn.subrole), label: labelOf(fn), placeholder: String(fn.placeholder || ''), secure: isSecureNode(fn) || !!(rf && rf.secure), ...(!isSecureNode(fn) && !(rf && rf.secure) && String(fn.value || '').trim() ? { holds: true } : {}), ...(focusedNode ? siteAround(focusedNode) : {}), ...(focusedNode && (cardy.get(focusedNode.i) || {}).card ? { card: cardy.get(focusedNode.i).card } : {}), ...(isFilled(fn) ? { filled: true } : {}), frame: hasFrame(fn) ? { x: Number(fn.x), y: Number(fn.y), w: Number(fn.w), h: Number(fn.h) } : null };
   }
   if (focus && focus.secure && focus.frame) addFrame(focus.frame);
   // A question of the app itself over its front window, as Safari's "Do you want to save this password?" is.
