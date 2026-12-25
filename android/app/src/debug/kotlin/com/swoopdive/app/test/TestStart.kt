@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.Base64
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.swoopdive.app.core.AiAccount
 import com.swoopdive.app.core.Mode
 import com.swoopdive.app.core.Outcome
@@ -41,10 +42,19 @@ class TestStart : ContentProvider() {
                 "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }
                 "say" -> desk.said(words); "stop" -> desk.stop(); "pause" -> desk.pause(true); "resume" -> desk.pause(false); "yes" -> desk.answer(true); "no" -> desk.answer(false); "go" -> desk.goOn()
                 "nodes" -> HandsService.live?.windows?.forEach { w -> w.root?.let { nodes(it, 0) } }
+                "where" -> where(words)
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()
             }
         }
         return out.apply { putString("says", if (desk.working) "working" else "ready") }
+    }
+    /** Can the person see the button of this name, or does the box lie over it? Both places as Android tells them, not as the box thinks. */
+    private fun where(name: String) {
+        val all = HandsService.live?.windows ?: return; val screen = Rect(); all.forEach { val r = Rect(); it.getBoundsInScreen(r); screen.union(r) }
+        val box = all.filter { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }.map { w -> Rect().also { w.getBoundsInScreen(it) } }.firstOrNull { it.height() < screen.height() * 0.8 }
+        fun look(n: AccessibilityNodeInfo): Rect? = if (n.isClickable && (n.text?.toString() == name || n.contentDescription?.toString() == name)) Rect().also { n.getBoundsInScreen(it) } else (0 until n.childCount).firstNotNullOfOrNull { i -> n.getChild(i)?.let { look(it) } }
+        val it = all.filter { w -> w.type == AccessibilityWindowInfo.TYPE_APPLICATION }.firstNotNullOfOrNull { w -> w.root?.let { look(it) } }
+        Log.i(FakeAi.TAG, "where: $name $it, the box $box, ${if (it == null || box == null) "not found" else if (Rect.intersects(it, box)) "covered" else "in sight"}")
     }
     /** Everything Android says of what stands on the screen, for the log. */
     private fun nodes(n: AccessibilityNodeInfo, deep: Int) {

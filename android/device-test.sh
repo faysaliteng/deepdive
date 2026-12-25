@@ -17,6 +17,8 @@ shot() { n=$((n + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $n)-$1.pn
 until_log() { local end=$((SECONDS + $1)); while [ $SECONDS -le $end ]; do log | grep -E "$2" > /dev/null && return 0; sleep 0.3; done; return 1; }
 has() { if log | grep -E "$2" > /dev/null; then ok "$1"; else no "$1"; fi; }
 hasnt() { if log | grep -E "$2" > /dev/null; then no "$1"; else ok "$1"; fi; }
+# sees <button>: while the question stands, the box does not lie over what it asks about
+sees() { order where "$1" > /dev/null; until_log 5 "^where: "; has "\"$1\" is in sight beside the box" '^where: .* in sight$'; }
 begin() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; order "$2" > /dev/null; order job "$3" > /dev/null; }
 # job <title> <ask|auto> <order>: from the beginning to the end
 job() { begin "$1" "$2" "$3"; until_log 60 '^end: ' || { no "it comes to an end"; order stop > /dev/null; until_log 5 '^end: '; }; }
@@ -42,14 +44,14 @@ job "A picture" auto "do look // done Full name | seen"; has "a picture is taken
 adb forward tcp:8799 tcp:8799 > /dev/null; curl -s http://127.0.0.1:8799/picture -o "$OUT/what-the-ai-sees.jpg"; adb forward --remove tcp:8799
 
 begin "Ask first: sending" ask "do fill Message = Hello Kim / click Send // stop not sent"
-if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; shot asks; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; hasnt "and nothing is sent" '"Kim got'; else no "it asks"; order stop > /dev/null; fi
+if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; shot asks; sees Send; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; hasnt "and nothing is sent" '"Kim got'; else no "it asks"; order stop > /dev/null; fi
 begin "Ask first: sending, with a yes" ask "do click Send / done Kim got: Hello Kim | sent"
 if until_log 30 '^box: ASKING .*SEND'; then order yes > /dev/null; until_log 30 '^end: '; has "it is sent" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi
 begin "Ask first: deleting" ask "do click Delete chat // stop left alone"
-if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
+if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; sleep 1; sees "Delete chat"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
 job "Auto: sending" auto "do fill Message = Hello again / click Send / done Kim got: Hello again | sent"; has "it is sent" '^end: done=true'; hasnt "without a question" '^box: ASKING'
 begin "Auto: paying" auto "do click Place order // stop not paid"
-if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is ordered" '"Order 77'; else no "it asks all the same"; order stop > /dev/null; fi
+if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays; sees "Place order"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is ordered" '"Order 77'; else no "it asks all the same"; order stop > /dev/null; fi
 
 begin "Pause" auto "do wait 1500 / fill Full name = After the pause / done Full name | gone on"
 until_log 10 'Waiting' ; order pause > /dev/null; if until_log 5 '^box: PAUSED'; then sleep 4; hasnt "nothing happens" '^end: '; shot paused; order resume > /dev/null; until_log 30 '^end: '; has "then it goes on" '^end: done=true'; else no "it pauses"; order stop > /dev/null; fi
