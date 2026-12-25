@@ -216,3 +216,9 @@ test('an answer that goes on with nothing but blank space is broken off, and its
   const one = createLineReader().feed(`${lines}${' '.repeat(9000)}`); assert.deepEqual([one.wild, one.steps.length], [true, 3]);
   const airy = createLineReader().feed(`click "A"\n\n\n\nclick "B"\n\ndone | One\n\n\nTwo`, true); assert.deepEqual([airy.wild, airy.steps.length, airy.end.say], [false, 2, 'One\nTwo'], 'a few empty lines are none');
 });
+
+test('every way to drive tells the AI that a condition of the job is set first, and that the last sentence claims nothing unseen', () => {
+  const src = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'src', f), 'utf8');
+  for (const f of ['claude-driver.js', 'live-loop.js', 'mcp.js']) assert.match(src(f), /look for the setting and set it before you go on/, f);
+  assert.match(require('../src/line-driver').LINES, /look for the setting and set it before you go on.*it claims nothing that you have not seen/);
+});
