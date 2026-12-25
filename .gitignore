@@ -8,3 +8,4 @@ dist-store/
 site/dist/
 __pycache__/
 *.tgz
+site/films/s/

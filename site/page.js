@@ -42,7 +42,7 @@
     if (top) v.addEventListener('loadedmetadata', () => { v.currentTime = Number(fig.dataset.from) || 0; }, { once: true });
   };
   for (const fig of all('.film')) {
-    const a = fig.querySelector('.still'); const alone = !fig.closest('.shelf') && !calm && !saving && seen;
+    const a = fig.querySelector('.still'); const alone = !fig.closest('.shelf, .jobs') && !calm && !saving && seen;
     a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); fig.stopped = false; open(fig, true).play().catch(() => {}); });
     if (!seen) continue;
     if (alone) { fig.classList.add('auto'); new IntersectionObserver(([e]) => { if (e.isIntersecting) { const v = open(fig); if (!fig.stopped) v.play().catch(() => fig.classList.remove('auto')); } else if (fig.video && !fig.video.paused) { fig.ours = true; fig.video.pause(); } }, { threshold: 0.3 }).observe(fig.querySelector('.screen')); fig.addEventListener('pause', () => { if (!fig.ours) fig.stopped = true; fig.ours = false; }, true); fig.addEventListener('play', () => { fig.stopped = false; }, true); }
