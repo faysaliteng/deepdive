@@ -16,7 +16,7 @@ const testFile = !app.isPackaged && process.env.SWOOPDIVE_APP_TEST; // drives th
 if (!app.isPackaged && process.env.SWOOPDIVE_APP_DATA) app.setPath('userData', process.env.SWOOPDIVE_APP_DATA);
 const sealedAs = testFile ? '' : require('./lib/moved').takeAlong(app.getPath('userData'));
 require('./lib/hear-window').early(app);
-const linux = process.platform === 'linux' ? require('./lib/linux') : null; const mcpOnly = !!linux && linux.handOver(app, CORE); const again = linux && !mcpOnly && linux.early(app); // again: how it has to be started to be able to work on this desktop
+const linux = process.platform === 'linux' ? require('./lib/linux') : null; const mcpOnly = !!linux && (linux.handOver(app, CORE) || linux.keyring.asks(app, safeStorage, { before: () => linux.early(app) })); const again = linux && !mcpOnly && linux.early(app); // again: how it has to be started to be able to work on this desktop
 app.setName(sealedAs || 'SwoopDive'); // the Keychain looks for the key under the name the app has before it is ready
 require('./lib/peek').register(protocol);
 if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdive');
@@ -297,7 +297,7 @@ function cipher() {
   } catch (_) { return null; }
 }
 
-if (mcpOnly) { /* another program does the work */ } else if (again) { app.relaunch(again); app.exit(0); } else if (!app.requestSingleInstanceLock()) app.quit();
+if (mcpOnly) { /* another program does the work, or this one only asks the keyring */ } else if (again) { app.relaunch(again); app.exit(0); } else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (service) open(); }); app.on('activate', () => { if (win && service && !service.busy()) open(); });
   app.on('window-all-closed', () => {});
@@ -311,6 +311,7 @@ else {
     const allowed = (w, permission, details) => mayListen({ permission, details, ours: !!w && !!win && !win.isDestroyed() && w === win.webContents, on: !!(voice && voice.status().mic) });
     session.defaultSession.setPermissionRequestHandler((w, permission, cb, details) => cb(allowed(w, permission, details)));
     session.defaultSession.setPermissionCheckHandler((w, permission, _origin, details) => allowed(w, permission, details));
+    if (linux) await linux.keyring.open({ state: () => linux.keyringState(CORE), show: linux.keyring.show({ BrowserWindow, ipcMain, screen, prefs, icon: path.join(CORE, 'assets', 'logo.png') }), ask: (how) => (how ? linux.keyring.helperAsks(linux.program(CORE)) : linux.keyring.appAsks({ main: app.isPackaged ? [] : [app.getAppPath()] })), leaving: (f) => app.once('will-quit', f) });
     const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
     store = require('./lib/store').createStore({ dir, cipher: seal, shop: SHOP });
     const models = require('./lib/models').createModels({ dir: path.join(dir, 'voice'), fetch: (url, o) => net.fetch(url, o) }); const ears = () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' });

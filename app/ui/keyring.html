@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" class="solid">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>SwoopDive waits for the keyring</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="wait">
+<main>
+  <h1>Your desktop asks for the password of its keyring</h1>
+  <p id="old">The keyring is where this desktop keeps secrets, and it is still locked. With it SwoopDive locks your AI keys and your history. The question comes from the system: SwoopDive does not see what you type there.</p>
+  <p id="new" hidden>The keyring is where a desktop keeps secrets. This one has none yet, so the system asks you to choose a password for a new one. With it SwoopDive locks your AI keys and your history, and it does not see what you type there.</p>
+  <p id="cancel">You can press Cancel there. SwoopDive then works without the keyring, and forgets keys and history when it quits.</p>
+  <p id="skip" class="does" hidden><button type="button" id="without">Go on without it</button><span>Then SwoopDive forgets keys and history when it quits.</span></p>
+</main>
+<script src="keyring.js"></script>
+</body>
+</html>

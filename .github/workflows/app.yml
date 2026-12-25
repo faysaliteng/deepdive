@@ -29,7 +29,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils gnome-calculator fuse3 zenity binutils desktop-file-utils libgtk-3-0t64 libnss3 libsecret-1-0 fonts-ubuntu fonts-noto-core
+          sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils gnome-calculator fuse3 zenity binutils xdotool desktop-file-utils libgtk-3-0t64 libnss3 libsecret-1-0 fonts-ubuntu fonts-noto-core
       - run: npm ci --no-audit --no-fund
       - run: npm ci --prefix app --no-audit --no-fund
       - run: node app/node_modules/electron/install.js
@@ -114,6 +114,7 @@ jobs:
         run: |
           sudo apt-get install -yq ./dist-app/*.deb; test "$(command -v swoopdive)" = /usr/bin/swoopdive; desktop-file-validate /usr/share/applications/swoopdive.desktop
           sh scripts/linux-desk.sh sh test/linux-starts.sh /opt/SwoopDive/swoopdive
+          KEYRING=new sh scripts/linux-desk.sh sh test/linux-starts.sh /opt/SwoopDive/swoopdive
           SWOOPDIVE_EXE=/opt/SwoopDive/swoopdive sh scripts/linux-desk.sh node test/mcp-live.js
           sudo apt-get remove -yq swoopdive-app; test ! -e /opt/SwoopDive/swoopdive
       - uses: actions/upload-artifact@v4
