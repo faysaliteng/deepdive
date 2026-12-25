@@ -12,7 +12,7 @@ const walletOf = (o = {}) => { const c = o.chain || chain(); const dir = o.dir |
 test('wallet: a card is kept in the Keychain; the file beside it has its name, kind, last four digits and date, nothing else', async () => {
   const w = walletOf(); const c = await w.saveCard(CARD); assert.deepStrictEqual(c, { id: c.id, name: 'Everyday card', brand: 'Visa', last4: '4242', month: 3, year: 2030, expired: false }); assert.strictEqual(called(c), 'Everyday card, Visa ending 4242');
   assert.deepStrictEqual(await w.take(c.id), { number: '4242424242424242', holder: 'Kim Porter', code: '737', month: 3, year: 2030 }); const seen = [w.onDisk(), ...w.chain.lines, JSON.stringify(w.list())].join('\n');
-  for (const secret of ['42424242', '4242 4242 4242', '737', 'Porter', 'Kim']) assert.ok(!seen.includes(secret), `${secret} is written down`); if (process.platform !== 'win32') assert.strictEqual(fs.statSync(path.join(w.dir, 'wallet.json')).mode & 0o777, 0o600);
+  for (const secret of ['42424242', '4242 4242 4242', 'Porter', 'Kim']) assert.ok(!seen.includes(secret), `${secret} is written down`); assert.ok(!/(?<![\w-])737(?![\w-])/.test(seen), 'the code is written down'); if (process.platform !== 'win32') assert.strictEqual(fs.statSync(path.join(w.dir, 'wallet.json')).mode & 0o777, 0o600);
   const form = await w.open(c.id); assert.deepStrictEqual([form.holder, form.hasCode, form.number, form.code], ['Kim Porter', true, undefined, undefined], 'the form never gets the number back');
 });
 

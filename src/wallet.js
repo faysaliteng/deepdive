@@ -19,6 +19,9 @@ const says = (words, name) => {
   const n = tight(name); if (n.length < 3 && !/[^\x00-\u024f]/.test(n)) return false; if (/[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff]/.test(n)) return tight(words).includes(n);
   const w = (String(words || '').normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []); for (let i = 0; i < w.length; i++) for (let t = '', j = i; j < w.length && t.length < n.length; j++) { t += w[j]; if (t === n || (n.length > 3 && t.startsWith(n) && (t.length - n.length <= 4 || /^(?:e?[sn])?(?:karte|kaart|kort(?:et)?)$/.test(t.slice(n.length))) && !/\p{N}/u.test(t.slice(n.length)) && w[j].length > t.length - n.length)) return true; } return false;
 };
+/** The same name with the word for a card in another language or in front: "die Everyday-Karte", "ma carte Everyday" for "Everyday card". */
+const CARDISH = /(?<![\p{L}\p{M}])(?:cards?|karten?|cartes?|cart[ao]|tarjetas?|kaart|kart[aąęyıi]?|kartım(?:la|dan)?|карт(?:а|у|ой|ою|и|ы|е|ка|ку|кою|кой|ки)|cart(?:ão|ao)|kort(?:et)?)(?![\p{L}\p{M}])|कार्ड|কার্ড(?:টা|টি|ে)?|بطاق(?:ة|تي)?|کارت|卡|カード|카드/giu;
+const likewise = (words, name) => { const as = (t) => String(t || '').normalize('NFKC').replace(CARDISH, ' card '); const n = as(name); const core = tight(n.replace(/ card /g, ' ')); if (!/ card /.test(n) || core.length < 3) return false; const w = as(words); return says(w, `${core}card`) || says(w, `card${core}`); };
 const digitsOf = (t) => String(t == null ? '' : t).normalize('NFKC').replace(/\D/g, '');
 const no = (why) => { throw Object.assign(new Error(why), { code: 'wallet' }); };
 
@@ -91,7 +94,7 @@ function createWallet({ dir = require('./home').folder(), platform = process.pla
     /** The cards and addresses that these words of the user name: by their name, by the last four digits, or by a kind of which there is only one. */
     named: (words) => {
       const { cards, addresses } = read(); const by = (l) => { const hit = l.filter((e) => says(words, e.name)); return hit.filter((e) => !hit.some((x) => x !== e && tight(x.name).includes(tight(e.name)))); };
-      let c = by(cards); if (!c.length) c = cards.filter((e) => new RegExp(`(?<!\\d)${e.last4}(?!\\d)`).test(String(words || ''))); if (!c.length) c = cards.filter((e) => e.brand && says(words, e.brand) && cards.filter((x) => x.brand === e.brand).length === 1);
+      let c = by(cards); if (!c.length) c = cards.filter((e) => likewise(words, e.name)); if (!c.length) c = cards.filter((e) => new RegExp(`(?<!\\d)${e.last4}(?!\\d)`).test(String(words || ''))); if (!c.length) c = cards.filter((e) => e.brand && says(words, e.brand) && cards.filter((x) => x.brand === e.brand).length === 1);
       return { cards: c.map(shown), addresses: by(addresses).map((e) => ({ id: e.id, name: e.name, use: e.use })) };
     },
     /** The values themselves, only for the hand that types them. */
@@ -103,4 +106,4 @@ function createWallet({ dir = require('./home').folder(), platform = process.pla
 }
 /** What is said of a card: "Everyday card, Visa ending 4242". */
 const called = (c) => `${c.name}, ${c.brand || 'a card'} ending ${c.last4}`;
-module.exports = { createWallet, brandOf, called, tight, says, LINES, USES };
+module.exports = { createWallet, brandOf, called, tight, says, likewise, LINES, USES };
