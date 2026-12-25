@@ -197,6 +197,9 @@ function buildSnapshot(raw, o = {}) {
     sheet = { words: clip(inside.filter((n) => n.role === 'AXStaticText').map((n) => String(n.value || n.title || n.desc || '')).join(' ').trim(), 300), buttons: inside.filter((n) => n.role === 'AXButton').map((n) => labelOf(n)).filter(Boolean),
       secure: inside.some(isSecureNode), frame: hasFrame(asking) ? { x: Number(asking.x), y: Number(asking.y), w: Number(asking.w), h: Number(asking.h) } : null };
   }
+  // The browser's own list of what was typed into such a field before (Edge and Chrome on Windows): it belongs to the browser, lies wholly over the page and covers the next field.
+  const sheetOfPaper = nodes.find((n) => (n.role === 'AXWebArea' || n.nativeRole === 'Document') && hasFrame(n)); const own = sheetOfPaper && nodes.find((n) => n.role === 'AXList' && hasFrame(n) && !inPage(n) && n.y >= sheetOfPaper.y && n.x >= sheetOfPaper.x && n.x + n.w <= sheetOfPaper.x + sheetOfPaper.w && n.y + n.h <= sheetOfPaper.y + sheetOfPaper.h + 2);
+  const offers = own ? { x: Number(own.x), y: Number(own.y), w: Number(own.w), h: Number(own.h) } : null;
   // `true`/`false` from a helper that reports it; null when the helper is older and cannot say.
   const focusKnown = raw && typeof raw.focusKnown === 'boolean' ? (raw.focusKnown || !!focus) : (focus ? true : null);
   return {
@@ -215,6 +218,7 @@ function buildSnapshot(raw, o = {}) {
     webSoon: Number(raw && raw.webSoon) || 0, // ms until this browser shows what is on its pages
     focus,
     sheet,
+    ...(offers ? { offers } : {}),
     focusKnown,
     stats: { nodes: nodes.length, inspected: Number(raw && raw.inspected) || nodes.length, timedOut: Boolean(raw && raw.timedOut), truncated: Boolean(raw && raw.truncated) || more, treeIncomplete: Boolean(raw && (raw.timedOut || raw.truncated)), elapsedMs: Number(raw && raw.elapsedMs) || 0 },
     resolve(id) { return byId.get(String(id || '').trim().toLowerCase()) || null; },

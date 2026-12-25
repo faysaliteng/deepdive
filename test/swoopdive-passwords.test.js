@@ -230,3 +230,22 @@ test('the words of the browser\'s own question are not the page that is waited f
   await pc.begin('sign in'); await pc.do('click', { x: 100, y: 100 }); await pc.do('type', { text: 'Given-by-the-user-7\n', given: true }); pc.controls.push(said('Your password will autofill the next time')); pc.sheet = ASK;
   const r = await pc.do('wait', { text: 'Your password', ms: 5000 }); assert.deepStrictEqual([pressed, r.ok, pc.controls.some((c) => c.label === 'Your password')], [[8], true, true], JSON.stringify(r)); assert.ok(r.waitedMs >= 300, `${r.waitedMs}`); await pc.end();
 });
+
+test('Windows: the browser\'s own list of earlier entries over the next field is told as such, and nothing else is', () => {
+  const N = (i, p, role, title, x, y, w, h, more = {}) => ({ i, p, role, title, x, y, w, h, ...more }); const app = { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 7 };
+  const tree = [N(0, -1, 'AXWindow', 'Sign in here - Edge', 67, 40, 1086, 793), N(1, 0, 'AXGroup', '', 68, 40, 1084, 792), N(2, 1, 'AXList', 'Autofill', 155, 274, 312, 54), N(3, 2, 'AXRow', 'mira.k', 156, 282, 310, 46), N(4, 1, 'AXTextArea', 'Sign in here', 72, 120, 1076, 708, { nativeRole: 'Document' }), N(5, 4, 'AXTextField', 'User name', 112, 248, 177, 22), N(6, 4, 'AXTextField', 'Secret word', 112, 309, 177, 22, { subrole: 'AXSecureTextField' })];
+  const of = (l) => buildSnapshot({ snap: 'w', nodes: l, app }).offers; assert.deepStrictEqual(of(tree), { x: 155, y: 274, w: 312, h: 54 });
+  assert.strictEqual(of(tree.map((n) => (n.i === 2 ? { ...n, p: 4 } : n))), undefined, 'a list of the page'); assert.strictEqual(of(tree.map((n) => (n.i === 2 ? { ...n, y: 90 } : n))), undefined, 'the list of the address bar'); assert.strictEqual(of(tree.filter((n) => n.i !== 2 && n.i !== 3)), undefined);
+});
+
+test('Windows: a click on the field under that list puts the list away first; the key in the address bar is not the page', async () => {
+  for (const [platform, offers, put] of [['win32', { x: 80, y: 180, w: 200, h: 40 }, true], ['win32', { x: 80, y: 400, w: 200, h: 40 }, false], ['win32', null, false]]) {
+    const EDGE = { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 7 }; let open = true; let pc = null; const row = { role: 'AXRow', title: 'mira.k', x: 80, y: 180, w: 200, h: 40 };
+    pc = computer({ front: EDGE, controls: [{ kind: 'field', role: 'AXTextField', label: 'City', x: 100, y: 200, app: EDGE }], deps: { platform }, native: { hit: async ({ x, y }) => ({ ok: true, hit: true, pid: 7, app: EDGE, node: open ? row : { role: 'AXTextField', title: 'City', x: x - 10, y: y - 10, w: 20, h: 20 } }) } });
+    pc.offers = offers; const push = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key' && c[1].combo === 'escape') { open = false; pc.offers = null; } return push(c); };
+    await pc.begin('fill in the city'); const r = await pc.do('click', { target: 'City' }); await pc.end(); const keys = pc.calls.filter((c) => c[0] === 'key').map((c) => c[1].combo);
+    assert.deepStrictEqual([r.ok, keys, pc.clicks()], put ? [true, ['escape'], 1] : [false, [], 0], JSON.stringify([offers, r])); if (!put) assert.match(r.reason, /something lies over it: "mira\.k"/);
+  }
+  const page = { kind: 'text area', role: 'AXTextArea', label: 'Sign in here', x: 400, y: 300, w: 700, h: 360 }; const key = (y) => ({ ...button('Save your password', 600, y), id: 'e9' });
+  for (const [y, ok] of [[60, false], [200, true]]) { const pc = computer({ front: { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 7 }, controls: [page, key(y)], deps: { platform: 'win32' } }); await pc.begin('sign in'); const r = await pc.do('wait', { text: 'your password', ms: 1500 }); assert.strictEqual(r.ok, ok, `${y} ${JSON.stringify(r)}`); await pc.end(); }
+});

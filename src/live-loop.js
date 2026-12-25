@@ -46,7 +46,7 @@ const { browserIn } = require('./simple'); const { profile: speedProfile } = req
 const { chunksOf } = require('./loop');
 const { signsIn, padOf, isCalculator } = require('./keypad');
 const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
-const { speaks, holds, hide, covered } = require('./secrets'); const { careAt } = require('./icons');
+const { speaks, holds, hide, covered } = require('./secrets'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail');
 
@@ -683,6 +683,7 @@ function createLiveLoop(deps = {}) {
       if (!engine) return unknown;
       let text = ''; let snap = null;
       try { const v = known || await engine.see({ app: r.app || undefined }); if (!known) r.lastView = { v, at: now(), actions: r.actions }; text = String(v.text || ''); snap = v.snapshot; } catch (_) { return unknown; }
+      if (expected && snap && gate.isBrowser(snap.app)) text = withoutKeyButton(text, snap);
       const plain = (x) => String(x).replace(/[\s.,'\u2019\u00a0\u202f\u200b-\u200f\u2066-\u2069]/g, '').toLowerCase();
       // Element ids and frames of the listing are not screen text.
       const seen = plain(screenText(text));
@@ -789,7 +790,7 @@ function createLiveLoop(deps = {}) {
       return null;
     };
     const byItsName = async (name) => {
-      let near = []; let many = 0; let covers = null; let count = 0; let grewAt = now(); let shown = false; let whole = 0; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+      let near = []; let many = 0; let covers = null; let offered = false; let count = 0; let grewAt = now(); let shown = false; let whole = 0; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
       for (const t1 = now(); stillGood() && !r.paused;) {
         const [snap, menu] = await Promise.all([appSnapshot(whole === 1), inMenus(name, true)]); noteApp(snap); if (whole === 1) whole = 2;
         if (menu) return menu; // an open menu lies on top of everything else
@@ -811,6 +812,8 @@ function createLiveLoop(deps = {}) {
           const box = own[0].frame; const inIt = (f) => !!(f && box && f.x >= box.x - 2 && f.y >= box.y - 2 && f.x + f.w <= box.x + box.w + 2 && f.y + f.h <= box.y + box.h + 2); const low = (t) => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
           const words = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && e.windowIndex === own[0].windowIndex && low(e.value || e.label).length > 1 && low(own[0].label).includes(low(e.value || e.label)) && inIt(e.frame)).sort((m, n) => low(n.value || n.label).length - low(m.value || m.label).length)[0];
           if (words) { const w = words.center; const h = elFromHit(await elementAt(w)); if (h && (bears(h, name) || isNamed(h, name) || low(h.value || h.label) === low(words.value || words.label))) return { pt: { x: Math.round(w.x), y: Math.round(w.y) }, el: h, state: null }; }
+          // Only the browser's own list of earlier entries lies there: it is put away, as a person would, and the field is free.
+          const o = snap && snap.offers; if (o && !offered && platform === 'win32' && r.mode !== 'background' && gate.isBrowser(snap.app) && c.x >= o.x && c.x <= o.x + o.w && c.y >= o.y && c.y <= o.y + o.h && stillGood() && !r.paused) { offered = true; await native.key({ combo: 'escape' }); log({ kind: 'offers_closed', name }); r.changedAt = now(); await sleep(120); continue; }
           if (covers && now() - t1 > 500) break;
           covers = { what: el && el.label && !/web area|window/.test(el.kind) ? `"${String(el.label).slice(0, 60)}"` : '' };
         } else covers = null;
@@ -1371,6 +1374,11 @@ function createLiveLoop(deps = {}) {
           // Into a field that can be read again the letters go as fast as the computer takes them; whether all have arrived is looked at before anything is sent.
           const own = focused && focused.inView && ((view && view.elements) || []).find((e) => e.id === focused.id);
           const box = !long && !pid && !signs && swift && text.length > 2 && own && !own.secure && own.frame && typeof own.value === 'string' && !(appInfo && r.lame.has(appInfo.pid)) && /field|text ?area|combo|search/i.test(`${focused.kind || ''} ${focused.role || ''}`) && !gate.isTerminal(appInfo) && !isCalculator(appInfo);
+          // "Shorter, please", and what is to take the place of the text is not shorter: that is told before anything is replaced, once in a job.
+          if (r.selected && own && !own.secure && !r.longer && body.length > 40 && wantsShorter(r.words)) {
+            const v = view && view.snap && String(own.value || '').length >= 78 && typeof native.node === 'function' ? await native.node({ snap: view.snap, index: own.index, action: 'text' }).catch(() => null) : null; const stood = String((v && v.text) || own.value || '').trim().length;
+            if (stood > 40 && body.trim().length > stood * 0.95) { r.longer = true; return finish({ ok: false, typed: 0, reason: `nothing was typed: the user wants it shorter, and these are ${body.trim().length} characters where ${stood} stand now. Write it with clearly fewer words` }); }
+          }
           if (box && r.selected) await sleep(12); // the first letter after a shortcut would still count as one
           for (const part of long ? chunksOf(body, 160) : chunksOf(body)) {
             const why = !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
@@ -1733,6 +1741,11 @@ function lineBreaks(text) {
 /** Order numbers, totals and the like: what a run has to read, never to make up. */
 const codesIn = (text) => (String(text || '').match(/[\p{L}\d][\p{L}\d.,:/-]*\d[\p{L}\d]*/gu) || []).filter((x) => (x.match(/\d/g) || []).length >= 3).map((x) => x.replace(/[^\p{L}\d]/gu, '').toLowerCase());
 /** A listing without its element ids and frames. */
+/** The small key that a browser shows in its address bar once a password was typed ("Save your password") is not what the page says. */
+const withoutKeyButton = (text, snap) => {
+  const page = (snap.elements || []).find((e) => /text area|web area/.test(e.kind) && e.frame && e.frame.w > 300 && e.frame.h > 200); const keys = page ? snap.elements.filter((e) => /button/.test(e.kind) && e.frame && e.frame.w <= 60 && e.frame.h <= 44 && e.frame.y + e.frame.h <= page.frame.y + 4 && speaks(e.label)).map((e) => `[${e.id}]`) : [];
+  return keys.length ? text.split('\n').filter((l) => !keys.some((k) => l.trimStart().startsWith(k))).join('\n') : text;
+};
 const screenText = (t) => String(t || '').replace(/^\s*\[e\d+\]/gm, ' ').replace(/\(-?\d+,-?\d+ \d+×\d+\)/g, ' ');
 /** Which window of the listing is the front one (1, 2, …), or 0 when that is not known. */
 /** The windows a name is looked for in: the one in front, and the open menu or list that hangs over it (on Windows a window of its own). 0 is an element without a window. */
