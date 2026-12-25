@@ -347,7 +347,7 @@ Later runs used new draws (@fig-spread). The #C.big.runs whole runs of 0.9.0 to 
 - *Long and hard thinking.* The least thinking is right for clicks and wrong for puzzles. The sliding puzzle is the page that failed most often in earlier versions.
 - *Small models.* They lose pages and click wrong (@tab-ai).
 - *Public tests.* SwoopDive has not been run through OSWorld or another large public test.
-- *Windows* is less tested than macOS, and Linux is not supported.
+- *Windows* is less tested than macOS, and Linux is new: it needs X11 and does not work with Wayland.
 - *Reflexes have not been measured alone.* We have no run with them switched off and no reaction time with a record.
 
 = Safety and ethics <safety>
