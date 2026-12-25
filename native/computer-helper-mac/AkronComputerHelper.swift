@@ -1986,17 +1986,17 @@ let reflex = Reflex()
 // lost for long, when another app comes to the front, or with `react_stop`; the button is let go of in any case.
 // `keep: id` only keeps an eye on a thing, without the pointer: a later one with `use: id` goes to where that thing is by then.
 final class Track {
-    var look: [Int32], reach: Double, at: (x: Double, y: Double), pace = (x: 0.0, y: 0.0), seenAt = Date(), movedAt = Date(), moved = false, first = true, wasAt: UInt64 = 0, until: Date
+    var look: [Int32], reach: Double, at: (x: Double, y: Double), pace = (x: 0.0, y: 0.0), seenAt = Date(), movedAt = Date(), moved = false, first = true, steady = 0, pick: [Double], lately: [Double], wasAt: UInt64 = 0, until: Date
     let box: (x0: Int, y0: Int, x1: Int, y1: Int), hold: Bool, click: Bool, pid: pid_t
-    init(look: [Int32], reach: Double, at: (x: Double, y: Double), box: (x0: Int, y0: Int, x1: Int, y1: Int), hold: Bool, click: Bool, pid: pid_t, until: Date) { self.look = look; self.reach = reach; self.at = at; self.box = box; self.hold = hold; self.click = click; self.pid = pid; self.until = until }
+    init(look: [Int32], reach: Double, at: (x: Double, y: Double), box: (x0: Int, y0: Int, x1: Int, y1: Int), hold: Bool, click: Bool, pid: pid_t, until: Date) { self.look = look; pick = look.map(Double.init); lately = pick; self.reach = reach; self.at = at; self.box = box; self.hold = hold; self.click = click; self.pid = pid; self.until = until }
     static let side = 13 // so many points across are compared
     /// The middle counts more than the edge, and the corners of the square not at all.
     static let weight: [Int32] = { let m = Double(side - 1) / 2; return (0..<(side * side)).map { let d = hypot(Double($0 % side) - m, Double($0 / side) - m) / m; return d <= 0.72 ? 3 : d <= 1.05 ? 1 : 0 } }(), total = weight.reduce(0, +)
     /// How the picture looks around a point: `side` times `side` places within `reach`.
     static func sample(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ x: Double, _ y: Double, _ r: Double) -> [Int32] {
-        var out = [Int32](); out.reserveCapacity(side * side * 3); let k = 2 * r / Double(side - 1)
+        var out = [Int32](); out.reserveCapacity(side * side * 3); let k = 2 * r / Double(side - 1), steps = (0..<side).map { Int((-r + Double($0) * k).rounded()) }, ax = Int(x.rounded()), ay = Int(y.rounded()) // the same places as in `off`, or it creeps away
         for j in 0..<side { for i in 0..<side {
-            let xx = Swift.max(0, Swift.min(w - 1, Int((x - r + Double(i) * k).rounded()))), yy = Swift.max(0, Swift.min(h - 1, Int((y - r + Double(j) * k).rounded()))), q = yy * stride + xx * 4
+            let xx = Swift.max(0, Swift.min(w - 1, ax + steps[i])), yy = Swift.max(0, Swift.min(h - 1, ay + steps[j])), q = yy * stride + xx * 4
             out.append(Int32(p[q])); out.append(Int32(p[q + 1])); out.append(Int32(p[q + 2]))
         } }
         return out
@@ -2018,34 +2018,52 @@ final class Track {
         }
         return Double(s) / Double(total * 3)
     }
-    /// The best place within `far` of (x, y); what lies further from there has to look better by a little.
-    func best(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ x: Double, _ y: Double, far: Double, pull: Double) -> (x: Double, y: Double, off: Double) {
-        let k = 2 * reach / Double(Track.side - 1), steps = (0..<Track.side).map { Int((-reach + Double($0) * k).rounded()) }; var b = (x: x, y: y, off: 999.0)
-        var step = Swift.max(1, Int(Swift.min(reach / 2.5, Swift.max(2, far / 5)).rounded())), cx = x, cy = y, r = far
+    /// The best place within `far` of (x, y); what lies further from there has to look better, by `pull` for each pixel. The place itself and the best few of a coarse look are looked at closely.
+    func best(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ atX: Double, _ atY: Double, far reach1: Double, pull: Double) -> (x: Double, y: Double, off: Double, cost: Double) {
+        let x = atX.rounded(), y = atY.rounded(), far = reach1.rounded(.up)
+        let k = 2 * reach / Double(Track.side - 1), steps = (0..<Track.side).map { Int((-reach + Double($0) * k).rounded()) }, coarse = Swift.max(1, Int(Swift.min(reach / 2.5, Swift.max(2, far / 5)).rounded())); var b = (x: x, y: y, off: 999.0, cost: 9999.0)
         look.withUnsafeBufferPointer { l in Track.weight.withUnsafeBufferPointer { g in steps.withUnsafeBufferPointer { st in
-            while true {
-                let x0 = Swift.max(Double(box.x0), cx - r), x1 = Swift.min(Double(box.x1), cx + r), y0 = Swift.max(Double(box.y0), cy - r), y1 = Swift.min(Double(box.y1), cy + r)
-                var yy = y0; while yy <= y1 { var xx = x0; while xx <= x1 {
-                    let d = hypot(xx - x, yy - y) * pull; if d < b.off { let o = Track.off(p, w, h, stride, l.baseAddress!, g.baseAddress!, st.baseAddress!, Int(xx), Int(yy), most: b.off >= 999 ? 999 : b.off - d) + d; if o < b.off { b = (xx, yy, o) } }
-                    xx += Double(step) }; yy += Double(step) }
-                if step == 1 || b.off >= 999 { break }; cx = b.x; cy = b.y; r = Double(step); step = Swift.max(1, step / 3)
+            /// Every `step` pixels within `r` of a place; what is found goes to `each`, which says how good the next one has to be.
+            func scan(_ cx: Double, _ cy: Double, _ r: Double, _ step: Int, _ start: Double, _ each: (Double, Double, Double, Double) -> Double) {
+                var most = start; let x0 = Swift.max(Double(box.x0), cx - r), x1 = Swift.min(Double(box.x1), cx + r), y0 = Swift.max(Double(box.y0), cy - r), y1 = Swift.min(Double(box.y1), cy + r)
+                var yy = y0; while yy <= y1 { var xx = x0; while xx <= x1 { let d = hypot(xx - x, yy - y) * pull; if d < most { let o = Track.off(p, w, h, stride, l.baseAddress!, g.baseAddress!, st.baseAddress!, Int(xx), Int(yy), most: most >= 999 ? 999 : most - d); if o < 999, o + d < most { most = each(xx, yy, o, o + d) } }; xx += Double(step) }; yy += Double(step) }
+            }
+            var few: [(x: Double, y: Double, cost: Double)] = [(x, y, 9999)]; let apart = Double(coarse) * 1.5
+            scan(x, y, far, coarse, 9999) { xx, yy, _, c in
+                if let n = few.indices.dropFirst().first(where: { abs(few[$0].x - xx) <= apart && abs(few[$0].y - yy) <= apart }) { if c < few[n].cost { few[n] = (xx, yy, c) } } else if few.count < 6 { few.append((xx, yy, c)) } else if let n = few.indices.dropFirst().max(by: { few[$0].cost < few[$1].cost }), c < few[n].cost { few[n] = (xx, yy, c) }
+                return few.count < 6 ? 9999 : few.dropFirst().map { $0.cost }.max()!
+            }
+            for f in few {
+                var c = f, r = Double(coarse), step = Swift.max(1, coarse / 3); c.cost = 9999
+                while true { scan(c.x, c.y, r, step, c.cost) { xx, yy, o, z in c = (xx, yy, z); if z < b.cost { b = (xx, yy, o, z) }; return z }; if step == 1 || c.cost >= 9999 { break }; r = Double(step); step = Swift.max(1, step / 3) }
             }
         } } }
         return b
+    }
+    /// How much the thing stands out from what is around it: what a place beside it differs by, 12 to 110.
+    var stands = 60.0
+    func measure(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int) {
+        let k = 2 * reach / Double(Track.side - 1), steps = (0..<Track.side).map { Int((-reach + Double($0) * k).rounded()) }
+        stands = Swift.max(12, Swift.min(110, [(1.6, 0.0), (-1.6, 0.0), (0.0, 1.6), (0.0, -1.6)].map { d in Track.off(p, w, h, stride, look, Track.weight, steps, Int(at.x + d.0 * reach), Int(at.y + d.1 * reach), most: 999) }.sorted()[2]))
     }
     /// One picture more: where the thing is now. False: it is not to be seen; for a moment it is taken to go on as it went.
     func next(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ shown: UInt64, _ pt: Double, _ now: Date) -> Bool {
         let dt = wasAt > 0 && shown > wasAt ? Swift.min(200, Double(shown - wasAt) * Reflex.tick) : 0; wasAt = shown
         let gone = now.timeIntervalSince(seenAt), px = at.x + pace.x * dt, py = at.y + pace.y * dt, speed = hypot(pace.x, pace.y)
         // The first look may be for a thing that has gone on since the picture the AI saw; a lost one is looked for further and further away.
-        let far = first ? 260 * pt : Swift.min(600 * pt, (26 * pt + speed * dt * 1.5) * (gone < 0.25 ? 1 : 1 + gone * 4)), b = best(p, w, h, stride, px, py, far: far, pull: (first ? 0.03 : 0.12) / pt)
-        if b.off > (first ? 60 : 34) { if gone < 0.7, !first { at = (Swift.max(Double(box.x0), Swift.min(Double(box.x1), px)), Swift.max(Double(box.y0), Swift.min(Double(box.y1), py))) }; return false }
-        let dx = b.x - at.x, dy = b.y - at.y; if dt >= 4, !first { let k = gone > 0.25 ? 1.0 : 0.5; pace = (pace.x * (1 - k) + dx / dt * k, pace.y * (1 - k) + dy / dt * k) }
-        if hypot(dx, dy) > 1.5 * pt, !first { movedAt = now; moved = true }; at = (b.x, b.y); seenAt = now; first = false
-        if b.off < 14 { let s = Track.sample(p, w, h, stride, b.x, b.y, reach); for i in 0..<look.count { look[i] = (look[i] * 7 + s[i]) / 8 } } // it turns, or gets another light
+        let far = first ? 260 * pt : Swift.min(600 * pt, (26 * pt + speed * dt * 1.5) * (gone < 0.25 ? 1 : 1 + gone * 4)), sure = steady >= 6 && gone < 0.5
+        // Another one that looks like it comes by: the one that goes on as this one went is meant. Whoever is `sure` of the way needs a much better look to leave it.
+        let b = best(p, w, h, stride, px, py, far: far, pull: stands * (first ? 0.12 : sure ? 0.75 : 0.35) / far), bad = b.off > (first ? Swift.max(20, stands * 0.75) : Swift.max(12, stands * 0.6))
+        if bad { if gone < 0.7, !first { at = (Swift.max(Double(box.x0), Swift.min(Double(box.x1), px)), Swift.max(Double(box.y0), Swift.min(Double(box.y1), py))) }; return false }
+        // Half covered, or among its like: the look says less about the place, so the way it went counts more.
+        let clear = Swift.max(0.0, 1 - b.off / (stands * 0.35)), t = first || gone > 0.1 ? 1.0 : 0.35 + 0.65 * clear, nx = px + (b.x - px) * t, ny = py + (b.y - py) * t, dx = nx - at.x, dy = ny - at.y
+        if dt >= 4, !first { let k = gone > 0.25 ? 1.0 : 0.5 * Swift.max(0.1, clear); pace = (pace.x * (1 - k) + dx / dt * k, pace.y * (1 - k) + dy / dt * k); steady = hypot(b.x - px, b.y - py) < 8 * pt ? Swift.min(20, steady + 1) : 0 }
+        if hypot(dx, dy) > 1.5 * pt, !first { movedAt = now; moved = true }; at = (nx, ny); seenAt = now
+        if first { measure(p, w, h, stride) }; first = false
+        if b.off < stands * 0.2 { let s = Track.sample(p, w, h, stride, b.x, b.y, reach); for i in 0..<look.count { lately[i] += (Double(s[i]) - lately[i]) / 8; look[i] = Int32((lately[i] + 2 * pick[i]) / 3) } } // it turns, or gets another light
         return true
     }
-    func again(hold: Bool, click: Bool, pid: pid_t, until: Date) -> Track { let t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: until); t.pace = pace; t.seenAt = seenAt; t.first = first; t.wasAt = wasAt; return t }
+    func again(hold: Bool, click: Bool, pid: pid_t, until: Date) -> Track { let t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: until); t.pace = pace; t.seenAt = seenAt; t.pick = pick; t.lately = lately; t.first = first; t.wasAt = wasAt; t.stands = stands; t.steady = steady; return t }
 }
 final class Follow {
     let lock = NSLock(), hand = DispatchQueue(label: "swoopdive.follow", qos: .userInteractive)
