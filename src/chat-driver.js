@@ -242,6 +242,8 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
     steer(text) { const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.words.push(t); return { ok: true }; },
     stop() { if (!live) return false; const mine = live; mine.stopped = true; mine.stop.abort(); Promise.resolve(tools().call('swoopdive_stop', {})).catch(() => {}); return true; },
     close() { if (live) this.stop(); },
+    /** One short question beside a job: no tools, no picture, only words. */
+    async question(text, { rules = '', ms = 45000 } = {}) { const talk = f.talk({ system: rules, text }); talk.quick = true; const m = await ask(talk, AbortSignal.timeout(ms), []); return m.text.trim(); },
   };
 }
 

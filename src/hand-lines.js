@@ -42,6 +42,7 @@ note Shop A 12.50          keeps something you will need later: in a long job wh
 mark done Uneed            in a job over many things: this one is through (mark skip SaaSHub | takes no entries from AI agents   it cannot be done, and why; mark later Fazier | waits for a mail)
 tell Shield or sword? I take the sword now.   a sentence to the user while you go on: rarely, for what they want to know at once, or for a choice that is theirs; say what you do until they answer, and do it
 quiet                      before done, when the user now talks with somebody or listens to something that you opened (a call, a meeting, a lesson): you say nothing and hear only your name until they call you
+facts                      when the user wants what somebody says in a video, a talk or a call checked while it goes on: it is heard and looked up beside you, claim by claim, and shown to them. Start or find what they mean first, then write facts and done. What stands written on the screen you check yourself
 done Order 77 | It is ordered.   every part of the job is done, and it is over when the words before | stand on the screen; the sentence after it is read aloud to the user
 stop It is sold out.       it cannot be done`;
 
@@ -133,6 +134,7 @@ function readLine(line) {
     case 'remember': case 'learn': { const k = readKeep(verb, t); return k ? { steps: [], keep: k } : null; }
     case 'tell': return t && !/^(?:\S+\s+)?=/.test(t) ? { steps: [], tell: bare(t).slice(0, 400) } : null;
     case 'quiet': return t ? null : { steps: [], quiet: true };
+    case 'facts': return t ? null : { steps: [], facts: true };
     case 'ask': { const k = /^(send|buy)\W*$/i.exec(t); return k ? { steps: [], asks: k[1].toLowerCase() === 'buy' ? 'pay' : 'send' } : null; }
     case 'yes': { const k = /^(send|buy)\b\W*(\S[^\n]*)$/i.exec(t); return k ? { steps: [], yes: { what: k[1].toLowerCase() === 'buy' ? 'pay' : 'send', words: bare(k[2]) } } : null; }
     case 'note': { const n = t.replace(/^:\s*/, ''); return n ? { steps: [], note: n.slice(0, 300) } : null; }
@@ -148,7 +150,7 @@ const COUNTS = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:(?:if|unless|until)\b.*?:\s
 const ROUND = 60; const ENDLESS = 600;
 /** `held(step)`: why this step is not to be done, or ''. The line counts as not done, and so does everything after it. */
 function createLineReader({ held = null } = {}) {
-  let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], quiet: false, asks: '', yes: null, tells: [], wild: false, held: '', upTo: 0, feed };
+  let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], quiet: false, facts: false, asks: '', yes: null, tells: [], wild: false, held: '', upTo: 0, feed };
   const round = () => r.from.length >= ROUND && new Set(r.from.slice(-ROUND)).size <= 3;
   function feed(all, over = false) {
     const text = String(all || '');
@@ -156,7 +158,7 @@ function createLineReader({ held = null } = {}) {
       let i = text.indexOf('\n', from); if (i < 0) { if (!over || from >= text.length) break; i = text.length; }
       const line = text.slice(from, i); from = i + 1; const x = readLine(line); if (line.trim()) lines++; if (lines > ENDLESS) { r.wild = true; r.upTo = i - line.length; break; }
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
-      if (x && x.tell && !r.end) { r.tells.push(x.tell); continue; } if (x && (x.quiet || x.asks || x.yes)) { r.quiet = r.quiet || !!x.quiet; r.asks = x.asks || r.asks; r.yes = x.yes || r.yes; continue; } if (r.end) { if (x && x.keep) { r.keeps.push(x.keep); continue; } if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
+      if (x && x.tell && !r.end) { r.tells.push(x.tell); continue; } if (x && (x.quiet || x.facts || x.asks || x.yes)) { r.quiet = r.quiet || !!x.quiet; r.facts = r.facts || !!x.facts; r.asks = x.asks || r.asks; r.yes = x.yes || r.yes; continue; } if (r.end) { if (x && x.keep) { r.keeps.push(x.keep); continue; } if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
       if (r.stuck && !(x && (x.note || x.keep))) continue; // a mark behind a line that was not done says nothing
       if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else if (x.keep) r.keeps.push(x.keep); else {
         const l = line.trim(); // one look after another, with nothing in between, is one look
