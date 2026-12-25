@@ -19,11 +19,11 @@ test('voice: "Hey SwoopDive" as the models write it; the bare name or another na
 });
 
 /** Made-up sound: a sample is 1 while someone speaks. The "recogniser" writes the words whose end lies in the sound it got. */
-function room({ slow = 0, words = [], platform = 'darwin' } = {}) {
+function room({ slow = 0, words = [], platform = 'darwin', wrong = (t) => t, who = null } = {}) {
   const x = { events: [], calls: 0, t: 0 }; let hang = 0;
   const script = []; let pos = 0; // [end sample, word]
-  x.ears = createEars({ platform, clock: () => x.t * 1000 / RATE, emit: (e) => x.events.push({ ...e, t: Math.round(x.t * 1000 / RATE) }), vad: { accept: (s) => { if (s[s.length - 1] >= 1) hang = 4; else if (hang) hang--; return hang > 0; }, reset() { hang = 0; } },
-    write: async (s) => { x.calls++; const ids = new Set(); for (const v of s) if (v >= 1) ids.add(v); const due = x.t + slow * RATE / 1000; while (x.t < due) await new Promise((r) => { x.waits = r; }); return [...ids].sort((a, b) => a - b).map((i) => words[i - 1]).join(' '); } });
+  x.ears = createEars({ platform, who, clock: () => x.t * 1000 / RATE, emit: (e) => x.events.push({ ...e, t: Math.round(x.t * 1000 / RATE) }), vad: { accept: (s) => { if (s[s.length - 1] >= 1) hang = 4; else if (hang) hang--; return hang > 0; }, reset() { hang = 0; } },
+    write: async (s) => { x.calls++; const ids = new Set(); for (const v of s) if (v >= 1) ids.add(v); const due = x.t + slow * RATE / 1000; while (x.t < due) await new Promise((r) => { x.waits = r; }); return wrong([...ids].sort((a, b) => a - b).map((i) => words[i - 1]).join(' ')); } });
   /** Play: a number is silence in ms, a string a word (300 ms long). */
   x.play = async (...parts) => { for (const p of parts) { const n = Math.round((typeof p === 'number' ? p : 300) * RATE / 1000); let v = 0; if (typeof p === 'string') { words.push(p); v = words.length; } for (let i = 0; i < n; i += 160) { x.ears.hear(new Float32Array(Math.min(160, n - i)).fill(v)); x.t += 160; if (x.waits) { const w = x.waits; x.waits = null; w(); } await null; await null; await null; await null; await null; await null; } } };
   x.of = (k) => x.events.filter((e) => e.kind === k); void script; void pos;
@@ -56,6 +56,19 @@ test('voice: hands-free hears only its name and a stop word; nothing else leaves
   const b = room(); b.ears.wake(true); await b.play(300, 'Hey', 'SwoopDive', 1200, 'open', 'Notes', 1500); assert.strictEqual(b.of('final')[0].text, 'open Notes');
   const c = room(); c.ears.wake(true); await c.play(300, 'stop', 800, 'stop', 'the', 'music', 1500); assert.deepStrictEqual(c.events.map((e) => [e.kind, e.text]), [['stop', 'stop'], ['passed', undefined]]);
   const d = room(); d.ears.wake(true); await d.play('Hey', 'SwoopDive', 9000); assert.strictEqual(d.of('final')[0].why, 'nothing'); d.ears.wake(false); await d.play('Hey', 'SwoopDive', 1000); assert.strictEqual(d.of('wake').length, 1);
+});
+
+// GitHub's Windows machine, 25 Dec 2026: "Hey SwoopDive." alone lasts 0.8 s, and the same model that writes the whole order rightly wrote something else for it ("He swooped out" here, with a little noise).
+test('voice: a call that was too short to be understood is read once more together with the order that follows it', async () => {
+  const wrong = (t) => t.replace(/^Hey SwoopDive\.$/, 'He swooped out.');
+  for (const slow of [0, 90, 250, 700]) { const a = room({ wrong, slow }); a.ears.wake(true); await a.play(300, 'Hey', 'SwoopDive.', 500, 'open', 'Notes', 3000); assert.strictEqual(a.of('wake').length, 1); assert.deepStrictEqual(a.of('final').map((e) => e.text), ['open Notes']); assert.strictEqual(a.of('final')[0].id, a.of('wake')[0].id); }
+  const b = room({ wrong, slow: 200 }); b.ears.wake(true); const long = 'write a mail to Anna and tell her that the train is late'.split(' '); await b.play(300, 'Hey', 'SwoopDive.', 600, ...long, 1800); assert.strictEqual(b.of('final')[0].text, long.join(' ')); assert.ok(b.of('wake')[0].t < 4500, `it wakes while the order is still being said: ${b.of('wake')[0].t} ms`);
+  const c = room({ wrong }); c.ears.wake(true); await c.play(300, 'Hey', 'SwoopDive.', 1500, 'open', 'Notes', 1500); assert.strictEqual(c.of('wake').length, 0, 'too long ago'); assert.ok(c.ears.state().sound < 60, 'nothing of it is kept');
+  const d = room(); d.ears.wake(true); await d.play(300, 'He', 'swooped', 'down.', 500, 'Open', 'the', 'door,', 'said', 'Anna.', 500, 'Hey,', 'good', 'time.', 500, 'What', 'a', 'day', 1500); assert.deepStrictEqual([...new Set(d.events.map((e) => e.kind))], ['passed'], 'plain talk in short sentences wakes nothing');
+  const e = room({ wrong }); e.ears.wake(true); await e.play(300, 'Right.', 500, 'Hey', 'SwoopDive', 'open', 'Notes', 1500); assert.deepStrictEqual(e.of('final').map((x) => x.text), ['open Notes']); assert.strictEqual(e.of('wake').length, 1);
+  const f = room({ wrong, who: () => [0, 1] }); f.ears.owner([1, 0]); f.ears.wake(true); await f.play(300, 'Hey', 'SwoopDive.', 500, 'open', 'Notes', 1500); assert.strictEqual(f.of('wake').length, 0, 'somebody else’s voice wakes it this way as little as any other');
+  const { calledBoth, called } = require('../app/lib/words'); const yes = { 'Hey swoop dive. Open calculator': 'Open calculator', 'Hey swoop dog. Open calculator': 'Open calculator', 'A swoop dog Open Calculator': 'Open Calculator', 'Hey Spoop Dive. Open calculator': 'Open calculator', 'Hey swoop duve. Open calculator': 'Open calculator', 'Hey Swooop Dive Open Calculator': 'Open Calculator' };
+  for (const [t, rest] of Object.entries(yes)) assert.deepStrictEqual([calledBoth(t), called(t)], [rest, rest], t); for (const t of ['He swooped down. Open the door', 'He swooped up. Take it', 'Hey, who died? Open the door', 'Hey, good time. What a day', 'A swoop down. Go on', 'The soup is done. Take a spoon', 'Hey swoop dog.', 'Hey David. Open the door']) assert.strictEqual(calledBoth(t), null, t);
 });
 
 test('voice: the app’s own voice is no command; a stop word cuts in while it talks', async () => {

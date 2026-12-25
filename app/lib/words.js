@@ -107,14 +107,23 @@ function calledOther(text) {
   const w = flat(m[1]).replace(/'s?$/, ''); const s = sound(w); return NAMES.has(w) && !own.spelled.has(s) && apart(s, own.sound) > 0.5;
 }
 const COMMAND = /^(?:please |now )*(?:open|close|start|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\b(?! (?:to|of|in|into|on|and|is|was|for)\b)/i;
+/** What only the name turns into when it was said too shortly: "Hey swoop dog. Open …". "Swooped down" and the like are plain English and stay out. */
+const BROKEN = new RegExp(`^[\\s.…"“-]*(?:hey|hei|hay|hi|ey|he|a|okay|ok)[\\s,.!-]*s[pw]oop[\\s,.-]*(?:${DIVE}|(?!down)d\\p{L}{0,3}|guide)[\\s,.!?…-]+(.*)$`, 'isu');
+const broken = (t) => { const m = BROKEN.exec(t); return m && m[1].trim() && NEXT.test(m[1].trim()) ? hears(m[1]) : null; };
 /** What follows the name, or null when it was not called. */
 function called(text) {
   if (own) { const mine = calledOwn(String(text || '').replace(/[’`´]/g, "'")); if (mine != null) return mine; }
-  const t = String(text || ''); if (/^\W*swoop ?dive\W*$/i.test(t)) return ''; const m = WAKE.exec(t); if (m) { const rest = t.slice(m.index + m[0].length).trim(); return /^hi\b|^he\b/i.test(m[0].trim()) && rest && !NEXT.test(rest) ? null : rest; }
+  const t = String(text || '').replace(/o{3,}/gi, 'oo'); if (/^\W*swoop ?dive\W*$/i.test(t)) return ''; const m = WAKE.exec(t); if (m) { const rest = t.slice(m.index + m[0].length).trim(); return /^hi\b|^he\b/i.test(m[0].trim()) && rest && !NEXT.test(rest) ? null : rest; }
   const said = bySound(t); if (said != null) return said;
   const s = t.replace(/[’`´]/g, "'"); const far = RUN_ON.exec(s); if (far && (far[1].trim() ? NEXT.test(far[1].trim()) : CLEAR.test(s))) return hears(far[1]); const bare = BARE.exec(s); if (bare) return hears(bare[1]);
-  const n = NEAR.exec(s); if (!n) return null; const rest = n[2].trim(); if (rest && !n[1] && /^(?:how|what|can|could|call|look|tell|read|now|please)\b/i.test(rest)) return null; // someone of a name like it
+  const so = broken(s); if (so != null) return so; const n = NEAR.exec(s); if (!n) return null; const rest = n[2].trim(); if (rest && !n[1] && /^(?:how|what|can|could|call|look|tell|read|now|please)\b/i.test(rest)) return null; // someone of a name like it
   return rest ? (NEXT.test(rest) ? hears(rest) : null) : n[1] ? '' : null;
+}
+
+/** Two sentences read as one, because the first was short and not understood: what follows the name, or null. A pause stood between them, so nothing counts here that is only a little like the name. */
+function calledBoth(text) {
+  const t = String(text || '').replace(/o{3,}/gi, 'oo'); if (own) { const mine = calledOwn(t.replace(/[’`´]/g, "'")); if (mine) return mine; }
+  if (WAKE.test(t) || bySound(t) != null) return called(t) || null; return broken(t.replace(/[’`´]/g, "'"));
 }
 
 /** "Show me how to …": the user wants to do it, and be shown where. */
@@ -135,4 +144,4 @@ function spelling(text, after) {
   const m = new RegExp(`^\\W*(?:${HEY})[\\s,.!-]+(.{2,30}?)[\\s,.!?-]+${after}\\b`, 'iu').exec(String(text || '')); if (!m || !own) return ''; const s = sound(m[1]);
   return s.length > 1 && flat(m[1]).split(' ').length <= own.words + 2 && !/^(?:you|there|man|guys|girl|boy|mom|mum|dad|it|the|what|how|so|and|or|no|yes|we|i|can|please|well|look|listen|wait|everyone|everybody|all|honey|baby|dude|bro)$/.test(flat(m[1])) && apart(s, own.sound) <= Math.max(1.5, own.sound.length * 0.5) ? flat(m[1]) : '';
 }
-module.exports = { nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, isStop, isPause, isGoOn, hasStop, called, flat, langOf, wantsShown, STOP };
+module.exports = { nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
