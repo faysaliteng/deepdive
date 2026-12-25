@@ -1,7 +1,7 @@
 'use strict';
 require('./helpers/seal');
 /** A job that listens along: what a prepared line answers to, what the AI is told, and when. The ear is made up. */
-const test = require('node:test'); const assert = require('node:assert'); const { createListening, meets, readWords, speaksOfSound } = require('../src/listening');
+const test = require('node:test'); const assert = require('node:assert'); const { createListening, meets, readWords, namesIn, speaksOfSound } = require('../src/listening');
 const rest = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 function ear() { const x = { starts: 0, stops: 0, able: () => true, async start(o) { x.starts++; x.o = o; return { ok: true }; }, async stop() { x.stops++; } }; return x; }
 
@@ -10,6 +10,13 @@ test('listening: a prepared line answers to its words, in any of the ways they a
   assert.strictEqual(hit('pause | halt', 'Halt!'), 1); assert.strictEqual(hit('Priya + pause', 'Pause, Priya.'), 1); assert.strictEqual(hit('Priya + pause', 'Prya, pause please.'), 1); assert.strictEqual(hit('Priya + pause', 'Tom, pause.'), 0); assert.strictEqual(hit('next', 'Next. Next one, next.'), 3);
   for (const t of ["Don't pause, Priya.", 'Priya, never pause there.', 'If I say pause, Priya, wait.', 'He said pause, Priya.', 'Bitte nicht pause, Priya.']) { const m = meets(r('Priya + pause'), t); assert.strictEqual(m.hits, 0, t); assert.ok(m.unsure, t); } assert.strictEqual(hit('pause', "Don't worry. Pause!"), 1); assert.strictEqual(hit('Priya + pause', 'No, pause, Priya!'), 1, 'no with a comma is a call'); assert.strictEqual(hit('left without right', 'left, no, right'), 0);
   assert.strictEqual(hit('volume', 'turn the vol', false), 0); assert.strictEqual(hit('pause', 'Pause', false), 0, 'the last word may still go on'); assert.strictEqual(hit('pause', 'Pause it', false), 1); assert.strictEqual(hit('5 | five', 'number five'), 1); assert.strictEqual(hit('5', '15'), 0); assert.strictEqual(hit('暂停', '请暂停一下'), 1); assert.strictEqual(readWords('  '), null);
+});
+
+test('listening: a prepared line is not for what somebody else is told by name, nor for a thing that is called like the word', () => {
+  const known = [...namesIn('You are Kim. Pause when the voice says so.'), 'left', 'right']; assert.deepStrictEqual(known.slice(0, 1), ['kim']); const m = (rule, text, whole = true) => meets(readWords(rule), text, whole, known);
+  for (const [rule, t] of [['pause', 'Pause!'], ['pause', 'Kim, pause.'], ['pause', 'Kim pause'], ['pause', 'Okay, pause now.'], ['pause', 'Hey Kim, pause!'], ['pause', 'Please pause.'], ['pause', 'You can pause now.'], ['right', 'Left, right.'], ['right', 'Turn left, then right.'], ['left', 'To the left.'], ['Omar + pause', 'Omar, pause!'], ['next pause', 'The next pause.'], ['pause', 'Thank you. Now pause.']]) assert.deepStrictEqual(m(rule, t), { hits: 1, unsure: false }, `${rule}: ${t}`);
+  for (const [rule, t] of [['pause', 'Omar, pause!'], ['pause', 'Omar pause'], ['pause', 'Hey Omar, pause!'], ['left', 'Omar, go left.'], ['pause', 'The next pause is at noon.'], ['pause', 'Last pause before the summit.'], ['pausa', 'La próxima pausa.']]) assert.deepStrictEqual(m(rule, t), { hits: 0, unsure: true }, `${rule}: ${t}`);
+  assert.deepStrictEqual(namesIn('Du bist Priya, und du heißt Kim. You are the second player. Tu es Omar.'), ['priya', 'kim', 'omar']); assert.strictEqual(m('pause', 'Omar, pause', false).hits, 0, 'not while they still speak either');
 });
 
 test('listening: an order that speaks of the sound is known, another is not', () => {

@@ -7,7 +7,7 @@
 const { ours, withGuides } = require('./guides'); const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
 const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
-const { createListening, speaksOfSound, TURNED, HOW_HEARS } = require('./listening'); const { wanted } = require('./marks'); const { KEEPS } = require('./memory');
+const { createListening, namesIn, speaksOfSound, TURNED, HOW_HEARS } = require('./listening'); const { wanted } = require('./marks'); const { KEEPS } = require('./memory');
 
 /** What the owner's rules say about passwords, codes and checks holds in this language word for word. */
 const OWN = RULES.split('\n').filter((l) => /^- (?:Work the way a person does|A password field is yours|See it through|A job over many things|What goes out to other people|When the user only tells you|A call or a video call|Buying:|A game is played|Do only what the job says|About a real person|When the user asks what is on the screen)/.test(l)).map((l) => l.replace(/call swoopdive_mark with it/g, 'write its mark line').replace(/call swoopdive_step with action mail/g, 'write a step with action mail')).join('\n');
@@ -93,7 +93,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
   // made ready for these words is done without asking. `due`: what was made ready and takes more than one click or key; it is done as lines.
   let round1 = null; const due = []; let anew1 = 0; let heardAny = false; let hold = null; let toldHow = false; let deafTold = false;
   const callOff = () => { const x = round1; if (!x || x.off) return; if (!x.sent()) { x.off = true; x.cut.abort(); return; } x.off = true; if (t.cut) t.cut(); x.cut.abort(); const run = live || cut1; if (run) run.drop(); };
-  const along = own0.along = createListening({ ear: ears, now, onEvent, moment: async (since) => { const [text, pic] = await Promise.all([t.moment ? t.moment() : '', sees && t.pictureOf ? t.pictureOf(since) : null]); return { text, pic }; },
+  const along = own0.along = createListening({ ear: ears, now, onEvent, names: namesIn(text), moment: async (since) => { const [text, pic] = await Promise.all([t.moment ? t.moment() : '', sees && t.pictureOf ? t.pictureOf(since) : null]); return { text, pic }; },
     act: async (rule) => {
       if (rule.quick && t.fire) { const x = round1; if (t.cut && x && x.sent() && live && live.begun() >= x.sent()) t.cut(); const r = await t.fire(rule.id); if (r) { acted++; onEvent({ kind: 'action', command: describe(rule.steps[0]), ms: r.ms, ok: true, heard: true }); return r; } }
       return new Promise((done) => { due.push({ rule, done }); callOff(); along.wake(); });
@@ -143,10 +143,10 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
   const broken = async (run, reader, sent, t1, why) => {
     const r = await run.drop(); live = null; const ran = await doneOf(run, reader, t1); did(reader.steps.slice(0, sent), true); return { r, ran, said: `(${why} You had written:\n${[...reader.notes.map((x) => `note ${x}`), ...new Set(reader.from)].join('\n')}\n${plain(split(r).said)})` };
   };
-  /** Nothing to do until somebody speaks, or something new comes up. */
-  const quietly = async () => {
-    const t0 = now(); if (mine.words.length || mine.stopped || due.length) return; const w = t.news ? t.news({ ms: 60000 }) : null; await Promise.race([along.next(60000), ...(w ? [w.done.then((x) => x || new Promise(() => {}))] : [])]); const x = w ? await w.quiet() : null; if (mine.stopped) return; if (x) { const o = outcome(split(x).said); if (o && o.over) return end(o.over === 'stopped' ? 'stopped' : 'failed', o.over === 'stopped' ? 'You stopped it.' : o.message); show(x, '', mine.words.splice(0)); return; }
-    if (!along.pending() && !due.length && !mine.words.length) tell({ said: `(${Math.round((now() - t0) / 1000)} s: ${along.on() ? 'nobody said anything, and nothing new came up' : `it cannot be heard any more: ${along.fault()}`}.)` }, null, []);
+  /** Nothing to do until somebody speaks, or something new comes up. `unread`: the lines before led to something that the AI has not seen yet; when nobody speaks, it is asked about that soon. */
+  const quietly = async (unread) => {
+    const t0 = now(); const most = unread ? 3000 : 60000; if (mine.words.length || mine.stopped || due.length) return; const w = t.news ? t.news({ ms: most }) : null; await Promise.race([along.next(most), ...(w ? [w.done.then((x) => x || new Promise(() => {}))] : [])]); const x = w ? await w.quiet() : null; if (mine.stopped) return; if (x) { const o = outcome(split(x).said); if (o && o.over) return end(o.over === 'stopped' ? 'stopped' : 'failed', o.over === 'stopped' ? 'You stopped it.' : o.message); const open1 = x.brings !== false && !along.pending() ? along.owed() : ''; show(x, open1, mine.words.splice(0), !!open1); return; }
+    if (!along.pending() && !due.length && !mine.words.length) tell({ said: `(${Math.round((now() - t0) / 1000)} s: ${along.on() ? (unread ? 'nobody has said anything yet, and this is what your lines led to. When it is as it should be, the only line is: listen' : 'nobody said anything, and nothing new came up') : `it cannot be heard any more: ${along.fault()}`}.)` }, null, []);
   };
   for (let round = 0; round < maxRounds; round++) {
     round1 = null;
@@ -297,8 +297,8 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
     if (idle >= 9) return end('failed', 'Nothing on the screen changed any more, whatever was tried.');
     if ((idle && idle % 3 === 0) || same >= 3) { told.push('(What you try changes nothing. Read the whole screen again and go another way: another thing, a drag from the thing itself, a key.)'); if (t.anew) t.anew(); const w = await t.call('swoopdive_step', { action: 'wait', ms: 50 }); const over1 = w && ended(w); if (over1) return over1; if (w && w.screen) r = w; same = 0; }
     if (r.again && !offered) { offered = true; told.push(`(${r.again.line} came up again and again, always at another place. If it goes on like that, do the rest in one line: react ${r.again.x != null ? `${r.again.x} ${r.again.y}` : r.again.color} xN, with N = how often it is still to come. The hands then act by themselves, much faster than you can be asked.)`); } else if (!r.again) offered = false;
-    const look = looks; tell({ said: told.join('\n'), screen: r.screen || '', whole: r.whole }, sees && pic && (poor(r) || look || drawn) ? pic : null, words);
-    if (reader.listens && along.on() && !last && !half && !reader.held && !r.isError && !r.waiting && !words.length) { const x = await quietly(); if (x) return x; if (mine.stopped) return end('stopped', 'You stopped it.'); }
+    const open2 = along.on() ? (reader.steps.slice(0, Math.min(n, bad)).some((s) => !['look', 'wait'].includes(s.action)) ? along.settle() : r.brings && n ? along.owed() : '') : ''; if (open2) told.push(open2); const look = looks || !!open2; tell({ said: told.join('\n'), screen: r.screen || '', whole: r.whole }, sees && pic && (poor(r) || look || drawn) ? pic : null, words);
+    if (reader.listens && along.on() && !last && !half && !reader.held && !r.isError && !r.waiting && !words.length) { const x = await quietly(!!r.brings && n > 0); if (x) return x; if (mine.stopped) return end('stopped', 'You stopped it.'); }
   }
   return end('failed', 'The job took too many steps.');
 }
