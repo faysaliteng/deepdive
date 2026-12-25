@@ -191,7 +191,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, skills = 
     if (!r && more) { tell({ said: more }, null, words); continue; }
     if (!r && kept && !last && !half && !reader.held && !words.length && noted++ < 5) { tell({ said: `(Kept.${reader.odd.length ? ' No other line was an action.' : ''} Go on with the next lines.)` }, null, []); continue; }
     if (!r) {
-      if (words.length) { tell({ said: half }, null, words); continue; } if (made.size && nudged++ < 1) { tell({ said: `(Planned: ${[...made.values()].map((x) => x.say).join(' / ')}. Now write done | and your sentence.)` }, null, []); continue; } if (made.size && !acted) return over('');
+      if (words.length) { tell({ said: half }, null, words); continue; } if (made.size && nudged++ < 1) { tell({ said: `(Planned: ${[...made.values()].map((x) => x.say).join(' / ')}. Now write done | and your sentence.)` }, null, []); continue; } if (made.size && (!acted || (last && last.how === 'done' && last.say && !unmet))) return over(acted ? last.say : ''); // that is the sentence it was asked for
       const prose = reader.odd.join(' ').trim(); if (nudged++ >= 2) return end(!acted && prose ? 'done' : 'failed', prose || 'The job was not finished.');
       tell({ said: half || (last ? '(Before the | belong the words on the screen that prove it: done words on the screen | sentence.)' : `(${reader.held ? `Not done: ${reader.held}. Nothing after it was done.` : reader.stuck ? `This line could not be read: ${reader.odd[reader.odd.length - 1].slice(0, 200)}. Nothing after it was done.` : 'That was no action line.'} Write the next lines, or, when the job is over, done words on the screen that prove it | the sentence for the user.)`) }, null, []); continue;
     }
