@@ -10,6 +10,7 @@ const { isStop, isPause, isGoOn, wantsShown, langOf } = require('./words');
 const { isBrowserName, lead } = require('./wording');
 const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
 const { createAbsent, LAW } = require('./absent'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
+const { createRawLog } = require('./raw-log'); const { createHeard, fromCall } = require('./log-words');
 
 /** The speed setting, for Claude Code. */
 const CLAUDE = { fast: { model: 'haiku', effort: 'low' }, balanced: { model: 'sonnet', effort: 'low' }, deliberate: { model: 'opus', effort: 'low' } };
@@ -33,19 +34,35 @@ const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
 function createService(o) {
   /** What the user reads of a step that was not done. The rest of such a sentence is meant for the AI: which step of how many, what to do now, which picture. */
   const toRead = (why) => { const t = String(why || '').replace(/\s+/g, ' ').replace(/^Step \d+ of \d+[^:]*: /, '').replace(/^Not done(?: yet)?: /, '').replace(/\.?\s*Picture \d+, .*$/, '').trim(); return /^The user wants to be asked before anything is/.test(t) ? { held: true, why: 'waits for your yes' } : { why: t.split(';')[0].slice(0, 120) }; };
-  const { core, tools, store, emit = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
+  const { core, tools, store, emit: out1 = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
   let silent = null; /* the user is in a call: { at } */ let agent = null; let made = ''; let busy = null; let quickTools = null; let quickFor = ''; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0;
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
   const badge = o.badge || tools.createBadge();
+  /**
+   * The raw log: `jot(kind, { text, ok, why, … })` from every part of the app. What belongs to the running job gets its number. Words that were heard without the name are not noted
+   * before it is clear that they were meant for SwoopDive. When no history is kept, the words of the user and of the AI are not in the log either.
+   */
+  const raw = createRawLog({ dir: o.dir ? require('path').join(o.dir, 'log') : '', cipher: o.cipher || null, days: () => store.settings().logDays, hide: core.secrets ? core.secrets.hide : undefined, keys: () => Object.keys(store.keyInfo()).map((b) => store.key(b)).filter(Boolean), ...(o.rawLog || {}) });
+  const jot = (kind, data = {}, more = {}) => { try { if (busy && busy.open && !busy.sure) { busy.unsure.push([kind, data, { when: Date.now(), ...more }]); return; } if (busy) raw.know(busy.secrets); raw.log(kind, data, { job: busy ? busy.at : 0, ...more }); } catch (_) {} };
+  const sure = () => { if (!busy || !busy.open || busy.sure) return; busy.sure = true; for (const x of busy.unsure.splice(0)) jot(...x); };
+  const told = (t) => (store.settings().history ? hide(t) : '(the words are not kept, because the history is off)'); const heard = createHeard({ note: jot, told }); const emit = (e) => { heard(e); out1(e); };
+  /** A step with its result. For a job done while the user is away the names on the buttons stay out: they are often what somebody else wrote. */
+  const noteStep = (e, did) => {
+    const rule = busy ? busy.rule : ''; if (busy) busy.rule = ''; const bad = e.ok === false; const c = String(e.command || ''); if (!bad && /^(?:look|aim)\b/.test(c)) return; sure(); const plain1 = (t) => (busy && busy.away ? t.replace(/[“"«][^”"»]*[”"»]/g, '“…”') : t);
+    jot(bad && rule ? 'refused' : 'step', { text: plain1(did || c.split(' ')[0] || 'A step'), ok: !bad, ...(bad ? { why: plain1(String(e.why || '').replace(/\.?\s*Picture \d+, .*$/s, '')).slice(0, 400) || 'no reason was given' } : {}), ...(bad && rule ? { rule } : {}), ms: e.ms, later: e.obsToCmdMs, place: (/^[a-z]+((?: (?:to )?-?\d+)+)/.exec(c) || [])[1] });
+  };
+  /** The engine's own list says by which rule a step was refused, and what a broken step said, word for word. */
+  const ledger = (j) => j && { ...j, append: (e) => { try { if (busy && ['deny', 'handover'].includes(e.kind)) busy.rule = e.rule || 'not allowed'; else if (['action_error', 'frame_error'].includes(e.kind)) jot('error', { text: e.cmd ? `This step broke off: ${inWords(e.cmd, { platform }) || String(e.cmd).split(' ')[0]}` : 'There was no picture of the screen', code: e.code, why: e.error }); } catch (_) {} return j.append(e); } };
+  const asked1 = async (x, ...more) => { jot('question', { text: told(((x && x.lines) || []).join(' ')) }); const yes = await tools.askWithDialog(x, ...more); jot('answer', { text: yes ? 'The user said yes' : 'The user said no, or nothing' }); return yes; };
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
   const step = (e) => {
     if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
     else if (e.kind === 'next') emit({ at: Date.now(), kind: 'step', next: (e.commands || []).map((c) => inWords(c, { platform })).filter(Boolean).slice(0, 3) });
-    else if (e.kind === 'action') { const did = inWords(e.command, { under: e.under, platform }); if (did) emit({ at: Date.now(), kind: 'step', did, ok: e.ok !== false, ...(e.ok === false ? toRead(e.why) : {}) }); }
+    else if (e.kind === 'action') { const did = inWords(e.command, { under: e.under, platform }); noteStep(e, did); if (did) emit({ at: Date.now(), kind: 'step', did, ok: e.ok !== false, ...(e.ok === false ? toRead(e.why) : {}) }); }
     else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
   };
   /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
-  const heldBack = (e) => { if (busy) busy.held = (e && e.goes) || 'send'; };
+  const heldBack = (e) => { if (busy) { busy.held = (e && e.goes) || 'send'; busy.rule = `ask first (${busy.held})`; } };
   const watched = { onEvent: (e) => { step(e); if (e.kind === 'asks_first') heldBack(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
   /**
    * "Ask first": nothing is sent, submitted, posted, published, ordered or paid for before the user's yes. Whether they gave it is read from their own words here, not left
@@ -55,7 +72,7 @@ function createService(o) {
   const sending = core.sending; const asking = () => !!sending && store.settings().sends === 'ask' && store.settings().approvals !== 'ask'; const asksFirst = (what) => { if (busy && busy.away) return what === 'pay'; if (!asking() || !busy) return false; if (what !== 'pay') return !busy.sends; if (!busy.buys) return true; busy.buys = false; busy.bought = true; return 'yes'; };
   /** What the user said in this talk before the job: "buy me some tea" holds for the answers that follow, until it is bought. */
   /** A job for the time when the user is away: what it may do is looked at before every step, here and not by the AI. And nobody is there who could answer a question of the system. */
-  const fence = Object.assign((x) => (busy && busy.away ? busy.away.check(x) : ''), { on: () => !!(busy && busy.away), quiet: () => !!(busy && busy.away && busy.away.quiet) }); const confirm = (x, ...more) => (busy && busy.away ? Promise.resolve(false) : tools.askWithDialog(x, ...more));
+  const fence = Object.assign((x) => (busy && busy.away ? busy.away.check(x) : ''), { on: () => !!(busy && busy.away), quiet: () => !!(busy && busy.away && busy.away.quiet) }); const confirm = (x, ...more) => (busy && busy.away ? Promise.resolve(false) : asked1(x, ...more));
   /** While the user is away nobody can answer a question before a step: what they have ticked for this time is the permission, and the fence is the limit. */
   const how = () => { const s = store.settings(); return busy && busy.away ? { ...s, approvals: 'task' } : s; };
   /** The talk without what was done for others while the user was away. What stands there was written by somebody else: it is never the user's yes, order or wish, however it is worded. */
@@ -69,7 +86,7 @@ function createService(o) {
   const waitsFor = (x) => (!x || x.away || x.status !== 'done' ? '' : sending.waitsFor(x));
   // A password that stands in a job goes to the job and nowhere else: not to the windows, the history or the saved jobs.
   const hide = (t) => (core.secrets ? core.secrets.hide(t, busy ? busy.secrets : []) : String(t || '')); const vault = o.vault || (core.createVault ? core.createVault() : null);
-  const send = (e) => { if (busy && busy.rests && ['started', 'action', 'doing', 'next'].includes(e.kind)) hands(true); if (QUIET.has(e.kind)) return; if (busy && busy.away) { if (e.kind === 'say') { busy.away.tells.push(hide(e.text)); return; } e = { ...e, away: true, ...(e.task ? { task: busy.away.title } : {}) }; } if (e.kind === 'action' && e.ok === false) e = { ...e, ...toRead(e.why) }; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'ended') { e = asksBack(e); if (e.status === 'done' && sending && !(busy && busy.away) && sending.asks(e.message)) e = { ...e, question: true }; } if (e.kind === 'ended' && busy && !busy.away && e.status === 'done' && asking()) { const w = waitsFor({ status: 'done', held: still(), asks: busy.asks, said: e.message }); if (w === 'pay' || (w === 'send' && !busy.sends)) e = { ...e, waits: w, yes: sending.yes(w, langOf(e.message)) }; } if (e.kind === 'ended' && busy && busy.quiet) e = { ...e, quiet: true }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; if (busy.files.length) e = { ...e, files: busy.files.map((f) => f.name) }; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
+  const send = (e) => { if (e.kind === 'usage' && busy) busy.used = e.used; if (busy && busy.rests && ['started', 'action', 'doing', 'next'].includes(e.kind)) hands(true); if (QUIET.has(e.kind)) return; if (busy && busy.away) { if (e.kind === 'say') { busy.away.tells.push(hide(e.text)); return; } e = { ...e, away: true, ...(e.task ? { task: busy.away.title } : {}) }; } if (e.kind === 'action' && e.ok === false) e = { ...e, ...toRead(e.why) }; if (e.task) e = { ...e, task: hide(e.task) }; if (e.message) e = { ...e, message: hide(e.message) }; if (e.kind === 'ended' && busy && passed(e, busy.open)) e = { ...e, status: 'stopped', passed: true, message: 'That did not sound like a job for me, so nothing was done.' }; if (e.kind === 'ended') { e = asksBack(e); if (e.status === 'done' && sending && !(busy && busy.away) && sending.asks(e.message)) e = { ...e, question: true }; } if (e.kind === 'ended' && busy && !busy.away && e.status === 'done' && asking()) { const w = waitsFor({ status: 'done', held: still(), asks: busy.asks, said: e.message }); if (w === 'pay' || (w === 'send' && !busy.sends)) e = { ...e, waits: w, yes: sending.yes(w, langOf(e.message)) }; } if (e.kind === 'ended' && busy && busy.quiet) e = { ...e, quiet: true }; if (e.kind === 'started' && busy) { if (busy.shown) return; busy.shown = true; if (busy.files.length) e = { ...e, files: busy.files.map((f) => f.name) }; } if (e.kind === 'action' && busy) busy.did.push(e.command); emit({ at: Date.now(), ...e, ...(e.kind === 'action' ? { text: inWords(e.command, { under: e.under, platform }) } : {}) }); };
   /** What the AI understood, and no step: the user is in a call now; it asks whether to send or to buy; the user's words are the yes to that. A yes counts only when it was asked for, and in words the user really said: in this job, when a question went before it, otherwise after it stopped at the button. */
   function understood(e) {
     if (e.kind === 'facts_on') { if (busy && busy.away) return true; if (busy) busy.facts = true; checkFacts().then((r) => { if (!r.ok) emit({ at: Date.now(), kind: 'facts', on: false, failed: r.error }); }); return true; } if (!['quiet', 'asks', 'yes'].includes(e.kind)) return false; if (!busy || busy.away) return true; if (e.kind === 'quiet') busy.quiet = true; else if (e.kind === 'asks') busy.asks = e.what;
@@ -110,7 +127,7 @@ function createService(o) {
     if (!learns()) return null; let n = 0; const mine = busy; if (mine && mine.away) return { shut: true, told: memory.told(mine.away.title), known: memory.told(mine.away.title), keep: () => ({ ok: false, why: 'while the user is away nothing is learned from what others write' }) };
     return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; return r; })(memory.keep({ ...k, text: hide(k.text) }, [task, ...(mine ? mine.words : []), ...own1().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n'), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
-  const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, asksFirst, saidBefore, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
+  const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), asksFirst, saidBefore, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -130,7 +147,8 @@ function createService(o) {
   /** Those that work with the tools of this process, one line after the other. */
   const here = (by) => by === 'service' || by === 'plan'; const at = (by) => (by === 'plan' ? thePlan() : theService());
   const nameOf = (by) => (by === 'service' && chat ? chat.name : by === 'plan' ? core.AGENTS[store.settings().plan] : keys.NAMES[by] || by);
-  const has = (b) => (here(b) ? !!at(b) : !!store.key(b));
+  const has = (b) => (here(b) ? !!at(b) : !!store.key(b)); const aiName = (by) => (by === 'claude' ? 'Claude Code' : nameOf(by));
+  const modelOf = (by) => { const s = store.settings(); return by === 'claude' ? (CLAUDE[s.speed] || CLAUDE.balanced).model : by === 'service' ? (chosen() || {}).model : by === 'plan' ? (s.planModels[s.plan] || {}).id : s.models[by]; };
   /** Who does the jobs: the one chosen; without its key, Claude Code; '' is nobody. */
   /** The copy from the Microsoft Store shows nothing of the screen to an AI before the user has said yes to that once, and no longer after they took it back. */
   const agreed = () => !shop || store.settings().agreed;
@@ -152,13 +170,13 @@ function createService(o) {
     if (!agent) {
       made = want;
       agent = core.createAgent({
-        realtime, approvals, asksFirst, saidBefore, files: known1, fence, humanChecks: captcha, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, approvals, asksFirst, saidBefore, files: known1, fence, humanChecks: captcha, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: tools.askWithDialog, badge, approvals: store.settings().approvals, humanChecks: store.settings().captcha, marks: theMarks(), ...watched }));
+  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, journal: ledger(x.journal), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: asked1, badge, approvals: store.settings().approvals, humanChecks: store.settings().captcha, marks: theMarks(), ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -261,7 +279,7 @@ function createService(o) {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
       if (here(by)) out = await at(by).run({ task: words, context: more, memory: known, files: theirs, before, onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
       else try { out = await theAgent().run({ task: [task, theirs ? theirs.text : '', more ? `(${more})` : '', known && known.known ? `(${known.known})` : ''].filter(Boolean).join('\n\n'), app, maxMs: LONGEST, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
-      const why = keys.cause(out); if (!why || mine.stopped) return after(out);
+      const why = keys.cause(out); if (!why || mine.stopped) return after(out); jot('error', { text: `${aiName(by)} cannot go on`, code: why, why: out.message });
       if (!theClaude()) return { ...out, message: keys.because(why, nameOf(by)) };
       note = `${keys.because(why, nameOf(by))} Claude Code goes on with it.`; lean = true; mine.by = 'claude'; by = 'claude'; send({ kind: 'switched', by, text: note });
       if (mine.did.length) extra = `\n\nPart of this may be done already (${mine.did.slice(-20).join('; ')}). Look first, and do only what is missing.`;
@@ -287,7 +305,8 @@ function createService(o) {
     if (missing.length) return { ok: false, needsAccess: true, error: `${missing.map((a) => a.name).join(' and ')} must be turned on first.` };
     const before = talked(); const was = before[before.length - 1]; const waits = sending && !absent1 ? waitsFor(was) : ''; const mine1 = !!was && !was.away; const sends = !absent1 && !!sending && waits !== 'pay' && sending.lets(text, { waits: !!waits }); const buys = !absent1 && !!sending && sending.buys(text, { waits: waits === 'pay', open: mine1 });
     const kept = core.secrets && mine1 && !absent1 ? core.secrets.answered(was.said, text) : []; // "What is the password?" – "blue77sky"
-    busy = { task: text, at: Date.now(), quick: !!steps, held: '', asks: '', waits, asked: waits ? was.said : '', sends, buys, yes: (sends && waits === 'send') || (buys && waits === 'pay'), bought: false, quiet: false, stopped: false, did: [], words: [], raw: [], rests: false, writes: false, shown: false, by: '', open, files: files && !absent1 ? files.take() : [], away: absent1, secrets: core.secrets ? [...new Set([...core.secrets.given(text), ...kept, ...before.flatMap((x) => (fresh(x) ? x.raw.secrets : []))])] : [] };
+    busy = { task: text, at: Date.now(), quick: !!steps, held: '', asks: '', waits, asked: waits ? was.said : '', sends, buys, yes: (sends && waits === 'send') || (buys && waits === 'pay'), bought: false, quiet: false, stopped: false, did: [], words: [], raw: [], rests: false, writes: false, shown: false, by: '', open, files: files && !absent1 ? files.take() : [], away: absent1, secrets: core.secrets ? [...new Set([...core.secrets.given(text), ...kept, ...before.flatMap((x) => (fresh(x) ? x.raw.secrets : []))])] : [], rule: '', used: null, sure: false, unsure: [] };
+    jot('order', { text: told(absent1 ? absent1.title : text), app: String(app).trim(), files: busy.files.map((f) => f.name), ai: steps ? 'none, simple commands' : aiName(who()), from: absent1 ? 'standby or the emergency mode' : spoken ? 'voice' : 'text' }, { when: busy.at });
     const work = async () => {
       let out;
       try {
@@ -297,6 +316,7 @@ function createService(o) {
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
       const past = { at: busy.at, task: absent1 ? hide(absent1.title) : hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(busy.words.length ? { words: busy.words.slice(-10).map((w) => w.slice(0, 400)) } : {}), ...(busy.files.length ? { files: busy.files.map(files.light) } : {}), ...(absent1 ? { away: true } : {}) };
       if (past.status !== 'passed' && !(absent1 && absent1.quiet)) { talked().push({ ...talkOf({ ...past, words: busy.words }), files: busy.files, held: still(), asks: busy.asks, bought: busy.bought, raw: absent1 || busy.bought || !core.secrets || !core.secrets.paysWith([text, ...busy.raw].join('\n')) ? null : { at: Date.now(), task: text, words: busy.raw, secrets: busy.secrets } }); if (busy.bought) for (const x of talked()) x.raw = null; for (const x of talked().slice(0, -2)) for (const f of x.files || []) { delete f.pictures; delete f.text; } } else if (busy.files.length) files.putBack(busy.files);
+      if (past.status !== 'passed') { sure(); jot('end', { text: absent1 && absent1.quiet ? '' : told(out.message), status: past.status, ok: !['failed', 'denied', 'max_turns'].includes(past.status), ms: past.ms, actions: past.actions, ...(busy.quick ? {} : { ai: aiName(busy.by || who()), model: modelOf(busy.by || who()), tokens: busy.used, code: out.code }) }); }
       silent = busy.quiet ? { at: Date.now() } : null; busy = null; try { if (past.status !== 'passed' && !(absent1 && absent1.quiet)) store.past(past); } catch (_) {} back(past); send({ kind: 'idle' });
       return past;
     };
@@ -322,7 +342,7 @@ function createService(o) {
     if (isStop(t)) return stop();
     if (core.secrets) for (const x of core.secrets.given(t)) if (!busy.secrets.includes(x)) busy.secrets.push(x);
     if (sending) { if (busy.held !== 'pay' && sending.lets(t, { waits: !!busy.held })) busy.sends = true; if (sending.buys(t, { waits: busy.held === 'pay', open: true })) busy.buys = true; }
-    const r = pass(t, more); if (r && r.ok) { busy.files.push(...more.filter((f) => !busy.files.some((x) => x.path === f.path))); busy.raw.push(t); busy.words.push(hide(t)); if (busy.rests) rest(false); } return r;
+    const r = pass(t, more); if (r && r.ok) { busy.files.push(...more.filter((f) => !busy.files.some((x) => x.path === f.path))); busy.raw.push(t); busy.words.push(hide(t)); sure(); jot('words', { text: told(t), files: more.map((f) => f.name) }); if (busy.rests) rest(false); } return r;
   }
   /** The same with what lies ready: files for the job that is running. With no word of the user they are only handed over. */
   async function steerWith(text) {
@@ -420,6 +440,8 @@ function createService(o) {
     /** The user talks with somebody, or listens to something it opened: it says nothing and hears only its name. */
     quiet: () => !!silent || !!(facts && facts.on()),
     facts: ({ on } = {}) => (on === false ? endFacts() : checkFacts()),
+    /** The page of the raw log: rows from the newest, what a shorter time would delete, and all of it gone at once. */
+    log: (p) => raw.page(p), logCuts: ({ days } = {}) => raw.cuts(Number(days) || 0), clearLog: () => raw.clear(),
     /** The list of a check as a page to keep: of the last one, or of one in the history. */
     factsPage: ({ at: when } = {}) => { const j = when ? store.jobs().past.find((x) => x.at === when) : null; const c = j && j.facts ? { at: j.at, list: j.facts, message: j.message } : when ? null : checked; return c && c.list.length ? { ok: true, at: c.at, page: asPage(c.list, c) } : { ok: false, error: 'There is no list to save.' }; },
     /** The yes to its question, by the button in the bar: in the language of that question. */
@@ -472,6 +494,7 @@ function createService(o) {
     /** The AI services are not among these: an address changes only together with its key. */
     set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
       if (s.sends !== before.sends) { if (busy && !busy.quick && sending && s.approvals !== 'ask') pass(sending.TOLD[s.sends]); emit({ at: Date.now(), kind: 'sends', sends: s.sends }); }
+      if (s.logDays !== before.logDays) await (s.logDays ? raw.clean() : raw.clear());
       if (s.historyDays !== before.historyDays) { store.prune(); talk = null; if (files) files.sweep(); }
       if (before.agreed && !s.agreed && shop && busy && !busy.quick) await stop(); // the yes was taken back in the middle of a job
       // The entry in Claude Desktop, when there is one, follows the tick.
@@ -494,21 +517,23 @@ function createService(o) {
     reset: async ({ all = false } = {}) => {
       if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; const before = store.settings(); if (all) { talk = []; if (absent) absent.forget(); if (memory) memory.clear(); wipe(); try { require('fs').rmSync(require('path').join(o.dir, 'grants.json'), { force: true }); } catch (_) {} if (agent) { await agent.close(); agent = null; } }
       const s = store.reset({ all }); if (files) files.sweep(); const r = o.onSettings ? await o.onSettings(s, before) : null; if (s.captcha !== before.captcha) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (_) {} }
-      return r && r.error ? { ok: true, note: r.error } : { ok: true };
+      if (all) await raw.clear(); else if (s.logDays !== before.logDays) await raw.clean(); return r && r.error ? { ok: true, note: r.error } : { ok: true };
     },
     /** A password that SwoopDive made, for its owner: into the clipboard, never into the window. */
     copyLogin: async ({ site, user } = {}) => { try { const p = vault && await vault.reveal(String(site), String(user)); if (!p || !o.copy) return { ok: false, error: 'This password is not there any more.' }; o.copy(p); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
     dropLogin: async ({ site, user } = {}) => ({ ok: !!(vault && await vault.remove(String(site), String(user))) }),
   };
-  const tidy = () => { try { store.prune(); if (files) files.sweep(); } catch (_) {} }; tidy(); const hourly = setInterval(tidy, 3600000); if (hourly.unref) hourly.unref(); // the history ends by itself, also while the app stays open for weeks
+  const tidy = () => { raw.clean(); try { store.prune(); if (files) files.sweep(); } catch (_) {} }; tidy(); const hourly = setInterval(tidy, 3600000); if (hourly.unref) hourly.unref(); // the history ends by itself, also while the app stays open for weeks
   return {
     run,
     async call(op, payload) {
       if (!Object.prototype.hasOwnProperty.call(ops, op)) return { ok: false, error: 'unknown request' };
-      try { const r = await ops[op](payload || {}); if (files && files.has() && ['set', 'usePlan', 'useService', 'saveKey', 'saveService'].includes(op)) files.tell(); return r; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
+      const r1 = await (async () => { try { const r = await ops[op](payload || {}); if (files && files.has() && ['set', 'usePlan', 'useService', 'saveKey', 'saveService'].includes(op)) files.tell(); return r; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } })(); for (const x of fromCall(op, payload, r1)) jot(...x); return r1;
     },
+    /** For the other parts of the app: `log('schedule', { text, ok, why })`; an event of theirs as it is; the first line of a day's work; the log as a file. */
+    log: jot, heard, begin: (x) => raw.begin(x), saveLog: (file, p) => raw.save(file, p),
     absent, hush: () => Promise.all([seeing, agent, quickTools].filter((x) => x && typeof x.hush === 'function').slice(0, 1).map((x) => Promise.resolve(x.hush()).catch(() => null))), busy: () => !!busy, holds: () => !!files && files.has(), quiet: () => !!silent || !!(facts && facts.on()), facts: () => !!(facts && facts.on()), stop, say, warm, ready, writing,
-    async close() { clearInterval(hourly); if (files) files.clear(); if (absent) await absent.close(); if (facts) facts.close(); if (asker) asker.close(); if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (plan) plan.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); if (files) { if (!store.settings().history) talk = []; files.sweep(); } badge.hide(); },
+    async close() { clearInterval(hourly); if (files) files.clear(); if (absent) await absent.close(); if (facts) facts.close(); if (asker) asker.close(); if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (plan) plan.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); if (files) { if (!store.settings().history) talk = []; files.sweep(); } badge.hide(); await raw.close(); },
   };
 }
 module.exports = { createService };
