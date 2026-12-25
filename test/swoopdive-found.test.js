@@ -35,6 +35,12 @@ test('found: an entry of an open list is found by its name also when that is one
   assert.strictEqual((await one({ elements })).clicks, 1);
   assert.strictEqual((await one({ elements: elements.map((e) => ({ ...e, kind: 'image' })) })).clicks, 0, 'a picture called 2 says too little');
 });
+test('found: “File name” where Windows saves a file is there once: the list and the field in it are one thing', async () => {
+  const at = (index, kind, role, x, w, y = 80) => ({ index, kind, role, label: 'File name:', value: 'Untitled.png', enabled: true, windowIndex: 0, frame: { x, y, w, h: 24 }, center: { x: x + w / 2, y: y + 12 } });
+  const one = (elements) => live({ stopAt: 2600, under: 'File name:', role: 'AXTextField', args: { name: 'File name' }, elements });
+  assert.strictEqual((await one([at(1, 'pop-up', 'AXPopUpButton', 40, 400), at(2, 'field', 'AXTextField', 42, 370)])).clicks, 1);
+  assert.strictEqual((await one([at(1, 'pop-up', 'AXPopUpButton', 40, 400), at(2, 'field', 'AXTextField', 42, 370, 200)])).clicks, 0, 'two things at two places are two');
+});
 test('found: who says no to the Keychain can still run a job; nothing is written in the open', async () => {
   const r = await live({ stopAt: 700 }); assert.strictEqual(r.out.status, 'stopped', r.out.message); assert.strictEqual(r.clicks, 1);
   const j = createJournal({ dir: fs.mkdtempSync(path.join(os.homedir(), 'j-')), cipher: NO }); j.append({ at: Date.now(), kind: 'audit' }); assert.ok(!fs.existsSync(j.file));

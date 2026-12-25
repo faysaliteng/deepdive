@@ -62,6 +62,14 @@ test('sending: where every risky step is asked for anyway nothing is asked twice
   assert.match(HELD, /not pressed/); const { instructions } = require('../src/live-loop'); if (instructions) assert.match(instructions({}), /leave it open and unsent/);
 });
 
+test('sending: a button that was held is told to the user in words for people, not in those for the AI', async () => {
+  const x = desk(); const { HELD_PAY } = require('../src/sending'); await x.job('write Lena that we come on Friday');
+  for (const h of [HELD, HELD_PAY]) x.ai({ kind: 'action', command: 'click Send', ok: false, why: `Step 5 of 5: Not done: ${h}. Picture 6, 1024×768 pixels.` });
+  x.ai({ kind: 'action', command: 'click Cart (2)', ok: false, why: 'Step 1 of 2 (later ones were not done): Not done: no control named "Cart (2)" can be clicked in the front window; there is: "Cart (0)". Picture 2, 1365×768 pixels.' });
+  const told = x.events.filter((e) => (e.kind === 'action' || (e.kind === 'step' && e.did)) && e.ok === false); assert.ok(told.length >= 3); assert.ok(!/Leave it open|end the job|Step \d|Picture \d|later ones/.test(JSON.stringify(told)), JSON.stringify(told));
+  assert.ok(told.slice(0, 2).every((e) => e.held && e.why === 'waits for your yes')); assert.strictEqual(told[told.length - 1].why, 'no control named "Cart (2)" can be clicked in the front window'); x.finish('Shall I send it?'); await x.idle();
+});
+
 /* ---- Buying, calls and a yes in any language ---- */
 const { buys, agrees, yes, LINES } = require('../src/sending'); const secrets = require('../src/secrets'); const { needs } = require('../src/live-loop'); const { createLineReader } = require('../src/hand-lines');
 const what = (label, kind) => goesOut({ command: { cmd: 'click' }, element: button(label, kind), app: { name: 'Safari' }, verdict: {} });
@@ -146,4 +154,26 @@ test('"send it" as it is said in Hindi and Bengali counts, not only the word on 
     const d = createChatDriver({ baseUrl: 'https://ai.example/v1', apiKey: 'k', model: 'm', hands: 'lines', tools, fetchFn: async (u, o) => { bodies.push(o.body); return new Response(JSON.stringify({ choices: [{ message: { content: answers.shift() || 'done Send | Skal jeg sende den?' }, finish_reason: 'stop' }] }), { headers: { 'content-type': 'application/json' } }); } });
     await d.run({ task: 'bare gør det', context, onEvent: () => {} }); assert.strictEqual(/do not ask a second time: begin with the line “yes send”/.test(bodies[1] || ''), told, bodies[1]);
   }
+});
+
+test('sending: a question that a yes does not answer gets no yes button, and a yes after it buys and sends nothing', async () => {
+  const { openly } = require('../src/sending');
+  for (const t of ['कहाँ भेजना है और भुगतान कैसे करना है?', 'Where should I send it, and how do you want to pay?', 'Which card shall I pay with?', 'Wohin soll ich es schicken?', 'কোথায় পাঠাব?', 'The cart is full. How would you like to pay?', '寄到哪里，怎么付款？']) assert.ok(openly(t), t);
+  for (const t of ['Shall I send it?', 'How does it sound, shall I send it?', 'Two packets, ₹480, to Park Street. Is all of it right, and shall I buy it?', 'I wrote her where we meet and when. Shall I send it?', 'क्या मैं इसे भेज दूँ?', 'সব ঠিক আছে, পাঠাব?', 'Soll ich es abschicken?']) assert.ok(!openly(t), t);
+  const { waitsFor } = require('../src/sending');
+  for (const [said, to] of [['I wrote Lena that 80 euros is fine. Shall I send it?', 'send'], ['Ich habe geschrieben, dass 80 € in Ordnung sind. Soll ich es abschicken?', 'send'], ['लिख दिया कि ₹500 ठीक है। क्या भेज दूँ?', 'send'], ['Two bags, ₹480. Shall I buy them?', 'pay'], ['Two bags, ₹480 with delivery, to Park Street. Is all of that right?', 'ask'], ['দুই প্যাকেট আসাম চা রেখেছি, ডেলিভারি সহ মোট ₹400; পুরো নাম, ঠিকানা আর মোবাইল নম্বরটা বলবেন?', 'ask'], ['আপনি লগ ইন আছেন। কিছু খুঁজব বা কিনব?', 'ask'], ['ঠিকানা ভরে দিয়েছি, মোট ₹400; টাকা কীভাবে দেবেন, ক্যাশ অন ডেলিভারি, নাকি কার্ড?', 'ask'], ['Shall I look for something, or buy something?', 'ask'], ['The order is ready. May I have your full name and address?', 'ask'], ['Two bags, ₹480 in all; is that right, and shall I place the order?', 'pay'], ['Shall I place the order for $12?', 'pay'], ['The page is dark blue now. What comes next?', 'ask'], ['It is sent.', '']]) assert.strictEqual(waitsFor({ said }), to, said);
+  assert.deepStrictEqual([waitsFor({ held: 'pay', said: 'Ready.' }), waitsFor({ held: 'send', said: '80 euros. Shall I?' }), waitsFor({ asks: 'send', said: 'x' }), waitsFor({ asks: 'pay', said: 'সব ঠিক আছে, কিনব?' }), waitsFor({ asks: 'pay', said: 'Where shall it go?' })], ['pay', 'send', 'send', 'pay', 'ask']);
+  const x = desk(); await x.job('buy two packets of Assam tea'); x.finish('Two packets are in the cart, ₹480. Where should they go, and how do you want to pay?'); await x.idle(); assert.deepStrictEqual([x.last().waits, x.last().yes], [undefined, undefined]); await x.job('yes'); assert.strictEqual(x.press('pay'), false); x.finish('Where should they go?'); await x.idle();
+});
+
+test('a yes in any script reaches the button as it was said; English words behind a no in a language without a list here send nothing', async () => {
+  const { readLine } = require('../src/hand-lines'); const said = ['جی ہاں، بھیج دو', 'نعم، أرسلها', 'হ্যাঁ, পাঠিয়ে দাও', 'כן, תשלח', 'ใช่ ส่งเลย', 'да, отправляй', 'はい、送って', 'yebo, yithumele'];
+  for (const w of said) { assert.strictEqual(readLine(`yes send ${w}`).yes.words, w); assert.strictEqual(readLine(`yes buy: “${w}”`).yes.words, w); const x = desk(); await x.job('write to Ammi'); x.ai({ kind: 'asks', what: 'send' }); x.finish('?'); await x.idle(); await x.job(w); const y = readLine(`yes send ${w}`).yes; x.ai({ kind: 'yes', what: y.what, words: y.words }); assert.strictEqual(x.press(), true, w); x.finish('.'); await x.idle(); }
+  for (const w of ['ไม่ send it', 'אל send it', 'ไม่ ok']) assert.ok(!lets(w, { waits: true }), w); for (const w of ['ไม่ buy it', 'אל buy it']) assert.ok(!buys(w, { waits: true }), w); for (const w of ['“ok”, send it!', '… yes', '👍 yes, send it']) assert.ok(lets(w, { waits: true }), w);
+});
+
+test('sending: "do not send it" sends nothing in any of these languages, and "do not buy it" buys nothing; what is no clear yes the AI must understand', () => {
+  const no = ["don't send it", 'please do not send it yet', '送信しないで', '送らないで', '送信しないでください', '보내지 마', '전송하지 마세요', '아직 보내지 마', '不要发送', '先别发', '發送之前先改一下', 'مت بھیجو', 'نہ بھیجو', 'لا ترسلها', 'मत भेजो', 'ना भेजो', 'भेजना नहीं', 'পাঠাবে না', 'পাঠিও না', 'gönderme', 'nicht senden', 'schick das nicht ab', "n'envoie pas encore", 'todavía no enviar', 'não envie', 'non inviare', 'nie wysyłaj', 'пока не отправить', 'не надсилай', 'skicka inte', 'ikke send', 'send ikke', 'jangan kirim', 'đừng gửi', 'อย่าส่ง', 'אל תשלח', 'send mat karo', 'abhi nahi send karna', 'send korio na', 'wag i-send', 'cancel, send nothing', 'send it later', 'send? no', 'wait until Monday and then send it', 'show it to me and then send it', 'send it to Omar instead', 'yes, but tomorrow', 'ok, 2 more things'];
+  for (const t of no) assert.ok(!lets(t, { waits: true }) && !lets(t), t); for (const t of ['購入しないで', '買わないで', '사지 마', '구매하지 마세요', '不要买', 'مت خریدو', 'मत खरीदो', 'কিনো না', 'satın alma', 'kauf es nicht', "n'achète pas", 'no lo compres', 'nie kupuj', 'не покупай', 'jangan beli', 'อย่าซื้อ', 'buy mat karo', 'yes, but only one', 'ok, buy 3']) assert.ok(!buys(t, { waits: true }) && !buys(t, { open: true }), t);
+  for (const t of ['yes please', 'Yes, that is right, send it', 'ja bitte', "oui, envoie-le s'il te plaît", 'sí, envíalo ahora', 'tak, wyślij to', 'да, отправь это', 'evet, şimdi gönder', 'हाँ जी, अभी भेज दो', 'জি, এখনই পাঠিয়ে দাও', 'جی ہاں، بھیج دو', 'نعم، أرسلها الآن', 'はい、送ってください', '네, 보내주세요', '好的，现在发送吧', 'thanks, great']) assert.ok(lets(t, { waits: true }), t);
 });

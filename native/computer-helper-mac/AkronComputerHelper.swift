@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.15.1" // 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.15.2" // 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -1959,8 +1959,14 @@ func readSample(_ words: String, all: Bool) {
     try? VNImageRequestHandler(cgImage: img, options: [:]).perform([ask])
 }
 let readerScripts = ["SwoopDive reads this 1969", "你好世界 设置", "こんにちは世界", "안녕하세요 세계", "Привет мир", "مرحبا بالعالم", "नमस्ते दुनिया", "สวัสดีชาวโลก"]
+/// One at a time on this computer: many short jobs in a row would each leave such a process behind, all of them asking macOS for the same
+/// work, and it does one after the other. The first goes on to its end, also alone, because what it has prepared stays for the next ones;
+/// one that waits for its turn goes when the helper that wanted it has gone.
 func runReader() -> Never {
-    setvbuf(stdout, nil, _IOLBF, 0); alarm(600)
+    setvbuf(stdout, nil, _IOLBF, 0)
+    let turn = open((NSTemporaryDirectory() as NSString).appendingPathComponent("swoopdive-reader.lock"), O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+    if turn >= 0 { while flock(turn, LOCK_EX | LOCK_NB) != 0 { if errno != EWOULDBLOCK && errno != EINTR { break }; if getppid() == 1 { exit(0) }; usleep(300_000) } }
+    alarm(600)
     readSample(readerScripts[0], all: false); print("latin")
     for w in readerScripts { autoreleasepool { readSample(w, all: true) } }; print("all"); exit(0)
 }

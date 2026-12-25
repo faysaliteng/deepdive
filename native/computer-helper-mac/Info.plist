@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Built into the helper itself (scripts/build-helper.sh). macOS keeps what it has prepared for reading words under this name. Two apps whose helpers had the same name threw away each other's work, and each start took two minutes again. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.swoopdive.helper</string>
+  <key>CFBundleName</key><string>SwoopDive</string>
+</dict>
+</plist>
