@@ -294,7 +294,7 @@ function createLiveLoop(deps = {}) {
         if (did.path) return true; // the whole path stands there
         const id = st.changeId != null ? st.changeId : st.frameId; if (prior && prior.no && id === readAt) continue; readAt = id; const snap = await appSnapshot(); const s = r.scene; if (!snap || !s) return false;
         const field = !!(snap.focus && /field|text|combo/i.test(`${snap.focus.kind || ''} ${snap.focus.role || ''}`)); const other = !did.scene || s.app !== did.scene.app;
-        const here = did.kind === 'open' ? !!snap.sheet || (s.windows.length > 0 && ((snap.elements || []).length > 2)) : !other && (s.windows.some((w) => !did.scene.windows.includes(w)) && s.windows.length > did.scene.windows.length || (s.sheet && !did.scene.sheet) || (field && s.focus !== did.scene.focus));
+        const here = did.kind === 'open' ? !!(snap.sheet && !snap.sheet.popup) || (s.windows.length > 0 && ((snap.elements || []).length > 2)) : !other && (s.windows.some((w) => !did.scene.windows.includes(w)) && s.windows.length > did.scene.windows.length || (s.sheet && !did.scene.sheet) || (field && s.focus !== did.scene.focus));
         if (!here || (a.next === 'type' && !field)) { prior = { no: true }; continue; }
         if (prior && prior.all === s.all) return true; prior = { all: s.all }; // twice the same: it no longer moves
       }
@@ -574,13 +574,18 @@ function createLiveLoop(deps = {}) {
     // A sheet with a password field in it is no such question: it asks for a password.
     // It is answered at once, so that the next picture is the page and not the question; one that comes later is answered before the next step.
     const sent = async () => { if (r.mayAsk) { r.mayAsk = false; r.sentAt = now(); await notNow({ name: 'sent' }); } };
-    const saveAsked = async () => { const v = await appSnapshot(); const s = v && v.sheet; return s && s.buttons.length >= 2 && !s.secure && speaks(s.words) ? s : null; };
+    const saveAsked = async () => {
+      const v = await appSnapshot(); const s = v && v.sheet; if (!s || s.buttons.length < 2 || s.secure || !speaks(s.words)) return null; if (!s.popup) return s;
+      // A small window of Edge or Chrome on Windows: Escape goes to the page behind it, so its own "Not now" is pressed, or its cross. "Never" would be remembered for good.
+      const no = s.names.find((x) => NOT_NOW.test(x.name)) || s.names.find((x) => NO_THANKS.test(x.name)) || (s.filled && s.names.find((x) => CROSS.test(x.name))); return no && gate.isBrowser(v.app) && typeof native.node === 'function' ? { ...s, no, snap: v.snap } : null;
+    };
     const notNow = async (call, name, at) => {
       if (!r.sentAt) return false; if (now() - r.sentAt > askMs) { r.sentAt = 0; return false; } let s = null; while (stillGood() && !r.paused && !(s = await saveAsked()) && now() - r.sentAt < saveMs) await sleep(60);
       r.onAsked = false; if (!s || !stillGood() || r.paused) return false; r.sentAt = 0;
       const f = s.frame; if (call.name === 'click' && !NOT_NOW.test(String(name || '').trim()) && (name ? s.buttons.some((b) => b.toLowerCase() === String(name).trim().toLowerCase()) : at && f && at.x >= f.x && at.x <= f.x + f.w && at.y >= f.y && at.y <= f.y + f.h)) { r.onAsked = true; return false; }
-      await native.key({ combo: 'escape' }); for (let i = 0; i < 25 && stillGood() && !r.paused && await saveAsked(); i++) await sleep(60);
-      log({ kind: 'not_now' }); return true;
+      if (s.no) await native.node({ snap: s.snap, index: s.no.index, action: 'press' }).catch(() => null); else await native.key({ combo: 'escape' });
+      for (let i = 0; i < 25 && stillGood() && !r.paused && await saveAsked(); i++) await sleep(60);
+      log({ kind: 'not_now' }); return s.popup ? 'popup' : true;
     };
     /** Is what was typed fast there, letter for letter? What is not is typed again, slowly. Says what is wrong when that did not help. */
     const letters = (t) => String(t || '').replace(/[\s.,'"\u2018-\u201f\u2013\u2014\u2026-]+/g, '').toLowerCase();
@@ -951,6 +956,8 @@ function createLiveLoop(deps = {}) {
             const want = String(a.text).slice(0, 200); const t1 = now(); const limit = Math.max(200, Math.min(120000, Number(a.ms) || 5000)); let there = false; let k = 0; const slow = limit > 15000 && !a.gone; const said = () => String((r.lastView && r.lastView.v && r.lastView.v.text) || ''); let first = null; let last = ''; let since = t1; let other = false; let still = false; const again = r.waitedFor === want; r.waitedFor = null; const prior = again ? wordsNow() : r.wordsWere || wordsNow(); r.wordsWere = null; let fresh = false; if (slow) label(`Here: Waiting: ${a.gone ? 'until this is over: ' : ''}${want.slice(0, 40)}`);
             for (;;) {
               there = !(await notOnScreen('', want, null, { read: k++ % 4 === 3 })).length; if (a.gone && !there && k % 4) there = !(await notOnScreen('', want, null, { read: true })).length;
+              // The browser's own question ("Save your password?") is not the page that is waited for.
+              if (there && !a.gone && r.sentAt && stillGood() && !r.paused && now() - t1 < limit && await saveAsked()) { await notNow({ name: 'wait' }); if (!r.sentAt) continue; }
               if (there !== !!a.gone || !stillGood() || r.paused || now() - t1 >= limit) break;
               // It is to go away, and nothing at all moves: it does not go by itself. Something has to be done first.
               if (a.gone && !again && now() - t1 >= 3000) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 3000) { still = true; r.waitedFor = want; break; } }
@@ -1071,9 +1078,10 @@ function createLiveLoop(deps = {}) {
       if (call.name === 'turn' && !native.turn) return finish({ ok: false, reason: 'the mouse cannot be turned here' });
       if (call.name === 'key' && CLOSES.test(String(a.combo || '').replace(/\s+/g, '')) && !CLOSING.test(`${r.task} ${r.words}`) && !(r.made > 0 && r.made--)) return finish({ ok: false, reason: 'closing a window or an app was not asked for, and what is open may be the user\'s own; go on without closing anything' });
       if (call.name === 'key' && /^(cmd|ctrl|command|control|meta)\+(shift\+)?[nt]$/i.test(String(a.combo || '').replace(/\s+/g, ''))) r.made = (r.made || 0) + 1; // what the job opened it may close
-      if (await notNow(call, byName, aims && !byName && fr ? toPoint(a.x, a.y, fr.meta) : null)) {
+      const put = await notNow(call, byName, aims && !byName && fr ? toPoint(a.x, a.y, fr.meta) : null);
+      if (put) {
         if (call.name === 'key' ? /^esc(ape)?$/i.test(String(a.combo || '').trim()) : call.name === 'click' && NOT_NOW.test(String(byName || '').trim())) return finish({ ok: true, note: 'The browser had asked whether to save the password; that is closed now, nothing was saved in the browser.' });
-        if (call.name === 'key' && /^(return|enter|space)$/i.test(String(a.combo || '').trim())) return finish({ ok: false, stale: true, reason: 'the browser had asked whether to save the password; that was answered with "not now", so this key was not pressed. Look at the fresh picture' });
+        if (put !== 'popup' && call.name === 'key' && /^(return|enter|space)$/i.test(String(a.combo || '').trim())) return finish({ ok: false, stale: true, reason: 'the browser had asked whether to save the password; that was answered with "not now", so this key was not pressed. Look at the fresh picture' });
       }
       if (r.list) { const l = r.list; r.list = null; if (call.name !== 'type' && !(call.name === 'key' && /\+/.test(String(a.combo || '')))) await listGone(l.f, l.appInfo, l.at); }
       let named = byName ? await byItsName(byName) : null;
@@ -1243,7 +1251,7 @@ function createLiveLoop(deps = {}) {
         }
       }
       if (wants && (r.fromVault || holds(r.given, cmd.text) || (trustGiven && a.given === true && !covered(cmd.text)) || verdict.verdict === 'allow')) {
-        safe = verdict.rule === 'secure-field' ? 'type the password' : 'type the code'; const secret = String(cmd.text).replace(/[\r\n]+$/, ''); if (!r.typedSecrets.includes(secret)) r.typedSecrets.push(secret); if (verdict.rule === 'secure-field' && lists(appInfo, r.mode === 'background')) r.mayAsk = true;
+        safe = verdict.rule === 'secure-field' ? 'type the password' : 'type the code'; const secret = String(cmd.text).replace(/[\r\n]+$/, ''); if (!r.typedSecrets.includes(secret)) r.typedSecrets.push(secret); if (verdict.rule === 'secure-field' && (lists(appInfo, r.mode === 'background') || (platform === 'win32' && gate.isBrowser(appInfo)))) r.mayAsk = true;
         verdict = { ...verdict, verdict: 'allow', rule: r.fromVault ? 'vault' : 'given' }; r.fromVault = false;
         if (view && view.focus && view.focus.filled && !r.paused && stillGood()) await native.key({ combo: platform === 'win32' ? 'ctrl+a' : 'cmd+a', pid: r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined }); // in place of what stands there
       }
@@ -1381,6 +1389,7 @@ function createLiveLoop(deps = {}) {
             if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'forwarddelete' }); await native.key({ combo: 'return' }); typed++;
           } else if (bar) r.bar = 'typed'; else if (lists(appInfo, pid)) { const f = (focused && focused.frame) || r.clicked; if (sends) await listGone(f, appInfo); else r.list = { f, appInfo, at: now() }; }
           if (sends) { if (!stillGood() || r.paused) return finish({ ok: false, typed, reason: `${r.paused ? 'the user took over' : 'stopped'} after ${typed} characters` }); await native.key({ combo: 'return' }); await sent(); typed++; }
+          else if (/\n$/.test(text)) await sent();
           r.selected = false; return finish({ ok: true, typed, ...(fresh ? { note: 'This went into a new tab, so that the page the user had open stays as it is.' } : {}) }); }
         if (call.name === 'key') {
           if (r.mode !== 'background' && /^(return|enter|=)$/i.test(cmd.combo) && isCalculator(appInfo)) { const pad = await thePad(); if (pad && pad.has('=')) return finish(await onPad(['='], pad, 1)); }
@@ -1737,6 +1746,9 @@ const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).f
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
 /** The button that leaves a browser's question unanswered. */
 const SURFACE = /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/;
+/** The same said otherwise, and the cross of the small window. */
+const NO_THANKS = /^(?:no,? thanks?|nein,? danke|non,? merci|no,? gracias|não,? obrigado|no,? grazie|nee,? (?:bedankt|dank je)|nej,? tack|nej,? tak|nei,? takk|nie,? dziękuję|нет,? спасибо|hayır,? teşekkürler|いいえ|不用了|不用,? ?谢谢|아니요|아니오|नहीं,? धन्यवाद|না,? ধন্যবাদ|لا,? شكر[اً]*)$/i;
+const CROSS = /^(?:close|dismiss|schließen|fermer|cerrar|fechar|chiudi|sluiten|stäng|luk|lukk|zamknij|закрыть|закрити|kapat|閉じる|关闭|關閉|닫기|बंद करें|বন্ধ করুন|إغلاق)$/i;
 const NOT_NOW = /^(not now|never for this website|jetzt nicht|nicht jetzt|pas maintenant|plus tard|ahora no|agora não|non adesso|non ora|niet nu|inte nu|ikke nå|ikke nu|nie teraz|не сейчас|şimdi değil|今はしない|以后|以後再說|나중에)$/i;
 const CANCEL = /^(cancel|abbrechen|annuler|cancelar|annulla|annuleren|avbryt|anuluj|отмена|iptal|キャンセル|取消|취소|বাতিল)$/i;
 /** Whole file paths in the task: quoted ones, or without spaces. */
