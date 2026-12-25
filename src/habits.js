@@ -12,6 +12,8 @@ const KEEP = ['action', 'app', 'name', 'combo', 'on', 'hold', 'clicks', 'button'
 const MOST = 40; const LIKE = 0.6;
 const upTo = (t, n) => t.slice(0, n).replace(/[\uD800-\uDBFF]$/, ''); // never half an emoji: the services refuse the whole request because of it
 
+/** How often it came back to a control it had left before: going from place to place and starting again is looking for something. "Next" five times running is not. */
+function returns(steps) { const at = new Map(); let i = 0; let n = 0; for (const s of steps || []) { if (!s || s.action !== 'click' || !(s.name || s.target)) continue; const k = plain(s.name || s.target); if (at.has(k) && i - at.get(k) > 2) n++; at.set(k, i++); } return n; }
 /** The steps of a job as something to go by, or null when they say nothing without the picture they were made on. */
 function wayOf(steps, task) {
   const said = plain(task); const out = [];
@@ -23,7 +25,7 @@ function wayOf(steps, task) {
     if (s.action === 'type') { const end = /\n$/.test(String(s.text)) ? '\n' : ''; const t = String(s.text || '').replace(/\n$/, ''); x.text = (t && said.includes(plain(t)) ? (t.length > 120 ? `${upTo(t, 120)}…` : t) : '…') + end; }
     out.push(x);
   }
-  return out.length && out.length <= MOST ? out : null;
+  return out.length && out.length <= MOST && !(out.length > 12 && returns(out) > 1) ? out : null; // a search is no way: the next job would make every detour again
 }
 
 /** The kept job that is most like this one: the same words but for names and numbers. */
@@ -48,4 +50,4 @@ function asLines(way) {
 }
 /** For the hand language: what is told of it. */
 const asWay = (k) => { const l = k ? asLines(k.way) : []; return l.length ? `(A job like this one went well before: ${JSON.stringify(String(k.task).slice(0, 300))}${k.app ? ` in ${k.app}` : ''}, with these lines:\n${l.join('\n')}\nIf that way fits this job too, write all its lines at once, with what is different this time; … stands for words you have to put in. If the screen looks different, find your own way.)` : ''; };
-module.exports = { wayOf, likeIt, asHint, asLines, asWay };
+module.exports = { returns, wayOf, likeIt, asHint, asLines, asWay };
