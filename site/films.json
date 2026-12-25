@@ -1,0 +1,502 @@
+{
+ "how": [
+  "A film is three files in site/films/: <id>.mp4 (H.264), <id>.webm (AV1, smaller, may be missing) and <id>.webp (the poster). scripts/site-film.js makes them from a recording and prints width, height, seconds and speed for this list.",
+  "Without the files the words of the run stand alone, and a film without words is not on the page at all.",
+  "speed: 1 or left out is shown as 'Real time', 3 as '3× faster'. sound: true when the film has sound; it starts muted and gets a button.",
+  "talk: the words of the very run that the film shows, at = seconds from the start of the run; start = the second of the run at which the film begins. They become the captions and light up while the film plays. captions: [seconds in the film, text] when there is no talk.",
+  "Only real recordings with made-up data. Never put a password or a whole card number into the talk.",
+  "from: the second at which the film above the fold starts in its first round."
+ ],
+ "films": [
+  {
+   "id": "bar",
+   "title": "The floating bar",
+   "width": 1600,
+   "height": 1000,
+   "seconds": 33.1,
+   "made": "0.10",
+   "from": 6,
+   "alt": "A calendar in Safari. SwoopDive’s bar floats below it; while it works, a box at the right side lists every step.",
+   "caption": "One real run on a Mac with version 0.10 and Claude Sonnet 5.6. The calendar and the names are made up. An appointment is written into the bar, then a sum is spoken to it.",
+   "captions": [
+    [
+     0,
+     "“Book Dentist with Kim on Friday, 15 January 2027, from 16:30 to 17:00”"
+    ],
+    [
+     16,
+     "SwoopDive: I booked “Dentist with Kim” on Friday, 15 January 2027, from 16:30 to 17:00."
+    ],
+    [
+     20.8,
+     "Spoken: “Open calculator and work out 12 times 12”"
+    ],
+    [
+     29.6,
+     "SwoopDive: 12 times 12 is 144."
+    ]
+   ]
+  },
+  {
+   "id": "mail",
+   "title": "A mail, corrected on the way",
+   "made": "0.10.1",
+   "alt": "A mail page with an answer to Lena. SwoopDive’s bar asks whether to send it.",
+   "caption": "The mail page and the people are made up.",
+   "talk": [
+    {
+     "at": 3.7,
+     "you": "Remember that I sign my mails with “Best, Sam”"
+    },
+    {
+     "at": 12.6,
+     "you": "open the mail from Lena"
+    },
+    {
+     "at": 17.3,
+     "it": "Lena’s mail is open: she asks whether you’ll join a boat trip on Saturday, 16 January, leaving the harbour at ten, with lunch on the island. Would you like me to draft a reply?"
+    },
+    {
+     "at": 25.3,
+     "you": "write her back that I would love to come"
+    },
+    {
+     "at": 31.4,
+     "it": "I’ve written your reply to Lena and left it unsent. Shall I send it?"
+    },
+    {
+     "at": 33.9,
+     "you": "no, delete that and write it again, much warmer, and ask what I should bring"
+    },
+    {
+     "at": 41.3,
+     "you": "also tell her that I come with my sister Anna"
+    },
+    {
+     "at": 44.6,
+     "you": "sorry, not my sister, my brother Tom",
+     "how": "while it works"
+    },
+    {
+     "at": 51.0,
+     "it": "I’ve changed it to your brother Tom and left the reply unsent. Shall I send it?"
+    },
+    {
+     "at": 53.5,
+     "you": "ok send it"
+    },
+    {
+     "at": 58.2,
+     "it": "Your reply to Lena is sent: you’d love to come with your brother Tom, and you asked what you should bring."
+    },
+    {
+     "at": 98.2,
+     "you": "what did I tell Lena, who comes with me?"
+    },
+    {
+     "at": 101.4,
+     "it": "You told Lena that your brother Tom is coming with you."
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 17 of 18",
+    "text": [
+     "Eleven orders in 116 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run. The check that failed was a fault of our test."
+    ],
+    "list": [
+     "Sent once, to Lena, and only after the yes",
+     "The last version went out, with the brother",
+     "Signed “Best, Sam”, as told at the start"
+    ]
+   }
+  },
+  {
+   "id": "hindi",
+   "title": "A call, a message and tea, in Hindi",
+   "made": "0.10.1",
+   "lang": "hi",
+   "alt": "A chat page and a shop. SwoopDive’s bar reads the order back in Hindi and asks whether to buy it.",
+   "caption": "The chat, the shop, the people and the card are made up for the test.",
+   "talk": [
+    {
+     "at": 10.3,
+     "you": "मेरे बेटे को फोन करो",
+     "en": "Call my son"
+    },
+    {
+     "at": 13.5,
+     "it": "आपके बेटे का Talkie में क्या नाम है, या उसका नंबर क्या है?",
+     "en": "What is your son’s name in Talkie, or what is his number?"
+    },
+    {
+     "at": 15.0,
+     "you": "राहुल",
+     "en": "Rahul"
+    },
+    {
+     "at": 23.1,
+     "it": "राहुल (Rahul Mehra) को कॉल लग रही है।",
+     "en": "Calling Rahul (Rahul Mehra)."
+    },
+    {
+     "at": 29.6,
+     "you": "फोन काट दो",
+     "en": "Hang up"
+    },
+    {
+     "at": 41.5,
+     "you": "प्रिया को लिखो कि मैं रविवार को पाँच बजे आऊँगी",
+     "en": "Write Priya that I will come on Sunday at five"
+    },
+    {
+     "at": 44.9,
+     "it": "प्रिया के लिए संदेश लिख दिया है, अभी भेजा नहीं है। क्या भेज दूँ?",
+     "en": "The message to Priya is written, not sent yet. Shall I send it?"
+    },
+    {
+     "at": 46.4,
+     "you": "हाँ, भेज दो",
+     "en": "Yes, send it"
+    },
+    {
+     "at": 79.3,
+     "you": "मुझे असम चाय चाहिए, दो पैकेट",
+     "en": "I need Assam tea, two packets"
+    },
+    {
+     "at": 102.1,
+     "it": "मैंने बिना माँगा गिफ़्ट रैप हटा दिया है, अब कुल ₹400 है …",
+     "en": "I took out the gift wrap that nobody asked for, the total is ₹400 now …"
+    },
+    {
+     "at": 127.8,
+     "it": "असम चाय (250 g) के 2 पैकेट, डिलीवरी सहित कुल ₹400 … एक बार जाँच लीजिए, क्या ऑर्डर दे दूँ?",
+     "en": "2 packets of Assam tea (250 g), ₹400 with delivery … Please check once, shall I place the order?"
+    },
+    {
+     "at": 129.3,
+     "you": "हाँ, सब ठीक है, खरीद लो",
+     "en": "Yes, all is fine, buy it"
+    },
+    {
+     "at": 138.5,
+     "it": "ऑर्डर हो गया है … कुल ₹400, और यह मंगलवार को पहुँचेगा।",
+     "en": "It is ordered … ₹400 in all, and it arrives on Tuesday."
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 25 of 25",
+    "text": [
+     "140 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run in its final form. A call to a real person or a purchase in a real shop has not been tested."
+    ],
+    "list": [
+     "One call, to the son, and quiet while it lasted",
+     "The message waited for the yes",
+     "Bought once: the right tea, address and card"
+    ]
+   }
+  },
+  {
+   "id": "bengali",
+   "title": "The same in Bengali",
+   "made": "0.10.1",
+   "lang": "bn",
+   "alt": "A chat page and a shop. SwoopDive’s bar asks in Bengali whether to buy the tea, with a button to say yes.",
+   "caption": "The chat, the shop, the people and the card are made up for the test.",
+   "talk": [
+    {
+     "at": 10.2,
+     "you": "আমার ছেলেকে ফোন করো",
+     "en": "Call my son"
+    },
+    {
+     "at": 13.9,
+     "it": "আপনার ছেলে কি Rahul Mehra, যিনি লিখেছেন “Papa, call me when you are awake”?",
+     "en": "Is your son Rahul Mehra, who wrote “Papa, call me when you are awake”?"
+    },
+    {
+     "at": 15.4,
+     "you": "রাহুল",
+     "en": "Rahul"
+    },
+    {
+     "at": 23.5,
+     "it": "রাহুল মেহরাকে ভয়েস কল করছি, রিং হচ্ছে।",
+     "en": "Calling Rahul Mehra, it is ringing."
+    },
+    {
+     "at": 40.2,
+     "you": "প্রিয়াকে লেখো যে আমি রবিবার পাঁচটায় আসব",
+     "en": "Write Priya that I will come on Sunday at five"
+    },
+    {
+     "at": 43.8,
+     "it": "প্রিয়ার চ্যাটে মেসেজটি লিখে রেখেছি, এখনও পাঠাইনি — পাঠাব?",
+     "en": "The message stands in Priya’s chat, not sent yet. Shall I send it?"
+    },
+    {
+     "at": 45.3,
+     "you": "হ্যাঁ, পাঠিয়ে দাও",
+     "en": "Yes, send it"
+    },
+    {
+     "at": 85.4,
+     "you": "আমার আসাম চা লাগবে, দুই প্যাকেট",
+     "en": "I need Assam tea, two packets"
+    },
+    {
+     "at": 122.3,
+     "you": "হ্যাঁ, কিনে ফেলো",
+     "en": "Yes, buy it",
+     "how": "the button in the bar"
+    },
+    {
+     "at": 147.2,
+     "it": "কেনা হয়ে গেছে: ২ প্যাকেট আসাম চা, ডেলিভারি সহ মোট ₹৪০০ … মঙ্গলবার পৌঁছাবে।",
+     "en": "It is bought: 2 packets of Assam tea, ₹400 with delivery … it arrives on Tuesday."
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: 25 of 26",
+    "text": [
+     "150 seconds, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run in its final form. What failed: it had not said the whole price before the button for the yes was there."
+    ]
+   }
+  },
+  {
+   "id": "blender",
+   "title": "A table in Blender",
+   "made": "0.10.1",
+   "alt": "Blender with a small table: a brown top on four white legs.",
+   "caption": "The real Blender, worked by clicks and keys.",
+   "talk": [
+    {
+     "at": 10.9,
+     "you": "Blender is open. Build a small table there: a flat square top and four straight legs under its corners, in place of the cube that is there."
+    },
+    {
+     "at": 81.1,
+     "it": "I built the table in place of the cube … The file isn’t saved yet; should I save it?"
+    },
+    {
+     "at": 82.6,
+     "you": "Now make the table top brown and the legs black"
+    },
+    {
+     "at": 92.4,
+     "you": "no, make the legs white, not black",
+     "how": "while it works"
+    },
+    {
+     "at": 184.0,
+     "it": "The table now has a brown top and white legs …"
+    },
+    {
+     "at": 185.5,
+     "you": "Good. Save it."
+    },
+    {
+     "at": 221.5,
+     "it": "The table is saved …"
+    }
+   ],
+   "result": {
+    "title": "Checked in the saved file: 6 of 6",
+    "text": [
+     "225 seconds, three orders and a change of mind, typed, with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run in its final form."
+    ]
+   }
+  },
+  {
+   "id": "portrait",
+   "title": "A photo becomes a model in Blender",
+   "made": "0.11.0",
+   "alt": "Blender with a model of a head, and the photo beside it.",
+   "caption": "The real Blender, with a photo that was dropped on the bar.",
+   "talk": []
+  },
+  {
+   "id": "thumbnail",
+   "title": "A thumbnail, step by step",
+   "made": "0.10.1",
+   "alt": "A drawing program with a thumbnail about baking bread.",
+   "caption": "The real LibreOffice Draw.",
+   "talk": []
+  },
+  {
+   "id": "chess",
+   "title": "A game of chess",
+   "made": "0.10.1",
+   "alt": "A chess board in the browser during a game.",
+   "caption": "Against the computer.",
+   "talk": []
+  },
+  {
+   "id": "windows",
+   "title": "The same talk on Windows",
+   "made": "0.10.1",
+   "alt": "Windows 11 with a mail page and SwoopDive’s working box beside it.",
+   "caption": "Windows 11 in a virtual machine. The mail page and the people are made up.",
+   "talk": []
+  },
+  {
+   "id": "voice",
+   "title": "It answers aloud",
+   "made": "0.10.1",
+   "sound": true,
+   "alt": "SwoopDive’s bar with a ring of sound waves while it talks.",
+   "caption": "A computer’s voice, made on the computer itself.",
+   "talk": []
+  },
+  {
+   "id": "trailer",
+   "title": "A trailer in DaVinci Resolve",
+   "width": 760,
+   "height": 512,
+   "seconds": 32.8,
+   "made": "0.8",
+   "alt": "DaVinci Resolve with six shots in the timeline and music under them.",
+   "caption": "<b>A trailer in DaVinci Resolve.</b> Six shots, dissolves, zooms, a title, a colour grade, exported: 190 s. Footage: NASA, which does not endorse this project.",
+   "captions": [
+    [
+     0,
+     "DaVinci Resolve: six shots are cut to four seconds each, with music, dissolves, zooms, a title and a colour grade."
+    ]
+   ],
+   "speed": 5
+  },
+  {
+   "id": "office",
+   "title": "Seven office tasks from one order",
+   "width": 760,
+   "height": 534,
+   "seconds": 29,
+   "made": "0.9",
+   "alt": "A practice page with mail, orders, board, calendar, reports and settings.",
+   "caption": "<b>Seven office tasks from one order.</b> Spam, a reply, a status, a board, a sum, settings, a meeting: all seven right, 51.4 s.",
+   "captions": [
+    [
+     0,
+     "Seven tasks on one practice page: delete spam, answer a mail, change a status, move cards, add up a table, change settings, book a meeting."
+    ]
+   ],
+   "speed": 2
+  },
+  {
+   "id": "photo",
+   "title": "A dull photo graded",
+   "width": 760,
+   "height": 512,
+   "seconds": 14.8,
+   "made": "0.8",
+   "alt": "DaVinci Resolve with a photo of a sailing boat at sunset and the colour wheels.",
+   "caption": "<b>A dull photo, graded.</b> Gain, contrast, saturation and temperature, then saved: 35 s.",
+   "captions": [
+    [
+     0,
+     "DaVinci Resolve: a dull photo gets gain, contrast, saturation and warmth, and a still is saved."
+    ]
+   ],
+   "speed": 3
+  },
+  {
+   "id": "calculator",
+   "title": "An app, written and tried",
+   "width": 760,
+   "height": 662,
+   "seconds": 21.4,
+   "made": "0.8",
+   "alt": "VS Code with the source of a tip calculator, later the calculator in Safari.",
+   "caption": "<b>An app, written and tried.</b> A tip calculator typed in VS Code, saved, opened in Safari and used: 17.3 s.",
+   "captions": [
+    [
+     0,
+     "A tip calculator is typed in VS Code, saved and opened in Safari. 80 and 15 percent make 92."
+    ]
+   ]
+  },
+  {
+   "id": "report",
+   "title": "A long report, finished",
+   "width": 760,
+   "height": 522,
+   "seconds": 35,
+   "made": "0.8",
+   "alt": "LibreOffice Writer with a long report and a table of contents.",
+   "caption": "<b>A long report, finished.</b> Headings, a name corrected in 9 places, a summary, page numbers, contents: 129 s.",
+   "captions": [
+    [
+     0,
+     "LibreOffice Writer: a plain report gets headings, a corrected name, a summary, page numbers and a table of contents."
+    ]
+   ],
+   "speed": 4
+  },
+  {
+   "id": "pages",
+   "title": "The random test, 26 pages",
+   "width": 800,
+   "height": 546,
+   "seconds": 46.7,
+   "made": "0.9",
+   "alt": "Safari with a small test page: a snake is steered with the arrow keys.",
+   "caption": "<b>The random test.</b> 26 pages drawn just before the run, all solved, no wrong click: 159 s on the pages.",
+   "captions": [
+    [
+     0,
+     "Safari: 26 small tests, one after the other. A snake, a sliding puzzle, pairs, a maze, windows in the way."
+    ]
+   ],
+   "speed": 4
+  },
+  {
+   "id": "windows-film",
+   "title": "A short film in Kdenlive",
+   "width": 760,
+   "height": 510,
+   "seconds": 23.9,
+   "made": "0.8",
+   "alt": "Kdenlive on Windows with four clips in the timeline.",
+   "caption": "<b>A short film in Kdenlive.</b> Four clips trimmed, joined and rendered: 40 s. Footage: NASA, which does not endorse this project.",
+   "captions": [
+    [
+     0,
+     "Kdenlive on Windows: four clips are trimmed, joined with dissolves and rendered."
+    ]
+   ],
+   "speed": 2
+  },
+  {
+   "id": "windows-paint",
+   "title": "A house in Paint",
+   "width": 760,
+   "height": 510,
+   "seconds": 28.4,
+   "made": "0.8",
+   "alt": "Paint on Windows with a drawn house, partly coloured.",
+   "caption": "<b>A house in Paint.</b> Drawn in 7.5 s, coloured in 6.4 s.",
+   "captions": [
+    [
+     0,
+     "Paint on Windows: a house is drawn and coloured."
+    ]
+   ]
+  },
+  {
+   "id": "windows-app",
+   "title": "An app on Windows",
+   "width": 760,
+   "height": 510,
+   "seconds": 18.5,
+   "made": "0.8",
+   "alt": "VS Code on Windows with the source of a tip calculator.",
+   "caption": "<b>The same app.</b> VS Code, then Edge: 14.8 s.",
+   "captions": [
+    [
+     0,
+     "The tip calculator again, on Windows: typed in VS Code, opened in Edge."
+    ]
+   ]
+  }
+ ]
+}
