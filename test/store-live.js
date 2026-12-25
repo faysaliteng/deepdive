@@ -38,8 +38,8 @@ const out = process.env.SHOTS || '.'; fs.mkdirSync(out, { recursive: true }); co
   };
   // The sentence of the notes for Microsoft's testers. 5 s: on its first start Calculator is in front up to 3 s before it takes a key.
   await check('the installed app does a job in Calculator', async () => {
-    await job('give SwoopDive a job', [{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'open Calculator, wait 5 s, type 12*34, press return' }, { action: 'click', name: 'Start' }], 'job');
-    const r = await trace(40000); console.log(r.seen.map((x) => `       ${x}`).join('\n')); must(r.ok, 'Calculator does not show 408');
+    const told = await job('give SwoopDive a job', [{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'open Calculator, wait 5 s, type 12*34, press return' }, { action: 'click', name: 'Start' }], 'job');
+    const r = await trace(40000); console.log(r.seen.map((x) => `       ${x}`).join('\n')); must(r.ok, `Calculator does not show 408. The steps: ${told}. The window: ${(await words('SwoopDive')).slice(0, 600)}`);
   });
   await sleep(2500); const last = await tools.call('swoopdive_start', { task: 'look at the screen', app: 'SwoopDive' }); keep('end', last); await tools.call('swoopdive_stop', {});
   console.log(bad ? `${bad} failed` : 'All good.'); await tools.close(); native.stop && native.stop(); setTimeout(() => process.exit(bad ? 1 : 0), 300);
