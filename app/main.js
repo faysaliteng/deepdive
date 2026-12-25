@@ -188,6 +188,7 @@ async function away() {
 /** The window comes back when the job was started there; otherwise the bar tells what came of it. */
 function back() { if (wasVisible && asker === 'win') { if (win.isMinimized()) win.restore(); win.showInactive(); } }
 
+const { controlName } = require('./lib/permission-names');
 const PANES = { screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', control: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility', mic: mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone' : 'ms-settings:privacy-microphone' };
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
 function micSwitch() {
@@ -202,7 +203,7 @@ function micSwitch() {
 const micLine = () => (voice && voice.on() ? [{ id: 'mic', name: 'Microphone', needed: false, on: systemPreferences.getMediaAccessStatus('microphone') === 'granted', why: 'Lets SwoopDive hear you while you talk to it. The sound stays on this computer.' }] : []);
 const access = {
   list: () => [...(mac ? [
-    { id: 'control', name: 'Accessibility', needed: true, on: systemPreferences.isTrustedAccessibilityClient(false), why: 'Lets SwoopDive use the mouse and keyboard.' },
+    { id: 'control', name: controlName(process.getSystemVersion()), needed: true, on: systemPreferences.isTrustedAccessibilityClient(false), why: 'Lets SwoopDive use the mouse and keyboard.' },
     { id: 'screen', name: 'Screen Recording', needed: true, on: systemPreferences.getMediaAccessStatus('screen') === 'granted', why: 'Lets SwoopDive see the screen while a job runs. macOS may ask you to quit and reopen the app.' },
   ] : [{ id: 'none', name: 'Windows', needed: false, on: true, why: 'Windows needs no permission. Programs that run as administrator do not take clicks from SwoopDive.' }]), ...micLine()],
   open: (id) => {

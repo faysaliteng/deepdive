@@ -490,7 +490,7 @@ The same care is needed as above: our jobs, our program, one run each.
 | Systems | macOS, Windows | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
 | Works from Claude, without an API key | yes, over MCP | – | over MCP | over MCP | over MCP | over MCP |
 | A plan instead of a key | Claude, through Claude Code; ChatGPT, through Codex; Grok, through its command line | ChatGPT, through Codex | ChatGPT, through Codex, in part | – | – | – |
-| Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | – | behind your window, on all three | – | background mode, through the app's controls |
+| Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | background mode, how its Mac app starts | behind your window, on all three | – | background mode, through the app's controls |
 | Steps in one answer | up to 100, carried out while they are written | 8 | 6 | 12 | 1 | 40 |
 | Who says "done" | the screen and the files | the AI | a second AI call | a check per step | refused if no step had an effect | a check per step |
 | Password fields | blacked out in the pictures; it fills them itself, with one you gave it, one it made for that site, or one the AI chose | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
@@ -532,7 +532,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
 - **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. A model only has to
   write text; one that cannot see works from the words on the screen alone. Learning a job by watching you needs a model that can call functions. While a job runs, that service receives those words, and pictures when words are not enough.
-- **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With one of them, nothing leaves the computer. How good it is depends on the model.
+- **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With a model that runs there, nothing leaves the computer. Ollama also lists cloud models: they run on Ollama's servers, and the app says so beside them. How good it is depends on the model.
 - **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Another program with your plan.** Codex, Grok, OpenCode, GitHub Copilot, Cursor and Kimi Code can give the steps too, when they are on the computer and signed in. SwoopDive starts the maker's own program and talks to it
   over the interface it has for that; it does not read the sign-in that program has saved. The program's own tools are off or refused. Codex, Grok and OpenCode are tested on a Mac; GitHub Copilot, Cursor and Kimi Code are built to their documentation and
@@ -874,7 +874,7 @@ On Linux it starts and lists its tools, but it cannot do jobs there yet.
 
 #### macOS permissions
 
-SwoopDive needs *Accessibility* and *Screen Recording*. macOS gives them to a program, and with npm that is not SwoopDive but the one that started it:
+SwoopDive needs *Accessibility* (macOS 27 calls it *Device Control and Data Access*) and *Screen Recording*. macOS gives them to a program, and with npm that is not SwoopDive but the one that started it:
 
 | You use | macOS lists |
 | --- | --- |
