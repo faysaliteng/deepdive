@@ -9,12 +9,14 @@ const FILE = /^(.{2,60})\.(?:pdf|docx?|odt|ods|odp|rtf|txt|md|csv|xlsx?|pptx?|ke
 const QUOTED = /["“”„«»]([^"“”„«»\n]{2,60})["“”«»]|[「『]([^「」『』\n]{2,60})[」』]|(?<![\p{L}\p{N}])['‘]([^'‘’\n]{2,60})['’](?![\p{L}\p{N}])/gu;
 /** "Export it as spring-cut": words tied by a stroke behind a word that gives a name, at the end of what is said about it. "As read-only" says how, not what it is called. */
 const TIED = '[\\p{L}\\p{N}]+(?:[-_][\\p{L}\\p{N}]+)+'; const CALLED = new RegExp(`(?<!\\p{L})(?:as|named|called|name|als|namens|nenn\\p{L}*|sous|nommée?|como|llamad[oa]|chamad[oa]|come|chiamat[oa]|jako|как)\\s+(${TIED})(?=\\s*(?:$|[.,;:!?)\\n]|(?:and|then|und|dann|et|puis|y|e|en|i|и)\\s))`, 'giu');
+/** A sentence in quotation marks is something somebody said or that is to be written, and names nothing. */
+const SAID = /[,.!?;:،؟।]\s.*[.!?؟।…]$|[\p{L}\p{M}]{4,}[.!?؟।]\s+\S|^(?:\S+\s+){4,}\S+[.!?؟।…]$|[。！？].|(?:\S+\s+){7,}/u;
 const HOW = /^(?:e-|t-|x-)|-(?:only|white|weiß|res|resolution|quality|up|date|life)$/i; const OTHER = /[^\p{Script=Latin}\P{L}]/u;
 const fold = (t) => String(t || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, ' ').trim();
 /** The names in a job, five at most: the last part of a path, and a file without its ending, which many windows do not show. */
 function namesIn(job) {
   const t = String(job || ''); const out = new Map(); const add = (x) => { const last = /^(?:~?\/|[a-z]:\\|\\\\)/i.test(x.trim()) ? x.trim().split(/[\\/]/).filter(Boolean).pop() || '' : x.trim(); const f = FILE.exec(last); const n = (f ? f[1] : last).trim(); if (/\p{L}/u.test(n) && fold(n).length > 1 && !out.has(fold(n))) out.set(fold(n), n); };
-  for (const m of t.matchAll(QUOTED)) add(m[1] || m[2] || m[3]); const rest = t.replace(QUOTED, ' ');
+  for (const m of t.matchAll(QUOTED)) if (!SAID.test(m[1] || m[2] || m[3])) add(m[1] || m[2] || m[3]); const rest = t.replace(QUOTED, ' ');
   for (const w of rest.split(/\s+/)) { const x = w.replace(/^[([{<]+|[)\]}>.,;:!?]+$/g, ''); if (!/:\/\/|@/.test(x) && FILE.test(x.split(/[\\/]/).pop())) add(x.split(/[\\/]/).pop()); }
   for (const m of rest.matchAll(CALLED)) if (!HOW.test(m[1])) add(m[1]); if (OTHER.test(rest)) for (const m of rest.matchAll(new RegExp(`(?<![\\p{L}\\p{N}./@_-])${TIED}(?![\\p{L}\\p{N}./@_-])`, 'gu'))) if (!OTHER.test(m[0]) && !HOW.test(m[0])) add(m[0]); // in Hindi or Russian such a word is a name by itself
   return [...out.values()].slice(0, 5);
@@ -26,17 +28,22 @@ const KEEPS = /(?<![\p{L}\p{M}])(?:(?:ex|es|eks)port\p{L}*|экспорт\p{L}*|
 /** A button that saves or exports at once. One with three dots opens a window first, and that one has fields of its own. */
 const keeps = (el) => { const t = String((el && el.label) || '').trim(); return /button/i.test(`${(el && el.kind) || ''}`) && !/menu|pop|radio/i.test(el.kind) && !!t && t.split(/\s+/).length <= 4 && !/(?:…|\.{3})$/.test(t) && KEEPS.test(t) && !NOT_IT.test(t); };
 const isLine = (e) => /field|combo/i.test(e.kind || '') && !/area|search/i.test(e.kind || '') && !e.secure && e.enabled !== false && !finds(e);
+/** The field in the same row as the button, right before it: what stands there is the name of what comes out. */
+function besideIt(b, lines) {
+  const f = b && b.frame; if (!f) return null; const row = lines.filter((e) => e.frame && e.label && Math.min(e.frame.y + e.frame.h, f.y + f.h) - Math.max(e.frame.y, f.y) > Math.min(e.frame.h, f.h) / 2); const gap = (e) => Math.max(f.x - e.frame.x - e.frame.w, e.frame.x - f.x - f.w);
+  const e = row.sort((x, y) => gap(x) - gap(y))[0]; return e && gap(e) < 300 ? { label: e.label, value: String(e.value || '') } : null;
+}
 /**
  * The names that are still open before such a button, or null. `names`: of the job, neither typed nor clicked so far; `mine(e)`: is this control in the window in front,
  * and none of the browser's own? `told`: what was said already and is not said again.
  */
-function gaps({ names = [], snap, mine = () => true, told = new Set() }) {
+function gaps({ names = [], snap, mine = () => true, told = new Set(), button = null }) {
   const all = (snap && snap.elements) || []; const lines = all.filter((e) => isLine(e) && mine(e)); if (!lines.length) return null; // nothing there that could take a name: the program asks for it later
   const text = [...titles(snap), snap.page, ...all.filter((e) => !e.secure).flatMap((e) => [e.label, e.value, e.whole, e.long]), ...(snap.away || []).map((e) => e.label)].filter(Boolean).join('\n');
   const missing = names.filter((n) => !told.has(n) && !stands(n, text)); if (!missing.length) return null; for (const n of missing) told.add(n);
-  return { missing, fields: lines.filter((e) => e.label).slice(0, 12).map((e) => `"${e.label}" = "${String(e.value || '')}"`), away: [...new Set((snap.away || []).filter((e) => /field|combo|area/.test(e.kind || '') && e.label && mine(e)).map((e) => `"${e.label}"`))].slice(0, 8) };
+  return { missing, beside: besideIt(button, lines), fields: lines.filter((e) => e.label).slice(0, 12).map((e) => `"${e.label}" = "${String(e.value || '')}"`), away: [...new Set((snap.away || []).filter((e) => /field|combo|area/.test(e.kind || '') && e.label && mine(e)).map((e) => `"${e.label}"`))].slice(0, 8) };
 }
-const gapWords = (g, button) => `${g.missing.map((n) => `"${n}"`).join(' and ')} from the job stands in no field here, so "${button}" is not pressed yet: pressed like this, what comes out gets another name. The fields now: ${g.fields.join(', ') || 'without names'}${g.away.length ? `; out of sight: ${g.away.join(', ')}` : ''}. Put it into the field that names what comes out; what stands there now belongs in another field, perhaps out of sight. Pressing again without that is right only when the program asks for the name afterwards, or when it is no name for this`;
+const gapWords = (g, button) => `${g.missing.map((n) => `"${n}"`).join(' and ')} from the job stands in no field here, so "${button}" is not pressed yet: ${g.beside ? `the field beside it, "${g.beside.label}", reads "${g.beside.value}", and what comes out will be called that` : 'pressed like this, what comes out gets another name'}. The fields now: ${g.fields.join(', ') || 'without names'}${g.away.length ? `; out of sight: ${g.away.join(', ')}` : ''}. Put it into ${g.beside ? `"${g.beside.label}"` : 'the field that names what comes out'}; what stands there now belongs in another field, perhaps out of sight. Pressing again without that is right only when ${g.beside ? 'it is meant for something else' : 'the program asks for the name afterwards, or when it is meant for something else'}`;
 
 /** The system's own window for saving on the Mac: its field for the name, and the one that comes up to go to a folder. */
 const nameField = (snap) => ((snap && snap.elements) || []).find((e) => /^saveAsNameTextField$/im.test(`${e.ident || ''}\n${e.label || ''}`) && e.frame) || null;

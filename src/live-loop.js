@@ -245,7 +245,7 @@ function createLiveLoop(deps = {}) {
     // A pointer of its own beside the person, who goes on with theirs, wherever the computer can do that.
     r.beside = r.mode === 'drive' && ownPointer !== false && typeof native.beside === 'function';
     if (r.beside) native.beside(true); if (hud.beside) hud.beside(r.beside, typeof native.person !== 'function'); // on Windows the keys go to the window in front: there only the mouse is shared
-    r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0; r.names = exact.namesIn(hide(r.words)); r.namesTold = new Set(); r.went = ''; r.ending = false;
+    r.slow = new Map(); r.codes = new Set(codesIn(r.task)); r.madeUp = new Set(); r.invented = 0; r.unsaved = 0; r.files = await stillMissing(filesNamed(r.task), fileState); r.awaited = r.files.length > 0; r.names = fence && (!fence.on || fence.on()) ? [] : exact.namesIn(hide(r.words)); /* a job while the user is away is made of what others wrote */ r.namesTold = new Set(); r.went = ''; r.ending = false;
     log({ kind: 'run_start', runId: r.runId, task: hide(r.task).slice(0, 200), app, mode: 'live', speed: prof.name });
     emit({ type: 'swoopdive', kind: 'started', runId: r.runId, task: hide(r.task), app, mode: 'live', background: r.mode === 'background', ...(r.mode === 'show' ? { show: true } : {}), speed: prof.name, surface: 'native', live: true });
     label('SwoopDive is watching your screen');
@@ -1326,7 +1326,7 @@ function createLiveLoop(deps = {}) {
       }
       // "Export", and a name the user gave for it was typed nowhere so far: that is told before it is pressed, once for each name. A wrong file is not made first and put right afterwards.
       if (call.name === 'click' && !a.hover && r.names.length && engine && exact.keeps(el)) {
-        const v = await appSnapshot(); const front = v && frontWindows(v); const web = v && gate.isBrowser(v.app) && (v.elements || []).some((e) => e.page); const g = v && exact.gaps({ names: r.names, snap: v, mine: (e) => front.has(e) && (!web || !!e.page), told: a.inAdvance ? new Set(r.namesTold) : r.namesTold });
+        const v = await appSnapshot(); const front = v && frontWindows(v); const web = v && gate.isBrowser(v.app) && (v.elements || []).some((e) => e.page); const g = v && exact.gaps({ names: r.names, snap: v, mine: (e) => front.has(e) && (!web || !!e.page), told: a.inAdvance ? new Set(r.namesTold) : r.namesTold, button: el });
         if (g) { log({ kind: 'names_open', cmd: safe, names: g.missing.length }); return finish({ ok: false, refused: true, reason: a.inAdvance ? 'this is not done in advance' : hide(exact.gapWords(g, el.label)), under }); }
       }
       if (r.tried && !(call.name === 'click' && el && el.frame && spot(el.frame) === r.tried)) r.tried = ''; // only two clicks in a row mean that nothing helped; the next page may have its field in the same place
