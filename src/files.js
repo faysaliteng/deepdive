@@ -164,8 +164,9 @@ function pictured(files, most = 12) {
 /** Which of the given files a step means: "open /a/b.png", "open b.png in Preview". null: none of them, so it is the name of an app like always. */
 function meantBy(said, paths, platform = process.platform) {
   const same = (t) => { const s = t.normalize('NFC').replace(/^(["'“‘`])([\s\S]*)["'”’`]$/, '$2'); return platform === 'win32' ? s.replace(/\//g, '\\').toLowerCase() : s; }; const raw = String(said || '').trim(); if (!raw || !paths.length) return null;
+  const linked = (file) => { if (!path.isAbsolute(file)) return null; try { const real = same(fs.realpathSync.native(file)); return paths.find((p) => same(p) === real); } catch (_) { return null; } }; // the same file by another way, through a linked folder
   for (const s of new Set([raw, raw.replace(/\\([ '"()&])/g, '$1')])) for (const m of [[s, ''], ...[...s.matchAll(/ +(?:in|with|using) +/gi)].map((x) => [s.slice(0, x.index), s.slice(x.index + x[0].length)])]) {
-    const file = same(m[0].trim().replace(/^~(?=[\\/])/, os.homedir()).replace(/^file:\/\/(?=\/)/, '')); const hit = paths.find((p) => same(p) === file) || (paths.filter((p) => same(nameOf(p)) === file).length === 1 && paths.find((p) => same(nameOf(p)) === file)); if (hit) return { path: hit, app: m[1].trim().replace(/^(["'“‘`])(.*)["'”’`]$/, '$2') };
+    const file = same(m[0].trim().replace(/^~(?=[\\/])/, os.homedir()).replace(/^file:\/\/(?=\/)/, '')); const hit = paths.find((p) => same(p) === file) || (paths.filter((p) => same(nameOf(p)) === file).length === 1 && paths.find((p) => same(nameOf(p)) === file)) || linked(file); if (hit) return { path: hit, app: m[1].trim().replace(/^(["'“‘`])(.*)["'”’`]$/, '$2') };
   }
   return null;
 }
