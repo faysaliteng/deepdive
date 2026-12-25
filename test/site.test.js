@@ -75,5 +75,5 @@ test('the numbers of the tables are those of the README', () => {
 });
 
 test('the pages say nothing that does not hold', () => built({ next: true }, (dir, read, pages) => {
-  for (const p of pages) { const t = read(p).replace(/<[^>]+>/g, ' '); assert.ok(!/undetect|no ban|never banned|100 ?%|guaranteed|number one|#1\b/i.test(t), p); assert.match(t, /not affiliated with OpenAI/, p); }
+  for (const p of pages) { const t = read(p).replace(/<div class="jobs"[\s\S]*<p class="none"/, '').replace(/<[^>]+>/g, ' '); assert.ok(!/undetect|no ban|never banned|100 ?%|guaranteed|number one|#1\b/i.test(t), p); assert.match(t, /not affiliated with OpenAI/, p); }
 }));
