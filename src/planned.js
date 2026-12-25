@@ -49,7 +49,7 @@ function createPlanned({ deed, barred = null }) {
 
 /** The order for the AI, when its time has come. */
 function taskOf(deed, { at = '' } = {}) {
-  const by = deed.by ? ` in ${deed.by}` : ''; const who = `${deed.to.join(' and ')}${deed.address ? ` (${deed.address})` : ''}`; const head = `The user planned this ${at ? `for ${at}` : 'for now'} and agreed to it. It is due now, so do it now, once:`;
+  const by = deed.by ? ` in ${deed.by}` : ''; const who = `${deed.to.join(' and ')}${deed.address && !deed.to.includes(deed.address) ? ` (${deed.address})` : ''}`; const head = `The user planned this ${at ? `for ${at}` : 'for now'} and agreed to it. It is due now, so do it now, once:`;
   const task = { message: () => `Send ${who} this message${by}, word for word, nothing added and nothing left out${deed.to.length > 1 ? ', to each of them once in their own chat' : ''}: «${deed.words}»`, mail: () => `Send a mail${by} to ${who}${deed.subject ? ` with the subject «${deed.subject}»` : ''} and with this text, word for word, nothing added and nothing left out: «${deed.words}»`, call: () => `Call ${who}${by}: open the chat or the contact with this name and start a voice call. As soon as it rings or the window of the call is there, write done. Do not end the call and write no message.`, do: () => deed.do }[deed.kind]();
   const rest = deed.kind === 'do' ? 'What costs something, deletes something or needs a password waits for the user\'s yes: go up to there, leave it open and end with one question.' : 'If the person, the app or the words are not to be found like this, or something else comes up, send nothing, leave it open and end with one question to the user. Write no plan line.'; return `${head}\n${task}\n${rest}`;
 }
