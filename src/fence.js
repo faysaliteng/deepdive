@@ -66,7 +66,7 @@ function createFence({ people = [], apps = [], pages = [], may = {}, most = 3, f
     if (gate.isTerminal(app) || SYSTEM.test(String((app && app.name) || '').trim())) return no(`work in ${app.name}`, `${app.name} is off limits while the user is away.`);
     if (web ? !(onPage(url) || (!url && apps.some((x) => same(x, app.name)))) : app && app.name && !apps.some((x) => same(x, app.name))) {
       // The bar for the address is the way back to the right page.
-      const back = web && ((cmd === 'key' && /^(?:cmd|ctrl)\+(?:l|t|\d|shift\+t)$|^(?:ctrl\+(?:shift\+)?tab|escape|esc|return|enter)$/.test(combo)) || (cmd === 'type' && focused && finds(focused) && onPage(String(command.text).trim()))); if (!back) return no(`work in ${web ? hostOf(url) || app.name : app.name}`, `${web ? 'this page' : app.name} is not among what the user has named.`);
+      const back = web && ((cmd === 'key' && /^(?:cmd|ctrl)\+(?:l|t|\d|shift\+t)$|^(?:ctrl\+(?:shift\+)?tab|escape|esc|return|enter)$/.test(combo)) || (cmd === 'type' && focused && finds(focused) && onPage(String(command.text).trim()))); if (!back && web && !hostOf(url)) return 'The address of the page in front cannot be read just now, so this was not done. Wait a moment, then try the same step once more; press Escape first if the address is being edited.'; if (!back) return no(`work in ${web ? hostOf(url) || app.name : app.name}`, `${web ? 'this page' : app.name} is not among what the user has named.`);
     }
     const goes = sending.goesOut({ command, element, app, focused, verdict });
     if (goes === 'pay' || verdict.category === 'pay') return no(label || 'pay', 'nothing is paid for or ordered while the user is away.');

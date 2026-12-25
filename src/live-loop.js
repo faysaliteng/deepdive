@@ -268,13 +268,13 @@ function createLiveLoop(deps = {}) {
       const all = (snap.elements || []).filter((e) => front.has(e) && e.center && !e.secure && isThing(e, t) && kin(String(e.kind || ''), String(t.kind || ''))); const near = (e) => Math.abs(e.center.x - at.x) <= 5 && Math.abs(e.center.y - at.y) <= 5;
       return { here: all.some(near), spots: all.filter((e) => !near(e)) };
     };
-    async function appSnapshot(whole = false) {
+    async function appSnapshot(whole = false, budgetMs = 0) {
       if (!engine) return null;
       try {
         // Some apps take seconds to tell their controls (LibreOffice on Windows): a window that was slow is read in short
         // from then on. What a full reading found of password fields stays masked while that window stands where it was.
         const key = (x) => `${(x.app || {}).pid}|${x.focusedWindow || ''}|${JSON.stringify(x.windowFrame || null)}`;
-        let v = await engine.see({ app: r.app || undefined, budgetMs: r.slow.size && !whole ? 350 : undefined, maxElements: 400 });
+        let v = await engine.see({ app: r.app || undefined, budgetMs: budgetMs || (r.slow.size && !whole ? 350 : undefined), maxElements: 400 });
         let known = r.slow.get(key(v.snapshot));
         const cut = (v.snapshot.stats || {}).timedOut;
         if (!known && cut && r.slow.size) v = await engine.see({ app: r.app || undefined, maxElements: 400 });
@@ -1241,6 +1241,8 @@ function createLiveLoop(deps = {}) {
       if (call.name === 'type' && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
       let focused = null; let view = null; const plain = !a.fill && r.fresh && (call.name === 'type' || (call.name === 'key' && /(^|\+)(a|delete|backspace|return|enter)$/i.test(String(a.combo || '')))); if (call.name === 'type' || call.name === 'key') r.fresh = false; const home = (a.fill || plain) && (call.name === 'type' || call.name === 'key') ? r.clicked : null; if (home && engine && call.name === 'key') { try { view = await appSnapshot(); focused = view && view.focus ? view.focus : null; } catch (_) {} }
       if (engine) { try { view = (fence && (!fence.on || fence.on())) || call.name === 'type' || (call.name === 'key' && r.blind && /(^|\+)(return|enter|space|delete|backspace)$/i.test(String(a.combo || ''))) ? await appSnapshot() : engine.last && engine.last(); if (!view && engine.last) view = engine.last(); focused = view && view.focus ? view.focus : null; if (focused && focused.filled && !(r.field && r.field.open)) focused = { ...focused, filled: false }; } catch (_) {} }
+      // A busy computer reads a window only in part, and then nobody knows which page it shows. With the user away that would shut the right page as well, also for a call for help: it is read again, with more time.
+      if (engine && fence && (!fence.on || fence.on()) && !(view && view.page) && gate.isBrowser(appInfo)) for (const ms of [2500, 5000, 10000]) { if (!stillGood()) break; const v = await appSnapshot(true, ms); if (v) { view = v; if (call.name === 'type' || call.name === 'key') focused = v.focus || null; if (v.page || !(v.stats || {}).timedOut) break; } await sleep(300); }
       // Emptying a field is typing too: the select-all and the delete of a fill have to go into the field that was clicked.
       // After the click of a fill nothing was waited for: the keyboard has to have followed it before the first letter goes out.
       // Written as a click and then keys it is the same field: as long as the keyboard is still where it was before that click, nothing is typed there and told as done.
