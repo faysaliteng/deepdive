@@ -43,8 +43,10 @@ function openChat(elements, people, { field = null } = {}) {
   }
   if (!own) return { who: null, field: null, lines: [], why: 'no field for a message is open' };
   const a = own.frame.x - 70; const b = own.frame.x + own.frame.w + 170; const column = all.filter((e) => e !== own && e.frame.y > top && e.frame.y + e.frame.h <= own.frame.y + 4 && mid(e) > a && mid(e) < b && text(e) && !finds(e)).sort((x, y) => x.frame.y - y.frame.y || x.frame.x - y.frame.x);
+  // The headline stands above the field for the message. What stands higher up and only beside it, a link in the corner of the page, is none.
+  const above = column.find((e) => e.frame.x < own.frame.x + own.frame.w && e.frame.x + e.frame.w > own.frame.x - 70); if (above) while (column.length && column[0].frame.y < above.frame.y - 46) column.shift();
   if (!column.length) return { who: null, field: own, lines: [], why: 'the headline of this chat cannot be read' };
-  const first = column[0].frame.y; const head = column.filter((e) => e.frame.y - first < 46); const who = people.find((p) => head.some((e) => named(text(e), p))) || null;
+  const first = above ? above.frame.y : column[0].frame.y; const head = column.filter((e) => e.frame.y - first < 46); const who = people.find((p) => head.some((e) => named(text(e), p))) || null;
   const lines = column.filter((e) => e.frame.y - first >= 46 && !/button|menu|image/i.test(e.kind || '')).map(text);
   // Two entries of the very same name in the list: nobody can tell from outside which of them is meant.
   const twice = who && all.filter((e) => e.frame.y > top && !(mid(e) > a && mid(e) < b) && named(text(e), who)).length > 1;

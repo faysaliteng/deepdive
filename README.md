@@ -33,6 +33,7 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
   and runs along with the text it writes. A small sign stands at the top of the screen as long as it works,
   and with the app [a floating box](#the-app) at the right side tells what is done, what it is doing and what comes next.
 - **Go on working.** That pointer is its own; your mouse stays yours. On a Mac you can go to another window at any time, and SwoopDive carries on behind it.
+- **It keeps the computer awake** while a job runs; in the settings also for as long as SwoopDive is open, or not at all.
   More [below](#its-own-pointer).
 - **It signs in for you.** A password you give it goes into the right field. For a new account it makes a strong one, keeps it in your Mac's Keychain (on Windows, sealed
   for your user) and types it only on that site.

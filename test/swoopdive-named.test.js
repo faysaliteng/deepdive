@@ -20,7 +20,7 @@ test('named: a button that saves or exports at once is told from one that opens 
 
 test('live: a name from the job that was typed nowhere is told before the export, once; then the button is pressed', async () => {
   const pc = computer({ controls: form() }); await pc.begin('title it "Harvest Fair" and export it as fair_poster-v2'); const no = await pc.do('click', { name: 'Export' });
-  assert.strictEqual(no.ok, false); assert.strictEqual(pc.clicks(), 0, 'nothing was exported'); assert.match(no.reason, /"fair_poster-v2" from the job was not typed so far/); assert.match(no.reason, /"File name" = "untitled"/); assert.ok(!/"Harvest Fair" and/.test(no.reason), 'what stands there is not asked for');
+  assert.strictEqual(no.ok, false); assert.strictEqual(pc.clicks(), 0, 'nothing was exported'); assert.match(no.reason, /"fair_poster-v2" from the job stands in no field here/); assert.match(no.reason, /"File name" = "untitled"/); assert.ok(!/"Harvest Fair" and/.test(no.reason), 'what stands there is not asked for');
   assert.strictEqual((await pc.do('click', { name: 'Export' })).ok, true, 'meant so: the second press goes through'); assert.strictEqual(pc.clicks(), 1); await pc.end();
 });
 

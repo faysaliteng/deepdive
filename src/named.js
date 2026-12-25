@@ -36,7 +36,7 @@ function gaps({ names = [], snap, mine = () => true, told = new Set() }) {
   const missing = names.filter((n) => !told.has(n) && !stands(n, text)); if (!missing.length) return null; for (const n of missing) told.add(n);
   return { missing, fields: lines.filter((e) => e.label).slice(0, 12).map((e) => `"${e.label}" = "${String(e.value || '')}"`), away: [...new Set((snap.away || []).filter((e) => /field|combo|area/.test(e.kind || '') && e.label && mine(e)).map((e) => `"${e.label}"`))].slice(0, 8) };
 }
-const gapWords = (g, button) => `${g.missing.map((n) => `"${n}"`).join(' and ')} from the job was not typed so far and does not stand here, so "${button}" is not pressed yet. The fields now: ${g.fields.join(', ') || 'without names'}${g.away.length ? `; out of sight: ${g.away.join(', ')}` : ''}. See which name belongs in which field, put it right and press again; if all is as it should be, only press again`;
+const gapWords = (g, button) => `${g.missing.map((n) => `"${n}"`).join(' and ')} from the job stands in no field here, so "${button}" is not pressed yet: pressed like this, what comes out gets another name. The fields now: ${g.fields.join(', ') || 'without names'}${g.away.length ? `; out of sight: ${g.away.join(', ')}` : ''}. Put it into the field that names what comes out; what stands there now belongs in another field, perhaps out of sight. Pressing again without that is right only when the program asks for the name afterwards, or when it is no name for this`;
 
 /** The system's own window for saving on the Mac: its field for the name, and the one that comes up to go to a folder. */
 const nameField = (snap) => ((snap && snap.elements) || []).find((e) => /^saveAsNameTextField$/im.test(`${e.ident || ''}\n${e.label || ''}`) && e.frame) || null;
