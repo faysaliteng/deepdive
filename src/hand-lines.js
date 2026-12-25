@@ -137,7 +137,7 @@ function readLine(line) {
     case 'steer': { const q = /^(-?\d+)[ ,]+(-?\d+)\s*(?:->|→|>|\bto\b)\s*(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?(?:\s+keys?\s+(\w+))?$/i.exec(t); if (!q) return null; const n = q[5] ? +q[5] : 1; const w = /^wasd$/i.test(q[6] || ''); return step({ action: 'react', when: 'steer', x: +q[1], y: +q[2], x2: +q[3], y2: +q[4], combo: w ? 'w' : 'up', times: n, ms: Math.min(120000, 30000 + n * 10000), ...(w ? { keys: 'wasd' } : {}) }); }
     case 'mark': { const k = readMark(t); return k ? { steps: [], mark: k } : null; }
     case 'remember': case 'forget': case 'learn': case 'lesson': { const k = readKeep(verb, t); return k ? { steps: [], keep: k } : null; }
-    case 'skill': case 'newskill': case 'lastskill': case 'editskill': case 'dropskill': case 'offskill': case 'onskill': { const k = readSkill(verb, t); return k ? { steps: [], skill: k } : null; }
+    case 'skill': case 'findskill': case 'newskill': case 'lastskill': case 'editskill': case 'dropskill': case 'offskill': case 'onskill': { const k = readSkill(verb, t); return k ? { steps: [], skill: k } : null; }
     case 'plan': { const k = /^(?:add|change|yes|pause|go|now|skip|delete|back|list)\b/i.test(t) ? readPlan(t) : null; return k ? { steps: [], plan: k } : null; }
     case 'tell': return t && !/^(?:\S+\s+)?=/.test(t) ? { steps: [], tell: bare(t).slice(0, 400) } : null;
     case 'quiet': return t ? null : { steps: [], quiet: true };

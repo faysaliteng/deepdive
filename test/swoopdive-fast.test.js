@@ -185,6 +185,18 @@ test('live: in a program that draws itself the entry of the menu that was just o
   open = [['Cube', 220, 90]]; opensAt = 0; pc = computer({ front: APP, controls: title, words }); await pc.begin('click the cube'); assert.match((await pc.do('click', { name: 'Cube' })).reason, /2 times/); await pc.end();
 });
 
+test('live: in a program that draws itself keys are really pressed, look-alike letters and cut-off names are found, and a click may stand beside the words', async () => {
+  const title = ['AXCloseButton', 'AXMinimizeButton'].map((subrole, i) => ({ ...button('', 20 + 20 * i, 10), subrole })); const seen = [['Proiect from View', 100, 60], ['Smart UV Project...', 100, 90], ['Base C...', 300, 200], ['Metallic', 300, 230], ['Cube.001', 500, 300]];
+  const words = async ({ find }) => seen.map(([text, x, y]) => ({ text, x, y, w: 60, h: 12, ...(find === text ? { mx: x, my: y, mw: 60, mh: 12, whole: true } : { mx: 0, my: 0, mw: 0, mh: 0, whole: false }) }));
+  const pc = computer({ front: APP, platform: 'darwin', controls: title, words }); await pc.begin('put the picture on it'); const last = (k) => pc.calls.filter((c) => c[0] === k).pop()[1];
+  assert.strictEqual((await pc.do('click', { name: 'Project from View' })).ok, true); assert.deepStrictEqual([last('click').x, last('click').y, last('click').real], [130, 66, true]);
+  assert.strictEqual((await pc.do('click', { name: 'Base Color' })).ok, true); assert.deepStrictEqual([last('click').x, last('click').y], [330, 206]);
+  assert.strictEqual((await pc.do('click', { name: 'Base Color', dx: 80, dy: 0 })).ok, true); assert.deepStrictEqual([last('click').x, last('click').y], [410, 206], 'beside the words');
+  assert.match((await pc.do('click', { name: 'Cube.OO1' })).reason, /no control named/, 'a name with numbers is taken as it is'); assert.match((await pc.do('click', { name: 'Object from View' })).reason, /no control named/);
+  await pc.do('key', { combo: 'cmd+a' }); assert.strictEqual(last('key').real, true); await pc.do('key', { combo: 'a' }); assert.ok(!last('key').real); for (const [said, is] of [['numpad 1', 'numpad1'], ['num7', 'numpad7'], ['numpad .', 'numpaddecimal']]) { assert.strictEqual((await pc.do('key', { combo: said })).ok, true, said); assert.strictEqual(last('key').combo, is); } await pc.end();
+  const app = computer({ front: APP, platform: 'darwin', controls: [...title, button('Save', 200, 200)] }); await app.begin('save'); await app.do('key', { combo: 'cmd+a' }); assert.ok(!app.calls.filter((c) => c[0] === 'key').pop()[1].real, 'a program with controls gets them as ever'); await app.end();
+});
+
 test('live: letters follow each other quickly everywhere but in a calculator and a terminal', async () => {
   const pause = async (front) => { const pc = computer({ front }); await pc.begin('write'); await pc.do('type', { text: 'See you on Friday' }); const c = pc.calls.filter((x) => x[0] === 'type').map((x) => x[1]); await pc.end(); return Math.max(...c.map((x) => x.keyDelayMs)); };
   assert.ok((await pause(APP)) <= 4); assert.strictEqual(await pause({ name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 9 }), 20);

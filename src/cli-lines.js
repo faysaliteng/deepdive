@@ -7,7 +7,7 @@
  * The agent only thinks here, as Claude Code does in claude-lines.js: its own tools are off, or refused when it asks. Each of them is
  * put into the shape of a Claude Code process (one JSON line in, one out), so that one and the same driver works with all.
  */
-const { spawn } = require('node:child_process'); const { EventEmitter } = require('node:events'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process'); const { EventEmitter } = require('node:events'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const { createClaudeLines } = require('./claude-lines');
 
 const NAMES = { codex: 'Codex', grok: 'Grok', copilot: 'GitHub Copilot', cursor: 'Cursor', kimi: 'Kimi', opencode: 'OpenCode' };
@@ -66,7 +66,7 @@ function rpc(c, { told, asked }) {
 }
 
 /** What both kinds have in common: the real process `c` inside, the face of a Claude Code process outside. `talk(face)` → { begin, send, cut, think }. One that has not begun after `startMs` hangs: it is said, not waited for. */
-function dressed(c, { kind, startMs }, talk) {
+function dressed(c, { kind, startMs = 45000 }, talk) {
   const face = new EventEmitter(); const out = new EventEmitter(); out.setEncoding = () => {}; face.stdout = out; face.stderr = c.stderr; face.kill = (s) => c.kill(s); let used = {}; let text = false; let ended = true;
   const say = (o) => out.emit('data', `${JSON.stringify(o)}\n`); const event = (event1) => say({ type: 'stream_event', event: event1 });
   const me = {
@@ -114,7 +114,11 @@ function codex(c, { dir, rules, model, effort, servers, sees, ...o }) {
       async begin() {
         await ask('initialize', { clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } }); tell('initialized');
         const who = await ask('account/read', { refreshToken: false }).catch(() => null); if (who && who.requiresOpenaiAuth && !who.account) throw new Error('not signed in');
-        const r = await ask('thread/start', { ...(model ? { model } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules, config: codexConfig(servers) }); thread = (r.thread && r.thread.id) || '';
+        const open = (m) => ask('thread/start', { ...(m ? { model: m } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules, config: codexConfig(servers) });
+        // An older Codex may take a model of its own that the plan no longer has: then the one its list names for this plan.
+        const has = model ? null : ask('model/list', { limit: 100 }).then((x) => (x && x.data) || []).catch(() => []); let r = await open(model);
+        if (has && r.model) { const list = await Promise.race([has, new Promise((y) => { const t = setTimeout(() => y([]), 4000); if (t.unref) t.unref(); })]); const seen = list.filter((m) => m && !m.hidden); if (seen.length && !list.some((m) => (m.model || m.id) === r.model)) { const m = seen.find((x) => x.isDefault) || seen[0]; r = await open(m.model || m.id); } }
+        thread = (r.thread && r.thread.id) || '';
       },
       async send(content) {
         cut = false; const over = new Promise((r) => { done = r; });
@@ -177,6 +181,7 @@ function wordsFor(name, text) {
   let t = String(text || '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
   try { const o = JSON.parse(t); t = String((o.error && o.error.message) || o.message || t); } catch (_) {} // Codex hands the service's answer on as it is
   if (SIGNED_OUT.test(t)) return `${name} is not signed in on this computer. Sign in to it, then try again.`;
+  if (/model is not supported when using Codex|requires a newer version of Codex/i.test(t)) return `${t.slice(0, 160)} The Codex on this computer may be too old for your plan: update it (npm install -g @openai/codex@latest), or pick another model in the settings.`;
   if (/usage limit|rate limit|limit reached|quota|\b429\b/i.test(t)) return `Your ${name} plan has reached its limit. ${t.slice(0, 160)}`;
   return t.slice(0, 300);
 }
@@ -191,11 +196,20 @@ function started({ kind, command, model, effort, spawnFn, env, cwd }) {
 
 const COMMANDS = { codex: ['codex'], grok: ['grok'], copilot: ['copilot'], cursor: ['cursor-agent'], kimi: ['kimi'], opencode: ['opencode'] };
 /** Where its program is on this computer; '' when it is not there. An app started from the Dock or the Start menu has no shell PATH, so the usual places are looked at too. */
-function findAgent(kind, { env = process.env, home = os.homedir(), platform = process.platform, exists = (f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } } } = {}) {
+function findAgent(kind, { env = process.env, home = os.homedir(), platform = process.platform, exists = (f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }, names: inside = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } }, version = versionOf } = {}) {
   const win = platform === 'win32'; const p = win ? path.win32 : path.posix; const names = (COMMANDS[kind] || []).flatMap((n) => (win ? [`${n}.exe`, `${n}.cmd`] : [n]));
   const own = [p.join(home, '.local', 'bin'), p.join(home, `.${kind}`, 'bin')]; const shared = win ? [p.join(env.APPDATA || p.join(home, 'AppData', 'Roaming'), 'npm'), ...(env.LOCALAPPDATA ? [p.join(env.LOCALAPPDATA, 'cursor-agent')] : [])] : ['/opt/homebrew/bin', '/usr/local/bin', p.join(home, '.volta', 'bin'), p.join(home, '.npm-global', 'bin'), p.join(home, '.bun', 'bin')];
-  for (const d of [...String(env.PATH || env.Path || '').split(p.delimiter), ...own, ...shared]) if (d && p.isAbsolute(d)) for (const n of names) if (exists(p.join(d, n))) return p.join(d, n);
-  return '';
+  let first = ''; for (const d of [...String(env.PATH || env.Path || '').split(p.delimiter), ...own, ...shared]) if (!first && d && p.isAbsolute(d)) for (const n of names) if (!first && exists(p.join(d, n))) first = p.join(d, n);
+  if (kind !== 'codex') return first;
+  // OpenAI's extension for VS Code brings a Codex of its own and keeps it up to date; one that was installed by hand once may know only models that a plan no longer has.
+  const other = ['.vscode', '.vscode-insiders', '.cursor'].flatMap((x) => { const at = p.join(home, x, 'extensions'); return inside(at).filter((n) => /^openai\.chatgpt-/.test(n)).flatMap((n) => inside(p.join(at, n, 'bin')).map((m) => p.join(at, n, 'bin', m, win ? 'codex.exe' : 'codex'))); }).filter(exists);
+  if (!other.length) return first; const rank = (f) => (/(\d+)\.(\d+)\.(\d+)/.exec(version(f) || '') || [0, 0, 0, 0]).slice(1).map(Number); const newer = (a, b) => { const x = rank(a); const y = rank(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+  return other.reduce((best, f) => (!best || newer(f, best) ? f : best), first);
+}
+const versions = new Map();
+/** What a program says of its version, asked once for each file as it is. */
+function versionOf(file) {
+  try { const at = `${file}:${fs.statSync(file).mtimeMs}`; if (!versions.has(at)) { const r = spawnSync(file, ['--version'], { encoding: 'utf8', timeout: 5000, windowsHide: true, env: { ...process.env, PATH: [path.dirname(file), process.env.PATH].filter(Boolean).join(path.delimiter) } }); versions.set(at, r.status === 0 ? String(r.stdout || '') : ''); } return versions.get(at); } catch (_) { return ''; }
 }
 
 /** Its models, as it lists them itself: `[{ id, name, own, sees }]`, `own` the one it takes when none is named. Nothing is asked of an AI. */

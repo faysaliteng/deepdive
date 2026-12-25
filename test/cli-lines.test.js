@@ -160,3 +160,15 @@ test('A program that thinks and thinks and never writes a word is given up on, a
   const f = acp([muses, muses, muses, muses]); try { const w = screen(); const d = createCliLines({ kind: 'grok', command: '/x/grok', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn, silentMs: 1000, wordlessMs: 150 }); const out = await d.run({ task: 'Press Next.' }); d.close();
     assert.deepEqual([out.status, out.code, w.did.length], ['failed', 'live_error', 0]); assert.match(out.message, /^Grok did not answer: it was busy for \d+ minutes without writing a word\.$/); assert.ok(out.ms < 3000); assert.ok(f.made.every((c) => c.dead)); } finally { timers.forEach(clearInterval); }
 });
+
+test('plans: the plan is asked with time to answer, an old Codex gives way to the newer one of the VS Code extension, and a model the plan no longer has is not taken', async () => {
+  const slow = codex(['ready'], { initialize: () => new Promise((y) => setTimeout(() => y({}), 60)) }); assert.equal(await askAgent({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: slow.spawnFn }), 'ready');
+  const home = '/Users/kim'; const ext = `${home}/.vscode/extensions/openai.chatgpt-26.1-darwin-arm64/bin/macos-aarch64/codex`; const names = (d) => ({ [`${home}/.vscode/extensions`]: ['ms-python.python-1', 'openai.chatgpt-26.1-darwin-arm64'], [`${home}/.vscode/extensions/openai.chatgpt-26.1-darwin-arm64/bin`]: ['macos-aarch64'] })[d] || [];
+  const has = (...f) => ({ env: { PATH: '/opt/homebrew/bin' }, home, platform: 'darwin', exists: (x) => f.includes(x), names }); const say = (a, b) => (f) => (f === ext ? `codex-cli ${b}` : `codex-cli ${a}`);
+  assert.equal(findAgent('codex', { ...has('/opt/homebrew/bin/codex', ext), version: say('0.135.0', '0.180.0-alpha.5') }), ext); assert.equal(findAgent('codex', { ...has('/opt/homebrew/bin/codex', ext), version: say('0.181.0', '0.180.0') }), '/opt/homebrew/bin/codex');
+  assert.equal(findAgent('codex', { ...has(ext), version: say('', '') }), ext); assert.equal(findAgent('codex', { ...has('/opt/homebrew/bin/codex'), version: () => { throw new Error('is not asked'); } }), '/opt/homebrew/bin/codex'); assert.equal(findAgent('grok', { ...has(ext) }), '');
+  // The model it would take by itself is not in the list of the plan: the plan's own is named.
+  let n = 0; const old = codex(['ready'], { 'thread/start': (m) => ({ thread: { id: 't1' }, model: (m.params || m || {}).model || (n++, 'gpt-old') }), 'model/list': () => ({ data: [{ model: 'gpt-new', isDefault: true }, { model: 'gpt-small' }] }) });
+  assert.equal(await askAgent({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: old.spawnFn }), 'ready'); assert.deepEqual(old.said('thread/start').map((x) => x.model), [undefined, 'gpt-new']);
+  assert.match(wordsFor('Codex', "The 'gpt-old' model is not supported when using Codex with a ChatGPT account."), /too old for your plan: update it/);
+});

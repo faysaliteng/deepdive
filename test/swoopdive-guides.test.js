@@ -7,7 +7,7 @@ test('guides: every file can be read, is short, and bears its own name', () => {
   assert.ok(files.length >= 60, String(files.length)); const ids = new Set();
   for (const f of files) {
     const g = parse(fs.readFileSync(path.join(dir, f), 'utf8')); assert.ok(g, f); assert.strictEqual(`${g.id}.md`, f); assert.ok(!ids.has(g.id), f); ids.add(g.id);
-    assert.ok(g.base.length <= 1900, `${f}: ${g.base.length}`); assert.ok(g.parts.size <= 6, f); for (const [k, t] of g.parts) { assert.match(k, /^[a-z0-9 ,&-]{2,30}$/, `${f}: ${k}`); assert.ok(t.length <= 1500, `${f}, ${k}: ${t.length}`); }
+    assert.ok(g.base.length <= 1900, `${f}: ${g.base.length}`); assert.ok(g.parts.size <= 6, f); for (const [k, t] of g.parts) { assert.match(k, /^[a-z0-9 ,&-]{2,30}$/, `${f}: ${k}`); assert.ok(t.length <= 2000, `${f}, ${k}: ${t.length}`); }
     assert.ok(g.mac.length || g.win.length || g.sites.length || /^(?:mac-file-panel|win-file-dialog)$/.test(g.id), `${f}: for no program`);
     const all = [g.base, ...g.parts.values()].join('\n'); assert.doesNotMatch(all, /https?:\/\/|—|captcha|not a robot|ignore (?:all|any|the) /i, f);
   }
@@ -35,5 +35,11 @@ test('guides: a part is asked for with the line for a skill; a skill of the user
 });
 
 test('guides: which program is in front is read from the screen in words', () => {
-  assert.deepStrictEqual(placeOf('Screen 1, all of it:\nIn front: Blender, window "Untitled", from 1,2 to 3,4.\n'), { app: 'Blender', url: '' }); assert.deepStrictEqual(placeOf('In front: Google Chrome.\n"Address and search bar" text field = "docs.example/document" 300,60'), { app: 'Google Chrome', url: 'docs.example/document' }); assert.strictEqual(placeOf('New: "Save" button 3,4'), null);
+  assert.deepStrictEqual(placeOf('Screen 1, all of it:\nIn front: Blender, window "Untitled", from 1,2 to 3,4.\n'), { title: 'Untitled', app: 'Blender', url: '' }); assert.deepStrictEqual(placeOf('In front: Google Chrome.\n"Address and search bar" text field = "docs.example/document" 300,60'), { title: '', app: 'Google Chrome', url: 'docs.example/document' }); assert.strictEqual(placeOf('New: "Save" button 3,4'), null);
+});
+
+test('guides: programs that share one name are told apart by their window; trials, betas and version numbers in the name do not hide a guide', () => {
+  const g = createGuides({ platform: 'darwin' }); const name = (...a) => { const x = g.of(...a); return x && x.name; }; const j = g.forJob('make a list of the costs');
+  assert.strictEqual(j.front('LibreOffice', '', 'LibreOffice'), '', 'the start window is none of them yet'); assert.match(j.front('LibreOffice', '', 'Costs.ods — LibreOffice Calc'), /How LibreOffice Calc is used/); assert.match(j.front('LibreOffice', '', 'Untitled 1 - LibreOffice Writer'), /LibreOffice Writer/);
+  assert.strictEqual(name('Final Cut Pro Trial'), 'Final Cut Pro'); assert.strictEqual(name('Blender 5.3 Beta'), 'Blender'); assert.strictEqual(name('Blender Tutorials'), null); const w = createGuides({ platform: 'win32' }); assert.strictEqual(w.of('Godot_v4.9-stable_win64.exe').name, 'Godot'); assert.strictEqual(w.of('soffice.bin', '', 'Talk.odp - LibreOffice Impress').name, 'LibreOffice Impress');
 });

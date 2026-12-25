@@ -174,7 +174,7 @@ api.on((e) => {
   if (e.kind === 'sends') { sending(e.sends); return; }
   if (e.kind === 'facts') { facts(e); return; }
   if (e.kind === 'talks' || e.kind === 'speak' || e.kind === 'hush') { aloud = e.kind === 'speak' || (e.kind === 'talks' && !!e.on); ring(); return; }
-  if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return; else if (e.kind === 'noted') { noted(e.text); return; } else if (e.kind === 'skills') { if (e.use && working) say('skill', `Skill: ${e.use}`); return; }
+  if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return; else if (e.kind === 'noted') { noted(e.text); return; } else if (e.kind === 'skills') { if (e.use && working) say('skill', e.from === 'online' ? `From the internet: ${e.use}` : `Skill: ${e.use}`); return; }
   else if (e.kind === 'rests') resting(!!e.on);
   else if (e.kind === 'idle') { heard = ''; look(); }
   else if (e.kind === 'ended') {

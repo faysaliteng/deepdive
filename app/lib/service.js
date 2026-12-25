@@ -126,12 +126,12 @@ function createService(o) {
   /** What it keeps for later jobs: facts, tricks and the ways that worked. It stays when the history goes, until the user clears it. */
   const memory = core.memory ? core.memory.createMemory(store.memory || {}) : null; const learns = () => !!memory && store.settings().memory;
   /** The user's skills (skills.js). What they say in a job, and shortly before it, is theirs; the talk with others while they were away is not. */
-  const desk = core.skills ? createSkillDesk({ core, store, emit: (e) => emit(e), thinks: () => thinks(), hide: (t) => hide(t) }) : null;
+  const desk = core.skills ? createSkillDesk({ core, store, emit: (e) => emit(e), thinks: () => thinks(), hide: (t) => hide(t), fetchFn: o.fetchFn || globalThis.fetch, mayFind: () => store.settings().findSkills !== false }) : null;
   /** What a correction says for later jobs too (noted.js). */
   const noted = createNoted({ core, memory, thinks: () => thinks(), learns, hide: (t) => hide(t), emit: (e) => emit(e) });
   const saidBy = (task, mine) => [task, ...(mine ? mine.words : []), ...own1().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n');
   function skilled(task) {
-    if (!desk || !busy || busy.away) return null; const mine = busy; const careful = (s) => { if (s && s.from === 'file') mine.careful = true; };
+    if (!desk || !busy || busy.away) return null; const mine = busy; const careful = (s) => { if (s && (s.from === 'file' || s.from === 'online')) mine.careful = true; };
     const job = desk.forJob(task, { said: () => saidBy(task, mine), now1: () => ({ task: hide(task), words: mine.words, steps: mine.did }), used: careful }); careful(job.skill); const take = job.take.bind(job);
     return { ...job, take: async (k) => { const was = asking(); const r = await take(k); if (r && r.say && !was && asking()) r.say += `\n${sending.TOLD.ask}`; return r; } };
   }

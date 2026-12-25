@@ -17,19 +17,22 @@ sources: https://github.com/blender/blender/blob/v5.3.1/scripts/presets/keyconfi
 - Mode menu at the upper left of the view; `tab` switches Object and Edit Mode.
 - a selects all, x deletes, ctrl+j joins, cmd+z or ctrl+z undoes.
 - Settings: Properties at the lower right, one icon per tab. They depend on the selection.
-- File window: click the path field at the top, type the whole path with the file's name, `\n`, then the button at the lower right. Save: File > Save As.
+- Open a file: click the path field at the top, type the whole path with the file's name, `\n`, then the button at the lower right.
+- Save only when asked: File > Save As. Path field at the top: only the folder, `\n`; name field at the bottom: the name, `\n`; then the button at the lower right.
 - Menu names differ in other languages: go by place and icon.
 - Careful: `escape` or a right-click ends a move that hangs on the pointer. Menus missing above the view: another mode is on.
 
 ## photo
 - A photo becomes a solid thing: rough shapes first, then the photo laid on them from the front.
 - Measure in the photo first. It will stand 10 high around the middle: a point at u (0 left to 1 right) and v (0 top to 1 bottom) lies at x = (u - 0.5) * 10 * width / height, z = 5 - 10 * v. Read u and v of every edge you need; do not guess.
-- `key numpad1`, then all shapes in one answer, each: `key shift+a`, `type uv sphere\n`, `type s` half its width, `type sz` its stretch, `type sy` its depth, `type gx`, `type gz` its place, `type gy-` forward. For a person: hair, head, nose, neck, shoulders. Every shape just inside its outline and inside the edge of the photo.
+- `key numpad1`, then all shapes in one answer, each: `key shift+a`, `type uv sphere\n`, `type s` half its width, `type sz` its stretch, `type sy` its depth, `type gx`, `type gz` its place, `type gy-` forward. For a person: hair, head, small nose (stands out a third of its height), lips, chin, ears, neck, shoulders. Every shape just inside its outline and inside the edge of the photo.
+- One round thing (vase, bottle, cup): rings instead. `key shift+a`, `type circle\n`, `key tab`, `type s` half the width of its top edge, `type gz` that height, `key f`, then for every bend downwards `key e`, `type 1.5\n` (how far down), `type s1.2\n` (wider by). `key tab`, f3 `shade smooth\n`; nothing to melt.
 - Melt them: `key a`, `key ctrl+j`, f3 `remesh\n`, f3 `convert mesh\n`, f3 `shade smooth\n`.
 - The photo: Add > Image > Mesh Plane, path field at the top, whole path and `\n`, Import. Pointer over the view, `type rx90\n`, `type s10\n`.
 - Lay it on: `key a`, f3 `link materials\n`, `key ctrl+j`, `key numpaddecimal`, `key tab`, `key a`, `key u`, click Project from View (Bounds).
 - Take the flat picture away: `key alt+a`, pointer over a corner of it, `key l`, `key x`, click Faces, `key tab`. f3 `material preview\n` shows the colours.
-- Look once from the front and once turned (`numpad4` three times) before saving.
+- The picture goes right through and stands on the back too. `key numpad3` (front is left), `key tab`, `key alt+z`, `key alt+a`, `key b`, drag over the half on the right; Material tab: +, New, Assign, Base Color like the hair or the thing; `key alt+z`, `key tab`.
+- Look once from the front and once turned (`numpad4` three times).
 
 ## modelling
 - Block out with Add > Mesh, then place and stretch with the Move and Scale handles. Object > Duplicate Objects (shift+d), click to drop.
@@ -37,6 +40,7 @@ sources: https://github.com/blender/blender/blob/v5.3.1/scripts/presets/keyconfi
 - Edit tools at the left: Extrude Region (e), Inset Faces (i), Bevel (ctrl+b), Loop Cut (ctrl+r), Knife (k). Select a face, pick the tool, drag its handle; exact value in the box at the lower left.
 - Smooth shape: Properties > Modifiers (wrench) > Add Modifier > Generate > Subdivision Surface; then Object > Shade Smooth. Mirror, Array, Solidify and Boolean are in the same menu.
 - Sculpt Mode: pick a brush in the brush shelf, set Size and Strength with the sliders above the view, then drag over the mesh. Ctrl+drag digs in, shift+drag smooths, f then move and click sets the size. Grab pulls large shapes. A mesh with few faces barely changes: ctrl+r remeshes, r sets its voxel size.
+- Round things: rings pulled one after the other, see the part photo.
 - Join parts: select, Object > Join (ctrl+j). Parent instead: Object > Parent.
 - Careful: an object stretched in Object Mode gets uneven bevels; Object > Apply > Scale first.
 

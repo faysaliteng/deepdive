@@ -14,8 +14,15 @@ In the language the user speaks. Only what stands in the notes you get: no advic
 const EDIT = `You change a note that says how the user wants a kind of job done. You get the note and what the user wants different. Answer with the whole new note and nothing else: the same lines in the same language, only what they said changed, put in or taken out; what no longer fits it goes. No advice of your own.`;
 
 /** @param {object} o `{ core, store, emit, thinks, hide, now }`; `thinks()`: short questions for the AI of the jobs, without any screen, or null. */
-function createSkillDesk({ core, store, emit = () => {}, thinks = () => null, hide = (t) => t, now = Date.now }) {
+function createSkillDesk({ core, store, emit = () => {}, thinks = () => null, hide = (t) => t, now = Date.now, fetchFn = globalThis.fetch, mayFind = () => false }) {
   const K = core.skills; if (!K) return null; const skills = K.createSkills({ ...(store.skills || {}), now }); let draft = null; let last = null;
+  const finder = core.createFinder ? core.createFinder({ fetchFn, on: mayFind, now }) : null;
+  /** The AI does not know a program and wants to know how something is done in it: the best that people use is looked for, sifted, told once, and kept, so that nobody has to look a second time. */
+  async function seek(k, task) {
+    const r = await finder.find(k.name, { task, app: k.app || '' }); tell({ seek: (r.words || []).join(' '), found: r.ok ? r.skill.name : '', where: r.ok ? r.skill.where : '' }); if (!r.ok) return { say: r.why };
+    let n = r.skill.name.slice(0, 50); const same = skills.find(n); if (same && same.from === 'online' && same.where === r.skill.where) return same.on ? { skill: same } : { say: 'The user has turned off what was found for that.' }; for (let i = 2; skills.taken(n) && i < 20; i++) n = `${r.skill.name.slice(0, 46)} ${i}`;
+    const p = skills.put({ name: n, when: r.skill.when, how: r.skill.how, from: 'online', where: r.skill.where, app: k.app || '' }); return p.ok ? { skill: p.skill } : { say: 'What was found cannot be used.' };
+  }
   const tell = (e = {}) => emit({ at: now(), kind: 'skills', ...e }); const quoted = (n) => `“${n}”`;
   /** Everything of a draft that is worth a look, each file by itself. */
   const marksOf = (s, hidden = 0) => [...(hidden ? [{ line: 0, text: '', file: '', why: `${hidden} hidden ${hidden === 1 ? 'character' : 'characters'} that nobody can see, taken out`, kinds: ['hidden'] }] : []), ...K.review(`${s.name}\n${s.when}`).map((m) => ({ ...m, line: 0, file: '' })), ...K.review(s.how).map((m) => ({ ...m, file: '' })), ...s.files.flatMap((f) => K.review(f.text).map((m) => ({ ...m, file: f.name })))];
@@ -80,7 +87,7 @@ function createSkillDesk({ core, store, emit = () => {}, thinks = () => null, hi
      * For one job. `said()`: everything the user said in it and shortly before; `now1()`: the job itself as far as it is, for "order tea, and make a skill of it"; `used(skill)`: it works by this one.
      */
     forJob: (task, { said, now1, used = () => {} }) => K.forJob(skills, {
-      task, used: (s) => { skills.used(s.id); used(s); tell({ use: s.name, from: s.from }); },
+      seek: finder && mayFind() ? (k) => seek(k, task) : null, task, used: (s) => { skills.used(s.id); used(s); tell({ use: s.name, from: s.from }); },
       take: async (k) => {
         const theirs = said(); if (!K.spoken(theirs)) return { say: 'Only the user makes, changes or removes a skill, and they did not speak of one. Nothing was done with it. Go on with the job.' };
         if (k.op === 'new') { const r = keep({ name: k.name, when: k.when, how: k.how }, { said: theirs }); return r.ok && !r.draft ? null : { say: r.draft ? `${DRAFT(k.name)} Tell the user so, in their language` : `The skill was not kept: ${r.why}` }; }
@@ -92,9 +99,11 @@ function createSkillDesk({ core, store, emit = () => {}, thinks = () => null, hi
     /** For the window. */
     async op({ action, id = '', name, when, how, on, path: p, mails, files } = {}) {
       if (action === 'put') { const old = id ? skills.get(id) : null; const r = skills.put({ ...(id ? { id } : {}), name, when, how, ...(old && Array.isArray(files) ? { files: old.files.filter((f) => files.includes(f.name)) } : {}) }); if (r.ok) tell({ window: true }); return r.ok ? { ok: true, name: r.skill.name, id: r.skill.id } : { ok: false, error: r.why }; }
-      if (action === 'get') { const s = skills.get(String(id)); return s ? { ok: true, skill: { ...s, marks: s.from === 'file' ? marksOf(s) : [], to: s.from === 'file' ? K.addresses([s.how, ...s.files.map((f) => f.text)].join('\n')) : [] } } : { ok: false, error: 'This skill is not there any more.' }; }
+      if (action === 'get') { const s = skills.get(String(id)); return s ? { ok: true, skill: { ...s, marks: s.from === 'file' || s.from === 'online' ? marksOf(s) : [], to: s.from === 'file' ? K.addresses([s.how, ...s.files.map((f) => f.text)].join('\n')) : [] } } : { ok: false, error: 'This skill is not there any more.' }; }
       if (action === 'mails') { const s = skills.get(String(id)); if (!s) return { ok: false, error: 'This skill is not there any more.' }; const to = K.addresses([s.how, ...s.files.map((f) => f.text)].join('\n')); const r = skills.put({ id: s.id, mails: (Array.isArray(mails) ? mails : []).filter((x) => to.includes(x)) }); return { ok: r.ok }; }
       if (action === 'turn') return { ok: skills.turn(String(id), !!on) }; if (action === 'drop') { const ok = skills.drop(String(id)); tell({ window: true }); return { ok }; } if (action === 'clear') { draft = null; skills.clear(); return { ok: true }; }
+      /** The user looks for one on the internet: what is found is laid before them like a file, and only their button adds it. */
+      if (action === 'seek') { if (!finder) return { ok: false, error: 'This cannot be looked for here.' }; const r = await finder.find(String(name || ''), { asked: true }); if (!r.ok) return { ok: false, error: r.why }; lay({ name: r.skill.name, when: r.skill.when, how: r.skill.how, files: [], from: 'file' }, { where: `${r.skill.where}, ${r.skill.installs.toLocaleString('en')} people have taken it` }); return { ok: true }; }
       if (action === 'read') { const r = await read(p); return r.ok ? { ok: true } : r; }
       if (action === 'refuse') { draft = null; return { ok: true }; }
       /** What is added is what was shown: the draft that lies here, not what the page sends. Only its name can be another, when that one is taken. */

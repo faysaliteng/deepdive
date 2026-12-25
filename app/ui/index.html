@@ -154,6 +154,8 @@
     <p class="soft" id="skills-note"></p>
     <div id="skill-draft" class="card" hidden></div>
     <div class="row"><button id="skill-new" class="main">Write a skill</button><button id="skill-file">Add from a file…</button></div>
+    <form id="skill-seek" class="row"><input id="skill-words" maxlength="80" autocomplete="off" dir="auto" aria-label="Search the internet for a skill" placeholder="Search the internet: resume writing"><button>Search</button></form>
+    <label class="tick"><input type="checkbox" id="seek-on"> Look for missing skills by itself <span class="soft">When a program is new to SwoopDive, it looks up notes in the public directory skills.sh. Only the program's name and the kind of work go there. A job with such notes always asks before it sends, posts or pays.</span></label>
     <form id="skill-form" class="card form" hidden>
       <h3 id="skill-title">A new skill</h3>
       <label>Name<input id="skill-name" maxlength="60" autocomplete="off" dir="auto" required placeholder="My invoices"></label>

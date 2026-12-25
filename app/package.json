@@ -41,7 +41,7 @@
         "filter": [
           "index.js",
           "package.json",
-          "src/**",
+          "src/**", "guides/**",
           "providers/**",
           "bin/**",
           "assets/logo.png",

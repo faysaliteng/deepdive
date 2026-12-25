@@ -6,7 +6,7 @@
  */
 const fs = require('fs'); const path = require('path');
 
-const BASE = 1900; const PART = 1500; const PARTS = 6;
+const BASE = 1900; const PART = 2000; const PARTS = 6;
 const plain = (t) => String(t || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\.(?:app|exe)$/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** One file → { id, name, mac, win, sites, about, base, parts } or null when it is none. */
 function parse(text) {
@@ -25,11 +25,13 @@ function createGuides({ dir = path.join(__dirname, '..', 'guides'), platform = p
   let all = null; const load = () => { if (all) return all; all = []; let files = []; try { files = names(dir).filter((f) => /^[a-z0-9-]+\.md$/.test(f)); } catch (_) {} for (const f of files) { try { const g = parse(read(path.join(dir, f))); if (g) all.push(g); } catch (_) {} } return all; };
   const here = (g) => (platform === 'win32' ? g.win : g.mac);
   /** The guide of the program with this name, or of the page at this address. */
-  function of(app, url = '') {
+  function of(app, url = '', title = null) {
     const at = String(url || '').toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, ''); if (at) { const site = load().filter((g) => g.sites.some((s) => at === s || at.startsWith(`${s}/`) || at.startsWith(`${s}?`) || at.split('/')[0].endsWith(`.${s}`))).sort((a, b) => Math.max(...b.sites.map((s) => s.length)) - Math.max(...a.sites.map((s) => s.length)))[0]; if (site) return site; }
-    const n = plain(app); if (!n) return null; const own = load().filter((g) => [...here(g), g.name].some((x) => plain(x) === n)); if (own.length) return own[0];
+    const n = plain(app); if (!n) return null; const own = load().filter((g) => [...here(g), g.name].some((x) => plain(x) === n)); if (own.length < 2) { if (own.length) return own[0]; } else { // Several programs of one maker that go by one name, as LibreOffice does: the window says which one it is.
+      const t = ` ${plain(title)} `; const one = own.find((g) => t.includes(` ${plain(g.name).split(' ').pop()} `)); return one || (title === null ? own[0] : null); }
     // "Adobe Photoshop 2026", "Blender 5.1": the name with its year or its number behind it, or its maker before it.
-    return load().find((g) => [...here(g), g.name].some((x) => short(plain(x)) === short(n))) || null;
+    const alike = (x) => short(x) === short(n) || (x.length > 4 && n.startsWith(`${x} `) && /^(?:(?:trial|beta|preview|stable|mono|win64|portable|v?\d+) ?)+$/.test(n.slice(x.length + 1)));
+    return load().find((g) => [...here(g), g.name].some((x) => alike(plain(x)))) || null;
   }
   // Names that are everyday words too are no program by themselves: "take notes", "the numbers", "a word with her".
   const COMMON = new Set(['notes', 'numbers', 'pages', 'word', 'maps', 'mail', 'messages', 'photos', 'calendar', 'contacts', 'reminders', 'preview', 'edge', 'signal', 'finder', 'unity', 'motion', 'paint', 'settings', 'outlook', 'calculator', 'music', 'logic', 'live', 'access', 'teams', 'zoom', 'slack', 'draw', 'files']);
@@ -54,7 +56,7 @@ function createGuides({ dir = path.join(__dirname, '..', 'guides'), platform = p
   /** For one job: what is told when a program comes up, each only once. */
   function forJob(task = '') {
     const had = new Set(); const give = (g) => { if (!g || had.has(g.id)) return ''; had.add(g.id); return textOf(g, { task }); };
-    return { start: () => named(task).map(give).filter(Boolean).join('\n\n'), front: (app, url) => give(of(app, url)), panel: () => give(load().find((g) => g.id === (platform === 'win32' ? 'win-file-dialog' : 'mac-file-panel'))), had: () => [...had] };
+    return { start: () => named(task).map(give).filter(Boolean).join('\n\n'), front: (app, url, title = '') => give(of(app, url, title)), panel: () => give(load().find((g) => g.id === (platform === 'win32' ? 'win-file-dialog' : 'mac-file-panel'))), had: () => [...had] };
   }
   const find = (name) => { const n = plain(name); return load().find((g) => plain(g.name) === n || g.id === n) || of(name); };
   return { of, named, textOf, forJob, find, list: () => load().map((g) => ({ id: g.id, name: g.name, about: g.about, parts: [...g.parts.keys()] })) };
@@ -64,6 +66,6 @@ function createGuides({ dir = path.join(__dirname, '..', 'guides'), platform = p
 function withGuides(skills, guides) {
   const none = { text: '', known: '', given: [], skill: null, named: false, hears: () => '', waits: () => false, promised: () => false, take: async () => ({ say: 'Skills cannot be changed here.' }) }; const base = skills || none;
   const mine = (k) => (k.op === 'use' && k.file ? guides.find(k.name) : null);
-  return { ...base, hears: (t) => base.hears(t), promised: (a, b) => base.promised(a, b), waits: (k) => k.op === 'use' && (mine(k) ? true : base.waits(k)), async take(k) { const g = mine(k); if (g) return { say: `${guides.textOf(g, { part: k.file })}\nNow go on with the job.` }; return base.take(k); } };
+  return { ...base, hears: (t) => base.hears(t), promised: (a, b) => base.promised(a, b), waits: (k) => k.op === 'find' || k.op === 'use' && (mine(k) ? true : base.waits(k)), async take(k) { const g = mine(k); if (g) return { say: `${guides.textOf(g, { part: k.file })}\nNow go on with the job.` }; return base.take(k); } };
 }
 module.exports = { createGuides, withGuides, parse };
