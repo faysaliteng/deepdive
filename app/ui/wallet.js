@@ -1,0 +1,41 @@
+'use strict';
+/** The page Wallet: cards and addresses for what the user has SwoopDive buy. What is typed here goes into the secret store of the computer and never comes back to this page: it gets names, kinds and the last four digits. */
+const wallet = (() => {
+  let list = { cards: [], addresses: [] }; let changes = { card: '', address: '' }; const call = (action, more = {}) => api.call('wallet', { action, ...more }); const two = (n) => String(n).padStart(2, '0');
+  const USE = { both: 'delivery and billing', delivery: 'delivery', billing: 'billing' }; const ending = (c) => `${c.brand || 'Card'} ending ${c.last4}`; const now = () => new Date(); const soon = (c) => !c.expired && c.year === now().getFullYear() && c.month === now().getMonth() + 1;
+  const ASKS = { always: 'It fills in everything and waits for your yes, however little it costs.', above: 'Up to this amount it stops for 3 seconds and then pays, whatever the currency. Above it, or when it cannot read the amount, it waits for your yes.', never: 'It stops for 3 seconds, says what it is about to pay, where and with which card, and pays, also when it cannot read the amount. Esc twice stops it.' };
+  const LINES = ['name', 'street', 'postcode', 'town', 'region', 'country', 'phone', 'mail'];
+  const bad = (kind, text) => { $(`${kind}-why`).textContent = text || ''; $(`${kind}-why`).hidden = !text; };
+  /** `e`: what is changed; without it a new one. A form that is shut keeps nothing of what was typed. */
+  function form(kind, show, e = null) {
+    $(`${kind}-form`).reset(); bad(kind, ''); changes[kind] = show && e ? e.id : ''; $(`${kind}-form`).hidden = !show; $(`${kind}-new`).hidden = show; if (!show) return; $(`${kind}-title`).textContent = e ? `Change ${apart(e.name)}` : kind === 'card' ? 'A new card' : 'A new address';
+    if (kind === 'card') { $('card-name').value = e ? e.name : list.cards.length ? '' : 'Everyday card'; $('card-holder').value = e ? e.holder || '' : ''; $('card-month').value = e ? String(e.month) : ''; years(e && e.year); $('card-year').value = e ? String(e.year) : ''; $('card-number').placeholder = e ? `•••• ${e.last4}: leave it empty to keep it` : ''; $('card-code').placeholder = e && e.hasCode ? 'Saved: leave it empty to keep it' : ''; $('card-nocode-row').hidden = !(e && e.hasCode); } else { $('address-name').value = e ? e.name : list.addresses.length ? '' : 'Home'; $('address-use').value = e ? e.use : 'both'; for (const k of LINES) $(`address-${k === 'name' ? 'person' : k}`).value = e && e.lines ? e.lines[k] || '' : ''; }
+    $(`${kind}-form`).scrollIntoView({ block: 'nearest' }); $(`${kind}-name`).focus();
+  }
+  const years = (also) => { const y = now().getFullYear(); const all = Array.from({ length: 21 }, (_, i) => y + i); if (also && !all.includes(also)) all.unshift(also); $('card-year').replaceChildren(el('option', { value: '', textContent: 'Year' }), ...all.map((n) => el('option', { value: String(n), textContent: String(n) }))); };
+  const change = (kind, e) => async () => { const r = await call('open', { id: e.id }); if (r.ok) form(kind, true, r.entry); else note(r.error, true); };
+  const removes = (e, text) => sure('Delete', 'Delete it for good?', async () => { const r = await call('remove', { id: e.id }); note(r.ok ? text : r.error, !r.ok); await refresh(); });
+  function cardRow(c, i) {
+    const state = c.expired ? el('small', { className: 'bad', textContent: `Ran out at the end of ${two(c.month)}/${c.year}. SwoopDive does not pay with it.` }) : soon(c) ? el('small', { className: 'soon', textContent: 'Runs out at the end of this month.' }) : '';
+    return el('li', {}, el('i', { className: `plastic${c.expired ? ' over' : ''}`, ariaHidden: 'true' }, el('b', { textContent: c.brand || 'Card' }), el('span', { textContent: `•••• ${c.last4}` })), el('div', {}, asWritten(c.name, 'strong'), el('small', { textContent: `${ending(c)} · valid until ${two(c.month)}/${c.year}` }), state, i === 0 && list.cards.length > 1 ? el('small', { textContent: 'It is taken when you name none.' }) : ''),
+      does(...(i && !c.expired ? [button('Take this one first', async () => { await call('first', { id: c.id }); note(`${c.name} is taken when you name none.`); await refresh(); })] : []), button('Change', change('card', c)), removes(c, 'The card is deleted from this computer.')));
+  }
+  const addressRow = (a) => el('li', {}, el('div', {}, asWritten(a.name, 'strong'), el('small', { textContent: `For ${USE[a.use] || USE.both}` })), does(button('Change', change('address', a)), removes(a, 'The address is deleted from this computer.')));
+  function draw(s) {
+    const there = !!s.wallet; list = s.wallet || { cards: [], addresses: [] }; const gone = list.cards.filter((c) => c.expired); $('nav-wallet').hidden = !there; $('wallet-dot').hidden = !gone.length; const names = gone.map((c) => apart(c.name)).join(' and ');
+    $('wallet-gone').hidden = !gone.length; $('wallet-gone').replaceChildren(gone.length ? `${names} in your wallet ${gone.length > 1 ? 'have' : 'has'} run out. ` : '', gone.length ? link('Change or delete it', () => page('wallet')) : '');
+    if (!$('wallet').querySelector('[data-sure]')) { $('wallet-cards').replaceChildren(...list.cards.map(cardRow)); $('wallet-addresses').replaceChildren(...list.addresses.map(addressRow)); } $('wallet-no-card').hidden = !!list.cards.length; $('wallet-no-address').hidden = !!list.addresses.length; $('wallet-all').hidden = !list.cards.length && !list.addresses.length;
+    $('wallet-where').textContent = `${s.platform === 'darwin' ? 'The numbers are kept in your Mac’s Keychain' : s.platform === 'win32' ? 'The numbers are kept sealed for your Windows user' : 'The numbers are kept in the secret store of this computer'}. The file beside them has only the name you give, the kind of card, its last four digits, and month and year.`;
+    $('payAsk').value = s.settings.payAsk; $('payAsk-how').textContent = ASKS[s.settings.payAsk] || ''; $('payLimit-row').hidden = s.settings.payAsk !== 'above'; if (document.activeElement !== $('payLimit')) $('payLimit').value = String(s.settings.payLimit); $('payAsk-first').hidden = s.settings.sends !== 'ask' || s.settings.approvals === 'ask';
+  }
+  async function save(kind, e) {
+    e.preventDefault(); const v = (id) => $(id).value; const entry = kind === 'card' ? { name: v('card-name'), holder: v('card-holder'), number: v('card-number'), month: v('card-month'), year: v('card-year'), code: v('card-code'), noCode: $('card-nocode').checked } : { name: v('address-name'), use: v('address-use'), lines: Object.fromEntries(LINES.map((k) => [k, v(`address-${k === 'name' ? 'person' : k}`)])) }; if (changes[kind]) entry.id = changes[kind];
+    const b = $(`${kind}-save`); b.disabled = true; const r = await call(kind === 'card' ? 'saveCard' : 'saveAddress', { entry }); b.disabled = false; if (!r.ok) { bad(kind, r.error); return; } form(kind, false); note(kind === 'card' ? 'The card is saved.' : 'The address is saved.'); await refresh();
+  }
+  for (const kind of ['card', 'address']) { $(`${kind}-new`).addEventListener('click', () => form(kind, true)); $(`${kind}-cancel`).addEventListener('click', () => form(kind, false)); $(`${kind}-form`).addEventListener('submit', (e) => save(kind, e)); }
+  $('payAsk').addEventListener('change', () => act('set', { payAsk: $('payAsk').value }, 'Saved.')); $('payLimit').addEventListener('change', () => { const n = Number($('payLimit').value); if (!$('payLimit').value.trim() || !(n >= 0)) { $('payLimit').value = String(S.settings.payLimit); note('Write an amount, such as 100.', true); return; } act('set', { payLimit: n }, 'Saved.'); });
+  $('wallet-all').append(sure('Delete everything', 'Delete all cards and addresses for good?', async () => { const r = await call('clear'); form('card', false); form('address', false); note(r.ok ? 'The wallet is empty.' : r.error, !r.ok); await refresh(); }));
+  /** Another page: what was typed into a form and not saved does not stay there. */
+  const leave = () => { for (const kind of ['card', 'address']) if (!$(`${kind}-form`).hidden) form(kind, false); };
+  years(); return { draw, leave };
+})();

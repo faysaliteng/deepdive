@@ -21,6 +21,7 @@
   <button data-page="memory">Memory</button>
   <button data-page="skills">Skills<i class="dot" id="skills-dot" role="img" aria-label="One waits for your yes" title="One waits for your yes" hidden></i></button>
   <button data-page="schedule">Schedule<i class="dot" id="schedule-dot" role="img" aria-label="Something waits for you" title="Something waits for you" hidden></i></button>
+  <button data-page="wallet" id="nav-wallet">Wallet<i class="dot" id="wallet-dot" role="img" aria-label="A card has run out" title="A card has run out" hidden></i></button>
   <button data-page="standby">Standby<i class="dot" id="standby-dot" role="img" aria-label="It is on" title="It is on" hidden></i></button>
   <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" role="img" aria-label="It is on" title="It is on" hidden></i></button>
   <button data-page="settings">Settings</button>
@@ -38,6 +39,7 @@
       <button class="main" id="say-yes">Yes, my AI may see my screen while a job runs</button>
     </div>
     <div id="first" class="card steps" hidden></div>
+    <p id="wallet-gone" class="warns" role="status" hidden></p>
     <form id="job-form">
       <textarea id="task" rows="3" dir="auto" aria-label="The job" placeholder="Open Notes and write a note titled Groceries with milk and eggs"></textarea>
       <ul id="files" class="files" aria-label="Files for the job" hidden></ul><p id="files-note" class="soft" hidden></p>
@@ -197,6 +199,58 @@
     </div>
   </section>
 
+  <section id="wallet" hidden>
+    <h1>Wallet</h1>
+    <p>For what you have SwoopDive buy. Write or say “order the lamp and pay with my everyday card”, and it types the card into the shop’s form itself. Your AI hears the name you gave the card, its kind and the last four digits, never the number.</p>
+    <h2 id="wallet-cards-title">Cards</h2>
+    <p class="soft" id="wallet-no-card">There is no card yet. SwoopDive can still fill a cart; at the payment it asks you.</p>
+    <ul id="wallet-cards" class="list" aria-labelledby="wallet-cards-title"></ul>
+    <button id="card-new" class="main">Add a card</button>
+    <form id="card-form" class="card form" autocomplete="off" hidden>
+      <h3 id="card-title">A new card</h3>
+      <label>What you call it<input id="card-name" maxlength="40" dir="auto" autocomplete="off" placeholder="Everyday card"></label>
+      <label>Name on the card<input id="card-holder" maxlength="60" dir="auto" autocomplete="off"></label>
+      <label>Card number<input id="card-number" maxlength="30" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
+      <div class="pair"><label>Valid until, month<select id="card-month"><option value="">Month</option><option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option><option value="5">05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option><option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></label><label>Year<select id="card-year"></select></label></div>
+      <label>Security code <span class="soft">(if you like)</span><input id="card-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off"></label>
+      <p class="soft">Without it, SwoopDive stops at that field and you type the code yourself. That is safer, and one more thing to do.</p>
+      <label class="tick" id="card-nocode-row" hidden><input type="checkbox" id="card-nocode"> Delete the saved code</label>
+      <p id="card-why" class="bad" role="alert" dir="auto" hidden></p>
+      <div class="row"><button class="main" id="card-save">Save</button><button type="button" id="card-cancel">Cancel</button></div>
+    </form>
+    <h2 id="wallet-addresses-title">Addresses</h2>
+    <p class="soft" id="wallet-no-address">There is no address yet.</p>
+    <ul id="wallet-addresses" class="list" aria-labelledby="wallet-addresses-title"></ul>
+    <button id="address-new">Add an address</button>
+    <form id="address-form" class="card form" autocomplete="off" hidden>
+      <h3 id="address-title">A new address</h3>
+      <div class="pair"><label>What you call it<input id="address-name" maxlength="40" dir="auto" autocomplete="off" placeholder="Home"></label><label>Used for<select id="address-use"><option value="both">Delivery and billing</option><option value="delivery">Delivery</option><option value="billing">Billing</option></select></label></div>
+      <label>Name<input id="address-person" maxlength="80" dir="auto" autocomplete="off"></label>
+      <label>Street and number<input id="address-street" maxlength="120" dir="auto" autocomplete="off"></label>
+      <div class="pair"><label>Postcode<input id="address-postcode" maxlength="20" autocomplete="off"></label><label>Town<input id="address-town" maxlength="80" dir="auto" autocomplete="off"></label></div>
+      <div class="pair"><label>Region or state <span class="soft">(if needed)</span><input id="address-region" maxlength="60" dir="auto" autocomplete="off"></label><label>Country<input id="address-country" maxlength="60" dir="auto" autocomplete="off"></label></div>
+      <div class="pair"><label>Phone<input id="address-phone" maxlength="40" autocomplete="off"></label><label>E-mail<input id="address-mail" maxlength="120" autocomplete="off" spellcheck="false"></label></div>
+      <p id="address-why" class="bad" role="alert" dir="auto" hidden></p>
+      <div class="row"><button class="main" id="address-save">Save</button><button type="button" id="address-cancel">Cancel</button></div>
+    </form>
+    <h2>Before it pays</h2>
+    <div class="card form">
+      <label>Ask me before paying<select id="payAsk"><option value="always">Every time</option><option value="above">Above an amount</option><option value="never">Never, only the 3 seconds</option></select></label>
+      <p class="soft how" id="payAsk-how"></p>
+      <label id="payLimit-row">Amount<input id="payLimit" type="number" min="0" step="1" inputmode="decimal"></label>
+      <p class="soft" id="payAsk-first">In the settings you have chosen “Ask first”: then every purchase waits for your yes, whatever stands here. This choice counts with “Auto”.</p>
+    </div>
+    <h2>What you should know</h2>
+    <ul class="facts">
+      <li id="wallet-where"></li>
+      <li>A card is typed only when your own words speak of buying or paying, only on a secure page, and only into a field for a card. When SwoopDive cannot tell what a field is for, it asks. Never on Standby, in the emergency mode or in a scheduled job: these get everything ready, and then they ask you.</li>
+      <li>The fields for the card are black in every picture that goes to your AI. It still sees the rest of the page: what you buy, the price, the shop, and your address there.</li>
+      <li>SwoopDive reads the amount from the page. A dishonest shop can show one amount and take another, as it can with you. When your bank asks for a confirmation, that part is yours.</li>
+      <li>Other programs that run as you on this computer can ask its secret store as well. Do not keep a card here on a computer that others use with your account.</li>
+    </ul>
+    <div class="row" id="wallet-all"></div>
+  </section>
+
   <section id="standby" hidden>
     <h1>Standby</h1>
     <p>For the time when you are away: SwoopDive watches the chats you choose, answers the people you name, and tells you afterwards what came. While nobody writes, it looks by itself and no AI is used.</p>
@@ -340,9 +394,9 @@
     </div>
     <p class="soft" id="talk-credit"></p>
     <h2>Factory settings</h2>
-    <p>Puts every setting back to how it was on the first day. Your AI and its key, saved jobs, history, memory and skills stay.</p>
+    <p>Puts every setting back to how it was on the first day. Your AI and its key, wallet, saved jobs, history, memory and skills stay.</p>
     <div class="row" id="reset-row"></div>
-    <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
+    <p class="soft">“Erase everything” also deletes your keys, wallet, saved jobs, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
   </section>
 </main>
 <div id="note" role="status" dir="auto" hidden></div>
@@ -353,5 +407,6 @@
 <script src="log.js"></script>
 <script src="skills.js"></script>
 <script src="schedule.js"></script>
+<script src="wallet.js"></script>
 </body>
 </html>
