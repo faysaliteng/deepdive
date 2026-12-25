@@ -128,9 +128,11 @@ function needs(v, cmd, task, { el = null, before = [], yes = false, app = null }
     if (yes || all.some((x) => of(x) && !bans(x, 'pay'))) return 'pause'; if (all.some((x) => of(x))) return 'refuse';
     for (const w of [...before].reverse()) { const p = partsOf(w).filter(of); if (p.length) return p.some((x) => !bans(x, 'pay')) ? 'pause' : 'refuse'; } return 'refuse'; // the last word about it counts
   }
+  // Ending a program by force loses what is not saved in it. Being stuck is no reason: only the user can want that, and even then there is a moment to stop it.
+  if (v.rule === 'force-quit') return yes || [...all, ...before.slice(-1).flatMap(partsOf)].some((x) => endsIt(x, app, el) && !bans(x, 'quit')) ? 'pause' : 'refuse';
   if (v.category === 'shell') return HARD_SHELL.test(String(cmd.text || '')) && !told(cmd.text, task) ? 'pause' : 'allow';
   // Sending goes on without a stop. Deleting for good and quitting too, when the task speaks of it. What nobody spoke of, or what the task forbids, gets a moment in which it can be stopped.
-  if (!forbids(task, v.category) && (v.category === 'send' || (['quit', 'delete'].includes(v.category) && all.some((x) => says(x, v.category))))) return 'allow';
+  if (!forbids(task, v.category) && (v.category === 'send' || (v.category === 'delete' && all.some((x) => says(x, 'delete'))) || (v.category === 'quit' && all.some((x) => endsIt(x, app, el) && !bans(x, 'quit'))))) return 'allow';
   return PAUSE_WORDS[v.category] ? 'pause' : 'allow';
 }
 const partsOf = (task) => String(task).split(/[.;!?\n,。；！？，、।]+|\b(?:but|then|aber|dann|mais|pero|ma|maar)\b/i);
@@ -153,10 +155,13 @@ const NO_AFTER = /^\S*\s*(?:\S+\s+){0,3}(?:nicht|nichts|niet|niets|rien|pas)\s*$
 const NO_MORE = /any ?more$|^no longer/i; const NOTHING = /(?<!\p{L})(?:nichts|niets|rien|nada|niente|nothing|niks)(?!\p{L})/iu;
 function bans(x, cat) {
   const t = String(x); if (/\b(?:don['’]?t|do not|never)\s+forget\b|vergiss nicht|nicht vergessen|n['’]oublie|no (?:te )?olvid/i.test(t)) return false;
-  for (const re of [...words(cat), WANTS[cat]].filter(Boolean)) { const m = re.exec(t); if (m) return NO_BEFORE.test(t.slice(0, m.index)) || NO_AFTER.test(t.slice(m.index + m[0].length)) || (/\s/.test(m[0]) && !NO_MORE.test(m[0]) && (NOT.test(m[0]) || NOTHING.test(m[0]))); } // "wirf nichts weg"
+  for (const re of [...words(cat), WANTS[cat], cat === 'quit' && ENDS].filter(Boolean)) { const m = re.exec(t); if (m) return NO_BEFORE.test(t.slice(0, m.index)) || NO_AFTER.test(t.slice(m.index + m[0].length)) || (/\s/.test(m[0]) && !NO_MORE.test(m[0]) && (NOT.test(m[0]) || NOTHING.test(m[0]))); } // "wirf nichts weg"
   return false;
 }
 const says = (x, cat) => mentions(x, cat) || !!(WANTS[cat] && WANTS[cat].test(x));
+/** "Close Blender" is a wish to end the program Blender; "close the window" is none. Where the wish is in another script than the program's name, the word alone counts. */
+const ENDS = /(?<!\p{L})(?:clos(?:e|ing)|kill|exit|terminate|(?<!(?:the|an|its|very|week|far) )end|schlie(?:ß|ss)\p{L}*|beend\p{L}*|ferme[rz]?|quitte[rz]?|cierr[ae]\p{L}*|cerrar|mata|chiud\p{L}*|esci|termina|fech[ae]\p{L}*|encerr\p{L}*|sluit\p{L}*|st[äa]ng\p{L}*|lukk?|avslutt?\p{L}*|zamknij\p{L}*|zako[ńn]cz|kapat\p{L}*|закр\p{L}*|заверш\p{L}*|вый\p{L}*)(?!\p{L})|关闭|關閉|关掉|退出|结束|結束|閉じ|終了|닫|종료|꺼|إغلاق|أغلق|اغلق|बंद|বন্ধ/iu;
+const endsIt = (x, app, el) => { if (says(x, 'quit')) return true; if (!ENDS.test(x)) return false; const t = x.toLowerCase(); return !/\p{Script=Latin}/u.test(x) || `${(app && app.name) || ''} ${(el && el.label) || ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w.length > 2 && !/^(?:quit|exit|force|close|the|app|microsoft|google|adobe|beenden|quitter|salir)$/.test(w) && new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, 'u').test(t)); };
 /** Does the task speak against that kind of step? */
 const forbids = (task, cat) => partsOf(task).some((x) => says(x, cat) && bans(x, cat));
 const NOT = /\b(?:not|never|no|without|don['’]?t|nothing|nicht|nie|kein\w*|ohne|pas|jamais|sans|nunca|sin|não|sem|non|mai|senza|niet|nooit|geen)\b|(?:^|\s)(?:না|কখনো|नहीं|मत|لا|不要|别|не)(?:\s|$)/i;
@@ -1383,7 +1388,7 @@ function createLiveLoop(deps = {}) {
       if (approvals === 'task') {
         // "OK" alone says nothing: the window around it does.
         if (verdict.verdict === 'allow' && call.name === 'click' && !a.hover && el && YES.test(String(el.label || '').trim())) { const about = dialogWords(); const cat = about ? floorCategory(about) : null; if (cat === 'delete' || cat === 'pay') verdict = { ...verdict, verdict: 'confirm', rule: 'dialog', category: cat, reason: about.slice(0, 160) }; }
-        if (verdict.verdict === 'confirm') { let n = needs(verdict, cmd, r.words, { el: el || focused, before: saidBefore ? saidBefore() : [], yes: leave === 'yes', app: appInfo }); if (n === 'pause' && r.passed.has(verdict.category) && !forbids(r.words, verdict.category)) n = 'allow'; verdict = n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n, grave: ['send', 'delete', 'quit'].includes(verdict.category) }; }
+        if (verdict.verdict === 'confirm') { let n = needs(verdict, cmd, r.words, { el: el || focused, before: saidBefore ? saidBefore() : [], yes: leave === 'yes', app: appInfo }); if (n === 'pause' && verdict.rule !== 'force-quit' && r.passed.has(verdict.category) && !forbids(r.words, verdict.category)) n = 'allow'; verdict = n === 'refuse' && verdict.rule === 'force-quit' ? { ...verdict, verdict: 'deny', reason: 'Ending a program by force loses everything that is not saved in it, and the user did not ask for it. Leave it open: wait a moment, look again, try another way in it. If it stays stuck, call done or ask and say what is stuck and what is not saved.' } : n === 'refuse' ? { ...verdict, verdict: 'deny', reason: 'The task does not say that anything is to be paid for, so SwoopDive does not press this. Go on without it, or call done or ask.' } : { ...verdict, verdict: n, grave: ['send', 'delete', 'quit'].includes(verdict.category) }; }
         // The reviewer's look costs seconds: it runs alongside, and a refusal stops the run.
         if (judge && ['allow', 'pause'].includes(verdict.verdict)) Promise.resolve(judge.judge(input)).then((v) => {
           if (!v || v.tier === 'rules' || v.verdict === 'allow') return;

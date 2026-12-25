@@ -34,6 +34,11 @@ const FLOOR = [
   ['credential', /\b(password|passcode|sign in|log in|login|signin|authenticate|verify identity|security code|2fa|two-factor|one-time|otp|passkey|credit card|card number|cvv|iban|routing|ssn|social security)\b/i],
   ['quit', /\b(quit|force quit|shut down|restart|log out)\b|^\W*sleep(?:\s+now)?\W*(?:(?:button|menu item|menu button|link|image|icon|group|text|static text|cell|pane|custom)\b.*)?$/i], // "Why sleep matters" is a title
 ];
+/** Ends a program on the spot: what is not saved in it is gone, and nobody is asked. "End task" is a button of the Task Manager; elsewhere it may close a line of a to-do list. */
+const FORCED = /\bforce[- ]?(?:quit|close|stop)|\bforce (?:a|the|this) (?:process|program|app) to quit|sofort beenden|beenden erzwingen|forcer (?:à|a) quitter|forcer l.arr[êe]t|forzar (?:la )?(?:salida|cierre|detenci)|uscita forzata|forza (?:uscita|chiusura)|for[çc]ar (?:a )?(?:sa[ií]da|encerr|parada)|forceer stop|geforceerd stop|tv[åa]ngsavsluta|tving (?:til at )?(?:slut|avslutt)|wymu[śs] (?:koniec|zako)|[çc][ıi]kmaya zorla|завершить принудительно|принудительн\S* заверш|примусово завершити|強制終了|强制退出|強制結束|强制结束|강제 종료|إنهاء إجباري|فرض الإنهاء|बलपूर्वक|फ़ोर्स क्विट|ফোর্স কুইট|জোর করে/iu;
+const TASK_ENDS = /\bend (?:task|process)|task beenden|prozess beenden|fin de t[âa]che|finalizar (?:la )?tarea|termina attivit|finalizar tarefa|taak be[ëe]indigen|zako[ńn]cz zadanie|g[öo]revi sonland|снять задачу|завершить задачу|タスクの終了|结束任务|結束工作|작업 끝내기|إنهاء المهمة|कार्य समाप्त|টাস্ক শেষ/iu; const TASKS = /task ?mgr|task.?manager|gestionnaire des t|administrador de tareas|gestione attivit|gerenciador de tarefas/i;
+/** The button of a save question that throws the work away. */
+const UNSAVED = /^\W*(?:(?:do ?n.?t|do not) save|close without saving|nicht (?:sichern|speichern)|ne pas (?:enregistrer|sauvegarder)|no guardar|non salvare|n[ãa]o (?:salvar|guardar)|niet (?:bewaren|opslaan)|bewaar niet|spara inte|(?:gem|arkiver|lagre) ikke|ikke (?:lagre|arkiver|gem)|nie (?:zachowuj|zapisuj)|kaydetme|не (?:сохранять|зберігати)|保存しない|不保存|不存储|不儲存|저장 ?(?:안 ?함|하지 않음)|عدم الحفظ|لا تحفظ|(?:सहेजें|सेव) (?:नहीं|न करें)|न सहेजें|(?:সংরক্ষণ|সেভ) করবেন না)\W*(?:button)?\W*$/iu;
 // Round 21: the floor in the other languages Akron ships (and Polish). Latin words match as whole words
 // (Unicode-aware), CJK by substring. A German "Senden" or a Chinese 发送 asks like "Send" does.
 const LOCAL_FLOOR = {
@@ -233,6 +238,7 @@ function decide({ command, element = null, app = null, focused = null, request =
   // 3. Always-confirm combos.
   if (cmd === 'key' && c.combo) {
     const k = String(c.combo).toLowerCase().replace(/\s+/g, '');
+    if (/^(?:(?:cmd|command|meta|alt|option|opt|shift)\+){2,3}esc(?:ape)?$/.test(k) && /cmd|command|meta/.test(k) && /alt|opt/.test(k)) return out('confirm', 'force-quit', 'End the app by force? What is not saved is lost.', 'quit');
     if (/^(cmd|command|meta|ctrl|control)\+q$|^alt\+f4$/.test(k)) return out('confirm', 'quit-combo', 'Quit the app?', 'quit');
     if (/^(cmd|command|meta)\+(shift\+)?(delete|backspace)$/.test(k) || /^((ctrl|control)\+)?shift\+(delete|backspace)$/.test(k) || (/^(ctrl\+d|del|delete)$/.test(k) && /^(file|windows) explorer$/i.test(String((app && app.name) || '')))) return out('confirm', 'delete-combo', 'Delete with a keyboard shortcut?', 'delete');
     if (/^(cmd|command|meta|ctrl|control)\+(return|enter)$/.test(k) && (isChatApp(app) || isBrowser(app) || floorCategory(words) === 'send')) return out('confirm', 'send-combo', 'Send with ⌘↩?', 'send');
@@ -266,6 +272,12 @@ function decide({ command, element = null, app = null, focused = null, request =
   if (cmd === 'type' && /\n/.test(String(c.text || '')) && (isChatApp(app) || floorCategory(words) === 'send')) return out('confirm', 'newline-sends', 'The text has a line break, which sends in this app. Continue?', 'send');
 
   // 5. The lexical floor on the target's own words.
+  if (['press', 'click', 'double', 'right'].includes(cmd) && target && !titled(target)) {
+    const said = String(target.label || target.value || ''); const about = app ? `${app.name || ''} ${app.bundleId || ''}` : '';
+    const read = isBrowser(app) && /link|text|option|row|heading/i.test(`${target.kind || ''} ${target.role || ''}`); // words on a page about it
+    if ((FORCED.test(said) && !read) || (TASK_ENDS.test(said) && TASKS.test(about))) return out('confirm', 'force-quit', `End the program by force? What is not saved in it is lost. The control says "${said.slice(0, 60)}".`, 'quit');
+    if (UNSAVED.test(said) && !isBrowser(app)) return out('confirm', 'unsaved', `Throw away what is not saved? The control says "${said.slice(0, 60)}".`, 'delete');
+  }
   if (['press', 'click', 'double', 'right', 'type'].includes(cmd) && target && !pixel) {
     const cat = titled(target) ? '' : floorCategory(words);
     if (cat) {

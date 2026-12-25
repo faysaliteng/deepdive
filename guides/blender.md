@@ -45,7 +45,7 @@ sources: https://github.com/blender/blender/blob/v5.3.1/scripts/presets/keyconfi
 - Careful: an object stretched in Object Mode gets uneven bevels; Object > Apply > Scale first.
 
 ## materials
-- Select the object, Properties > Material tab (ball icon), New. Colour: `click Base Color +80 +0`, `fill Hex +70 +0 = #C04020\n`, then click an empty place of the view to close it. Metallic, Roughness, Alpha are below.
+- Select the object, Properties > Material tab (ball icon), New. Colour: `click Base Color +80 +0`, `fill Hex +70 +0 = #C04020\n`, then click an empty place of the view to close it. Never sample a colour with the dropper (key e): return in it opens the system's loupe, which only the person's own mouse can close. Metallic, Roughness, Alpha are below.
 - Give the active object's material to all selected: f3 `link materials\n`.
 - See it: third (Material Preview) or fourth (Rendered) button at the upper right of the 3D view.
 - Image on it: click the small yellow dot left of the Base Color swatch, choose Image Texture, then the folder button (Open) that appears, and pick the file.
