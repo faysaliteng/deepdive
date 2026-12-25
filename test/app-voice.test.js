@@ -333,6 +333,52 @@ test('standby: a speech engine that hangs without a word, while it loads or over
   const u = desk({ watchMs: 10 }); u.voice.begin({ from: 'bar' }); await goes(u, 60); assert.strictEqual(u.engines, 1); assert.match(u.kinds('voice').pop().error, /Try again/); u.voice.close();
 });
 
+test('standby: sound goes in and none of it is listened to: a new engine takes its place, and the log says why', async () => {
+  const notes = []; const x = standby({ note: (text, why) => notes.push(`${text}: ${why}`) }); const errors = () => x.kinds('voice').filter((e) => e.error).length; const last = () => x.posts.filter((p) => p.op === 'alive').pop();
+  // A second of sound at each look; `took` says how much of it the engine listened to.
+  const goes = async (n, took, more = {}) => { for (let i = 0; i < n; i++) { x.t += 1000; for (let k = 0; k < 10; k++) x.voice.hear(new Float32Array(1600)); const was = last(); for (let k = 0; k < 100 && last() === was; k++) await rest(3); assert.notStrictEqual(last(), was, 'it is asked'); x.hears({ kind: 'alive', busy: 0, failed: 0, sent: last().sent, took: took(last().sent), ...more }); } };
+  await goes(30, (sent) => sent); assert.strictEqual(x.engines, 1, 'one that listens is left alone'); assert.deepStrictEqual(notes, []); assert.deepStrictEqual([x.voice.inner().starts, x.voice.inner().sent, x.voice.inner().took], [1, 480000, 480000]);
+  const stood = 480000; await goes(7, () => stood); assert.strictEqual(x.engines, 1, 'a moment is no fault'); await goes(1, () => stood); assert.strictEqual(x.engines, 2, 'it answers, but it is deaf'); assert.strictEqual(x.killed, 1); assert.strictEqual(errors(), 0); assert.ok(listens(x)); assert.match(notes.join(), /8 s of sound went in and none of it was listened to/);
+  assert.deepStrictEqual(x.posts.slice(x.posts.map((p) => p.op).lastIndexOf('load')).filter((p) => p.op === 'wake').map((p) => p.args), [[true]], 'the new one waits for the name too');
+  x.hears({ kind: 'ready' }); await goes(8, () => 0); assert.strictEqual(errors(), 1, 'not over at once: the user hears of it'); await rest(60); assert.strictEqual(x.engines, 3); assert.ok(listens(x)); x.voice.close();
+  // No sound at all is the business of the microphone, not of the engine; and an engine that says nothing about the sound is judged by its answers alone.
+  const y = standby(); for (let i = 0; i < 12; i++) { y.t += 1500; y.hears({ kind: 'alive', busy: 0, failed: 0, sent: 0, took: 0 }); y.hears({ kind: 'alive', busy: 0 }); await rest(12); } assert.strictEqual(y.engines, 1); y.voice.close();
+});
+
+test('standby: a sentence that never gets written down, or three that cannot be, is a fault too; what nobody sees is in the log', async () => {
+  const make = () => { const notes = []; const x = standby({ note: (text, why) => notes.push(`${text}: ${why}`) }); x.notes = notes; return x; };
+  const a = make(); a.hears({ kind: 'alive', busy: 29000, long: 0 }); a.hears({ kind: 'alive', busy: 200000, long: 60000 }); assert.strictEqual(a.engines, 1, 'a minute of talk on a slow computer has its time'); a.hears({ kind: 'alive', busy: 35000, long: 1500 }); assert.strictEqual(a.engines, 2); assert.match(a.notes[0], /one sentence for 35 s/); a.voice.close();
+  const b = make(); b.hears({ kind: 'alive', busy: 0, failed: 2 }); assert.strictEqual(b.engines, 1); b.hears({ kind: 'alive', busy: 0, failed: 3 }); assert.strictEqual(b.engines, 2); assert.match(b.notes[0], /3 sentences in a row/); b.voice.close();
+  const c = make(); for (let i = 0; i < 5; i++) c.hears({ kind: 'error', text: 'bad allocation' }); assert.deepStrictEqual(c.notes, ['The part that listens has a fault: bad allocation'], 'once, not ten times a second'); c.dies(); assert.match(c.notes[1], /ended by itself: code 1/); assert.strictEqual(c.engines, 2); c.hears({ kind: 'broken', text: 'no file' }); assert.match(c.notes[2], /does not start: no file/); c.voice.close();
+});
+
+/** The real program that listens (voice-worker.js) in this process, with a made-up speech library: a sample of 1 is speech, and what it writes down is `lib.text`. */
+function listener(lib = {}) {
+  const Module = require('module'); const load = Module._load; const file = require.resolve('../app/lib/voice-worker'); const port = new (require('events'))(); const x = { said: [], on: {}, dead: false }; const was = process.parentPort;
+  const say = (m) => { if (!x.dead) { x.said.push(m); if (x.on.message) setImmediate(() => { if (!x.dead) x.on.message(m); }); } }; port.postMessage = say; port.start = () => {};
+  const made = { OfflineRecognizer: { createAsync: async () => ({ createStream: () => ({ acceptWaveform() {}, setOption() {} }), decodeAsync: async () => { if (lib.hangs) await new Promise(() => {}); if (lib.fails) throw new Error('bad allocation'); return { text: lib.text || '' }; } }) }, Vad: class { acceptWaveform(s) { if (lib.breaks) throw new Error('the detector broke'); if (s[s.length - 1] >= 1) this.on = 5; else if (this.on) this.on--; } isEmpty() { return true; } pop() {} isDetected() { return this.on > 0; } reset() { this.on = 0; } } };
+  delete require.cache[file]; process.parentPort = port; Module._load = (id, ...more) => (id === 'sherpa-onnx-node' ? made : load(id, ...more)); try { require(file); } finally { Module._load = load; delete require.cache[file]; if (was === undefined) delete process.parentPort; else process.parentPort = was; }
+  const get = Module._load; x.post = (m) => { Module._load = (id, ...more) => (id === 'sherpa-onnx-node' ? made : load(id, ...more)); try { port.emit('message', { data: m }); } finally { Module._load = get; } };
+  x.engine = { postMessage: (m) => { if (!x.dead && !(lib.loses && lib.loses(m))) x.post(m); }, on: (k, f) => { x.on[k] = f; }, kill: () => { x.dead = true; } }; x.alive = (sent) => { x.post({ op: 'alive', sent }); return x.said.filter((m) => m.kind === 'alive').pop(); }; return x;
+}
+const still = (n) => new Float32Array(n); const talk = (n) => new Float32Array(n).fill(1);
+
+test('standby: the part that listens says how much it really listened to, how long it has been writing and how often that failed', async () => {
+  const lib = {}; const x = listener(lib); x.post({ op: 'load', model: {}, platform: 'win32' }); x.post(still(1600)); await rest(20); assert.ok(x.said.some((m) => m.kind === 'ready'));
+  assert.strictEqual(x.alive(1600).took, 0, 'sound that nobody asked for is not listened to'); x.post({ op: 'wake', args: [true] }); x.post(still(1600)); let a = x.alive(3200); assert.deepStrictEqual([a.took, a.sent, a.busy, a.failed], [1600, 3200, 0, 0]);
+  lib.breaks = true; x.post(still(1600)); assert.strictEqual(x.alive(4800).took, 1600, 'a piece it broke over is not listened to'); assert.ok(x.said.some((m) => m.kind === 'error')); lib.breaks = false;
+  lib.fails = true; for (let i = 0; i < 3; i++) { x.post(talk(8000)); await rest(5); x.post(still(16000)); await rest(5); } a = x.alive(0); assert.ok(a.failed >= 3, `${a.failed}`); lib.fails = false; x.post(talk(8000)); await rest(5); x.post(still(16000)); await rest(5); assert.strictEqual(x.alive(0).failed, 0);
+  lib.hangs = true; x.post(talk(16000)); await rest(5); x.post(still(8000)); await rest(30); a = x.alive(0); assert.ok(a.busy >= 20 && a.long >= 900, JSON.stringify(a));
+});
+
+test('standby: an engine that was never told to wait for the name is found out by itself, and the next one hears it', async () => {
+  // The first engine loses the word that it is to wait for the name: it is there, it is ready, it answers, and nobody is heard.
+  const notes = []; const all = []; const x = desk({ settings: { voiceWake: true, voiceStay: true }, waits: [20, 40, 40], watchMs: 10, note: (text, why) => notes.push(why), spawn: () => { const l = listener({ text: 'Hey SwoopDive, open Notes', loses: all.length ? null : (m) => m.op === 'wake' }); all.push(l); return l.engine; } });
+  x.voice.apply(); await rest(20); assert.ok(x.voice.ready()); const say = async (n, s) => { for (let i = 0; i < n; i++) { x.t += 100; x.voice.hear(s(1600)); await rest(1); } };
+  await say(6, talk); await say(12, still); assert.deepStrictEqual([x.kinds('voice_did').length, all.length], [0, 1], 'deaf, and nothing said so'); await say(90, still); await rest(30); assert.strictEqual(all.length, 2); assert.match(notes.join(), /none of it was listened to/); assert.ok(x.voice.ready() && listens(x));
+  await say(6, talk); await say(15, still); await rest(20); assert.deepStrictEqual(x.said, ['open Notes']); assert.strictEqual(x.kinds('voice').filter((e) => e.error).length, 0); x.voice.close();
+});
+
 test('standby: a microphone that is unplugged, taken away or falls silent in the sleep of the computer is opened again', async () => {
   const x = standby(); const errors = () => x.kinds('voice').filter((e) => e.error).map((e) => e.error);
   x.voice.micFailed('The microphone was unplugged.'); assert.ok(!x.voice.handsFree()); assert.deepStrictEqual(errors(), []); await rest(50); assert.ok(listens(x)); assert.deepStrictEqual(x.mic, [true, false, true]);

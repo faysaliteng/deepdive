@@ -306,8 +306,8 @@ else {
     voice = createVoice({
       mouth, reader, one,
       store, service, models, emit: tell, changed: menus, warm: () => service.warm(), show: () => showBar(true),
-      mic: (fake && fake.mic) || micSwitch(),
-      spawn: ears,
+      mic: (fake && fake.mic) || micSwitch(), note: (text, why) => service.log('voice', { text, ok: false, why }),
+      spawn: (fake && fake.ears && fake.ears(ears)) || ears,
     });
     const talk = {
       listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micClosed: () => { if (closedMic) closedMic(); }, micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) { toBoxWindow({ kind: 'talks', on: false }); hears.own(false); } if (p.none) voiceless(String(p.none)); return voice.spoken(p.text || ''); },
