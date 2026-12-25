@@ -164,7 +164,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     // A name copied with its kind, as the listing says it: button "Save".
     const full = /^(?:(?:(?:tab|menu|radio|pop-?up|push) )?(?:button|item|bar item)|segment|(?:text |search )?field|text area|check ?box|combo box|pop-?up|link|tab|switch|toggle|slider|image|cell|row|(?:static )?text)? ?["“]([^"“”]+)["”]$/i.exec(String(rest.name || '').trim()); if (full) rest.name = full[1];
     // A row, or a thing without a name, called as the screen language calls it: "Ana | Lisbon | 75", "orange box". Its place is known.
-    if (['click', 'point', 'drag', 'yours'].includes(action) && rest.x == null && rest.name) { const p = placeOf(String(rest.name)); if (p) { delete rest.name; [rest.x, rest.y] = p; } }
+    if ((['click', 'point', 'drag', 'yours'].includes(action) || (action === 'react' && rest.when === 'armed')) && rest.x == null && rest.name) { const p = placeOf(String(rest.name)); if (p) { delete rest.name; [rest.x, rest.y] = p; } }
     if (action === 'drag' && rest.x2 == null && rest.onto) { const p = placeOf(String(rest.onto)); if (p) { delete rest.onto; [rest.x2, rest.y2] = p; } }
     // "Base Color +120 +0": the place 120 to the right of these words.
     const by = action === 'click' && rest.x == null && /^(.+?)\s+([+-]\d{1,4})[ ,]+([+-]\d{1,4})$/.exec(String(rest.name || '').trim()); if (by) Object.assign(rest, { name: by[1], dx: Number(by[2]), dy: Number(by[3]) });
@@ -417,7 +417,9 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   };
   /** The next screen is told as a whole. */
   const anew = () => stream.reset();
-  return { marks, marked: (task) => marks.told(task), mark: (m, task) => marks.add({ ...m, job: task || (prior && prior.task) || '' }), humanChecks: humanChecks === true, call, begin, news, anew, shows, where, warm, hush: async () => { const n = agent && agent.native; if (n && typeof n.hush === 'function') await n.hush(); }, spoke: () => { if (agent && job && typeof agent.spoke === 'function') agent.spoke(); }, hold: (on, why) => (agent && typeof agent.hold === 'function' ? agent.hold(on, why) : Promise.resolve(false)), stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
+  /** What the screen says at this moment, other than what was told last: for words that were spoken now, and are only written down when something else may stand there. Nothing of it counts as told. */
+  const moment = async () => { const f = agent && job ? caller.view() : null; if (!f) return ''; const w = await readScreen({ agent, frame: f, before: new Set(elsewhere), isBrowser: gate.isBrowser }).catch(() => null); const d = w && w.text && job ? stream.next(w, { only: true, try: true }) : null; return d && d.text && !d.whole ? d.text.split('\n').slice(1, 40).join('\n') : ''; };
+  return { marks, marked: (task) => marks.told(task), mark: (m, task) => marks.add({ ...m, job: task || (prior && prior.task) || '' }), humanChecks: humanChecks === true, call, begin, news, anew, moment, fire: (id) => (agent && job && typeof agent.fire === 'function' ? agent.fire(id) : Promise.resolve(null)), cut: () => { if (agent && job && typeof agent.cut === 'function') agent.cut(); }, shows, where, warm, hush: async () => { const n = agent && agent.native; if (n && typeof n.hush === 'function') await n.hush(); }, spoke: () => { if (agent && job && typeof agent.spoke === 'function') agent.spoke(); }, hold: (on, why) => (agent && typeof agent.hold === 'function' ? agent.hold(on, why) : Promise.resolve(false)), stop: (why) => { if (agent && job) agent.stop(why); }, close: async () => { clearTimeout(idle); clearTimeout(ahead); badge.hide(); if (agent) await agent.close(); } };
 }
 
 /** Newline-delimited JSON-RPC. `input`/`output` are streams; resolves when the client goes away. */
