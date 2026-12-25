@@ -75,3 +75,25 @@ test('live: a name alone in the field for the recipient is told as no address ye
   assert.deepStrictEqual(await run('To', 'Ida Holm'), ['Ida Holm', true, false]); assert.deepStrictEqual(await run('An:', 'Ida Holm'), ['Ida Holm', true, false]);
   assert.deepStrictEqual(await run('To', 'ida@mail.example'), ['ida@mail.example', false, false]); assert.deepStrictEqual(await run('Subject', 'Ida Holm'), ['Ida Holm', false, false]); assert.deepStrictEqual(await run('To:', 'Ida Holm', 'Messages'), ['Ida Holm', false, false]);
 });
+test('names: what somebody said in quotation marks is no name', () => {
+  const { namesIn } = require('../src/named');
+  for (const s of ['Mr. Weber wrote “Tom, meeting with the client on Friday at 11. Are you there?”: put it into the calendar and save', 'Write "I will be there at five, thanks!" and save it', 'Schreib „Ich komme morgen um acht Uhr.“ und speichere', '写“我明天来。谢谢！”然后保存', 'लिखो “मैं कल सुबह आठ बजे आऊँगी।” और सहेजो']) assert.deepStrictEqual(namesIn(s), [], s);
+  assert.deepStrictEqual(namesIn('Save it as "Dr. Moss, letters"'), ['Dr. Moss, letters']); assert.deepStrictEqual(namesIn('call it “Our Summer” and “What now?”'), ['Our Summer', 'What now?']); assert.deepStrictEqual(namesIn('export as "Report for the board 2026"'), ['Report for the board 2026']);
+});
+test('live: a name is told in a job of the user, not in one made of what others wrote while the user is away', async () => {
+  const run = async (fence) => { const pc = computer({ controls: form(), deps: { fence } }); await pc.begin('export the poster as "fair_poster-v2"'); const r = await pc.do('click', { name: 'Export' }); await pc.end(); return r; }; 
+  assert.strictEqual((await run(Object.assign(() => '', { on: () => false }))).ok, false, 'the user is here'); assert.strictEqual((await run(Object.assign(() => '', { on: () => true }))).ok, true, 'standby');
+});
+test('named: the field beside the button is told as what the file will be called; one elsewhere is not', () => {
+  const { gaps, gapWords } = require('../src/named'); const at = (label, value, x, y) => ({ kind: 'field', label, value, enabled: true, frame: { x, y, w: 200, h: 26 } }); const go = { kind: 'button', label: 'Export', frame: { x: 330, y: 398, w: 90, h: 32 } };
+  const words = (elements) => gapWords(gaps({ names: ['fair_poster-v2'], snap: { elements }, button: go }), 'Export'); const near = words([at('Heading', '', 100, 300), at('Poster name', 'Harvest Fair', 110, 400), go]);
+  assert.match(near, /the field beside it, "Poster name", reads "Harvest Fair", and what comes out will be called that/); assert.match(near, /Put it into "Poster name"/); assert.doesNotMatch(near, /afterwards/);
+  const far = words([at('Heading', '', 100, 300), go]); assert.doesNotMatch(far, /beside it/); assert.match(far, /asks for the name afterwards/);
+});
+test('named: pressed again while another name of the job stands beside the button, it is held once more; then the AI has its way', () => {
+  const { gaps, gapWords } = require('../src/named'); const at = (label, value, x, y) => ({ kind: 'field', label, value, enabled: true, frame: { x, y, w: 200, h: 26 } }); const go = { kind: 'button', label: 'Export', frame: { x: 330, y: 398, w: 90, h: 32 } };
+  const ask = (value, words, told) => gaps({ names: ['fair_poster-v2'], snap: { elements: [at('Heading', '', 100, 300), at('Poster name', value, 110, 400), go] }, button: go, told, words }); const job = 'title it Harvest Fair and export it as fair_poster-v2';
+  let told = new Set(); assert.equal(ask('Harvest Fair', job, told).again, false); const second = ask('Harvest Fair', job, told); assert.equal(second.again, true); assert.match(gapWords(second, 'Export'), /still not pressed: "Poster name", right beside it, reads "Harvest Fair"/); assert.equal(ask('Harvest Fair', job, told), null, 'the third press goes through');
+  told = new Set(); assert.ok(ask('untitled', job, told)); assert.equal(ask('untitled', job, told), null, 'what stands there comes from nobody: once is enough');
+  told = new Set(); assert.ok(ask('Harvest Fair', job, told)); assert.equal(ask('fair_poster-v2', job, told), null, 'put right');
+});

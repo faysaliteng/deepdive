@@ -29,7 +29,7 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-let HELPER_VERSION = "1.19.0" // 1.19.0: the keys of the number pad; `real`, modifiers pressed for a program that draws itself while the person works beside it. 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
+let HELPER_VERSION = "1.20.0" // 1.20.0: a tree asks for the actions of an element only where they say something new, and the page of an Electron program is asked for every five seconds and not with every question. 1.19.0: the keys of the number pad; `real`, modifiers pressed for a program that draws itself while the person works beside it. 1.18.0: `paste`, a long text at once; modifiers pressed as keys of their own. 1.17.0: `prose`, words that macOS does not correct. 1.16.1: `host`, the program whose floating window no click is meant for. 1.16.0: an identity of its own (Info.plist) together with `hush`. 1.15.3: a line may take its time; `hush`. 1.15.2: one process at a time prepares the word reader, and reading what came and went has a limit. 1.15.1: the arrow is lent to programs that ask macOS for it; dialogs of an app that another program started. 1.15.0: `shapes` with `marks` (small drawings that stand alone) and with `cuts` (small parts of the picture for the recogniser of icons); 1.14.1: long keys, lines and turns end with the stop, files dragged beside the person; 1.14.0: `click` with `pressMs`, `drag` with `restMs`; 1.13.2: `shapes` with `page` and `stays` says when that page is gone; 1.13.1: also while it waits; 1.13.0: a reflex ends before its next click when the page it began on is gone (`react_start` with `page`); 1.12.0: `type` with `holdMs`; 1.11.0: the words are read along while the screen changes (`ocr` with `live`), a quick reader until the accurate one is ready; 1.10.0: `ocr` reads again only what changed, `react_start`/`react_status`/`react_stop`, `shapes`, `turn`; 1.9.0: `hold`, `through`, `ax_node` with `show`; 1.8.0: `menus`, `ocr` with `find`, the word reader is loaded ahead; 1.6.0: `--badge`, `excludePid`; 1.7.0: `patch`, `ocr`, `type` with `chunks`, the display with the window in front
 
 // MARK: - Output
 
@@ -826,10 +826,15 @@ func axApp(_ ra: NSRunningApplication) -> AXUIElement {
     let el = AXUIElementCreateApplication(ra.processIdentifier)
     AXUIElementSetMessagingTimeout(el, 1.5) // a hung app must not hang the helper
     readsPages(ra, el)
-    // Electron/Chromium only builds the web accessibility tree when asked.
-    AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    // Electron/Chromium only builds the web accessibility tree when asked. The answer holds for a while: each question costs a program that draws everything itself a turn of its loop.
+    let pid = ra.processIdentifier
+    if pagesAsked[pid].map({ -$0.timeIntervalSinceNow > 5 }) ?? true {
+        let e = AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        if e == .success || (e != .cannotComplete && ra.launchDate.map { -$0.timeIntervalSinceNow > 10 } ?? true) { pagesAsked[pid] = Date() } // still starting, or busy: asked again the next time
+    }
     return el
 }
+var pagesAsked: [pid_t: Date] = [:]
 func axAttr(_ el: AXUIElement, _ name: String) -> AnyObject? {
     var v: AnyObject?
     return AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success ? v : nil
@@ -1083,6 +1088,16 @@ func actionNames(_ el: AXUIElement) -> [String] {
     return []
 }
 
+/// Whether what can be done with an element says anything that is not known already: a button is a control by its kind, a text with words is told anyway, and a
+/// group without a name or a window never is. That question is a second way to the program for every element, and most elements are of these kinds.
+let CONTROL_ROLES: Set<String> = ["AXButton", "AXPopUpButton", "AXMenuButton", "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea", "AXSecureTextField", "AXComboBox", "AXLink", "AXSlider", "AXIncrementor", "AXDisclosureTriangle", "AXMenuItem", "AXMenuBarItem", "AXTab", "AXSwitch", "AXToggle", "AXColorWell", "AXCell", "AXRow", "AXOutlineRow", "AXSearchField", "AXDateField", "AXTimeField", "AXStepper", "AXRadioGroup", "AXTabGroup", "AXSegmentedControl"]
+func actionsMatter(_ n: AXNode) -> Bool {
+    if CONTROL_ROLES.contains(n.role) || n.role == "AXWindow" { return false }
+    if ["AXGroup", "AXScrollArea", "AXSplitGroup", "AXToolbar"].contains(n.role) { return !(n.title.isEmpty && n.desc.isEmpty && n.placeholder.isEmpty && n.ident.isEmpty && n.value.isEmpty) }
+    if ["AXStaticText", "AXHeading"].contains(n.role) { return [n.value, n.title, n.desc].first { !$0.isEmpty }?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true }
+    return true
+}
+
 /// One node of a snapshot as the app receives it; empty fields are left out to keep the lines short.
 /// Some apps report a place or a size without end (infinite, or no number at all). Such an element has no place; rounding it would end the helper.
 func sane(_ r: CGRect) -> CGRect? {
@@ -1146,8 +1161,10 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
     let asked = Date(); let app = axApp(ra)
     var focusedEl: AXUIElement? = nil, v: AnyObject? = nil
     // An app without accessibility says "cannot complete" at once; one that hangs says it when the time is up.
+    // Asked by itself: together with other questions Safari does not say what has the keyboard.
     if AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &v) == .cannotComplete, Date().timeIntervalSince(asked) > 1.2 { throw bad("app_hangs", "\(ra.localizedName ?? "The app") does not answer right now") }
     if let f = v { focusedEl = (f as! AXUIElement) }
+    var focusedNode: AXNode? = nil, titles: [(AXUIElement, String)] = [] // what the walk has read of them is not asked for again
     var roots: [AXUIElement] = []
     if focusedWindowOnly, let w = axAttr(app, kAXFocusedWindowAttribute) { roots.append(w as! AXUIElement) }
     else if let wins = axAttr(app, kAXWindowsAttribute) as? [AXUIElement] { roots.append(contentsOf: wins) }
@@ -1183,9 +1200,10 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         let parent = parents[head], depth = depths[head]
         if !includeMenus && head >= open.count && (n.role == "AXMenuBar" || n.role == "AXMenu") { head += 1; continue }
         let visible = n.frame.map { $0.width > 0 && $0.height > 0 } ?? false
-        let acts = visible ? actionNames(el) : []
+        let acts = visible && actionsMatter(n) ? actionNames(el) : []
         let focused = focusedEl.map { CFEqual($0, el) } ?? false
-        if focused { focusSeen = true }
+        if focused { focusSeen = true; focusedNode = n }
+        if depth == 0 { titles.append((el, n.title)) }
         if (n.role == "AXSecureTextField" || n.subrole == "AXSecureTextField"), let fr = n.frame, fr.width > 0, fr.height > 0 {
             secureFrames.append(["x": Int(fr.minX.rounded()), "y": Int(fr.minY.rounded()), "w": Int(fr.width.rounded()), "h": Int(fr.height.rounded())])
         }
@@ -1212,7 +1230,7 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         "secureFrames": secureFrames, "focusKnown": focusedEl != nil,
     ]
     if let fe = focusedEl {
-        let fn = readNode(fe)
+        let fn = focusedNode ?? readNode(fe)
         var f: [String: Any] = ["role": fn.role, "subrole": fn.subrole, "inTree": focusSeen,
                                 "secure": fn.role == "AXSecureTextField" || fn.subrole == "AXSecureTextField"]
         if !fn.title.isEmpty { f["title"] = String(fn.title.prefix(120)) }
@@ -1221,7 +1239,7 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         if let fr = fn.frame { f["x"] = Int(fr.minX.rounded()); f["y"] = Int(fr.minY.rounded()); f["w"] = Int(fr.width.rounded()); f["h"] = Int(fr.height.rounded()) }
         out["focus"] = f
     }
-    if let w = axAttr(app, kAXFocusedWindowAttribute) { out["focusedWindow"] = axString(axAttr(w as! AXUIElement, kAXTitleAttribute)) }
+    if let f = axAttr(app, kAXFocusedWindowAttribute) { let w = f as! AXUIElement; out["focusedWindow"] = titles.first { CFEqual($0.0, w) }?.1 ?? axString(axAttr(w, kAXTitleAttribute)) }
     let soon = webSoon(ra); if soon > 0 { out["webSoon"] = soon }
     return out
 }
@@ -2297,7 +2315,7 @@ func insideFrame(_ el: AXUIElement, _ p: CGPoint, _ pid: pid_t) -> AXUIElement {
     guard frames.contains(axString(axAttr(el, kAXRoleAttribute))) else { return el }
     let all = AXUIElementCreateSystemWide(); AXUIElementSetMessagingTimeout(all, 0.5)
     var hit: AXUIElement? = nil, owner: pid_t = 0
-    if AXUIElementCopyElementAtPosition(all, Float(p.x), Float(p.y), &hit) == .success, let e = hit, AXUIElementGetPid(e, &owner) == .success, owner == pid, !frames.contains(axString(axAttr(e, kAXRoleAttribute))) { return e }
+    if AXUIElementCopyElementAtPosition(all, Float(p.x), Float(p.y), &hit) == .success, let e = hit, AXUIElementGetPid(e, &owner) == .success, owner == pid { if CFEqual(e, el) || !frames.contains(axString(axAttr(e, kAXRoleAttribute))) { return e } } // both say the same: there is nothing else at that place, as in a program that draws everything itself
     var at = el; let from = Date()
     for _ in 0..<16 where -from.timeIntervalSinceNow < 0.25 {
         let under = ((axAttr(at, kAXChildrenAttribute) as? [AXUIElement]) ?? []).prefix(80).filter { readNode($0).frame?.contains(p) == true }
@@ -2324,7 +2342,7 @@ func axHit(_ req: [String: Any]) throws -> [String: Any] {
     let n = readNode(el)
     var owner: pid_t = 0
     AXUIElementGetPid(el, &owner)
-    let acts = actionNames(el)
+    let acts = actionsMatter(n) ? actionNames(el) : []
     let snap = storeSnapshot([el])
     var node = snapNodeDict(n, index: 0, parent: -1, depth: 0, focused: false, actions: acts)
     node["snap"] = snap
