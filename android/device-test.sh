@@ -66,6 +66,7 @@ adb shell am start -a android.intent.action.DELETE -d "package:$PKG" > /dev/null
 begin "A question of the system" auto "do click OK // done | seen"
 if until_log 10 '^box: SYSTEM'; then ok "it waits for the person"; shot system; sleep 2; if adb shell pm path "$PKG" | grep -q package; then ok "and presses nothing"; else no "and presses nothing"; fi; adb shell input keyevent BACK; else no "it waits for the person"; fi; order stop > /dev/null; until_log 5 '^end: '
 adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact > /dev/null; sleep 3
+order nodes > /dev/null; sleep 2 # what Android says of the empty contact, for the log
 job "Contacts" auto "do if Add account: click Cancel / fill First name = Rosa / fill Last name = Lind / click Save / wait 1500 // done | saved"; shot contacts
 if adb shell content query --uri content://com.android.contacts/contacts --projection display_name | grep -q "Rosa Lind"; then ok "the contact is in the phone"; else no "the contact is in the phone"; fi
 job "Clock" auto "do open Clock // done | open"; hasnt "it opens" 'Not done'; shot clock
@@ -77,7 +78,7 @@ has "ten steps in a row" '^end: done=true'
 for w in click fill; do log | sed -nE "s/^took: ([0-9]+) ms \| $w .*/\1/p" | sort -n | awk -v w="$w" '{ a[NR] = $1 } END { if (NR) printf "  ----  %s: %d ms in the middle, %d to %d ms, %d times\n", w, a[int((NR + 1) / 2)], a[1], a[NR], NR }'; done
 
 # One job from beginning to end as a film, with the box and the pointer in it. Everything in it is made up.
-adb shell input keyevent HOME; sleep 1; adb shell "screenrecord --bit-rate 6000000 --time-limit 120 /sdcard/swoopdive.mp4" & film=$!; sleep 2
+for b in com.android.chrome org.chromium.webview_shell; do adb shell am force-stop $b; done; adb shell input keyevent HOME; sleep 1; adb shell "screenrecord --bit-rate 6000000 --time-limit 120 /sdcard/swoopdive.mp4" & film=$!; sleep 2
 begin "A film" ask "do open $PAGE / fill Full name = Rosa Lind / pick Size = M / on Gift wrap / click Save form / tell The form is saved. Now the card. / drag Milk card > Done box / tell Now the message to Kim. / fill Message = The milk is done, see you at six! / click Send / done Kim got: | The form is saved, the milk is done, and Kim has your message."
 if until_log 90 '^box: ASKING .*SEND'; then sleep 2; order yes > /dev/null; until_log 30 '^end: '; has "the whole job" '^end: done=true'; else no "it asks before it sends"; order stop > /dev/null; fi
 sleep 3; adb shell pkill -INT screenrecord; wait $film; sleep 1; adb pull /sdcard/swoopdive.mp4 "$OUT/film.mp4" > /dev/null && adb shell rm /sdcard/swoopdive.mp4
