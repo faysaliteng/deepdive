@@ -1737,7 +1737,10 @@ const keyName = (c) => c.split('+').map((k) => { const n = k.trim().replace(/[\s
 function closest(own, name) {
   if (own.length < 2) return own;
   const listed = own.filter((e) => e.kind === 'menu item' && !e.windowIndex); if (listed.length === 1) return listed;
-  const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); return same.length ? same : own;
+  const same = own.filter((e) => String(e.label).trim().toLowerCase() === String(name).trim().toLowerCase()); const left = same.length ? same : own;
+  // A list one can also write in and the field inside it are one thing with one name, as "File name:" where Windows saves a file: the field is meant.
+  if (left.length === 2) { const field = left.find((e) => /field/.test(e.kind) && e.frame); const box = left.find((e) => e !== field && /pop-?up|combo/.test(e.kind) && e.frame); if (field && box && field.windowIndex === box.windowIndex && field.frame.x >= box.frame.x - 2 && field.frame.y >= box.frame.y - 2 && field.frame.x + field.frame.w <= box.frame.x + box.frame.w + 2 && field.frame.y + field.frame.h <= box.frame.y + box.frame.h + 2) return [field]; }
+  return left;
 }
 function isNamed(el, target) {
   const { plain } = rows; const name = plain(el && el.label); const kind = String((el && el.kind) || '');
