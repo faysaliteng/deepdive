@@ -43,10 +43,10 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
   }
   /** Beside the person the keys go to that app itself, whichever one is in front. */
   const inFront = async (place) => { const n = the().native; if (!n.front || beside === place.app) return true; try { const f = await n.front(); const name = ((f && f.front) || f || {}).name || ''; return !name || core.fence.same(name, place.app); } catch (_) { return false; } };
-  /** Nearly all the words of the text, in this or that order of the app: a spelling that the system "corrects" does not stop a call for help. */
-  const holds = (value, words) => { const a = plain(value).split(' '); const b = plain(words).split(' ').filter(Boolean); return b.length > 0 && b.filter((x) => a.includes(x)).length >= Math.ceil(b.length * 0.8); };
+  /** Nearly all the words of the text: a spelling that the system "corrects" does not stop a call for help. A look cuts a long value and ends it with "…": then its beginning counts. */
+  const holds = (value, words) => { const cut = /(?:…|\.\.\.)\s*$/.test(String(value || '')); const a = plain(value).split(' ').filter(Boolean); let b = plain(words).split(' ').filter(Boolean); if (cut && a.length > 6 && a.length < b.length) { a.pop(); b = b.slice(0, a.length); } return b.length > 0 && b.filter((x) => a.includes(x)).length >= Math.ceil(b.length * 0.8); };
   /** The keyboard into this field: with a pointer of its own a real click, which works whichever window is in front. */
-  const into = async (field, second) => { const n = the().native; if (beside && n.click && !second) await n.click({ x: Math.round(field.frame.x + Math.min(field.frame.w / 2, 120)), y: Math.round(field.frame.y + field.frame.h / 2) }); else await press(field, 'click'); };
+  const into = async (field, second) => { const n = the().native; if (beside && n.clickAt && !second) await n.clickAt({ button: 'left', clicks: 1, x: Math.round(field.frame.x + Math.min(field.frame.w / 2, 120)), y: Math.round(field.frame.y + field.frame.h / 2) }); else await press(field, 'click'); };
   /** Writes this text to this person and sends it. It says "sent" only when the text stood in the field, and then stands in the chat. */
   async function write(place, person, words) {
     const r = await chat(place, person); if (!r.ok) return r; const one1 = String(words).replace(/\s*\n+\s*/g, ' ').trim(); const key = process.platform === 'darwin' ? 'cmd' : 'ctrl'; const inChat = (v) => { const c = openChat(v.elements || [], [person]); return { c, times: c.lines.filter((l) => holds(l, one1)).length }; };
