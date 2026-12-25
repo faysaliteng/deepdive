@@ -1,11 +1,11 @@
 'use strict';
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const path = require('path');
-const { load, compute, figures, page } = require('../scripts/paper'); const ROOT = path.join(__dirname, '..'); const read = (...f) => fs.readFileSync(path.join(ROOT, ...f), 'utf8');
+const { load, compute, figures, page } = require('../scripts/paper'); const ROOT = path.join(__dirname, '..'); const lines = (t) => t.replace(/\r\n/g, '\n'); const read = (...f) => lines(fs.readFileSync(path.join(ROOT, ...f), 'utf8')); // git on Windows writes other line ends
 const D = load(); const C = compute(D); const sum = (a) => a.reduce((x, y) => x + y, 0); const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} and ${b}`);
 
 test('the figures and the abstract on the website are those of the numbers', () => {
-  for (const [f, svg] of Object.entries(figures(D, C))) assert.equal(read('site', 'img', f), svg, `${f}: run node scripts/paper.js`);
-  assert.equal(page(C), read('site', 'paper.html'), 'site/paper.html: run node scripts/paper.js'); assert.ok(!/[{}]/.test(C.abstract));
+  for (const [f, svg] of Object.entries(figures(D, C))) assert.equal(read('site', 'img', f), lines(svg), `${f}: run node scripts/paper.js`);
+  assert.equal(lines(page(C)), read('site', 'paper.html'), 'site/paper.html: run node scripts/paper.js'); assert.ok(!/[{}]/.test(C.abstract));
 });
 
 test('the seconds of the single pages add up to the time of the run, and so do the solved ones', () => {

@@ -50,7 +50,7 @@ test('box: beside a job it is thin glass; it is solid under the mouse, while it 
 });
 
 test('AI and keys: the services stand there by name; one press chooses it and opens the page where its keys are made', () => {
-  const js = app('ui/app.js'); const at = js.indexOf('let allChips'); const code = js.slice(at, js.indexOf('\n}\n', at) + 2); const { SERVICES } = require('../src/services'); const did = []; let shown = [];
+  const js = app('ui/app.js').replace(/\r\n/g, '\n'); const at = js.indexOf('let allChips'); const code = js.slice(at, js.indexOf('\n}\n', at) + 2); const { SERVICES } = require('../src/services'); const did = []; let shown = [];
   const run = new Function('S', '$', 'button', 'choose', 'window', `let picked = false; ${code} return chips;`)({ catalog: SERVICES }, () => ({ replaceChildren: (...x) => { shown = x; }, focus: () => did.push('field') }), (text, f) => ({ text, f }), (id) => did.push(id), { open: (u) => did.push(u) });
   run(); assert.deepStrictEqual(shown.slice(0, 5).map((x) => x.text), ['OpenAI', 'Google Gemini', 'Anthropic', 'OpenRouter', 'DeepSeek']); assert.match(shown[shown.length - 1].text, /^\d+ more$/); const few = shown.length; shown[4].f(); assert.deepStrictEqual(did, ['deepseek', 'https://platform.deepseek.com/api_keys', 'field']);
   shown[shown.length - 1].f(); assert.ok(shown.length > few); const names = shown.map((x) => x.text); assert.strictEqual(new Set(names).size, names.length); assert.strictEqual(names.length, SERVICES.filter((x) => !x.local && !/-chat$/.test(x.id)).length, 'none is left out');

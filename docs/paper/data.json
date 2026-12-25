@@ -1912,5 +1912,16 @@
   "how": "",
   "said": ""
  },
- "duels": { "show": false, "note": "Races against ZeroDive and MiniSkydive on one draw of the random test. Each row: program, version, ai, draw, solved, of, seconds, wrong. Fill 'rows' with both sides of each race, the caption into 'how' (date, conditions), what follows from it into 'said', and set 'show' to true.", "rows": [], "how": "", "said": "" }
+ "duels": {
+    "show": true,
+    "note": "Races against ZeroDive and MiniSkydive on one draw of the random test. Each row: program, version, ai, draw, solved, of, seconds, wrong. Fill 'rows' with both sides of each race, the caption into 'how' (date, conditions), what follows from it into 'said', and set 'show' to true.",
+    "rows": [
+      {"program": "SwoopDive", "version": "0.11", "ai": "DeepSeek V4.1 Flash", "draw": "mini-2", "solved": 24, "of": 26, "seconds": 408.9, "wrong": 17},
+      {"program": "MiniSkydive", "version": "(3979e60)", "ai": "DeepSeek V4.1 Flash", "draw": "mini-2", "solved": 20, "of": 26, "seconds": 588.2, "wrong": 41},
+      {"program": "SwoopDive", "version": "0.11", "ai": "DeepSeek V4.1 Flash", "draw": "zero-4", "solved": 29, "of": 30, "seconds": 476.3, "wrong": 35},
+      {"program": "ZeroDive", "version": "(d40aaa2)", "ai": "DeepSeek V4.1 Flash", "draw": "zero-4", "solved": 11, "of": 16, "seconds": 531.7, "wrong": 30}
+    ],
+    "how": "Two races on the random test, 25 December 2026, one run each, the same draw and the same small AI for both sides of a race. First two rows: macOS, Safari, 26 pages. Last two rows: Windows 11 in a virtual machine, Edge, 30 pages, at most 25 minutes; ZeroDive had come to 16 of them when the time was up.",
+    "said": "An hour before, both races had been run on other draws over a slower service for the same AI: SwoopDive 20 of 26 and MiniSkydive 5 of 23; SwoopDive 24 of 30 and ZeroDive 17 of 30. With a small AI SwoopDive, too, makes far more mistakes than with the large ones above, and one run says little about the next. Of the 19 pages that both had solved on the Mac, MiniSkydive was quicker on five."
+  }
 }

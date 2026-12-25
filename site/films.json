@@ -15,43 +15,117 @@
    "title": "Highlights",
    "width": 1280,
    "height": 720,
-   "seconds": 39.3,
+   "seconds": 52.3,
    "sound": true,
    "made": "0.11.1",
-   "alt": "A lotus flower in deep pink, made in Blender. In front of it stands the order: Make a complex lotus flower.",
-   "caption": "Six real jobs on a Mac, in Blender and in NASA’s Eyes in Safari, cut together and shown much faster. The real time stands beside each order. Music: “Superhero” by Cleyton Kauffman, CC0.",
-   "file": "0afefa85aa",
+   "alt": "An evening lake with a low sun and purple hills, painted with a bristle brush. In front of it stands the order: Paint an evening lake, only with brush strokes.",
+   "caption": "Eight real jobs on a Mac, in Krita, in Blender and in NASA’s Eyes in Safari, cut together and shown much faster. The real time stands beside each order. Music: “Superhero” by Cleyton Kauffman, CC0.",
+   "file": "5a94321b2a",
    "captions": [
     [
      0,
+     "“Paint an evening lake, only with brush strokes.” Krita, real time 9 min 8 s."
+    ],
+    [
+     7.5,
      "“Make a complex lotus flower.” Blender, real time 3 min 15 s."
     ],
     [
-     6.1,
+     13.3,
+     "“Make a page from Leonardo’s notebook.” Krita, real time 7 min 37 s."
+    ],
+    [
+     19.1,
      "“Build a neon city at night.” Blender, real time 3 min 24 s."
     ],
     [
-     11.9,
+     24.9,
      "“Recreate the vase on this photo.” Blender, real time 2 min 36 s."
     ],
     [
-     17.6,
+     30.7,
      "“Build a small tropical island.” Blender, real time 3 min 17 s."
     ],
     [
-     23.4,
+     36.4,
      "“Take me to Saturn.” NASA Eyes in Safari, real time 45 s."
     ],
     [
-     29.2,
+     42.2,
      "“Recreate this old world map.” Blender, real time 3 min 37 s."
     ],
     [
-     35.0,
+     48.0,
      "Say it, and it gets done. Free and open source."
     ]
    ],
    "cut": true
+  },
+  {
+   "id": "lake",
+   "title": "An evening lake in brush strokes",
+   "width": 1280,
+   "height": 800,
+   "seconds": 28.4,
+   "speed": 20,
+   "made": "0.11.1",
+   "alt": "An evening lake with a low sun, purple hills, reeds and pink water lilies, painted with bristle brushes in Krita.",
+   "caption": "<b>“Paint a picture like an impressionist, only with brush strokes: evening over a lake …”</b> Real time 9 min 8 s, 544 steps.",
+   "file": "1f17876384",
+   "captions": [
+    [
+     0,
+     "“Paint like an impressionist, only with brush strokes.” SwoopDive paints it in Krita."
+    ],
+    [
+     26.4,
+     "The finished painting."
+    ]
+   ]
+  },
+  {
+   "id": "leonardo",
+   "title": "A page like Leonardo’s",
+   "width": 1280,
+   "height": 800,
+   "seconds": 29.5,
+   "speed": 16,
+   "made": "0.11.1",
+   "alt": "A flying machine with two ribbed bat wings in thin brown ink on parchment, with construction circles and lines of mirror writing, in Krita.",
+   "caption": "<b>“Make it a page from Leonardo da Vinci’s notebook, drawn by hand …”</b> Real time 7 min 37 s, 315 steps.",
+   "file": "e3cf344382",
+   "captions": [
+    [
+     0,
+     "“Make it a page from Leonardo da Vinci’s notebook.” SwoopDive draws it in Krita, line by line."
+    ],
+    [
+     27.4,
+     "The finished page."
+    ]
+   ]
+  },
+  {
+   "id": "villa",
+   "title": "A modern white villa",
+   "width": 1280,
+   "height": 826,
+   "seconds": 27.3,
+   "speed": 6,
+   "made": "0.11.1",
+   "alt": "A white villa of two storeys with big windows, a wooden terrace, a turquoise pool and trees, in Blender.",
+   "caption": "<b>“Build a modern white villa in Blender.”</b> Real time 2 min 43 s, 291 steps.",
+   "file": "fb4c5e755b",
+   "captions": [
+    [
+     0,
+     "“Build a modern white villa in Blender.” SwoopDive builds it with clicks, drags and keys."
+    ],
+    [
+     25,
+     "The finished villa."
+    ]
+   ]
   },
   {
    "id": "lotus",

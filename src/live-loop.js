@@ -47,7 +47,7 @@ const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
 const { signsIn, padOf, isCalculator } = require('./keypad');
-const { floorCategory, mentions, neverWords, words, nearCheck } = require('./gate'); const sending = require('./sending'); const stray = require('./stray'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
+const { floorCategory, mentions, neverWords, words, nearCheck, isBrowser } = require('./gate'); const sending = require('./sending'); const stray = require('./stray'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
 const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides'); const exact = require('./named');
@@ -1046,7 +1046,9 @@ function createLiveLoop(deps = {}) {
       const byName = (call.name === 'click' || call.name === 'point' || call.name === 'yours' || (call.name === 'react' && a.when === 'armed' && !a.combo) || (call.name === 'drag' && (a.value != null || a.onto != null || a.x2 != null))) && a.x == null && a.y == null ? String(a.name || a.target || '').trim() : ''; // found in the app's own list of controls, not in a picture
       const needsFrame = (!byName || (call.name === 'drag' && (a.x2 != null || Array.isArray(a.path)))) && ['click', 'drag', 'type', 'key', 'scroll', 'confirm', 'react', 'turn'].includes(call.name); // a named thing that is let go at a point needs the picture of that point
       // Stale: the frame the command was based on is older than the user's last own input, or than SwoopDive's own last action.
-      if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || fid < r.minFrame)) {
+      // A plain key goes where the keyboard is, not to a place in a picture: when nothing was done since that picture but a key that was made ready, it is as good as before.
+      const same1 = call.name === 'key' && r.fired && r.fired.min === r.minFrame && fid >= r.fired.was && !/\+|^(?:return|enter|delete|backspace|forwarddelete)$/i.test(String(a.combo || '').trim());
+      if (needsFrame && (!fr || fr.asOf <= r.lastUserInputAt || (fid < r.minFrame && !same1))) {
         r.timing.nacks++;
         const why = !fr ? 'unknown frame' : fr.asOf <= r.lastUserInputAt ? 'user input since' : 'action since';
         log({ kind: 'nack', cmd: safe, frameId: fid, why });
@@ -1080,7 +1082,9 @@ function createLiveLoop(deps = {}) {
               // It is to go away, and nothing at all moves: it does not go by itself. Something has to be done first.
               if (a.gone && !again && now() - t1 >= 3000) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 3000) { still = true; r.waitedFor = want; break; } }
               // Something else came than was waited for, and it rests: who asked has to look at that, not at the clock.
-              const v = said(); if (first == null) first = v; if (v !== last) { last = v; since = now(); fresh = prior.size > 0 && [...wordsNow()].some((x) => !prior.has(x)); } if (!a.gone && !slow && (v !== first || fresh) && now() - since >= 1000) { other = true; break; }
+              const v = said(); if (first == null) first = v; if (v !== last) { last = v; since = now(); fresh = prior.size > 0 && [...wordsNow()].some((x) => !prior.has(x)); } // A page that has nothing on it yet is no answer: it is still being fetched, and its words count from the moment they come.
+              const empty = emptyPage(r.lastView && r.lastView.v, r.appInfo); if (empty) since = now();
+              if (!a.gone && !slow && (v !== first || fresh) && now() - since >= 1000) { other = true; break; }
               // Where nothing at all moves, nothing is on its way: that is told soon. Whoever asks for the same words once more waits the whole time.
               if (!a.gone && !slow && !again && now() - t1 >= 2200) { const st = await watcher.status(); if (st && Number.isFinite(st.stillMs) && st.stillMs >= 2200) { still = true; r.waitedFor = want; break; } }
               // Something moves all the time, but no word has changed: a ball that rolls on brings no words.
@@ -1632,7 +1636,7 @@ function createLiveLoop(deps = {}) {
       } catch (e) {
         log({ kind: 'action_error', cmd: safe, code: (e && e.code) || 'error', error: String(e && e.message || e).slice(0, 200) });
         return finish({ ok: false, reason: String(e && e.message || e).slice(0, 160), under });
-      } finally { r.actions++; r.wordsWere = wordsNow(); r.minFrame = r.seq + 1; r.verified = false; r.nudges = 0; r.waits = 0; r.looks = 0; }
+      } finally { r.actions++; r.wordsWere = wordsNow(); r.fired = null; r.minFrame = r.seq + 1; r.verified = false; r.nudges = 0; r.waits = 0; r.looks = 0; }
     }
 
     /**
@@ -1705,12 +1709,14 @@ function createLiveLoop(deps = {}) {
       seen.all.set(id, { key, pt, what: key ? `key ${key}` : `click ${el && el.label ? JSON.stringify(el.label.slice(0, 40)) : `${pt.x} ${pt.y}`}`, at: `${to.x} ${to.y}`, under }); if (!seen.runs) seen.runs = (async () => {
         for (;;) {
           await sleep(40); if (!stillGood() || r.paused || r.lookouts !== seen) { await native.spots.clear().catch(() => null); break; } const st = await native.spots.status(seen.after).catch(() => null); if (!st || st.ok === false) break;
-          for (const d of st.done || []) { seen.after = Math.max(seen.after, d.n || 0); const x = seen.all.get(d.id); if (!x) continue; if (d.ok) { if (x.pt && !x.key) cursor(x.pt.x, x.pt.y, '', true); pulse(); r.actedAt = now(); r.minFrame = r.seq + 1; r.actions++; try { audit({ actor: 'swoopdive', runId: r.runId, action: x.what, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { await native.spots.clear().catch(() => null); } } seen.news.push({ what: x.what, at: x.at, ok: d.ok, why: d.why || '', when: d.at }); log({ kind: 'lookout', what: x.what, ok: d.ok, lagMs: d.lagMs }); }
+          for (const d of st.done || []) { seen.after = Math.max(seen.after, d.n || 0); const x = seen.all.get(d.id); if (!x) continue; if (d.ok) { if (x.pt && !x.key) cursor(x.pt.x, x.pt.y, '', true); pulse(); wentOff(!!x.key); try { audit({ actor: 'swoopdive', runId: r.runId, action: x.what, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { await native.spots.clear().catch(() => null); } } seen.news.push({ what: x.what, at: x.at, ok: d.ok, why: d.why || '', when: d.at }); log({ kind: 'lookout', what: x.what, ok: d.ok, lagMs: d.lagMs }); }
           if (!st.on) break;
         }
         if (r.lookouts === seen) seen.runs = null;
       })(); return { ok: true, via: 'arm', under, note: 'It is watched.' };
     }
+    /** Something made ready was done. `key`: only a key, so what the model saw before still holds for the next key. */
+    function wentOff(key) { const was = r.fired && r.fired.min === r.minFrame ? r.fired.was : r.minFrame; r.actedAt = now(); r.minFrame = r.seq + 1; r.fired = key ? { min: r.minFrame, was } : null; r.actions++; }
     /** What was made ready and went off by itself since this was asked last. */
     r.wentOff = () => (r.lookouts ? r.lookouts.news.splice(0) : []); r.unready = () => { if (r.armed) r.armed.clear(); const x = r.lookouts; r.lookouts = null; if (x && native.spots) return native.spots.clear().catch(() => null); return null; };
     /** What was on the screen so many ms ago, and what stood there before it: for words that are spoken while it changes. Password fields are black in it, where they are and where they were. */
@@ -1727,7 +1733,7 @@ function createLiveLoop(deps = {}) {
       if (x.chased) { const f = await pursue({ ...x.chased, use: String(id) }, { under: x.under, waits: false }); return f.ok ? { ok: true, ms: now() - t0 } : null; } if (x.pt && !x.combo) await release();
       if (x.pt && x.label) { const h = elFromHit(await elementAt(x.pt)); if (!h || h.label !== x.label || h.kind !== x.kind) return null; } if (!stillGood() || r.paused) return null;
       try { audit({ actor: 'swoopdive', runId: r.runId, action: x.combo ? `key ${x.combo}` : `click ${x.pt.x} ${x.pt.y}`, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { return null; }
-      if (x.pt) cursor(x.pt.x, x.pt.y, '', true); pulse(); if (x.combo) await native.key({ combo: x.combo, pid }); else await native.clickAt({ x: x.pt.x, y: x.pt.y, pid }); r.actedAt = now(); r.minFrame = r.seq + 1; r.actions++; log({ kind: 'armed_done', ms: now() - t0 }); return { ok: true, ms: now() - t0 };
+      if (x.pt) cursor(x.pt.x, x.pt.y, '', true); pulse(); if (x.combo) await native.key({ combo: x.combo, pid }); else await native.clickAt({ x: x.pt.x, y: x.pt.y, pid }); wentOff(!!x.combo); log({ kind: 'armed_done', ms: now() - t0 }); return { ok: true, ms: now() - t0 };
     };
     async function reflex(a, { pt, to, fr, appInfo, under, el }) {
       if (a.when === 'armed') return arm(a, { pt, to, el, appInfo, under, fr }); if (a.when === 'follow' && a.rest === true && purse && purse.typed()) return { ok: false, reason: CARD_STANDS, under }; if (a.when === 'follow') return pursue(chase(a, { pt, fr, appInfo }), { under, waits: a.rest === true });
@@ -2088,6 +2094,11 @@ const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).f
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
 /** The button that leaves a browser's question unanswered. */
+/** A browser whose page has no thing with words on it: white, while the page is on its way. */
+function emptyPage(v, app) {
+  if (!isBrowser(app)) return false; const all = ((v && v.snapshot) || {}).elements || []; const page = all.filter((e) => /^(web area|document)$/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150).sort((a, b) => b.frame.w * b.frame.h - a.frame.w * a.frame.h)[0];
+  return !!page && !all.some((e) => e !== page && e.center && String(e.label || e.value || '').trim() && !/^(web area|document|window)$/.test(e.kind) && e.center.x >= page.frame.x && e.center.x <= page.frame.x + page.frame.w && e.center.y >= page.frame.y && e.center.y <= page.frame.y + page.frame.h);
+}
 const SURFACE = /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/;
 /** The same said otherwise, and the cross of the small window. */
 const NO_THANKS = /^(?:no,? thanks?|nein,? danke|non,? merci|no,? gracias|não,? obrigado|no,? grazie|nee,? (?:bedankt|dank je)|nej,? tack|nej,? tak|nei,? takk|nie,? dziękuję|нет,? спасибо|hayır,? teşekkürler|いいえ|不用了|不用,? ?谢谢|아니요|아니오|नहीं,? धन्यवाद|না,? ধন্যবাদ|لا,? شكر[اً]*)$/i;
