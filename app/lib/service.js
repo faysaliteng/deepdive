@@ -36,7 +36,7 @@ function createService(o) {
   const toRead = (why) => { const t = String(why || '').replace(/\s+/g, ' ').replace(/^Step \d+ of \d+[^:]*: /, '').replace(/^Not done(?: yet)?: /, '').replace(/\.?\s*Picture \d+, .*$/, '').trim(); return /^The user wants to be asked before anything is/.test(t) ? { held: true, why: 'waits for your yes' } : { why: t.split(';')[0].slice(0, 120) }; };
   const { core, tools, store, emit: out1 = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
   let silent = null; /* the user is in a call: { at } */ let agent = null; let made = ''; let busy = null; let quickTools = null; let quickFor = ''; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0;
-  let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform });
+  let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform, desktopFiles: core.desktopFiles });
   const badge = o.badge || tools.createBadge();
   /**
    * The raw log: `jot(kind, { text, ok, why, … })` from every part of the app. What belongs to the running job gets its number. Words that were heard without the name are not noted

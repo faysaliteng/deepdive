@@ -4,7 +4,7 @@
  * tells what is done, what is being done and what comes next; the field, the microphone and Stop stand at its top, where they stay while
  * the list grows. When the work is over it is the bar again, in its old place, with what came of it. Nothing of it is kept.
  */
-const $ = (id) => document.getElementById(id); const api = window.swoopdive;
+const $ = (id) => document.getElementById(id); const api = window.swoopdive; if (new URLSearchParams(location.search).get('glass') === 'solid') document.documentElement.classList.add('solid'); // a desktop on which nothing can be see-through
 const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'Not allowed', handover: 'Your turn', asked: 'It has a question', max_turns: 'Out of time' };
 const LAST = 6; const QUIET = 30000; let t0 = 0; let tick = 0; let n = 0; let working = false; let steers = false; let talking = false; let writing = false; let typed = false; let rest = 0; let voiceOn = false; let ears = false; let name = 'SwoopDive'; let clears = 0; let heard = ''; let done = ''; let rests = false; let pauseKey = ''; let auto = false; let calm = false; let aloud = false; let mic = {};
 const two = (x) => String(x).padStart(2, '0'); const took = (ms, whole = false) => { const s = Math.floor(ms / 1000); return s < 60 ? `${s < 10 && !whole ? (Math.floor(ms / 100) / 10).toFixed(1) : s} s` : s < 3600 ? `${Math.floor(s / 60)}:${two(s % 60)} min` : `${Math.floor(s / 3600)}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)} h`; };
@@ -161,6 +161,7 @@ async function look() {
   gifts.show(s.files || {}); if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint(); const [a, b] = await Promise.all(['standby', 'watch'].map((op) => api.call(op, { action: 'state' }))); if (a && a.config) standing({ on: a.on, until: a.config.until, first: true }); if (b && b.phase) watching(b); const p = await api.call('schedule', { action: 'state' }); if (p && p.ok) planned(p.show);
 }
 api.on((e) => {
+  if (e.kind === 'fade') { document.documentElement.classList.toggle('fades', !!e.on); return; }
   if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); return; }
   if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }

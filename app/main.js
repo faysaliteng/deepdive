@@ -16,6 +16,7 @@ const testFile = !app.isPackaged && process.env.SWOOPDIVE_APP_TEST; // drives th
 if (!app.isPackaged && process.env.SWOOPDIVE_APP_DATA) app.setPath('userData', process.env.SWOOPDIVE_APP_DATA);
 const sealedAs = testFile ? '' : require('./lib/moved').takeAlong(app.getPath('userData'));
 require('./lib/hear-window').early(app);
+const linux = process.platform === 'linux' ? require('./lib/linux') : null; const mcpOnly = !!linux && linux.handOver(app, CORE); const again = linux && !mcpOnly && linux.early(app); // again: how it has to be started to be able to work on this desktop
 app.setName(sealedAs || 'SwoopDive'); // the Keychain looks for the key under the name the app has before it is ready
 require('./lib/peek').register(protocol);
 if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdive');
@@ -43,12 +44,14 @@ function makeWindow() {
  * next. It takes the keyboard only while the user writes in it, and it is not in SwoopDive's own pictures (on a Mac by the app's name, on Windows by the window itself).
  */
 function makeBox() {
-  box = new BrowserWindow({ width: WIDE.bar, height: tall, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
-  box.setAlwaysOnTop(true, 'pop-up-menu'); /* above every window, menus and full-screen apps too; only SwoopDive's own pointer goes over it */ if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else box.setContentProtection(true);
-  secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'));
+  box = new BrowserWindow({ width: WIDE.bar, height: tall, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : linux ? { type: 'toolbar', focusable: true, transparent: seeThrough, ...(seeThrough ? {} : { backgroundColor: '#0a2650' }) } : {}), webPreferences: prefs });
+  box.setAlwaysOnTop(true, 'pop-up-menu'); /* above every window, menus and full-screen apps too; only SwoopDive's own pointer goes over it */ if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else if (linux) box.setVisibleOnAllWorkspaces(true); else box.setContentProtection(true);
+  secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'), linux && !seeThrough ? { query: { glass: 'solid' } } : {}); keysFor(false); if (linux) box.setOpacity = (n) => toBoxWindow({ kind: 'fade', on: n < 1 }); // on Linux Electron has no such thing: the page does it
   box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
   box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref();
 }
+/** May the floating window have the keyboard? Only while the user writes in it. On Linux Electron cannot change that for a window that is there; the helper tells the window manager. */
+function keysFor(on, then = () => {}) { if (!linux) { box.setFocusable(on); then(); return null; } return linux.windowHint(CORE, linux.idOf(box.getNativeWindowHandle()), on ? 'keys' : 'nokeys').then(() => { if (!box.isDestroyed()) then(); }); }
 /** Now and then Windows lays an ordinary window over one that is on top of everything, and leaves it there. So it is said again as long as the box is seen; not while the user writes in it: the small window for Chinese or Japanese letters lies over the field. */
 function stayOnTop() { if (box && !box.isDestroyed() && box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
 const WIDE = { bar: 580, box: 420, ask: 860 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 148; let gliding = 0; let turning = null;
@@ -95,14 +98,14 @@ function become(kind) {
 let asked = false; let stood = false;
 function askLoud(on) {
   if (on === asked || box.isDestroyed()) return;
-  if (on) { stood = box.isVisible(); clearTimeout(hiding); clearTimeout(turning); if (writes) write(false, true); letDrop(); solid(); asked = true; become('ask'); box.setFocusable(true); box.focus(); return; }
-  asked = false; box.setFocusable(false); become(service.busy() ? 'box' : 'bar'); if (!stood) hideSoon(8000); if (!win.isVisible()) handBack();
+  if (on) { stood = box.isVisible(); clearTimeout(hiding); clearTimeout(turning); if (writes) write(false, true); letDrop(); solid(); asked = true; become('ask'); keysFor(true, () => box.focus()); return; }
+  asked = false; keysFor(false); become(service.busy() ? 'box' : 'bar'); if (!stood) hideSoon(8000); if (!win.isVisible()) handBack();
 }
 /** The user wants to write: first SwoopDive's hands rest, then the keyboard goes there, so nothing it types can land in it. Afterwards the app they were in has the keyboard again. `gone`: they went to another window themselves. */
 async function write(on, gone = false) {
   if (on === writes || (on && asked)) return; writes = on;
-  if (on) { clearTimeout(hiding); await service.writing(true); if (!writes || box.isDestroyed()) return; wroteAt = Date.now(); box.setFocusable(true); box.focus(); toBoxWindow({ kind: 'bar', write: true }); return; }
-  if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !gone && box.isVisible(); if (back0) box.hide(); box.setFocusable(false); if (back0) box.showInactive(); if (!gone && !win.isVisible()) await handBack(); }
+  if (on) { clearTimeout(hiding); await service.writing(true); if (!writes || box.isDestroyed()) return; wroteAt = Date.now(); const may = keysFor(true, () => box.focus()); if (may) await may; toBoxWindow({ kind: 'bar', write: true }); return; }
+  if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !gone && box.isVisible(); if (back0) box.hide(); const may = keysFor(false, () => { if (back0) box.showInactive(); }); if (may) await may; if (!gone && !win.isVisible()) await handBack(); }
   await service.writing(false); if (!service.busy()) hideSoon(8000);
 }
 function toBox(e) {
@@ -190,6 +193,7 @@ async function away() {
 /** The window comes back when the job was started there; otherwise the bar tells what came of it. */
 function back() { if (wasVisible && asker === 'win') { if (win.isMinimized()) win.restore(); win.showInactive(); } }
 
+const desk = linux && linux.createAccess({ core: CORE }); let seeThrough = false; // what this Linux desktop lets us do; can windows be see-through
 const { controlName } = require('./lib/permission-names');
 const PANES = { screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', control: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility', mic: mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone' : 'ms-settings:privacy-microphone' };
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
@@ -202,13 +206,14 @@ function micSwitch() {
     return s === 'granted' ? send(true) : voice.micFailed('macOS does not let SwoopDive use the microphone. Turn it on in System Settings, Privacy & Security, Microphone.');
   };
 }
-const micLine = () => (voice && voice.on() ? [{ id: 'mic', name: 'Microphone', needed: false, on: systemPreferences.getMediaAccessStatus('microphone') === 'granted', why: 'Lets SwoopDive hear you while you talk to it. The sound stays on this computer.' }] : []);
+const micLine = () => (voice && voice.on() ? [{ id: 'mic', name: 'Microphone', needed: false, on: !!linux || systemPreferences.getMediaAccessStatus('microphone') === 'granted', why: 'Lets SwoopDive hear you while you talk to it. The sound stays on this computer.' }] : []);
 const access = {
   list: () => [...(mac ? [
     { id: 'control', name: controlName(process.getSystemVersion()), needed: true, on: systemPreferences.isTrustedAccessibilityClient(false), why: 'Lets SwoopDive use the mouse and keyboard.' },
     { id: 'screen', name: 'Screen Recording', needed: true, on: systemPreferences.getMediaAccessStatus('screen') === 'granted', why: 'Lets SwoopDive see the screen while a job runs. macOS may ask you to quit and reopen the app.' },
-  ] : [{ id: 'none', name: 'Windows', needed: false, on: true, why: 'Windows needs no permission. Programs that run as administrator do not take clicks from SwoopDive.' }]), ...micLine()],
+  ] : linux ? desk.list() : [{ id: 'none', name: 'Windows', needed: false, on: true, why: 'Windows needs no permission. Programs that run as administrator do not take clicks from SwoopDive.' }]), ...micLine()],
   open: (id) => {
+    if (linux) { const x = desk.list().find((a) => a.id === id); if (x && x.line) clipboard.writeText(x.line); return; }
     if (!PANES[id] || (!mac && id !== 'mic')) return;
     if (id === 'mic') { if (mac && systemPreferences.getMediaAccessStatus('microphone') === 'not-determined') systemPreferences.askForMediaAccess('microphone').catch(() => {}); else shell.openExternal(PANES.mic); return; }
     if (id === 'control') systemPreferences.isTrustedAccessibilityClient(true); else require('electron').desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => {}); // so the app is in the list
@@ -228,7 +233,7 @@ function setKeys(s = store.settings()) {
 function onSettings(s, before) {
   if (Object.keys(KEYS).some((k) => s[k] !== before[k])) { const error = setKeys(s); if (error) { setKeys(before); return { error }; } }
   if (awake) awake.choose(s.awake);
-  if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
+  if (s.openAtLogin !== before.openAtLogin && app.isPackaged && linux) { try { linux.openAtLogin(s.openAtLogin); } catch (e) { return { error: `It could not be set: ${String((e && e.message) || e).slice(0, 160)}` }; } } else if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
   if (voice && ['voice', 'voiceModel', 'voiceLanguage', 'voiceWake', 'voiceOnly', 'callName'].some((k) => s[k] !== before[k])) voice.apply();
   if (s.box !== before.box && service.busy()) become('box'); if (s.boxStays !== before.boxStays && !service.busy()) { if (s.boxStays) showBar(true); else hideBar(); }
   menus(); return null;
@@ -273,12 +278,12 @@ function menus() {
 function cipher() {
   try {
     // macOS asks for the password when another copy of the app wants the key it made: so it is not touched before there is something to read or to save.
-    if (!mac && !safeStorage.isEncryptionAvailable()) return null;
+    if (linux ? linux.unsafe(safeStorage) : !mac && !safeStorage.isEncryptionAvailable()) return null;
     return { encrypt: (s) => safeStorage.encryptString(String(s)).toString('base64'), decrypt: (b) => safeStorage.decryptString(Buffer.from(String(b), 'base64')) };
   } catch (_) { return null; }
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (mcpOnly) { /* another program does the work */ } else if (again) { app.relaunch(again); app.exit(0); } else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (service) open(); }); app.on('activate', () => { if (win && service && !service.busy()) open(); });
   app.on('window-all-closed', () => {});
@@ -305,9 +310,9 @@ else {
       hear: hears.line('facts'), reader, core: require(CORE), store, shop: SHOP, cipher: seal, dir, peek: require('./lib/peek').createPeek({ BrowserWindow, session, nativeImage }), emit: tell, away, back, makeWay, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
-      entry: { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
+      entry: (linux && linux.entry()) || { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
     });
-    service.begin({ version: app.getVersion(), system: `${mac ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform} ${process.getSystemVersion()}` });
+    service.begin({ version: app.getVersion(), system: linux ? linux.systemName() : `${mac ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform} ${process.getSystemVersion()}` });
     app.on('child-process-gone', (_e, d) => { if (!quitting && !['clean-exit', 'killed'].includes(d.reason)) service.log('helper', { text: `A part of SwoopDive ended by itself: ${d.name || d.type}`, ok: false, why: d.reason, code: d.exitCode }); });
     voice = createVoice({
       mouth, reader, one,
@@ -338,10 +343,11 @@ else {
       if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); // the window only: the floating bar is stopped above
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
-      if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages() } : s));
+      if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
       return service.call(op, payload);
     });
     if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's
+    if (linux) { await Promise.race([desk.look(), new Promise((r) => setTimeout(r, 3000))]); seeThrough = !!(desk.last() && desk.last().composited); }
     nativeTheme.themeSource = 'dark'; makeWindow(); makeBox();
     const icon = nativeImage.createFromPath(path.join(__dirname, 'ui', mac ? 'trayTemplate.png' : 'tray.png'));
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', () => open()); }
