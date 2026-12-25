@@ -700,7 +700,7 @@ Also off until you turn it on, under *Settings, SwoopDive talks back*: never, wh
 - **Ten natural voices**, five female and five male, in 31 languages: Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian,
   Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
 - **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there.
-- **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads, if your system has one for that language.
+- **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads, if your system has one for that language. If it has none, SwoopDive tells you so once and shows its answers in writing.
 - **It is a computer's voice, not a person's.** The voices are Supertonic 3 by Supertone, under the Open RAIL-M licence. It forbids, among other things, to deceive or harass people with them or to pretend to be somebody without their consent. The app shows that before the download, and the
   whole text is in [app/licenses](app/licenses/supertonic-3-openrail-m.txt).
 

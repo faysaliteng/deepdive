@@ -4,7 +4,7 @@
  * is carried out as soon as the line ends. No functions, so every model that can write can work, and a question is a
  * sixth as long. The screen is there with the very first question: the job starts at once, without asking what to look at.
  */
-const { returns } = require('./habits'); const { strange } = require('./addresses');
+const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
 const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
 const { wanted } = require('./marks');
@@ -58,7 +58,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, fil
   let sawIt = ''; const lost = (r) => misses > 0 && r.isError && /can be clicked in the front window|is there \d+ times/.test(split(r).said);
   const poor = (r) => { const fresh = !!r.unseen && r.unseen !== sawIt; if (r.unseen) sawIt = r.unseen; return !r.screen || !r.rich || r.look || misses > 1 || fresh || lost(r); };
   const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.');
-  const foreign = strange(); foreign.said([text, context, memory && memory.told, ...(mine.words || [])]); foreign.shown(first.screen, split(first).said);
+  const foreign = strange(); foreign.said([text, context, memory && memory.told, ...(mine.words || [])]); foreign.shown(first.screen, split(first).said); const places = createPlaces(); places.told(first.screen, true);
   { mine.heard = () => { if (t.spoke) t.spoke(); }; const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); talk.told({ said: '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
   // "Scroll down", "next tab", "open Notes": nobody has to think about that, so no AI is asked. What brings nothing, or does not fit here, goes to the AI like any other job.
   const said0 = t.where && !(files && files.own) && !mine.words.length ? meant(text) : null; const want = said0 && !(context && said0.edit) && !/NOTFORME/.test(context) ? said0 : null; const near = want && await Promise.race([t.where(), new Promise((r) => { const w = setTimeout(r, 900, null); mine.stop.signal.addEventListener('abort', () => { clearTimeout(w); r(null); }, { once: true }); })]).catch(() => null); const straight = want && stepsFor(want, near); if (mine.stopped) return end('stopped', 'You stopped it.');
@@ -70,7 +70,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, fil
     talk.told({ said: `(Done already, without you: ${straight.slice(0, n).map(describe).join(', ') || 'nothing'}.${undone ? ` Then: ${plain(said)}` : moved ? '' : silent ? ' That shows nothing on the screen; it is done.' : ' Nothing on the screen is different after it.'} Go on from there.)`, screen: r.screen || '', whole: r.whole }, null, mine.words.splice(0));
   }
   // What came up while an answer was on its way that still holds is told together with what came of that answer.
-  let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); foreign.said(words); if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
+  let late = null; const tell = (o, pic, words) => { foreign.shown(o.screen, o.said); places.told(o.screen, o.whole); foreign.said(words); if (late && !o.whole) o = { ...o, screen: [late.screen, o.screen].filter(Boolean).join('\n\n') }; late = null; if (o.whole) talk.hard = false; talk.told(o, pic, words); };
   let slowest = 700; // how long this place takes until something new is there after the last line; learned on the way
   const walked = []; let hinted = false; let noted = 0; let idle = 0; let mute = 0; let waited = 0; let same = 0; let before = ''; let turned = 0; let offered = false; let stops = 0; let claimed = ''; let unmet = null; let doubts = 0; let repeated = false; let pressed = ''; let echo = 0; let marked = 0; let taught = false; let written = false; const many = wanted(text); let urged = -1; // how many things of a job over many are done, how many were asked for
   const show = (r, said, words = [], look = false) => { const { pic } = split(r); tell({ said, screen: r.screen || '', whole: r.whole }, sees && pic && (look || poor(r)) ? pic : null, words); };
@@ -85,7 +85,7 @@ async function lineJob({ ask, f, t, text, context = '', memory = null, mine, fil
     const tells = () => { for (const x of reader.tells.splice(0)) { talked++; onEvent({ kind: 'say', text: x }); } }; let talked = 0;
     const hush = () => { if (reader.quiet && !mine.hushed) { mine.hushed = true; onEvent({ kind: 'quiet' }); } if (reader.facts && !mine.facts) { mine.facts = true; onEvent({ kind: 'facts_on' }); } if (reader.asks) onEvent({ kind: 'asks', what: reader.asks }); };
     let sent = 0; cut1 = null; let t1 = now(); let gate = null; let clear = !t.news;
-    const push = () => { agreed(); if (!clear) return; for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); mine.touched = true; t1 = now(); } live.push(reader.steps[sent]); } };
+    const push = () => { agreed(); if (!clear) return; for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); mine.touched = true; t1 = now(); } places.note(reader.steps[sent]); live.push(reader.steps[sent]); } };
     // While the model thinks the screen goes on. When it becomes another one before the first line is there, that answer is about something that
     // has been: it is let go and asked for anew, with what is new. As soon as a line is there nobody looks any more.
     const cut = new AbortController(); const off = () => cut.abort(); mine.stop.signal.addEventListener('abort', off, { once: true }); if (mine.stop.signal.aborted) cut.abort();

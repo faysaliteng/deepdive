@@ -52,6 +52,11 @@ function makeBox() {
 const WIDE = { bar: 580, box: 420, ask: 860 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 148; let gliding = 0; let turning = null;
 const GAP = 56; const FULL = 560; // half an inch to the edge; the height of the box with a full list, by which it stands in the middle: so its top, with the field, stays where it is while the list grows
 const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); };
+const mute = new Set();
+/** The user waits for a voice that never comes: said once for each language, in the bar and in the window. */
+function voiceless(lang) {
+  if (mute.has(lang) || !/^[a-z]{2,3}$/.test(lang)) return; mute.add(lang); const e = { kind: 'voiceless', text: require('./lib/mouth').noVoice(lang) }; toBoxWindow(e); if (win && !win.isDestroyed()) win.webContents.send('event', e);
+}
 const toBoxWindow = (e) => { if (box && !box.isDestroyed()) box.webContents.send('event', e); };
 /** Where it stands: the box at the right in the middle, the bar at the lower edge, where it covers least; or where the user put it. */
 function spotFor(kind) {
@@ -287,7 +292,7 @@ else {
       spawn: ears,
     });
     const talk = {
-      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micClosed: () => { if (closedMic) closedMic(); }, micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) { toBoxWindow({ kind: 'talks', on: false }); hears.own(false); } return voice.spoken(p.text || ''); },
+      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micClosed: () => { if (closedMic) closedMic(); }, micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) { toBoxWindow({ kind: 'talks', on: false }); hears.own(false); } if (p.none) voiceless(String(p.none)); return voice.spoken(p.text || ''); },
       getModel: (p) => voice.get(String(p.id), { calls: !!p.calls }), stopGet: () => voice.stopGet(), dropModel: (p) => voice.drop(String(p.id)), teach: () => voice.teach(), stopTeach: () => voice.stopTeach(), forgetVoice: () => voice.forgetVoice(), sampleVoice: () => voice.sample(),
     };
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });

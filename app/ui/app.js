@@ -178,6 +178,7 @@ function event(e) {
   if (e.kind === 'voice_teach') return lesson(e);
   if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
   if (e.kind === 'voice_text' && e.from === 'win') { const box = S && S.busy ? $('steer') : $('task'); box.value = e.text; box.focus(); return undefined; }
+  if (e.kind === 'voiceless') { note(e.text); return undefined; }
   if (e.kind === 'memory') return refresh();
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }
@@ -207,7 +208,9 @@ async function mic(on) {
 }
 /** The system's own voices only: nothing that is read aloud leaves the computer. */
 function speak({ text, lang }) {
-  const u = new SpeechSynthesisUtterance(text); u.lang = lang; const own = speechSynthesis.getVoices().filter((v) => v.localService && v.lang.toLowerCase().startsWith(lang)); u.voice = own.find((v) => v.default) || own[0] || null;
+  const all = speechSynthesis.getVoices(); const kin = lang === 'no' ? ['no', 'nb', 'nn'] : [lang]; const own = all.filter((v) => v.localService && kin.includes(v.lang.toLowerCase().split(/[-_]/)[0]));
+  if (all.length && !own.length) { quietAgain(); api.call('speaking', { text: '', none: lang }); return; } // another language's voice would stay silent or spell it out
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.voice = own.find((v) => v.default) || own[0] || null;
   u.onend = u.onerror = () => { if (!speechSynthesis.pending) { quietAgain(); api.call('speaking', { text: '' }); } }; speechSynthesis.speak(u);
 }
 /** The natural voices come as sound, sentence by sentence, and are played one right after the other. */

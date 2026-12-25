@@ -155,6 +155,7 @@ api.on((e) => {
   if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); write(true); return; }
   if (e.kind === 'voice_did') { if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
   if (e.kind === 'files') { gifts.show(e); return; }
+  if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
   if (e.kind === 'sends') { sending(e.sends); return; }
   if (e.kind === 'facts') { facts(e); return; }
   if (e.kind === 'talks' || e.kind === 'speak' || e.kind === 'hush') { aloud = e.kind === 'speak' || (e.kind === 'talks' && !!e.on); ring(); return; }

@@ -114,10 +114,14 @@ test('driver: a service that has no room for a moment is asked again; one that s
   assert.deepStrictEqual(await run(4), ['done', 5]); const [status, n] = await run(99); assert.strictEqual(status, 'failed'); assert.ok(n < 25, String(n));
 });
 
-const { asLines, asWay, wayOf, likeIt } = require('../src/habits');
+const { asLines, asWay, wayOf, likeIt, createPlaces, settled } = require('../src/habits');
 test('habits: a way that worked is told in the hand language, and reads back as the same steps', () => {
   const lines = ['open Notes', 'fill Title = Milk for Kim', 'on Bold', 'if Save password: click Not now', 'until Finished: click Next', 'type hello\\n', 'key cmd+s', 'wait Saved']; const steps = lines.flatMap((l) => readLine(l).steps);
   const way = wayOf(steps, 'write a note Milk for Kim, hello'); assert.deepStrictEqual(asLines(way), lines); assert.strictEqual(wayOf([{ action: 'click', name: 'Go' }, { action: 'type', password: 'saved' }], 'x'), null, 'nothing of a job with a password');
+  const places = createPlaces(); places.told('Controls:\n"Speakers" menu item 514,361\n"Name of the film" field = "Our Summer" 208,287\n"Open" button 10,10\n"Open" button 10,40\n"Lena Brandt: Boat trip" link 535,233 (selected)');
+  const at = (x, y) => { const s = { action: 'click', x, y }; places.note(s); return s; }; const byPlace = at(514, 361); assert.deepStrictEqual(asLines(wayOf([byPlace, at(535, 233), at(208, 287)], 'x')), ['click Speakers', 'click Lena Brandt: Boat trip', 'click Name of the film']); assert.strictEqual(JSON.stringify(byPlace), '{"action":"click","x":514,"y":361}', 'the click itself stays one by place');
+  for (const s of [at(10, 40), at(7, 7)]) assert.strictEqual(wayOf([s], 'x'), null, 'two of that name, or nothing known there'); places.told('"Next" button 514,361', true); assert.deepStrictEqual([asLines(wayOf([at(514, 361)], 'x')), wayOf([at(535, 233)], 'x')], [['click Next'], null], 'a new screen: what was before counts no more');
+  assert.deepStrictEqual(['Done.', 'It is written. Shall I send it?', 'Mute was on, I turned it off; shall I switch the output as well?', 'Which Anna?'].map(settled), [true, true, false, false], 'a job that left the rest open did not go well');
   const secret = asLines(wayOf(readLine('fill Card = 4111').steps, 'fill in my card')); assert.deepStrictEqual(secret, ['fill Card = …'], 'what the user did not say stays out');
   assert.match(asWay(likeIt('write a new note with the title Bread, save it and wait', [{ task: 'write a new note with the title Milk, save it and wait', app: 'Notes', way }])), /in Notes, with these lines:\nopen Notes\nfill Title/); assert.strictEqual(asWay(null), '');
 });
