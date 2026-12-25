@@ -5,7 +5,7 @@
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
-**[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and on Windows.** Say it or write it, and SwoopDive does it: in your apps and
+**[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and Windows, and new [on Linux](#on-linux).** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go, with a pointer of its own beside yours. And you choose the AI.
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
@@ -535,7 +535,7 @@ The same care is needed as above: our jobs, our program, one run each.
 
 | | SwoopDive | [OpenSky](https://github.com/saadkamal/opensky) | [Freefall](https://github.com/walidboulanouar/freefall) | [Cua Driver](https://github.com/trycua/cua) | [localdive](https://github.com/EschatiaLabs/localdive) | [Stormrider](https://github.com/makersradar/stormrider-mcp) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Systems | macOS, Windows | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
+| Systems | macOS, Windows; Linux with X11, new | macOS, Windows, Linux | macOS; Windows and Linux as preview | macOS, Windows, Linux | macOS, Windows, Linux | Windows |
 | Works from Claude, without an API key | yes, over MCP | – | over MCP | over MCP | over MCP | over MCP |
 | A plan instead of a key | Claude, through Claude Code; ChatGPT, through Codex; Grok, through its command line | ChatGPT, through Codex | ChatGPT, through Codex, in part | – | – | – |
 | Works while you go on | on a Mac also behind your window; on Windows your mouse stays free | – | background mode, how its Mac app starts | behind your window, on all three | – | background mode, through the app's controls |
@@ -550,7 +550,7 @@ The same care is needed as above: our jobs, our program, one run each.
 **Seven everyday Windows problems**, such as a stopped service, a program that hangs or a wrong entry in the hosts file, with the same AI on fresh Windows Server 2025 machines, one run each: open-skydive solved 7 of 7, Freefall and
 OpenSky 6 of 7, localdive 1 of 7. SwoopDive solved 3 of the 4 that count, and DeskDive 1 of 2; then our test key was used up. SwoopDive's miss was the program that hangs; it is repaired in 0.10, but the test has not been run again. [The test and every result](test/windows-problems).
 
-**Where they are ahead:** open-skydive, in that Windows test. OpenSky has Linux and signed updates. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
+**Where they are ahead:** open-skydive, in that Windows test. OpenSky has signed updates, and it ran on Linux before SwoopDive did. Freefall has published 90 real runs with three models. Cua Driver and Stormrider's
 background mode work behind your window on Windows too; SwoopDive does that only on a Mac. localdive runs on your own computer, with no cloud at all.
 
 **Speed against two of them.** Cua Driver 0.84.1, Stormrider 0.8.0 and SwoopDive did the same jobs on the same machines (Windows Server 2025), sent by a script, without an AI. A separate
@@ -613,8 +613,8 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
-They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux).
+They are not signed with a certificate from Apple or Microsoft yet, so Windows and macOS warn at the first start: on a Mac, open *System Settings > Privacy & Security*
 and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
 
 ```bash
@@ -632,6 +632,23 @@ On Windows, in PowerShell:
 ```powershell
 Get-FileHash $HOME\Downloads\SwoopDive-*.exe
 ```
+
+### On Linux
+
+New in 0.12, and less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors:
+
+```bash
+sudo apt install ./SwoopDive-*-linux-*.deb
+```
+
+- **It needs a desktop with X11.** Wayland lets no program see other windows or press keys in them, so SwoopDive can do nothing there and says so. Ubuntu starts with Wayland: choose *Ubuntu on Xorg* at the gear when you sign in.
+- **Your keys and history** are kept encrypted when the desktop has a keyring (GNOME Keyring or KWallet). Without one SwoopDive writes no secret to the disk and forgets it when it quits. When the keyring is locked, as after an automatic sign-in, your desktop asks for its password as SwoopDive starts, and a small window says why. After *Cancel* SwoopDive works without it.
+- **Tested** on Ubuntu 24.04 with GNOME, on an ARM processor in a virtual machine, and on a small desktop in the cloud with both kinds of processor. With the small DeepSeek V4.1 Flash it solved 27 of 30 pages of [the random test](#the-random-test) there, in Chromium, in 469 s with 61 wrong clicks, 49 of them on one page; one run, on 25 December 2026. **Not tried:** KDE, Xfce, Fedora, a real microphone.
+- **Only on the Mac so far:** following a moving thing with the pointer, watching several places at once, and working behind your window.
+
+### On Android
+
+In the making, nothing to install yet. [The source and what is tested](android).
 
 ### Ask first, or Auto
 
@@ -756,6 +773,8 @@ run it did not say on the next day where they had stopped. No child has learned 
 
 ### It hears while it works
 
+New in 0.12, tried on the Mac so far, and good for one thing at a time.
+
 "Listen to the voice message and do what it says." "Do what my colleague asks for in the call." In such a job SwoopDive hears what the computer plays, and what is said reaches your AI in pieces, while the speaker still goes on, with what stood on the screen when they began. For "this one", "the one before" or "the next" on a Mac your AI gets a strip of small numbered pictures, from shortly before that moment to shortly after it. A correction ("no, the other one") calls off what is under way.
 
 - **What can be foreseen is made ready before it is said.** Your AI writes, for example, *when heard pause: press space*. From then on SwoopDive does that by itself, without asking the AI again. "Don't pause", "he said pause", "Omar, pause" when it is not Omar, or "the next pause" does not set it off: then the AI is asked.
@@ -764,6 +783,8 @@ run it did not say on the next day where they had stopped. No child has learned 
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes pictures from around that moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
+- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had 326 and 231 of 1000 points in one run each; Skydive has 994 and 972 there. So it is not reliable when words and pictures follow each other every second.
+- **Not proven in live jobs:** tunes and beats, whole voice messages, calls and dictation, and hearing during a job on Windows and Linux. When the computer is very busy it can fall behind by many seconds.
 
 ### Games and other long jobs
 
@@ -965,7 +986,7 @@ claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
 ```
 
 **Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.12.0` stays with that one.
-On Linux it starts and lists its tools, but it cannot do jobs there yet.
+On Linux it needs [a desktop with X11](#on-linux).
 
 #### macOS permissions
 
@@ -988,7 +1009,7 @@ The helper in the package is built from [`native/computer-helper-mac`](native/co
 ### From the source
 
 You need Node 20 or newer. On macOS also the Xcode Command Line Tools (`xcode-select --install`). Windows needs nothing more:
-its own PowerShell compiles the helper when SwoopDive starts, so skip `npm run build:helper`.
+its own PowerShell compiles the helper when SwoopDive starts, so skip `npm run build:helper`. On Linux you need Go 1.26 or newer, and the third line is `npm run build:helper:linux`.
 
 ```bash
 git clone https://github.com/faysaliteng/swoopdive.git
@@ -1186,7 +1207,7 @@ guides/             how 107 programs are used by hand, one text file each
 scripts/speed.js    the speed test: npm run speed
 bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
-native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
+native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and the Linux helper (Go: X11 and AT-SPI; `scripts/build-helper-linux.sh` builds it)
 bin/swoopdive.js     the CLI demo
 site/               the website, swoopdive.com: `npm run site` puts the version in and writes it to site/dist/
 server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package

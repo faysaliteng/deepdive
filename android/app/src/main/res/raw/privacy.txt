@@ -1,0 +1,23 @@
+The maker of SwoopDive gets nothing from you: no account, no statistics, no crash reports. The AI you choose does get to see your screen while a job runs. That is how it works, so here it is in detail.
+
+What goes to the AI you choose
+While a job runs, these go to the address that you have set up, and to no other:
+• the words of your job, and what you write or say to SwoopDive while it works. A password, a code or a card number that you put into them is among them;
+• the names and texts that stand on the screen in the app in front, also private ones of yours and of other people;
+• pictures of the screen, when words are not enough or the AI asks for one. You can turn pictures off. Password fields are blacked out in them;
+• what SwoopDive did, the date and time, and the language of the phone;
+• the names of your apps, when the AI looks for one that is not there;
+• your earlier jobs since you opened the box, in short. Closing the box forgets them.
+What the service keeps, and for how long, stands in its own privacy policy. With a model on your own computer none of this leaves your own network.
+
+What it does not read
+Without a job, SwoopDive reads nothing. What stands in a password field is not read. The windows of the password managers it knows are not read and are covered in pictures; an unknown one it may not recognise. Close what the AI must not see before you start a job.
+
+Your voice
+The microphone is on only after you press its button, and only until you stop speaking. The phone's own recognition turns the sound into text, on the phone. SwoopDive neither stores nor sends the sound.
+
+What stays on the phone
+Your settings and your key. The key is encrypted with the Android Keystore. Neither is part of a backup. SwoopDive keeps no history and no log of your jobs. Removing the app removes all of it.
+
+What it may do
+It taps, scrolls and types in your apps, only while a job of yours runs. A notice and the box show it. You stop it with Stop in the box or in the notice, by switching off the screen, or by switching off the service in Android's settings.

@@ -343,11 +343,11 @@ Later runs used new draws (@fig-spread). The #C.big.runs whole runs of 0.9.0 to 
 = Limits <limits>
 
 - *Things that exist only as a picture.* Photos, drawings, games and programs that tell the system nothing about their controls need pictures, and there SwoopDive is slower and less sure.
-- *Hearing.* The text mode does not hear what the computer plays, apart from the check of facts in a talk.
+- *Hearing.* Since version 0.12 a job can listen to what the computer plays. It answers a single spoken signal in about 0.4 s, but it is not reliable when words and pictures follow each other every second: in one run each it had 326 and 231 of 1000 points in the tasks _that_ and _stop_ of Skydive-Arena, where Skydive has 994 and 972.
 - *Long and hard thinking.* The least thinking is right for clicks and wrong for puzzles. The sliding puzzle is the page that failed most often in earlier versions.
 - *Small models.* They lose pages and click wrong (@tab-ai).
 - *Public tests.* SwoopDive has not been run through OSWorld or another large public test.
-- *Windows* is less tested than macOS, and Linux is not supported.
+- *Windows* is less tested than macOS, and Linux is new: it needs X11 and does not work with Wayland.
 - *Reflexes have not been measured alone.* We have no run with them switched off and no reaction time with a record.
 
 = Safety and ethics <safety>

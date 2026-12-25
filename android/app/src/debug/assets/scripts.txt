@@ -1,0 +1,26 @@
+# explore
+open Settings
+---
+open Clock
+---
+open Contacts
+---
+open Calculator
+---
+open http://127.0.0.1:8799/test
+---
+stop That is all.
+# calculator
+open Calculator
+click 1
+click 2
+click multiply
+click 3
+click 4
+click equals
+done 408 | 12 times 34 is 408.
+# hidden
+open http://127.0.0.1:8799/test
+fill Password = letmein
+---
+stop It was not given.
