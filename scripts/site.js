@@ -34,7 +34,7 @@ function captions(f) {
   const shown = all.filter((c) => c.at > -1 && c.at < f.seconds).map((c) => ({ ...c, at: Math.max(0, c.at) })); if (!shown.length) return ''; const last = (i) => Math.min(f.seconds, i + 1 < shown.length ? Math.max(shown[i].at + 0.6, shown[i + 1].at) : f.seconds, shown[i].at + 9);
   return `WEBVTT\n\n${shown.map((c, i) => `${stamp(c.at)} --> ${stamp(last(i))}\n${c.text.replace(/-->/g, '→')}\n`).join('\n')}`;
 }
-const pace = (f) => (f.speed && f.speed !== 1 ? `${String(f.speed)}× faster` : 'Real time');
+const pace = (f) => (f.cut ? 'Cut together, faster' : f.speed && f.speed !== 1 ? `${String(f.speed)}× faster` : 'Real time');
 /** The first film of a page is fetched at once, and its words stand above it. */
 function film(f, { eager = false } = {}) {
   if (!f.there) return ''; const webm = has(`films/${f.id}.webm`); const vtt = !!captions(f); const at = `films/${f.id}`;
@@ -118,6 +118,7 @@ function build(to = path.join(from, 'dist'), { next = json('site.json').next, wi
   if (jobs) jobs = { ...jobs, jobs: jobs.jobs.map((j) => ({ ...j, there: !!j.film && ['mp4', 'webp'].every((e) => fs.existsSync(path.join(clips, `${j.id}.${e}`))) })) };
   for (const j of jobs ? jobs.jobs : []) if (j.there) for (const e of ['mp4', 'webp']) { const f = path.join(clips, `${j.id}.${e}`); if (fs.statSync(f).size > MOST) throw new Error(`${j.id}.${e} is larger than 2 MB`); fs.copyFileSync(f, path.join(to, 'films', 's', `${j.id}.${e}`)); }
   for (const f of Object.values(F)) if (f.there) { const v = captions(f); if (v) put(`films/${f.id}.vtt`, v); }
+  fs.copyFileSync(path.join(root, 'docs', 'paper', 'swoopdive-paper.pdf'), path.join(to, 'swoopdive-paper.pdf')); // made by scripts/paper.js
   for (const f of ['logo.svg', 'logo.png']) fs.copyFileSync(path.join(root, 'assets', f), path.join(to, f));
   for (const f of fs.readdirSync(from).filter((n) => /\.(css|js|txt|jpg)$/.test(n) || n === '_headers')) if (/\.jpg$/.test(f)) fs.copyFileSync(path.join(from, f), path.join(to, f)); else put(f, read(f));
   const mark = (u) => { const f = path.join(to, u); return `${u}?v=${crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8)}`; };
@@ -130,7 +131,7 @@ function build(to = path.join(from, 'dist'), { next = json('site.json').next, wi
     p = p.replace(/\{\{scene ([a-z0-9-]+)\}\}([\s\S]*?)\{\{\/scene\}\}/g, (_, id, inner) => scene(need(id), inner)).replace(/\{\{film ([a-z0-9-]+)( first)?\}\}/g, (_, id, first) => film(need(id), { eager: !!first })).replace(/\{\{talk ([a-z0-9-]+)\}\}/g, (_, id) => talk(need(id)));
     p = p.replace(/\{\{table ([a-z0-9-]+)\}\}/g, (_, id) => { if (!T[id]) throw new Error(`site/tables.json has no table "${id}"`); return table(T[id]); }).replaceAll('{{version}}', version);
     // A link to a page's own start needs no name of the page.
-    p = p.replace(/(src|href|content|data-webm|data-vtt)="((?:https:\/\/swoopdive\.com\/)?)([\w./-]+\.(?:css|js|mp4|webm|webp|vtt|jpg|m4a|svg|png))"/g, (all, a, h, u) => (fs.existsSync(path.join(to, u)) ? `${a}="${h}${mark(u)}"` : all));
+    p = p.replace(/(src|href|content|data-webm|data-vtt)="((?:https:\/\/swoopdive\.com\/)?)([\w./-]+\.(?:css|js|mp4|webm|webp|vtt|jpg|m4a|svg|png|pdf))"/g, (all, a, h, u) => (fs.existsSync(path.join(to, u)) ? `${a}="${h}${mark(u)}"` : all));
     put(f, p);
   }
   // The host takes at most 1,000 files, and none above 25 MB.

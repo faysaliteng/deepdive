@@ -18,14 +18,14 @@ function who(samples) { if (!extractor) return null; const s = extractor.createS
 let spotter = null; let spotted = '';
 function hearName({ dir, name, tmp }) { if (spotted === (dir ? name : '')) return; spotted = ''; spotter = null; if (!dir) return; spotter = require('./spotter').createSpotter({ engine: require('sherpa-onnx-node'), dir, name, tmp }); spotted = name; }
 
-async function load({ model, precise, vad, platform, lang, pieces }) {
+async function load({ model, precise, vad, platform, lang, pieces, quick }) {
   const t0 = Date.now(); const engine = require('sherpa-onnx-node'); language = precise ? LANG[lang] || '' : '';
   const cpus = require('os').cpus().length; const numThreads = Math.max(1, Math.min(4, Math.floor(cpus / 2)));
   const recogniser = await engine.OfflineRecognizer.createAsync({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { ...model, numThreads, provider: 'cpu', debug: 0 }, decodingMethod: 'greedy_search' });
   const v = new engine.Vad({ sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.06, windowSize: 512, maxSpeechDuration: 3600 }, sampleRate: RATE, numThreads: 1, provider: 'cpu', debug: 0 }, 5);
   // `pieces`: the sound of the computer, written down as it goes on (hear.js), and nobody is spoken to.
   ears = (pieces ? require('./hear').createPieces : createEars)({
-    platform, emit: say, who, spot: () => spotter,
+    platform, emit: say, who, spot: () => spotter, ...(pieces && quick ? { breath: 0.4, least: 0.2, soon: 300, notes: require('./sounds').createSounds({ emit: say }) } : {}),
     vad: { accept: (s) => { v.acceptWaveform(s); while (!v.isEmpty()) v.pop(); return v.isDetected(); }, reset: () => v.reset() },
     write: async (samples) => { writing = Date.now(); long = Math.round((samples.length * 1000) / RATE); try { const s = recogniser.createStream(); if (language) s.setOption('language', language); s.acceptWaveform({ sampleRate: RATE, samples }); const { text } = await recogniser.decodeAsync(s); failed = 0; return text; } catch (e) { failed++; throw e; } finally { writing = 0; } },
   });

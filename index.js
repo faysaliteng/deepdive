@@ -96,6 +96,9 @@ function defaultOpenTerminal(platform, native) {
  * @param {string}   [o.excludeBundle] the host's own bundle id, kept out of the capture
  * @param {number}   [o.ownPid]        the host app's process id: its windows are never clicked or typed into
  * @param {object}   [o.vault]         where passwords are kept that SwoopDive makes (default: the Keychain, on Windows sealed for the user); null: none
+ * @param {object}   [o.wallet]        the user's cards and addresses (createWallet), for a purchase they ask for; left out: none, and nothing of it is ever typed
+ * @param {function} [o.walletShut]    () → why nothing of the wallet may be used in this job, or '' (while the user is away, in a planned job)
+ * @param {function} [o.saidNow]       () → what the user has said to the running job, in their own words
  * @param {number}   [o.keyDelayMs]    pause between typed characters (default 60 ms)
  * @param {number}   [o.warmTtlMs]     how long a pre-opened live session is kept for the next run (default 5 min)
  */
@@ -131,7 +134,7 @@ function createAgent(o = {}) {
   });
   const common = { engine, native, gate, grants, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, ...(o.files ? { files: o.files, openFile: o.openFile || createOpenFile(platform, native), usualApp: o.usualApp || ((file, on) => usualApp(file, on, native)) } : {}), emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher, humanChecks: o.humanChecks === true, managers };
   // The live loop is SwoopDive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
-  const live = watcher ? createLiveLoop({ ...common, platform, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.mail ? { mail: o.mail } : {}), ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.asksFirst ? { asksFirst: o.asksFirst } : {}), ...(o.saidBefore ? { saidBefore: o.saidBefore } : {}), ...(o.strange ? { strange: o.strange } : {}), ...(o.fence ? { fence: o.fence } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.resumeAfterMs > 0 ? { resumeAfterMs: o.resumeAfterMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault }) : null;
+  const live = watcher ? createLiveLoop({ ...common, platform, excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.mail ? { mail: o.mail } : {}), ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.asksFirst ? { asksFirst: o.asksFirst } : {}), ...(o.saidBefore ? { saidBefore: o.saidBefore } : {}), ...(o.strange ? { strange: o.strange } : {}), ...(o.fence ? { fence: o.fence } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.resumeAfterMs > 0 ? { resumeAfterMs: o.resumeAfterMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault, ...(o.wallet ? { wallet: o.wallet, walletShut: o.walletShut || null } : {}), ...(o.saidNow ? { saidNow: o.saidNow } : {}) }) : null;
 
   let warmed = null;      // { at, view, ms }
   let liveSession = null; // a pre-opened realtime session, kept warm for the next run (no picture goes through it until a run starts)
@@ -232,13 +235,17 @@ function createAgent(o = {}) {
 
   return {
     run, warm, close,
-    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w), spoke: () => { if (typeof L().spoke === 'function') L().spoke(); }, hold: (on, why) => (typeof L().hold === 'function' ? L().hold(on, why) : Promise.resolve(false)),
+    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w), spoke: () => { if (typeof L().spoke === 'function') L().spoke(); }, fire: (id) => (typeof L().fire === 'function' ? L().fire(id) : Promise.resolve(null)), cut: () => { if (typeof L().cut === 'function') L().cut(); }, hold: (on, why) => (typeof L().hold === 'function' ? L().hold(on, why) : Promise.resolve(false)),
     status: () => ({ ...L().status(), live: active, liveAvailable: liveAvailable(), warmed: !!warmed, warmSession: !!(liveSession && liveSession.isOpen && liveSession.isOpen()), platform }),
     liveInfo, liveAvailable,
     /** Microphone audio for the live session (PCM16 base64) — forwarded while a run is on. */
     audio: (pcm16) => (active ? L().sendAudio(pcm16) : false),
     see: (opts = {}) => (opts.surface === 'web' && web ? web.see(opts) : engine.see(opts)),
     act: (id, opts) => engine.act(id, opts),
+    /** Text without the number of a card that was typed out of the wallet, wherever a page may show it once more. */
+    veil: (t) => (typeof L().veil === 'function' ? L().veil(t) : t),
+    /** Does this line of the screen show the name, the date or the code of that card? */
+    bares: (t) => (typeof L().bares === 'function' ? L().bares(t) : false),
     engine, native, journal, grants, model, judge, watcher, monitor, web, live, gate, speeds: speed.NAMES,
   };
 }
@@ -252,6 +259,9 @@ module.exports = {
   desktopFiles: require('./src/simple').desktopFiles, // the programs in the menu of a Linux desktop
   createAgent, files: require('./src/files'), defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   gate, planner, speed, LIVE_TOOLS, SUPPORTED_PLATFORMS: SUPPORTED, helperClient, NO_LIVE,
+  createWallet: require('./src/wallet').createWallet, // cards and addresses in the secret store of this computer: typed by the hands, seen by no AI
+  walletRules: require('./src/wallet-rules'), // when something of it may be typed, what is asked before paying, and what an AI is told of it
+  pays: require('./src/live-loop').pays, // do these words of the user want something bought or paid for?
   sending: require('./src/sending'), // "ask before sending" or "auto"
   fence: require('./src/fence'), // what may be done while the user is away
   schedule: require('./src/schedule'), // when something is due: from the words of the user to a rule, and the next time of it

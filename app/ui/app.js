@@ -15,7 +15,7 @@ function note(text, bad = false) { $('note').textContent = text; $('note').class
 function page(name) {
   for (const s of document.querySelectorAll('main section')) s.hidden = s.id !== name;
   for (const b of document.querySelectorAll('nav button[data-page]')) { if (b.dataset.page === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  document.querySelector('main').scrollTop = 0; const now = document.querySelector('nav [aria-current]').textContent; $('pages').textContent = now; $('pages').setAttribute('aria-label', `Pages. This one: ${now}`); pages(false);
+  if (name !== 'wallet') wallet.leave(); document.querySelector('main').scrollTop = 0; const now = document.querySelector('nav [aria-current]').textContent; $('pages').textContent = now; $('pages').setAttribute('aria-label', `Pages. This one: ${now}`); pages(false);
 }
 /** In a narrow window the pages are a list that opens; in a wide one it always stands there. */
 const pages = (on) => $('pages').setAttribute('aria-expanded', String(on));
@@ -26,7 +26,7 @@ const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'N
 
 const card = (name, about, using, ...rest) => el('div', { className: 'card' }, el('div', { className: 'row' }, el('strong', { textContent: name }), el('span', { className: 'soft', textContent: about }), el('span', { className: 'grow' }), el('span', { className: 'good', textContent: using ? 'In use' : '' })), ...rest);
 async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 'Testing…'; const r = await api.call(op, payload); b.disabled = false; b.textContent = 'Test'; note(r.ok ? `${name} answered in ${took(r.ms)}.` : r.error, !r.ok); }
-async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); }
+async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(good); await refresh(); return r; }
 
 // Every model of a service, to choose from. A list is asked for when it is opened, and kept while the window is open.
@@ -307,7 +307,7 @@ $('hide-managers').addEventListener('change', () => act('set', { hideManagers: $
 $('memory-on').addEventListener('change', () => act('set', { memory: $('memory-on').checked }));
 $('remember-form').addEventListener('submit', async (e) => { e.preventDefault(); const text = $('remember').value.trim(); if (!text) return; const r = await api.call('memory', { action: 'add', text }); if (r.ok) $('remember').value = ''; note(r.ok ? 'I will remember that.' : r.error, !r.ok); refresh(); });
 $('clear-memory').addEventListener('click', twice($('clear-memory'), 'Clear all of it for good?', () => act('memory', { action: 'clear' }, 'The memory is empty.')));
-$('reset-row').append(sure('Reset all settings', 'Really reset?', () => act('reset', {}, 'All settings are back to the first day.')), sure('Erase everything', 'Erase all of it for good?', async () => { await act('reset', { all: true }, 'Everything is erased.'); page('job'); }));
+$('reset-row').append(sure('Reset all settings', 'Really reset?', () => act('reset', {}, 'All settings are back to the first day.')), sure('Erase everything', 'Erase all of it for good?', async () => { const r = await act('reset', { all: true }, 'Everything is erased.'); if (r && r.note) note(r.note, true); page('job'); }));
 for (const k of ['approvals', 'mode', 'speed', 'sends', 'awake']) $(k).addEventListener('change', () => act('set', { [k]: $(k).value }, 'Saved.'));
 $('say-yes').addEventListener('click', () => act('set', { agreed: true }, 'Thank you. You can take it back in Settings.')); $('unyes').addEventListener('click', () => act('set', { agreed: false }, 'Taken back. No AI sees your screen until you say yes again.'));
 $('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('box-stays').addEventListener('change', () => act('set', { boxStays: $('box-stays').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));

@@ -16,7 +16,7 @@ function inWords(command, { under = '', target = '', platform = process.platform
     case 'double': return `Double-click${on}`;
     case 'right': return `Right-click${on}`;
     case 'drag': return `${/ through \d+ points/.test(more) ? 'Draw' : `Drag${on && !/^to\b/.test(what) ? on : ''}`}${held}`;
-    case 'type': { const n = Number((/\d+/.exec(more) || [])[0]) || 0; return `Type ${n === 1 ? '1 character' : `${n} characters`}`; }
+    case 'type': { if (/^the /.test(more)) return `Type ${more}`; const n = Number((/\d+/.exec(more) || [])[0]) || 0; return `Type ${n === 1 ? '1 character' : `${n} characters`}`; }
     case 'key': case 'press': return `Press ${combo(more, platform)}`;
     case 'scroll': { const n = more.split(' ').map(Number); const [dx, dy] = n.slice(-2); return `Scroll ${/up|down|left|right/.test(more) ? more : dy ? (dy > 0 ? 'down' : 'up') : dx < 0 ? 'left' : 'right'}`; }
     case 'wait': return 'Wait for the screen';

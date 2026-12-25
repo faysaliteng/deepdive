@@ -184,6 +184,8 @@ Checked in the saved file. Shown twice as fast.
 
 ## Proof
 
+How it works, where its time goes and how close it comes to Skydive, with the limits of our tests, stands in [the paper](docs/paper/swoopdive-paper.pdf) (9 pages, a technical report, not peer-reviewed; [on the website](https://swoopdive.com/paper.html)).
+
 **SwoopDive's own speed**, without the thinking time of any AI. Each time runs from the request to the answer with the new picture:
 
 | Median | Mac (M4) | Windows Server 2022 | Windows Server 2025 |
@@ -217,7 +219,7 @@ Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. C
 | 0.11.0, five windows of earlier tests open in Safari | eleven-1798214171, a new draw | 30 of 30 | 236.9 s | 0 |
 | 0.10.1, five windows of earlier tests open in Safari | f100-12140662 | 30 of 30 | 226.6 s | 0 |
 
-All eight with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the new version is as quick as the old one, no quicker: most of the time is the AI's. Where 0.11 is quicker, [its release notes](https://github.com/faysaliteng/swoopdive/releases/tag/v0.11.0) say. The runs show something else too: windows that stand behind cost time, because SwoopDive reads them along, about 0.12 seconds for each look instead of 0.02. Close what you do not need. Only the wording for lessons was changed after these runs.
+All eight with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the new version is as quick as the old one, no quicker. About a third of the time is the AI's; the rest is hands, waiting for the pages and reading them ([measured in the paper](docs/paper/swoopdive-paper.pdf)). Where 0.11 is quicker, [its release notes](https://github.com/faysaliteng/swoopdive/releases/tag/v0.11.0) say. The runs show something else too: windows that stand behind cost time, because SwoopDive reads them along, about 0.12 seconds for each look instead of 0.02. Close what you do not need. Only the wording for lessons was changed after these runs.
 
 | Version 0.10.1 | Runs on | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- | --- |
@@ -430,7 +432,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | **SwoopDive 0.10.1** | Claude Sonnet 5.6, on a Claude plan | **30 of 30**, the longer test | **166 s** (174 s the run before) | **0** | – |
 | **SwoopDive 0.10.1** | GPT-6.2 Sol, on a ChatGPT plan | **30 of 30**, the longer test | 193 s | **0** | – |
 | **SwoopDive 0.10.1** | Grok 4.7, on a Grok plan | **30 of 30**, the longer test | 182 s | 1 | – |
-| ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
+| ChatGPT Skydive, 23 December, another draw: not a race with the rows above ([more](#with-chatgpt-skydive)) | OpenAI's own | 25 of 26 | 251 s | 7 | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) 0.3.1 | Claude Sonnet 5.6 | 16 of 26 | 919 s | 49 | cannot use a Claude plan |
 | **SwoopDive 0.11**, 25 December, a new draw | GPT-6.2 Sol, on a ChatGPT plan | **26 of 26** | **219 s** | **0** | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) of 25 December, the same new draw | GPT-6.2 Sol, on the same plan | 19 of 25 | 851 s | 39 | – |
@@ -581,7 +583,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   a few still pictures of a video, the beginning of a text, PDF or Office file, and of everything else the name, the place and the size. The file stays where it is and is not sent to the AI as a whole. SwoopDive opens it in an app, or picks it in the dialog of an app or a page. In your next jobs it still knows
   "the photo from before", until you clear the history. An AI that takes no pictures gets the words only, and the bar says so. What stands in a file is never taken for an order of yours.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
-- **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history. The same holds for a card number: only its last four digits stay, and its check code not at all.
+- **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history. The same holds for a card number: only its last four digits stay, and its check code not at all. Cards you want to keep belong into [the wallet](#the-wallet).
 - **Password managers stay hidden.** The windows of 1Password, Bitwarden, KeePass, Apple's Passwords and others are black in every picture that goes to the AI, and their words are left out; a tick in the settings, on from the start, turns that off. The small window of a browser extension and the pages where a browser keeps passwords cannot be told from the rest of the browser, so they are not hidden.
 - **History.** Your jobs of the last 2 days and the list of [what is dealt with already](#jobs-over-many-things), encrypted. You can keep them for a day, a week, a month, 90 days, until you clear them, or not at all. One click deletes one job or all of them.
   Coming from an older version, whose history went further back: what is older than 2 days is deleted when 0.10.1 or a newer one starts for the first time, so copy what you still need before you update.
@@ -589,7 +591,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   down arrows bring back earlier orders and Command+, (Ctrl+,) opens the settings. Escape twice always stops.
 - **Wait, and go on.** Say or write "wait", or press *Pause*: it rests for as long as you like. "Go on", or anything else you tell it, and it continues.
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
-- **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
+- **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
 They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
@@ -637,12 +639,30 @@ Made with somebody in mind who cannot, or does not want to, use a mouse and a ke
 - **A message** needs two things from you, for whom and what. It writes it, leaves it open for you to see, and sends it when you say yes. If you cannot see it, let SwoopDive [talk back](#it-talks-back) and ask it to read it out.
 - **Shopping.** It looks for what fits, names two or three with their prices when several do, and fills in the address and the way of paying that you tell it. Then it reads the order back: what and how many, the whole price with delivery, where it goes, how it is paid.
   It looks for things that slipped in as well, such as an insurance or a subscription.
-- **Your card.** SwoopDive has no wallet and keeps no card. When you tell it the number, the date and the code for a purchase, it types them on the payment page of that shop. In its answers and in the history only the last four digits appear, and the memory takes no card number at all. When digits were lost or added, as a microphone can do, it does not guess: it asks for the number once more. **But the words of your job go to the AI service you chose, the card's
-  numbers among them.** If you do not want that, type them yourself: say "wait", fill them in, say "go on".
+- **Your card.** Put it into [the wallet](#the-wallet), and say "pay with my everyday card": SwoopDive types it, and your AI never gets the number. You can also tell it a card for one purchase. It types that one on the payment page and does not keep it: only the last four digits stay in its answers and in the history. When digits were lost or added, as a microphone can do, it does not guess: it asks for the number once more.
+  **But the words of your job go to the AI service you chose, the numbers of a card that you say among them.**
 
 **It puts in nothing about you that you have not said.** An email address goes into a field only when it comes from you, from its memory or from the screen, never one that the AI happens to know or makes up.
 
 It can misunderstand a name, a number or a price. Listen to what it reads back before you say yes.
+
+### The wallet
+
+In the window, under *Wallet*, you keep cards and addresses for what you have SwoopDive buy. Give each a name, such as "Everyday card". Then write or say: "Order the lamp, send it home and pay with my everyday card."
+
+- **Your AI never gets the number.** It hears "Everyday card, Visa ending 4242" and says which field is next; SwoopDive types the value itself. The fields for the card are black in every picture that goes to the AI, and their content is left out of the list of what is on the screen, of the history, the log, the memory and the learned steps.
+- **Where it is kept.** The number, the date and the name on the card, the security code if you want it kept, and the addresses are in your Mac's Keychain, on Windows sealed for your user. The file beside them has the name you gave, the kind of card, its last four digits, and month and year. One button deletes everything, and *Erase everything* does so too.
+- **When it is typed.** Only when your own words speak of buying or paying. What a page, a mail or a chat says does not count. Only on a page with https, and only into a field for a card: its label says so, in one of 17 languages. If it cannot tell, it asks you. Never into a chat, a mail, a search or an address field, never on standby or in an emergency. A planned job prepares everything and then asks. Not from Claude or another program over MCP either.
+- **Before it pays** there are the 3 seconds, and the sign says how much, at which shop and with which card. A shop you have not paid at with the wallet before is named as new, and there the 3 seconds also come before the card is typed.
+- **Ask me before paying:** every time, above an amount (100 at first, whatever the currency), or never beyond the 3 seconds. Above the amount, or when it cannot be read, SwoopDive waits for your yes, in *Auto* too, and that yes counts for this amount at this shop. With *Ask first* every purchase waits, as before.
+- **A card that has run out** is not used, and the app tells you.
+
+What stays as it is: the AI sees the rest of the page, so what you buy, the price, the shop and your address there. The amount is read from the page, and a dishonest shop can show one and take another. A confirmation in your bank's app is yours to give. Programs that run as you on this computer can ask its secret store too.
+A field that says nothing about itself to screen readers cannot be told from others. And the pages of the wallet are in English; the orders are not bound to it.
+
+**Tested** on a Mac, in Safari, in a shop made up for it on the same computer, with the test card 4242 4242 4242 4242 and a small, quick AI (deepseek-v4.1-flash-1214), each order once. A lamp for €24.90, the card form in a frame from another address: bought in 26.8 s without a question. A lamp for €240, the number in four boxes, month and year in lists:
+filled in, then the question after 22 s, and bought 10.9 s after the yes. In what the AI was sent there was no number, date, code or name of the card. An earlier run had found two faults: the name on the card had reached the AI once, after the page had changed, and the question had not ended the job. Both are repaired.
+Not tested: a real shop, a real card, a bank's confirmation, and the wallet on a real Windows PC, where only its unit tests speak for it.
 
 ### If you do not see the screen
 
@@ -713,6 +733,17 @@ German: 31 of 32 statements right, one false one left at *Not clear*, 20 s at th
 
 **Tested** on two made-up pages, with another AI as the pupil and as the judge. A lesson in fractions, with a pupil who also got things wrong: 12 of 12 checks. **Painting is not good yet:** 11 of 15 checks in the newest run, 14 in the one before. It sometimes brought more than one new thing in a step or praised what was not done, and in the newest
 run it did not say on the next day where they had stopped. No child has learned with it so far, so sit beside yours: what it says can be wrong.
+
+### It hears while it works
+
+"Listen to the voice message and do what it says." "Do what my colleague asks for in the call." In such a job SwoopDive hears what the computer plays, and what is said reaches your AI in pieces, while the speaker still goes on, with what stood on the screen when they began. A correction ("no, the other one") calls off what is under way.
+
+- **What can be foreseen is made ready before it is said.** Your AI writes, for example, *when heard pause: press space*. From then on SwoopDive does that by itself, without asking the AI again. "Don't pause" or "he said pause" does not set it off: then the AI is asked.
+- **Sounds without words:** it can act on a signal, on the beat of the music, or when a tune comes again, in another key and speed too. That works for single tones, not for a whole band.
+- **What is too fast for any question:** on a Mac it can follow a thing that moves with the pointer, and press a key or click each time something comes to stand at a place, several places at once.
+- **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
+- **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes a picture of the moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
+- **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
 
 ### Games and other long jobs
 
@@ -984,7 +1015,7 @@ API key is needed. This is one picture per step, not the live stream described b
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
   to save the password itself, SwoopDive answers "Not Now"; when the question comes late, the AI may answer it, or it is left to you.
-- **One-time codes.** SwoopDive types one-time and verification codes itself. When you use it from Claude, card numbers stay yours to type; [in the app](#calls-messages-and-shopping) it types the ones you give it for a purchase. It holds no wallet.
+- **One-time codes.** SwoopDive types one-time and verification codes itself. When you use it from Claude, card numbers stay yours to type; [in the app](#calls-messages-and-shopping) it types them, from [the wallet](#the-wallet) or as you say them. The wallet is not open to other programs: over MCP there is no word of it.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
@@ -1127,6 +1158,7 @@ src/claude-lines.js   jobs through the Claude Code of this computer; src/cli-lin
                     src/hand-lines.js its language, src/screen-stream.js the screen as a text that goes on
 src/schedule.js     when a plan is due; src/plans.js what the AI writes for one; src/planned.js what a planned job may do
 src/sending.js      asks before it sends or buys; src/memory.js what it remembers; src/secrets.js covers passwords, codes and card numbers
+src/wallet.js       cards and addresses in the secret store; src/card-fields.js which field is for what; src/wallet-rules.js when one may be typed; src/wallet-hand.js types it; src/amounts.js how much is to be paid
 src/known.js        begins a known job at once; src/corrections.js what a correction says for later; src/files.js what the AI gets of a file
 src/skills.js       reads and checks a skill; src/skill-finder.js looks for a missing one; src/guides.js tells a guide when it is needed
 src/fence.js        what is refused while you are away
@@ -1149,6 +1181,7 @@ npm test                              # every test, no network, no real home fol
 SWOOPDIVE_LIVE_BASE_URL=… SWOOPDIVE_LIVE_API_KEY=… SWOOPDIVE_LIVE_MODELS=a,b npm test   # plus the live smoke test
 npm run speed                         # how fast it is on this machine; uses the mouse for about 20 seconds
 npm run bench                         # the random test, with your AI; uses the browser for about three minutes
+npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
 node test/npm-install-check.js swoopdive-0.11.1.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
