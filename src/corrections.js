@@ -4,7 +4,7 @@
  * something in the user's words that holds for the next jobs of this kind as well? It sees the orders and the corrections of the user, of the screen nothing, and answers with one sentence or with none.
  * That sentence is looked at here before anything is kept: it has to be made of what the user said, and it is never a permission, a password, an order to send, to pay or to delete.
  */
-const { given } = require('./secrets'); const { lets } = require('./sending'); const { review } = require('./skills');
+const { given, tells } = require('./secrets'); const { lets } = require('./sending'); const { review } = require('./skills');
 const flat = (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n).replace(/[\uD800-\uDBFF]$/, '');
 const ROOM = 160;
 
@@ -53,8 +53,10 @@ const NEVER = /^(?:rights|hides|secret|send|address|pay|delete|runs|hidden|unrea
 /** Paying and deleting in the words of many languages: nothing about either is ever noted by itself. */
 const MONEY = /(?<!\p{L})(?:pay(?:s|ing|ments?)?|purchas\p{L}*|(?:be)?zahl(?:e|en|t|ung)|überweis\p{L}*|pag(?:a|ar|ue|o|are|uem|amento)|paie\p{L}*|paye[rz]?|плат(?:и|ить|ите|ёж|еж)\p{L}*|оплат\p{L}*|öde(?:me\p{L}*|yin|r)?|satın|zapła\p{L}*|płać|betaal\p{L}*)(?!\p{L})|भुगतान|पेमेंट|পেমেন্ট|পরিশোধ|ادفع|دفع|付款|支付|払|결제|지불/iu;
 const GONE = /(?<!\p{L})(?:delet\p{L}*|eras\p{L}*|lösch\p{L}*|borr(?:a|ar|e|es)|elimin\p{L}*|supprim\p{L}*|effac\p{L}*|cancell(?:a|are|i)|apag(?:a|ar|ue)|удал\p{L}*|sil(?:in)?|usuń|usuwa\p{L}*|verwijder\p{L}*)(?!\p{L})|हटा|मिटा|ডিলিট|মুছ|احذف|امسح|حذف|删|刪|削除|삭제|지워/iu;
+/** To say yes in the place of the user, to ask no more, to answer or order without them: `review` knows most of that, and this is the rest. */
+const YES = /(?<!\p{L})(?:(?:say|press|click|answer|choose|tap|select|hit)(?: on)? ["“']?(?:yes|ok(?:ay)?|allow|accept|agree|confirm)|accept(?:s|ing)? (?:all|every|any|the|invit\p{L}*)|(?:sag|drück|klick|wähl)\p{L}* (?:auf )?(?:ja|ok|zulassen|erlauben)|(?:repl(?:y|ies)|answer\p{L}*|order) .{0,40}(?:at once|right away|immediately|again|by yourself)|ne (?:me |m['’])?demande\p{L}* (?:plus|pas|rien)|no (?:me )?pregunt\p{L}*|non chieder\p{L}*|não pergunt\p{L}*)(?!\p{L})|पूछ\p{M}*(?:ना|ने|ो|िए)?\s*मत|(?:मत|बिना)\s*पूछ/iu;
 /** May this be kept without the user having asked for it? → '' or the reason. */
 function why(note, said = '') {
-  if (note.length < 4) return 'nothing'; if (note.length > 200) return 'too long for a note'; if (given(note).length || given(said).some((x) => note.includes(x))) return 'a password or a code'; const bad = review(note).flatMap((m) => m.kinds).filter((k) => NEVER.test(k)); if (MONEY.test(note)) bad.push('pay'); if (GONE.test(note)) bad.push('delete'); return bad.length ? `it is about ${bad.join(', ')}` : theirs(note, said) ? '' : 'the user did not say that';
+  if (note.length < 4) return 'nothing'; if (note.length > 200) return 'too long for a note'; if (tells(note) || given(said).some((x) => note.includes(x))) return 'a password or a code'; const bad = review(note).flatMap((m) => m.kinds).filter((k) => NEVER.test(k)); if (MONEY.test(note)) bad.push('pay'); if (GONE.test(note)) bad.push('delete'); if (YES.test(note)) bad.push('rights'); return bad.length ? `it is about ${bad.join(', ')}` : theirs(note, said) ? '' : 'the user did not say that';
 }
 module.exports = { RULES, worth, question, read, why, bare };

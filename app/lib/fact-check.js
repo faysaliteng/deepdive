@@ -51,7 +51,7 @@ function createFactCheck({ hear, think, read = null, emit = () => {}, lost = () 
       const c = me.queue.shift(); me.busy++;
       (async () => {
         const judge = me.think.searches ? JUDGE : READ; let got = null;
-        for (let i = 0; i < 2 && !got; i++) try {
+        for (let i = 0; i < 2 && !got && !me.gone; i++) try {
           const own = me.think.searches ? null : await read(c.claim, c.look); if (own && !own.found.length) { got = verdictOf('', []); break; }
           const r = await me.think.ask(`Today is ${date()}.\nThe claim: “${c.claim}”${own ? `\n\n${own.text}` : ''}${i ? '\n\nCopy the address of the source exactly as it stands in the results.' : ''}`, { rules: judge, search: me.think.searches, keep: me.over ? 0 : most, ms: 45000 });
           const v = verdictOf(r.text, own ? own.found : r.found); if (v.source || v.why !== NONE || i) got = v; // a verdict whose address did not come up in the search is asked for once more
@@ -75,9 +75,10 @@ function createFactCheck({ hear, think, read = null, emit = () => {}, lost = () 
     on: () => !!live && !live.over, list: () => (live ? live.all.map(view) : []),
     async start({ language } = {}) {
       if (live) return { ok: false, error: 'I am checking already.' }; const t = think(); if (!t) return { ok: false, needsKey: true, error: 'To look claims up I need an AI. Choose one under AI and keys.' }; if (!t.searches && !read) return { ok: false, error: 'This AI cannot search the web.' };
-      const me = live = { think: t, all: [], queue: [], fresh: [], old: [], busy: 0, picking: false, over: false, misses: 0, fault: '', idle: null, began: now(), pieces: 0 }; tell(me, { starts: true }); if (t.warm) { t.warm(t.searches ? PICK : PICK_READ, { n: 1 }); if (t.searches) t.warm(JUDGE, { search: true, n: most }); }
-      const r = await hear.start({ language, onPiece: (p) => { if (live !== me) return; me.pieces++; me.fresh.push(p); tell(me, { heard: p.text }); me.last = pick(me); }, onError: (text) => { if (live === me) tell(me, { note: text }); }, onLost: (why) => { if (live !== me || me.over) return; tell(me, { note: `I do not hear this computer any more: ${String(why).replace(/\.$/, '')}.` }); lost(); } });
-      if (!r.ok) { live = null; tell(me, { failed: r.error }); return r; } if (me.over) return { ok: false, error: 'You stopped it.' }; tell(me, { ready: true }); return { ok: true };
+      const me = live = { think: t, all: [], queue: [], fresh: [], old: [], busy: 0, picking: false, over: false, misses: 0, fault: '', idle: null, began: now(), pieces: 0 }; tell(me, { starts: true }); let r = null;
+      try { if (t.warm) { t.warm(t.searches ? PICK : PICK_READ, { n: 1 }); if (t.searches) t.warm(JUDGE, { search: true, n: most }); }
+      r = await hear.start({ language, onPiece: (p) => { if (live !== me) return; me.pieces++; me.fresh.push(p); tell(me, { heard: p.text }); me.last = pick(me); }, onError: (text) => { if (live === me) tell(me, { note: text }); }, onLost: (why) => { if (live !== me || me.over) return; tell(me, { note: `I do not hear this computer any more: ${String(why).replace(/\.$/, '')}.` }); lost(); } }); } catch (e) { r = { ok: false, error: `The sound of this computer cannot be heard. ${String((e && e.message) || e).slice(0, 160)}` }; }
+      if (me.over) return { ok: false, error: 'You stopped it.' }; if (!r.ok) { live = null; tell(me, { failed: r.error }); return r; } tell(me, { ready: true }); return { ok: true };
     },
     /** The end: what was said up to now is still looked up, then the list is whole. */
     async stop({ ms = 60000 } = {}) {
@@ -85,7 +86,7 @@ function createFactCheck({ hear, think, read = null, emit = () => {}, lost = () 
       await Promise.race([(async () => { await hear.stop(); while (me.picking || me.fresh.length) { await (me.last || null); if (me.picking) await new Promise((r) => setTimeout(r, 50)); else if (me.fresh.length) await pick(me); } if (me.busy || me.queue.length) await new Promise((r) => { me.idle = r; }); })(), late]);
       for (const c of me.all) if (!c.verdict) Object.assign(c, { verdict: 'unclear', why: 'There was no time left to look it up.', done: now() }); const list = me.all.map(view); live = null; const k = count(list); const message = me.pieces ? inWords(k) : 'I heard nobody speak on this computer.'; emit({ at: now(), kind: 'facts', on: false, over: true, list, count: k, message }); return { ok: true, list, count: k, message, began: me.began, ms: now() - me.began };
     },
-    close() { if (live) { live.over = true; live = null; } hear.close(); },
+    close() { if (live) { live.over = live.gone = true; live.queue.length = 0; live.fresh.length = 0; live = null; } hear.close(); },
   };
 }
 
