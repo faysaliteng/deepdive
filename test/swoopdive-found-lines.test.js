@@ -30,6 +30,13 @@ test('found: a job that ended because the hands had to stop is not told as done,
   }
 });
 
+test('found: a question that needed no step ends as done on the sign on the screen, not as stopped', async () => {
+  const { createSign } = require('../src/badge'); for (const [answer, last] of [['done | It is Tuesday.\n', 'SwoopDive is done'], ['stop That cannot be seen here.\n', 'SwoopDive has stopped']]) {
+    let it = ''; const sign = createSign({ show() {}, hide() {}, done: (_ms, t) => { it = t; } }); const d = desk([]); const call = d.call; d.call = async (name, a) => { if (name === 'swoopdive_stop' && !it) { sign.emit({ kind: 'ended', status: 'stopped', message: a.done === true ? 'Stopped (answered).' : 'Stopped (stopped by the client).' }); sign.hud.clear(); } return call(name, a); };
+    await drive({ tools: d }, 'openai', [sent.openai([answer], 'stop')], 'what day is it?'); assert.strictEqual(it, last);
+  }
+  assert.match(require('fs').readFileSync(require.resolve('../src/mcp'), 'utf8'), /a\.done === true \? 'answered'/);
+});
 test('found: "done" twice over is not believed when the last step had failed and nothing that worked came after it', async () => {
   const no = 'Step 1 of 2 (later ones were not done): Not done: "File name" is not on the screen after 10312 ms. Picture 3, 1024×768 pixels.'; const open = '"poster" is not on the screen, so the job is still open.'; const over = 'Job ended (done): x [1 actions, 1.0 s]'; const said = (l) => l.map((t) => sent.openai([t], 'stop'));
   const tools = (steps, ends) => { const d = desk(steps); const call = d.call; d.call = async (name, a) => (name === 'swoopdive_finish' ? { content: [{ type: 'text', text: a.expect ? ends.shift() : over }] } : call(name, a)); return d; };
