@@ -498,7 +498,7 @@ Freefall stopped with a question when it had missed a row of flashing colours, a
 Codex as SwoopDive, by a small bridge of our own. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
 
 **MiniSkydive and ZeroDive.** Two more open programs came out in these days: [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive) of Nanjing University (`3979e60`) and, only for Windows, [ZeroDive](https://github.com/ZeroTheGOAT/zero-dive) (`d40aaa2`).
-On 25 December 2026 each ran against SwoopDive 0.11 with the same small AI, DeepSeek V4.1 Flash, on the same machine, with the same draw for both, one run each. MiniSkydive: 26 pages in Safari on the Mac. ZeroDive: 30 pages in Edge on Windows 11 in a virtual machine, at most 25 minutes.
+On 25 December 2026 each ran against SwoopDive 0.11 with the same small AI, DeepSeek V4.1 Flash, and ZeroDive once more against the state shortly before 0.12 with DeepSeek V4 Pro, on the same machine, with the same draw for both, one run each. MiniSkydive: 26 pages in Safari on the Mac. ZeroDive: 30 pages in Edge on Windows 11 in a virtual machine, at most 25 minutes.
 
 | The same AI over DeepSeek's own service | Pages solved | Time on the pages | Wrong clicks | Had to be started |
 | --- | --- | --- | --- | --- |
@@ -506,8 +506,11 @@ On 25 December 2026 each ran against SwoopDive 0.11 with the same small AI, Deep
 | MiniSkydive | 20 of 26 | 588 s | 41 | 5 times |
 | **SwoopDive 0.11**, on Windows | **29 of 30** | **476 s** | 35 | once |
 | ZeroDive | 11 of the 16 it came to before the time was up | 532 s | 30 | 6 times |
+| **SwoopDive, shortly before 0.12**, on Windows, with DeepSeek V4 Pro | **22 of 30** | **922 s** | 210 | twice |
+| ZeroDive, with DeepSeek V4 Pro | 8 of the 28 it came to before the time was up | 1,313 s | 29 | twice |
 
-An hour before, both races had been run on two other draws with the same AI over a slower service: SwoopDive 20 of 26 and MiniSkydive 5 of the 23 it came to; SwoopDive 24 of 30 and ZeroDive 17 of 30. So a small AI makes far more mistakes than the large ones in the tables above, with SwoopDive too, and a slow
+In the race with V4 Pro, 190 of SwoopDive's 210 wrong clicks fell on one page, a puzzle of sliding tiles, where the AI went on trying. SwoopDive's part was run twice: in the first run (23 of 30, 868 s) the AI had opened the browser's tools for programmers and typed code into the pages. That is not
+solving them, so the run does not count, and SwoopDive now refuses it. An hour before, the first two races had been run on two other draws with the same AI over a slower service: SwoopDive 20 of 26 and MiniSkydive 5 of the 23 it came to; SwoopDive 24 of 30 and ZeroDive 17 of 30. So a small AI makes far more mistakes than the large ones in the tables above, with SwoopDive too, and a slow
 service costs pages. Of the 19 pages both had solved on the Mac, MiniSkydive was quicker on five: a form, a stop at the right moment, typing, pairs, and what lies under the pointer. It is made for watching, listening and speaking at the same time, which these pages do not ask for. The slider page took SwoopDive 34 seconds on Windows; that was a fault of ours with
 Edge, repaired since and not run again for this table. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
 
