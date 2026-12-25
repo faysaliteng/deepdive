@@ -6,6 +6,7 @@
   "author": "AkronLogic",
   "homepage": "https://swoopdive.com",
   "license": "MIT",
+  "desktopName": "swoopdive.desktop",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -126,13 +127,14 @@
       "maintainer": "AkronLogic",
       "vendor": "AkronLogic",
       "executableName": "swoopdive",
+      "syncDesktopName": true,
       "executableArgs": [
         "--ozone-platform=x11"
       ],
       "desktop": {
         "entry": {
           "Keywords": "AI;assistant;automation;voice;",
-          "StartupWMClass": "SwoopDive"
+          "StartupWMClass": "swoopdive"
         }
       },
       "extraResources": [

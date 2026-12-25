@@ -92,7 +92,10 @@ func monitorMode() int {
 			}
 		}
 	}
-	s.listen()
+	if err := s.listen(); err != nil {
+		send(D{"evt": "error", "code": "no_hook", "error": err.Error()})
+		return 2
+	}
 	send(D{"evt": "ready", "version": version, "pid": os.Getpid()})
 	go endWithParent(nil)
 	for {

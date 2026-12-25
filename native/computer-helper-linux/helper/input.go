@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"math"
 	"strings"
 	"sync"
@@ -40,7 +41,7 @@ type hand struct {
 const longAgo = -1 << 40
 
 // listen begins to hear what the devices do.
-func (s *Screen) listen() {
+func (s *Screen) listen() (err error) {
 	h := &s.hand
 	x := s.x
 	idle := int64(longAgo)
@@ -52,7 +53,7 @@ func (s *Screen) listen() {
 	h.in.Lock()
 	if h.listening {
 		h.in.Unlock()
-		return
+		return nil
 	}
 	h.listening = true
 	h.devices = map[uint16]device{}
@@ -61,16 +62,14 @@ func (s *Screen) listen() {
 	h.in.Unlock()
 	e := x.Ext("XInputExtension")
 	if !e.ok {
-		return
+		return errors.New("this X server does not tell what its devices do (its XInput extension is missing)")
 	}
 	if _, err := x.Call(rq(e.op, 47).u16(2, 2)); err != nil {
-		return
+		return err
 	}
 	s.askDevices()
-	mask := uint32(1<<13 | 1<<15 | 1<<17 | 1<<11) // keys, buttons, moves; and devices that come and go
-	x.Do(rq(e.op, 46).u32(x.Root).u16(1, 0).u16(1, 1).u32(mask))
-	x.Do(rq(e.op, 46).u32(x.Root).u16(1, 0).u16(0, 1).u32(1 << 11))
-	x.Sync()
+	x.Do(rq(e.op, 46).u32(x.Root).u16(1, 0).u16(0, 1).u32(1 << 11))                       // devices that come and go: only to be had for all of them at once
+	return x.Try(rq(e.op, 46).u32(x.Root).u16(1, 0).u16(1, 1).u32(1<<13 | 1<<15 | 1<<17)) // keys, buttons, moves
 }
 
 func (s *Screen) askDevices() {

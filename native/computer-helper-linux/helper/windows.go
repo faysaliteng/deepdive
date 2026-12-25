@@ -665,7 +665,7 @@ func plainTitle(t string) string {
 }
 
 // Other systems call the same thing by another name, and so do people.
-var also = map[string]string{"notepad": "text/plain", "textedit": "text/plain", "text edit": "text/plain", "text editor": "text/plain", "editor": "text/plain",
+var also = map[string]string{"notepad": "text/plain", "notes": "text/plain", "textedit": "text/plain", "text edit": "text/plain", "text editor": "text/plain", "editor": "text/plain",
 	"file explorer": "inode/directory", "explorer": "inode/directory", "finder": "inode/directory", "files": "inode/directory", "file manager": "inode/directory",
 	"terminal": "terminal", "console": "terminal", "command prompt": "terminal", "cmd": "terminal", "powershell": "terminal", "shell": "terminal", "xterm": "terminal", "konsole": "terminal", "gnome-terminal": "terminal",
 	"calculator": "Calculator", "calc": "Calculator", "settings": "settings", "system settings": "settings", "system preferences": "settings", "control panel": "settings"}

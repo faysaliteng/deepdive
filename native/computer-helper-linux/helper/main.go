@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -31,7 +32,22 @@ func sessionKind() string {
 	return "none"
 }
 
+// keepToItself: what the program that started this one left open (a port, a file) is not handed on to the programs that are started from here.
+// They may live longer than both.
+func keepToItself() {
+	l, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		return
+	}
+	for _, e := range l {
+		if n, err := strconv.Atoi(e.Name()); err == nil && n > 2 {
+			syscall.CloseOnExec(n)
+		}
+	}
+}
+
 func main() {
+	keepToItself()
 	mode := ""
 	if len(os.Args) > 1 {
 		mode = os.Args[1]
