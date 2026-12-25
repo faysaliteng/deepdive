@@ -52,6 +52,10 @@ test('a job listens: when its lines led to something it has not seen, and nobody
   assert.strictEqual(x.asked.length, 2, 'not a whole minute later'); assert.match(x.asked[1], /3 s: nobody has said anything yet, and this is what your lines led to/); await rest(3400); assert.strictEqual(x.asked.length, 2, 'what it has seen is not told again'); x.said('Now.'); await run; assert.strictEqual(x.asked.length, 3);
 });
 
+test('a job listens: when its lines changed nothing and nobody speaks, the AI hears of that after a few seconds and not after a minute', async () => {
+  const x = made(['click Play\nlisten\n', 'listen\n', 'done Next | Done.']); const t0 = Date.now(); const run = x.run('Listen to the voice and do what it says'); while (x.asked.length < 2 && Date.now() - t0 < 12000) await rest(30); assert.strictEqual(x.asked.length, 2); assert.ok(Date.now() - t0 > 7000, 'it had time to begin'); assert.match(x.asked[1], /8 s: nobody has said anything yet, and your lines changed nothing/); x.said('Now.'); await run;
+});
+
 test('a job listens: without an ear it is said once, and the job goes on; with another job nothing listens', async () => {
   const x = made(['listen\n', 'done | I cannot hear this computer.'], { deaf: true }); const r = await x.run('Write down what they say'); assert.strictEqual(r.status, 'done'); assert.match(x.asked[1], /cannot be heard: there is no speech model/); const y = made(['done | Four.']); await y.run('What is two and two?'); assert.strictEqual(y.ear, null); assert.strictEqual(y.stops, 0);
 });
