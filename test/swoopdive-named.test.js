@@ -66,3 +66,12 @@ test('live: a program that puts the ending behind the name itself does not get i
   const q = savePanel({ auto: true }); const said = await q.run([{ action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'to-kim.odt' }, SAVE]); assert.deepStrictEqual(q.saved, ['Documents/to-kim.odt']); assert.match(said, /without its ending/);
   const o = savePanel(); await o.run([{ action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'to-kim.odt' }, SAVE]); assert.deepStrictEqual(o.saved, ['Documents/to-kim.odt'], 'everywhere else the name goes in as it was written');
 });
+
+test('live: a name alone in the field for the recipient is told as no address yet, also when other steps came after it; an address, a subject or a messenger is not', async () => {
+  const run = async (label, words, name = 'Post') => {
+    let value = ''; const u = ui({ app: { name, bundleId: 'org.example.post', pid: 7 }, title: 'New mail', controls: () => [{ role: 'AXTextField', title: label, value, focused: true, x: 100, y: 100, w: 300, h: 24 }, B('Bold', 100, 300)], onType: (t, x) => { value += t; x.changed(); }, onClick: (c, o, x) => x.changed() });
+    await u.tools.call('swoopdive_start', { task: 'write to Ida' }); const r = await u.tools.call('swoopdive_steps', { steps: [{ action: 'type', text: words }, { action: 'click', name: 'Bold' }] }); await u.tools.call('swoopdive_stop', {}); return [value, /no address yet/.test(text(r)), !!r.isError];
+  };
+  assert.deepStrictEqual(await run('To', 'Ida Holm'), ['Ida Holm', true, false]); assert.deepStrictEqual(await run('An:', 'Ida Holm'), ['Ida Holm', true, false]);
+  assert.deepStrictEqual(await run('To', 'ida@mail.example'), ['ida@mail.example', false, false]); assert.deepStrictEqual(await run('Subject', 'Ida Holm'), ['Ida Holm', false, false]); assert.deepStrictEqual(await run('To:', 'Ida Holm', 'Messages'), ['Ida Holm', false, false]);
+});

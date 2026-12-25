@@ -3,7 +3,7 @@
  * What the user named exactly: a name in quotation marks, a file, "as report-v2". Before a button that saves or exports is pressed the host looks whether such a name was
  * typed, chosen or stands there. It only looks: nothing is filled in, and each name is told once.
  */
-const { finds } = require('./people');
+const { finds, TO } = require('./people');
 
 const FILE = /^(.{2,60})\.(?:pdf|docx?|odt|ods|odp|rtf|txt|md|csv|xlsx?|pptx?|key|pages|numbers|html?|json|xml|ya?ml|zip|png|jpe?g|gif|webp|heic|svg|tiff?|psd|ai|mp[34]|m4[av]|mov|avi|mkv|webm|wav|aiff?|flac|ogg|blend|obj|fbx|stl|3mf|gltf|glb|dxf|dwg|step|epub|ics|vcf|py|js|ts|css|sql)$/iu;
 const QUOTED = /["“”„«»]([^"“”„«»\n]{2,60})["“”«»]|[「『]([^「」『』\n]{2,60})[」』]|(?<![\p{L}\p{N}])['‘]([^'‘’\n]{2,60})['’](?![\p{L}\p{N}])/gu;
@@ -43,7 +43,13 @@ const nameField = (snap) => ((snap && snap.elements) || []).find((e) => /^saveAs
 const isGoTo = (e) => !!e && /^PathTextField$/im.test(`${e.ident || ''}\n${e.label || ''}`);
 /** A path that was typed: '/Users/kim/Work/plan.odt', '~/Work/'. */
 const isPath = (text) => /^(?:~\/|\/(?!\/))[^\r\n]*\n?$/.test(String(text || '')) && /[^~/\s]/.test(text);
+/** A name alone in the field for the recipient. A messenger knows its people by name; a mail needs an address, unless the program offered the person and they were chosen. */
+const MESSENGER = /\b(?:messages|nachrichten|imessage|whatsapp|telegram|signal|slack|discord|teams|messenger|skype|wechat|line)\b/i;
+function nameAlone(el, words, app) {
+  const t = String(words || '').trim(); if (!el || el.secure || !(TO.test(String(el.label || '').trim()) || /^to recipients$/i.test(String(el.label || '').trim())) || MESSENGER.test(String((app && app.name) || ''))) return '';
+  return /@|\d|[,;\n]/.test(t) || !/\p{L}{2}/u.test(t) || t.length > 60 ? '' : `"${t}" stands in "${String(el.label).trim()}" as a name alone. Unless the program offered this person and you chose them, that is no address yet: look it up, in a mail of theirs or in the contacts, before you ask or send.`;
+}
 /** "Automatic file name extension", ticked: the program puts the ending behind the name itself, and a name typed with it gets it twice. "Hide extension" is something else. */
 const addsEnding = (snap) => ((snap && snap.elements) || []).some((e) => /check/i.test(e.kind || '') && /auto/i.test(e.label || '') && /extension|estensione|extensi[oó]n|extensão|erweiterung|endung|suffix/i.test(e.label || '') && /^(?:1|true|on)$/i.test(String(e.value || '')));
 const bareName = (name) => String(name).replace(/(?<=[^.\s])\.[a-z][a-z0-9]{1,4}(?=\n?$)/i, '');
-module.exports = { addsEnding, bareName, namesIn, stands, titles, keeps, gaps, gapWords, nameField, isGoTo, isPath };
+module.exports = { nameAlone, addsEnding, bareName, namesIn, stands, titles, keeps, gaps, gapWords, nameField, isGoTo, isPath };
