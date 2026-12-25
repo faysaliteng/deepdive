@@ -497,7 +497,7 @@ let SIGN_NAMES: [String: String] = ["plus": "+", "minus": "-", "hyphen": "-", "e
 func keepKeyboard(_ was: TISInputSource) {
     let id = inputSourceString(was, kTISPropertyInputSourceID), end = Date().addingTimeInterval(0.35)
     while Date() < end {
-        sleepMs(15)
+        CFRunLoopRunInMode(.defaultMode, 0.015, false) // a program without a running loop is not told of the change
         if let now = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(), inputSourceString(now, kTISPropertyInputSourceID) != id { TISSelectInputSource(was); return }
     }
 }
