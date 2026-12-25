@@ -9,6 +9,11 @@ test('ready: a click and a key are checked when they are made ready, nothing is 
   assert.ok((await pc.loop.fire('a1')).ok); assert.ok((await pc.loop.fire('a2')).ok); assert.deepStrictEqual(beats(pc), ['100,100', 'space']); assert.strictEqual(await pc.loop.fire('a9'), null); await pc.end(); assert.strictEqual(await pc.loop.fire('a1'), null, 'not after the job');
 });
 
+test('ready: whatever the tools ask of the agent reaches the hands also in the app, through everything that lies between them', async () => {
+  const fs = require('node:fs'); const path = require('node:path'); const text = fs.readFileSync(path.join(__dirname, '..', 'src', 'mcp.js'), 'utf8'); const names = [...new Set([...text.matchAll(/(?<![\w.])agent\.(\w+)\(/g)].map((m) => m[1]))]; assert.ok(names.length > 8, names.join()); const { createAgent } = require('..'); const calls = []; const live = new Proxy({}, { get: (_, k) => (...a) => { calls.push([k, ...a]); return k === 'status' ? { running: false } : k === 'wentOff' ? ['x'] : Promise.resolve(k); } });
+  const agent = createAgent({ native: {}, engine: {}, watcher: null, monitor: null, hud: {}, live }); for (const n of names) assert.strictEqual(typeof agent[n], 'function', `agent.${n}`); assert.strictEqual(await agent.moment({ ago: 300, n: 4 }), 'moment'); assert.strictEqual(await agent.keepPast(true), 'keepPast'); assert.deepStrictEqual(agent.wentOff(), ['x']); await agent.unready(); assert.deepStrictEqual(calls, [['moment', { ago: 300, n: 4 }], ['keepPast', true], ['wentOff'], ['unready']]);
+});
+
 test('ready: what a person would be asked about is never made ready, and neither is a shortcut or Return', async () => {
   const pc = computer({ controls: [button('Delete account', 100, 100), button('Place order', 300, 100), button('Send', 200, 300)] }); await pc.begin('Do what the voice says'); for (const name of ['Delete account', 'Place order']) { const r = await pc.do('react', { when: 'armed', arm: name, name }); assert.ok(!r.ok, name); assert.strictEqual(await pc.loop.fire(name), null); }
   for (const combo of ['return', 'cmd+q', 'delete']) assert.ok(!(await pc.do('react', { when: 'armed', arm: 'k', combo })).ok, combo); assert.deepStrictEqual(beats(pc), []); await pc.end();
@@ -75,6 +80,16 @@ test('follow: in the helper, a thing keeps being the same one among others that 
   const wall = (i) => [{ x: 40 + i * 5, y: 180, w: 36, h: 36, round: 1, c: [220, 60, 60] }, { x: 300, y: 100, w: 90, h: 200, c: [90, 90, 90] }]; const h = moves({ frames: Array.from({ length: 110 }, (_, i) => wall(i)), at: { x: 58, y: 198 } }); assert.ok(h.way.some((w) => !w[2]), 'it was behind the wall'); assert.ok(far(h.way[109], 58 + 109 * 5, 198) < 8, JSON.stringify(h.way[109]));
 });
 
+/** Things of one look change places, two at a time and round each other: from rest to full speed and back in 300 ms, with pictures at uneven times. `order`: which two. */
+function change({ order, size = 70, gap = 210, rise = 60, own = 0, gaps = [16, 50, 33, 16, 66, 16, 33] }) {
+  const x = [0, 1, 2].map((k) => 150 + k * gap); const frames = []; const times = []; const way = []; const end = 300 + order.length * 360 + 300; let now = 0;
+  for (let i = 0; now < end; i++) { const at = x.map((v) => [v, 200]); const n = Math.floor((now - 300) / 360); for (let k = 0; k <= Math.min(n, order.length - 1); k++) if (now >= 300 + k * 360) { const q = Math.min(1, (now - 300 - k * 360) / 300); const z = q * q * (3 - 2 * q); const [a, b] = order[k]; const [xa, xb] = [at[a][0], at[b][0]]; at[a] = [xa + (xb - xa) * z, 200 - Math.sin(Math.PI * q) * rise]; at[b] = [xb + (xa - xb) * z, 200 + Math.sin(Math.PI * q) * rise]; } frames.push(at.map(([px, py]) => ({ x: px - size / 2, y: py - size / 2, w: size, h: size, c: [30, 120, 110] }))); way.push(at[own]); now += gaps[i % gaps.length]; times.push(now); }
+  return { frames, times, way };
+}
+test('follow: in the helper, the right one of three that look the same is known again after they changed places many times, fast and with pictures left out', { skip: !built }, () => {
+  for (const [order, own] of [[[[0, 1], [1, 2], [0, 2], [0, 1], [1, 2]], 0], [[[0, 2], [0, 2], [1, 2], [0, 1], [0, 2], [1, 2]], 1], [[[1, 2], [0, 1], [0, 2], [1, 2], [0, 1], [0, 2]], 2]]) for (const gaps of [undefined, [33], [16]]) { const c = change({ order, own, gaps }); const r = moves({ frames: c.frames, times: c.times, at: { x: c.way[0][0], y: c.way[0][1] } }); const off = r.way.map((w, i) => far(w, ...c.way[i])); assert.ok(off[off.length - 1] < 8, `${JSON.stringify([order, own, gaps])}: ${off[off.length - 1]}`); assert.ok(off.filter((d) => d < 25).length > off.length * 0.95, 'nearly all the way'); }
+});
+
 test('watched places: in the helper, each thing that comes calls once, however long it stays there; a wanted color only when it comes', { skip: !built }, () => {
   const lane = (k, i) => (((i - k * 7) % 25) + 25) % 25 < 6 && i > 10; const frames = Array.from({ length: 120 }, (_, i) => [0, 1].flatMap((k) => (lane(k, i) ? [{ x: 100 + k * 100, y: 180, w: 40, h: 40, c: k ? [30, 160, 60] : [200, 60, 40] }] : []))); const come = (k) => frames.filter((_, i) => lane(k, i) && !lane(k, i - 1)).length;
   const r = moves({ frames, spots: [{ x: 120, y: 200 }, { x: 220, y: 200 }, { x: 220, y: 200, color: [30, 160, 60] }, { x: 120, y: 200, color: [30, 160, 60] }, { x: 500, y: 300 }] }); assert.deepStrictEqual(r.calls, [come(0), come(1), come(1), 0, 0]);
@@ -82,6 +97,12 @@ test('watched places: in the helper, each thing that comes calls once, however l
 
 test('the moment: what stood there so many ms ago, with the ones before it, small and only as long as it is kept', { skip: !built }, () => {
   const show = (c, n) => Array.from({ length: n }, () => [{ x: 200, y: 100, w: 400, h: 200, c }]); const frames = [...show([200, 30, 30], 12), ...show([30, 160, 30], 12), ...show([30, 30, 200], 12), ...show([20, 20, 20], 6)]; const r = moves({ frames, dt: 40, past: { ago: 480, n: 3 } }); assert.ok(r.kept >= 4, String(r.kept)); const m = r.moment; assert.ok(m.other); assert.strictEqual(m.tiles.length, 3); [1680, 1200, 720].forEach((ms, i) => assert.ok(Math.abs(m.tiles[i] - ms) <= 2, `the times are those of the pictures, however slow this computer is: ${m.tiles}`)); assert.ok(m.width > 800 && m.jpeg.length > 1000); assert.strictEqual(moves({ frames, dt: 40, past: { ago: 0, n: 1 } }).moment.other, false);
+});
+
+test('the moment: as a strip it shows only what was another thing, what came after it as well, and says which one is the moment; what is hidden stays black in it', { skip: !built }, () => {
+  const show = (c, n) => Array.from({ length: n }, () => [{ x: 40, y: 300, w: 120, h: 60, c: [90, 90, 90] }, { x: 400, y: 100, w: 200, h: 120, c }]); const frames = [...show([200, 30, 30], 12), ...show([30, 160, 30], 12), ...show([30, 30, 200], 12), ...show([220, 200, 30], 12), ...show([20, 20, 20], 12)]; const past = { ago: 1200, n: 3, after: 3, strip: true, label: 'when they began to speak' };
+  const m = moves({ frames, dt: 40, past }).moment; assert.strictEqual(m.tiles.length, 5, JSON.stringify(m.tiles)); assert.strictEqual(m.at, 2); assert.ok(m.tiles.every((x, i) => !i || x < m.tiles[i - 1]), 'oldest first'); const whole = moves({ frames, dt: 40, past: { ago: 1200, n: 1 } }).moment; assert.strictEqual(whole.at, 0); assert.ok(m.width / 3 < whole.width * 0.6 && m.height / 2 < whole.height * 0.75, `only the part: ${m.width}x${m.height} of ${whole.width}x${whole.height}`);
+  assert.strictEqual(moves({ frames, dt: 40, past: { ...past, after: 0 } }).moment.tiles.length, 3); const hid = moves({ frames, dt: 40, past: { ...past, mask: [{ x: 380, y: 80, w: 240, h: 160 }] } }).moment; assert.ok(hid.jpeg.length < m.jpeg.length, 'black in every one'); if (process.env.SHOWN) fs.writeFileSync(process.env.SHOWN, Buffer.from(m.jpeg, 'base64'));
 });
 
 test('watched places: the name of a rule goes to the helper beside the number of the request; the same name again replaces it, and the end of all of them leaves none', { skip: !built }, async () => {

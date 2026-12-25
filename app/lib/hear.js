@@ -72,10 +72,10 @@ function createHear({ spawn, models, settings, sound, one = createOneEar(), plat
     e.on('exit', () => { if (me.engine !== e) return; me.engine = null; if (me.over) { if (me.ended) me.ended(); return; } me.first = 0; broke(me, 'The speech process ended.', () => engine(me), 0); });
     e.postMessage({ op: 'load', pieces: true, model: models.config(me.model, ''), precise: me.model === 'precise', vad: models.vadFile, platform, lang: me.lang, ...(me.quick ? { quick: true } : {}) });
   }
-  /** Is it still listening? No answer for so long, one piece that takes far too long, or sound that goes in and is not listened to: a new process takes its place, and what is said from then on is heard. */
+  /** Is it still listening? No answer for so long, one piece that takes far too long (a busy computer may need several seconds for a short sentence, and to begin anew helps it nothing), or sound that goes in and is not listened to: a new process takes its place, and what is said from then on is heard. */
   function watched(me, e) {
     clearInterval(me.guard); me.sent = 0; let lived = now(); let took = 0; let upto = 0; let looked = now(); const renew = () => { if (me.engine !== e || me.over) return; me.engine = null; clearInterval(me.guard); try { e.kill(); } catch (_) {} me.first = 0; broke(me, 'The speech process did not answer any more.', () => engine(me), 0); };
-    me.lives = (m) => { lived = now(); if (m.busy > stuckMs + 3 * (m.long || 0)) { renew(); return; } if (m.took > took) { took = m.took; upto = m.sent; } else if (m.sent - upto >= (2 * stuckMs * RATE) / 1000) renew(); };
+    me.lives = (m) => { lived = now(); if (m.busy > 3 * stuckMs + 5 * (m.long || 0)) { renew(); return; } if (m.took > took) { took = m.took; upto = m.sent; } else if (m.sent - upto >= (2 * stuckMs * RATE) / 1000) renew(); };
     me.guard = setInterval(() => { const t = now(); const slept = t - looked > 3 * watchMs + 2000; looked = t; if (slept || !e.ready) { lived = t; return; } if (t - lived > stuckMs) { renew(); return; } try { e.postMessage({ op: 'alive', sent: me.sent }); } catch (_) {} }, watchMs); if (me.guard.unref) me.guard.unref();
   }
   /** It has the ear: the sound is opened. After a pause the times go on where they were. */
