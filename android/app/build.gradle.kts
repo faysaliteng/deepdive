@@ -20,7 +20,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { buildConfig = true }
     lint { abortOnError = true; checkReleaseBuilds = false; warningsAsErrors = false }
-    testOptions { unitTests.isReturnDefaultValues = false; unitTests.all { it.testLogging { events("failed", "skipped"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } }
+    testOptions { unitTests.isReturnDefaultValues = false; unitTests.isIncludeAndroidResources = true; unitTests.all { it.systemProperty("maven.repo.local", gradle.gradleUserHomeDir.resolve("caches/robolectric").path); it.maxHeapSize = "2g"; it.testLogging { events("failed", "skipped"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } }
     packaging { resources.excludes += setOf("META-INF/*.kotlin_module", "kotlin/**", "DebugProbesKt.bin") }
 }
 
@@ -28,4 +28,5 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517") // on the phone this is a part of Android
+    testImplementation("org.robolectric:robolectric:4.18.1") // Android's own code on the computer, for the service, the box and the pointer
 }
