@@ -5,6 +5,7 @@
  * fence (src/fence.js), whatever the message says. Everything is written down for the user: what came, what was answered or done, what waits for them.
  */
 const DAY = 86400000; const EVERY = 4000; const GRACE = 15000; const GAP = 90000;
+const HELD = 20000; // so long another job may keep it from looking before that is told
 const LOOK = 30000; // a look that has not come back by then is taken for none
 const WORK = 1800000; // so long the AI may work on one message; nobody else is answered in that time
 const MOST = 12; // so many answers to one person in an hour; two machines that answer each other would never end
@@ -32,7 +33,7 @@ function reading(people, elements, person, not = []) {
   const row = list.find((e) => people.rowOf(people.text(e), person) !== null && !not.some((n) => people.plain(people.text(e)).startsWith(people.plain(n))) && !(c.who && c.head && c.head.includes(people.text(e)) && e.frame.x >= x)); if (!row) return out;
   let t = words(people.text(row)); const name = people.rowOf(t, person);
   // The name alone: what was written stands beside or under it.
-  if (!name) t = `${t} ${list.filter((e) => e !== row && e.frame.y > row.frame.y - 10 && e.frame.y < row.frame.y + 44 && e.frame.x > row.frame.x - 20 && e.frame.x < row.frame.x + 420).map((e) => words(people.text(e))).join(' ')}`;
+  if (!name) t = `${t} ${list.filter((e) => e !== row && e.frame.y > row.frame.y - 10 && e.frame.y < row.frame.y + 44 && e.frame.x > row.frame.x - 20 && e.frame.x < row.frame.x + (row.frame.w >= 200 && /button|link|cell|row/i.test(`${row.kind} ${row.role}`) ? row.frame.w : 420)).map((e) => words(people.text(e))).join(' ')}`;
   t = words(t); const clock = (CLOCK.exec(t) || [''])[0]; const count = Number((/(?:^|\s)(\d{1,3})(?: unread(?: messages?)?| new(?: messages?)?)?$/i.exec(t.replace(CLOCK, ' ').trim()) || [0, 0])[1]);
   const low = words(t.replace(CLOCK, ' ').replace(AGO, ' ')); const said = [person.name, ...(person.also || [])].map(words).reduce((v, n) => (v.toLowerCase().startsWith(n.toLowerCase()) ? words(v.slice(n.length)) : v), low).replace(/^[,;:–-]\s*/, ''); const plain = count ? words(said.replace(/\d{1,3}(?: unread(?: messages?)?| new(?: messages?)?)?$/i, '')) : said;
   return { ...out, row: STATUS.test(plain) ? '' : plain, clock, count };
@@ -90,14 +91,14 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
   function touched(kind) { if (st.on && clock() >= st.starts && /key|click/.test(kind)) end('you are back'); }
   function start(patch) {
     if (patch) config = clean({ ...config, ...patch }); const why = lacks(); if (why) return { ok: false, error: why }; if (st.on) end('it was started anew');
-    const t = now(); ends++; st = { on: true, since: t, starts: t + grace, last: t, seen: {}, told: {}, not: {}, owed: {}, sent: [], report: { from: t, to: 0, why: '', items: [], waits: [], others: [], blind: [], gaps: [] } }; wait = {}; rang = {}; base = {}; half = {}; last = null; begins = true; save(); arm(); tick().catch(() => {}); if (closing) closing(); closing = later(() => { tick().catch(() => {}); }, Math.max(0, grace - 300)); emit({ kind: 'standby', on: true, starts: st.starts, until: config.until }); return { ok: true, starts: st.starts };
+    const t = now(); ends++; st = { on: true, since: t, starts: t + grace, last: t, seen: {}, told: {}, not: {}, owed: {}, sent: [], report: { from: t, to: 0, why: '', items: [], waits: [], others: [], blind: [], gaps: [] } }; wait = {}; rang = {}; base = {}; half = {}; miss = {}; found = new Set(); looked = 0; held = 0; last = null; begins = true; save(); arm(); tick().catch(() => {}); if (closing) closing(); closing = later(() => { tick().catch(() => {}); }, Math.max(0, grace - 300)); emit({ kind: 'standby', on: true, starts: st.starts, until: config.until }); return { ok: true, starts: st.starts };
   }
   function lacks() {
     if (!config.people.length) return 'Say first who may be answered.'; if (!config.places.length) return 'Say first in which app they write.'; if (config.until && config.until <= now()) return 'The time until when it goes on has passed already.'; return '';
   }
   /** `why`, for the user, after "Standby is over:". */
   function end(why = 'you ended it') {
-    if (!st.on) return null; clearInterval(timer); timer = null; if (closing) { closing(); closing = null; } if (off) off(); off = null; ends++; const r = { ...st.report, to: now(), why }; if (locked) r.gaps = [...r.gaps, { from: locked, to: now(), why: 'the screen was locked' }]; locked = 0; st = { ...st, on: false, seen: {}, told: {}, owed: {}, sent: [], report: null }; last = r; save(); awake(false); if (busy) cut(); emit({ kind: 'standby', on: false, why, report: r, text: inShort(r) }); return r;
+    if (!st.on) return null; clearInterval(timer); timer = null; if (closing) { closing(); closing = null; } if (off) off(); off = null; ends++; unseen(true); const r = { ...st.report, to: now(), why }; if (locked) r.gaps = [...r.gaps, { from: locked, to: now(), why: 'the screen was locked' }]; locked = 0; st = { ...st, on: false, seen: {}, told: {}, owed: {}, sent: [], report: null }; last = r; save(); awake(false); if (busy) cut(); emit({ kind: 'standby', on: false, why, report: r, text: inShort(r) }); return r;
   }
   /** The app was closed while it was on: it goes on where it stood, and says from when to when nobody looked. */
   function wake() {
@@ -109,24 +110,34 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
   }
   function lock(on) { if (!st.on) return; if (on) { if (!locked) locked = now(); } else if (locked) { st.report.gaps.push({ from: locked, to: now(), why: 'the screen was locked' }); locked = 0; st.last = now(); save(); } }
 
+  let miss = {}; let found = new Set(); let looked = 0; let held = 0; // so often in a row nobody of this name was found, who was found once, good looks, since when another job keeps it from looking
+  const blind = (w, why, more = {}) => { if (st.report.blind.some((b) => b.where === w && !b.to && (b.who || '') === (more.who || ''))) return; st.report.blind.push({ where: w, why, at: now(), ...more }); save(); emit({ kind: 'standby', on: true, blind: { where: w, why, ...(more.who ? { who: more.who } : {}) } }); };
+  /** Nothing seen is not nothing written: whom it does not find, and when it did not look at all, the user hears. */
+  function unseen(over1 = false) {
+    const all = config.places.map(where).join(', '); for (const p of config.people) if (looked && ((miss[p.name] || 0) >= 5 || (over1 && miss[p.name] && !found.has(p.name)))) blind(all, `I did not find ${p.name} there`, { who: p.name });
+    if (held && (now() - held > HELD || (over1 && !looked))) for (const p of config.places) blind(where(p), 'SwoopDive was busy with something else', { at: held, held: true }); else if (over1 && !looked && !st.report.gaps.length) for (const p of config.places) if (!st.report.blind.some((b) => b.where === where(p))) blind(where(p), 'it was over before I had looked');
+  }
   let half = {}; // how often in a row a window was read only in part, with somebody missing in it whom the user has named
   async function tick() {
     if (!st.on || busy) return; const t = clock(); if (config.until && t >= config.until) { end('the time was over'); return; }
-    if (t - st.last > GAP && !locked) st.report.gaps.push({ from: st.last, to: t, why: 'the computer was asleep' }); st.last = t; if (locked || !free()) return;
+    if (t - st.last > GAP && !locked) st.report.gaps.push({ from: st.last, to: t, why: 'the computer was asleep' }); st.last = t; if (locked) return; if (!free()) { held = held || t; unseen(); return; } if (held) { held = 0; for (const b of st.report.blind) if (b.held && !b.to) b.to = t; }
     // The time in which the user walks away: it looks already, and touches nothing. So it is known what stood there at the beginning, and what comes after that counts.
     const early = t < st.starts;
     busy = true; const mine = ends; const gone = () => ends !== mine || !st.on;
     try {
+      const here = new Set(); let good = 0;
       for (const place of config.places) {
         if (gone()) return; const v = await look(place); if (gone()) return;
-        const w = where(place); half[w] = v.ok && v.part && config.people.some((p) => { const is = reading(people, v.elements, p, st.not[id(place, p)]); return !is.lines && is.row === undefined; }) ? (half[w] || 0) + 1 : 0; const cut1 = half[w] >= 5; const why = v.ok ? `${place.app} was too slow to be read to its end` : v.why;
-        if ((!v.ok || cut1) && !st.report.blind.some((b) => b.where === w && !b.to)) { st.report.blind.push({ where: w, why, at: now() }); save(); emit({ kind: 'standby', on: true, blind: { where: w, why } }); } if (!v.ok) continue;
-        if (!cut1) for (const b of st.report.blind) if (b.where === where(place) && !b.to) b.to = now();
+        const w = where(place); const lost = !v.ok ? [] : config.people.filter((p) => { const is = reading(people, v.elements, p, st.not[id(place, p)]); return !is.lines && is.row === undefined; }); if (v.ok) for (const p of config.people) if (!lost.includes(p)) { here.add(p.name); found.add(p.name); miss[p.name] = 0; for (const b of st.report.blind) if (b.who === p.name && !b.to) b.to = now(); } if (v.ok && !v.part && v.elements.length > 2) good++; if (v.ok) looked++; half[w] = v.part && lost.length ? (half[w] || 0) + 1 : 0; const cut1 = half[w] >= 5; const why = v.ok ? `${place.app} was too slow to be read to its end` : v.why;
+        if (!v.ok || cut1) blind(w, why); if (!v.ok) continue;
+        if (!cut1) for (const b of st.report.blind) if (b.where === w && !b.who && !b.to) b.to = now();
         if (early) { for (const person of config.people) notice(place, person, v, true); continue; }
         if (await ring(place, v, gone)) continue; if (gone()) return;
         for (const person of config.people) { const news = notice(place, person, v); if (news) { await meet(place, person, news, gone); if (gone()) return; } }
         if (!v.part) strangers(place, v.elements);
       }
+      // Looked for in every place, each read to its end, and found in none.
+      if (good === config.places.length) for (const p of config.people) if (!here.has(p.name)) miss[p.name] = (miss[p.name] || 0) + 1; unseen();
     } finally { busy = false; }
   }
   /** What stood there already when it began, or came in just that moment: nobody can tell whether the user has seen it. It is not answered, and the user hears of it. */
@@ -138,8 +149,8 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
     if (seen && seen.none && some && elements.length - (seen.size || 0) > Math.max(12, (seen.size || 0) / 2)) { delete st.seen[k]; delete base[k]; seen = null; }
     if (!seen) {
       // A page that is still loading is no beginning: two looks have to show the same. One that never stands still is taken as it is after a while.
-      const b = base[k] || { s: '', size: 0, n: 0, first: null, at: 0 }; const s = JSON.stringify(some ? is : null); const n = b.n + 1; const same1 = b.s === s && (some || Math.abs(b.size - elements.length) <= Math.max(2, elements.length / 20)); const first = b.first || (some ? is : null); const at = b.at || (some ? now() : 0); base[k] = { s, size: elements.length, n, first, at }; if (elements.length < 3 || !((same1 && !part) || n >= (some ? 5 : 15))) return '';
-      delete base[k]; st.seen[k] = { ...(some ? is : { none: true, size: elements.length }), ...(part ? { part } : {}) }; const mine = MINE.test(is.row || ''); if (some && !mine) { const came = fresh(first, is); if (came || !early || at - st.since > 2000) atFirst(person, came || (is.lines ? is.lines[is.lines.length - 1] : is.row)); } save(); return '';
+      const b = base[k] || { s: '', size: 0, n: 0, first: null, at: 0 }; const s = JSON.stringify(some ? is : null); const n = b.n + 1; const same1 = b.s === s && (some || Math.abs(b.size - elements.length) <= Math.max(2, elements.length / 20)); const first = b.first || (some ? is : null); const at = b.at || (some ? now() : 0); base[k] = { s, size: elements.length, n, first, at }; if (elements.length < 3 || !((same1 && (some || !part)) || n >= (some ? 5 : 15))) return '';
+      delete base[k]; st.seen[k] = { ...(some ? is : { none: true, size: elements.length }), ...(part && (is.lines || !some) ? { part } : {}) }; const mine = MINE.test(is.row || ''); if (some && !mine) { const came = fresh(first, is); if (came || !early || at - st.since > 2000) atFirst(person, came || (is.lines ? is.lines[is.lines.length - 1] : is.row)); } save(); return '';
     } if (!some) { if (seen.none) seen.size = elements.length; return ''; }
     // While the user is still here, what changes is part of the beginning: they may have read it, or written it themselves. Only an unread mark that has grown is somebody else's, and is answered when it begins.
     if (early) { if (!begins || is.count > (seen.count || 0)) return ''; const came = fresh(seen, is); if (came && !MINE.test(is.row || '')) atFirst(person, came); st.seen[k] = over(seen, is); return ''; }
@@ -196,7 +207,8 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
   /** Two sentences for the bar; the whole list stands in the window. */
   function inShort(r) {
     if (!r) return ''; const n = (k, one, more) => (k ? `${k} ${k === 1 ? one : more}` : ''); const answered = r.items.filter((i) => i.wrote || (i.kind === 'call' && i.did)).length; const got = r.items.length; const who = [...new Set(r.items.map((i) => i.who).filter(Boolean))].slice(0, 3).join(', ');
-    return [`Standby is over: ${r.why}.`, got ? `${n(got, 'message or call', 'messages and calls')}${who ? ` from ${who}` : ''}, ${answered || 'none'} answered.` : r.waits.some((w) => w.early) ? '' : (r.blind || []).length ? 'I have seen no message from the people you named.' : 'Nobody whom you named has written or called.', (r.blind || []).length ? `I could not watch ${[...new Set(r.blind.map((b) => b.where))].slice(0, 3).join(', ')} all the time: ${r.blind[r.blind.length - 1].why}.` : '', r.waits.length ? `${n(r.waits.length, 'thing waits', 'things wait')} for you: ${r.waits.slice(0, 2).map((w) => `${w.who} ${w.what}`).join('; ').slice(0, 300)}${/[.!?”]$/.test(r.waits[Math.min(1, r.waits.length - 1)].what) ? '' : '.'}` : '', r.others.length ? `${n(r.others.length, 'other message or call was', 'other messages and calls were')} left alone.` : ''].filter(Boolean).join(' ');
+    const apart = (r.blind || []).filter((b) => !b.who); const lost = (r.blind || []).filter((b) => b.who && !b.to);
+    return [`Standby is over: ${r.why}.`, got ? `${n(got, 'message or call', 'messages and calls')}${who ? ` from ${who}` : ''}, ${answered || 'none'} answered.` : r.waits.some((w) => w.early) ? '' : (r.blind || []).some((b) => !b.who || !b.to) ? 'I have seen no message from the people you named.' : 'Nobody whom you named has written or called.', apart.length ? `I could not watch ${[...new Set(apart.map((b) => b.where))].slice(0, 3).join(', ')} all the time: ${apart[apart.length - 1].why}.` : '', lost.length ? `I did not find ${[...new Set(lost.map((b) => b.who))].slice(0, 5).join(', ')} on ${lost[0].where}.` : '', r.waits.length ? `${n(r.waits.length, 'thing waits', 'things wait')} for you: ${r.waits.slice(0, 2).map((w) => `${w.who} ${w.what}`).join('; ').slice(0, 300)}${/[.!?”]$/.test(r.waits[Math.min(1, r.waits.length - 1)].what) ? '' : '.'}` : '', r.others.length ? `${n(r.others.length, 'other message or call was', 'other messages and calls were')} left alone.` : ''].filter(Boolean).join(' ');
   }
   return {
     start, end, tick, wake, lock, touched, on: () => st.on, busy: () => busy, set: (patch) => { config = clean({ ...config, ...patch }); save(); return config; }, lacks, inShort,
