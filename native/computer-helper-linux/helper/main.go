@@ -3,6 +3,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"os/signal"
@@ -10,6 +11,9 @@ import (
 	"strings"
 	"syscall"
 )
+
+//go:embed LICENSES.txt
+var licenses string
 
 const version = "0.12.0"
 
@@ -35,6 +39,8 @@ func main() {
 	switch mode {
 	case "--version":
 		fmt.Println(version)
+	case "--licenses": // of what is compiled into this program
+		fmt.Print(licenses)
 	case "--monitor":
 		os.Exit(monitorMode())
 	case "--badge":
