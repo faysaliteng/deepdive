@@ -56,6 +56,13 @@ test('a job listens: when its lines changed nothing and nobody speaks, the AI he
   const x = made(['click Play\nlisten\n', 'listen\n', 'done Next | Done.']); const t0 = Date.now(); const run = x.run('Listen to the voice and do what it says'); while (x.asked.length < 2 && Date.now() - t0 < 12000) await rest(30); assert.strictEqual(x.asked.length, 2); assert.ok(Date.now() - t0 > 7000, 'it had time to begin'); assert.match(x.asked[1], /8 s: nobody has said anything yet, and your lines changed nothing/); x.said('Now.'); await run;
 });
 
+test('a job listens: as long as nothing is made ready, the AI is reminded with a new screen that nothing happens by itself, three times at most; with a line made ready it is not', async (t) => {
+  const seen = (x) => x.asked.filter((a) => /nothing is made ready so far/.test(a)).length; const go = async (answers, task) => { const x = made([answers, ...Array(8).fill('listen\n')], { news: true }); const run = x.run(task); t.after(async () => { x.stop(); await run; }); await until(() => x.ear && x.done.includes('Play'), 'play'); await rest(60); for (let i = 1; i <= 5; i++) { x.changes(`Screen ${10 + i}, all of it:\n"Lamp ${i}" heading 5,5`); await until(() => x.asked.length === i + 1, `screen ${i}`); await rest(60); } return x; };
+  const x = await go('click Play\nlisten\n', 'Listen to the voice and press space whenever the lamp is green'); assert.match(x.asked[1], /Lamp 1/); assert.strictEqual(seen(x), 3);
+  assert.strictEqual(seen(await go('click Play\nwhen heard halt: key space\nlisten\n', 'Listen, and press space when the voice says halt')), 0, 'a line for a word');
+  assert.strictEqual(seen(await go('click Play\nwhen green 320 410 always: click 320 410\nlisten\n', 'Listen to the voice and click the lamp whenever it is green')), 0, 'a line for the screen');
+});
+
 test('a job listens: without an ear it is said once, and the job goes on; with another job nothing listens', async () => {
   const x = made(['listen\n', 'done | I cannot hear this computer.'], { deaf: true }); const r = await x.run('Write down what they say'); assert.strictEqual(r.status, 'done'); assert.match(x.asked[1], /cannot be heard: there is no speech model/); const y = made(['done | Four.']); await y.run('What is two and two?'); assert.strictEqual(y.ear, null); assert.strictEqual(y.stops, 0);
 });
