@@ -98,11 +98,24 @@ function dayOf(text, now, ahead) {
   return no(t ? `the day “${t}” cannot be read` : 'no day');
 }
 /** Words around an hour that say nothing about morning or evening, in the languages whose clocks run to twelve. What else stands there does. */
-const BARE = /(?<![\p{L}\p{M}])(?:at|by|around|about|from|on|o['’]?\s?clock|every|each|and|the|day|daily|today|tomorrow|next|this|week|month|year|mon|tues?|wednes|thurs?|fri|satur|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|sharp|exactly|half|quarter|past|to|please|a|las?|el|los|todos|días|cada|mañana|hoy|बजे|को|हर|रोज़?|रोज|दिन|कल|आज|परसों|ठीक|साढ़े|सवा|पौने|और|baje|ko|har|roz|din|kal|aaj|টায়|টা|টার|সময়|প্রতিদিন|প্রতি|দিন|রোজ|কাল|আগামীকাল|আজ|ঠিক|সাড়ে|সোয়া|পৌনে|بجے|کو|ہر|روز|دن|کل|آج|الساعة|في|كل|يوم|غدا|غدًا|اليوم|عند|و|시|에|매일|내일|오늘)(?![\p{L}\p{M}])/giu;
+const WORDS = (r) => new RegExp(r.source.normalize('NFKC'), r.flags); const BARE = WORDS(/(?<![\p{L}\p{M}])(?:at|by|around|about|from|on|o['’]?\s?clock|every|each|and|the|day|daily|today|tomorrow|next|this|week|month|year|mon|tues?|wednes|thurs?|fri|satur|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|sharp|exactly|half|quarter|past|to|please|a|las?|el|los|todos|días|cada|mañana|hoy|बजे|को|हर|रोज़?|रोज|दिन|कल|आज|परसों|ठीक|साढ़े|सवा|पौने|और|baje|ko|har|roz|din|kal|aaj|টায়|টা|টার|সময়|প্রতিদিন|প্রতি|দিন|রোজ|কাল|আগামীকাল|আজ|ঠিক|সাড়ে|সোয়া|পৌনে|بجے|کو|ہر|روز|دن|کل|آج|الساعة|في|كل|يوم|غدا|غدًا|اليوم|عند|و|والنصف|النصف|والربع|الربع|إلا|ربع|ربعا|بعد|ساڑھے|سوا|پونے|پرسوں|시|반|에|매일|내일|모레|오늘|y|media|cuarto|menos|টো|টোয়|টে|টেয়|পরশু)(?![\p{L}\p{M}])/giu);
+/** Weekdays and months in these languages say nothing about it either. */
+let names12 = null; const NAMES = () => {
+  if (names12) return names12; const all = new Set(); const put = (l, o, d) => all.add(new Intl.DateTimeFormat(l, { ...o, timeZone: 'UTC' }).format(new Date(Date.UTC(2026, d[0], d[1]))).normalize('NFKC').replace(/[^\p{L}\p{M} ]/gu, '').trim());
+  for (const l of ['en', 'es', 'hi', 'bn', 'ur', 'ar', 'ko']) { for (let i = 0; i < 7; i++) put(l, { weekday: 'long' }, [0, 1 + i]); for (let i = 0; i < 12; i++) put(l, { month: 'long' }, [i, 1]); }
+  names12 = new RegExp(`(?<![\\p{L}\\p{M}])(?:${[...all].filter(Boolean).sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}\\p{M}])`, 'giu'); return names12;
+};
+/** The hours as words, in the same languages: "at eleven" is as open as "at 11". The longer word stands first. */
+const HOURS = [
+  /\b(?:(one)|(two)|(three)|(four)|(five)|(six)|(seven)|(eight)|(nine)|(ten)|(eleven)|(twelve))\b/giu, /(?<!\p{L})(?:(una)|(dos)|(tres)|(cuatro)|(cinco)|(seis)|(siete)|(ocho)|(nueve)|(diez)|(once)|(doce))(?!\p{L})/giu,
+  /(?<![\p{L}\p{M}])(?:(एक|डेढ़)|(दो|ढाई)|(तीन)|(चार)|(पाँच|पांच)|(छह|छः|छे|छ)|(सात)|(आठ)|(नौ)|(दस)|(ग्यारह)|(बारह))(?![\p{L}\p{M}])/gu, /(?<![\p{L}\p{M}])(?:(এক|দেড়)|(দুই|দু|আড়াই)|(তিন)|(চার)|(পাঁচ)|(ছয়|ছ)|(সাত)|(আট)|(নয়|ন)|(দশ)|(এগারো|এগার)|(বারো|বার))(?=\s?(?:টা|টো|টে))/gu,
+  /(?<![\p{L}\p{M}])(?:(ایک|ڈیڑھ)|(دو|ڈھائی)|(تین)|(چار)|(پانچ)|(چھ|چھے)|(سات)|(آٹھ)|(نو)|(دس)|(گیارہ)|(بارہ))(?![\p{L}\p{M}])/gu, /(?:(الواحدة)|(الثانية(?!\s+عشرة?))|(الثالثة)|(الرابعة)|(الخامسة)|(السادسة)|(السابعة)|(الثامنة)|(التاسعة)|(العاشرة)|(الحادية\s+عشرة?)|(الثانية\s+عشرة?))/gu,
+  /(?<!\p{L})(?:(한)|(두)|(세)|(네)|(다섯)|(여섯)|(일곱)|(여덟)|(아홉)|(열)|(열한)|(열두))(?=\s?시)/gu,
+].map(WORDS);
 /** Did the user say only "at 8", in a language in which that is morning or evening? */
 function half(said, times, twelve) {
-  const t = String(said || '').normalize('NFKC').replace(/\p{Nd}/gu, (c) => { const n = c.codePointAt(0); let v = 0; while (v < 9 && /\p{Nd}/u.test(String.fromCodePoint(n - v - 1))) v++; return String(v); });
-  if (!twelve || !times.length || !times.every((x) => /\d/.test(t) && [Math.floor(x / 60) % 24, (Math.floor(x / 60) + 12) % 24].some((h) => new RegExp(`(?<!\\d)${h}(?!\\d)`).test(t)))) return false; if (/(?<![\d:.])0\d(?::|\b)|(?<!\d)(?:1[3-9]|2[0-4])(?:[:.]\d\d)?(?!\d)/.test(t)) return false; return !/[\p{L}\p{M}]/u.test(t.replace(BARE, ' ').replace(BARE, ' '));
+  let t = String(said || '').normalize('NFKC').replace(/\p{Nd}/gu, (c) => { const n = c.codePointAt(0); let v = 0; while (v < 9 && /\p{Nd}/u.test(String.fromCodePoint(n - v - 1))) v++; return String(v); }); for (const r of twelve ? HOURS : []) t = t.replace(r, (m, ...g) => String(g.slice(0, 12).findIndex(Boolean) + 1));
+  if (!twelve || !times.length || !times.every((x) => /\d/.test(t) && [Math.floor(x / 60) % 24, (Math.floor(x / 60) + 12) % 24, ...(x % 60 > 30 ? [(Math.floor(x / 60) % 12) + 1] : [])].some((h) => new RegExp(`(?<!\\d)${h}(?!\\d)`).test(t)))) return false; if (/(?<![\d:.])0\d(?::|\b)|(?<!\d)(?:1[3-9]|2[0-4])(?:[:.]\d\d)?(?!\d)/.test(t)) return false; return !/[\p{L}\p{M}]/u.test(t.replace(NAMES(), ' ').replace(BARE, ' ').replace(BARE, ' '));
 }
 const list = (x) => (x == null || x === '' ? [] : Array.isArray(x) ? x : String(x).split(/\s*,\s*/));
 /** "9:05", "09.05" and "9" as they come. */

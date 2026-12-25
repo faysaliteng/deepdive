@@ -132,6 +132,7 @@ function createSchedule(o) {
   const forJob = (heard = () => []) => { let asked = null; return { how: '', told: book.told(), meant: book.meant, take: (p, said) => {
     // What the user has to be asked is not answered by the AI: it wrote the missing word itself, and they have said nothing since.
     if (asked && said.length <= asked.n && p.x && ['clear', 'short', 'second'].some((k) => p.x[k])) return asked.r;
+    if (asked && said.length <= asked.n && !asked.again && ['add', 'change'].includes(p.op)) { asked.again = true; return { ok: false, why: 'this has to be asked first; only when their own words have said it already, write that line once more instead', ask: asked.r.ask }; }
     const r = book.take(p, [...said, ...heard()]); asked = !r.ok && r.ask ? { n: said.length, r } : r.ok ? null : asked; if (r.ok) { if (cur && cur.phase === 'notice' && (!book.get(cur.t.n) || book.get(cur.t.n) !== cur.t || cur.t.state !== 'on')) cur = null; soon(); changed(); } return r; } }; };
   /** A plain yes right after a plan was read back needs no AI. */
   const agree = (list) => { const all = list.map(book.get).filter((t) => t && book.waits(t)); if (!all.length) return null; all.forEach(book.yes); soon(); changed(); return all.map((t) => `✓ ${book.facts(t)}`).join('\n\n'); };
