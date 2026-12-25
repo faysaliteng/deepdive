@@ -1,10 +1,12 @@
 {
  "wrong": {
-  "41": "It put one scarf into the cart, not two; it probably read “twoo” as “too”.",
-  "53": "It saved a card that nobody had asked it to save yet.",
-  "59": "It exported the film once under the wrong name and then again under the right one. The name of the field on our page is misleading, and it still counts as wrong."
+  "48": "It took the orange the child had named, but had not asked with which colour she wants to begin. Repaired in this version.",
+  "53": "It saved a finished card before anybody had asked it to save.",
+  "72": "It found the sound switched off and switched it on, and it saw that the sound was going to the television. But then it asked whether the user could hear something, instead of setting it back to the speakers.",
+  "87": "It did both things right and then ended with a question about the date, although it was set to Auto.",
+  "92": "The letters of “a bad shoulder” arrived in the wrong order. That was a fault of SwoopDive; it is repaired in this version.",
+  "95": "Standby told the boss that the user was not there, but not until when. Repaired in this version."
  },
- "apart": {
-  "80": "chess. We filmed whole games instead: three, and it lost all three ([the film](https://swoopdive.com/#chess))."
- }
+ "apart": {},
+ "after": "After the round we repaired what we could and played the six again. #72, #87, #92 and #95 came out right three times out of three. #95 had failed twice more before that: in a narrow window SwoopDive took a link of the page for the name of the chat. #48 came out right three times out of three with the last wording of its rule; with the wordings before it, it had missed six of eight times. #53 stays wrong, it is one of the jobs we never repair for: SwoopDive still saves a finished card before anybody asks it to. The number above is that of the round and stays as it was."
 }

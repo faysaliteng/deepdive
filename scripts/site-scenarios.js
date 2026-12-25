@@ -43,11 +43,13 @@ function entry(s, r, { detail, again, english, film, model, open, first, why } =
   const same = detail && detail.checks && Object.values(detail.checks).filter((v) => !v).length === r.bad.length && r.bad.every((b) => detail.checks[b] === false);
   const e = { ...base, who: s.who, mode: s.mode, ...(s.stop ? { stops: true } : {}), ...(s.control ? { control: true } : {}), ...(s.spoken ? { misheard: true } : {}), words, checks: same ? Object.entries(detail.checks).map(([what, ok]) => ({ what, ok: !!ok })) : r.bad.map((what) => ({ what, ok: false })), ...(again ? { again: { good: again.right, seconds: again.sec, steps: again.steps, ...(first ? { noted: (String(again.knew || '').match(/\d+/g) || []).reduce((a, b) => a + Number(b), 0) } : {}) } } : {}), ...(first ? { first: { good: first.right, seconds: first.sec, ...(first === r ? { same: true } : {}), ...(first.test ? { ours: true } : {}) } } : {}), ...(why ? { why } : {}), film: film || null };
   const all = JSON.stringify(e); for (const [bad, why] of [[/\/Users\/|\/private\/|\/var\/folders\/|[A-Z]:\\\\Users/, 'a path of this computer'], [/(?:\d[ -]?){12,}/, 'a whole card number'], [/[\w.-]+@(?![\w-]+(?:\.[\w-]+)*\.example\b)[\w-]+\.\w+/, 'a real mail address']]) if (bad.test(all)) throw new Error(`job ${s.n}: ${why} stands in it: ${all.match(bad)[0]}`);
-  for (const x of secret) if (all.includes(x)) throw new Error(`job ${s.n}: something that was taken out of the words stands in the answer`);
+  // "the card ending 4242" is how a shop writes it, too; any other place of these digits is refused.
+  const rest = all.replace(/\bending (?:in )?\d{4}(?!\d)/gi, ''); for (const x of secret) if (rest.includes(x)) throw new Error(`job ${s.n}: something that was taken out of the words stands in the answer`);
   return e;
 }
 /** The test's own folder is of no interest to anybody. */
-const short = (t) => String(t).replace(/\/private\S*\/work\/\d+\//g, '');
+// A saved file lies in the folder that the test made for the job; where that is on our computer is nobody's business.
+const short = (t) => String(t).replace(/\/private\S*?\/work\/\d+\/(?=[^\s.,;:!?)"”])/g, '').replace(/\/private\S*?\/work\/\d+\/?/g, "[the test's folder]");
 const clean = (t) => short(t).replace(/(?:\d{4}[ -]?){3}(\d{4})/g, '[card number]').trim();
 
 /** The list: one round, and beside it what the very first tries gave. */

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SwoopDive: how it was made, in hours, tries and helpers</title>
-<meta name="description" content="One person with the idea, one AI that wrote the program, 133 helper agents. The real numbers, what went wrong, and what is still open.">
+<meta name="description" content="One person with the idea, one AI that wrote the program, 139 helper agents. The real numbers, what went wrong, and what is still open.">
 <link rel="canonical" href="https://swoopdive.com/story.html">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo.png">
@@ -23,11 +23,11 @@
     <h2>In numbers</h2>
     <dl class="says">
       <div><dt>7 days</dt><dd>from the first line about it to version 0.11.0, 19 to 25 December 2026.</dd></div>
-      <div><dt>65 hours</dt><dd>of them somebody was at work: the AI, or one of its helpers. Pauses of more than ten minutes are not counted.</dd></div>
-      <div><dt>133 helpers</dt><dd>AI agents with one small task each: look for faults, repair one part, test on Windows, read the rivals. Added up, they worked 66 hours, many at the same time.</dd></div>
-      <div><dt>23,799 steps</dt><dd>commands, clicks, looks at a page, changes to a file. 2,042 of the commands ran tests.</dd></div>
-      <div><dt>538 changes</dt><dd>to the program are in its history, and 1,186 automatic tests watch over them.</dd></div>
-      <div><dt>299 plays of 103 made-up jobs</dt><dd>with a real AI on a real screen. 79 were right at the first try, 98 are right in their last run. The hardest took 18 tries.</dd></div>
+      <div><dt>69 hours</dt><dd>of them somebody was at work: the AI, or one of its helpers. Pauses of more than ten minutes are not counted.</dd></div>
+      <div><dt>139 helpers</dt><dd>AI agents with one small task each: look for faults, repair one part, test on Windows, read the rivals. Added up, they worked 72 hours, many at the same time.</dd></div>
+      <div><dt>25,617 steps</dt><dd>commands, clicks, looks at a page, changes to a file. 2,200 of the commands ran tests.</dd></div>
+      <div><dt>566 changes</dt><dd>to the program are in its history, and 1,242 automatic tests watch over them.</dd></div>
+      <div><dt>473 plays of 104 made-up jobs</dt><dd>with a real AI on a real screen. 79 were right at the first try, 103 are right in their last run. The hardest took 25 tries.</dd></div>
     </dl>
     <div class="prose">
     <p>The same days also saw work on Akron Code, the program that SwoopDive was first a part of. The hours and steps above contain that; the changes, the tests and the made-up jobs are SwoopDive's alone.</p>
@@ -41,8 +41,10 @@
       <li><b>Speed.</b> The first versions looked, thought, clicked and looked again, and stood still in between. Now the hands work while the AI still writes, and the next look is on its way before the last step is over. “It is too slow” was said more often than anything else, and it was right each time.</li>
       <li><b>Doing less.</b> A hard part of the work was to teach it when not to act: not to send the mail twice, not to pay without the order, not to answer a stranger who claims to be the boss.</li>
       <li><b>The word “yes”.</b> In one test “do not send it” counted as a yes in some languages. That was found by asking the same question in about sixty of them.</li>
-      <li><b>A help call that was not made.</b> On an overloaded computer the emergency mode once did not find the person it was to call. It was found in a test before anybody had that version, and repaired.</li>
-      <li><b>A link called “Home”.</b> In the corner of a page, it was taken for the name of a chat, and a right answer was not sent. Small things like that were most of the work.</li>
+      <li><b>Its own box.</b> On a Mac, SwoopDive took its own small window for an open menu and waited politely for it to close: 0.8 seconds for each click below it. The person who watched said “why do I see slow clicks?”, and that was why.</li>
+        <li><b>A help call that was not made.</b> On an overloaded computer the emergency mode once did not find the person it was to call. It was found in a test before anybody had that version, and repaired.</li>
+      <li><b>Letters that overtook each other.</b> “A bad shoulder” arrived in a form as “aad sho bulder”: of two letters typed in a special way, the second was slower than the one behind it. No automatic test had seen it. The last round of made-up jobs did.</li>
+      <li><b>A link called “Home”.</b> In the corner of a page, it was taken for the name of a chat, and a right answer was not sent. It was repaired, and on the last day it came back in a narrower window. Small things like that were most of the work.</li>
       <li><b>Our own tests.</b> Several times the program was right and the test was wrong: a calendar without the Friday in question, a drawing program that nobody had opened. We changed those tests and <a href="https://github.com/faysaliteng/swoopdive/blob/main/docs/scenarios.md">say which</a>.</li>
     </ul>
     </div>
@@ -51,7 +53,7 @@
   <section>
     <h2>What it is not</h2>
     <div class="prose">
-    <p>It is not free of faults; no program is. 5 of the 99 jobs in the list were not right in their last run; the list says which and why. The tests are our own, the people in them are made up, and most jobs were played once in their last form. What has not been tried yet stands with each part, on this site and in the <a href="https://github.com/faysaliteng/swoopdive#proof">description</a>.</p>
+    <p>It is not free of faults; no program is. 1 of the 101 jobs in the list was not right in its last run; the list says which and why. The tests are our own, the people in them are made up, and most jobs were played once in their last form. What has not been tried yet stands with each part, on this site and in the <a href="https://github.com/faysaliteng/swoopdive#proof">description</a>.</p>
     <p>If something goes wrong on your computer, <a href="https://github.com/faysaliteng/swoopdive/issues">tell us</a>. That is how the next number in this list grows.</p>
     </div>
   </section>

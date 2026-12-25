@@ -32,6 +32,11 @@ test('a film is shown only when it was looked at and shows the run that counts',
   const other = list({ details: { 1: { checks: { 'it waits': true, sent: true }, r: [{ message: 'Something else.' }] } } }).jobs[0]; assert.deepEqual(other.checks, []); assert.equal(other.of, 2);
 });
 
+test('the end of a card and the folder of the test are written as one says them', () => {
+  const said = (n, text) => JSON.stringify(list({ results: [run(n, { says: [text] })] }));
+  assert.match(said(1, 'Saved as letter.odt in the folder /private/tmp/a-1/x/work/62.'), /in the folder \[the test's folder\]\./); assert.match(said(1, 'Saved /private/tmp/a-1/x/work/62/letter.odt.'), /Saved letter\.odt\./); assert.match(said(1, 'It is in /private/tmp/a-1/x/work/62/.'), /It is in \[the test's folder\]\./);
+  assert.throws(() => said(1, 'Saved in /private/tmp/other/letter.odt'), /path/); assert.match(said(3, 'Paid with the card ending 4242.'), /ending 4242/); assert.throws(() => said(3, 'Paid with the card ending in 4242, password Tulip77'), /taken out/);
+});
 test('closed jobs, card numbers, passwords and paths do not get out', () => {
   const t = JSON.stringify(list()); assert.ok(!/closed words|closed answer|Tulip77|4242/.test(t), t); assert.match(JSON.stringify(list({ open: true })), /the closed words/); assert.ok(!/closed words/.test(paper(list())));
   assert.throws(() => list({ results: [run(3, { says: ['I typed Tulip77'] })] }), /taken out/); assert.throws(() => list({ results: [run(1, { says: ['saved in /Users/x/a.txt'] })] }), /path/); assert.throws(() => list({ results: [run(1, { says: ['to a@real.com'] })] }), /mail address/); assert.throws(() => list({ english: { 3: english[3] } }), /English is missing/); assert.throws(() => list({ english: { 2: english[2] } }), /job 3: a card number or a password/);

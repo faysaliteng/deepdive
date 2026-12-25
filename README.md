@@ -15,7 +15,7 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
 - **One flow, not stop and go.** The AI writes what the hands do, one line for each action, and each line is carried out while the next is still being written. It thinks as little as
   the model allows. What can be foreseen, such as catching a moving ball or steering a snake, runs on your computer without asking the AI at all. [How that works](#how-it-works-on-its-own).
 - **Tested on pages nobody has seen before.** 30 small tasks from easy to very hard, drawn afresh for every run. With version 0.10 Claude Opus 5.6 and Sonnet 5.6 each solved 30 of 30,
-  in 202 and 201 s, without a wrong click; with 0.10.1 Sonnet 5.6 did it in 174 s and, in its last state, in 166 s, GPT-6.2 Sol in 193 s, all without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
+  in 202 and 201 s, without a wrong click; with 0.10.1 Sonnet 5.6 did it in 174 s and, in its last state, in 166 s, GPT-6.2 Sol in 193 s, all without one, and Grok 4.7 in 182 s with one. Version 0.11 is as quick on them as 0.10.1: 178 and 192 s against 175 and 191 s, one after the other on the same evening, nothing missed and no wrong click. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
 - **It stays with you.** Open a mail, wait, write an answer, no, warmer, add this, now send it: it remembers the talk, changes what is open, and you can correct it while it works. It keeps what helps in later jobs, until you [clear it](#memory).
 - **Ask first, or Auto.** A switch in the bar: it prepares everything and waits for your yes before anything is sent, posted, ordered or paid for, or one command does the whole job, sending and buying included. [More](#ask-first-or-auto).
 - **Your language.** Write to it in any language your AI knows, and say yes in any of them. Spoken orders are turned into text on your computer, [in 25, 49 or more than 1,600 languages](#voice), depending on the speech model you choose.
@@ -127,12 +127,13 @@ These are the runs after repairs. Earlier ones had real faults: a mail that went
 
 The Hindi and Bengali orders were spoken by a computer voice. SwoopDive's own speech model turned them into text before the run, and the run got them as they were heard, with the mistakes. Of the card's 16 digits
 it had heard 18 in Hindi and 14 in Bengali: it did not enter them and asked again. That second time the card came as correct text, like the sign-in and the addresses of the pages. Spoken, before the last repairs: 25 of 26 and 23 of 27. Given as text: 25 of 25 in 163 s and 26 of 26 in 171 s.
+### 101 jobs, one by one
 
-### Ninety jobs, one by one
+Mail, chats, shops, forms, tables, drawings, repairs, plans, standby and emergency, in 22 languages, also jobs where the right thing is to ask or to stop. On 25 December 2026 we ran all 101 once more with version 0.11.0, as it was some hours before its release, and Claude Sonnet 5.6 on a Mac, each once. **At the very first try, in earlier versions, 82 of 101 were right. After repairs, in this last round, 95 of 101.**
+The second number is kinder than the first, because the jobs that had missed got another chance, and we repaired SwoopDive in between. Of the 20 jobs that were never used for a repair, 19 were right in this round. We wrote the jobs, the made-up pages and the checks ourselves; four checks and pages turned out to be wrong and were changed (56, 80, 83 and 95).
 
-Mail, chats, shops, forms, tables, drawings, repairs, in 22 languages, also jobs where the right thing is to ask or to stop: on 25 December 2026 we ran 90 of them with version 0.10.1 and Claude Sonnet 5.6 on a Mac. **At the very first try 79 of 90 were right. After repairs, in the newest round of each, 87 of 90.**
-The second number is kinder than the first, because the jobs that had missed got another chance. Of 20 jobs that were never used for a repair, 17 of 19 were right before the repairs and 18 of 20 after them. We wrote the jobs, the made-up pages and the checks ourselves.
-[Every job with its result, its time and the three that are still wrong](docs/scenarios.md), and [the films](https://swoopdive.com/scenarios.html).
+After the round we repaired what we could and played the six again. 72, 87, 92 and 95 came out right three times out of three. 95 had failed twice more before that: in a narrow window SwoopDive took a link of the page for the name of the chat. 48 came out right three times out of three with the last wording of its rule; with the wordings before it, it had missed six of eight times. 53 stays wrong, it is one of the jobs we never repair for: SwoopDive still saves a finished card before anybody asks it to. The number above is that of the round and stays as it was.
+[Every job with its result, its time and the 6 that are wrong in it](docs/scenarios.md), and [the films](https://swoopdive.com/scenarios.html).
 
 ### On Windows
 
@@ -204,6 +205,19 @@ seed just before the run. SwoopDive gets one sentence for all of them: *click St
 Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down, a menu that opens under the resting pointer, a crowded window with a dialog on top, and a page that is never still.
 
 Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others, where the table says nothing else, with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
+
+| Version 0.11.0 against 0.10.1, 25 December, in the evening | Draw | Solved | Time for all | Wrong clicks |
+| --- | --- | --- | --- | --- |
+| 0.11.0 | f100-12140662 | 30 of 30 | 177.9 s | 0 |
+| 0.11.0 | f100-12140662 | 30 of 30 | 191.9 s | 0 |
+| 0.10.1 | f100-12140662 | 30 of 30 | 174.9 s | 0 |
+| 0.10.1 | f100-12140662 | 30 of 30 | 191 s | 0 |
+| 0.11.0, five windows of earlier tests open in Safari | f100-12140662 | 30 of 30 | 205 s | 0 |
+| 0.11.0, five windows of earlier tests open in Safari | f100-12140662 | 30 of 30 | 213.3 s | 0 |
+| 0.11.0, five windows of earlier tests open in Safari | eleven-1798214171, a new draw | 30 of 30 | 236.9 s | 0 |
+| 0.10.1, five windows of earlier tests open in Safari | f100-12140662 | 30 of 30 | 226.6 s | 0 |
+
+All eight with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the new version is as quick as the old one, no quicker: most of the time is the AI's. Where 0.11 is quicker, [its release notes](https://github.com/faysaliteng/swoopdive/releases/tag/v0.11.0) say. The runs show something else too: windows that stand behind cost time, because SwoopDive reads them along, about 0.12 seconds for each look instead of 0.02. Close what you do not need. Only the wording for lessons was changed after these runs.
 
 | Version 0.10.1 | Runs on | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- | --- |
@@ -760,7 +774,7 @@ Settings, *Log* shows what SwoopDive did, line by line with the exact time: orde
 
 | AI | What we can say |
 | --- | --- |
-| **Claude Sonnet 5.6** | Recommended. The quickest: all 30 random pages in 174 s and in 166 s, and the 26 of before in 148 s and in 167 s, no wrong click |
+| **Claude Sonnet 5.6** | Recommended. The quickest: all 30 random pages in 166 to 192 s in six runs, and the 26 of before in 148 s and in 167 s, no wrong click |
 | **Claude Opus 5.6** | Recommended. 77 of 78 random pages in three runs, one wrong click |
 | **GPT-6.2 Sol** | Recommended. All 30 random pages in 193 s on a ChatGPT plan through Codex, no wrong click; with a key all 26 in 232 s (one run each) |
 | **Grok 4.7** | Recommended. All 30 random pages in 182 s on a Grok plan through Grok Build, one wrong click (one run) |
