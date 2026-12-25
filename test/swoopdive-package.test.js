@@ -34,7 +34,7 @@ test('package: server.json starts `npx swoopdive mcp` over stdio and keeps to th
 test('package: what a user needs is in it, and nothing else', () => {
   const files = packed().map((f) => f.path); const has = (f) => assert.ok(files.includes(f), `${f} is missing`);
   ['package.json', 'README.md', 'LICENSE.md', 'TRADEMARKS.md', 'index.js', 'bin/swoopdive.js', 'src/mcp.js', 'src/icon-model.bin', 'src/icon-model.NOTICES.md', 'src/helper-client.js', 'src/native-mac.js', 'src/win-helper.js', 'providers/index.js', 'native/computer-helper-win/AkronUiaHelper.ps1', 'native/computer-helper-win/AkronWinHelper.cs', 'native/computer-helper-mac/AkronComputerHelper.swift'].forEach(has);
-  const allowed = /^(?:package\.json|README\.md|LICENSE\.md|TRADEMARKS\.md|index\.js|bin\/[\w-]+\.js|src\/[\w-]+\.js|src\/icon-model\.(?:bin|NOTICES\.md)|providers\/[\w-]+\.js|native\/computer-helper-(?:mac\/\w+\.swift|win\/\w+\.(?:ps1|cs)|linux\/\w+\.py)|build\/computer-helper\/akron-computer-helper)$/;
+  const allowed = /^(?:package\.json|README\.md|LICENSE\.md|TRADEMARKS\.md|index\.js|bin\/[\w-]+\.js|src\/[\w-]+\.js|src\/icon-model\.(?:bin|NOTICES\.md)|providers\/[\w-]+\.js|native\/computer-helper-(?:mac\/(?:\w+\.swift|Info\.plist)|win\/\w+\.(?:ps1|cs)|linux\/\w+\.py)|build\/computer-helper\/akron-computer-helper)$/;
   assert.deepStrictEqual(files.filter((f) => !allowed.test(f)), [], 'no tests, films, pictures, build leftovers, workflows, notes or anything of the desktop app');
 });
 
