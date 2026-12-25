@@ -9,7 +9,7 @@ const claude = require('./claude');
 const { isStop, isPause, isGoOn, wantsShown, langOf } = require('./words');
 const { isBrowserName, lead } = require('./wording');
 const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
-const { createAbsent, LAW } = require('./absent'); const { createSchedule } = require('./schedule'); const { SAYS_AI } = require('./standby'); const { publicOf, namesPublic } = require('./public-lines'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
+const { createAbsent, LAW, PAGES } = require('./absent'); const { createSchedule } = require('./schedule'); const { SAYS_AI } = require('./standby'); const { publicOf, namesPublic } = require('./public-lines'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
 const { createRawLog } = require('./raw-log'); const { createHeard, fromCall } = require('./log-words');
 
 /** The speed setting, for Claude Code. */
@@ -54,6 +54,8 @@ function createService(o) {
   /** The engine's own list says by which rule a step was refused, and what a broken step said, word for word. */
   const ledger = (j) => j && { ...j, append: (e) => { try { if (busy && ['deny', 'handover'].includes(e.kind)) busy.rule = e.rule || 'not allowed'; else if (['action_error', 'frame_error'].includes(e.kind)) jot('error', { text: e.cmd ? `This step broke off: ${inWords(e.cmd, { platform }) || String(e.cmd).split(' ')[0]}` : 'There was no picture of the screen', code: e.code, why: e.error }); } catch (_) {} return j.append(e); } };
   const asked1 = async (x, ...more) => { jot('question', { text: told(((x && x.lines) || []).join(' ')) }); const yes = await tools.askWithDialog(x, ...more); jot('answer', { text: yes ? 'The user said yes' : 'The user said no, or nothing' }); return yes; }; let schedule = null;
+  /** What the AI hears about SwoopDive itself: how things are planned, and which two things are set up in the window. */
+  const ofItself = () => `${schedule ? `\n${schedule.how}` : ''}${core.people && core.fence && store.absent ? `\n${PAGES}` : ''}`;
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
   const step = (e) => {
     if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
@@ -113,7 +115,7 @@ function createService(o) {
   function theClaude() {
     if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals, captcha } = how(); const want = `${speed} ${approvals} ${captcha}`;
     if (driver && !driver.busy() && (driverFor !== want || !driver.installed())) { driver.close(); driver = null; }
-    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ extra: schedule ? `\n${schedule.how}` : '', humanChecks: captcha, entry: approvals === 'ask' ? { ...entered(), args: [...entered().args, '--ask'] } : entered(), ...(CLAUDE[speed] || CLAUDE.balanced), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
+    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ extra: ofItself(), humanChecks: captcha, entry: approvals === 'ask' ? { ...entered(), args: [...entered().args, '--ask'] } : entered(), ...(CLAUDE[speed] || CLAUDE.balanced), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
     return driver.installed() ? driver : null;
   }
   /** Any other AI service: the one that is chosen. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
@@ -151,7 +153,7 @@ function createService(o) {
   function thePlan() {
     const { plan: kind, planModels, speed, captcha } = store.settings(); const command = kind && agents()[kind]; if (!command) return null; const m = planModels[kind] || {}; const effort = speed === 'deliberate' ? 'medium' : 'low'; const want = JSON.stringify([kind, command, m, effort, captcha]);
     if (plan && !plan.busy() && planFor !== want) { plan.close(); plan = null; }
-    if (!plan) { try { plan = core.createCliLines({ extra: schedule ? `\n${schedule.how}` : '', ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, effort, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
+    if (!plan) { try { plan = core.createCliLines({ extra: ofItself(), ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, effort, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
     return plan;
   }
   const askPlan = (id, m) => core.askAgent({ ...(o.agentPlaces || {}), kind: id, command: agents()[id], model: (m && m.id) || '' });
@@ -294,7 +296,7 @@ function createService(o) {
     const s = store.settings(); const mine = busy; let by = who(); mine.by = by; let extra = ''; let note = ''; const given1 = await filesFor(mine, task); const theirs = given1(by); if (mine.stopped) { const e = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...e }); return e; }
     if (by !== 'claude') {
       let out; const words = `${task}${app ? `\n\nThe app for it: ${app}` : ''}`;
-      if (here(by)) out = await at(by).run({ task: words, context: more, memory: known, plans: mine.plans && by === 'service' ? { ...mine.plans, how: schedule.how } : mine.plans, skills, files: theirs, before, known: begins(task, app, mine), onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
+      if (here(by)) out = await at(by).run({ task: words, context: more, memory: known, plans: mine.plans && by === 'service' ? { ...mine.plans, how: ofItself().trim() } : mine.plans, skills, files: theirs, before, known: begins(task, app, mine), onEvent: (e) => live(e.kind === 'started' ? { ...e, task } : e) });
       else try { out = await theAgent().run({ task: [task, theirs ? theirs.text : '', more ? `(${more})` : '', known && known.known ? `(${known.known})` : ''].filter(Boolean).join('\n\n'), ...(skills && skills.known ? { wish: `(${skills.known})` } : {}), app, maxMs: LONGEST, mode: wantsShown(lead(task)) ? 'show' : s.mode, speed: s.speed }); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), code: (e && e.code) || 'live_error' }; if (!keys.cause(out) || !theClaude()) send({ kind: 'ended', ...out }); }
       const why = keys.cause(out); if (!why || mine.stopped) return after(out); jot('error', { text: `${aiName(by)} cannot go on`, code: why, why: out.message });
       if (!theClaude()) return { ...out, message: keys.because(why, nameOf(by)) };

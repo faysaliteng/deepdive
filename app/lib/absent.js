@@ -6,6 +6,8 @@
 const { createHands } = require('./hands'); const { createStandby, SAYS_AI } = require('./standby'); const { createWatchOver } = require('./watch-over'); const { createSpeaker, createCallTalk } = require('./call-voice'); const { WORDS } = require('./help-words'); const { publicOf, namesPublic } = require('./public-lines'); const { SPEAKS } = require('./mouth');
 /** What is known about talking in calls, and is told where they are set up. */
 const CALLS = 'It talks through the loudspeaker of this computer, and the microphone of the call takes it up. In calls in a browser window this works. Programs that take the sound of the computer out of a call themselves, such as FaceTime, may let little or nothing of it through. Headphones must be off. Make one test call with somebody you know.';
+/** The AI of an ordinary job hears of the two modes, so that it does not play them itself by waiting in front of the screen. */
+const PAGES = 'Two things SwoopDive does by itself, after the user has set them up in its window; they are no job for you. The page Standby: while the user is away it answers the messages, or takes the calls, of the people they name. The page Emergency: it asks the user now and then whether they are well, and calls somebody they chose when no answer comes. When the user wants one of these, touch nothing, do not wait, watch or plan: write done with one or two sentences in their language that say on which page of SwoopDive\'s window it is set up (keep the name of the page: Standby, Emergency), and what they enter there. One single message or call now is an ordinary job.';
 const lineOf = (t, n = 4000) => String(t || '').replace(/[«»]/g, '"').trim().slice(0, n);
 const LAW = [
   'The user is away and has put you on standby: nobody will answer a question, so never ask the user, and never wait for them.',
@@ -98,4 +100,4 @@ function createAbsent(o) {
     forget() { standby.forget(); watch.forget(); ready = null; keep.clear(); }, async close() { talk.stop(); standby.close(); watch.close(); await hands.close(); },
   };
 }
-module.exports = { createAbsent, theJob, theTurn, apart, LAW };
+module.exports = { createAbsent, theJob, theTurn, apart, LAW, PAGES };
