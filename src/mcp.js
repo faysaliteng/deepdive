@@ -364,7 +364,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (name === 'swoopdive_steps') return steps(a.steps, a.expect);
     if (name === 'swoopdive_finish' && prior) prior.finished = true;
     if (name === 'swoopdive_finish') return send('done', { text: String(a.result || 'Done.'), ...(a.expect ? { expect: String(a.expect) } : {}) }, a.expect ? { last: true } : {});
-    if (name === 'swoopdive_stop') { if (!job) return say('No job is running.'); agent.stop('stopped by the client'); const e = await job.ended; job = null; clearTimeout(idle); return say(`Stopped after ${e.actions || 0} actions.`); }
+    if (name === 'swoopdive_stop') { if (!job) return say('No job is running.'); agent.stop(a.done === true ? 'answered' : 'stopped by the client'); const e = await job.ended; job = null; clearTimeout(idle); return say(`Stopped after ${e.actions || 0} actions.`); }
     return null;
   }
   /**

@@ -134,7 +134,7 @@ function readLine(line) {
     case 'tell': return t && !/^(?:\S+\s+)?=/.test(t) ? { steps: [], tell: bare(t).slice(0, 400) } : null;
     case 'quiet': return t ? null : { steps: [], quiet: true };
     case 'ask': { const k = /^(send|buy)\W*$/i.exec(t); return k ? { steps: [], asks: k[1].toLowerCase() === 'buy' ? 'pay' : 'send' } : null; }
-    case 'yes': { const k = /^(send|buy)\b\W*(\S[^\n]*)$/i.exec(t); return k ? { steps: [], yes: { what: k[1].toLowerCase() === 'buy' ? 'pay' : 'send', words: bare(k[2]) } } : null; }
+    case 'yes': { const k = /^(send|buy)\b[\s:|,;.–—-]*(\S[^\n]*)$/iu.exec(t); return k ? { steps: [], yes: { what: k[1].toLowerCase() === 'buy' ? 'pay' : 'send', words: bare(k[2]) } } : null; }
     case 'note': { const n = t.replace(/^:\s*/, ''); return n ? { steps: [], note: n.slice(0, 300) } : null; }
     case 'done': { const d = rest.replace(/^\s*\|(?=[^|]*[^|\s][^|]*\|)/, ''); const i = d.indexOf('|'); return { end: { how: 'done', proof: bare(i < 0 ? d.trim() : d.slice(0, i)), say: i < 0 ? '' : d.slice(i + 1).trim().replace(/^([^|]{1,40})\s\|\s+(?=\S+\s+\S+\s+\S)/, (all, x) => (x.trim().split(/\s+/).length <= 4 ? '' : all)) } }; } // "done | words | sentence" as well
     case 'stop': return { end: { how: 'stop', say: t } };

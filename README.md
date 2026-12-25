@@ -105,6 +105,22 @@ This one is shown four times faster; its clock is not.
 
 ![TextEdit: a title is formatted and a line is added](assets/demo-textedit.webp)
 
+### Whole talks, with corrections in the middle
+
+One order after the other, typed into the bar, "Ask first" on. Version 0.10.1 on a Mac (M4) with Claude Sonnet 5.6 on a Claude plan, one filmed run each on 25 December 2026. The mail page, the
+chat, the shop, the people and the card were made up for the test; Blender and LibreOffice are the real programs. We wrote the tests ourselves. The films are on [swoopdive.com](https://swoopdive.com).
+
+| The talk | Checks | Time, all orders |
+| --- | --- | --- |
+| **Mail**, 11 orders: open it, answer Lena, no, much warmer, "not my sister, my brother Tom", now send it, one more thing for her, answer Omar, and at the end one with "Auto" | 18 of 18 | 130 s |
+| **In Hindi:** call my son (it asks who that is), hang up, write to Priya, sign in at a shop, two packets of Assam tea, the address, the card, "buy it" | 25 of 25 | 163 s |
+| **In Bengali:** the same | 26 of 26 | 171 s |
+| **Blender:** a table out of cubes, the top brown and the legs black, "no, leave the legs white", save it | 6 of 6 | 165 s |
+| **A picture for a video in LibreOffice Draw:** dark blue page, the title, "20 minutes, not 10", yellow and bold, a red circle, save it | 6 of 6 | 201 s |
+
+These are the runs after repairs. Earlier ones had real faults: a mail that went out before anybody had said so, a card number that was misheard and put right by guessing, shapes that were not drawn.
+Hindi and Bengali spoken by a computer voice, before the last repairs: 25 of 26 and 23 of 27.
+
 ### On Windows
 
 Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes

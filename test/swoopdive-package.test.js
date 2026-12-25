@@ -34,7 +34,7 @@ test('package: server.json starts `npx swoopdive mcp` over stdio and keeps to th
 test('package: what a user needs is in it, and nothing else', () => {
   const files = packed().map((f) => f.path); const has = (f) => assert.ok(files.includes(f), `${f} is missing`);
   ['package.json', 'README.md', 'LICENSE.md', 'TRADEMARKS.md', 'index.js', 'bin/swoopdive.js', 'src/mcp.js', 'src/icon-model.bin', 'src/icon-model.NOTICES.md', 'src/helper-client.js', 'src/native-mac.js', 'src/win-helper.js', 'providers/index.js', 'native/computer-helper-win/AkronUiaHelper.ps1', 'native/computer-helper-win/AkronWinHelper.cs', 'native/computer-helper-mac/AkronComputerHelper.swift'].forEach(has);
-  const allowed = /^(?:package\.json|README\.md|LICENSE\.md|TRADEMARKS\.md|index\.js|bin\/[\w-]+\.js|src\/[\w-]+\.js|src\/icon-model\.(?:bin|NOTICES\.md)|providers\/[\w-]+\.js|native\/computer-helper-(?:mac\/\w+\.swift|win\/\w+\.(?:ps1|cs)|linux\/\w+\.py)|build\/computer-helper\/akron-computer-helper)$/;
+  const allowed = /^(?:package\.json|README\.md|LICENSE\.md|TRADEMARKS\.md|index\.js|bin\/[\w-]+\.js|src\/[\w-]+\.js|src\/icon-model\.(?:bin|NOTICES\.md)|providers\/[\w-]+\.js|native\/computer-helper-(?:mac\/(?:\w+\.swift|Info\.plist)|win\/\w+\.(?:ps1|cs)|linux\/\w+\.py)|build\/computer-helper\/akron-computer-helper)$/;
   assert.deepStrictEqual(files.filter((f) => !allowed.test(f)), [], 'no tests, films, pictures, build leftovers, workflows, notes or anything of the desktop app');
 });
 
@@ -79,4 +79,10 @@ test('package: installed by npm it takes its own helper, never one from a packag
   const modules = path.join(path.sep, 'x', 'node_modules'); assert.strictEqual(locateHelper({ ...all, here: path.join(modules, 'swoopdive') }), at(modules, 'swoopdive'));
   const akron = path.join(path.sep, 'x', 'akron-code'); assert.strictEqual(locateHelper({ ...all, here: path.join(akron, 'swoopdive') }), at(akron), 'inside Akron Code: the one of Akron Code');
   assert.strictEqual(locateHelper({ ...all, exists: (p) => p === at(akron, 'swoopdive'), here: path.join(akron, 'swoopdive') }), at(akron, 'swoopdive'), 'a clone: the one it built'); assert.strictEqual(locateHelper({ ...all, env: { AKRON_COMPUTER_HELPER: '/own' }, here: path.join(modules, 'swoopdive') }), '/own');
+});
+
+test('the Mac helper has a name of its own for macOS, so that no other app throws away what was prepared for it', { skip: process.platform !== 'darwin' && 'macOS only' }, () => {
+  const plist = fs.readFileSync(path.join(root, 'native/computer-helper-mac/Info.plist'), 'utf8'); assert.match(plist, /<key>CFBundleIdentifier<\/key><string>com\.swoopdive\.helper<\/string>/);
+  assert.match(fs.readFileSync(path.join(root, 'scripts/build-helper.sh'), 'utf8'), /__info_plist .*computer-helper-mac\/Info\.plist/);
+  if (fs.existsSync(HELPER)) assert.match(fs.readFileSync(HELPER).toString('latin1'), /com\.swoopdive\.helper/, 'the built helper is older than its plist: bash scripts/build-helper.sh');
 });
