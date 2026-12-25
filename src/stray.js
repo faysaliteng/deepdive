@@ -18,6 +18,7 @@ const CLEARS = /\b(?:clear|clean|empty|get rid of|take (?:it |them |this |that )
 function strays({ command, element = null, focused = null, verdict = {}, said = [], says = () => false } = {}) {
   const cmd = String((command && command.cmd) || ''); const combo = String((command && command.combo) || '').toLowerCase(); const el = ['click', 'double', 'press'].includes(cmd) ? element : cmd === 'key' && /^(?:return|enter|space)$/.test(combo) ? focused : null;
   const holds = el && HOLDS.test(`${el.kind || ''} ${el.role || ''}`); const t = el && !holds ? String(el.label || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim() : ''; const label = t.split(/\s+/).length <= 9 ? t : ''; const words = said.map((x) => String(x || '')).join('\n');
+  if (holds && cmd !== 'key') return ''; // a click into a text
   const asks = verdict.verdict && verdict.verdict !== 'allow' ? verdict.category : '';
   if (asks === 'pay' || COST.test(label) || (label && MONEY.test(label))) return says(words, 'pay') || sending.costs(words) || COST.test(words) ? '' : 'pay';
   if (asks === 'delete' || gate.floorCategory(label) === 'delete') return says(words, 'delete') || CLEARS.test(words) ? '' : 'delete';
