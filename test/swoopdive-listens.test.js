@@ -42,6 +42,11 @@ test('a job listens: what can only be done on a later screen is said again with 
   x.changes('Screen 10, all of it:\n"Thank you" heading 5,5'); await until(() => x.asked.length === 4, 'after it'); assert.doesNotMatch(x.asked[3], /Still open/, 'it is done'); await rest(40); x.said('That was all.'); await run;
 });
 
+test('a job listens: when the words come together with the screen on which they can be done, and the AI only listens on, it is asked once more, not again and again', async () => {
+  const x = made(['listen\n', { text: 'listen\n', slow: 80 }, 'listen\n', 'listen\n', 'done Next | Done.'], { news: true }); const run = x.run('Listen to the voice and choose what it asks for'); await until(() => x.ear && x.changes, 'hears'); await rest(40); x.ear.onSpeech(true); await rest(10);
+  x.changes('Screen 9, all of it:\n"Which one do you want?" heading 5,5'); await rest(20); x.said('Take the one before, please.'); await until(() => x.asked.some((a) => /Still open, because/.test(a)), 'asked once more'); await rest(300); const n = x.asked.length; assert.strictEqual(x.asked.filter((a) => /Still open/.test(a)).length, 1); await rest(300); assert.strictEqual(x.asked.length, n, 'then it is quiet'); x.stop(); await run;
+});
+
 test('a job listens: when its lines led to something it has not seen, and nobody speaks, the AI is asked about that soon, once', async () => {
   const x = made(['click Play\nlisten\n', 'listen\n', 'done Next | Done.'], { brings: true }); const t0 = Date.now(); const run = x.run('Listen to the voice and do what it says'); await until(() => x.done.includes('Play'), 'play'); await rest(400); assert.strictEqual(x.asked.length, 1, 'there is still time for a voice'); while (x.asked.length < 2 && Date.now() - t0 < 6000) await rest(20);
   assert.strictEqual(x.asked.length, 2, 'not a whole minute later'); assert.match(x.asked[1], /3 s: nobody has said anything yet, and this is what your lines led to/); await rest(3400); assert.strictEqual(x.asked.length, 2, 'what it has seen is not told again'); x.said('Now.'); await run; assert.strictEqual(x.asked.length, 3);

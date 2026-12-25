@@ -116,10 +116,10 @@ function createListening({ ear, act = async () => ({ ok: false }), moment = null
     },
     /** The hands have done something for what was told: nothing of it is open any more. */
     settle() { for (const i of items) if (i.told) i.settled = true; },
-    /** What was said a little while ago and could not be done then, because what it needs was not on the screen yet: said again when the screen has become another one, three times at most, with what stood there around that time. null when nothing is open. */
-    async owed() {
-      const t = now(); const list = items.filter((i) => i.told && !i.settled && !i.sound && !i.mine.did.length && t - i.began < 90000 && (i.again || 0) < 3).slice(-2); if (!list.length) return null; for (const i of list) i.again = (i.again || 0) + 1; const pic = around ? await Promise.race([Promise.resolve(around(list[list.length - 1].began)).catch(() => null), new Promise((r) => setTimeout(r, 600, null))]) : null;
-      return { pic, said: `(Still open, because you have done nothing for it: ${list.map((i) => `“${i.text}” ${secs(t - i.began)} s ago`).join(', ')}. ${pic ? `${shows(pic)} ` : ''}If the screen as it is now offers what was asked for, do it now, before you listen on.)` };
+    /** What was said a little while ago and could not be done then, because what it needs was not on the screen yet: said again when the screen has become another one, three times at most, with what stood there around that time. `fresh`: when that screen came; only what was said before it, and once for each screen. null when nothing is open. */
+    async owed(fresh = Infinity) {
+      const t = now(); const list = items.filter((i) => i.told && !i.settled && !i.sound && !i.mine.did.length && t - i.began < 90000 && (i.again || 0) < 3 && i.began < fresh && (fresh === Infinity || i.seenWith !== fresh)).slice(-2); if (!list.length) return null; for (const i of list) { i.again = (i.again || 0) + 1; i.seenWith = fresh; } const pic = around ? await Promise.race([Promise.resolve(around(list[list.length - 1].began)).catch(() => null), new Promise((r) => setTimeout(r, 600, null))]) : null;
+      return { pic, said: `(Still open, because you have done nothing for it: ${list.map((i) => `“${i.text}” ${secs(t - i.began)} s ago`).join(', ')}. ${pic ? `${shows(pic)} ` : ''}If the screen as it is now offers what was asked for, do it now, before you listen on${pic ? ': the first line is note, with the number that was meant and what it shows, and the next one does it' : ''}.)` };
     },
     /** Until something new is said, or so many ms are over. */
     next(ms) { if (items.some((i) => !i.told) || (!on && !starting)) return Promise.resolve(); return new Promise((r) => { const w = setTimeout(r, ms); waiting.push(() => { clearTimeout(w); r(); }); }); }, wake,
