@@ -87,6 +87,7 @@ function draw() {
   });
   if (!$('providers').contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') $('providers').replaceChildren(...live, ...others); // what is being typed there is left alone
   $('ai-title').textContent = live.length || others.length ? 'Add another AI' : 'Add an AI';
+  if (!$('ai-chips').childElementCount) chips();
   if (!$('ai-service').options.length) {
     const group = (label, list) => Object.assign(el('optgroup', {}, ...list.map((x) => el('option', { value: x.id, textContent: x.live ? `${x.name} (live video)` : x.name }))), { label }); const cloud = S.catalog.filter((x) => !x.local);
     $('ai-service').append(el('option', { value: '', textContent: 'Choose…' }), group('Sees your screen as live video', cloud.filter((x) => x.live)), group('Any model of', cloud.filter((x) => !x.live)), group('On this computer', S.catalog.filter((x) => x.local)), group('Everything else', [{ id: 'other', name: 'Another address (OpenAI or Anthropic format)' }]));
@@ -107,7 +108,7 @@ function draw() {
   if (!facts.length && !ways.length) $('memory-list').replaceChildren(el('p', { className: 'soft', textContent: 'Nothing yet.' })); $('clear-memory').hidden = !facts.length && !ways.length;
 
   for (const k of ['approvals', 'mode', 'speed', 'sends', 'awake']) $(k).value = s[k]; $('sends-row').hidden = s.approvals === 'ask'; for (const k of ['approvals', 'sends', 'awake']) $(`${k}-how`).textContent = HOWS[k][s[k]] || ''; $('sends-how').hidden = s.approvals === 'ask'; glow();
-  for (const k of KEYS) $(k).value = pretty(s[k]); $('key-settings').textContent = pretty('CommandOrControl+,'); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('openAtLogin').checked = s.openAtLogin; $('captcha').checked = s.captcha; $('hide-managers').checked = s.hideManagers !== false;
+  for (const k of KEYS) $(k).value = pretty(s[k]); $('key-settings').textContent = pretty('CommandOrControl+,'); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('bar-fades').checked = s.barFades; $('bar-fades').disabled = !s.boxStays; $('openAtLogin').checked = s.openAtLogin; $('captcha').checked = s.captcha; $('hide-managers').checked = s.hideManagers !== false;
   $('logins-note').textContent = `When you have it open an account, SwoopDive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
   $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, asWritten(l.site.replace(/^app /, '')), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), does(button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.'))))));
   drawVoice(s, S.voice);
@@ -275,6 +276,12 @@ function choose(id, { url = '', model = null } = {}) {
 }
 const inCatalogUrl = (u) => S.catalog.some((x) => x.url && x.url === u);
 $('ai-service').addEventListener('change', () => { picked = true; choose($('ai-service').value); });
+/** The services by name, to press. The first ones are those most people have; the rest opens on demand. */
+let allChips = false; const FIRST = ['openai', 'gemini', 'anthropic', 'openrouter', 'deepseek', 'xai', 'vercel', 'trustedrouter', 'moonshot', 'qwen', 'zai', 'mistral'];
+function chips() {
+  const list = S.catalog.filter((x) => !x.local && !/-chat$/.test(x.id)); const first = FIRST.map((id) => list.find((x) => x.id === id)).filter(Boolean); const rest = list.filter((x) => !FIRST.includes(x.id));
+  $('ai-chips').replaceChildren(...[...first, ...(allChips ? rest : [])].map((x) => button(x.name, () => { picked = true; choose(x.id); window.open(x.get, '_blank', 'noreferrer'); $('ai-key').focus(); })), ...(allChips || !rest.length ? [] : [button(`${rest.length} more`, () => { allChips = true; chips(); })]));
+}
 $('ai-key').addEventListener('input', async () => {
   const v = $('ai-key').value.trim(); const w = v ? await api.call('whose', { key: v }) : {}; if (v !== $('ai-key').value.trim()) return;
   $('ai-whose').textContent = !v ? 'SwoopDive sees whose key it is.' : !w.id ? 'SwoopDive does not know this kind of key. Choose its service, or type the address.' : w.sure ? `This is a key of ${w.name}.` : `This looks like a key of ${w.name}, but other services make the same kind. Choose the right one.`;
@@ -309,7 +316,7 @@ $('clear-memory').addEventListener('click', twice($('clear-memory'), 'Clear all 
 $('reset-row').append(sure('Reset all settings', 'Really reset?', () => act('reset', {}, 'All settings are back to the first day.')), sure('Erase everything', 'Erase all of it for good?', async () => { const r = await act('reset', { all: true }, 'Everything is erased.'); if (r && r.note) note(r.note, true); page('job'); }));
 for (const k of ['approvals', 'mode', 'speed', 'sends', 'awake']) $(k).addEventListener('change', () => act('set', { [k]: $(k).value }, 'Saved.'));
 $('say-yes').addEventListener('click', () => act('set', { agreed: true }, 'Thank you. You can take it back in Settings.')); $('unyes').addEventListener('click', () => act('set', { agreed: false }, 'Taken back. No AI sees your screen until you say yes again.'));
-$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('box-stays').addEventListener('change', () => act('set', { boxStays: $('box-stays').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
+$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('box-stays').addEventListener('change', () => act('set', { boxStays: $('box-stays').checked })); $('bar-fades').addEventListener('change', () => act('set', { barFades: $('bar-fades').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
 for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
   if (e.key === 'Backspace') { act('set', { [field]: '' }, 'The shortcut is off.'); return; }

@@ -162,6 +162,7 @@ async function look() {
 }
 api.on((e) => {
   if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); return; }
+  if (e.kind === 'away') { $('box').classList.toggle('away', !!e.on); return; }
   if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
   if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; if (!talking) $('t').focus(); } look(); return; }

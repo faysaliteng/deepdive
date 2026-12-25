@@ -47,7 +47,7 @@ function makeBox() {
   box.setAlwaysOnTop(true, 'pop-up-menu'); /* above every window, menus and full-screen apps too; only SwoopDive's own pointer goes over it */ if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else box.setContentProtection(true);
   secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'));
   box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
-  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref();
+  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref(); setInterval(() => fade.look(), 300).unref();
 }
 /** Now and then Windows lays an ordinary window over one that is on top of everything, and leaves it there. So it is said again as long as the box is seen; not while the user writes in it: the small window for Chinese or Japanese letters lies over the field. */
 function stayOnTop() { if (box && !box.isDestroyed() && box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
@@ -58,8 +58,20 @@ const mute = new Set();
 /** The user waits for a voice that never comes: said once for each language, in the bar and in the window. */
 function voiceless(lang) {
   if (mute.has(lang) || !/^[a-z]{2,3}$/.test(lang)) return; mute.add(lang); const e = { kind: 'voiceless', text: require('./lib/mouth').noVoice(lang) }; service.heard(e); toBoxWindow(e); if (win && !win.isDestroyed()) win.webContents.send('event', e);
+  fade.use(READS.voiceless);
 }
 const toBoxWindow = (e) => { if (box && !box.isDestroyed()) box.webContents.send('event', e); };
+/** The bar turns invisible when nobody uses it (fade.js). Under Wayland no program is told where the mouse is, so nothing could bring it back: there it stays. */
+const fade = require('./lib/fade').makeFade({
+  on: () => store.settings().barFades && !process.env.WAYLAND_DISPLAY && process.env.XDG_SESSION_TYPE !== 'wayland', seen: () => !!box && !box.isDestroyed() && box.isVisible(),
+  used: () => shape !== 'bar' || writes || asked || !!held || picking || service.busy() || service.holds() || !!service.facts() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
+  at: () => { const p = screen.getCursorScreenPoint(); const b = box.getBounds(); return p.x > b.x + 10 && p.x < b.x + b.width - 10 && p.y > b.y + 10 && p.y < b.y + b.height - 10 ? p : null; },
+  show: (away) => { if (box.isDestroyed()) return; solid(); toBoxWindow({ kind: 'away', on: away }); box.setIgnoreMouseEvents(away); },
+  first: () => { if (store.settings().fadeTold) return 0; store.set({ fadeTold: true }); toBoxWindow({ kind: 'voiceless', text: 'I turn invisible when you do not need me. Rest the mouse here, or use the shortcut, and I am back.' }); return 9000; },
+});
+/** How long there is something to read in the bar after these. */
+const READS = { noted: 12000, voiceless: 12000, voice_text: 12000, ended: 12000, schedule: 20000, standby: 60000, watch: 20000 };
+const reads = (e) => (['schedule', 'standby', 'watch'].includes(e.kind) && !e.text && !e.report ? 0 : READS[e.kind] || (/^voice(?:_did)?$/.test(e.kind) && (e.error || e.why || e.nothing) ? 10000 : 0));
 /** Where it stands: the box at the right in the middle, the bar at the lower edge, where it covers least; or where the user put it. */
 function spotFor(kind) {
   const a = (box.isVisible() ? screen.getDisplayMatching(box.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea; const w = Math.min(WIDE[kind], a.width - 24);
@@ -87,7 +99,7 @@ function glide(kind, ms = 260) {
 }
 /** From the bar to the box when a job begins, and back when the work is over. */
 function become(kind) {
-  if (asked && kind !== 'ask') return; clearTimeout(turning); clearTimeout(hiding); const was = shape; shape = kind; if (kind === 'box' && was !== kind) putAt.box = null; toBoxWindow({ kind: 'shape', shape: kind }); // where it was dragged to counts for that job
+  if (asked && kind !== 'ask') return; fade.use(); clearTimeout(turning); clearTimeout(hiding); const was = shape; shape = kind; if (kind === 'box' && was !== kind) putAt.box = null; toBoxWindow({ kind: 'shape', shape: kind }); // where it was dragged to counts for that job
   if (kind === 'box' && !store.settings().box) { box.hide(); return; }
   if (!box.isVisible()) { if (kind === 'bar' && !lasts()) return; gliding = 0; set(spotFor(kind)); box.showInactive(); } else if (was !== kind) glide(kind);
 }
@@ -106,6 +118,7 @@ async function write(on, gone = false) {
   await service.writing(false); if (!service.busy()) hideSoon(8000);
 }
 function toBox(e) {
+  const ms = reads(e); if (ms) fade.use(ms);
   if (awake) { if (e.kind === 'started') awake.work('job', true); else if (e.kind === 'ended') awake.work('job', false); else if (e.kind === 'facts' && (e.starts || e.over || e.failed)) awake.work('facts', !!e.starts); }
   if (e.kind === 'facts') { if (e.starts) become('box'); toBoxWindow(e.ready && voice && voice.on() && store.settings().voiceWake ? { ...e, name: store.settings().callName } : e); if (e.starts || e.over || e.failed) menus(); return; }
   if ((e.kind === 'started' && !e.quick) || e.kind === 'switched') become('box'); toBoxWindow(e); if (e.kind === 'listens' && !e.text) menus(); if (e.kind === 'noted' && !service.busy()) hideSoon(12000);
@@ -116,7 +129,7 @@ function toBox(e) {
  * the user watches the real click, and let the mouse pass, where the click comes from the system's own mouse. A moment later they are as before.
  */
 async function makeWay(points) {
-  if (!box || box.isDestroyed() || !box.isVisible()) return; const at = mac ? points : points.map((p) => screen.screenToDipPoint({ x: Math.round(p.x), y: Math.round(p.y) }));
+  if (!box || box.isDestroyed() || !box.isVisible() || fade.away()) return; const at = mac ? points : points.map((p) => screen.screenToDipPoint({ x: Math.round(p.x), y: Math.round(p.y) }));
   const b = box.getBounds(); if (!at.some((p) => p.x > b.x - 14 && p.x < b.x + b.width + 14 && p.y > b.y - 14 && p.y < b.y + b.height + 14)) return;
   if (held) return; const drags = points.length > 1; clearTimeout(clearing); clearing = setTimeout(solid, drags ? 5000 : 900);
   if (!clear) { clear = true; box.setOpacity(0.3); } if ((!mac || drags) && !passes) { passes = true; box.setIgnoreMouseEvents(true); await new Promise((r) => setTimeout(r, 40)); }
@@ -128,7 +141,7 @@ function hideBar() { if (asked) return; clearTimeout(hiding); if (writes) write(
 /** `quietly`: without taking the keyboard from the app in front, which a running job may be typing into. */
 function showBar(quietly = false) {
   if (asked) return;
-  clearTimeout(hiding); asker = 'bar'; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = 'bar'; }
+  clearTimeout(hiding); fade.use(); asker = 'bar'; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = 'bar'; }
   if (!box.isVisible()) { gliding = 0; set(spotFor(shape)); box.showInactive(); } toBoxWindow({ kind: 'shape', shape }); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
 /** The + button: the system's own dialog. A running job rests meanwhile, so that nothing it types can land there. */
@@ -139,7 +152,7 @@ async function pick(inWindow) {
 }
 function toggleBar() { if (box.isVisible() && (writes || testFile)) hideBar(); else showBar(); }
 /** What opening the app shows: the bar; the window as long as something is missing for the first job, or when the bar is there already. */
-function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || v.access.some((x) => x.needed && !x.on) || (box.isVisible() && !service.busy())) showWindow(); else showBar(); }).catch(showWindow); }
+function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || v.access.some((x) => x.needed && !x.on) || (box.isVisible() && !fade.away() && !service.busy())) showWindow(); else showBar(); }).catch(showWindow); }
 /** Between jobs the bar stays, to write or talk to, unless the user wants it gone. In a talk it stays until they close it. */
 const lasts = () => store.settings().boxStays || !!(service && service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service && service.schedule && service.schedule.show()) || !!(voice && voice.on() && store.settings().voiceStay);
 function hideSoon(ms) { clearTimeout(hiding); if (lasts()) return; hiding = setTimeout(() => { if (box.isVisible() && !writes && !service.busy() && !service.holds() && !picking && !service.facts() && !voice.status().listening) hideBar(); }, ms); } // a file that lies there waits for its words

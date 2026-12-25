@@ -77,6 +77,8 @@
       <ul id="found" class="list" aria-label="AI on this computer"></ul>
       <label>Key<input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a key of any AI service"></label>
       <p class="soft" id="ai-whose">SwoopDive sees whose key it is.</p>
+      <p class="soft" id="ai-with">It works with a key of any of these. Choose one, and you get the page where its keys are made.</p>
+      <div id="ai-chips" class="chips" role="group" aria-labelledby="ai-with"></div>
       <label>Service<select id="ai-service"></select></label>
       <div id="ai-more" hidden>
         <label id="ai-url-row">Address<input id="ai-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1"></label>
@@ -332,6 +334,7 @@
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
       <label class="tick"><input type="checkbox" id="show-box"> While it works, the bar goes to the right side and shows what is done and what comes next</label>
       <label class="tick"><input type="checkbox" id="box-stays"> Keep the floating bar on the screen, to write or talk to</label>
+      <label class="tick"><input type="checkbox" id="bar-fades"> Make it invisible when I do not use it. It is back when the mouse rests at its place, with the shortcut, or when I call it</label>
       <label>Keep this computer awake<select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label>
       <p class="soft how" id="awake-how"></p>
       <label class="tick" id="login-row"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
