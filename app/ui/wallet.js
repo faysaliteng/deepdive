@@ -15,10 +15,12 @@ const wallet = (() => {
   const years = (also) => { const y = now().getFullYear(); const all = Array.from({ length: 21 }, (_, i) => y + i); if (also && !all.includes(also)) all.unshift(also); $('card-year').replaceChildren(el('option', { value: '', textContent: 'Year' }), ...all.map((n) => el('option', { value: String(n), textContent: String(n) }))); };
   const change = (kind, e) => async () => { const r = await call('open', { id: e.id }); if (r.ok) form(kind, true, r.entry); else note(r.error, true); };
   const removes = (e, text) => sure('Delete', 'Delete it for good?', async () => { const r = await call('remove', { id: e.id }); note(r.ok ? text : r.error, !r.ok); await refresh(); });
-  function cardRow(c, i) {
+  /** The card that is taken when the user names none: the first one that has not run out, as in wallet-rules.js. */
+  const taken = () => list.cards.find((c) => !c.expired);
+  function cardRow(c) {
     const state = c.expired ? el('small', { className: 'bad', textContent: `Ran out at the end of ${two(c.month)}/${c.year}. SwoopDive does not pay with it.` }) : soon(c) ? el('small', { className: 'soon', textContent: 'Runs out at the end of this month.' }) : '';
-    return el('li', {}, el('i', { className: `plastic${c.expired ? ' over' : ''}`, ariaHidden: 'true' }, el('b', { textContent: c.brand || 'Card' }), el('span', { textContent: `•••• ${c.last4}` })), el('div', {}, asWritten(c.name, 'strong'), el('small', { textContent: `${ending(c)} · valid until ${two(c.month)}/${c.year}` }), state, i === 0 && list.cards.length > 1 ? el('small', { textContent: 'It is taken when you name none.' }) : ''),
-      does(...(i && !c.expired ? [button('Take this one first', async () => { await call('first', { id: c.id }); note(`${c.name} is taken when you name none.`); await refresh(); })] : []), button('Change', change('card', c)), removes(c, 'The card is deleted from this computer.')));
+    return el('li', {}, el('i', { className: `plastic${c.expired ? ' over' : ''}`, ariaHidden: 'true' }, el('b', { textContent: c.brand || 'Card' }), el('span', { textContent: `•••• ${c.last4}` })), el('div', {}, asWritten(c.name, 'strong'), el('small', { textContent: `${ending(c)} · valid until ${two(c.month)}/${c.year}` }), state, c === taken() && list.cards.length > 1 ? el('small', { textContent: 'It is taken when you name none.' }) : ''),
+      does(...(c !== taken() && !c.expired ? [button('Take this one first', async () => { await call('first', { id: c.id }); note(`${c.name} is taken when you name none.`); await refresh(); })] : []), button('Change', change('card', c)), removes(c, 'The card is deleted from this computer.')));
   }
   const addressRow = (a) => el('li', {}, el('div', {}, asWritten(a.name, 'strong'), el('small', { textContent: `For ${USE[a.use] || USE.both}` })), does(button('Change', change('address', a)), removes(a, 'The address is deleted from this computer.')));
   function draw(s) {

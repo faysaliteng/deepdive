@@ -19,12 +19,12 @@ function allowed({ kind = 'card', pays = '', words = [], wallet }) {
   const names = parts.filter((t) => { const n = wallet.named(t); return kind === 'card' ? n.cards.length && CARD_WORD.test(t) : n.addresses.length && (HOME_WORD.test(t) || n.cards.length); }); return names.length > 0 && !names.some((t) => NOT_IT.test(t));
 }
 
-/** The card for this order: the one the user names, else the one the AI names if it is the only one or the first. `{ card }` or `{ why }`. */
+/** The card for this order: the one the user names, else their first one that has not run out. `{ card }` or `{ why }`. */
 function whichCard({ wallet, name = '', words = [] }) {
   const all = wallet.list().cards; if (!all.length) return { why: 'There is no card in the wallet. End the job with the question how to pay; the user can add a card in the settings of SwoopDive, under Wallet.' };
-  const meant = [...words].reverse().map((t) => wallet.named(t).cards).find((l) => l.length) || []; const asked = name ? wallet.card(name) : meant.length === 1 ? meant[0] : all[0]; const list = all.map(called).join('; ');
+  const meant = [...words].reverse().map((t) => wallet.named(t).cards).find((l) => l.length) || []; const first = all.find((c) => !c.expired) || all[0]; const asked = name ? wallet.card(name) : meant.length === 1 ? meant[0] : first; const list = all.map(called).join('; ');
   if (!asked) return { why: `There is no card of that name in the wallet. There is: ${list}.` }; if (meant.length && !meant.some((c) => c.id === asked.id)) return { why: `The user named another card: ${meant.map(called).join(' or ')}. Use that one.` };
-  if (!meant.length && asked.id !== all[0].id) return { why: `The user named no card, so it is their first one: ${called(all[0])}.` };
+  if (!meant.length && asked.id !== first.id) return { why: `The user named no card, so it is their first one: ${called(first)}.` };
   if (asked.expired) return { why: `${called(asked)} has run out (${String(asked.month).padStart(2, '0')}/${asked.year}). Nothing was typed. End the job and tell the user; they can change it in the settings of SwoopDive, under Wallet.` }; return { card: asked };
 }
 
