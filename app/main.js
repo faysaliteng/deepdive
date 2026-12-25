@@ -26,10 +26,13 @@ function secure(w) {
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   w.webContents.on('will-navigate', (e) => e.preventDefault());
 }
+/** Blue glass: a Mac and Windows 11 (22H2 and later) blur what is behind the window themselves; elsewhere the page brings its own blue ground. The app is dark on every system, so the menus and lists the system draws fit to it. */
+const CLEAR = mac || (process.platform === 'win32' && Number(require('os').release().split('.')[2]) >= 22621);
+const glass = CLEAR ? { backgroundColor: '#00000000', ...(mac ? { vibrancy: 'under-window', visualEffectState: 'active' } : { backgroundMaterial: 'acrylic' }) } : { backgroundColor: '#061a3a' };
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false };
 function makeWindow() {
-  win = new BrowserWindow({ width: 960, height: 680, minWidth: 720, minHeight: 520, show: false, title: 'SwoopDive', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b1626' : '#f3f8f9', titleBarStyle: mac ? 'hiddenInset' : 'default', autoHideMenuBar: true, icon: path.join(CORE, 'assets', 'logo.png'), webPreferences: { ...prefs, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }); // it holds the microphone, also while it is hidden
-  secure(win); win.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  win = new BrowserWindow({ width: 960, height: 680, minWidth: 720, minHeight: 520, show: false, title: 'SwoopDive', ...glass, titleBarStyle: mac ? 'hiddenInset' : 'default', autoHideMenuBar: true, icon: path.join(CORE, 'assets', 'logo.png'), webPreferences: { ...prefs, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }); // it holds the microphone, also while it is hidden
+  secure(win); win.loadFile(path.join(__dirname, 'ui', 'index.html'), { query: { os: mac ? 'mac' : process.platform, glass: CLEAR ? 'clear' : 'solid' } });
   if (testFile) { win.on('page-title-updated', (e) => e.preventDefault()); win.setTitle('SwoopDive (test build, hears recordings only)'); }
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
 }
@@ -38,14 +41,14 @@ function makeWindow() {
  * next. It takes the keyboard only while the user writes in it, and it is not in SwoopDive's own pictures (on a Mac by the app's name, on Windows by the window itself).
  */
 function makeBox() {
-  box = new BrowserWindow({ width: WIDE.bar, height: 72, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
+  box = new BrowserWindow({ width: WIDE.bar, height: tall, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : {}), webPreferences: prefs });
   box.setAlwaysOnTop(true, 'pop-up-menu'); /* above every window, menus and full-screen apps too; only SwoopDive's own pointer goes over it */ if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else box.setContentProtection(true);
   secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'));
   box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
   box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); });
 }
-const WIDE = { bar: 580, box: 330 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 72; let gliding = 0; let turning = null;
-const GAP = 56; const FULL = 400; // half an inch to the edge; the height of the box with a full list, by which it stands in the middle: so its top, with the field, stays where it is while the list grows
+const WIDE = { bar: 580, box: 420 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 148; let gliding = 0; let turning = null;
+const GAP = 56; const FULL = 560; // half an inch to the edge; the height of the box with a full list, by which it stands in the middle: so its top, with the field, stays where it is while the list grows
 const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); };
 const toBoxWindow = (e) => { if (box && !box.isDestroyed()) box.webContents.send('event', e); };
 /** Where it stands: the box at the right in the middle, the bar at the lower edge, where it covers least; or where the user put it. */
@@ -135,7 +138,7 @@ const told = (e) => {
   else if (e.kind === 'action') log(`  step: ${e.command}${e.ok === false ? ` (failed)${e.why ? `: ${e.why}` : ''}` : ''}`); else if (e.kind === 'switched') log(`  ${e.text}`); else if (e.kind === 'ended') log(`  ${e.status}: ${e.message}`);
 };
 const tell = (e) => {
-  if (e.kind === 'sound') { if (win && !win.isDestroyed()) win.webContents.send('event', e); return; } // our own voice: the main window plays it
+  if (e.kind === 'sound') { if (win && !win.isDestroyed()) win.webContents.send('event', e); toBoxWindow({ kind: 'talks', on: true }); return; } // our own voice: the main window plays it, the ring on the bar shows it
   told(e); if (e.kind === 'voice_passed') return; toBox(e); if (e.kind === 'step') return; if (win && !win.isDestroyed()) win.webContents.send('event', e); if (voice) voice.aloud(e); if (['started', 'idle', 'rests'].includes(e.kind)) { rests = e.kind === 'rests' && e.on; menus(); setKeys(); }
   if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); return; } if (service.busy() || writes) return;
   if (e.kind === 'voice_did' && e.did === 'bye') hideSoon(300); else if (e.kind === 'voice_did' && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error)) hideSoon(e.error ? 8000 : 3000);
@@ -256,7 +259,7 @@ else {
       spawn: () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' }),
     });
     const talk = {
-      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => voice.spoken(p.text || ''),
+      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) toBoxWindow({ kind: 'talks', on: false }); return voice.spoken(p.text || ''); },
       getModel: (p) => voice.get(String(p.id)), stopGet: () => voice.stopGet(), dropModel: (p) => voice.drop(String(p.id)), teach: () => voice.teach(), stopTeach: () => voice.stopTeach(), forgetVoice: () => voice.forgetVoice(), sampleVoice: () => voice.sample(),
     };
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) voice.hear(samples); });
@@ -271,13 +274,14 @@ else {
         if (op === 'hide') { hideBar(); return { ok: true }; }
         if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
-        if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'box' ? 560 : 420, Math.round(Number(payload && payload.height)) || 72), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
+        if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'box' ? 770 : 680, screen.getDisplayMatching(box.getBounds()).workArea.height, Math.round(Number(payload && payload.height)) || 148), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
+      if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages() } : s));
       return service.call(op, payload);
     });
     if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's
-    makeWindow(); makeBox();
+    nativeTheme.themeSource = 'dark'; makeWindow(); makeBox();
     const icon = nativeImage.createFromPath(path.join(__dirname, 'ui', mac ? 'trayTemplate.png' : 'tray.png'));
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', () => open()); }
     const error = setKeys(); menus();

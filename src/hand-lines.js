@@ -136,7 +136,7 @@ function readLine(line) {
     case 'ask': { const k = /^(send|buy)\W*$/i.exec(t); return k ? { steps: [], asks: k[1].toLowerCase() === 'buy' ? 'pay' : 'send' } : null; }
     case 'yes': { const k = /^(send|buy)\b\W*(\S[^\n]*)$/i.exec(t); return k ? { steps: [], yes: { what: k[1].toLowerCase() === 'buy' ? 'pay' : 'send', words: bare(k[2]) } } : null; }
     case 'note': { const n = t.replace(/^:\s*/, ''); return n ? { steps: [], note: n.slice(0, 300) } : null; }
-    case 'done': { const d = rest.replace(/^\s*\|(?=[^|]*[^|\s][^|]*\|)/, ''); const i = d.indexOf('|'); return { end: { how: 'done', proof: bare(i < 0 ? d.trim() : d.slice(0, i)), say: i < 0 ? '' : d.slice(i + 1).trim() } }; } // "done | words | sentence" as well
+    case 'done': { const d = rest.replace(/^\s*\|(?=[^|]*[^|\s][^|]*\|)/, ''); const i = d.indexOf('|'); return { end: { how: 'done', proof: bare(i < 0 ? d.trim() : d.slice(0, i)), say: i < 0 ? '' : d.slice(i + 1).trim().replace(/^([^|]{1,40})\s\|\s+(?=\S+\s+\S+\s+\S)/, (all, x) => (x.trim().split(/\s+/).length <= 4 ? '' : all)) } }; } // "done | words | sentence" as well
     case 'stop': return { end: { how: 'stop', say: t } };
     default: return null;
   }
@@ -146,8 +146,9 @@ function readLine(line) {
 const COUNTS = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:(?:if|unless|until)\b.*?:\s+)?(?:fill|pick|set|drag)\s/;
 /** `feed(all, over)` with everything written so far; over: the answer is complete, so the last line is too. steps: what the finished lines say, from: the line each came from; end: how the job shall end; odd: lines that are no action; stuck: the last of them was one that the others count on; notes: what it wants to keep; wild: it goes round in circles or writes without end, and what came from there on (`upTo`) is not taken: whoever asked breaks the answer off. */
 const ROUND = 60; const ENDLESS = 600;
-function createLineReader() {
-  let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], quiet: false, asks: '', yes: null, tells: [], wild: false, upTo: 0, feed };
+/** `held(step)`: why this step is not to be done, or ''. The line counts as not done, and so does everything after it. */
+function createLineReader({ held = null } = {}) {
+  let from = 0; let bar = false; let lines = 0; let looks = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], quiet: false, asks: '', yes: null, tells: [], wild: false, held: '', upTo: 0, feed };
   const round = () => r.from.length >= ROUND && new Set(r.from.slice(-ROUND)).size <= 3;
   function feed(all, over = false) {
     const text = String(all || '');
@@ -160,6 +161,7 @@ function createLineReader() {
       if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else if (x.keep) r.keeps.push(x.keep); else {
         const l = line.trim(); // one look after another, with nothing in between, is one look
         if (/^look$/i.test(l) && /^look$/i.test(r.from[r.from.length - 1] || '')) { if (++looks > 5) { r.wild = true; r.upTo = i; } continue; } looks = 0;
+        const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${l.slice(0, 200)} (${why})`; r.stuck = true; continue; }
         for (const s of x.steps) { r.steps.push(s); r.from.push(l); } if (round()) { r.wild = true; r.upTo = i; }
       }
     }
