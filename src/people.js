@@ -69,4 +69,4 @@ function callState(elements, people = []) {
   return { state: words.some((t) => /^\W*(?:connected|verbunden|connecté|conectad[oa]|connesso|соединено)(?![\p{L}\p{M}])/iu.test(t)) ? 'on' : words.some((t) => GOING.test(t) && !calls(t)) ? 'dials' : 'on?', who: from(), end, clocks };
 }
 const calls = (label) => { const t = String(label || '').trim(); return !!t && t.split(/\s+/).length <= 5 && CALL.test(t) && !NO_CALL.test(t); };
-module.exports = { plain, named, rowOf, openChat, callState, calls, text, isField, finds, under, CALL, TAKE, END, RINGS, CLOCK };
+module.exports = { TO, plain, named, rowOf, openChat, callState, calls, text, isField, finds, under, CALL, TAKE, END, RINGS, CLOCK };
