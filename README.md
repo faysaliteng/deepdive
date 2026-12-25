@@ -646,6 +646,10 @@ sudo apt install ./SwoopDive-*-linux-*.deb
 - **Tested** on Ubuntu 24.04 with GNOME, on an ARM processor in a virtual machine, and on a small desktop in the cloud with both kinds of processor. **Not tried:** KDE, Xfce, Fedora, a real microphone.
 - **Only on the Mac so far:** following a moving thing with the pointer, watching several places at once, and working behind your window.
 
+### On Android
+
+In the making, nothing to install yet. [The source and what is tested](android).
+
 ### Ask first, or Auto
 
 The switch stands under the field of the floating bar, also while a job runs, and in the settings.
