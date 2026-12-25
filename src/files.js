@@ -142,7 +142,7 @@ const about = (f) => [`${NAMED[f.kind] || NAMED.other}${f.ext ? ` (${f.ext.toUpp
 /** One line for the user: what of these files the AI gets to see. */
 function shown(files, { sees = true } = {}) {
   if (!files.length) return ''; const one = files.length === 1; const has = (k) => files.some((f) => f.kind === k); const seen = files.filter((f) => f.pictures && f.pictures.length); const say = [];
-  if (seen.length && sees) { if (seen.some((f) => f.kind !== 'video')) say.push(seen.some((f) => f.kind === 'picture') ? 'a small copy of the picture' : 'a small picture of the first page'); if (seen.some((f) => f.kind === 'video')) say.push(`${seen.find((f) => f.kind === 'video').pictures.length} still pictures of the video`); }
+  if (seen.length && sees) { if (seen.some((f) => f.kind !== 'video')) say.push(seen.some((f) => f.kind === 'picture') ? `a small copy of ${files.filter((f) => f.kind === 'picture').length > 1 ? 'each' : 'the'} picture` : 'a small picture of the first page'); if (seen.some((f) => f.kind === 'video')) { const films = seen.filter((f) => f.kind === 'video'); say.push(films.length > 1 ? 'a few still pictures of each video' : `${films[0].pictures.length} still pictures of the video`); } }
   if (files.some((f) => f.text)) say.push('the beginning of the text'); say.push(one ? 'its name, place and size' : 'their names, places and sizes');
   const list = say.length > 1 ? `${say.slice(0, -1).join(', ')} and ${say[say.length - 1]}` : say[0]; return `The AI sees ${list}${!sees && (seen.length || has('picture') || has('video')) ? '. It takes no pictures' : ''}. The ${one ? 'file stays' : 'files stay'} on this computer.`;
 }
