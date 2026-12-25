@@ -1,0 +1,49 @@
+package com.swoopdive.app.test
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import android.util.Log
+import com.swoopdive.app.core.AiAccount
+import com.swoopdive.app.core.Mode
+import com.swoopdive.app.core.Outcome
+import com.swoopdive.app.core.Shown
+import com.swoopdive.app.phone.Desk
+import com.swoopdive.app.phone.HandsService
+
+/**
+ * Android calls this before anything else of the app: the scripted AI begins to listen, and what happens is written into the phone's log.
+ * A connected computer gives orders with: adb shell content call --uri content://com.swoopdive.app.debug.test --method job --arg <the order in Base64>
+ */
+class TestStart : ContentProvider() {
+    override fun onCreate(): Boolean {
+        FakeAi.start(context!!.applicationContext)
+        Desk.watch = object : Desk.Watch {
+            private var last = ""
+            override fun shown(s: Shown) { val t = "${s.phase} | ${s.now} | ${s.next} | ${s.told} | ${s.question?.let { "${it.why} ${it.what} [${it.detail}]" } ?: ""}"; if (t != last) { last = t; Log.i(FakeAi.TAG, "box: $t") } }
+            override fun ended(o: Outcome) { Log.i(FakeAi.TAG, "end: done=${o.done} stopped=${o.stopped} | ${o.say}") }
+            override fun picture(jpeg: ByteArray) { Log.i(FakeAi.TAG, "picture: ${jpeg.size} bytes"); FakeAi.picture = jpeg }
+        }
+        return true
+    }
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+        val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; val desk = HandsService.live?.desk ?: return out.apply { putString("says", "the service is off") }
+        Handler(Looper.getMainLooper()).post {
+            when (method) {
+                "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }
+                "say" -> desk.said(words); "stop" -> desk.stop(); "pause" -> desk.pause(true); "resume" -> desk.pause(false); "yes" -> desk.answer(true); "no" -> desk.answer(false); "go" -> desk.goOn()
+                "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()
+            }
+        }
+        return out.apply { putString("says", if (desk.working) "working" else "ready") }
+    }
+    override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
+    override fun getType(u: Uri): String? = null
+    override fun insert(u: Uri, v: ContentValues?): Uri? = null
+    override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
+    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
+}

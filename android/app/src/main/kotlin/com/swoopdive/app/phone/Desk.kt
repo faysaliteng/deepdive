@@ -22,8 +22,9 @@ class Desk(private val s: HandsService) : BoxTalk {
     private val voice = Voice(s, { box.heard(it) }, { box.heard(""); said(it) }, { heard(it) })
     val working get() = control != null
 
-    /** For the tests in the debug build. */
-    var onShown: ((Shown) -> Unit)? = null; var onEnd: ((Outcome) -> Unit)? = null; var onPicture: ((ByteArray) -> Unit)? = null
+    /** For the test build, which writes down what it sees here. Nobody listens in any other. */
+    interface Watch { fun shown(s: Shown); fun ended(o: Outcome); fun picture(jpeg: ByteArray) }
+    companion object { var watch: Watch? = null }
 
     fun open() { box.mode(prefs.mode); box.show(); box.listening(false) }
     fun close() { stop(); voice.stop(); box.remove(); pointer.remove(); Notice.remove(s) }
@@ -33,7 +34,7 @@ class Desk(private val s: HandsService) : BoxTalk {
         open()
         if (account == null && !prefs.ready) { box.note(s.getString(R.string.first_set_up)); return settings() }
         voice.stop(); box.listening(false)
-        val c = Control(prefs.mode) { x -> main.post { if (control != null) { box.shows(x); keyboard(x.phase); onShown?.invoke(x) } } }
+        val c = Control(prefs.mode) { x -> main.post { if (control != null) { box.shows(x); keyboard(x.phase); watch?.shown(x) } } }
         val rules = Rules(s.packageName, s.getString(R.string.app_name)); val a = account ?: prefs.account()
         val ai = AiClient(a) { d -> if (account == null) prefs.door = d }
         val job = Job(order.trim(), PhoneHands(s, pointer, box, rules, c), ai, rules, c, prefs.pictures, talk.toList(), "Now it is ${java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())}. The phone is set to ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}; the person is answered in the language of their job.")
@@ -46,7 +47,7 @@ class Desk(private val s: HandsService) : BoxTalk {
     private fun over(order: String, c: Control, o: Outcome) {
         control = null; s.listen(false); s.softKeyboardController.setShowMode(AccessibilityService.SHOW_MODE_AUTO); pointer.remove(); Notice.remove(s)
         talk += Job.SAID + order; c.saidSoFar().forEach { talk += Job.SAID + it }; talk += "SwoopDive: ${o.say}"; while (talk.size > 24) talk.removeFirst()
-        box.ends(if (o.stopped) s.getString(R.string.stopped) else o.say, o.done); onEnd?.invoke(o)
+        box.ends(if (o.stopped) s.getString(R.string.stopped) else o.say, o.done); watch?.ended(o)
     }
     /** While the hands work, the phone's keyboard stays away: it would cover half of the page. When it is the person's turn, it is there. */
     private fun keyboard(p: Phase) { s.softKeyboardController.setShowMode(if (p == Phase.WORKING) AccessibilityService.SHOW_MODE_HIDDEN else AccessibilityService.SHOW_MODE_AUTO) }

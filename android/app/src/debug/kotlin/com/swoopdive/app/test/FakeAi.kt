@@ -10,39 +10,57 @@ import java.net.Socket
 
 /**
  * For tests on a phone that reaches no real AI: a small server in the app itself, on the phone's own address only. It speaks the format of OpenAI and writes
- * its answers from a script, line by line, with a pause between the lines. It also hands out the test page. It is in no other build than this one.
+ * its answers from a script, line by line, with a pause between the lines. It is set up like any other service: "Another service", http://127.0.0.1:8799/v1,
+ * model "script". The job "test calculator" reads the part of that name in assets/scripts.txt; the job "do open Clock / look // stop ok" is its own script,
+ * with / between lines and // between answers. The server also hands out the test page. None of this is in any other build.
  */
 object FakeAi {
-    const val PORT = 8799; const val TAG = "SwoopDiveTest"
-    val url get() = "http://127.0.0.1:$PORT/v1"
-    private val answers = ArrayDeque<String>()
-    @Volatile var gap = 250L
+    const val URL = "http://127.0.0.1:8799/v1"; private const val PORT = 8799; const val TAG = "SwoopDiveTest"; private const val GAP = 120L
+    /** What was last sent as a picture, to be looked at under /picture. */
+    @Volatile var picture: ByteArray? = null
     private var server: ServerSocket? = null
-
-    /** Answers are parted by a line of three dashes. */
-    fun script(t: String) = synchronized(answers) { answers.clear(); answers.addAll(t.split(Regex("\\n---\\n"))) }
-    private fun next(asked: String): String = if (asked.contains("Write the word: ready")) "ready" else synchronized(answers) { answers.removeFirstOrNull() } ?: "stop The script is at its end."
 
     @Synchronized fun start(c: Context) {
         if (server != null) return
-        val s = ServerSocket(PORT, 20, InetAddress.getByName("127.0.0.1")); server = s
-        Thread({ while (true) { val x = s.accept(); Thread({ try { x.use { serve(c, it) } } catch (e: java.io.IOException) { Log.i(TAG, "hung up") } }, "fake-ai").start() } }, "fake-ai-server").apply { isDaemon = true }.start()
+        val s = try { ServerSocket(PORT, 20, InetAddress.getByName("127.0.0.1")) } catch (e: java.io.IOException) { Log.i(TAG, "no scripted AI: ${e.message}"); return }; server = s
+        Thread({ while (true) { val x = s.accept(); Thread({ try { x.use { serve(c, it) } } catch (e: java.io.IOException) { Log.i(TAG, "hung up on") } }, "fake-ai").start() } }, "fake-ai-server").apply { isDaemon = true }.start()
     }
+
+    private fun answer(c: Context, m: JSONArray, asked: String): String {
+        if (asked.contains("Write the word: ready")) return "ready"
+        fun say(i: Int) = m.getJSONObject(i).let { o -> o.get("content").let { x -> if (x is JSONArray) (0 until x.length()).joinToString("\n") { x.getJSONObject(it).optString("text") } else x.toString() } }
+        // The job stands in the first message; how many answers there were says which one is next.
+        val job = Regex("^The job: (.*)$", RegexOption.MULTILINE).find((0 until m.length()).firstNotNullOfOrNull { i -> say(i).takeIf { m.getJSONObject(i).getString("role") == "user" } } ?: "")?.groupValues?.get(1)?.trim() ?: return "stop There is no job."
+        val n = (0 until m.length()).count { m.getJSONObject(it).getString("role") == "assistant" }
+        val all = if (job.startsWith("do ", true)) job.substring(3).split(Regex("\\s+//\\s+")).map { it.split(Regex("\\s+/\\s+")).joinToString("\n") } else {
+            val name = job.removePrefix("Test ").removePrefix("test ").substringBefore(' ').trimEnd('.')
+            val text = c.assets.open("scripts.txt").bufferedReader().readText(); val at = Regex("^# ${Regex.escape(name)}$", setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE)).find(text) ?: return "stop There is no script of that name."
+            text.substring(at.range.last + 1).substringBefore("\n# ").trim().split("\n---\n")
+        }
+        return all.getOrElse(n) { "stop The script is at its end." }
+    }
+
     private fun serve(c: Context, x: Socket) {
         val i = x.getInputStream(); fun line(): String { val b = StringBuilder(); while (true) { val n = i.read(); if (n < 0 || n == 10) break; if (n != 13) b.append(n.toChar()) }; return b.toString() }
         val first = line().split(' '); if (first.size < 2) return
         var long = 0; while (true) { val h = line(); if (h.isEmpty()) break; if (h.startsWith("content-length:", true)) long = h.substringAfter(':').trim().toInt() }
         val body = ByteArray(long); var n = 0; while (n < long) { val k = i.read(body, n, long - n); if (k < 0) break; n += k }
-        val o = x.getOutputStream(); fun send(t: String) { o.write(t.toByteArray()); o.flush() }
-        if (first[0] == "GET" && first[1] == "/v1/models") return send("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close\r\n\r\n{\"data\":[{\"id\":\"script\"}]}")
-        if (first[0] == "GET") { val page = if (first[1].startsWith("/favicon")) "" else c.assets.open("test.html").reader().readText(); return send("HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\nconnection: close\r\n\r\n$page") }
+        val o = x.getOutputStream(); fun send(b: ByteArray) { o.write(b); o.flush() }
+        fun send(t: String) = send(t.toByteArray())
+        fun head(type: String) = send("HTTP/1.1 200 OK\r\ncontent-type: $type\r\nconnection: close\r\n\r\n")
+        if (first[0] == "GET") return when {
+            first[1] == "/v1/models" -> { head("application/json"); send("{\"data\":[{\"id\":\"script\"}]}") }
+            first[1] == "/picture" -> { head("image/jpeg"); send(picture ?: ByteArray(0)) }
+            first[1].startsWith("/test") -> { head("text/html; charset=utf-8"); send(c.assets.open("test.html").readBytes()) }
+            else -> head("text/plain")
+        }
         val m = JSONObject(String(body)).getJSONArray("messages"); val last = m.getJSONObject(m.length() - 1).get("content")
         val asked = if (last is JSONArray) (0 until last.length()).joinToString("\n") { val p = last.getJSONObject(it); if (p.getString("type") == "text") p.getString("text") else "[a picture, ${p.getJSONObject("image_url").getString("url").length} letters]" } else last.toString()
         asked.lines().forEach { Log.i(TAG, "AI is told: $it") }
-        send("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n")
-        for (l in next(asked).split("\n")) {
+        head("text/event-stream")
+        for (l in answer(c, m, asked).split("\n")) {
             Log.i(TAG, "AI writes: $l")
-            send("data: " + JSONObject().put("choices", JSONArray().put(JSONObject().put("index", 0).put("delta", JSONObject().put("content", l + "\n")))) + "\n\n"); Thread.sleep(gap)
+            send("data: " + JSONObject().put("choices", JSONArray().put(JSONObject().put("index", 0).put("delta", JSONObject().put("content", l + "\n")))) + "\n\n"); Thread.sleep(GAP)
         }
         send("data: [DONE]\n\n")
     }

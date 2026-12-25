@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only in the test build. The receiver can be called by the shell of a connected computer and by the system, by no app: DUMP is given to no app that a person installs. -->
+<!-- Only in the test build: starts the AI that reads from a script when the app starts, and takes orders from the shell of a connected computer (device-test.sh).
+     DUMP is given to no app that a person installs, so no app can call it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <receiver android:name=".test.TestReceiver" android:exported="true" android:permission="android.permission.DUMP">
-            <intent-filter>
-                <action android:name="com.swoopdive.app.test.JOB" />
-                <action android:name="com.swoopdive.app.test.SCRIPT" />
-                <action android:name="com.swoopdive.app.test.DO" />
-            </intent-filter>
-        </receiver>
+        <provider android:name=".test.TestStart" android:authorities="${applicationId}.test" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>
