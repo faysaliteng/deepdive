@@ -44,6 +44,13 @@ test('found: fill never writes into the field that had the keyboard before', asy
   const never = await form(Infinity, fill); assert.strictEqual(never.Name, 'Kim'); assert.ok(never.error); assert.match(never.said, /did not go to the field/); assert.strictEqual((await form(Infinity, empty)).Name, 'Kim'); assert.strictEqual((await form(40, empty)).City, '');
 });
 
+test('found: a click on a field and then keys, given one by one, never write into what had the keyboard before', async () => {
+  const one = [{ action: 'click', name: 'City' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'Lisbon' }];
+  for (const lag of [0, 80, 400]) { const f = await form(lag, one); assert.strictEqual(`${f.Name}/${f.City}`, 'Kim/Lisbon', `after ${lag} ms: ${f.said}`); }
+  const never = await form(Infinity, one); assert.strictEqual(never.Name, 'Kim'); assert.ok(never.error); assert.match(never.said, /did not go to the field/);
+  assert.strictEqual((await form(Infinity, [{ action: 'click', name: 'Name' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'Ann' }])).Name, 'Ann', 'a field that had the keyboard already');
+});
+
 const wizard = async (lag, call) => { let page = 1; const pressed = []; const s = await start(ui({ controls: () => [{ role: 'AXHeading', title: page > 3 ? 'Finished' : `Page ${page}`, x: 100, y: 50, w: 300, h: 30 }, ...(page < 3 ? [B('Continue', 100, 400)] : page === 3 ? [B('Finish', 100, 400)] : [])], onClick: (c) => { if (!c || !/Continue|Finish/.test(c.title)) return; pressed.push(page); const p = page; setTimeout(() => { if (page === p) { page = p + 1; s.changed(); } }, lag); } }), 'go through the wizard'); await s.tools.call('swoopdive_steps', call); await s.tools.close(); return pressed.join(); };
 test('found: the same button on the next page is pressed when the next page is there', async () => {
   const c = (name) => ({ action: 'click', name }); for (const lag of [5, 200, 700]) assert.strictEqual(await wizard(lag, { steps: [c('Continue'), c('Continue'), c('Finish')] }), '1,2,3', `${lag} ms`); assert.strictEqual(await wizard(700, { steps: [{ action: 'click', name: 'Continue', until: 'Page 3' }] }), '1,2');
