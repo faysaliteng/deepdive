@@ -105,7 +105,13 @@ class Box(private val c: Context, private val talk: BoxTalk) {
     /** At the right side, a little above the lower edge. Every job begins there, wherever it was pulled to before. */
     private fun home() { val (w, h) = screen(); p.x = w - p.width - dp(10f); p.y = h - dp(290f); measured() }
     private fun screen(): Pair<Int, Int> = wm.maximumWindowMetrics.bounds.let { it.width() to it.height() }
-    private fun measured() { area = intArrayOf(p.x, p.y, p.x + (if (root.width > 0) root.width else p.width), p.y + (if (root.height > 0) root.height else dp(180f))); keep() }
+    private fun measured() { area = intArrayOf(p.x, p.y, p.x + (if (root.width > 0) root.width else p.width), p.y + (if (root.height > 0) root.height else dp(180f))); keep(); grown() }
+    /** The place the job is at now. It stays in sight: with a question the box grows, and what it asks about must not vanish under it. */
+    @Volatile private var spot: Pair<Float, Float>? = null; private var tall = 0
+    private fun grown() {
+        if (root.height == tall) return; tall = root.height; val s = spot ?: return
+        if (working && p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0 && over(s.first, s.second, dp(14f))) root.post { away(listOf(s)) }
+    }
     /** Never over the edge, also when it grows. */
     private fun keep() { val (w, h) = screen(); val tall = root.height; if (tall == 0 || !on) return; val x = p.x.coerceIn(0, maxOf(0, w - root.width)); val y = p.y.coerceIn(dp(28f), maxOf(dp(28f), h - tall - dp(30f))); if (x != p.x || y != p.y) { p.x = x; p.y = y; place() } }
     private fun place() { if (on) { wm.updateViewLayout(root, p); area = intArrayOf(p.x, p.y, p.x + root.width, p.y + root.height) } }
@@ -131,7 +137,7 @@ class Box(private val c: Context, private val talk: BoxTalk) {
     fun listening(yes: Boolean) { mic.setColorFilter(if (yes) Glass.BAD else Glass.SEA); field.setHint(if (yes) R.string.listening else if (working) R.string.hint_word else R.string.hint_order) }
 
     fun mode(m: Mode) { Glass.dress(first, if (m == Mode.ASK) Glass.Look.CHOSEN else Glass.Look.QUIET, true); Glass.dress(auto, if (m == Mode.AUTO) Glass.Look.CHOSEN else Glass.Look.QUIET, true); first.isSelected = m == Mode.ASK; auto.isSelected = m == Mode.AUTO }
-    fun begins() { working = true; small = false; began = SystemClock.elapsedRealtime(); root.keepScreenOn = true; if (on) { home(); place() }; main.removeCallbacks(ticks); ticks.run(); field.setHint(R.string.hint_word) }
+    fun begins() { working = true; small = false; spot = null; began = SystemClock.elapsedRealtime(); root.keepScreenOn = true; if (on) { home(); place() }; main.removeCallbacks(ticks); ticks.run(); field.setHint(R.string.hint_word) }
     /** The job is over: what came out stays to be read, and the field waits for the next words. */
     fun ends(say: String, done: Boolean) { working = false; root.keepScreenOn = false; last = say; good = done; phase = Phase.OVER; field.setHint(R.string.hint_order); draw() }
     private var last = ""; private var good = true
@@ -165,10 +171,13 @@ class Box(private val c: Context, private val talk: BoxTalk) {
     private fun over(x: Float, y: Float, by: Int = 0): Boolean { val a = area; return on && x >= a[0] - by && x <= a[2] + by && y >= a[1] - by && y <= a[3] + by }
     /** Makes room when one of these places lies under the box: it goes to the other half of the screen. */
     fun leave(at: List<Pair<Float, Float>>) {
-        val gap = dp(14f); if (at.none { over(it.first, it.second, gap) }) return
-        val tall = area[3] - area[1]; val h = screen().second
+        spot = at.lastOrNull(); if (at.none { over(it.first, it.second, dp(14f)) }) return
+        wait { away(at) }; SystemClock.sleep(70)
+    }
+    private fun away(at: List<Pair<Float, Float>>) {
+        val gap = dp(14f); val tall = area[3] - area[1]; val h = screen().second
         val y = listOf(dp(46f), h - tall - dp(40f)).firstOrNull { y -> at.none { it.first >= area[0] - gap && it.first <= area[2] + gap && it.second >= y - gap && it.second <= y + tall + gap } } ?: return
-        wait { p.y = y; place() }; SystemClock.sleep(70)
+        p.y = y; place()
     }
     /** Does something with the finger. Where it has to go through under the box, the box takes no touch for that moment. */
     fun <T> through(line: List<Pair<Float, Float>>, f: () -> T): T {

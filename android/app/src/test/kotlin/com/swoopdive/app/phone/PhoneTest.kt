@@ -118,6 +118,16 @@ class PhoneTest {
         // The places the AI is told are those of the smaller picture; the finger goes to those of the screen.
         assertTrue("$taps", taps.any { sendAt.contains(it.first, it.second) && Math.abs(it.first - sendAt.centerX()) < 3 })
     }
+    @Test(timeout = 60000) fun `the box does not grow over what it asks about`() {
+        // Just below the box while it works; the box with its question is taller.
+        fun place(): Rect { val p = box().layoutParams as WindowManager.LayoutParams; return Rect(p.x, p.y, p.x + box().width, p.y + box().height) }
+        for (top in listOf(1900, 1980, 2060, 2140, 2200)) {
+            end = null; shown.clear(); val at = Rect(300, top, 600, top + 100); more = listOf(node("android.widget.Button", "Place order", at) { isClickable = true })
+            s.desk.mode(Mode.AUTO); synchronized(asked) { asked.clear() }; job("Buy it", "click Place order\nstop Not bought."); until("the question") { shown.any { it.phase == Phase.ASKING } }; repeat(20) { turn() }
+            assertTrue("the box has a size: ${place()}", place().height() > 300); assertFalse("the button at $at lies under the box at ${place()}", Rect.intersects(at, place()))
+            press("No"); until("the end") { end != null }; repeat(5) { turn() }
+        }
+    }
     @Test(timeout = 60000) fun `a frame that nobody sees does not hide the field in it`() {
         fun frame(at: Rect, seen: Boolean, name: String) = node("a.b", "", at) { isVisibleToUser = false }.also { shadowOf(it).addChild(node("android.widget.EditText", "", at) { isEditable = true; isClickable = true; hintText = name; isVisibleToUser = seen }) }
         more = listOf(frame(Rect(40, 900, 800, 1040), true, "First name"), frame(Rect(40, 1100, 800, 1240), false, "Not there"), frame(Rect(1200, 900, 1900, 1040), true, "On the next page"),
