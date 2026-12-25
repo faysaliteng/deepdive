@@ -38,9 +38,9 @@ jobs:
           name: android-reports
           path: android/app/build/reports
 
-  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh). Only when somebody starts it by hand.
+  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh). On the branch android, or when somebody starts it by hand.
   phone:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
