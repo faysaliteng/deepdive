@@ -99,7 +99,7 @@ function createService(o) {
   /** What the AI understood, and no step: the user is in a call now; it asks whether to send or to buy; the user's words are the yes to that. A yes counts only when it was asked for, and in words the user really said: in this job, when a question went before it, otherwise after it stopped at the button. */
   function understood(e) {
     // A job listens along: whoever speaks there is not the user, so from the first word on nothing is paid, sent or deleted that the user has not spoken of (stray.js).
-    if (e.kind === 'heard_words') { if (busy) busy.strange = busy.strange || 'heard'; return true; } if (e.kind === 'heard' || e.kind === 'heard_did') return true; if (e.kind === 'listens') { emit({ at: Date.now(), kind: 'listens', on: !!e.on, ...(e.failed ? { failed: e.failed } : {}) }); return true; }
+    if (e.kind === 'heard_words') { if (busy) busy.strange = busy.strange || 'heard'; return true; } if (e.kind === 'heard') { if (busy) emit({ at: Date.now(), kind: 'listens', on: true, text: hide(e.text).slice(0, 300) }); return true; } if (e.kind === 'heard_did') return true; if (e.kind === 'listens') { if (busy) busy.listens = !!e.on; emit({ at: Date.now(), kind: 'listens', on: !!e.on, ...(e.failed ? { failed: e.failed } : {}) }); return true; }
     if (e.kind === 'facts_on') { if (busy && busy.away) return true; const mine = busy; if (busy) busy.facts = true; checkFacts().then((r) => { if (!r.ok && mine) mine.unheard = r.error; if (!r.ok) emit({ at: Date.now(), kind: 'facts', on: false, failed: r.error }); }); return true; } if (!['quiet', 'asks', 'yes'].includes(e.kind)) return false; if (!busy || busy.away) return true; if (e.kind === 'quiet') busy.quiet = true; else if (e.kind === 'asks') busy.asks = e.what;
     else if (sending) { const open = busy.held || busy.waits; const now = busy.waits ? [busy.task, ...busy.words] : busy.words; if ((open === e.what || open === 'ask') && sending.agrees(e.words, now)) { if (e.what === 'pay') busy.buys = true; else busy.sends = true; } else if (e.what === 'pay' && sending.agrees(e.words, [busy.task, ...busy.words, ...own1().slice(-4).flatMap((x) => [x.task, ...x.words])])) busy.wants = true; } // no yes to a question, but they do want to buy something: it is said in a language the lists of words do not know
     return true;
@@ -299,7 +299,7 @@ function createService(o) {
     const k = memory.starts(task, { last: Date.now() - place.at < 900000 ? place.app : '' }); return k && { ...k, slipped: () => memory.slipped(k.id) };
   };
   /** What a job listens with (src/listening.js): the sound of this computer, written down on this computer. For somebody else, while the user is away, there is none. It is let go of at once when the job ends. */
-  const earsFor = (mine) => (!o.ears || mine.away ? null : { able: () => o.ears.able(), start: (x) => (mine === busy && !mine.stopped ? o.ears.start(x) : Promise.resolve({ ok: false, error: 'The job is over.' })), stop: async () => o.ears.close() });
+  const earsFor = (mine) => (!o.ears || mine.away ? null : { able: () => o.ears.able(), start: (x) => { mine.deaf = () => { o.ears.close(); x.onLost('the user has turned the listening off'); mine.listens = false; emit({ at: Date.now(), kind: 'listens', on: false }); }; return (mine === busy && !mine.stopped ? o.ears.start(x) : Promise.resolve({ ok: false, error: 'The job is over.' })); }, stop: async () => o.ears.close() });
   async function runAI(task, app, spoken, open) {
     const skills = skilled(task); const more = context(spoken, open, task, ['openai', 'gemini'].includes(who())); const known = remembers(task); const kept = learns() ? memory.like(task) : null; const before = () => (kept ? [kept] : []);
     const after = (out) => { const at1 = busy && busy.did.map((c) => (/^open (.+)$/.exec(c) || [])[1]).filter(Boolean).pop(); if (at1) place = { app: at1, at: Date.now() }; else place.at = Date.now(); if (!learns() || !out || (busy && busy.away)) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && (out.status === 'failed' || (out.status === 'done' && !(sending && sending.waitsFor({ said: out.message }) === 'ask'))) && out.actions) memory.missed(kept.id); return out; };
@@ -485,6 +485,8 @@ function createService(o) {
     /** The user talks with somebody, or listens to something it opened: it says nothing and hears only its name. */
     quiet: () => !!silent || !!(facts && facts.on()),
     facts: ({ on } = {}) => (on === false ? endFacts() : checkFacts()),
+    /** A job listens along, and the user does not want that any more: the sound is let go of at once, the job goes on without it. */
+    deaf: () => { if (!busy || !busy.listens || !busy.deaf) return { ok: false }; busy.deaf(); return { ok: true }; },
     /** The page of the raw log: rows from the newest, what a shorter time would delete, and all of it gone at once. */
     log: (p) => raw.page(p), logCuts: ({ days } = {}) => raw.cuts(Number(days) || 0), clearLog: () => raw.clear(),
     /** The list of a check as a page to keep: of the last one, or of one in the history. */
@@ -582,7 +584,7 @@ function createService(o) {
     },
     /** For the other parts of the app: `log('schedule', { text, ok, why })`; an event of theirs as it is; the first line of a day's work; the log as a file. */
     log: jot, heard, begin: (x) => raw.begin(x), saveLog: (file, p) => raw.save(file, p),
-    absent, schedule, hush: () => Promise.all([seeing, agent, quickTools].filter((x) => x && typeof x.hush === 'function').slice(0, 1).map((x) => Promise.resolve(x.hush()).catch(() => null))), busy: () => !!busy, holds: () => !!files && files.has(), quiet: () => !!silent || !!(facts && facts.on()) || !!(schedule && schedule.calling()), facts: () => !!(facts && facts.on()), stop, say, warm, ready, writing,
+    absent, schedule, hush: () => Promise.all([seeing, agent, quickTools].filter((x) => x && typeof x.hush === 'function').slice(0, 1).map((x) => Promise.resolve(x.hush()).catch(() => null))), busy: () => !!busy, holds: () => !!files && files.has(), quiet: () => !!silent || !!(facts && facts.on()) || !!(schedule && schedule.calling()), facts: () => !!(facts && facts.on()), listens: () => !!(busy && busy.listens), stop, say, warm, ready, writing,
     async close() { clearInterval(hourly); if (files) files.clear(); if (schedule) schedule.close(); if (absent) await absent.close(); if (facts) facts.close(); if (asker) asker.close(); if (busy) await stop(); if (agent) await agent.close(); if (driver) driver.close(); if (chat) chat.close(); if (plan) plan.close(); if (quickTools) await quickTools.close(); if (seeing) await seeing.close(); if (files) { if (!store.settings().history) talk = []; files.sweep(); } badge.hide(); await raw.close(); },
   };
 }
