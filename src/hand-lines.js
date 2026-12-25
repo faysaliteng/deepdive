@@ -12,7 +12,7 @@
  *
  * A step that has more to it may be written as JSON, with the fields of swoopdive_step.
  */
-const { readMark } = require('./marks'); const { readKeep } = require('./memory'); const { readSkill } = require('./skills'); const { readPlan } = require('./plans'); const { covered } = require('./addresses');
+const { readMark } = require('./marks'); const { readKeep } = require('./memory'); const { readSkill } = require('./skills'); const { readPlan } = require('./plans'); const { covered } = require('./addresses'); const { readWords } = require('./listening'); const { readTune } = require('./tunes');
 const MOD = process.platform === 'darwin' ? 'cmd' : 'ctrl';
 
 const HANDS = `You write only lines like these, one action per line, no other words, no markdown:
@@ -34,6 +34,7 @@ stroke 300 400 > 350 320 > 420 380 > 500 300     draws one smooth line through t
 drag 100 200 > 300 400     also by name: drag Report.pdf > Archive (drag 100 200 > 300 400 rest 800: it waits 800 ms at the end before it lets go, where something has to open or snap in first)
 react 320 410 x6           for what is too fast to ask you about, or comes again and again: the hands click by themselves, within hundredths of a second, each time the thing at that place or one just like it is there, here 6 times (react orange x3: whatever is orange; react 320 410 x9 key space: presses a key instead)
 steer 300 200 > 480 350 x4  for a thing that moves with the arrow keys: it goes from the first place to the thing at the second, round what is in its way, then to the next one like that, here 4 in all (at the end: keys wasd, if letters move it)
+${process.platform === 'darwin' ? `follow 320 200 hold         for a thing that moves by itself: the pointer stays on it with the button held, beside whatever you do next, until the next click or drag (follow 320 200: without the button; follow 320 200 hold 8 s: no longer than that; follow 320 200 click: keeps its eye on it, also among others that look the same, until all has come to rest, and clicks it then)\n` : ''}${process.platform === 'darwin' ? `when change 300 200 always: key space   a place is watched beside everything else, also several at once: each time something else comes to stand there the hands press the key or click by themselves, within hundredths of a second (when green 300 200: click Go   as soon as it is green there; x9: nine times; when off: no longer). It is made ready before it happens, for each place one line\n` : ''}play a 500 s 250 d          keys at their own times, here s half a second after a, and d a quarter after that (play a s d f every 400): a phrase of music, a rhythm
 if Save password: click Not now     only when these words are on the screen then (unless Total: …  only when they are not)
 until Finished: click Next          again and again until these words are there
 each 300 200 x8: click {text}       8 times, each time something new stands at that place: the hands read it themselves and do the line with it, without asking you ({text}: what stands there, {color}: the colour it is written in; also type {text}\\n)
@@ -46,6 +47,8 @@ tell Shield or sword? I take the sword now.   a sentence to the user while you g
 yours Now you: three strokes below mine.     their turn: it is said to the user, your hands keep off, and the next picture comes when they have done something and rest, or with what they answer; so it is also the way to ask them something in the middle. It is the last line of an answer (yours Crop | Click here.  or  yours 300 400 | Click here.  your pointer rests on that place; only yours: they are not through yet, you wait on without a word)
 quiet                      before done, when the user now talks with somebody or listens to something that you opened (a call, a meeting, a lesson): you say nothing and hear only your name until they call you
 facts                      when the user wants what somebody says in a video, a talk or a call checked while it goes on: it is heard and looked up beside you, claim by claim, and shown to them. Start or find what they mean first, then write facts and done. What stands written on the screen you check yourself
+listen                     for a job that goes by what this computer plays (a voice, a call, a lesson, a signal): from now on you hear it. As the last line of an answer: nothing to do until somebody speaks or something new comes up
+when heard pause | halt: key space   made ready ahead: as soon as one of these words is said, the hands do the line by themselves, without asking you (when heard Omar + pause: both in one sentence; when heard next x5: …  five times, when heard next always: …  each time; when sound: …  as soon as anything sounds after silence; when off: none of them any more)
 done Order 77 | It is ordered.   every part of the job is done, and it is over when the words before | stand on the screen; the sentence after it is read aloud to the user
 stop It is sold out.       it cannot be done`;
 
@@ -66,6 +69,26 @@ const inMs = (n, unit) => Math.round(Number(n) * (unit && /^s/i.test(unit) ? 100
 const pressOf = (t) => { const m = /^(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(ms|s|secs?|seconds?)?$/i.exec(String(t).replace(/(=\s*\d{1,3}),(\d{3})(?=\s*(?:ms)?\s*$)/i, '$1$2')); return m && (m[3] || +m[2] >= 200 || AT.test(m[1])) ? [m[1], inMs(m[2], m[3])] : null; };
 const ALL = `${MOD}+a`;
 const ACTIONS = /^(click|drag|type|key|scroll|open|wait|look|point|mail|react|turn)$/;
+/** "when heard stop: key space": what sets it off, how often, and what is done then. One click or key is made ready in the hands (`arm`), everything else is done as lines when its moment comes. */
+let arms = 0;
+/** "when change 300 200: key a": a place is watched beside everything else, and one plain key or click is done each time something else comes to stand there. */
+function readWatch(s) {
+  const m = /^when\s+(?:(change|changes|changed|something)|([a-z]+(?: (?!at\b)[a-z]+)?|#[0-9a-f]{6}))\s+(?:at\s+)?(-?\d+)[ ,]+(-?\d+)(?:\s*(?:(?:x|×)\s*(\d+)|(always|each time|every time)))?\s*:\s*(\S.*)$/i.exec(s); if (!m || /^(?:i |you )?(?:heard?|hears?|sounds?|tune|beat)\b/i.test(m[2] || '')) return null; const x = readLine(m[7]); const p = x && x.steps && x.steps.length === 1 && plainOne(x.steps[0]) ? x.steps[0] : null; if (!p) return null;
+  const id = `a${arms = (arms % 1e6) + 1}`; const { action: _a, ...rest1 } = p; return { steps: [{ action: 'react', when: 'armed', arm: id, ...rest1, x2: +m[3], y2: +m[4], times: m[6] ? 1000 : m[5] ? Math.max(1, Math.min(1000, +m[5])) : 1, ...(m[2] ? { color: m[2].toLowerCase() } : {}) }] };
+}
+/** What can be made ready in the hands: one click or one key that is not a shortcut, Return or Delete. */
+const plainOne = (a) => ['click', 'key'].includes(a.action) && Object.keys(a).every((k) => ['action', 'x', 'y', 'name', 'combo', 'target'].includes(k)) && !(a.action === 'key' && /^(?:return|enter|delete|backspace|forwarddelete)$|\+/i.test(a.combo)) && !/[>›→]/.test(a.name || '');
+function readWhen(s) {
+  const place = readWatch(s); if (place) return place;
+  if (/^when\s+off\W*$/i.test(s)) return { steps: [], when: { off: true } }; const w = /^when\s+(?:i\s+|you\s+)?(hear(?:d|s)?|sounds?|tune|beat)\b\s*:?\s*(.*)$/i.exec(s); if (!w) return null; const kind = w[1].toLowerCase(); const sound = !/^h/.test(kind);
+  for (const m of ` ${w[2]}`.matchAll(sound ? /:?\s+(?=\S)/g : /:\s+(?=\S)/g)) {
+    const rest = ` ${w[2]}`; const then = rest.slice(m.index + m[0].length); const x = readLine(then); if (!x || !x.steps || !x.steps.length || x.when || x.steps.some((a) => a.action === 'yours' || a.when === 'armed')) continue; let head = rest.slice(0, m.index).trim(); let left = 1;
+    const n = /^(.*?)[\s,]*(?:(?:x|×)\s*(\d+)|(\d+)\s*(?:x|×|times)|(always|each time|every time))$/i.exec(head); if (n) { head = n[1]; left = n[4] ? 1000 : Math.max(1, Math.min(1000, +(n[2] || n[3]))); } const own = kind === 'tune' ? (/^(?:again)?$/i.test(head.trim()) ? 'again' : readTune(head)) : null; if (kind === 'tune' && !own) return null; const said = sound ? null : readWords(head); if (!sound && !said) return null;
+    const id = `a${arms = (arms % 1e6) + 1}`; const [a] = x.steps; const chase = x.steps.length === 1 && a.action === 'react' && a.when === 'follow' && !a.rest; const one = x.steps.length === 1 && plainOne(a);
+    const { action: _a, when: _w, ...rest1 } = a; return { steps: chase ? [{ action: 'react', when: 'armed', does: 'follow', arm: id, ...rest1 }] : one ? [{ action: 'react', when: 'armed', arm: id, ...rest1 }] : [], when: { id, ...(own ? { tune: own, wrote: own } : kind === 'beat' ? { onBeat: true } : sound ? { sound: true } : said), left, quick: one || chase, steps: x.steps, says: then.trim() } };
+  }
+  return null;
+}
 let fills = 0; const deed = () => ({ fill: (fills = (fills % 1e6) + 1) }); // several strokes that are one deed
 /** The steps of a line under its condition (if, unless, until), which holds for all of its strokes. They are marked as one line, not as a fill: keys of a fill have to go into the field that was clicked, these go wherever the keyboard is. */
 const under = (steps, c) => { const line = steps.length > 1 && steps[0].fill == null && Object.keys(c).length ? { line: deed().fill } : {}; return steps.map((a) => ({ ...a, ...line, ...c })); };
@@ -112,6 +135,7 @@ function readLine(line) {
   s = s.replace(/\s*<\/br\s*>\s*$/i, ''); if (!/^(?:(?:if|unless|until|each)\b.*?:\s+)?(?:type|fill|set)\b/i.test(s)) s = s.replace(/\s*<br\s*\/?\s*>\s*$/i, '');
   if (!s.trim() || /^```/.test(s)) return { steps: [] };
   if (/^(?:\[\s*)?\{/.test(s)) { const all = parts(s); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
+  if (/^when\s/i.test(s)) return readWhen(s);
   // The words of a condition may have a colon in them ("until Status: Ready: click Refresh"): they end where an action begins.
   const cond = /^(if|unless|until)\s+(\S.*)$/i.exec(s); if (cond) { for (const last of [false, true]) for (const m of cond[2].matchAll(/:\s+(?=\S)/g)) { const then = cond[2].slice(m.index + m[0].length); const x = m.index && (last || !/^[a-z]+:\s/i.test(then)) ? readLine(then) : null; if (x && x.steps && x.steps.length) return { steps: under(x.steps, { [cond[1].toLowerCase()]: bare(cond[2].slice(0, m.index)) }) }; } return null; }
   const every = /^each\s+(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?\s*:\s+(\S.*)$/i.exec(s); if (every) { const x = readLine(every[4]); return x && x.steps && x.steps.length === 1 ? { steps: [{ ...x.steps[0], each: [+every[1], +every[2]], times: every[3] ? +every[3] : 1 }] } : null; }
@@ -145,6 +169,7 @@ function readLine(line) {
     case 'gone': return t ? step({ action: 'wait', text: bare(t), gone: true, ms: 15000 }) : null;
     case 'look': { const p = AT.exec(t.replace(/^at\s+/i, '')); return step({ action: 'look', ...(p ? { x: +p[1], y: +p[2] } : {}) }); }
     case 'react': { const m2 = /^(?:(change)\s+)?(?:(-?\d+)[ ,]+(-?\d+)|([a-z]+(?: [a-z]+)?))?(?:\s*(?:x|×|times)\s*(\d+))?(?:\s+key\s+(\S+))?$/i.exec(t); if (!m2 || (!m2[2] && !m2[4])) return null; const times = m2[5] ? +m2[5] : 1; return step({ action: 'react', ...(m2[2] ? { x: +m2[2], y: +m2[3] } : { color: m2[4].toLowerCase() }), times, ms: Math.min(120000, 20000 + times * 2000), ...(m2[1] ? { when: 'change' } : {}), ...(m2[6] ? { combo: m2[6] } : {}) }); }
+    case 'follow': { const q = /^(-?\d+)[ ,]+(-?\d+)(?:[ ,]+(?:and\s+)?(hold|press|click))?(?:[ ,]+(?:for\s+)?(\d+(?:\.\d+)?)\s*(s|sec|seconds|ms)?)?$/i.exec(t); if (!q) return null; const how = (q[3] || '').toLowerCase(); return step({ action: 'react', when: 'follow', x: +q[1], y: +q[2], ...(how === 'click' ? { rest: true } : how ? { press: true } : {}), ms: q[4] ? Math.round(Math.max(500, Math.min(120000, +q[4] * (q[5] === 'ms' ? 1 : 1000)))) : 60000 }); }
     case 'steer': { const q = /^(-?\d+)[ ,]+(-?\d+)\s*(?:->|→|>|\bto\b)\s*(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?(?:\s+keys?\s+(\w+))?$/i.exec(t); if (!q) return null; const n = q[5] ? +q[5] : 1; const w = /^wasd$/i.test(q[6] || ''); return step({ action: 'react', when: 'steer', x: +q[1], y: +q[2], x2: +q[3], y2: +q[4], combo: w ? 'w' : 'up', times: n, ms: Math.min(120000, 30000 + n * 10000), ...(w ? { keys: 'wasd' } : {}) }); }
     case 'mark': { const k = readMark(t); return k ? { steps: [], mark: k } : null; }
     case 'remember': case 'forget': case 'learn': case 'lesson': { const k = readKeep(verb, t); return k ? { steps: [], keep: k } : null; }
@@ -152,6 +177,8 @@ function readLine(line) {
     case 'plan': { const k = /^(?:add|change|yes|pause|go|now|skip|delete|back|list)\b/i.test(t) ? readPlan(t) : null; return k ? { steps: [], plan: k } : null; }
     case 'tell': return t && !/^(?:\S+\s+)?=/.test(t) ? { steps: [], tell: bare(t).slice(0, 400) } : null;
     case 'quiet': return t ? null : { steps: [], quiet: true };
+    case 'play': { const q = /^(\S.*?)(?:\s+every\s+(\d+(?:\.\d+)?)\s*(ms|s)?)?$/i.exec(t); const l = (q ? q[1] : '').split(/[\s,]+/).filter(Boolean); const row = []; let at = 0; const gap = q && q[2] ? inMs(q[2], q[3]) : 0; if (gap) { for (const k of l) { if (/^\d{2,}$/.test(k)) return null; if (!/^(?:rest|-|_)$/i.test(k)) row.push([k, at]); at += gap; } } else for (const k of l) if (/^\d{2,5}$/.test(k)) at += +k; else row.push([k, at]); if (row.some(([k]) => !/^(?:.|space|up|down|left|right|tab|esc|escape|f\d{1,2})$/iu.test(k))) return null; return row.length && row.length <= 200 && at <= 120000 ? step({ action: 'key', combo: row[0][0], row }) : null; }
+    case 'listen': if (/^(?:tones?|tunes?|music|notes)$/i.test(t)) return { steps: [], listen: true, tones: true }; return !t || /^(?:on|along|(?:to|for) .{1,80})$/i.test(t) ? { steps: [], listen: true } : null;
     case 'facts': return t ? null : { steps: [], facts: true };
     case 'ask': { const k = /^(send|buy)\W*$/i.exec(t); return k ? { steps: [], asks: k[1].toLowerCase() === 'buy' ? 'pay' : 'send' } : null; }
     case 'yes': { const k = /^(send|buy)\b[\s:|,;.–—-]*(\S[^\n]*)$/iu.exec(t); return k ? { steps: [], yes: { what: k[1].toLowerCase() === 'buy' ? 'pay' : 'send', words: bare(k[2]) } } : null; }
@@ -171,7 +198,7 @@ const ROUND = 60; const ENDLESS = 600; const BLANK = 40; const EMPTY = 4000;
 function createLineReader({ held = null, skill = null, done = null } = {}) {
   let at = done && done.length ? 0 : -1; const key = (s) => JSON.stringify(['action', 'app', 'name', 'combo', 'text', 'card', 'address', 'part'].map((k) => String(s[k] == null ? '' : s[k]).trim().toLowerCase())); const bare = (s) => !s.if && !s.unless && !s.until && !s.press && !s.hold && !s.button && s.on === undefined && !(s.clicks > 1);
   const again = (l) => { if (at < 0) return false; const fits = (k) => l.length && k + l.length <= done.length && l.every((s, i) => bare(s) && key(s) === key(done[k + i])); if (at) { if (fits(at)) { at += l.length; return true; } } else for (let k = 0; k < done.length; k++) if (fits(k)) { at = k + l.length; return true; } at = -1; return false; };
-  let from = 0; let bar = false; let lines = 0; let looks = 0; let blank = 0; let solid = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], skills: [], awaits: false, plans: [], quiet: false, facts: false, asks: '', yes: null, tells: [], theirs: false, wild: false, held: '', upTo: 0, feed };
+  let from = 0; let bar = false; let lines = 0; let looks = 0; let blank = 0; let solid = 0; const r = { steps: [], from: [], end: null, odd: [], stuck: false, notes: [], marks: [], keeps: [], skills: [], awaits: false, plans: [], quiet: false, facts: false, tones: false, listen: false, listens: false, whens: [], asks: '', yes: null, tells: [], theirs: false, wild: false, held: '', upTo: 0, feed };
   const round = () => r.from.length >= ROUND && new Set(r.from.slice(-ROUND)).size <= 3;
   function feed(all, over = false) {
     const text = String(all || '');
@@ -179,13 +206,13 @@ function createLineReader({ held = null, skill = null, done = null } = {}) {
       let i = text.indexOf('\n', from); if (i < 0) { if (!over && text.length - from > EMPTY && !text.slice(-EMPTY).trim()) { r.wild = true; r.upTo = solid; } if (!over || from >= text.length) break; i = text.length; }
       const line = text.slice(from, i); from = i + 1; const x = readLine(line); if (line.trim()) { lines++; blank = 0; solid = i; } else if (++blank > BLANK) { r.wild = true; r.upTo = solid; break; } if (lines > ENDLESS) { r.wild = true; r.upTo = i - line.length; break; }
       // An answer of several lines: what comes after the sentence belongs to it. Action lines after the end are no answer and are not carried out.
-      if (x && x.plan) { r.plans.push(x.plan); continue; } if (x && x.tell && !r.end) { r.tells.push(x.tell); continue; } if (r.awaits) continue; if (x && x.skill) { if (!skill) { r.odd.push(line.trim()); continue; } r.skills.push(x.skill); r.awaits = !r.end && !!skill(x.skill); continue; } if (x && (x.quiet || x.facts || x.asks || x.yes)) { r.quiet = r.quiet || !!x.quiet; r.facts = r.facts || !!x.facts; r.asks = x.asks || r.asks; r.yes = x.yes || r.yes; continue; } if (r.end) { if (x && x.keep) { r.keeps.push(x.keep); continue; } if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
+      if (x && x.plan) { r.plans.push(x.plan); continue; } if (x && x.tell && !r.end) { r.tells.push(x.tell); continue; } if (x && x.listen) { r.listen = true; if (x.tones) r.tones = true; if (!r.end) r.listens = true; continue; } if (r.awaits) continue; if (x && x.skill) { if (!skill) { r.odd.push(line.trim()); continue; } r.skills.push(x.skill); r.awaits = !r.end && !!skill(x.skill); continue; } if (x && (x.quiet || x.facts || x.asks || x.yes)) { r.quiet = r.quiet || !!x.quiet; r.facts = r.facts || !!x.facts; r.asks = x.asks || r.asks; r.yes = x.yes || r.yes; continue; } if (r.end) { if (x && x.keep) { r.keeps.push(x.keep); continue; } if ((r.end.say || bar) && line.trim() && (!x || x.note || /^\s*(?:[-*•`]|\d|\p{Lu}|hover\b)/u.test(line)) && !/^\s*(?:done|stop)\b/.test(line)) r.end.say += `${r.end.say ? '\n' : ''}${line.trim()}`; continue; }
       if (r.theirs && !(x && (x.note || x.keep || x.end))) continue; // what comes after their turn is only known when they have had it
       if (r.stuck && !(x && (x.note || x.keep))) continue; // a mark behind a line that was not done says nothing
       if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { if (r.theirs) continue; r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else if (x.keep) r.keeps.push(x.keep); else {
         const l = line.trim(); // one look after another, with nothing in between, is one look
         if (/^look$/i.test(l) && /^look$/i.test(r.from[r.from.length - 1] || '')) { if (++looks > 5) { r.wild = true; r.upTo = i; } continue; } looks = 0;
-        if (again(x.steps)) continue; const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${covered(l.slice(0, 200))} (${why})`; r.stuck = true; continue; }
+        if (x.when) r.whens.push({ ...x.when, after: r.steps.length + x.steps.length }); if (x.steps.length && !x.when) r.listens = false; if (again(x.steps)) continue; const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${covered(l.slice(0, 200))} (${why})`; r.stuck = true; continue; }
         for (const s of x.steps) { r.steps.push(s); r.from.push(l); if (s.action === 'yours') r.theirs = true; } if (round()) { r.wild = true; r.upTo = i; }
       }
     }

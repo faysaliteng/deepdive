@@ -235,7 +235,7 @@ function createAgent(o = {}) {
 
   return {
     run, warm, close,
-    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w), spoke: () => { if (typeof L().spoke === 'function') L().spoke(); }, hold: (on, why) => (typeof L().hold === 'function' ? L().hold(on, why) : Promise.resolve(false)),
+    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w), spoke: () => { if (typeof L().spoke === 'function') L().spoke(); }, fire: (id) => (typeof L().fire === 'function' ? L().fire(id) : Promise.resolve(null)), cut: () => { if (typeof L().cut === 'function') L().cut(); }, hold: (on, why) => (typeof L().hold === 'function' ? L().hold(on, why) : Promise.resolve(false)),
     status: () => ({ ...L().status(), live: active, liveAvailable: liveAvailable(), warmed: !!warmed, warmSession: !!(liveSession && liveSession.isOpen && liveSession.isOpen()), platform }),
     liveInfo, liveAvailable,
     /** Microphone audio for the live session (PCM16 base64) — forwarded while a run is on. */

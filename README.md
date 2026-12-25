@@ -734,6 +734,17 @@ German: 31 of 32 statements right, one false one left at *Not clear*, 20 s at th
 **Tested** on two made-up pages, with another AI as the pupil and as the judge. A lesson in fractions, with a pupil who also got things wrong: 12 of 12 checks. **Painting is not good yet:** 11 of 15 checks in the newest run, 14 in the one before. It sometimes brought more than one new thing in a step or praised what was not done, and in the newest
 run it did not say on the next day where they had stopped. No child has learned with it so far, so sit beside yours: what it says can be wrong.
 
+### It hears while it works
+
+"Listen to the voice message and do what it says." "Do what my colleague asks for in the call." In such a job SwoopDive hears what the computer plays, and what is said reaches your AI in pieces, while the speaker still goes on, with what stood on the screen when they began. A correction ("no, the other one") calls off what is under way.
+
+- **What can be foreseen is made ready before it is said.** Your AI writes, for example, *when heard pause: press space*. From then on SwoopDive does that by itself, without asking the AI again. "Don't pause" or "he said pause" does not set it off: then the AI is asked.
+- **Sounds without words:** it can act on a signal, on the beat of the music, or when a tune comes again, in another key and speed too. That works for single tones, not for a whole band.
+- **What is too fast for any question:** on a Mac it can follow a thing that moves with the pointer, and press a key or click each time something comes to stand at a place, several places at once.
+- **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
+- **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes a picture of the moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
+- **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
+
 ### Games and other long jobs
 
 A job may last up to 12 hours, and in *Auto* it goes through without a question. When something comes up that you should know or decide, it tells you, says what it does until you answer, and goes on. We have not tested a job of many hours yet, so look after a very long one now and then.

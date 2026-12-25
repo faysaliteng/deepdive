@@ -99,3 +99,10 @@ test('live: what stood in a card field is not told afterwards either, when the p
   const own = shop(); const by = { see: (o) => own.engine.see(o), native: { diary: async () => ({ ok: true, events }) } }; await readScreen({ agent: by, frame: FRAME, before: new Set(), told: true, isBrowser: () => true }); own.shop.things.splice(0, 99, words('Thank you', 100)); v = await readScreen({ agent: by, frame: FRAME, before: new Set(), told: true, isBrowser: () => true }); assert.doesNotMatch(v.meanwhile, /porter|4242/i);
   const none = shop({ form: [], frame: '', page: [words('A quiz', 100)] }); v = await readScreen({ agent: { see: (o) => none.engine.see(o), native: { diary: async () => ({ ok: true, events }) } }, frame: FRAME, before: new Set(), told: true, isBrowser: () => true }); assert.match(v.meanwhile, /Sold out in a minute/);
 });
+
+test('live: with a card in the form nothing made ready beforehand goes off, by a heard word or by itself, and no picture of before is told', async () => {
+  const w = await walletWith(CARD); let asked = 0; const pc = shop({ deps: { wallet: w }, page: [words('Total €24.90', 100), press('Place order', 620), press('Larger', 700)], also: { moment: async () => { asked++; return { ok: true, jpeg: 'x' }; } } }); await pc.begin(ORDER);
+  assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', name: 'Larger' })).ok); assert.ok(await pc.loop.moment({ ago: 100, n: 1 })); await fill(pc); const n = pc.calls.length;
+  assert.strictEqual(await pc.loop.fire('a1'), null, 'it is no longer ready'); for (const more of [{ name: 'Larger' }, { combo: 'space' }]) { const r = await pc.do('react', { when: 'armed', arm: 'a2', ...more }); assert.strictEqual(r.ok, false); assert.match(r.reason, /a card stands in a form/); assert.strictEqual(await pc.loop.fire('a2'), null); }
+  assert.strictEqual(await pc.loop.moment({ ago: 100, n: 1 }), null); assert.strictEqual(asked, 1); assert.strictEqual(pc.calls.length, n, 'nothing was clicked'); assert.strictEqual(pc.pressed, undefined); await pc.end(); clean(pc);
+});

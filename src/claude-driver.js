@@ -133,12 +133,12 @@ function createClaudeDriver({ entry, tools = null, extra = '', hands = 'calls', 
     /** Is the job that is running done by the tools of this program? They tell of every step themselves. */
     here: () => !!(lines && lines.busy()),
     /** @returns {Promise<{ status: 'done'|'stopped'|'failed', message: string, actions: number, ms: number }>} */
-    run({ task, context = '', memory = null, skills = null, plans = null, files = null, onEvent = () => {}, before = null, known = null } = {}) { // context: what helps to understand the job and is no part of it
+    run({ task, context = '', memory = null, skills = null, plans = null, files = null, onEvent = () => {}, before = null, known = null, ears = null } = {}) { // context: what helps to understand the job and is no part of it
       const t0 = now(); const text = String(task || '').trim();
       if (!command) return Promise.resolve({ status: 'failed', message: 'Claude Code is not installed on this computer.', actions: 0, ms: 0 });
       if (live || (lines && lines.busy())) return Promise.resolve({ status: 'failed', message: 'A job is already running.', actions: 0, ms: 0 });
       if (!text) return Promise.resolve({ status: 'failed', message: 'Say what SwoopDive should do.', actions: 0, ms: 0 });
-      if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, memory, skills, plans, files, onEvent, before, known });
+      if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, memory, skills, plans, files, onEvent, before, known, ears });
       return new Promise((resolve) => {
         const me = ready || start(); ready = null; clearTimeout(me.timer); live = me;
         let actions = 0; let open = false; let proven = null; const asked = new Map(); let settled = false; let quietT = null;
