@@ -581,7 +581,7 @@ A game is played to win and to its end; after a loss it starts again if you want
 
 - **Many games do not allow it.** [Riot Games](https://support.riotgames.com/en-us/riot/events/third-party-applications) (League of Legends) and [Activision](https://support.activision.com/codpolicy) (Call of Duty), for example, suspend or ban accounts for it. You know the rules of your game, and it is your account.
 - **It does not get round a game's protection against programs.** When that stops it, it leaves it alone and tells you.
-- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own).
+- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own). To go is not to win: with Claude Sonnet 5.6, on one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three.
 
 ### Memory
 

@@ -624,11 +624,111 @@
   },
   {
    "id": "chess",
-   "title": "A game of chess",
+   "title": "Three games of chess",
    "made": "0.10.1",
-   "alt": "A chess board in the browser during a game.",
-   "caption": "Against the computer.",
-   "talk": []
+   "alt": "A chess board on the Mac early in a game. SwoopDive’s box beside it says that Black won game 3 and that it starts game 4, and lists its last moves.",
+   "caption": "On one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three. A minute and a half is left out, because a window of another test lay over the board, and the title of the game’s window is covered. The film ends just before the last answer.",
+   "talk": [
+    {
+     "at": 6.1,
+     "you": "Open the Chess app, start a new game, me as white against the computer at its weakest level, and play it to the end. Play to win. Do not ask me anything; only tell me when something important happens."
+    },
+    {
+     "at": 462.1,
+     "it": "I blundered this game: Black’s queen on e5 gives a check that leads to mate. I’ll finish it honestly, without taking moves back, then start a new one and play more carefully."
+    },
+    {
+     "at": 473.0,
+     "it": "Black won game 2 by mate. I’m starting a new game at the same weakest level."
+    },
+    {
+     "at": 1063.6,
+     "it": "The position is bad for me: Black has an extra knight and pawns. I’m trying to force a draw with repeated checks; a win is still my aim if Black slips."
+    },
+    {
+     "at": 1201.0,
+     "it": "This game is lost: Black now has queen, rook and five pawns against my rook. I’m playing it to the mate without taking moves back, then I’ll start a new game and keep the king safe."
+    },
+    {
+     "at": 1262.4,
+     "it": "Black won game 3 by mate. I’m starting game 4 at the same weakest level and will keep my king safe and check every capture first."
+    },
+    {
+     "at": 1607.5,
+     "it": "I’ve won Black’s queen. I’m up heavily now and finishing the game."
+    },
+    {
+     "at": 1837.8,
+     "it": "I blundered: Black’s rook just took my queen. The game has turned against me, but I’m playing it out."
+    },
+    {
+     "at": 1908.4,
+     "it": "Black now has two bishops and five pawns against my lone king. I can’t win any more, but I’m playing to the end."
+    },
+    {
+     "at": 2023.8,
+     "it": "I lost the game: Black checkmated my king after I blundered my queen to a rook, and the window now says Black wins."
+    }
+   ],
+   "result": {
+    "title": "Checked afterwards: three games, all three lost",
+    "text": [
+     "2,018 seconds and 552 steps with Claude Sonnet 5.6 on a Mac, 25 December 2026. One run of version 0.10.1, set to Auto. It calls the games 2, 3 and 4. In the last one it was a queen ahead, then lost its own queen to a rook; its last sentence names only that game."
+    ],
+    "list": [
+     "It went on to the end by itself",
+     "It asked nothing",
+     "It said each time that it had lost"
+    ]
+   },
+   "start": 13.2,
+   "gap": [
+    339,
+    435
+   ],
+   "speed": 30,
+   "captions": [
+    [
+     0,
+     "You: Open the Chess app, start a new game, me as white against the computer at its weakest level, and play it to the end. Play to win. Do not ask me anything; only tell me when something important happens."
+    ],
+    [
+     12.1,
+     "SwoopDive: Black won game 2 by mate. I’m starting a new game at the same weakest level."
+    ],
+    [
+     31.8,
+     "SwoopDive: The position is bad for me: Black has an extra knight and pawns. …"
+    ],
+    [
+     36.4,
+     "SwoopDive: This game is lost: Black now has queen, rook and five pawns against my rook. …"
+    ],
+    [
+     38.4,
+     "SwoopDive: Black won game 3 by mate. I’m starting game 4 at the same weakest level and will keep my king safe and check every capture first."
+    ],
+    [
+     49.9,
+     "SwoopDive: I’ve won Black’s queen. I’m up heavily now and finishing the game."
+    ],
+    [
+     57.6,
+     "SwoopDive: I blundered: Black’s rook just took my queen. The game has turned against me, but I’m playing it out."
+    ],
+    [
+     60.0,
+     "SwoopDive: Black now has two bishops and five pawns against my lone king. I can’t win any more, but I’m playing to the end."
+    ],
+    [
+     63.8,
+     "SwoopDive: I lost the game: Black checkmated my king after I blundered my queen to a rook, and the window now says Black wins."
+    ]
+   ],
+   "width": 1280,
+   "height": 800,
+   "seconds": 65.9,
+   "file": "3c7888e683"
   },
   {
    "id": "windows",
