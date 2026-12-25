@@ -1237,7 +1237,7 @@ function createLiveLoop(deps = {}) {
       if (named && call.name === 'click' && typeof a.on === 'boolean' && named.state === a.on) return finish({ ok: true, already: a.on ? 'on' : 'off', under: named.el ? `${named.el.kind} "${byName}"` : '' });
       // "120 to the right of these words": in a program that draws itself, what is meant has no name of its own, but the words beside it do.
       let by = null; if (named && call.name === 'click' && (Number(a.dx) || Number(a.dy))) { const k = ((fr && fr.meta) || frameMeta || {}).scale || 1; by = { x: Math.round(named.pt.x + (Number(a.dx) || 0) / k), y: Math.round(named.pt.y + (Number(a.dy) || 0) / k) }; named = null; }
-      let pt = by || (named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null); const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
+      let pt = by || (named ? named.pt : aims ? toPoint(a.x, a.y, fr.meta) : null); if (pt && call.name === 'scroll' && a.mid) pt = midOfWindow(engine && engine.last && engine.last(), r.appInfo, toPoint(0, 0, fr.meta), toPoint(fr.meta.width - 1, fr.meta.height - 1, fr.meta)) || pt; const slides = call.name === 'drag' && a.value != null; const lay = r.scrolled; let goal = call.name === 'drag' && !slides && a.x2 == null && a.onto ? await byItsName(String(a.onto).trim()) : null; if (goal && !goal.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : goal.why || 'stopped' });
       if (goal && !named && r.scrolled !== lay) return finish({ ok: false, stale: true, reason: `the list was scrolled to bring "${String(a.onto).trim()}" into view, so what you want to drag stands elsewhere now; look at the fresh frame` });
       let to = goal ? goal.pt : (call.name === 'drag' && !slides) || (call.name === 'react' && a.x2 != null && a.y2 != null) ? toPoint(a.x2, a.y2, fr ? fr.meta : frameMeta) : null;
       if (hold === null) return finish({ ok: false, reason: `hold takes primary, shift, alt or ctrl, not "${String(a.hold).slice(0, 30)}"` });
@@ -1567,6 +1567,8 @@ function createLiveLoop(deps = {}) {
           const tapped = before === 'clicked' && !pid && !PIECE.test(text); const bar = gate.isBrowser(appInfo) && !pid && (before === 'open' || tapped || (ADDRESS.test(text.trim()) && !(focused && focused.page))); const goes = bar && /^[^\n]+\n$/.test(text); const sends = !goes && lists(appInfo, pid) && /^[^\n]+\n$/.test(text); const body = goes || sends ? text.slice(0, -1) : text;
           const signs = r.mode !== 'background' && isCalculator(appInfo) ? signsIn(text) : null; const pad = signs && await thePad();
           if (pad) return finish(await onPad(signsIn(text, (pad.get('.') || {}).label), pad, text.length));
+          // The browser was asked for its address field, but another app is in front (the browser is still starting, or was never opened): the address would land in the user's text.
+          if (before === 'elsewhere' && !pid && WEB.test(text.trim())) { const v = await appSnapshot().catch(() => null); const f = v && v.focus; if (f && f.role && !/field|combo|search/i.test(`${f.kind || ''} ${f.role}`)) return finish({ ok: false, typed: 0, reason: `${(appInfo && appInfo.name) || 'another app'} is in front and no browser, so the address was not written into it. Open the browser first` }); }
           const held = goes && before === 'open' ? await barHeld(focused) : ''; if (held) return finish({ ok: false, typed: 0, reason: held });
           const fresh = bar && await newTab(appInfo); if (!stillGood() || r.paused) return finish({ ok: false, typed: 0, reason: r.paused ? 'the user took over' : 'stopped' });
           if (fresh && goes) { const why = await barHeld(); if (why) return finish({ ok: false, typed: 0, reason: why }); }
@@ -1628,7 +1630,7 @@ function createLiveLoop(deps = {}) {
           }
           r.selected = /^(?:cmd|command|meta|ctrl|control)\+a$/i.test(cmd.combo.replace(/\s/g, ''));
           await holding(Number(a.ms) > 0, () => native.key({ combo: cmd.combo, pid, ...(/\+./.test(cmd.combo) ? asKeys() : {}), ...(Number(a.ms) > 0 ? { holdMs: Math.min(5000, Number(a.ms)) } : {}) })); if (Number(a.ms) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, reason: r.paused ? 'the user took over' : 'stopped' });
-          if (bill && bill.kind === 'pay') purse.paid(); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.bar = 'open'; return finish({ ok: true });
+          if (bill && bill.kind === 'pay') purse.paid(); if (/^(return|enter)$/i.test(cmd.combo)) await sent(); if (/^(?:cmd|command|meta|ctrl|control)\+(?:shift\+)?[tn]$/i.test(cmd.combo.replace(/\s/g, '')) && gate.isBrowser(appInfo)) r.tabs.add(appInfo.pid); if (TO_BAR.test(cmd.combo.replace(/\s/g, ''))) r.bar = gate.isBrowser(appInfo) ? 'open' : /\+l$/i.test(cmd.combo.replace(/\s/g, '')) ? 'elsewhere' : ''; return finish({ ok: true });
         }
         if (call.name === 'turn') { await holding(true, () => native.turn({ dx: clampTo(a.dx, 20000), dy: clampTo(a.dy, 20000), ms: Math.max(0, Math.min(5000, Number(a.ms) || 0)) })); return finish(!stillGood() || r.paused ? { ok: false, reason: r.paused ? 'the user took over' : 'stopped' } : { ok: true, via: 'turn' }); }
         if (call.name === 'react') return finish(await reflex(a, { pt, to, fr, appInfo, under, el }));
@@ -1926,7 +1928,7 @@ function createLiveLoop(deps = {}) {
         const again = !!key && r.same.key === key && (!r.trail || r.trail === r.same.trail); // right after it, or after the very steps that came before it the last time
         const stuck = again && r.same.n >= 2;
         if (stuck) { r.same = { key: '', n: 0 }; log({ kind: 'stuck', cmd: describeCall(call) }); }
-        const res = stuck ? { ok: false, stale: true, reason: 'the same step was done twice and nothing on the screen changed, so it is not done again: try another way (the keyboard, a menu, scrolling, another control)' } : call.name === 'do' ? await chain(call) : await execute(call);
+        const res = stuck ? { ok: false, stale: true, reason: 'the same step was done twice and nothing on the screen changed, so it is not done again: ' + (call.name === 'scroll' || (call.name === 'do' && ((call.args || {}).steps || []).some((s) => s && s.action === 'scroll')) ? 'it is at its end, or the pointer was not over the list or text that shall move: say the place, x and y over it' : 'try another way (the keyboard, a menu, scrolling, another control)') } : call.name === 'do' ? await chain(call) : await execute(call);
         if (!stillGood()) break;
         // The step that was missing from a list has been done: when the expected text is there now, that is the end.
         if (r.expect && INPUT.has(call.name) && res.ok && !r.endWith) {
@@ -1973,7 +1975,7 @@ function createLiveLoop(deps = {}) {
           }
           r.blind = false;
           let effect = null;
-          try { effect = await watcher.settle(r.mark ? { quietMs: 60, budgetMs: prof.settleBudgetMs || 500, intervalMs: 12, since: r.mark, tree: true, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
+          try { effect = await watcher.settle(r.mark ? { quietMs: call.name === 'scroll' ? 90 : 60, budgetMs: Math.max(call.name === 'scroll' ? 900 : 0, prof.settleBudgetMs || 500), intervalMs: 12, since: r.mark, tree: true, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
           if (key && r.mark && res.ok !== false && effect && effect.changed === false && !res.check) {
             r.same = again ? { ...r.same, n: r.same.n + 1 } : { key, n: 1, trail: r.trail };
             results[0].result = { ...results[0].result, unchanged: true, reason: results[0].result.reason || 'Nothing visible changed on the screen after that.' };
@@ -2095,6 +2097,11 @@ const frontWindow = (snap) => (snap && snap.windowFrame ? (snap.windows || []).f
 /** A drawing area, a page or a picture that only changed its name (Paint names its canvas after the tool) is still the same place. */
 const sameSurface = (a, b) => !!(a && b && a.kind === b.kind && /^(group|image|canvas|pane|document|custom|unknown|web area|scroll area|layout area|text field|text area|search field|combo box|slider|value indicator|incrementor)$/.test(a.kind) && sameRect(a.frame, b.frame));
 /** The button that leaves a browser's question unanswered. */
+/** The middle of what can be seen of the window in front: where a wheel turns when nobody said where. The middle of the screen can lie beside a window that stands to one side. */
+function midOfWindow(snap, app, a, b) {
+  const w = snap && snap.windowFrame; if (!w || !a || !b || !(w.w >= 60) || !(w.h >= 60) || (snap.app && app && snap.app.pid !== app.pid)) return null;
+  const x0 = Math.max(w.x, a.x), y0 = Math.max(w.y, a.y), x1 = Math.min(w.x + w.w, b.x), y1 = Math.min(w.y + w.h, b.y); return x1 - x0 >= 40 && y1 - y0 >= 40 ? { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2) } : null;
+}
 const pageIn = (all) => (all || []).filter((e) => /^(web area|document)$/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150).sort((a, b) => b.frame.w * b.frame.h - a.frame.w * a.frame.h)[0];
 /** What stands above the page of a browser's front window: the browser's own buttons and tabs, no words of the page. */
 function abovePage(snap, app) {
@@ -2152,6 +2159,7 @@ const isBar = (el, snap) => {
   const web = ((snap && snap.elements) || []).find((e) => /web area|text area/.test(e.kind) && e.frame && e.frame.w > 200 && e.frame.h > 150); return !!(web && el.frame && el.frame.y + el.frame.h <= web.frame.y + 4);
 };
 /** What is typed to go somewhere, and the keys that lead to the address bar. */
+const WEB = /^(?:https?:\/\/\S+|www\.\S+|[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|app|gov|edu)(?:\/\S*)?)$/i; // surely one of the web: "notes.txt" and a folder are not
 const ADDRESS = /^(?:https?:\/\/\S+|localhost(?::\d+)?(?:\/\S*)?|[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:\/\S*)?)$/i;
 /** The task is about the page that is open; and tabs with nothing in them. */
 const HERE = /\b(?:this|the current|the same|the open|my open) (?:browser )?(?:tab|page|web ?site|site|window)\b|\bin (?:diesem|dem offenen) tab\b|\bcet onglet\b|\besta pesta(?:ñ|n)a\b/i;
