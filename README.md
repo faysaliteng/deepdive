@@ -762,7 +762,7 @@ Blender and some drawing programs paint their whole window themselves. To the sy
 - **A photo becomes a 3D model.** Drop a photo on the bar and say "Make a 3D model of this in Blender". It measures the photo, builds rough shapes, melts them into one and lays the photo on from the front. A photo of a person became a coloured bust in about two minutes, once with Claude and once with GPT.
   That is a quick model, made to be seen from the front: how deep things are is guessed, and the back gets one plain colour. A small copy of the photo goes to your AI, so take one that you may use.
 - **A museum vase from a photo on the internet**, with GPT-6.3 Astra on a ChatGPT plan: 153 s, and 98 s with *Quicker answers* on, one run each, 2 of 2 checks right both times. The photo is ["Vase" of the Metropolitan Museum of Art](https://commons.wikimedia.org/wiki/File:Vase_MET_DP-1134-026.jpg), given free by the museum (CC0).
-- **A long text or a script goes in at once** instead of letter by letter, on a Mac. [How, and what that means for your clipboard](#how-it-works-on-its-own).
+- **A long text or a script goes in at once** instead of letter by letter. [How, and what that means for your clipboard](#how-it-works-on-its-own).
 
 ### Log
 
