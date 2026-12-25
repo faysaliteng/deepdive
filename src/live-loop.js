@@ -121,7 +121,7 @@ function needs(v, cmd, task, { el = null, before = [], yes = false } = {}) {
   // Nobody is asked anything, and what the task speaks of is done at once: the prompt is the permission. Money moves only when the task speaks of paying, and then with a moment to stop it.
   const all = partsOf(task);
   if (v.category === 'pay') {
-    if (/\bcart\b|\bbasket\b/i.test(v.reason) && !/check ?out|\bpay\b|\bbuy\b/i.test(v.reason)) return 'allow'; const of = (x) => { const y = x.replace(/\b(transfer|deposit|subscribe)\b/gi, ' '); return PAY_WORDS.test(x) || WANTS.pay.test(x) || mentions(y, 'pay'); };
+    const on = (/"([^"]*)"/.exec(v.reason) || ['', v.reason])[1]; if (/\bcart\b|\bbasket\b|warenkorb|panier|carrito|carrello|carrinho|कार्ट|কার্ট/i.test(on) && !/check ?out|\bpay\b|\bbuy\b/i.test(on)) return 'allow'; const of = (x) => { const y = x.replace(/\b(transfer|deposit|subscribe)\b/gi, ' '); return PAY_WORDS.test(x) || WANTS.pay.test(x) || mentions(y, 'pay'); };
     if (yes || all.some((x) => of(x) && !bans(x, 'pay'))) return 'pause'; if (all.some((x) => of(x))) return 'refuse';
     for (const w of [...before].reverse()) { const p = partsOf(w).filter(of); if (p.length) return p.some((x) => !bans(x, 'pay')) ? 'pause' : 'refuse'; } return 'refuse'; // the last word about it counts
   }

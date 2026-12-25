@@ -109,3 +109,15 @@ test('cards: a number and its code are kept nowhere, however they are written or
   const x = desk(); await x.job('buy the tea'); x.finish('What is the code on the back of the card?'); await x.idle(); await x.job('one two three'); x.finish('Typed 123, order 41234.'); await x.idle();
   const kept = fs.readFileSync(x.store.file || path.join(os.homedir(), 'x'), { encoding: 'utf8', flag: 'a+' }); const past = JSON.stringify(x.store.jobs().past); assert.ok(!/one two three|\b123\b/.test(past + kept), past); assert.match(past, /order 41234/);
 });
+
+test('shopping goes on over several sentences: a cart is no payment, a page\'s title is no button, and an address is no secret', () => {
+  const { needs } = require('../src/live-loop'); const safari = { name: 'Safari', url: 'https://shop.example/tea', title: 'Tea' }; const cart = button('Add to cart'); const v = gate.decide({ command: { cmd: 'click' }, element: cart, app: safari });
+  assert.strictEqual(needs(v, { cmd: 'click' }, 'two packets of tea please', { el: cart }), 'allow'); const buy = button('Buy now'); assert.strictEqual(needs(gate.decide({ command: { cmd: 'click' }, element: buy, app: safari }), { cmd: 'click' }, 'two packets of tea please', { el: buy }), 'refuse');
+  assert.strictEqual(gate.decide({ command: { cmd: 'type', text: '4242' }, focused: { label: 'Checkout – Payment', kind: 'web area', role: 'AXWebArea' }, app: safari }).verdict, 'allow');
+  const a = secrets.answered; assert.deepStrictEqual(a('आपका नाम, पता, शहर, पिन कोड और मोबाइल नंबर क्या है?', 'आशा, 12 गांधी रोड, पुणे, पिन 411001, मोबाइल 98765 43210'), []); assert.deepStrictEqual(a('What is the address, with city and postal code?', '12 Mill Lane, 411001 Pune'), []); assert.deepStrictEqual(a('What is your PIN?', '4711'), ['4711']);
+});
+
+test('cards: what was given a moment ago is still known in the next sentences, and gone after the purchase; it is written down nowhere', async () => {
+  const x = desk(); await x.job('buy the tea'); x.finish('How do you want to pay?'); await x.idle(); await x.job('by card, 4242 4242 4242 4242, 08/29, cvv 123'); x.finish('The page was slow. Shall I try again?'); await x.idle(); const said = await x.job('yes'); assert.ok(said.context.includes('4242 4242 4242 4242') && said.context.includes('cvv 123'), said.context.slice(-900)); x.finish('I typed 4242 4242 4242 4242.'); await x.idle();
+  const past = JSON.stringify(x.store.jobs().past); assert.ok(!/4242 4242|cvv 123/.test(past), past);
+});
