@@ -10,7 +10,14 @@ const digits = (t) => String(t || '').normalize('NFKC').replace(/\p{Nd}/gu, (c) 
  */
 function createBook(o) {
   const { core, keep, now, zone, locale, asksFirst, publicOf, saysAI } = o; const S = core.schedule; const P = core.plans; let st = { v: 1, n: 0, seen: 0, zone: '', list: [], ...(keep.read() || {}) }; let bin = []; let doubted = '';
-  const save = () => { keep.write(st.list.length || st.n ? st : null); }; const get = (n) => st.list.find((t) => t.n === Number(n)) || null; const base = (l) => String(l || 'en').toLowerCase().split('-')[0];
+  // A record that cannot be read (a file of another version, a time zone that this computer does not know) would stop all the others.
+  const whole = (t) => { try { const x = S.next(t.rule, t.last, zone()); return Number.isFinite(t.n) && Array.isArray(t.runs) && !!P.seal(t) && !!P.inShort(t) && !!P.facts(t, { zone: zone(), locale: locale(), at: x ? x.at : 0, after: t.last }) && !!S.keyOf(t.rule, now(), zone()) && (x ? Number.isFinite(x.at) : !!(t.state !== 'on' || t.later || t.now || t.open)); } catch (_) { return false; } };
+  const all0 = Array.isArray(st.list) ? st.list : []; st.list = all0.filter(whole); const lost = all0.length - st.list.length;
+  const save = () => { try { keep.write(st.list.length || st.n ? st : null); } catch (e) { throw Object.assign(new Error(String((e && e.message) || e)), { disk: true }); } };
+  /** What cannot be written down on the disk is not changed here either, or it would be back after the next start: a message that was deleted would go out. */
+  const kept = (f) => (...a) => {
+    const n = st.n; const b = bin; const was = st.list.map((t) => [t, { ...t }]); try { return f(...a); } catch (e) { if (!e || !e.disk) throw e; for (const [t, c] of was) { for (const k of Object.keys(t)) delete t[k]; Object.assign(t, c); } st.list = was.map(([t]) => t); st.n = n; bin = b; return no(`it could not be written down on this computer (${e.message.slice(0, 120)}), so nothing was changed`); }
+  }; const get = (n) => st.list.find((t) => t.n === Number(n)) || null; const base = (l) => String(l || 'en').toLowerCase().split('-')[0];
   const wallKey = (t, at = now()) => S.keyOf(t.rule, at, zone()); const next = (t) => (t.state === 'over' ? null : S.next(t.rule, t.last, zone())); const single = (t) => ['once', 'moment'].includes(t.rule.kind);
   /** Did the user agree to exactly this: this person, these words, this time? What only reminds them needs no yes; what an AI does then asks at that time. */
   const agreed = (t) => !P.SENDS.has(t.kind) || !asksFirst() || !!(t.yes && t.yes.by === 'user' && t.yes.seal === P.seal(t)); const waits = (t) => t.state !== 'over' && !agreed(t);
@@ -32,7 +39,7 @@ function createBook(o) {
   /** The fields for the time after a change: what is new, on top of what was. */
   function merged(t, x) {
     const y = Object.fromEntries(P.TIME.filter((k) => x[k] !== undefined).map((k) => [k, x[k]])); const old = t.when; const { every, ...rest } = y; const comes = old.every && every === undefined;
-    if (comes && y.day) return no('that plan comes again and again, and “day” is for something that happens once: “on” changes its days, “from” its beginning, and "every":"" makes it happen once'); if (y.in && !y.every) return { x: { in: y.in } };
+    if (comes && (y.day || y.in)) return no(y.in ? 'that plan comes again and again, and “in” is for something that happens once: a new plan does it one more time, “from” changes its beginning, and "every":"" makes it happen once' : 'that plan comes again and again, and “day” is for something that happens once: “on” changes its days, “from” its beginning, and "every":"" makes it happen once'); if (y.in && !y.every) return { x: { in: y.in } };
     if (every && every !== old.every) return { x: { at: old.at, zone: old.zone, until: old.until, ...y } }; if (every === '') return { x: { at: old.at, zone: old.zone, ...rest } }; const z = { ...old, ...y }; if (comes && t.rule.end && y.times === undefined) z.times = more(t); if (y.until) delete z.times; if (y.times) delete z.until; if (!comes && !old.every) { delete z.from; delete z.until; } return { x: z };
   }
   const halfDay = (t) => (t == null ? null : S.minutes(String([].concat(t)[0])) >= 720);
@@ -56,13 +63,13 @@ function createBook(o) {
   }
   function change(t, x, heard, opt) {
     const r = put(x, heard, { ...opt, was: t }); if (!r.ok) return r; const { yes: _y, ...rest } = t; const n = { ...rest, ...r.deed, rule: r.rule, when: r.when, last: r.last, state: t.state === 'over' ? 'on' : t.state }; if (t.state === 'over' && !S.next(n.rule, n.last, zone())) return no('that plan is over; it needs a new time', 'For when?'); if (r.rule !== t.rule) { delete n.later; if (n.card && n.card.kind !== 'remind') delete n.card; }
-    const seal = P.seal(n); if (opt && opt.page) n.yes = { by: 'user', seal, at: now() }; else if (t.yes && t.yes.seal === seal) n.yes = t.yes; st.list[st.list.indexOf(t)] = n; save(); return told1(n);
+    const seal = P.seal(n); if (opt && opt.page) n.yes = { by: 'user', seal, at: now() }; else if (t.yes && t.yes.seal === seal) n.yes = t.yes; if (waits(n)) delete n.now; st.list[st.list.indexOf(t)] = n; save(); return told1(n);
   }
   /** Taken out. It can be brought back as long as the app runs; the file does not know it any more. */
   const drop = (list) => { bin = [...list.map((t) => ({ ...t })), ...bin].slice(0, MOST); st.list = st.list.filter((t) => !list.includes(t)); save(); };
-  const pause = (t) => { t.state = 'paused'; delete t.later; save(); }; const go = (t) => { t.last = [t.last, wallKey(t)].sort().pop(); if (!S.next(t.rule, t.last, zone())) return false; t.state = 'on'; save(); return true; };
-  /** The next time is left out, or the one that was missed is let be. */
-  const skip = (t) => { if (t.card) { delete t.card; save(); return true; } const x = next(t); if (!x) return false; t.last = x.key; delete t.later; if (!S.next(t.rule, t.last, zone())) t.state = 'over'; save(); return true; };
+  const pause = (t) => { t.state = 'paused'; delete t.later; delete t.now; save(); }; const go = (t) => { t.last = [t.last, wallKey(t)].sort().pop(); if (!S.next(t.rule, t.last, zone())) return false; t.state = 'on'; save(); return true; };
+  /** The next time is left out, or the one that was missed is let be: a no to what the card asks. A card that only tells something does not stand before the next time. */
+  const skip = (t) => { const x = next(t); if (t.card && (!x || ['missed', 'asks'].includes(t.card.kind))) { delete t.card; save(); return true; } if (!x) return false; delete t.card; t.last = x.key; delete t.later; if (!S.next(t.rule, t.last, zone())) t.state = 'over'; save(); return true; };
   /** One day is left out. It becomes less by that, so a yes to it still holds. */
   function leave(t, text) { const r = S.without(t.rule, text, { now: now(), zone: zone() }); if (!r.ok) return r; const had = !!t.yes && t.yes.seal === P.seal(t); t.rule = r.rule; if (had) t.yes = { ...t.yes, seal: P.seal(t) }; if (t.later) delete t.later; if (!next(t)) t.state = 'over'; save(); return t.state === 'over' ? { ok: true, key: `p${t.n}`, n: t.n, say: `✕ ${P.deedIn(t, 160)}` } : told1(t); }
   const yes = (t) => { if (t.card && t.card.kind === 'asks') delete t.card; t.yes = { by: 'user', seal: P.seal(t), at: now() }; save(); };
@@ -92,6 +99,6 @@ function createBook(o) {
   const view = () => st.list.map((t) => { const x = t.state === 'paused' ? null : next(t); return { n: t.n, kind: t.kind, title: P.inShort(t), to: t.to, by: t.by, address: t.address, subject: t.subject, words: t.words, do: t.do, rule: S.plain(t.rule, zone()), when: t.when, comes: !single(t), next: x ? { at: t.later || x.at, text: S.say(t.later || x.at, { locale: loc(), zone: zone(), own: t.rule.zone || '' }) } : null, state: t.state, waits: waits(t), last: t.runs[0] ? { ...t.runs[0], text: ago(t.runs[0].at) } : null, card: t.card ? { ...t.card, text: ago(t.card.at) } : null }; }).sort((a, b) => (a.state === 'over') - (b.state === 'over') || (a.next ? a.next.at : Infinity) - (b.next ? b.next.at : Infinity) || b.n - a.n);
   /** What is over goes as the history does; what still asks something stays. */
   const tidy = () => { const ms = o.days ? o.days() * 86400000 : 172800000; const keepIt = (t) => t.state !== 'over' || t.card || t.open || now() - (t.runs[0] ? t.runs[0].at : t.made) < ms; if (st.list.every(keepIt)) return false; st.list = st.list.filter(keepIt); save(); return true; };
-  return { take, told, view, get, next, waits, agreed, facts, change, add, drop, pause, go, skip, yes, tidy, single, save, how: P.HOW, meant: P.meant, st: () => st, list: () => st.list, wallKey, clear() { st = { v: 1, n: 0, seen: 0, zone: '', list: [] }; bin = []; keep.write(null); }, waiting: () => st.list.filter(waits) };
+  return { take: kept(take), told, view, get, next, waits, agreed, facts, change: kept(change), add: kept(add), drop: kept(drop), pause: kept(pause), go: kept(go), skip: kept(skip), yes: kept(yes), tidy, single, save, lost, how: P.HOW, meant: P.meant, st: () => st, list: () => st.list, wallKey, clear() { try { keep.write(null); } catch (e) { return no(`they could not be deleted on this computer (${String((e && e.message) || e).slice(0, 120)}), so nothing was changed`); } st = { v: 1, n: 0, seen: 0, zone: '', list: [] }; bin = []; return null; }, waiting: () => st.list.filter(waits) };
 }
 module.exports = { createBook };

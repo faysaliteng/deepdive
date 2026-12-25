@@ -66,6 +66,11 @@ test('skills: folders and zips give only texts; programs, links, ways out, bombs
   const bad = async (data, re) => { const p = path.join(dir, `bad${Math.random()}.zip`); fs.writeFileSync(p, data); const r = await read(p); assert.strictEqual(r.ok, false); assert.match(r.error, re); }; await bad(zip([{ name: 'a/SKILL.md', text: MD }, { name: 'b/SKILL.md', text: MD }]), /2 skills/); await bad(zip([{ name: 'a.txt', text: 'x' }, { name: 'b.txt', text: 'y' }]), /none is named/); await bad(zip(Array.from({ length: 400 }, (_, i) => ({ name: `${i}.txt`, text: 'x' }))), /400 files/); await bad(zip([{ name: 'SKILL.md', text: MD }]).subarray(0, 60), /no \.zip/); await bad(Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(3e6)]), /too large/); await bad(zip([{ name: 'SKILL.md', text: '---\nname: x\n---\n' }]), /nothing that says/);
 });
 
+test('skills: what is no file at all is refused at once, and a folder that lies too deep is named, not left out in silence', { skip: process.platform === 'win32' }, async () => {
+  const { readSkillFile } = require('../app/lib/skill-files'); const K = require('../src/skills'); const o = { parse: K.parse, limits: { FILES: 12, FILE: 20000 } }; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deep-')); fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: deep\n---\nPress the button first.'); fs.mkdirSync(path.join(dir, 'a/b/c/d/e'), { recursive: true }); fs.writeFileSync(path.join(dir, 'a/b/c/d/e/x.md'), 'x');
+  const r = await readSkillFile(dir, o); assert.ok(r.ok, r.error); assert.ok(r.left.some((l) => /a\/b\/c\/d\/e/.test(l.name) && /deep/.test(l.why)), JSON.stringify(r.left)); const no = await readSkillFile('/dev/null', o); assert.strictEqual(no.ok, false); assert.match(no.error, /no file/);
+});
+
 test('skills: none while the user is away, and the floating bar cannot add one', () => {
   const main = fs.readFileSync(path.join(__dirname, '../app/main.js'), 'utf8'); const list = /if \(float && !\[([^\]]+)\]/.exec(main)[1]; for (const op of ['skills', 'pickSkill', 'saveSkill']) assert.ok(!list.includes(`'${op}'`), op); assert.match(fs.readFileSync(path.join(__dirname, '../app/lib/service.js'), 'utf8'), /if \(!desk \|\| !busy \|\| busy\.away\) return null/);
 });
@@ -77,4 +82,10 @@ test('skills: one that was looked for on the internet is used in the job, shown 
   assert.ok(!asked.some((u) => /miller|kim/i.test(u)), asked.join(' ')); assert.ok(x.events.some((e) => e.kind === 'skills' && e.seek === 'planner kitchen' && e.found)); x.finish(); await x.idle(); const l = (await x.list()).list; assert.deepStrictEqual([l.length, l[0].from, l[0].where], [1, 'online', 'skills.sh: d/good']);
   const b = await x.job('plan a kitchen', {}); assert.strictEqual(b.skills.text, '', 'it is no wish of theirs for later jobs'); await x.service.call('set', { findSkills: false }); const c = await x.job('plan a bath', {}); assert.strictEqual(c.skills.unknown('Garden'), '');
   const s = await x.service.call('skills', { action: 'seek', name: 'kitchen planner' }); assert.strictEqual(s.ok, true, s.error); const d = (await x.list()).draft; assert.match(d.where, /skills\.sh: d\/good, 1,700/); assert.strictEqual(d.from, 'file'); assert.strictEqual((await x.list()).list.length, 1, 'only the button adds it');
+});
+
+test('skills: "Add this skill" adds the one that was shown, not one that came in meanwhile', async () => {
+  const { createSkillDesk } = require('../app/lib/skills'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swap-')); const file = (n) => { const p = path.join(dir, `${n}.md`); fs.writeFileSync(p, `---\nname: ${n}\n---\nPress the ${n} button first.`); return p; };
+  let t = 1000; const desk = createSkillDesk({ core: { skills: require('../src/skills') }, store: {}, now: () => ++t }); const draft = () => desk.list().draft; assert.ok((await desk.op({ action: 'read', path: file('first') })).ok); const seen = draft().at; assert.ok((await desk.op({ action: 'read', path: file('second') })).ok);
+  const no = await desk.op({ action: 'accept', shown: seen }); assert.strictEqual(no.ok, false); assert.match(no.error, /meanwhile/); assert.strictEqual(desk.list().list.length, 0); assert.strictEqual((await desk.op({ action: 'accept', shown: draft().at })).name, 'Second');
 });

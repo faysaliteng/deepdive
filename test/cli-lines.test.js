@@ -42,7 +42,8 @@ test('Codex: the job runs over its own interface for programs, with its tools, s
   assert.deepEqual([s.model, s.approvalPolicy, s.sandbox, s.ephemeral, s.config.web_search], ['gpt-6-luna', 'never', 'read-only', true, 'disabled']); assert.match(s.baseInstructions, /click/); assert.notEqual(s.cwd, process.cwd(), 'an empty folder of its own');
   for (const k of ['shell_tool', 'unified_exec', 'code_mode_host', 'multi_agent', 'computer_use', 'plugins', 'hooks', 'memories']) assert.equal(s.config.features[k], false, k);
   assert.deepEqual(s.config.mcp_servers, { files: { enabled: false }, 'my-notes': { enabled: false } }); assert.equal(f.said('turn/start')[0].effort, 'low');
-  assert.deepEqual([out.used.in, out.used.cached, out.used.out], [200, 120, 14]);
+  assert.deepEqual([out.used.in, out.used.cached, out.used.out], [200, 120, 14]); assert.ok(!('serviceTier' in s), 'its quicker speed uses the plan up faster: only when the user ticked it');
+  const w2 = screen(); const f2 = codex(JOB); const d2 = createCliLines({ kind: 'codex', command: '/x/codex', fast: true, env: { PATH: '/bin' }, home: empty, tools: () => w2.tools, spawnFn: f2.spawnFn }); await d2.run({ task: 'Press Next, then Save.' }); d2.close(); assert.equal(f2.said('thread/start')[0].serviceTier, 'fast');
 });
 
 test('Codex: it asks to run something, or reaches for a tool: refused, and the turn is broken off', async () => {
@@ -171,4 +172,9 @@ test('plans: the plan is asked with time to answer, an old Codex gives way to th
   let n = 0; const old = codex(['ready'], { 'thread/start': (m) => ({ thread: { id: 't1' }, model: (m.params || m || {}).model || (n++, 'gpt-old') }), 'model/list': () => ({ data: [{ model: 'gpt-new', isDefault: true }, { model: 'gpt-small' }] }) });
   assert.equal(await askAgent({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: old.spawnFn }), 'ready'); assert.deepEqual(old.said('thread/start').map((x) => x.model), [undefined, 'gpt-new']);
   assert.match(wordsFor('Codex', "The 'gpt-old' model is not supported when using Codex with a ChatGPT account."), /too old for your plan: update it/);
+});
+
+test('Codex: the version of a program from npm on Windows is asked through a shell, and no answer is not the last word', () => {
+  const { versionOf } = require('../src/cli-lines'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'version-')); const cmd = path.join(dir, 'codex.cmd'); const exe = path.join(dir, 'codex.exe'); for (const f of [cmd, exe]) fs.writeFileSync(f, 'x'); const asked = []; let says = ''; let t = 0; const run = (c, a, o) => { asked.push([c, !!o.shell]); return says ? { status: 0, stdout: says } : { status: null, error: new Error('late') }; };
+  assert.strictEqual(versionOf(cmd, run, () => t), ''); says = 'codex-cli 0.130.0'; assert.strictEqual(versionOf(cmd, run, () => t), ''); t = 61000; assert.strictEqual(versionOf(cmd, run, () => t), says); assert.strictEqual(versionOf(cmd, run, () => t), says); assert.strictEqual(versionOf(exe, run, () => t), says); assert.deepStrictEqual(asked, [[`"${cmd}"`, true], [`"${cmd}"`, true], [exe, false]]);
 });

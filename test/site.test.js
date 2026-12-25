@@ -15,7 +15,7 @@ const links = (dir, read, pages) => {
 };
 
 test('the website is built with the version of the package, and no link in it is dead', () => built({}, (dir, read, pages) => {
-  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html', 'windows.html']) assert.ok(pages.includes(f), f);
+  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html', 'windows.html', 'story.html']) assert.ok(pages.includes(f), f);
   for (const f of fs.readdirSync(dir).filter((n) => /\.(html|css|js)$/.test(n))) assert.ok(!/\{\{|<!--\/?(?:next|now)-->/.test(read(f)), f);
   assert.deepEqual(links(dir, read, pages), []);
   // The pages for privacy and help, whose addresses stand in the app and at the Microsoft Store, work without any script.
@@ -67,7 +67,7 @@ test('a film says how fast it is shown, and the page is whole without any film',
 });
 
 test('what belongs to the next version is hidden by one switch', () => {
-  assert.equal(site('site.json').next, false); const NEXT = ['files', 'standby'];
+  assert.equal(site('site.json').next, true); const NEXT = ['files', 'standby'];
   built({ next: false }, (dir, read) => { for (const id of NEXT) assert.ok(!read('index.html').includes(`id="${id}"`), id); });
   built({ next: true }, (dir, read, pages) => { for (const id of NEXT) assert.ok(read('index.html').includes(`id="${id}"`), id); assert.deepEqual(links(dir, read, pages), []); });
 });

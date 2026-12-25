@@ -20,6 +20,9 @@ We answer there, repair it, publish a new version and then the report, with your
 - A password, a key or a picture of a password field gets to the AI, into a file, a log or a command line.
 - A saved password is typed on another site than the one it was made for.
 - A page, a mail or a document makes SwoopDive do something that the person's prompt did not ask for.
+- A skill from a file or from the internet gets something sent, posted or paid for without the question that belongs to it, or its text is run as a program.
+- While the person is away, on standby or in a plan, a message gets SwoopDive to pay, order, delete, give away a password or a code, or write to somebody who was not named. The [two gaps we know](README.md#standby-it-answers-while-you-are-away) stand in the manual.
+- More than a few plain words goes out when SwoopDive looks for a skill, for example a number, an address or a text from the job.
 - One of the stops can be got around: Escape twice, the 3 seconds before paying and deleting, or a refused command.
 - Another program on the computer, or a web page, can steer SwoopDive without the person having started it.
 - A download that is not what this repository builds.
