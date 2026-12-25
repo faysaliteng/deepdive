@@ -57,3 +57,9 @@ test('hand: what cannot lie under the pointer is not taken for what lies there',
   const pc = computer({ controls: [button('', 300, 200)], native }); const frame = pc.loop && null; await pc.begin('press the picture'); const r = await pc.do('click', { x: 300, y: 200 }); assert.strictEqual(r.ok, true, r.reason); assert.strictEqual(pc.clicks(), 1); assert.doesNotMatch(String(r.under || ''), /web area/); await pc.end(); void frame;
   const care = computer({ controls: [button('Delete all', 300, 200)], native: { hit: async () => stray } }); await care.begin('look at it'); const c = await care.do('click', { x: 300, y: 200 }); assert.match(String(c.under || c.reason), /Delete all/, 'what does lie there is read from the window instead'); await care.end();
 });
+
+test('hand: who has SwoopDive wait is not told that they used the mouse', async () => {
+  const w = k.screen(SHOP(), { inWords: false, stepMs: 4000 }); w.onDid = () => w.touch(); await w.tools.call('swoopdive_start', { task: 'open the reviews' });
+  const step = w.tools.call('swoopdive_steps', { steps: [{ action: 'wait', ms: 300, full: true }, { action: 'click', name: 'Reviews' }] }); await sleep(100); await w.tools.hold(true, 'you paused it'); await sleep(300); await w.tools.hold(false);
+  const said = text(await step); assert.doesNotMatch(said, /used the mouse/); assert.match(said, /had SwoopDive wait|Done/); await w.tools.close();
+});
