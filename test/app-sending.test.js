@@ -135,3 +135,15 @@ test('buying in a language that no list knows: the way to the checkout is free, 
   const x = desk({ settings: { sends: 'auto' } }); await x.job('ninunulie chai mbili'); x.ai({ kind: 'yes', what: 'pay', words: 'buy me two teas' }); assert.ok(!x.said().includes('buy it'), 'not the words of the user'); x.ai({ kind: 'yes', what: 'pay', words: 'ninunulie chai mbili' }); assert.strictEqual(judge('Place order', x.said()), 'pause'); x.finish('Done.'); await x.idle();
   const y = desk(); await y.job('ninunulie chai mbili'); y.ai({ kind: 'yes', what: 'pay', words: 'ninunulie chai mbili' }); assert.strictEqual(y.press('pay'), false, '“Ask first” still asks before it buys'); y.finish('Ninunue?'); await y.idle();
 });
+
+test('"send it" as it is said in Hindi and Bengali counts, not only the word on a button; and an AI that forgets to pass a yes on is told how, instead of asking a second time', async () => {
+  const { lets, HELD, LINES } = require('../src/sending'); const { createChatDriver } = require('../src/chat-driver');
+  for (const t of ['পাঠিয়ে দাও।', 'পাঠিয়ে দিন', 'এটা পাঠিয়ে দাও', 'भेज दीजिए', 'इसे भेज दो']) { assert.ok(lets(t, { waits: true }), t); assert.ok(lets(t.normalize('NFD'), { waits: true }), t); }
+  for (const t of ['পাঠিয়ে দিও না', 'अभी मत भेज दो', 'না, পাঠিয়ে দাও না']) assert.ok(!lets(t, { waits: true }), t); assert.ok(!lets('রাহুলকে লেখো আমি কাল আসব আর ওকে পাঠিয়ে দাও'), 'an order of its own is no yes');
+  for (const [context, told] of [[LINES.yes('send', 'Skal jeg sende den?'), true], ['', false]]) {
+    const bodies = []; const answers = ['click Send\ndone Sent | It is sent.', 'done Send | Skal jeg sende den?']; const held = { isError: true, content: [{ type: 'text', text: `Step 1 of 1: Not done: ${HELD}` }], screen: 'Screen 2:\nSend', rich: true };
+    const tools = () => ({ humanChecks: false, call: async (n) => ({ content: [{ type: 'text', text: n === 'swoopdive_finish' ? 'Job ended (done): x' : 'Done.' }], screen: 'Screen 1, all of it:\nHi Lena | Send', rich: true, whole: true }), begin: () => ({ push() {}, end: async () => held, drop: async () => ({ content: [] }), begun: () => 0 }), shows: () => true });
+    const d = createChatDriver({ baseUrl: 'https://ai.example/v1', apiKey: 'k', model: 'm', hands: 'lines', tools, fetchFn: async (u, o) => { bodies.push(o.body); return new Response(JSON.stringify({ choices: [{ message: { content: answers.shift() || 'done Send | Skal jeg sende den?' }, finish_reason: 'stop' }] }), { headers: { 'content-type': 'application/json' } }); } });
+    await d.run({ task: 'bare gør det', context, onEvent: () => {} }); assert.strictEqual(/do not ask a second time: begin with the line “yes send”/.test(bodies[1] || ''), told, bodies[1]);
+  }
+});

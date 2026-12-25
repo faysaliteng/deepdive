@@ -178,3 +178,12 @@ test('live: the first address of a job goes into a new tab, so that the page the
   assert.match((await run(GO, { front: { name: 'Microsoft Edge', bundleId: 'msedge.exe', pid: 9 }, platform: 'win32' })).keys, /<ctrl\+t>shop\.example/);
   assert.strictEqual((await run([T('shop.example/\n')], { front: { name: 'Notes', bundleId: 'com.apple.Notes', pid: 9 } })).keys, 'shop.example/\n');
 });
+
+test('live: a pull that changed nothing at all is done once more with the arrow of the person lent to it; one that did something, carried a file or had the arrow already is not', async () => {
+  const run = async ({ works = [], lent = false, carried = false }) => {
+    const pulls = []; let pc = null; const b = beside({ drag: async (o) => { if (!o.only) { pulls.push(!!o.lend); if (works.includes(pulls.length)) { pc.frame++; pc.still = 0; } } else pulls.push('gives it back'); return { ok: true, lent: lent || !!o.lend, carried }; } });
+    pc = computer({ controls: [], native: b.native }); await pc.begin('draw a circle'); const r = await pc.do('drag', { x: 300, y: 200, x2: 400, y2: 300 }); await pc.end(); return { ok: r.ok, pulls };
+  };
+  assert.deepStrictEqual(await run({ works: [1] }), { ok: true, pulls: [false] }); assert.deepStrictEqual(await run({ works: [2] }), { ok: true, pulls: [false, true] }, 'now it is known: the next one has it from the start');
+  assert.deepStrictEqual(await run({}), { ok: true, pulls: [false, true, 'gives it back'] }); assert.deepStrictEqual(await run({ carried: true }), { ok: true, pulls: [false] }); assert.deepStrictEqual(await run({ lent: true }), { ok: true, pulls: [false] });
+});

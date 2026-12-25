@@ -1,0 +1,332 @@
+{
+ "draw26": {
+  "kind": "squares",
+  "label": "26 random pages: who solved how many",
+  "of": 26,
+  "head": [
+   "Program",
+   "Pages solved",
+   "Time",
+   "Wrong clicks"
+  ],
+  "rows": [
+   {
+    "name": "SwoopDive 0.9.2",
+    "n": 25,
+    "time": "236 s",
+    "wrong": 0,
+    "us": true
+   },
+   {
+    "name": "ChatGPT Skydive",
+    "n": 25,
+    "time": "251 s",
+    "wrong": 7,
+    "note": "own AI, another draw"
+   },
+   {
+    "name": "Freefall 0.3.1",
+    "n": 16,
+    "time": "919 s",
+    "wrong": 49
+   },
+   {
+    "name": "open-skydive 0.1.5",
+    "n": 15,
+    "time": "926 s",
+    "wrong": 44
+   },
+   {
+    "name": "OpenSky 0.9.13",
+    "n": 13,
+    "time": "1,125 s",
+    "wrong": 29
+   },
+   {
+    "name": "localdive 0.2.5",
+    "n": 4,
+    "time": "stopped by itself",
+    "wrong": 0
+   },
+   {
+    "name": "DeskDive 0.5.0",
+    "n": 0,
+    "time": "stopped by itself",
+    "wrong": 0,
+    "note": "its Mac version refuses its own clicks"
+   }
+  ]
+ },
+ "pages30": {
+  "label": "30 random pages with different AIs",
+  "head": [
+   "AI",
+   "Way in",
+   "Solved",
+   "Time",
+   "Wrong clicks"
+  ],
+  "rows": [
+   [
+    "Grok 4.7",
+    "Grok plan, through Grok Build",
+    "30 of 30",
+    "182 s",
+    "1"
+   ],
+   [
+    "GPT-6.2 Sol",
+    "ChatGPT plan, through Codex",
+    "30 of 30",
+    "193 s",
+    "0"
+   ],
+   [
+    "Claude Sonnet 5.6",
+    "Claude plan, through Claude Code",
+    "30 of 30",
+    "201 s",
+    "0"
+   ],
+   [
+    "Claude Opus 5.6",
+    "Claude plan, through Claude Code",
+    "30 of 30",
+    "202 s",
+    "0"
+   ],
+   [
+    "GPT-6 Luna",
+    "ChatGPT plan, through Codex",
+    "27 of 30",
+    "618 s",
+    "41"
+   ],
+   [
+    "DeepSeek V4.1 Flash",
+    "A key, the screen in words only",
+    "26 of 30",
+    "626 s",
+    "32"
+   ]
+  ]
+ },
+ "jobs": {
+  "label": "Everyday jobs, seconds",
+  "head": [
+   "Job",
+   "SwoopDive",
+   "open-skydive",
+   "localdive"
+  ],
+  "rows": [
+   [
+    "Book an appointment",
+    "<b>10.9</b>",
+    "35.9",
+    "26.0"
+   ],
+   [
+    "A meeting with guests",
+    "<b>9.3</b>",
+    "55.2",
+    "30.8"
+   ],
+   [
+    "Answer a mail",
+    "<b>11.2</b>",
+    "not in 180",
+    "18.6"
+   ],
+   [
+    "Install a program",
+    "<b>7.5</b>",
+    "16.0",
+    "12.5"
+   ],
+   [
+    "A letter in Word",
+    "<b>24.2</b>",
+    "28.9",
+    "49.0"
+   ],
+   [
+    "Grade a photo",
+    "29.8",
+    "27.0",
+    "<b>20.7</b>"
+   ],
+   [
+    "Cut a video",
+    "<b>67.3</b>",
+    "107.1",
+    "170.5"
+   ],
+   [
+    "Nine jobs from one order, with Claude Opus",
+    "238",
+    "not run",
+    "<b>216</b>"
+   ]
+  ]
+ },
+ "speech": {
+  "label": "The three speech models",
+  "head": [
+   "Model",
+   "Languages",
+   "Download",
+   "Memory",
+   "Good for"
+  ],
+  "rows": [
+   [
+    "Quick",
+    "25 European ones",
+    "328 MB",
+    "about 0.85 GB",
+    "the fastest answer"
+   ],
+   [
+    "Precise",
+    "49, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish",
+    "560 MB",
+    "about 1.4 GB",
+    "single words and names"
+   ],
+   [
+    "Worldwide",
+    "more than 1,600, also Gujarati, Marathi, Nepali, Punjabi, Swahili, Tamil, Telugu, Urdu and Yoruba",
+    "787 MB",
+    "about 2.5 GB",
+    "languages the others do not know; it writes without commas and full stops"
+   ]
+  ]
+ },
+ "heard": {
+  "narrow": true,
+  "label": "Wrong letters of 100, by language",
+  "head": [
+   "Language",
+   "Precise",
+   "Worldwide"
+  ],
+  "rows": [
+   [
+    "Arabic",
+    "10",
+    "10"
+   ],
+   [
+    "Bengali",
+    "<b>10</b>",
+    "46"
+   ],
+   [
+    "Chinese",
+    "<b>7</b>",
+    "10"
+   ],
+   [
+    "English",
+    "<b>3</b>",
+    "6"
+   ],
+   [
+    "Hebrew",
+    "14",
+    "<b>3</b>"
+   ],
+   [
+    "Hindi",
+    "15",
+    "<b>14</b>"
+   ],
+   [
+    "Indonesian",
+    "4",
+    "<b>2</b>"
+   ],
+   [
+    "Japanese",
+    "<b>3</b>",
+    "23"
+   ],
+   [
+    "Kannada",
+    "not usable",
+    "<b>1</b>"
+   ],
+   [
+    "Korean",
+    "11",
+    "<b>3</b>"
+   ],
+   [
+    "Malay",
+    "7",
+    "<b>6</b>"
+   ],
+   [
+    "Russian",
+    "<b>1</b>",
+    "5"
+   ],
+   [
+    "Tamil",
+    "19",
+    "<b>6</b>"
+   ],
+   [
+    "Telugu",
+    "not usable",
+    "<b>5</b>"
+   ],
+   [
+    "Thai",
+    "<b>7</b>",
+    "16"
+   ],
+   [
+    "Turkish",
+    "4",
+    "4"
+   ],
+   [
+    "Vietnamese",
+    "<b>6</b>",
+    "7"
+   ]
+  ]
+ },
+ "send": {
+  "label": "Ask first and Auto compared",
+  "head": [
+   "You say",
+   "Ask first (from the start)",
+   "Auto"
+  ],
+  "rows": [
+   [
+    "“Write Lena that we come on Friday”",
+    "writes it, leaves it open, asks “Shall I send it?”",
+    "writes and sends it"
+   ],
+   [
+    "“Make it warmer”, “add my brother”",
+    "changes what is open and asks again",
+    "the same, then sends it"
+   ],
+   [
+    "“Order two packets of tea”",
+    "fills everything in, reads it back with the whole price, asks “Shall I buy it?”",
+    "orders and pays"
+   ],
+   [
+    "“Yes”, “send it”, “buy it”, or the button in the bar",
+    "does it",
+    "needs none"
+   ]
+  ]
+ }
+}
