@@ -432,7 +432,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | **SwoopDive 0.10.1** | Claude Sonnet 5.6, on a Claude plan | **30 of 30**, the longer test | **166 s** (174 s the run before) | **0** | – |
 | **SwoopDive 0.10.1** | GPT-6.2 Sol, on a ChatGPT plan | **30 of 30**, the longer test | 193 s | **0** | – |
 | **SwoopDive 0.10.1** | Grok 4.7, on a Grok plan | **30 of 30**, the longer test | 182 s | 1 | – |
-| ChatGPT Skydive | OpenAI's own | 25 of 26 | 251 s | 7 | – |
+| ChatGPT Skydive, 23 December, another draw: not a race with the rows above ([more](#with-chatgpt-skydive)) | OpenAI's own | 25 of 26 | 251 s | 7 | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) 0.3.1 | Claude Sonnet 5.6 | 16 of 26 | 919 s | 49 | cannot use a Claude plan |
 | **SwoopDive 0.11**, 25 December, a new draw | GPT-6.2 Sol, on a ChatGPT plan | **26 of 26** | **219 s** | **0** | – |
 | [Freefall](https://github.com/walidboulanouar/freefall) of 25 December, the same new draw | GPT-6.2 Sol, on the same plan | 19 of 25 | 851 s | 39 | – |
