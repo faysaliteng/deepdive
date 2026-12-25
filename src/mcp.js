@@ -11,7 +11,7 @@ const { createGrants } = require('./grants');
 const { createJudge } = require('./judge');
 const { askWithDialog } = require('./dialog');
 const { createBadge, createSign } = require('./badge');
-const gate = require('./gate');
+const gate = require('./gate'); const userFiles = require('./files');
 const { LEFT, checksFor } = require('./human-check');
 const { readScreen } = require('./screen-words'); const inList = require('./rows'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
 const { deep } = require('./words'); const { createMarks, MANY } = require('./marks');
@@ -39,7 +39,7 @@ const STEPS = { type: 'array', minItems: 1, maxItems: MOST, items: STEP };
 const EXPECT = { ...STR, description: 'Text that stands on the screen only once the task is done: the result, a heading, a name. Not what you type or click on the way (for a sum: its result, not the sum). If it is there after the steps, the job ends by itself and you get the last picture; if not, the job stays open.' };
 const TOOLS = deep([
   { name: 'swoopdive_start', description: 'Start a job on this computer: opens the app and returns a picture. When the keyboard is enough or the controls are known by name, give the steps (type, key, open, wait, click by name) and expect right here: the whole job is then one call.', annotations: ACTS,
-    inputSchema: { type: 'object', properties: { task: { ...STR, description: 'What the user asked for, in one sentence. Shown to them on approval dialogs.' }, app: { ...STR, description: 'App to open first (Calculator; "browser" is the user\'s default browser). The picture shows the whole screen either way.' }, show: { type: 'boolean', description: 'true when the user wants to be shown how to do it, not have it done: SwoopDive then only points. Use the step point for each thing they should do.' }, expect: EXPECT, steps: STEPS }, required: ['task'] } },
+    inputSchema: { type: 'object', properties: { task: { ...STR, description: 'What the user asked for, in one sentence. Shown to them on approval dialogs.' }, app: { ...STR, description: 'App to open first (Calculator; "browser" is the user\'s default browser). The picture shows the whole screen either way.' }, show: { type: 'boolean', description: 'true when the user wants to be shown how to do it, not have it done: SwoopDive then only points. Use the step point for each thing they should do.' }, files: { type: 'array', items: STR, maxItems: 20, description: 'Whole paths of files that the user gave you for this job, up to 300 MB each (a photo to upload, a document to open). open with such a path then opens the file; nothing in it is read or sent.' }, expect: EXPECT, steps: STEPS }, required: ['task'] } },
   { name: 'swoopdive_step', description: 'Do one step from the newest picture and get the picture after it. click: x, y (button, clicks), or only name: the control is then found by what is written on it, also in a menu that is just opening and on a web page. A way through menus is one name: "Format > Text > Center". drag: from x, y to x2, y2 (sliders, trim handles, selecting, moving things), or along path to draw. click and drag take hold: primary adds to a selection, shift selects up to there. A name that is scrolled out of view is brought into view first. type: text (\\n at the end presses Return). key: combo, like cmd+l. scroll: x, y, dy (down > 0), dx, in lines: 3 is one notch of the wheel, about 20 a screen. open: app. wait: ms, or text (until that text is on the screen; gone true: until it is no longer there). A page that loads: up to 5000. Something that is being built, exported or written: text with ms up to 120000, or without a text ms from 10000 to 60000. point (only with show): name or x, y, and text, what to do there in a few words of the user\'s language; it waits until they did it. react: for what is too fast to ask you about (a game, a button that shows up for a moment): SwoopDive acts by itself within a few hundredths of a second, times times, for up to ms (120000). With x, y of the thing (when like, the default), or with color; or when change with x, y of the place to watch, then it clicks there, at x2, y2, or presses combo (one plain key). turn: moves the mouse by dx, dy without a place, for a 3D game that holds the pointer; ms: how long it takes. key with ms holds the key down that long (up to 5000), to walk in a game. look: just a fresh picture; with x, y an enlarged part around that point, for small print and small targets. mail: action new|inbox|read|wait (and id, ms): a temporary email address, its messages, and the verification code and link in them.', annotations: ACTS,
     inputSchema: STEP },
   { name: 'swoopdive_steps', description: 'Several steps in one call, much faster: use it whenever the next steps are already clear from the newest picture (keys of a keypad, a shortcut and then text). Same fields as swoopdive_step, in order. It stops at the first step that is not done, and before a click once the window moved or the control at that point changed. Returns the picture after the last step.', annotations: ACTS,
@@ -75,6 +75,7 @@ const plainText = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim
 function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 12 * 3600000, approvals = 'task', humanChecks = false, agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null, marks = createMarks() } = {}) {
   const caller = createCallerSession();
   let prior = null; // the job before: what it was and how it ended
+  let given = []; // files of the user for this job: these may be opened, no others
   let agent = null; let job = null; let idle = null; const elsewhere = new Set(); const lights = { page: '', list: [] }; const stream = createScreenStream(); let read = '';
   const sign = createSign(badge, onEvent); if (makeWay) sign.hud.makeWay = makeWay; // the host hears of every step, and lets a floating window of its own be seen through where SwoopDive works underneath
   const theAgent = () => agent || (agent = createAgent({
@@ -82,7 +83,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     journal: { file: '', append() {}, tail: () => [], expire() {} }, // nothing on disk
     keyDelayMs: process.platform === 'win32' ? 8 : 20, approvals, humanChecks, handoverMs: 180000, trustGiven: true, // the words of the user are with the model that calls
     ...sign, // the sign on the user's screen for as long as a job runs, with what it is waiting for
-    excludeBundle: TERMINAL_HOST.test(hostBundle) ? '' : hostBundle, ...agentOptions,
+    excludeBundle: TERMINAL_HOST.test(hostBundle) ? '' : hostBundle, files: () => given.map((f) => f.path), ...agentOptions,
   }));
   const say = (text, isError = false, frame = null) => ({ content: [{ type: 'text', text }, ...(frame && frame.jpeg ? [{ type: 'image', data: frame.jpeg, mimeType: 'image/jpeg' }] : [])], ...(isError ? { isError: true } : {}) });
   /** The user has the mouse or keyboard right now. */
@@ -341,6 +342,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       if (job && job.over) { const lost = /no step came/.test(job.over.end.message || ''); const r = await answer(); if (!lost) { r.content[0].text += ' That was the job before. Nothing of the new job was begun.'; return r; } }
       if (job) return first && (live || first.length) && (!a.app || !prior || !prior.app || a.app === prior.app) ? steps(first, a.expect) : say('A job is already running. Go on with swoopdive_steps, or finish or stop it first.', true);
       if (!String(a.task || '').trim()) { if (goesOn()) a = { app: prior.app, ...a, task: prior.task }; else return say('task is missing.', true); }
+      if (a.files !== undefined && !inWords) { const r = await userFiles.gather([].concat(a.files).filter((p) => typeof p === 'string'), [], { words: false }); if (r.why.length) return say(`${r.why.join(' ')} Nothing was begun.`, true); given = r.files; } else if (!goesOn()) given = [];
       // A point needs a picture, and there is none yet: what comes before it is done, and the picture after that is the answer.
       const blind = (s) => !!s && (['type', 'key', 'open', 'wait', 'look'].includes(s.action) || (['scroll', 'click'].includes(s.action) && s.x == null && (s.action === 'scroll' || !!s.name))); let cut = first && !live ? first.findIndex((s) => !blind(s)) : -1; const ahead = live ? first.upTo(blind) : cut < 0 ? first : first.slice(0, cut);
       caller.reset(); elsewhere.clear(); lights.list = []; stream.reset(); read = '';
@@ -350,6 +352,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       const some = live ? (await ahead.at(0)) !== undefined || first.broken : ahead && ahead.length;
       const got = some && job && !r.isError && !r.waiting ? await steps(ahead, cut < 0 ? a.expect : '') : r; if (live) { const n = (await first.all()).length; cut = ahead.cut; if (cut >= 0 && cut < n) first.length = n; }
       if (cut >= 0 && job && !got.isError && !got.waiting) got.content[0].text = `${got.content[0].text} Step ${cut + 1} of the ${first.length} and later were not done: a point needs a picture. Here is one; go on from it.`;
+      if (given.length && a.files !== undefined && !got.isError && got.content[0]) got.content[0].text += ` The files: ${given.map((f) => `${f.path} (${userFiles.about(f)})`).join('; ')}. ${userFiles.ways(process.platform)}`;
       const old = !inWords && !got.isError ? marks.told(prior.task) : ''; if (old && got.content[0]) got.content[0].text += ` ${old}`;
       return got;
     }
