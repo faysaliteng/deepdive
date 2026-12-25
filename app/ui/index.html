@@ -10,18 +10,21 @@
 <body>
 <nav aria-label="Pages">
   <div class="brand" id="brand"><span class="orb" aria-hidden="true"><img src="logo.svg" alt=""></span><span>SwoopDive</span></div>
+  <button id="pages" aria-expanded="false" aria-controls="page-list">Job</button>
+  <div id="page-list">
   <button data-page="job">Job</button>
   <button data-page="ai">AI and keys</button>
   <button data-page="claude" id="nav-claude">Claude</button>
-  <button data-page="access">Access<i class="dot" id="access-dot" hidden title="Something must be turned on"></i></button>
+  <button data-page="access">Access<i class="dot" id="access-dot" role="img" aria-label="Something must be turned on" title="Something must be turned on" hidden></i></button>
   <button data-page="history">History</button>
   <button data-page="rawlog">Log</button>
   <button data-page="memory">Memory</button>
-  <button data-page="skills">Skills<i class="dot" id="skills-dot" hidden title="One waits for your yes"></i></button>
-  <button data-page="schedule">Schedule<i class="dot" id="schedule-dot" hidden title="Something waits for you"></i></button>
-  <button data-page="standby">Standby<i class="dot" id="standby-dot" hidden title="It is on"></i></button>
-  <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" hidden title="It is on"></i></button>
+  <button data-page="skills">Skills<i class="dot" id="skills-dot" role="img" aria-label="One waits for your yes" title="One waits for your yes" hidden></i></button>
+  <button data-page="schedule">Schedule<i class="dot" id="schedule-dot" role="img" aria-label="Something waits for you" title="Something waits for you" hidden></i></button>
+  <button data-page="standby">Standby<i class="dot" id="standby-dot" role="img" aria-label="It is on" title="It is on" hidden></i></button>
+  <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" role="img" aria-label="It is on" title="It is on" hidden></i></button>
   <button data-page="settings">Settings</button>
+  </div>
   <div id="mic-on" role="status" hidden><span id="mic-on-text">Microphone on. Say “Hey SwoopDive”.</span><button id="mic-off">Turn off</button></div>
   <p id="version"></p>
 </nav>
@@ -36,10 +39,10 @@
     </div>
     <div id="first" class="card steps" hidden></div>
     <form id="job-form">
-      <textarea id="task" rows="3" aria-label="The job" placeholder="Open Notes and write a note titled Groceries with milk and eggs"></textarea>
+      <textarea id="task" rows="3" dir="auto" aria-label="The job" placeholder="Open Notes and write a note titled Groceries with milk and eggs"></textarea>
       <ul id="files" class="files" aria-label="Files for the job" hidden></ul><p id="files-note" class="soft" hidden></p>
       <div class="row">
-        <label class="grow">App <span class="soft">(optional)</span><input id="app" placeholder="Notes"></label>
+        <label class="grow">App <span class="soft">(optional)</span><input id="app" dir="auto" placeholder="Notes"></label>
         <button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk" title="Click and talk, or hold while you talk" hidden></button>
         <button type="button" id="plus" title="A photo, a video, a document: up to 300 MB each. You can also drop them on this window">Add files</button>
         <button class="main" id="run">Start</button>
@@ -50,9 +53,9 @@
       <p class="soft" id="talk-note" role="status" hidden></p>
     </form>
     <div id="live" class="card" hidden>
-      <div class="row"><strong id="live-title" class="grow"></strong><button id="stop" class="stop">Stop</button></div>
+      <div class="row"><strong id="live-title" class="grow" dir="auto"></strong><button id="stop" class="stop">Stop</button></div>
       <ol id="log"></ol>
-      <form id="steer-form" class="row"><input id="steer" class="grow" aria-label="Tell it something while it works" placeholder="Tell it something while it works: use the second result"><button>Send</button></form>
+      <form id="steer-form" class="row"><input id="steer" class="grow" dir="auto" aria-label="Tell it something while it works" placeholder="Tell it something while it works: use the second result"><button>Send</button></form>
     </div>
     <h2 id="saved-title">Saved jobs</h2>
     <ul id="saved" class="list"></ul>
@@ -122,7 +125,7 @@
     <div id="log-find" class="row">
       <label>Day<select id="log-day"><option value="">All days</option></select></label>
       <label class="grow">Job<select id="log-job"><option value="">All jobs</option></select></label>
-      <label class="grow">Search<input id="log-text" type="search" autocomplete="off" spellcheck="false" placeholder="Words in a line"></label>
+      <label class="grow">Search<input id="log-text" type="search" dir="auto" autocomplete="off" spellcheck="false" placeholder="Words in a line"></label>
       <label class="tick"><input type="checkbox" id="log-errors"> Only what went wrong</label>
     </div>
     <div class="row" id="log-line"><span id="log-count" class="soft grow" role="status"></span><button id="log-fresh" hidden></button></div>
@@ -141,7 +144,7 @@
     <div class="card form">
       <label class="tick"><input type="checkbox" id="memory-on"> Remember what I tell it, and learn from my jobs</label>
       <div id="known-row"><label class="tick"><input type="checkbox" id="known-on" aria-describedby="known-say"> Start known jobs at once</label><p class="soft" id="known-say">When a job went well twice in the same way, its first clicks are done while the AI still reads the new one. Nothing is sent, bought, deleted or closed in advance.</p></div>
-      <form id="remember-form" class="row"><input id="remember" class="grow" maxlength="240" autocomplete="off" aria-label="Something it should remember" placeholder="I sign my mails with Best, Sam"><button>Remember</button></form>
+      <form id="remember-form" class="row"><input id="remember" class="grow" maxlength="240" autocomplete="off" dir="auto" aria-label="Something it should remember" placeholder="I sign my mails with Best, Sam"><button>Remember</button></form>
       <p class="soft">You can also write or say it at any time: “Remember that …”, “Forget that …”, “What do you remember?”</p>
     </div>
     <div id="memory-list"></div>
@@ -154,8 +157,11 @@
     <p class="soft" id="skills-note"></p>
     <div id="skill-draft" class="card" hidden></div>
     <div class="row"><button id="skill-new" class="main">Write a skill</button><button id="skill-file">Add from a file…</button></div>
-    <form id="skill-seek" class="row"><input id="skill-words" maxlength="80" autocomplete="off" dir="auto" aria-label="Search the internet for a skill" placeholder="Search the internet: resume writing"><button>Search</button></form>
-    <label class="tick"><input type="checkbox" id="seek-on"> Look for missing skills by itself <span class="soft">When a program is new to SwoopDive, it looks up notes in the public directory skills.sh. Only the program's name and the kind of work go there. A job with such notes always asks before it sends, posts or pays.</span></label>
+    <div class="card form">
+      <form id="skill-seek" class="row"><input id="skill-words" class="grow" maxlength="80" autocomplete="off" dir="auto" aria-label="Search the internet for a skill" placeholder="Search the internet: resume writing"><button>Search</button></form>
+      <label class="tick"><input type="checkbox" id="seek-on" aria-describedby="seek-say"> Look for missing skills by itself</label>
+      <p class="soft" id="seek-say">When a program is new to SwoopDive, it looks up notes in the public directory skills.sh. Only the program's name and the kind of work go there. A job with such notes always asks before it sends, posts or pays.</p>
+    </div>
     <form id="skill-form" class="card form" hidden>
       <h3 id="skill-title">A new skill</h3>
       <label>Name<input id="skill-name" maxlength="60" autocomplete="off" dir="auto" required placeholder="My invoices"></label>
@@ -163,7 +169,7 @@
       <label>What to do<textarea id="skill-how" rows="7" maxlength="12000" dir="auto" required placeholder="Open Numbers and take the sheet Invoice. The number is one higher than the last one. Leave it open for me at the end."></textarea></label>
       <div class="row"><button class="main">Save</button><button type="button" id="skill-stop">Cancel</button></div>
     </form>
-    <input type="search" id="skill-find" aria-label="Search your skills" placeholder="Search your skills" autocomplete="off" hidden>
+    <input type="search" id="skill-find" dir="auto" aria-label="Search your skills" placeholder="Search your skills" autocomplete="off" hidden>
     <ul id="skill-list" class="list"></ul>
     <p class="soft" id="skill-none"></p>
     <p class="soft">You can also write or say it: “Skill: my invoices: open Numbers …”, “Make a skill of what you just did”, “Turn off the skill …”. Or drop a SKILL.md, a text, a folder or a .zip on this page.</p>
@@ -199,12 +205,12 @@
     <form id="standby-form">
       <h2>Who, and where</h2>
       <div class="card form">
-        <label>People I may answer <span class="soft">(one in a line, as the name stands in the app)</span><textarea id="sb-people" rows="2" spellcheck="false" placeholder="Rahul Mehra"></textarea></label>
+        <label>People I may answer <span class="soft">(one in a line, as the name stands in the app)</span><textarea id="sb-people" rows="2" dir="auto" spellcheck="false" placeholder="Rahul Mehra"></textarea></label>
         <p class="soft">Everybody else is left alone. So is somebody who only writes that they are one of these people.</p>
-        <label>Where they write</label>
-        <ul id="sb-places" class="people"></ul>
+        <p class="lab" id="sb-where">Where they write</p>
+        <ul id="sb-places" class="people" aria-labelledby="sb-where"></ul>
         <div class="row"><button type="button" id="sb-more">Add an app or a website</button></div>
-        <label>Your name, as I say it<input id="sb-me" maxlength="60" autocomplete="off" placeholder="Sam"></label>
+        <label>Your name, as I say it<input id="sb-me" maxlength="60" dir="auto" autocomplete="off" placeholder="Sam"></label>
       </div>
       <h2>What I may do</h2>
       <div class="card form">
@@ -213,8 +219,8 @@
         <p class="soft how" id="sb-calls-how"></p>
         <label class="tick"><input type="checkbox" id="sb-work"> Do the work that you name below, when they ask for it</label>
         <label class="tick"><input type="checkbox" id="sb-files"> Send the files that you name below, when they ask for them</label>
-        <label>What I should know and do <span class="soft">(facts, wishes, work, files)</span><textarea id="sb-how" rows="4" maxlength="4000" placeholder="The figures come tomorrow at ten. If he asks for a meeting, I am free until noon."></textarea></label>
-        <label>Apps and websites for this work <span class="soft">(one in a line; empty: only the chat itself)</span><textarea id="sb-apps" rows="2" spellcheck="false" placeholder="Numbers"></textarea></label>
+        <label>What I should know and do <span class="soft">(facts, wishes, work, files)</span><textarea id="sb-how" rows="4" maxlength="4000" dir="auto" placeholder="The figures come tomorrow at ten. If he asks for a meeting, I am free until noon."></textarea></label>
+        <label>Apps and websites for this work <span class="soft">(one in a line; empty: only the chat itself)</span><textarea id="sb-apps" rows="2" dir="auto" spellcheck="false" placeholder="Numbers"></textarea></label>
         <label>Until<select id="sb-until"><option value="0">You are back</option><option value="1">In 1 hour</option><option value="2">In 2 hours</option><option value="4">In 4 hours</option><option value="8">In 8 hours</option><option value="12">In 12 hours</option></select></label>
       </div>
       <p class="warns">Never alone, whoever asks: paying, ordering, gift cards, passwords, PINs and codes, deleting, opening links or files that somebody sent, writing to or calling anybody else. SwoopDive itself refuses these steps, not only the AI. It answers that it passes the wish on, and puts it on your list.</p>
@@ -231,7 +237,7 @@
       <h2>Whom to call</h2>
       <div class="card form">
         <p class="soft">In this order. The app has to be open and signed in. For a page in a browser, write its address too. Choose people who can come or who can call for help: family, a neighbour, an alarm service. SwoopDive never calls 112, 911 or another public emergency number on its own.</p>
-        <ul id="em-people" class="people"></ul>
+        <ul id="em-people" class="people" aria-label="Whom to call, in this order"></ul>
         <div class="row"><button type="button" id="em-more">Add a person</button></div>
         <div id="em-notes"></div>
         <p class="soft" id="em-calls"></p>
@@ -240,12 +246,12 @@
       </div>
       <h2>What I say</h2>
       <div class="card form">
-        <label>Your name<input id="em-name" maxlength="80" autocomplete="off" placeholder="Meera Mehra"></label>
+        <label>Your name<input id="em-name" maxlength="80" dir="auto" autocomplete="off" placeholder="Meera Mehra"></label>
         <label>Language of the call and of the question<select id="em-lang"></select></label>
-        <label>Your address<input id="em-address" maxlength="300" autocomplete="off" placeholder="12 Lake Road, second floor"></label>
-        <label>What helpers should know<textarea id="em-helpers" rows="2" maxlength="600" placeholder="The key is with the neighbour on the ground floor."></textarea></label>
-        <label>More words of your own <span class="soft">(optional)</span><textarea id="em-text" rows="2" maxlength="800"></textarea></label>
-        <label>They hear and read</label><p class="words" id="em-words"></p>
+        <label>Your address<input id="em-address" maxlength="300" dir="auto" autocomplete="off" placeholder="12 Lake Road, second floor"></label>
+        <label>What helpers should know<textarea id="em-helpers" rows="2" maxlength="600" dir="auto" placeholder="The key is with the neighbour on the ground floor."></textarea></label>
+        <label>More words of your own <span class="soft">(optional)</span><textarea id="em-text" rows="2" maxlength="800" dir="auto"></textarea></label>
+        <p class="lab">They hear and read</p><p class="words" id="em-words"></p>
         <p class="soft">It always begins with who calls: an automatic call by an AI assistant. The text is kept encrypted on this computer and goes nowhere but into the call and the message.</p>
       </div>
       <h2>The voice</h2>
@@ -300,7 +306,7 @@
       <label class="tick"><input type="checkbox" id="voiceStay"> After a job, stay open and listen for what I want next</label>
       <label class="tick"><input type="checkbox" id="voiceWake"> <span id="voice-wake-text">Always on standby: answer when I say “Hey SwoopDive”</span></label>
       <p class="soft">The microphone then stays on, also in the background and however long nobody speaks, until you turn this off. A red dot shows it. What is not for SwoopDive is forgotten at once.</p>
-      <label>Its name<input id="callName" maxlength="24" autocomplete="off" spellcheck="false" placeholder="SwoopDive"></label>
+      <label>Its name<input id="callName" maxlength="24" dir="auto" autocomplete="off" spellcheck="false" placeholder="SwoopDive"></label>
       <p class="soft">Call it what you like. Two syllables or more are heard best. “Hey SwoopDive” always works as well. <span id="name-how" role="status"></span></p>
       <label class="tick"><input type="checkbox" id="voiceOnly"> Answer only to my voice</label>
       <p class="soft">You read four sentences aloud, and it knows your voice, and how you say its name. Only a row of numbers is kept, encrypted on this computer. When somebody else calls it, it stays quiet; “stop” works for everybody. This is for a busy room, it is no lock: a recording of you could fool it.</p>
@@ -335,7 +341,7 @@
     <p class="soft">“Erase everything” also deletes your keys, saved jobs, history, log, memory, skills and voice from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
   </section>
 </main>
-<div id="note" role="status" hidden></div>
+<div id="note" role="status" dir="auto" hidden></div>
 <script src="files.js"></script>
 <script src="picker.js"></script>
 <script src="app.js"></script>
