@@ -208,8 +208,10 @@ Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down
 
 Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others, where the table says nothing else, with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
 
-| Version 0.11.0 against 0.10.1, 25 December, in the evening | Draw | Solved | Time for all | Wrong clicks |
+| Versions 0.12.0, 0.11.0 and 0.10.1, 25 December, in the evening | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
+| 0.12.0 | f100-12140662 | 30 of 30 | 178.3 s | 0 |
+| 0.12.0, a state from some hours earlier | f100-12140662 | 30 of 30 | 179.9 s | 0 |
 | 0.11.0 | f100-12140662 | 30 of 30 | 177.9 s | 0 |
 | 0.11.0 | f100-12140662 | 30 of 30 | 191.9 s | 0 |
 | 0.10.1 | f100-12140662 | 30 of 30 | 174.9 s | 0 |
@@ -219,7 +221,7 @@ Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. C
 | 0.11.0, five windows of earlier tests open in Safari | eleven-1798214171, a new draw | 30 of 30 | 236.9 s | 0 |
 | 0.10.1, five windows of earlier tests open in Safari | f100-12140662 | 30 of 30 | 226.6 s | 0 |
 
-All eight with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the new version is as quick as the old one, no quicker. About a third of the time is the AI's; the rest is hands, waiting for the pages and reading them ([measured in the paper](docs/paper/swoopdive-paper.pdf)). Where 0.11 is quicker, [its release notes](https://github.com/faysaliteng/swoopdive/releases/tag/v0.11.0) say. The runs show something else too: windows that stand behind cost time, because SwoopDive reads them along, about 0.12 seconds for each look instead of 0.02. Close what you do not need. Only the wording for lessons was changed after these runs.
+All ten with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the three versions are equally quick. About a third of the time is the AI's; the rest is hands, waiting for the pages and reading them ([measured in the paper](docs/paper/swoopdive-paper.pdf)). Where 0.11 is quicker, [its release notes](https://github.com/faysaliteng/swoopdive/releases/tag/v0.11.0) say. The runs show something else too: windows that stand behind cost time, because SwoopDive reads them along, about 0.12 seconds for each look instead of 0.02. Close what you do not need. Only the wording for lessons was changed after these runs.
 
 | Version 0.10.1 | Runs on | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- | --- |
