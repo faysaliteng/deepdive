@@ -195,5 +195,7 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
     override fun setTo(t: Thing, value: Float): Boolean =
         node(t)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value) }) ?: false
 
+    override fun did(line: String, ms: Long) { Desk.watch?.did(line, ms) }
+
     private companion object { const val TYPE_MAGNIFICATION = 6 }
 }

@@ -69,4 +69,15 @@ if adb shell content query --uri content://com.android.contacts/contacts --proje
 job "Clock" auto "do open Clock // done | open"; hasnt "it opens" 'Not done'; shot clock
 job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calculator'; then echo "  ----  this phone has none"; else has "12 times 34" '^end: done=true'; shot calculator; fi
 
+# How fast the hands are: from the look at the screen before a step to its end, as the app measures it. The AI's own time is not in it.
+page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"
+has "ten steps in a row" '^end: done=true'
+for w in click fill; do log | sed -nE "s/^took: ([0-9]+) ms \| $w .*/\1/p" | sort -n | awk -v w="$w" '{ a[NR] = $1 } END { if (NR) printf "  ----  %s: %d ms in the middle, %d to %d ms, %d times\n", w, a[int((NR + 1) / 2)], a[1], a[NR], NR }'; done
+
+# One job from beginning to end as a film, with the box and the pointer in it. Everything in it is made up.
+adb shell input keyevent HOME; sleep 1; adb shell "screenrecord --bit-rate 6000000 --time-limit 120 /sdcard/swoopdive.mp4" & film=$!; sleep 2
+begin "A film" ask "do open $PAGE / fill Full name = Rosa Lind / pick Size = M / on Gift wrap / click Save form / tell The form is saved. Now the card. / drag Milk card > Done box / tell Now the message to Kim. / fill Message = The milk is done, see you at six! / click Send / done Kim got: | The form is saved, the milk is done, and Kim has your message."
+if until_log 90 '^box: ASKING .*SEND'; then sleep 2; order yes > /dev/null; until_log 30 '^end: '; has "the whole job" '^end: done=true'; else no "it asks before it sends"; order stop > /dev/null; fi
+sleep 3; adb shell pkill -INT screenrecord; wait $film; sleep 1; adb pull /sdcard/swoopdive.mp4 "$OUT/film.mp4" > /dev/null && adb shell rm /sdcard/swoopdive.mp4
+
 order close > /dev/null; adb shell input keyevent HOME; echo "$good good, $bad bad. Pictures: $OUT"; [ "$bad" = 0 ]

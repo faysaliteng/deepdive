@@ -26,6 +26,7 @@ class TestStart : ContentProvider() {
             private var last = ""
             override fun shown(s: Shown) { val t = "${s.phase} | ${s.now} | ${s.next} | ${s.told} | ${s.question?.let { "${it.why} ${it.what} [${it.detail}]" } ?: ""}"; if (t != last) { last = t; Log.i(FakeAi.TAG, "box: $t") } }
             override fun ended(o: Outcome) { Log.i(FakeAi.TAG, "end: done=${o.done} stopped=${o.stopped} | ${o.say}") }
+            override fun did(line: String, ms: Long) { Log.i(FakeAi.TAG, "took: $ms ms | $line") }
             override fun picture(jpeg: ByteArray) { Log.i(FakeAi.TAG, "picture: ${jpeg.size} bytes"); FakeAi.picture = jpeg }
         }
         return true

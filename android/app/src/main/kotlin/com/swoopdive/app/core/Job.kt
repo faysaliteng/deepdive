@@ -21,6 +21,8 @@ interface Hands {
     fun insert(text: String): Boolean
     fun press(key: Key): Boolean
     fun setTo(t: Thing, value: Float): Boolean
+    /** Told after every line that was carried out, and how long it took from the look at the screen to its end. */
+    fun did(line: String, ms: Long) {}
 }
 
 data class Outcome(val done: Boolean, val say: String, val stopped: Boolean = false)
@@ -403,7 +405,7 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
                             l.tell != null -> control.tells(l.tell)
                             l.yours != null -> { control.theirs(l.yours.ifEmpty { "Your turn." }); theirs = true }
                             l.end != null -> {}
-                            else -> { acts++; doer.line(l) }
+                            else -> { acts++; val from = System.nanoTime(); doer.line(l); hands.did(covered(l.raw), (System.nanoTime() - from) / 1_000_000) }
                         }
                         n++
                     } catch (e: Fail) { fail = "\"${covered(l.raw)}\": ${e.message}" }

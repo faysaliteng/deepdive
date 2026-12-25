@@ -23,7 +23,7 @@ class Desk(private val s: HandsService) : BoxTalk {
     val working get() = control != null
 
     /** For the test build, which writes down what it sees here. Nobody listens in any other. */
-    interface Watch { fun shown(s: Shown); fun ended(o: Outcome); fun picture(jpeg: ByteArray) }
+    interface Watch { fun shown(s: Shown); fun ended(o: Outcome); fun picture(jpeg: ByteArray); fun did(line: String, ms: Long) {} }
     companion object { var watch: Watch? = null }
 
     fun open() { box.mode(prefs.mode); box.show(); box.listening(false) }
