@@ -15,7 +15,7 @@ const PAGES = {
 
 /** Runs in the page: everything that is not right, in words. */
 function measure() {
-  const bad = []; const R = (e) => e.getBoundingClientRect(); const main = document.querySelector('main') || document.body; const css = (e) => getComputedStyle(e);
+  const bad = []; const once = (f) => { const had = new Map(); return (e) => { let x = had.get(e); if (!x) { x = f(e); had.set(e, x); } return x; }; }; const R = once((e) => e.getBoundingClientRect()); const main = document.querySelector('main') || document.body; const css = once((e) => getComputedStyle(e)); // nothing moves while it measures
   const seen = (e) => { if (!e.checkVisibility || !e.checkVisibility()) return false; const r = R(e); return r.width > 0 && r.height > 0; };
   const nameOf = (e) => { let n = e.id ? `#${e.id}` : `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? `.${e.className.trim().split(/\s+/).join('.')}` : ''}`; if (!e.id) { const p = e.parentElement && e.parentElement.closest('[id]'); if (p) n = `#${p.id} ${n}`; } const t = (e.innerText || e.value || '').trim().slice(0, 28).replace(/\s+/g, ' '); return t ? `${n} “${t}”` : n; };
   if (document.documentElement.scrollWidth > innerWidth) bad.push(`the document scrolls sideways: ${document.documentElement.scrollWidth} in ${innerWidth}`);
@@ -34,7 +34,7 @@ function measure() {
   for (const e of hits) { const r = R(e); if (e.matches('a, .link')) continue; if (r.height < 20 || r.width < 20) bad.push(`${nameOf(e)} is small: ${r.width.toFixed(0)}×${r.height.toFixed(0)}`); }
   for (let i = 0; i < hits.length; i++) for (let j = i + 1; j < hits.length; j++) { const [a, b] = [hits[i], hits[j]]; if (a.contains(b) || b.contains(a)) continue; const [p, q] = [R(a), R(b)]; const dx = Math.max(p.left - q.right, q.left - p.right); const dy = Math.max(p.top - q.bottom, q.top - p.bottom); if (dx < -0.6 && dy < -0.6) bad.push(`${nameOf(a)} and ${nameOf(b)} lie on each other`); else if (!a.matches('a, .link, nav *') && !b.matches('a, .link, nav *') && ((dy < -4 && dx >= 0 && dx < 6) || (dx < -4 && dy >= 0 && dy < 6))) bad.push(`${nameOf(a)} and ${nameOf(b)}: a gap of ${Math.max(dx, dy).toFixed(1)}`); }
   // narrow columns: a word in every line
-  for (const e of all) { if (!e.matches('p, small, label, .list li > div, .tick') || !e.innerText || e.innerText.length < 60) continue; const r = R(e); if (r.width < 130) bad.push(`${nameOf(e)}: a column of only ${r.width.toFixed(0)}`); }
+  for (const e of all) { if (!e.matches('p, small, label, .list li > div, .tick')) continue; const r = R(e); if (r.width < 130 && (e.innerText || '').length >= 60) bad.push(`${nameOf(e)}: a column of only ${r.width.toFixed(0)}`); }
   // direction
   for (const e of all.filter((x) => x.matches('input:not([type="checkbox"]):not([type="date"]):not([type="time"]):not([type="number"]):not([type="url"]):not([type="password"]):not(.keys), textarea, p, strong, small, li > div, .grow, bdi, dd, h3, .files span, .skill-when'))) {
     const t = e.matches('input, textarea') ? e.value : [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(''); const first = /\p{L}/u.exec((t || '').replace(/\u2068[^\u2069]*\u2069/g, '')); if (!first) continue; const from = /[\u0590-\u08ff]/.test(first[0]) ? 'rtl' : 'ltr'; const c = css(e); if (c.direction !== from && c.unicodeBidi !== 'plaintext') bad.push(`${nameOf(e)} does not run the way it is written (${from})`); }
@@ -64,6 +64,16 @@ const told = new Map(); const row = (l, p) => { const n = l.rows.length; return 
 ipcMain.handle('swoopdive', (e, op, p) => { const a = told.get(e.sender.id); return op === 'log' ? row(a.log, p) : op === 'skills' && p.action !== 'get' ? { ok: false, error: 'no' } : a[op] || { ok: true }; });
 const ROLES = ['button', 'textbox', 'combobox', 'checkbox', 'link', 'searchbox', 'spinbutton', 'listbox', 'switch', 'slider'];
 
+/**
+ * Makes the page that wide, with letters that large, and says how wide it really is: it waits until the new width has reached the page, and then two frames more. A width that does not
+ * come within a second is asked for anew by whoever called, from one point beside it, because the window takes a size that it has already for done.
+ */
+async function widen(w, js, wide, letters, inside) {
+  if (w.getContentSize()[0] !== wide || w.webContents.getZoomFactor() !== letters) { w.setContentSize(wide, 680); w.webContents.setZoomFactor(letters); }
+  const real = await js(`new Promise((done) => { const end = Date.now() + 1000; const say = () => done(innerWidth); const look = () => { if (Math.abs(innerWidth - ${inside}) <= 1) { requestAnimationFrame(() => requestAnimationFrame(say)); setTimeout(say, 1000); } else if (Date.now() > end) say(); else setTimeout(look, 4); }; look(); })`);
+  if (Math.abs(real - inside) > 1) { w.setContentSize(wide + 1, 680); await wait(60); } return real;
+}
+
 async function through(jobs, found, n) {
   const w = new BrowserWindow({ width: 1000, height: 680, show: false, frame: false, transparent: true, useContentSize: true, webPreferences: { preload: path.join(__dirname, '..', 'app', 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false, partition: `window-${n}` /* the size of the letters is kept by session */ } }); const js = (t) => w.webContents.executeJavaScript(t);
   for (let j = jobs.shift(); j; j = jobs.shift()) {
@@ -71,8 +81,8 @@ async function through(jobs, found, n) {
     w.webContents.setZoomFactor(1); w.setContentSize(1000, 680); await w.loadFile(path.join(UI, 'index.html'), { query: { os: 'mac', glass: 'clear' } }); if (!w.webContents.debugger.isAttached()) { w.webContents.debugger.attach('1.3'); await w.webContents.debugger.sendCommand('Accessibility.enable'); } for (let i = 0; i < 100 && !(await js('typeof S === "object" && !!S')); i++) await wait(20);
     await js(`window.answers = ${JSON.stringify({ state: answers.state, words: { long } })}; page(${JSON.stringify(page)}); refresh().then(() => 0)`); if (how) { await js(how); await wait(60); }
     for (const [wide, letters] of [[340, 1], [480, 1], [720, 1], [720, 1.3], [1000, 1], [1400, 1]]) {
-      w.setContentSize(wide, 680); w.webContents.setZoomFactor(letters); const inside = Math.round(wide / letters); let bad = []; let real = 0; let same = 0;
-      for (let i = 0; i < 12; i++) { await wait(i ? 120 : 40); real = await js('innerWidth'); if (Math.abs(real - inside) > 1) continue; const now = await js(`document.querySelector('main').scrollTop = 0; (${measure})()`); same = String(now) === String(bad) ? same + 1 : 0; bad = now; if (!bad.length || same === 3) break; } // a slow computer: again, until all has settled
+      const inside = Math.round(wide / letters); let bad = []; let real = 0; let same = 0;
+      for (let i = 0; i < 20; i++) { real = await widen(w, js, wide, letters, inside); if (Math.abs(real - inside) > 1) continue; let now; [real, now] = await js(`document.querySelector('main').scrollTop = 0; [innerWidth, (${measure})()]`); if (Math.abs(real - inside) > 1) continue; same = String(now) === String(bad) ? same + 1 : 0; bad = now; if (!bad.length || same === 3) break; await wait(120); } // a slow computer: again, until all has settled
       if (inside < 620 && page === 'history') bad.push(...await js(`(${list})()`));
       if (wide === 340 || wide === 1000) { const { nodes } = await w.webContents.debugger.sendCommand('Accessibility.getFullAXTree'); for (const n of nodes) if (!n.ignored && ROLES.includes((n.role || {}).value) && !((n.name || {}).value || '').trim()) bad.push(`a ${n.role.value} has no name`); }
       found.push({ lang, much, page, kind, wide, letters, real, bad: [...new Set(bad)] }); if (shots) fs.writeFileSync(path.join(shots, `${page}${kind ? `-${kind}` : ''}-${wide}-${letters * 100}-${lang}-${much}.png`), (await w.webContents.capturePage()).toPNG());
