@@ -981,6 +981,74 @@ func (s *Screen) one(h *held, f Ref) (*Node, bool) {
 	return n, true
 }
 
+// closedList: the entries of a list that is folded up all stand at the place of its field. What is there is the field.
+func (s *Screen) closedList(h *held, n *Node) *Node {
+	if n.role != "menu item" && n.role != "menu" && n.role != "list item" && n.role != "list box" {
+		return nil
+	}
+	b, err := a11yBus()
+	if err != nil {
+		return nil
+	}
+	for k, at := 0, n.ref; k < 4; k++ {
+		v, err := b.Get(300*time.Millisecond, at.bus, at.path, aAcc, "Parent")
+		if err != nil {
+			return nil
+		}
+		if at = refOf(v); at.path == "" {
+			return nil
+		}
+		if up, ok := s.one(h, at); !ok {
+			return nil
+		} else if up.role == "combo box" {
+			if has(up.state, sExpanded) {
+				return nil
+			}
+			return up
+		}
+	}
+	return nil
+}
+
+// lastSeen is the smallest control at a point in the newest look at this program, asked again whether it is still there. Chromium's open lists
+// and all of Firefox's menus are windows of their own that answer no question about a point.
+func (s *Screen) lastSeen(w Win, x, y int) (*Node, [2]int) {
+	snapLock.Lock()
+	var h *held
+	for i := len(snapOrder) - 1; i >= 0 && h == nil; i-- {
+		if t := snaps[snapOrder[i]]; t != nil && len(t.nodes) > 0 {
+			h = t
+		}
+	}
+	snapLock.Unlock()
+	if h == nil || h.win.Pid != w.Pid {
+		return nil, [2]int{}
+	}
+	var best *Node
+	for _, n := range h.nodes {
+		if n.up != nil && n.has && has(n.state, sShowing) && n.box.W > 0 && n.box.Has(x, y) && (best == nil || n.box.W*n.box.H <= best.box.W*best.box.H) {
+			best = n
+		}
+	}
+	if best == nil {
+		return nil, [2]int{}
+	}
+	for up := best; up != nil && !clickable(best.role); up = up.up { // the words on an entry are the entry
+		if clickable(up.role) && up.has && up.box.W*up.box.H <= best.box.W*best.box.H*8 {
+			best = up
+		}
+	}
+	n, ok := s.one(h, best.ref)
+	if !ok || !n.has || !has(n.state, sShowing) {
+		return nil, [2]int{}
+	}
+	shift := [2]int{best.box.X - n.box.X, best.box.Y - n.box.Y}
+	if h.coord != 1 && (abs(shift[0]-h.shift[0]) > 2 || abs(shift[1]-h.shift[1]) > 2) { // it is somewhere else by now
+		return nil, [2]int{}
+	}
+	return n, shift
+}
+
 func (s *Screen) hit(r D) D {
 	x, y := int(num(r, "x", 0)), int(num(r, "y", 0))
 	w, ok := s.winAt(x, y)
@@ -1063,6 +1131,15 @@ func (s *Screen) hit(r D) D {
 		}
 		if up.has && n.has && up.box.W*up.box.H > n.box.W*n.box.H*3 {
 			break
+		}
+	}
+	if box := s.closedList(h, n); box != nil {
+		n = box
+	}
+	if !clickable(n.role) && (n.ref == best.ref || !n.has || n.box.W*n.box.H > 40000) { // the program knows no more than its window there: the last look may know
+		if m, shift := s.lastSeen(w, x, y); m != nil && (!n.has || m.box.W*m.box.H < n.box.W*n.box.H) {
+			n, sh = m, shift
+			h.shift = shift
 		}
 	}
 	h.refs = []Ref{n.ref}

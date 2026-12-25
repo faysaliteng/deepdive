@@ -1,8 +1,8 @@
 package main
 
 import (
+	"github.com/dlclark/regexp2"
 	"math"
-	"regexp"
 	"slices"
 	"sort"
 	"sync"
@@ -30,7 +30,7 @@ type reflexState struct {
 	color                     []int
 	like                      *Thing
 	area                      Rect
-	never                     *regexp.Regexp
+	never                     *regexp2.Regexp
 	mask                      []byte
 	lags                      []int
 	spots                     [][]int
@@ -61,6 +61,23 @@ func reactEnd(why string) {
 	}
 }
 
+// neverOf reads the words that no reflex may click (src/gate.js). They look ahead and behind, which Go's own expressions cannot; this reader is a
+// port of the one the helper for Windows uses, so both read them alike.
+func neverOf(words string) *regexp2.Regexp {
+	e, err := regexp2.Compile(words, regexp2.IgnoreCase)
+	if err != nil {
+		fail("bad_never", "the words to stay away from could not be read")
+	}
+	e.MatchTimeout = 200 * time.Millisecond
+	return e
+}
+
+// isNever: what could not be judged in time counts as one of them.
+func isNever(e *regexp2.Regexp, name string) bool {
+	ok, err := e.MatchString(name)
+	return ok || err != nil
+}
+
 func (s *Screen) reactStart(r D) D {
 	reactEnd("a new one began")
 	f := &reflexState{on: true, change: str(r, "to") == "change", combo: str(r, "combo"), lead: clamp(num(r, "lead", leadMs), -50, 200), dots: s.unit(), grain: 1}
@@ -75,11 +92,7 @@ func (s *Screen) reactStart(r D) D {
 		fail("bad_request", "a reflex needs a place, or a color")
 	}
 	if n := str(r, "never"); n != "" {
-		e, err := regexp.Compile("(?i)" + n)
-		if err != nil {
-			fail("bad_never", "the words to stay away from could not be read")
-		}
-		f.never = e
+		f.never = neverOf(n)
 	}
 	if keys { // a key that this keyboard does not have is told now, not in the moment it is needed
 		s.combo(f.combo)
@@ -451,7 +464,7 @@ func (s *Screen) reflexAct(f *reflexState, x, y, vx, vy, shown, since float64) s
 			return "another window lies over that place"
 		}
 		if f.never != nil {
-			if n := s.nameAt(px, py); n != "" && f.never.MatchString(n) {
+			if n := s.nameAt(px, py); n != "" && isNever(f.never, n) {
 				return "there is \"" + clip(n, 60) + "\" at that place now"
 			}
 		}
