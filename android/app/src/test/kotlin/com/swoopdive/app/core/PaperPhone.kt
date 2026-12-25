@@ -54,6 +54,7 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     /** Asked itself, the field knows at once that it has the keyboard. */
     var honest = false
     override fun typesInto(t: Thing) = honest && focus != null && page!!.keys[t.node] == focus
+    override fun textOf(t: Thing) = if (honest) page!!.keys[t.node]?.let { texts[it] ?: "" } else null
     override fun replace(text: String): Boolean { val f = focus ?: return false; did += "replace"; texts[f] = text; return true }
     override fun roll(s: Scroller, way: Way): Boolean { did += "roll $way"; top = if (way == Way.DOWN) minOf(maxOf(0, rows), top + 6) else maxOf(0, top - 6); return true }
     override fun setText(t: Thing, text: String): Boolean { did += "write ${t.name}"; val w = page!!.write[t.node] ?: return false; if (lag == 0) w(text) else { late += { w(text) }; wait = lag }; return true }

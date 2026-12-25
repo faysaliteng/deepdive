@@ -165,7 +165,8 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
         try { return timed("write") { put(n, text) } } finally { pointer.writes(false) }
     }
 
-    override fun typesInto(t: Thing): Boolean = node(t)?.let { it.refresh() && it.isFocused } ?: false
+    override fun typesInto(t: Thing): Boolean = timed("ask") { node(t)?.let { it.refresh() && it.isFocused } ?: false }
+    override fun textOf(t: Thing): String? = timed("ask") { node(t)?.takeIf { it.refresh() && !it.isPassword }?.let { if (it.isShowingHintText) "" else it.text?.toString() ?: "" } }
 
     override fun insert(text: String): Boolean {
         pointer.writes(true)

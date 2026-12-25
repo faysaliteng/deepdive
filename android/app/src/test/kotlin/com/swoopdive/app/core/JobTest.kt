@@ -81,6 +81,14 @@ class JobTest {
     @Test(timeout = 20000) fun `a phone that names the field from before for a moment`() {
         phone.slowFocus = 5; assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)
     }
+    @Test(timeout = 30000) fun `an app that is only just starting and answers slowly is waited for`() {
+        var looks = 0; val p = PaperPhone(mapOf<String, Pair<String, Page.() -> Unit>>("Shop" to ("com.example.shop" to { if (looks > 5) button("Add") { saved = "added" } else text("Loading") })))
+        p.onRead = { if (p.app == "Shop" && ++looks in 2..5) Thread.sleep(1100) }
+        assertTrue(Job("x", p, ScriptAi("open Shop\nclick Add\ndone Add | Done."), rules, Control(Mode.AUTO)).run().done); assertEquals("added", saved)
+    }
+    @Test(timeout = 20000) fun `a name that is not there is said soon`() {
+        val from = System.nanoTime(); val ai = ScriptAi("open Contacts\nclick Nowhere", "stop It is not there."); assertFalse(run("x", ai).done); val ms = (System.nanoTime() - from) / 1_000_000; assertTrue("$ms ms", ms < 5000)
+    }
     @Test(timeout = 20000) fun `a field that says itself that it has the keyboard is not waited for`() {
         phone.slowFocus = 400; phone.honest = true; val from = System.nanoTime()
         assertTrue(run("Save Kim", ScriptAi("open Contacts\nfill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")).done); assertEquals("Kim 1", saved)

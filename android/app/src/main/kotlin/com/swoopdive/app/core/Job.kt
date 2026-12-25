@@ -19,6 +19,8 @@ interface Hands {
     fun setText(t: Thing, text: String): Boolean
     /** Does the keyboard write into this field now? Asked of the app itself; what the last look said may be a moment old. */
     fun typesInto(t: Thing): Boolean
+    /** What stands in this field now, asked of the app itself. null: the field is gone, or it is a password. */
+    fun textOf(t: Thing): String?
     /** Where the keyboard writes. */
     fun insert(text: String): Boolean
     /** Puts this text into the field that has the keyboard, in place of everything that stands in it. */
@@ -107,13 +109,16 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     /** Waits for the name, then looks for it further down and further up. */
     private fun find(name: String, want: Want): Pair<Screen, Thing> {
         val field = want == Want.FIELD
-        val from = System.nanoTime(); var s: Screen; var last = ""; var changed = from
+        val from = System.nanoTime(); var s: Screen; var last = ""; var waited = 0L; var still = 0L
+        fun ms(since: Long) = (System.nanoTime() - since) / 1_000_000
         while (true) {
-            hands.calm(600); s = guarded(screen())
+            val a = System.nanoTime(); hands.calm(600); val calm = ms(a); val b = System.nanoTime(); s = guarded(screen())
             hit(s, name, want)?.let { return whole(s, it, name, want) }
-            val t = System.nanoTime(); if (s.print != last) { last = s.print; changed = t }
+            // An app that is only just starting answers slowly, and what it says is old by then. Its time is not counted, only ours.
+            val mine = calm + minOf(ms(b), LOOK_MS) + 120; waited += mine
+            if (s.print != last) { last = s.print; still = 0 } else still += mine
             // A page may still be on its way. One that stands still and goes on further down is looked through sooner.
-            if (t - from > WAIT_MS * 1_000_000L || s.main != null && t - changed > CALM_MS * 1_000_000L) break
+            if (waited > WAIT_MS || s.main != null && still > CALM_MS || ms(from) > MOST_MS) break
             control.nap(120)
         }
         for (down in listOf(true, false)) for (i in 1..12) {
@@ -177,15 +182,23 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         if (!t.field && c.aim is Aim.Name) throw Fail("${t.line} is no field")
         val text = c.text.trimEnd('\n'); val enter = c.text.endsWith("\n") && c.text.isNotBlank()
         allowed(rules.type(t, text, given()), p.screen)
-        if (!t.focused) { if (!hands.tap(p.x, p.y, 0, 1)) throw Fail("the phone did not take the click"); hands.calm(500) } else hands.point(p.x, p.y)
-        var s = guarded(screen()); t.let { was -> val (now, field2) = opened(c.aim, was, p, s); s = now; t = field2 }
-        allowed(rules.type(t, text, given()), s)
+        if (!t.focused || !hands.typesInto(t)) { if (!hands.tap(p.x, p.y, 0, 1)) throw Fail("the phone did not take the click"); hands.calm(500) } else hands.point(p.x, p.y)
+        // Mostly the field that was pressed says itself that it has the keyboard now. Only if not, the whole screen is read again.
+        if (!hands.typesInto(t)) { val (now, other) = opened(c.aim, t, p, guarded(screen())); t = other; allowed(rules.type(t, text, given()), now) }
         val said = t.name
         // The field that was written into, not the one the phone names as having the keyboard: that may still be the one from before.
         val into = t
-        fun now(): Thing? { s = screen(); val all = s.things.filter { it.field }; return all.firstOrNull { same(it, into) } ?: all.filter { it.window == into.window && it.name == said && said.isNotEmpty() }.singleOrNull() ?: s.focus ?: all.firstOrNull { it.name == said } }
+        fun now(): Thing? { val s = screen(); val all = s.things.filter { it.field }; return all.firstOrNull { same(it, into) } ?: all.filter { it.window == into.window && it.name == said && said.isNotEmpty() }.singleOrNull() ?: s.focus ?: all.firstOrNull { it.name == said } }
         // A page in a browser takes the text at once and says so only a moment later. Who writes again too early has it there twice.
-        fun settled(): Thing? { val end = System.nanoTime() + 1_000_000_000L; while (true) { val v = now(); if (right(v, text) || System.nanoTime() > end) return v; control.nap(50) } }
+        fun settled(): Thing? {
+            val end = System.nanoTime() + 1_000_000_000L
+            while (true) {
+                val own = hands.textOf(into); val v = if (own != null) into.copy(value = own) else now()
+                if (right(v, text)) return v
+                if (System.nanoTime() > end) return if (own != null) now() else v
+                control.nap(50)
+            }
+        }
         var ok = hands.setText(t, text); var v = settled()
         if (!right(v, text)) { val again = hands.replace(text); if (again) v = settled(); ok = ok || again }
         if (!ok) throw Fail("the field \"$said\" takes no text")
@@ -312,8 +325,11 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     }
 
     companion object {
-        const val WAIT_MS = 2500
-        const val CALM_MS = 700
+        const val WAIT_MS = 2500L
+        const val CALM_MS = 600L
+        /** So much of one look counts as waiting. */
+        const val LOOK_MS = 250L
+        const val MOST_MS = 45_000L
         const val LOCKED = "the phone is locked, and only the person unlocks it"
         private val TOTAL = Regex("total|summe|gesamt|amount|montant|importe|totale|итого|toplam|कुल|মোট|المجموع|合计|合計|합계", RegexOption.IGNORE_CASE)
 
