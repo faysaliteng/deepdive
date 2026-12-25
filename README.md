@@ -42,14 +42,14 @@ also where they win. It is also the computer use of [Akron Code](https://github.
 Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
 
 **Status: early.** Both systems are used for real jobs. macOS: by hand on a Mac. Windows: on GitHub's Windows Server 2022 and 2025
-machines, where every change runs 41 checks in real apps, and on Windows 11 in a virtual machine (ARM). Not yet on a Windows 10 PC, nor on a
+machines, where every change runs 43 checks in real apps, and on Windows 11 in a virtual machine (ARM). Not yet on a Windows 10 PC, nor on a
 Windows 11 computer without a virtual machine. It does one job at a time, and it can make mistakes, so stay near the screen while it runs.
 
 ## See it work
 
 ### On a Mac
 
-**The floating bar.** Three orders are typed into it: open a mail, say what it is about, write an answer. When a job begins, the bar glides to the right side and tells every step; then it comes back with the result, or with a question: the answer is written, and it goes out only after your yes. SwoopDive works with its own pointer, and the Mac's own arrow stays free.
+**The floating bar.** Three orders go into it: open a mail, say what it is about, write an answer. When a job begins, the bar glides to the right side and tells every step; then it comes back with the result, or with a question: the answer is written, and it goes out only after your yes. SwoopDive works with its own pointer, and the Mac's own arrow stays free.
 Part of one run with version 0.10.1 and Claude Sonnet 5.6, in real time. The mail page and the people in it are made up.
 
 ![The floating bar: an order is written into it, it glides to the right side, tells each step, and comes back with the result and a question](assets/demo-bar.webp)
@@ -107,7 +107,7 @@ This one is shown four times faster; its clock is not.
 
 ### Whole talks, with corrections in the middle
 
-One order after the other in the bar, "Ask first" on; typed, but for Hindi and Bengali. Version 0.10.1 on a Mac (M4) with Claude Sonnet 5.6 on a Claude plan, one filmed run each on 25 December 2026. The mail page, the
+One order after the other in the bar, "Ask first" on. A test program gave the orders as text, those in Hindi and Bengali as a speech model had heard them. Version 0.10.1 on a Mac (M4) with Claude Sonnet 5.6 on a Claude plan, one filmed run each on 25 December 2026. The mail page, the
 chat, the shop, the people and the card were made up for the test; Blender and LibreOffice are the real programs. We wrote the tests ourselves. The films are on [swoopdive.com](https://swoopdive.com).
 
 | The talk | Checks | Time, all orders |
@@ -121,11 +121,25 @@ chat, the shop, the people and the card were made up for the test; Blender and L
 These are the runs after repairs. Earlier ones had real faults: a mail that went out before anybody had said so, a card number that was misheard and put right by guessing, shapes that were not drawn.
 
 The Hindi and Bengali orders were spoken by a computer voice. SwoopDive's own speech model turned them into text before the run, and the run got them as they were heard, with the mistakes. Of the card's 16 digits
-it had heard 18 in Hindi and 14 in Bengali: it did not enter them and asked again. That second time the card was typed, like the sign-in and the addresses of the pages. Spoken, before the last repairs: 25 of 26 and 23 of 27. Typed: 25 of 25 in 163 s and 26 of 26 in 171 s.
+it had heard 18 in Hindi and 14 in Bengali: it did not enter them and asked again. That second time the card came as correct text, like the sign-in and the addresses of the pages. Spoken, before the last repairs: 25 of 26 and 23 of 27. Given as text: 25 of 25 in 163 s and 26 of 26 in 171 s.
+
+### Ninety jobs, one by one
+
+Mail, chats, shops, forms, tables, drawings, repairs, in 22 languages, also jobs where the right thing is to ask or to stop: on 25 December 2026 we ran 90 of them with version 0.10.1 and Claude Sonnet 5.6 on a Mac. **At the very first try 79 of 90 were right. After repairs, in the newest round of each, 87 of 90.**
+The second number is kinder than the first, because the jobs that had missed got another chance. Of 20 jobs that were never used for a repair, 17 of 19 were right before the repairs and 18 of 20 after them. We wrote the jobs, the made-up pages and the checks ourselves.
+[Every job with its result, its time and the three that are still wrong](docs/scenarios.md), and [the films](https://swoopdive.com/scenarios.html).
 
 ### On Windows
 
-Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes
+**Whole talks on Windows 11,** in a virtual machine (ARM) on a Mac, version 0.10.1 with Claude Sonnet 5.6; Claude Code ran on the Mac beside it. A test program gave the orders. One filmed run each on 25 December 2026, after repairs:
+
+| The talk | Checks | Time, all orders |
+| --- | --- | --- |
+| **Mail**, the same talk as on the Mac | 18 of 18 | 220 s |
+| **Seven invoices** from a page into a list in Notepad | 7 of 7 | 75 s |
+| **A poster in Paint**, with a change of mind | 5 of 5 | 116 s |
+
+The films are on [swoopdive.com](https://swoopdive.com/windows.html). The next ones are older. Claude Opus 5.6 does these on a rented Windows Server 2025 machine without a graphics card. Its commands went there and back through GitHub, which takes
 several seconds each, so **this clock counts only the time SwoopDive worked**, and the waiting between commands is cut out. It cannot be compared
 with the Mac's clock above. The film is a second try: in the first, Kdenlive itself crashed.
 
@@ -186,6 +200,7 @@ Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. C
 | --- | --- | --- | --- | --- | --- |
 | Claude Sonnet 5.6 (25 December, the state that was published) | a Claude plan, through Claude Code | f100-12140662 | 30 of 30 | 165.7 s | 0 |
 | Claude Sonnet 5.6 (25 December, some hours before) | a Claude plan, through Claude Code | f100-12140662 | 30 of 30 | 173.9 s | 0 |
+| Claude Sonnet 5.6, on Windows 11 in a virtual machine, in Edge (25 December) | a Claude plan, through Claude Code on the Mac beside it | f100-12140662 | 30 of 30 | 209.9 s | 0 |
 | GPT-6.2 Sol | a ChatGPT plan, through Codex | f100-12140662 | 30 of 30 | 193 s | 0 |
 | Grok 4.7 | a Grok plan, through Grok Build | f100-12140662 | 30 of 30 | 182.1 s | 1 |
 | GPT-6 Luna | a ChatGPT plan, through Codex | f100-12140662 | 27 of 30 | 618.3 s | 41 |
