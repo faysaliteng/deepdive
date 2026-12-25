@@ -89,3 +89,12 @@ test('emergency: the number for the user to call is only shown, in their languag
 test('emergency: it is there in every language the voices speak, and always says that a machine calls', () => {
   for (const l of [...SPEAKS, 'bn', 'zh']) { const w = WORDS[l]; assert.ok(w, l); for (const k of ['ok', 'any', 'loud', 'call', 'again', 'address', 'glad']) assert.ok(w[k], `${l} ${k}`); assert.ok(w.self.includes('{n}'), l); const t = theText({ lang: l, name: 'Meera', text: '', address: 'X 1', helpers: '' }); assert.ok(t.includes('Meera') && !/[{}]/.test(t), t); assert.strictEqual(means(w.fine), 'fine', `${l}: ${w.fine}`); assert.strictEqual(means(w.help), 'help', `${l}: ${w.help}`); } assert.ok(theText({ lang: 'en', name: 'Meera', text: 'My heart is weak.', address: '', helpers: '' }).startsWith('This is an automatic call.'));
 });
+
+test('hands: beside the person the message is written although another app is in front; without that, nothing is typed into a strange window', async () => {
+  const { createHands } = require('../app/lib/hands'); const help = require('./helpers/chat'); const sleep = async () => {};
+  for (const [beside, ok] of [[true, true], [false, false]]) {
+    const w = help.world({ chats: { 'Mr. Weber': ['Hello'], Priya: ['Hi'] } }); const agent = w.agent(); agent.native.activate = async () => ({ ok: true, ...(beside ? { beside: true } : {}) }); agent.native.front = async () => ({ front: { name: 'SwoopDive' } });
+    const h = createHands({ core: help.core, make: () => agent, sleep }); const r = await h.write({ app: 'Safari', page: '127.0.0.1:4791' }, { name: 'Mr. Weber' }, 'Please come.');
+    assert.strictEqual(r.ok, ok, JSON.stringify(r)); assert.deepStrictEqual(w.sent, ok ? [['Mr. Weber', 'Please come.']] : []); assert.strictEqual(w.field, ''); if (!ok) assert.match(r.why, /not in front/);
+  }
+});

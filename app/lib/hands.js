@@ -10,7 +10,7 @@ const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unr
 /** @param {object} o { core, make: () → an agent, sleep?, now?, open?(url) } */
 function createHands({ core, make, sleep = wait, now = Date.now, open = null }) {
   const { rowOf, openChat, callState, calls, text, isField, finds, under, named } = core.people; const { hostOf } = core.fence;
-  let agent = null; let line = Promise.resolve(); const the = () => agent || (agent = make());
+  let agent = null; let beside = ''; let line = Promise.resolve(); const the = () => agent || (agent = make());
   /** One thing at a time: what is pressed belongs to the last look. */
   const one = (f) => { const r = line.then(f, f); line = r.catch(() => {}); return r; };
   const no = (why) => ({ ok: false, why });
@@ -24,7 +24,7 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
   const press = async (el, how = 'press') => { await the().act(el.id, { action: how }); };
   /** The app in front, and the right page in it. */
   async function front(place) {
-    const n = the().native; if (n.activate) { try { await n.activate(place.app, { waitMs: 3000 }); } catch (_) { return no(`${place.app} cannot be brought to the front`); } } await sleep(250);
+    const n = the().native; if (n.activate) { try { const a = await n.activate(place.app, { waitMs: 3000 }); beside = a && a.beside ? place.app : ''; } catch (_) { return no(`${place.app} cannot be brought to the front`); } } await sleep(250);
     let v = await see(place); if (v.ok || !place.page) return v; if (!core.gate.isBrowser({ name: place.app })) return v;
     const key = process.platform === 'darwin' ? 'cmd' : 'ctrl'; await n.key({ combo: `${key}+t` }); await sleep(400); await n.key({ combo: `${key}+l` }); await sleep(200); await n.type({ text: place.page }); await n.key({ combo: 'return' });
     for (const t0 = now(); now() - t0 < 15000;) { await sleep(500); v = await see(place); if (v.ok && v.elements.length > 8) return v; } return v;
@@ -39,7 +39,8 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null }) 
     const find = v.elements.find((e) => isField(e) && finds(e) && e.frame.y > under(v.elements) && !/address|url/i.test(text(e))); if (!find) return { ...no(`no chat with ${person.name} was found in ${place.page || place.app}`), others };
     try { await press(find, 'click'); await sleep(200); await the().native.type({ text: person.name }); } catch (_) { return no('the field to search in did not take the name'); } await sleep(1200); v = await see(place); r = await all(); return r || { ...no(`no chat with ${person.name} was found in ${place.page || place.app}`), others };
   }
-  const inFront = async (place) => { const n = the().native; if (!n.front) return true; try { const f = await n.front(); const name = ((f && f.front) || f || {}).name || ''; return !name || core.fence.same(name, place.app); } catch (_) { return false; } };
+  /** Beside the person the keys go to that app itself, whichever one is in front. */
+  const inFront = async (place) => { const n = the().native; if (!n.front || beside === place.app) return true; try { const f = await n.front(); const name = ((f && f.front) || f || {}).name || ''; return !name || core.fence.same(name, place.app); } catch (_) { return false; } };
   /** Writes this text to this person and sends it. */
   async function write(place, person, words) {
     const r = await chat(place, person); if (!r.ok) return r; const one1 = String(words).replace(/\s*\n+\s*/g, ' ').trim();
