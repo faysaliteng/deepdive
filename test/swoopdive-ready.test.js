@@ -1,0 +1,79 @@
+'use strict';
+require('./helpers/seal');
+/** What is made ready for later in the hands themselves, a thing that is followed, and what ends when something was heard. */
+const test = require('node:test'); const assert = require('node:assert'); const { computer, button, until, tick } = require('./helpers/computer'); const { readLine } = require('../src/hand-lines');
+const beats = (pc) => pc.calls.filter((c) => ['click', 'key'].includes(c[0])).map((c) => c[1].combo || `${c[1].x},${c[1].y}`);
+
+test('ready: a click and a key are checked when they are made ready, nothing is done; `fire` does them at once', async () => {
+  const pc = computer({ controls: [button('Halt', 100, 100), button('Other', 300, 100)] }); await pc.begin('Listen and press Halt'); const r = await pc.do('react', { when: 'armed', arm: 'a1', name: 'Halt' }); assert.ok(r.ok, r.reason); assert.ok((await pc.do('react', { when: 'armed', arm: 'a2', combo: 'space' })).ok); assert.deepStrictEqual(beats(pc), []);
+  assert.ok((await pc.loop.fire('a1')).ok); assert.ok((await pc.loop.fire('a2')).ok); assert.deepStrictEqual(beats(pc), ['100,100', 'space']); assert.strictEqual(await pc.loop.fire('a9'), null); await pc.end(); assert.strictEqual(await pc.loop.fire('a1'), null, 'not after the job');
+});
+
+test('ready: what a person would be asked about is never made ready, and neither is a shortcut or Return', async () => {
+  const pc = computer({ controls: [button('Delete account', 100, 100), button('Place order', 300, 100), button('Send', 200, 300)] }); await pc.begin('Do what the voice says'); for (const name of ['Delete account', 'Place order']) { const r = await pc.do('react', { when: 'armed', arm: name, name }); assert.ok(!r.ok, name); assert.strictEqual(await pc.loop.fire(name), null); }
+  for (const combo of ['return', 'cmd+q', 'delete']) assert.ok(!(await pc.do('react', { when: 'armed', arm: 'k', combo })).ok, combo); assert.deepStrictEqual(beats(pc), []); await pc.end();
+});
+
+test('ready: when another thing or another program is there by then, it is not done blindly but like any other step', async () => {
+  const pc = computer({ controls: [button('Halt', 100, 100)] }); await pc.begin('Listen'); assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', name: 'Halt' })).ok); pc.controls[0].label = 'Pay now'; assert.strictEqual(await pc.loop.fire('a1'), null); pc.controls[0].label = 'Halt'; pc.front = { name: 'Else', bundleId: 'com.else', pid: 9 }; assert.strictEqual(await pc.loop.fire('a1'), null); assert.deepStrictEqual(beats(pc), []); await pc.end();
+});
+
+test('heard: a wait that was asked for ends where it is, and so does a reflex; the job goes on', async () => {
+  let cut = false; const react = { start: async () => ({ ok: true }), status: async () => ({ ok: true, on: true, done: 1, spots: [[5, 5]] }), stop: async () => ({ ok: true, on: false, done: 1 }) }; const pc = computer({ controls: [button('Next', 100, 100)], native: { react }, onSleep: (c, t) => { c.still = 0; if (cut && t > cut) { cut = false; c.loop.cut(); } } }); await pc.begin('Listen');
+  for (const [name, args] of [['wait', { ms: 20000, full: true }], ['wait', { text: 'Never there', ms: 9000 }], ['react', { color: 'blue', times: 5, ms: 30000 }]]) { const t = pc.now(); cut = t + 700; await pc.do(name, args); assert.ok(pc.now() - t < 2500, `${name} ${pc.now() - t}`); } assert.ok((await pc.do('click', { name: 'Next' })).ok); await pc.end();
+});
+
+/** Following: the helper is made up; `x.on`: the pointer is on the thing. */
+function chase() { const x = { on: false, begun: [], spot: [300, 200], stops: 0 }; x.react = { start: async (o) => { x.begun.push(o); if (!o.keep) x.on = true; return { ok: true }; }, status: async () => ({ ok: true, on: x.on, done: x.done || 0, why: x.on ? '' : 'done', spots: [[...x.spot, 1]] }), stop: async () => { x.on = false; x.stops++; return { ok: true, on: false, why: 'stopped', done: 0, spots: [] }; } }; return x; }
+test('follow: the pointer stays on a thing beside what comes next; a key leaves it there, a click ends it, and so does the end of the job', async () => {
+  const x = chase(); const pc = computer({ controls: [button('Next', 100, 100)], native: { react: x.react } }); await pc.begin('Hold the brush on the ball'); const r = await pc.do('react', { when: 'follow', x: 300, y: 200, press: true, ms: 60000 }); assert.ok(r.ok, r.reason); assert.match(r.note, /with the button held/); assert.deepStrictEqual([x.begun[0].to, x.begun[0].hold, x.begun[0].x, x.begun[0].y], ['follow', true, 300, 200]); assert.ok(x.on); assert.ok((await pc.do('key', { combo: 'space' })).ok); assert.ok(x.on);
+  assert.ok((await pc.do('click', { name: 'Next' })).ok); assert.ok(!x.on && x.stops === 1); await pc.do('react', { when: 'follow', x: 300, y: 200, ms: 60000 }); assert.ok(x.on); await pc.end(); await until(() => !x.on); assert.ok(!x.on, 'the button is let go of');
+});
+
+test('follow: a thing is kept in view while its moment is waited for; then the pointer goes to where it is by then; one that comes to rest is clicked', async () => {
+  const x = chase(); const pc = computer({ native: { react: x.react } }); await pc.begin('Follow whom the voice names'); assert.ok((await pc.do('react', { when: 'armed', does: 'follow', arm: 'a4', x: 300, y: 200, press: true, ms: 60000 })).ok); assert.strictEqual(x.begun[0].keep, 'a4'); assert.ok(!x.on); assert.ok((await pc.loop.fire('a4')).ok); assert.deepStrictEqual([x.begun[1].use, x.begun[1].hold, x.on], ['a4', true, true]);
+  const w = pc.do('react', { when: 'follow', x: 300, y: 200, rest: true, ms: 60000 }); for (let i = 0; i < 50; i++) await tick(); x.done = 1; x.spot = [420, 260]; x.on = false; const r = await w; assert.ok(r.ok, r.reason); assert.match(r.note, /Clicked it at 420 260/); await pc.end();
+});
+
+test('follow: on Windows it says that it is not there yet, and the line is read as it is written', async () => {
+  const pc = computer({ native: { react: chase().react }, deps: { platform: 'win32' } }); await pc.begin('Follow it'); const r = await pc.do('react', { when: 'follow', x: 1, y: 2, press: true }); assert.ok(!r.ok); assert.match(r.reason, /only on a Mac/); await pc.end();
+  const s = (l) => readLine(l).steps[0]; assert.deepStrictEqual(s('follow 320 200 hold 8 s'), { action: 'react', when: 'follow', x: 320, y: 200, press: true, ms: 8000 }); assert.deepStrictEqual(s('follow 320 200 click'), { action: 'react', when: 'follow', x: 320, y: 200, rest: true, ms: 60000 }); assert.strictEqual(readLine('follow the car'), null); const w = readLine('when heard the left one: follow 3 4 hold'); assert.strictEqual(w.steps[0].does, 'follow'); assert.ok(w.when.quick); assert.ok(!readLine('when heard it: follow 3 4 click').when.quick);
+});
+
+/** Places that are watched beside other work: the helper is made up; `x.tell`: something came to stand there. */
+function lookouts() { const x = { rules: new Map(), cleared: 0, done: [], n: 0 }; x.spots = { set: async (o) => { x.rules.set(o.id, o); return { ok: true }; }, clear: async () => { x.cleared++; x.rules.clear(); return { ok: true }; }, status: async (after) => ({ ok: true, on: x.rules.size, done: x.done.filter((d) => d.n > after) }) }; x.tell = (id, ok = true, why = '') => x.done.push({ id, ok, why, n: ++x.n, lagMs: 12, at: 1000 }); return x; }
+test('watched places: several at once, checked when they are made ready; what went off is told once, and all of it ends with the job', async () => {
+  const x = lookouts(); const pc = computer({ controls: [button('Go', 100, 100), button('Delete account', 300, 100)], native: { spots: x.spots } }); await pc.begin('Press the keys as the lights come on'); assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', combo: 'a', x2: 50, y2: 60, times: 1000 })).ok); assert.ok((await pc.do('react', { when: 'armed', arm: 'a2', name: 'Go', x2: 70, y2: 60, times: 1, color: 'green' })).ok); const [a, b] = [x.rules.get('a1'), x.rules.get('a2')]; assert.deepStrictEqual([a.combo, a.x, a.y, a.times], ['a', 50, 60, 1000]); assert.deepStrictEqual([b.x2, b.y2, b.combo], [100, 100, undefined]); assert.ok(b.color.length === 3 && b.never);
+  assert.ok(!(await pc.do('react', { when: 'armed', arm: 'a3', name: 'Delete account', x2: 70, y2: 60, times: 1 })).ok); assert.ok(!x.rules.has('a3')); assert.ok(!(await pc.do('react', { when: 'armed', arm: 'a4', combo: 'cmd+q', x2: 70, y2: 60, times: 1 })).ok); x.tell('a1'); x.tell('a1'); let got = []; await until(() => { got = got.concat(pc.loop.wentOff()); return got.length === 2; }); assert.deepStrictEqual(got.map((g) => [g.what, g.at, g.ok]), [['key a', '50 60', true], ['key a', '50 60', true]]); assert.deepStrictEqual(pc.loop.wentOff(), []);
+  await pc.end(); await until(() => x.cleared); assert.ok(x.cleared && !x.rules.size); assert.deepStrictEqual(pc.loop.wentOff(), []);
+});
+
+test('watched places: the lines as they are written, and what cannot be made ready like that', () => {
+  const s = (l) => { const x = readLine(l); return x && x.steps && x.steps[0]; }; const no = (o) => { const { arm, ...rest1 } = o; assert.ok(arm); return rest1; }; assert.deepStrictEqual(no(s('when change 300 200 x9: key a')), { action: 'react', when: 'armed', combo: 'a', x2: 300, y2: 200, times: 9 }); assert.deepStrictEqual(no(s('when red at 10 20 always: click Go')), { action: 'react', when: 'armed', name: 'Go', x2: 10, y2: 20, times: 1000, color: 'red' });
+  assert.strictEqual(readLine('when change 3 4: key return'), null); assert.strictEqual(readLine('when green 3 4: drag 1 2 > 3 4'), null);
+});
+
+test('play: keys at their own times, from the first one on; only plain keys, and it ends when something is heard', async () => {
+  const s = (l) => { const x = readLine(l); return x && x.steps[0]; }; assert.deepStrictEqual(s('play a 500 s 250 d').row, [['a', 0], ['s', 500], ['d', 750]]); assert.deepStrictEqual(s('play a - s every 400').row, [['a', 0], ['s', 800]]); assert.strictEqual(readLine('play Next song'), null);
+  const at = []; const pc = computer({ controls: [button('Next', 100, 100)] }); await pc.begin('Play it'); const t = pc.now(); const inner = pc.calls.push.bind(pc.calls); pc.calls.push = (c) => { if (c[0] === 'key') at.push([c[1].combo, pc.now() - t]); return inner(c); }; const r = await pc.do('key', { combo: 'a', row: [['a', 0], ['s', 500], ['d', 750]] }); assert.ok(r.ok, r.reason); assert.deepStrictEqual(at.map((x) => x[0]), ['a', 's', 'd']); assert.ok(at[1][1] - at[0][1] >= 500 && at[2][1] - at[0][1] >= 750, JSON.stringify(at)); // the made-up clock is moved by others too, so only that none comes too early
+  assert.ok(!(await pc.do('key', { combo: 'a', row: [['a', 0], ['return', 100]] })).ok); assert.strictEqual(at.length, 3); await pc.end();
+});
+
+// The Mac helper itself on made-up pictures (`--play`): nothing is clicked, no screen is looked at.
+const path = require('path'); const fs = require('fs'); const { spawnSync } = require('child_process'); const HELPER = path.join(__dirname, '..', 'build', 'computer-helper', 'akron-computer-helper'); const built = process.platform === 'darwin' && fs.existsSync(HELPER) && spawnSync(HELPER, ['--play'], { input: '{"play":"moves","frames":[]}\n', encoding: 'utf8' }).stdout.includes('calls');
+const moves = (o) => JSON.parse(spawnSync(HELPER, ['--play'], { input: `${JSON.stringify({ play: 'moves', ...o })}\n`, encoding: 'utf8', timeout: 60000, maxBuffer: 1 << 26 }).stdout.trim()); const far = (w, x, y) => Math.hypot(w[0] - x, w[1] - y);
+
+test('follow: in the helper, a thing keeps being the same one among others that look like it, also when they cross, one hides behind another, or it goes fast', { skip: !built }, () => {
+  const n = 160; const spot = (k, i) => { const a = (i / n) * Math.PI * 4 + k * 2.1; return [400 + Math.cos(a) * (120 + k * 40), 200 + Math.sin(a * (k === 1 ? -1 : 1)) * (70 + k * 25)]; }; const frames = Array.from({ length: n }, (_, i) => [0, 1, 2].map((k) => { const [x, y] = spot(k, i); return { x: x - 20, y: y - 15, w: 40, h: 30, c: [40, 90, 200] }; })); const r = moves({ frames, at: { x: spot(0, 0)[0], y: spot(0, 0)[1] } });
+  const off = r.way.map((w, i) => far(w, ...spot(0, i))); assert.ok(off[n - 1] < 8, `at the end ${off[n - 1]}`); assert.ok(off.filter((d) => d < 12).length > n * 0.9, 'nearly all the way');
+  const wall = (i) => [{ x: 40 + i * 5, y: 180, w: 36, h: 36, round: 1, c: [220, 60, 60] }, { x: 300, y: 100, w: 90, h: 200, c: [90, 90, 90] }]; const h = moves({ frames: Array.from({ length: 110 }, (_, i) => wall(i)), at: { x: 58, y: 198 } }); assert.ok(h.way.some((w) => !w[2]), 'it was behind the wall'); assert.ok(far(h.way[109], 58 + 109 * 5, 198) < 8, JSON.stringify(h.way[109]));
+});
+
+test('watched places: in the helper, each thing that comes calls once, however long it stays there; a wanted color only when it comes', { skip: !built }, () => {
+  const lane = (k, i) => (((i - k * 7) % 25) + 25) % 25 < 6 && i > 10; const frames = Array.from({ length: 120 }, (_, i) => [0, 1].flatMap((k) => (lane(k, i) ? [{ x: 100 + k * 100, y: 180, w: 40, h: 40, c: k ? [30, 160, 60] : [200, 60, 40] }] : []))); const come = (k) => frames.filter((_, i) => lane(k, i) && !lane(k, i - 1)).length;
+  const r = moves({ frames, spots: [{ x: 120, y: 200 }, { x: 220, y: 200 }, { x: 220, y: 200, color: [30, 160, 60] }, { x: 120, y: 200, color: [30, 160, 60] }, { x: 500, y: 300 }] }); assert.deepStrictEqual(r.calls, [come(0), come(1), come(1), 0, 0]);
+});
+
+test('the moment: what stood there so many ms ago, with the ones before it, small and only as long as it is kept', { skip: !built }, () => {
+  const show = (c, n) => Array.from({ length: n }, () => [{ x: 200, y: 100, w: 400, h: 200, c }]); const frames = [...show([200, 30, 30], 12), ...show([30, 160, 30], 12), ...show([30, 30, 200], 12), ...show([20, 20, 20], 6)]; const r = moves({ frames, dt: 40, past: { ago: 480, n: 3 } }); assert.ok(r.kept >= 4, String(r.kept)); const m = r.moment; assert.ok(m.other); assert.strictEqual(m.tiles.length, 3); assert.ok(m.tiles[0] > m.tiles[1] && m.tiles[1] > m.tiles[2]); assert.ok(m.width > 800 && m.jpeg.length > 1000); assert.strictEqual(moves({ frames, dt: 40, past: { ago: 0, n: 1 } }).moment.other, false);
+});

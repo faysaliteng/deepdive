@@ -69,6 +69,8 @@ const SYSTEM = /^(?:swoopdive|electron|dock|desktop|spotlight|loginwindow|contro
 /** The system's own window for opening and saving files. */
 const PANEL = /"(?:Save As|Where|File name)[: ]*"/i; const panelOn = (screen) => PANEL.test(String(screen || '')) && /"Cancel" button/.test(screen);
 
+/** "key a 3 times, the last one 0.4 s ago; click Save not done: …" */
+function wentOff(l, t) { const by = new Map(); for (const x of l) { const k = `${x.what}${x.at ? ` for ${x.at}` : ''}${x.ok ? '' : ` not done${x.why ? ` (${x.why})` : ''}`}`; const o = by.get(k) || { n: 0, when: 0 }; o.n++; o.when = Math.max(o.when, x.when || 0); by.set(k, o); } return [...by].map(([k, o]) => `${k}${o.n > 1 ? `, ${o.n} times` : ''}, ${o.n > 1 ? 'the last one ' : ''}${(Math.max(0, t - o.when) / 1000).toFixed(1)} s ago`).join('; '); }
 /** One job, line after line. What listens for it stops listening when it ends, however it ends. */
 async function lineJob(o) { const own = { along: null }; try { return await theJob(o, own); } finally { if (own.along) await own.along.stop(); } }
 async function theJob({ ask, f, t, text, context = '', memory = null, skills = null, guides = ours(), plans = null, mine, files = null, humanChecks = false, sees = true, hint = '', known = null, did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean, ears = null }, own0) {
@@ -91,7 +93,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
   // made ready for these words is done without asking. `due`: what was made ready and takes more than one click or key; it is done as lines.
   let round1 = null; const due = []; let anew1 = 0; let heardAny = false; let hold = null; let toldHow = false; let deafTold = false;
   const callOff = () => { const x = round1; if (!x || x.off) return; if (!x.sent()) { x.off = true; x.cut.abort(); return; } x.off = true; if (t.cut) t.cut(); x.cut.abort(); const run = live || cut1; if (run) run.drop(); };
-  const along = own0.along = createListening({ ear: ears, now, moment: t.moment, onEvent,
+  const along = own0.along = createListening({ ear: ears, now, onEvent, moment: async (since) => { const [text, pic] = await Promise.all([t.moment ? t.moment() : '', sees && t.pictureOf ? t.pictureOf(since) : null]); return { text, pic }; },
     act: async (rule) => {
       if (rule.quick && t.fire) { const x = round1; if (t.cut && x && x.sent() && live && live.begun() >= x.sent()) t.cut(); const r = await t.fire(rule.id); if (r) { acted++; onEvent({ kind: 'action', command: describe(rule.steps[0]), ms: r.ms, ok: true, heard: true }); return r; } }
       return new Promise((done) => { due.push({ rule, done }); callOff(); along.wake(); });
@@ -100,12 +102,12 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
       if (!heardAny) { heardAny = true; onEvent({ kind: 'heard_words' }); } const x = round1; if (!x || x.off || (it.mine.did.length && !it.mine.unsure && !it.more)) return;
       if (!x.sent()) { if (anew1++ < 2) callOff(); return; } const s = live && x.steps()[Math.max(0, live.begun() - 1)]; if (TURNED.test(it.text) || (s && ['wait', 'react'].includes(s.action) && s.when !== 'armed')) callOff();
     } });
-  const listens = () => { if (along.on()) return null; if (!hold) hold = along.start().then((r) => { hold = null; return r; }); return hold; }; const aloud = speaksOfSound(text); if (aloud && along.able()) { listens(); toldHow = true; talk.told({ said: HOW_HEARS }, null, []); } mine.stop.signal.addEventListener('abort', () => along.wake(), { once: true });
+  const listens = () => { if (along.on()) return null; if (!hold) hold = along.start().then((r) => { hold = null; keeps(); return r; }); return hold; }; const keeps = () => { if (sees && along.on() && t.keepPast) t.keepPast(true); }; const aloud = speaksOfSound(text); if (aloud && along.able()) { listens(); toldHow = true; talk.told({ said: HOW_HEARS }, null, []); } mine.stop.signal.addEventListener('abort', () => along.wake(), { once: true });
   const split = (r) => ({ said: r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'), pic: r.content.find((x) => x.type === 'image') || null });
   // A picture goes along when the words do not get it there: too few of them, a look that was asked for, a second miss, a name that is not there or not the only one, or a large picture that is new.
   let sawIt = ''; const lost = (r) => misses > 0 && r.isError && /can be clicked in the front window|is there \d+ times/.test(split(r).said);
   const poor = (r) => { const fresh = !!r.unseen && r.unseen !== sawIt; if (r.unseen) sawIt = r.unseen; return !r.screen || !r.rich || r.look || misses > 1 || fresh || lost(r); };
-  const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.');
+  const first = await t.call('swoopdive_start', { task: text }); if (mine.stopped) return end('stopped', 'You stopped it.'); keeps();
   const foreign = strange(); foreign.said([text, context, memory && memory.told, ...(mine.words || [])]); foreign.shown(first.screen, split(first).said); const taught1 = (x) => { if (x && x.own) foreign.said([x.own]); if (x && x.file) foreign.from(x.file, x.allowed); }; for (const x of (skills && skills.given) || []) taught1(x); const places = createPlaces(); places.told(first.screen, true);
   { mine.heard = () => { if (t.spoke) t.spoke(); along.wake(); }; const { said, pic } = split(first); const o = outcome(said); if (first.isError || (o && o.over)) return end(o && o.over === 'stopped' ? 'stopped' : 'failed', (o && o.message) || plain(said)); const g1 = named ? '' : taught2(first.screen); talk.told({ said: g1 ? `(${g1})` : '', screen: first.screen || '', whole: first.whole }, sees && poor(first) ? pic : null, []); }
   // "Scroll down", "next tab", "open Notes": nobody has to think about that, so no AI is asked. What brings nothing, or does not fit here, goes to the AI like any other job.
@@ -153,7 +155,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
       const { rule, done } = due.shift(); const t2 = now(); mine.touched = true; const run = live = t.begin('swoopdive_steps', {}); for (const s of rule.steps) run.push(s); const r = await run.end({}); live = null; const said = split(r).said; const ok = !r.isError && !r.waiting; const o = outcome(said); if (ok) acted++; rule.steps.forEach((s, i) => { if (ok || !i) onEvent({ kind: 'action', command: describe(s), ms: now() - t2, ok, heard: true, ...(ok ? {} : { why: clean(said) }) }); }); done({ ok, why: ok ? '' : plain(said).slice(0, 200) });
       if (mine.stopped) return end('stopped', 'You stopped it.'); if (o && o.over && o.over !== 'done') return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message); show(r, '', []);
     }
-    if (along.on() && !toldHow) { toldHow = true; tell({ said: HOW_HEARS }, null, []); } { const h = await along.take(); if (h) tell({ said: h }, null, []); } if (mine.stopped) return end('stopped', 'You stopped it.');
+    if (along.on() && !toldHow) { toldHow = true; tell({ said: HOW_HEARS }, null, []); } { const h = await along.take(); const p = along.picture(); if (h) tell({ said: h }, p ? { type: 'image', data: p.data, mimeType: 'image/jpeg' } : null, []); const w = [...(t.wentOff ? t.wentOff() : []), ...along.wentOff()]; if (w.length) tell({ said: `(Made ready by you, and gone off by itself since then: ${wentOff(w, now())}.)` }, null, []); } if (mine.stopped) return end('stopped', 'You stopped it.');
     const reader = createLineReader({ held: (s) => foreign.why(s), skill: skills ? (k) => skills.waits(k) : null, done: lead && lead.steps });
     // What is through is kept: a mark counts when every line before it was carried out.
     const through = (upTo) => { for (const k of reader.marks.splice(0)) if (k.after <= upTo && t.mark) { const got = t.mark(k, text); if (got) { onEvent({ kind: 'action', command: `mark ${got.state} ${JSON.stringify(got.item)}${got.why ? ` ${got.why}` : ''}`, ms: null, ok: true }); if (got.state === 'done') marked++; } } };
@@ -166,7 +168,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
     const tells = () => { for (const x of reader.tells.splice(0)) { talked++; onEvent({ kind: 'say', text: x }); } }; let talked = 0;
     const hush = () => { if (reader.quiet && !mine.hushed) { mine.hushed = true; onEvent({ kind: 'quiet' }); } if (reader.facts && !mine.facts) { mine.facts = true; onEvent({ kind: 'facts_on' }); } if (reader.asks) onEvent({ kind: 'asks', what: reader.asks }); };
     let sent = 0; cut1 = null; let t1 = now(); let gate = null; const first1 = lead; lead = null; let clear = !t.news && !first1;
-    const ready = () => { for (const w of reader.whens.slice()) if (sent >= w.after) { reader.whens.splice(reader.whens.indexOf(w), 1); if (w.off) along.drop(); else along.rule(w); } };
+    const ready = () => { for (const w of reader.whens.slice()) if (sent >= w.after) { reader.whens.splice(reader.whens.indexOf(w), 1); if (w.off) { along.drop(); if (t.unready) t.unready(); } else along.rule(w); } if (reader.tones) along.tones(true); };
     const push = () => { agreed(); if ((reader.listen || reader.whens.length) && !along.on() && !hold && !wished) { wished = true; const h = listens(); if (h) h.then(() => { if (!mine.stopped) push(); }); } if (!clear || hold) return; ready(); for (; sent < reader.steps.length; sent++) { if (!live) { live = t.begin('swoopdive_steps', {}); mine.touched = true; t1 = now(); } places.note(reader.steps[sent]); live.push(reader.steps[sent]); } ready(); }; let wished = false; if (hold) hold.then(() => { if (!mine.stopped && round1 && round1.reader === reader) push(); });
     // While the model thinks the screen goes on. When it becomes another one before the first line is there, that answer is about something that
     // has been: it is let go and asked for anew, with what is new. As soon as a line is there nobody looks any more.
