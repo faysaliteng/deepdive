@@ -8,6 +8,7 @@ const combo = (c, platform) => bare(c).split('+').map((k) => { const x = k.trim(
 function inWords(command, { under = '', target = '', platform = process.platform } = {}) {
   const [, whole, keys] = /^([\s\S]*?)(?: holding ([\w+]+))?$/.exec(String(command || '').trim()); const held = keys ? ` with ${combo(keys, platform)}` : '';
   const [, verb, more = ''] = /^(\S+)\s*([\s\S]*)$/.exec(whole) || ['', '', '']; const spot = /^-?\d+ -?\d+\b/.test(more);
+  if (/^(?:window|web area|scroll area|application) "/.test(under)) under = ''; // a place in a drawing program: the window's title says nothing about it
   const what = bare((/^[^"]*("[\s\S]*")$/.exec(under) || [])[1] || '') || bare(target) || (spot ? '' : bare(more)); const on = what ? ` ${named(what)}` : '';
   switch (verb) {
     case 'open': return `Open ${bare(more) || 'an app'}`;
