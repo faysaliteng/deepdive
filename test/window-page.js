@@ -9,7 +9,7 @@ const UI = process.env.WINDOW_UI || path.join(__dirname, '..', 'app', 'ui'); con
 
 /** Every page, and what is opened on it besides. */
 const PAGES = {
-  job: { '': '', live: 'S.busy = { task: answers.state.busy.task, at: Date.now() }; event({ kind: "started", task: S.busy.task }); for (let i = 0; i < 9; i++) event({ kind: "action", text: S.busy.task, ok: i % 3 !== 1, why: "the page did not open" }); event({ kind: "ended", status: "failed", message: answers.words.long }); 0', error: 'note(answers.words.long, true); 0' }, ai: { '': '' }, claude: { '': '' }, access: { '': '', checked: '$("check").click(); 0' }, history: { '': '' }, memory: { '': '' },
+  job: { '': '', live: 'S.busy = { task: answers.state.busy.task, at: Date.now() }; event({ kind: "started", task: S.busy.task }); for (let i = 0; i < 9; i++) event({ kind: "action", text: S.busy.task, ok: i % 3 !== 1, why: "the page did not open" }); event({ kind: "ended", status: "failed", message: answers.words.long }); 0', error: 'note(answers.words.long, true); 0' }, ai: { '': '', codex: 'S.who = "plan"; S.settings.plan = "codex"; draw(); 0' }, claude: { '': '' }, access: { '': '', checked: '$("check").click(); 0' }, history: { '': '' }, memory: { '': '' },
   rawlog: { '': '', open: '(document.querySelectorAll("#log-rows .line")[5] || document.body).click(); 0' }, skills: { '': '', form: '$("skill-new").click(); 0' }, schedule: { '': '', form: '$("plan-new").click(); 0' }, standby: { '': '' }, emergency: { '': '' }, settings: { '': '', teach: 'event({ kind: "voice_teach", at: 2, of: 4, text: "The train to the sea leaves at a quarter past nine.", why: "That was very quiet." }); 0' },
 };
 
@@ -64,6 +64,9 @@ const told = new Map(); const row = (l, p) => { const n = l.rows.length; return 
 ipcMain.handle('swoopdive', (e, op, p) => { const a = told.get(e.sender.id); return op === 'log' ? row(a.log, p) : op === 'skills' && p.action !== 'get' ? { ok: false, error: 'no' } : a[op] || { ok: true }; });
 const ROLES = ['button', 'textbox', 'combobox', 'checkbox', 'link', 'searchbox', 'spinbutton', 'listbox', 'switch', 'slider'];
 
+/** The last view of each page: letters about 8 % wider, as another system font has them, and scroll bars that take 15 of the width and stay, as with a mouse on a Mac and on Windows. */
+const TIGHT = '* { letter-spacing: .04em !important; scrollbar-color: auto !important; scrollbar-width: auto !important; } ::-webkit-scrollbar { width: 15px !important; height: 15px !important; }';
+
 /**
  * Makes the page that wide, with letters that large, and says how wide it really is: it waits until the new width has reached the page, and then two frames more. A width that does not
  * come within a second is asked for anew by whoever called, from one point beside it, because the window takes a size that it has already for done.
@@ -80,12 +83,12 @@ async function through(jobs, found, n) {
     const [lang, much, page, kind, how] = j; const { answers, words } = windowState({ lang, much, busy: kind === 'live' }); told.set(w.webContents.id, answers); const long = `${words.error} ${answers.state.jobs.past[5] ? answers.state.jobs.past[5].message : ''}`;
     w.webContents.setZoomFactor(1); w.setContentSize(1000, 680); await w.loadFile(path.join(UI, 'index.html'), { query: { os: 'mac', glass: 'clear' } }); if (!w.webContents.debugger.isAttached()) { w.webContents.debugger.attach('1.3'); await w.webContents.debugger.sendCommand('Accessibility.enable'); } for (let i = 0; i < 100 && !(await js('typeof S === "object" && !!S')); i++) await wait(20);
     await js(`window.answers = ${JSON.stringify({ state: answers.state, words: { long } })}; page(${JSON.stringify(page)}); refresh().then(() => 0)`); if (how) { await js(how); await wait(60); }
-    for (const [wide, letters] of [[340, 1], [480, 1], [720, 1], [720, 1.3], [1000, 1], [1400, 1]]) {
-      const inside = Math.round(wide / letters); let bad = []; let real = 0; let same = 0;
-      for (let i = 0; i < 20; i++) { real = await widen(w, js, wide, letters, inside); if (Math.abs(real - inside) > 1) continue; let now; [real, now] = await js(`document.querySelector('main').scrollTop = 0; [innerWidth, (${measure})()]`); if (Math.abs(real - inside) > 1) continue; same = String(now) === String(bad) ? same + 1 : 0; bad = now; if (!bad.length || same === 3) break; await wait(120); } // a slow computer: again, until all has settled
+    for (const [wide, letters, tight = false] of [[340, 1], [480, 1], [720, 1], [720, 1.3], [1000, 1], [1400, 1], [720, 1, true]]) {
+      if (tight) await w.webContents.insertCSS(TIGHT, { cssOrigin: 'user' }); const inside = Math.round(wide / letters); let bad = []; let real = 0; let bar = 0; let same = 0;
+      for (let i = 0; i < 20; i++) { real = await widen(w, js, wide, letters, inside); if (Math.abs(real - inside) > 1) continue; let now; [real, now, bar] = await js(`document.querySelector('main').scrollTop = 0; [innerWidth, (${measure})(), document.querySelector('nav').offsetWidth - document.querySelector('nav').clientWidth - 2]`); if (Math.abs(real - inside) > 1) continue; same = String(now) === String(bad) ? same + 1 : 0; bad = now; if (!bad.length || same === 3) break; await wait(120); } // a slow computer: again, until all has settled
       if (inside < 620 && page === 'history') bad.push(...await js(`(${list})()`));
       if (wide === 340 || wide === 1000) { const { nodes } = await w.webContents.debugger.sendCommand('Accessibility.getFullAXTree'); for (const n of nodes) if (!n.ignored && ROLES.includes((n.role || {}).value) && !((n.name || {}).value || '').trim()) bad.push(`a ${n.role.value} has no name`); }
-      found.push({ lang, much, page, kind, wide, letters, real, bad: [...new Set(bad)] }); if (shots) fs.writeFileSync(path.join(shots, `${page}${kind ? `-${kind}` : ''}-${wide}-${letters * 100}-${lang}-${much}.png`), (await w.webContents.capturePage()).toPNG());
+      found.push({ lang, much, page, kind, wide, letters, tight, bar, real, bad: [...new Set(bad)] }); if (shots) fs.writeFileSync(path.join(shots, `${page}${kind ? `-${kind}` : ''}-${wide}-${letters * 100}${tight ? '-tight' : ''}-${lang}-${much}.png`), (await w.webContents.capturePage()).toPNG());
     }
   }
   w.destroy();
