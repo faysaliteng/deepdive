@@ -636,7 +636,7 @@ function createLiveLoop(deps = {}) {
       return `${title ? `"${title.slice(0, 80)}"` : 'A page'} is in front with text in it that you have not seen, so nothing was typed or deleted there. If a new page is meant, open one and look that it is empty`;
     };
     /** Why nothing is done just now: they have it wait, or they have the mouse themselves. */
-    const handOff = () => (r.writes ? 'the user has SwoopDive wait; wait for the next frame' : 'the user is using the mouse or keyboard; wait for the next frame');
+    const handOff = () => (r.byWish ? 'the user has SwoopDive wait; wait for the next frame' : 'the user is using the mouse or keyboard; wait for the next frame');
     const takesKeys = async () => {
       if (typeof native.keys !== 'function' || r.mode === 'background') return '';
       let first = null; let k = null; let told = false; const t1 = now(); const nameOf = (x) => String((x && x.app && x.app.name) || '');
@@ -1522,9 +1522,9 @@ function createLiveLoop(deps = {}) {
       r.timing.nacks++;
       log({ kind: 'nack', cmd: safe, frameId: fid, why: 'user input since' });
       emit({ type: 'swoopdive', kind: 'nack', runId: r.runId, command: safe, frameId: fid, why: 'user input since' });
-      reply([{ id: c.id, name: c.name, result: { ok: false, stale: true, hand: true, reason: 'the user acted after that frame; wait for the next one' } }]);
+      reply([{ id: c.id, name: c.name, result: { ok: false, stale: true, hand: true, reason: r.byWish ? 'the user has SwoopDive wait; wait for the next frame' : 'the user acted after that frame; wait for the next one' } }]);
     };
-    r.yieldTo = (reason, kind) => { if (r.paused) return; r.paused = true; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason, ...(r.writes ? { writing: true } : {}) }); log({ kind: 'pause', reason: kind }); for (const c of queue.splice(0, queue.length)) refuse(c); if (r.wakeUp) r.wakeUp(); };
+    r.yieldTo = (reason, kind) => { if (r.paused) return; r.paused = true; r.byWish = kind === 'writing'; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason, ...(r.writes ? { writing: true } : {}) }); log({ kind: 'pause', reason: kind }); for (const c of queue.splice(0, queue.length)) refuse(c); if (r.wakeUp) r.wakeUp(); };
     const reply = (results, respond = false) => { try { if (r.session.sendToolResults) r.session.sendToolResults(results, { respond }); else for (const x of results) r.session.sendToolResult(x, { respond }); } catch (_) {} };
     let said = ''; // the model's words, told once per answer
     const onEvent = (ev) => {
@@ -1594,7 +1594,7 @@ function createLiveLoop(deps = {}) {
           if (unsaid != null) label(unsaid); log({ kind: 'resume', afterMs: now() - t0 });
           await sendFrame(true);
           if (r.cutOff) { reply(r.cutOff.map((x) => ({ ...x, result: { ...x.result, newest_frame: lastSentFrame } }))); r.cutOff = null; }
-          try { r.session.sendText(`The user touched the mouse or keyboard; continue from frame ${lastSentFrame}.`); } catch (_) {}
+          try { r.session.sendText(`${r.byWish ? 'The user had SwoopDive wait' : 'The user touched the mouse or keyboard'}; continue from frame ${lastSentFrame}.`); } catch (_) {}
         }
         const call = await next();
         if (!call) continue;
