@@ -20,7 +20,11 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null, ma
   /** One thing comes after the other here, also the calls for help: a look that never came back would hold up all of them. */
   const inTime = (p) => { let t = null; return Promise.race([p, new Promise((_, no1) => { t = setTimeout(() => no1(new Error('it gave no answer')), limit); if (t.unref) t.unref(); })]).finally(() => clearTimeout(t)); };
   /** Under load a window is read only in part, and then the address of its page is missing, or the button that is looked for. It is read again with more time before anything is concluded from that. `whole`: also when only something in it may be missing. */
-  async function see(place, { whole = false } = {}) { let v = null; for (const ms of [1500, 3000, 6000]) { v = await once(place, ms); if (!v.blank && !(whole && v.part)) break; } return v; }
+  const TIMES = [1500, 3000, 6000]; const need = {}; // the time a window needed the last time it had to be read to its end: the next look begins with that
+  async function see(place, { whole = false } = {}) {
+    const k = `${place.app}|${place.page || ''}`; let v = null; let i = whole ? need[k] || 0 : 0; for (; i < TIMES.length; i++) { const t0 = now(); v = await once(place, TIMES[i]); if (v.blank || (whole && v.part)) continue; if (whole) need[k] = now() - t0 < 1000 ? 0 : i; return v; }
+    if (whole) need[k] = TIMES.length - 1; return v;
+  }
   async function once(place, budgetMs) {
     try {
       const { snapshot: s } = await inTime(the().see({ app: place.app, maxElements: 400, budgetMs, full: true })); const url = s.page || (s.app && s.app.url) || ''; const part = !!(s.stats && s.stats.timedOut);
@@ -92,7 +96,7 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null, ma
   async function answer(place, folk, { gone = never } = {}) { const s = await state(place, folk); if (gone()) return no(BACK); if (!s.ok || s.state !== 'rings' || !s.who) return no('nobody whom the user named is calling'); try { await press(s.take); } catch (_) { return no('the call could not be taken'); } return { ok: true, who: s.who }; }
   async function hangUp(place, folk) { const s = await state(place, folk); if (!s.ok || !s.end) return no('there is no call to end'); try { await press(s.end); } catch (_) { return no('the call could not be ended'); } return { ok: true }; }
   return {
-    look: (place) => one(() => see(place)), chat: (p, who) => one(aside(() => chat(p, who))), write: (p, who, t, o) => one(aside(() => write(p, who, t, o))), call: (p, who, o) => one(aside(() => call(p, who, o))), state: (p, folk) => one(() => state(p, folk)), answer: (p, folk, o) => one(aside(() => answer(p, folk, o))), hangUp: (p, folk) => one(aside(() => hangUp(p, folk))),
+    look: (place) => one(() => see(place, { whole: true })), chat: (p, who) => one(aside(() => chat(p, who))), write: (p, who, t, o) => one(aside(() => write(p, who, t, o))), call: (p, who, o) => one(aside(() => call(p, who, o))), state: (p, folk) => one(() => state(p, folk)), answer: (p, folk, o) => one(aside(() => answer(p, folk, o))), hangUp: (p, folk) => one(aside(() => hangUp(p, folk))),
     /** The user's own keys, clicks and mouse, as they happen; what SwoopDive does itself is not among them. */
     input(fn) { const m = the().monitor; if (!m) return () => {}; m.start(); return m.on((e) => { if (e.type === 'input' || e.type === 'stop') fn(e.type === 'stop' ? 'key' : e.kind); }) || (() => {}); },
     /** Was it our own hands that clicked there just now? */
