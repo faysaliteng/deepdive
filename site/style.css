@@ -381,3 +381,5 @@ tr.us{background:rgba(120,205,255,.09)}
 @media (min-width:820px){.gallery{grid-template-columns:repeat(6,minmax(0,1fr))}.gallery>.film{grid-column:span 2}.gallery>.film:nth-child(-n+2){grid-column:span 3}}
 .gallery .cue{display:none}
 @media (min-width:701px){.hero .film figcaption{margin-top:calc(26px + 3.4vw)}}
+#compare > p { margin: 40px 0 16px; max-width: 74ch; }
+#compare > .fine { margin: 28px 0 0; }

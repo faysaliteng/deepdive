@@ -84,6 +84,60 @@
    }
   ]
  },
+ "small": {
+  "label": "The same small AI for both sides, DeepSeek over its own service",
+  "head": [
+   "Program",
+   "Where, and with which AI",
+   "Solved",
+   "Time",
+   "Wrong clicks"
+  ],
+  "rows": [
+   [
+    "<b>SwoopDive 0.11</b>",
+    "Mac, V4.1 Flash",
+    "24 of 26",
+    "409 s",
+    "17"
+   ],
+   [
+    "MiniSkydive",
+    "Mac, V4.1 Flash",
+    "20 of 26",
+    "588 s",
+    "41"
+   ],
+   [
+    "<b>SwoopDive 0.11</b>",
+    "Windows, V4.1 Flash",
+    "29 of 30",
+    "476 s",
+    "35"
+   ],
+   [
+    "ZeroDive",
+    "Windows, V4.1 Flash",
+    "11 of the 16 it came to",
+    "532 s",
+    "30"
+   ],
+   [
+    "<b>SwoopDive, just before 0.12</b>",
+    "Windows, V4 Pro",
+    "22 of 30",
+    "922 s",
+    "210"
+   ],
+   [
+    "ZeroDive",
+    "Windows, V4 Pro",
+    "8 of the 28 it came to",
+    "1,313 s",
+    "29"
+   ]
+  ]
+ },
  "pages30": {
   "label": "30 random pages with different AIs",
   "head": [

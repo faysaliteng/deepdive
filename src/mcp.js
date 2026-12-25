@@ -83,7 +83,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   const theAgent = () => agent || (agent = createAgent({
     realtime: caller.realtime, confirm, grants: createGrants({ file: require('os').devNull }), judge: createJudge({ gate: strictGate() }),
     journal: { file: '', append() {}, tail: () => [], expire() {} }, // nothing on disk
-    keyDelayMs: process.platform === 'win32' ? 8 : 20, approvals, humanChecks, handoverMs: 180000, trustGiven: true, // the words of the user are with the model that calls
+    keyDelayMs: process.platform === 'darwin' ? 20 : 8, approvals, humanChecks, handoverMs: 180000, trustGiven: true, // the words of the user are with the model that calls
     ...sign, // the sign on the user's screen for as long as a job runs, with what it is waiting for
     excludeBundle: TERMINAL_HOST.test(hostBundle) ? '' : hostBundle, ownPid: Number(process.env.SWOOPDIVE_HOST_PID) || 0, files: () => given.map((f) => f.path), ...agentOptions,
   }));

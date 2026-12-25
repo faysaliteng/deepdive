@@ -3,13 +3,14 @@
  * The packed npm package on a computer that has nothing but Node: installed in an empty folder, with an empty home and an empty npm
  * cache, and on a Mac with every tool of Xcode replaced by one that fails and says that it was called. Then `npx swoopdive mcp` is
  * started the way an MCP client does it. Without --real nothing on the screen is touched: it only says hello, lists the tools and asks for the
- * helper's state. --real (for machines nobody works at) also starts a job in Notepad and wants a picture back; Windows only.
+ * helper's state. --real (for machines nobody works at) also starts a job in
+ * Notepad, on Linux in Mousepad, and wants a picture back; not on a Mac.
  *
- *   npm pack && node test/npm-install-check.js swoopdive-0.11.1.tgz [--real]
+ *   npm pack && node test/npm-install-check.js swoopdive-0.12.0.tgz [--real]
  */
 const { spawn, spawnSync, execFileSync } = require('child_process'); const crypto = require('crypto'); const fs = require('fs'); const os = require('os'); const path = require('path');
 
-const mac = process.platform === 'darwin'; const win = process.platform === 'win32'; const real = process.argv.includes('--real');
+const mac = process.platform === 'darwin'; const win = process.platform === 'win32'; const linux = process.platform === 'linux'; const desk = linux && !!process.env.DISPLAY; const NOTES = linux ? 'Mousepad' : 'Notepad'; const real = process.argv.includes('--real');
 const given = process.argv.slice(2).find((a) => !a.startsWith('--')); if (!given || !fs.existsSync(given)) { console.error('Which package? node test/npm-install-check.js swoopdive-….tgz'); process.exit(2); }
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.CHECK_DIR || os.tmpdir(), 'swoopdive-npm-'))); const dir = (n) => { const d = path.join(base, n); fs.mkdirSync(d, { recursive: true }); return d; };
 const TOOLS = ['swift', 'swiftc', 'xcrun', 'xcodebuild', 'xcode-select', 'clang', 'clang++', 'cc', 'gcc', 'g++', 'c++', 'ld', 'make', 'lipo', 'vtool', 'python3', 'git'];
@@ -39,7 +40,7 @@ function below(pid) {
     : execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: +m[1], up: +m[2], line: m[3] }));
   const out = []; const from = [pid]; while (from.length) { const up = from.pop(); for (const p of all) if (p.up === up && !out.includes(p)) { out.push(p); from.push(p.pid); } } return out;
 }
-const HELPER = mac ? /akron-computer-helper$/ : /AkronUiaHelper\.ps1"?\s*$/;
+const HELPER = mac ? /akron-computer-helper$/ : linux ? /akron-linux-helper$/ : /AkronUiaHelper\.ps1"?\s*$/;
 
 /** One MCP client: starts the server, talks to it, and looks which helper runs below it. */
 async function talk(what, args, { cwd, env }) {
@@ -54,11 +55,11 @@ async function talk(what, args, { cwd, env }) {
   const who = hello && hello.result && hello.result.serverInfo; check(!!who, `initialize: ${who ? `${who.name} ${who.version}, protocol ${hello.result.protocolVersion}, ${ms} ms after the start` : `no answer. ${err.slice(-600)}`}`); say({ method: 'notifications/initialized' });
   const list = await ask('tools/list', {}); const names = ((list && list.result && list.result.tools) || []).map((t) => t.name); const want = ['start', 'step', 'steps', 'mark', 'finish', 'stop'].map((n) => `swoopdive_${n}`); check(names.length === want.length && want.every((n) => names.includes(n)), `tools/list: ${names.join(', ')}`);
   const state = await ask('tools/call', { name: 'swoopdive_stop', arguments: {} }); const words = (((state || {}).result || {}).content || [{}])[0].text; check(words === 'No job is running.', `a call that touches nothing: ${words}`);
-  let helper = null; for (let i = 0; (mac || win) && i < 40 && !helper && !gone; i++) { helper = below(p.pid).find((x) => HELPER.test(x.line)) || null; if (!helper) await new Promise((r) => setTimeout(r, 500)); }
-  if (mac || win) check(!!helper, `the helper that runs: ${helper ? helper.line.split(base).join('…') : 'none'}`);
-  if (real && win) {
-    const job = await ask('tools/call', { name: 'swoopdive_start', arguments: { task: 'Open Notepad and write hello', app: 'Notepad', steps: [{ action: 'type', text: 'hello from npm' }] } }, 150000); const c = ((job || {}).result || {}).content || []; const pic = c.find((x) => x.type === 'image');
-    check(!!pic && !job.result.isError, `a real job in Notepad: ${pic ? `a picture of ${Math.round(pic.data.length * 0.75 / 1024)} KB` : 'no picture'}; ${(c.find((x) => x.type === 'text') || { text: 'no answer' }).text.slice(0, 260).replace(/\s+/g, ' ')}`);
+  let helper = null; for (let i = 0; (mac || win || desk) && i < 40 && !helper && !gone; i++) { helper = below(p.pid).find((x) => HELPER.test(x.line)) || null; if (!helper) await new Promise((r) => setTimeout(r, 500)); }
+  if (mac || win || desk) check(!!helper, `the helper that runs: ${helper ? helper.line.split(base).join('…') : 'none'}`);
+  if (real && (win || desk)) {
+    const job = await ask('tools/call', { name: 'swoopdive_start', arguments: { task: `Open ${NOTES} and write hello`, app: NOTES, steps: [{ action: 'type', text: 'hello from npm' }] } }, 150000); const c = ((job || {}).result || {}).content || []; const pic = c.find((x) => x.type === 'image');
+    check(!!pic && !job.result.isError, `a real job in ${NOTES}: ${pic ? `a picture of ${Math.round(pic.data.length * 0.75 / 1024)} KB` : 'no picture'}; ${(c.find((x) => x.type === 'text') || { text: 'no answer' }).text.slice(0, 260).replace(/\s+/g, ' ')}`);
     const fin = await ask('tools/call', { name: 'swoopdive_finish', arguments: { result: 'done' } }); told(`     ${((((fin || {}).result || {}).content || [{}])[0].text || '').slice(0, 160)}`);
   }
   p.stdin.end(); const code = await Promise.race([ended, new Promise((r) => { const t = setTimeout(() => r('still running'), 20000); t.unref(); })]); check(code === 0, `it ends when the client goes: ${code}`); if (code === 'still running') p.kill();
@@ -76,10 +77,10 @@ async function talk(what, args, { cwd, env }) {
     check(kinds.includes('arm64') && kinds.includes('x86_64') && (fs.statSync(file).mode & 0o111) === 0o111, `the shipped helper: ${kinds.join(' + ')}, mode ${(fs.statSync(file).mode & 0o777).toString(8)}, ${b.length} bytes`);
     check(spawnSync('/usr/bin/codesign', ['--verify', '--strict', '--all-architectures', file]).status === 0, 'its signature is whole');
   }
-  const at = (l, folder) => (!mac && !win) || l.split(path.sep).join('/').toLowerCase().includes(folder.split(path.sep).join('/').toLowerCase());
+  const at = (l, folder) => (!mac && !win && !desk) || l.split(path.sep).join('/').toLowerCase().includes(folder.split(path.sep).join('/').toLowerCase());
   check(at(await talk('Installed', ['--no-install', 'swoopdive', 'mcp'], { cwd: home, env }), pkg), 'and it is the one from this package');
   const ping = "const n = require('swoopdive/src/native').createNativeFor(); n.ping().then((r) => { console.log(JSON.stringify({ helper: r && r.version, trusted: r && r.trusted, ...(r ? {} : n.status()) })); process.exit(r ? 0 : 1); });";
-  const r = mac || win ? spawnSync(process.execPath, ['-e', ping], { cwd: home, env, encoding: 'utf8', timeout: 60000 }) : null; if (r) check(r.status === 0, `the helper answers: ${(r.stdout || r.stderr).trim().slice(0, 300)}`);
+  const r = mac || win || desk ? spawnSync(process.execPath, ['-e', ping], { cwd: home, env, encoding: 'utf8', timeout: 60000 }) : null; if (r) check(r.status === 0, `the helper answers: ${(r.stdout || r.stderr).trim().slice(0, 300)}`);
   if (mac) { const w = (d, on) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) w(path.join(d, e.name), on); fs.chmodSync(d, on ? 0o755 : 0o555); }; w(pkg, false); await talk('In a folder that cannot be written to', ['--no-install', 'swoopdive', 'mcp'], { cwd: home, env }); w(pkg, true); }
   const after = listing(pkg); check(JSON.stringify(after) === JSON.stringify(before), 'nothing was written into the package');
   // `file:` and not the bare path: npx would take a file that is there for the program itself. By its name, once it is published, this is `npx -y swoopdive mcp`.

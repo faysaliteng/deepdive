@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Passwords that SwoopDive makes when the user has it open an account. Each is kept in the login Keychain of the Mac, or sealed
- * for this Windows user (DPAPI), under the site or app it was made for, and is typed only there. The AI asks for "new" or
+ * Passwords that SwoopDive makes when the user has it open an account. Each is kept in the login Keychain of the Mac, sealed
+ * for this Windows user (DPAPI), or in the keyring of the Linux desktop (Secret Service), under the site or app it was made for, and is typed only there. The AI asks for "new" or
  * "saved"; it never gets to see one. The list beside them names sites and accounts, nothing secret.
  */
 const fs = require('fs'); const os = require('os'); const path = require('path');
@@ -25,8 +25,8 @@ function siteOf(url) {
 }
 
 /** Run a program with `input` on its standard input, so that nothing secret ever stands on a command line. */
-const pipe = (file, args, input) => new Promise((res, rej) => {
-  const c = execFile(file, args, { timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out) => (e ? rej(Object.assign(new Error('the password store of this computer did not answer'), { code: e.code })) : res(String(out))));
+const pipe = (file, args, input, timeout = 20000) => new Promise((res, rej) => {
+  const c = execFile(file, args, { timeout, windowsHide: true, maxBuffer: 1 << 20 }, (e, out) => (e ? rej(Object.assign(new Error('the password store of this computer did not answer'), { code: e.code })) : res(String(out))));
   c.stdin.on('error', () => {}); c.stdin.end(input);
 });
 
@@ -50,8 +50,18 @@ const sealed = (run) => {
   };
 };
 
+/** Linux: the keyring of the desktop, over the helper. Without a keyring nothing is kept, and it says why. */
+const keyring = (run) => {
+  const ask = async (o) => {
+    const bin = require('./linux-helper').locate(); if (!bin) throw new Error('the helper of SwoopDive that speaks with the keyring is missing on this computer');
+    const r = JSON.parse(await run(bin, ['--secret'], `${JSON.stringify(o)}\n`, 110000)); if (!r.ok) throw new Error(r.error || 'the keyring did not answer'); return r;
+  };
+  const at = (e) => ({ service: `${SERVICE}: ${e.site}`, account: e.user });
+  return { put: async (e, secret) => { await ask({ do: 'put', ...at(e), secret }); }, get: async (e) => Buffer.from((await ask({ do: 'get', ...at(e) })).secret, 'base64').toString('utf8'), drop: async (e) => { await ask({ do: 'drop', ...at(e) }); } };
+};
+
 /** The one door to the secret store of this computer, for the passwords here and for the wallet (wallet.js): `put(e, secret)`, `get(e)`, `drop(e)` for an entry `{ site, user }`. A store of another system is added here, and both have it. */
-const storeFor = ({ platform = process.platform, run = pipe, keychain: at = '' } = {}) => (platform === 'win32' ? sealed(run) : keychain(run, at));
+const storeFor = ({ platform = process.platform, run = pipe, keychain: at = '' } = {}) => (platform === 'win32' ? sealed(run) : platform === 'linux' ? keyring(run) : keychain(run, at));
 
 /** @param {object} o `{ dir?, platform?, run?, now? }`: `run(file, args, input)` → what it printed */
 function createVault({ dir = require('./home').folder(), platform = process.platform, run = pipe, now = Date.now } = {}) {

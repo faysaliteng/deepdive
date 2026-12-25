@@ -20,7 +20,7 @@ test('files: any name is taken as it is: spaces, quotes, umlauts, Hindi, bracket
 });
 
 test('files: what cannot be taken is said in one plain sentence', async () => {
-  const dir = temp(); const why = async (p, o) => { const r = await F.look(p, o); assert.strictEqual(r.ok, false, String(p)); assert.doesNotMatch(r.why, /E[A-Z]{4,}|undefined|Error/); return r.why; };
+  const dir = temp(); const why = async (p, o) => { const r = await F.look(p, o); assert.strictEqual(r.ok, false, String(p)); assert.doesNotMatch(r.why.replace(path.basename(dir), ''), /E[A-Z]{4,}|undefined|Error/); return r.why; }; // the name of the test's own folder is random
   const big = path.join(dir, 'film.mov'); fs.closeSync(fs.openSync(big, 'w')); fs.truncateSync(big, 301 * 1024 * 1024); assert.strictEqual(await why(big), '“film.mov” is 316 MB. I take files up to 300 MB.');
   fs.truncateSync(big, 300 * 1024 * 1024); assert.ok((await F.look(big)).ok, '300 MB are still taken'); fs.unlinkSync(big);
   assert.match(await why(dir), /is a folder\. Give me the files in it/); assert.match(await why(path.join(dir, 'gone.txt')), /is not there any more/); assert.match(await why(put(dir, 'nothing.txt', '')), /is empty/); assert.match(await why(''), /not a file on this computer/); assert.match(await why('a\0b'), /not a file/); assert.match(await why(null), /not a file/);
