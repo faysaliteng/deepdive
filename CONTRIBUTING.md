@@ -11,7 +11,7 @@ a job that went wrong, told well, is worth as much as a repair.
 - **Do you use a screen reader, or do you know somebody who does?** No blind person has tried yet how SwoopDive reads the screen aloud. What is missing, what is too much?
 - **Try it on a Mac with an Intel chip.** The app is built for it, but nobody has tested it there yet.
 - **Run the random test with another AI:** `npm run bench`, on a Mac. Send us the result, also when it is bad. Bad ones show us what to mend.
-- **Linux.** `native/computer-helper-linux` has a beginning that is not finished.
+- **Linux.** It works with X11 and was tried on Ubuntu 24.04 with GNOME, on an ARM computer. Wayland is missing (portals for the screen and for remote control), and so are tries on KDE, Xfce and Fedora. `sh scripts/linux-desk.sh node test/linux-live.js` tests the helper on a small desktop of its own.
 - **Working behind your window on Windows.** On a Mac SwoopDive can do that; on Windows not yet.
 - **The sliding puzzle.** It is the one page of the random test that is still missed now and then, out of time.
 - **Languages.** The rules for sending, paying and deleting know 17 languages, and the name is still missed in some, Tamil and Vietnamese among them. Real voices and more languages would help most.

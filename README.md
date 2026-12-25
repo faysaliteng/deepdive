@@ -962,7 +962,7 @@ claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
 ```
 
 **Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.11.1` stays with that one.
-On Linux it starts and lists its tools, but it cannot do jobs there yet.
+On Linux it needs a desktop with X11. On Wayland it cannot do jobs yet, and says so.
 
 #### macOS permissions
 
@@ -1183,7 +1183,7 @@ guides/             how 107 programs are used by hand, one text file each
 scripts/speed.js    the speed test: npm run speed
 bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
-native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and an unfinished Linux AT-SPI helper
+native/             the macOS helper (Swift), the Windows helper (C#, compiled on the spot), and the Linux helper (Go; scripts/build-helper-linux.sh builds it)
 bin/swoopdive.js     the CLI demo
 site/               the website, swoopdive.com: `npm run site` puts the version in and writes it to site/dist/
 server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
