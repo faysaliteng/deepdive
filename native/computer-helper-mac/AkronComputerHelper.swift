@@ -750,6 +750,7 @@ func frontTitle(_ pid: pid_t) -> String {
     return axString(axAttr(w as! AXUIElement, kAXTitleAttribute))
 }
 func focusedRole(_ pid: pid_t) -> String {
+    if isBrittle(pid) { return "" }
     let el = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(el, 0.5)
     guard let f = axAttr(el, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else { return "" }
     return axString(axAttr(f as! AXUIElement, kAXRoleAttribute))
@@ -758,7 +759,7 @@ func focusedRole(_ pid: pid_t) -> String {
 func caretPlace() -> [String: Any] {
     let pid = beside ? keyPid(keyWindow()) : frontApp()?.processIdentifier ?? 0
     let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.15)
-    guard pid > 0, let v = axAttr(app, kAXFocusedUIElementAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return ["ok": true] }
+    guard pid > 0, !isBrittle(pid), let v = axAttr(app, kAXFocusedUIElementAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return ["ok": true] }
     let f = v as! AXUIElement; AXUIElementSetMessagingTimeout(f, 0.15)
     if let sel = axAttr(f, kAXSelectedTextRangeAttribute), CFGetTypeID(sel) == AXValueGetTypeID() {
         var r = CFRange(); AXValueGetValue(sel as! AXValue, .cfRange, &r)
@@ -1142,7 +1143,7 @@ func signal(_ req: [String: Any]) -> [String: Any] {
             out["window"] = axString(axAttr(win, kAXTitleAttribute))
         }
         out["windows"] = (axAttr(app, kAXWindowsAttribute) as? [AXUIElement])?.count ?? 0
-        if let f = axAttr(app, kAXFocusedUIElementAttribute) {
+        if !isBrittle(ra.processIdentifier), let f = axAttr(app, kAXFocusedUIElementAttribute) {
             let el = f as! AXUIElement
             let n = readNode(el)
             let full = axString(axAttr(el, kAXValueAttribute))
@@ -1223,6 +1224,11 @@ func snapNodeDict(_ n: AXNode, index: Int, parent: Int, depth: Int, focused: Boo
     return d
 }
 
+/// Programs that crash when somebody reads their lists: Qt lets go of a list that is still being told about (`QAccessibleTable`, seen in Krita 6.0.5). Of them
+/// only the windows are asked for, never what lies inside; the rest is read in the picture, as with a program that draws itself.
+let brittle: Set<String> = ["org.kde.krita"]
+func isBrittle(_ pid: pid_t) -> Bool { pid > 0 && brittle.contains((NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "").lowercased()) }
+
 /// The menus an app has open at this moment. A list opened in a web page stands in no window's tree: it is found where it lies.
 func openMenus(_ pid: pid_t, _ app: AXUIElement) -> [AXUIElement] {
     var out: [AXUIElement] = []
@@ -1255,17 +1261,17 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
     let focusedWindowOnly = (req["focusedWindowOnly"] as? Bool) ?? false
     let deadline = Date().addingTimeInterval(budget / 1000)
     let asked = Date(); let app = axApp(ra)
-    var focusedEl: AXUIElement? = nil, v: AnyObject? = nil
+    var focusedEl: AXUIElement? = nil, v: AnyObject? = nil; let shell = isBrittle(ra.processIdentifier)
     // An app without accessibility says "cannot complete" at once; one that hangs says it when the time is up.
     // Asked by itself: together with other questions Safari does not say what has the keyboard.
-    if AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &v) == .cannotComplete, Date().timeIntervalSince(asked) > 1.2 { throw bad("app_hangs", "\(ra.localizedName ?? "The app") does not answer right now") }
+    if !shell, AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &v) == .cannotComplete, Date().timeIntervalSince(asked) > 1.2 { throw bad("app_hangs", "\(ra.localizedName ?? "The app") does not answer right now") }
     if let f = v { focusedEl = (f as! AXUIElement) }
     var focusedNode: AXNode? = nil, titles: [(AXUIElement, String)] = [] // what the walk has read of them is not asked for again
     var roots: [AXUIElement] = []
     if focusedWindowOnly, let w = axAttr(app, kAXFocusedWindowAttribute) { roots.append(w as! AXUIElement) }
     else if let wins = axAttr(app, kAXWindowsAttribute) as? [AXUIElement] { roots.append(contentsOf: wins) }
     if includeMenus, let mb = axAttr(app, kAXMenuBarAttribute) { roots.append(mb as! AXUIElement) }
-    let open = openMenus(ra.processIdentifier, app)
+    let open = shell ? [] : openMenus(ra.processIdentifier, app)
     roots.insert(contentsOf: open, at: 0)
     if roots.isEmpty { roots.append(contentsOf: (axAttr(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []) }
     var els: [AXUIElement] = []
@@ -1313,7 +1319,7 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         // Where a page comes from, by the browser's own word: a saved password is typed only there. Never the rest of its address.
         if n.role == "AXWebArea", let u = axAttr(el, "AXURL") as? URL, let host = u.host { d["url"] = "\(u.scheme ?? "")://\(host.contains(":") ? "[\(host)]" : host)\(u.port.map { ":\($0)" } ?? "")" }
         nodes.append(d)
-        for c in n.children.prefix(2000) {
+        for c in n.children.prefix(shell ? 0 : 2000) {
             if off { later.append((c, head, depth + 1, view)); continue }
             els.append(c); parents.append(head); depths.append(depth + 1); views.append(view); inPage.append(page)
         }
@@ -2068,6 +2074,7 @@ func cutsNow(_ boxes: [Any]) throws -> [String: Any] {
 }
 /// The name of the control at a point, quickly or not at all.
 func nameAt(_ p: CGPoint) -> String {
+    if let w = windowAt(p), isBrittle(w.pid) { return "" }
     let sys = AXUIElementCreateSystemWide(); AXUIElementSetMessagingTimeout(sys, 0.04)
     var e: AXUIElement? = nil
     guard AXUIElementCopyElementAtPosition(sys, Float(p.x), Float(p.y), &e) == .success, let el = e else { return "" }
@@ -2569,6 +2576,11 @@ func axHit(_ req: [String: Any]) throws -> [String: Any] {
     try requireTrust()
     let x = Float(num(req["x"])), y = Float(num(req["y"]))
     let pid = Int(num(req["pid"], 0)) > 0 ? Int(num(req["pid"], 0)) : beside ? Int(dockApp(point(req)) != nil ? dockPid() : windowAt(point(req))?.pid ?? 0) : 0
+    let over = brittle.isEmpty || !NSWorkspace.shared.runningApplications.contains(where: { brittle.contains(($0.bundleIdentifier ?? "").lowercased()) }) ? nil : windowAt(point(req))
+    if let w = over, isBrittle(w.pid), pid == 0 || pid == Int(w.pid), let ra = NSRunningApplication(processIdentifier: w.pid) { // its window, by the system's own list: the program is not asked
+        let node: [String: Any] = ["i": 0, "p": -1, "d": 0, "role": "AXWindow", "x": Int(w.box.minX.rounded()), "y": Int(w.box.minY.rounded()), "w": Int(w.box.width.rounded()), "h": Int(w.box.height.rounded())]
+        return ["ok": true, "hit": true, "node": node, "pid": Int(w.pid), "app": appInfo(ra)]
+    }
     let root: AXUIElement = pid > 0 ? AXUIElementCreateApplication(pid_t(pid)) : AXUIElementCreateSystemWide()
     AXUIElementSetMessagingTimeout(root, 1.0)
     var hitEl: AXUIElement? = nil

@@ -37,6 +37,15 @@ test('a planned place that is lit in another way now: the same name there is wha
   v = await one('Seats', null); assert.equal(v.n, 0, 'nothing was said of that place: it has to look as it did');
 });
 
+test('a brush stroke over fresh paint: a canvas that names nothing looks different because of the stroke before it, and the next one is drawn', async () => {
+  const canvas = { hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXWindow', x: 0, y: 0, w: 1400, h: 900 } }), patch: async () => ({ ok: true, known: true, diff: 0.8 }) };
+  const pc = computer({ controls: [button('Layers', 1000, 100)], native: canvas }); await pc.begin('Paint a lake'); const seen = pc.frames[pc.frames.length - 1].frameId; const drags = () => pc.calls.filter((c) => c[0] === 'drag').length;
+  let r = await pc.do('drag', { x: 70, y: 200, x2: 780, y2: 210, path: [{ x: 70, y: 200 }, { x: 300, y: 190 }, { x: 500, y: 220 }, { x: 780, y: 210 }], seen }); assert.ok(r.ok, r.reason); assert.equal(drags(), 1);
+  r = await pc.do('click', { x: 700, y: 400, seen }); assert.ok(r.ok, `the wheel of colors turned with the click before it: ${r.reason}`); await pc.end();
+  const other = computer({ controls: [button('Layers', 1000, 100)], native: { ...canvas, hit: async () => ({ ok: true, hit: true, pid: 7, app: { name: 'Fake', bundleId: 'com.fake', pid: 7 }, node: { role: 'AXWindow', title: 'Save changes?', x: 200, y: 100, w: 400, h: 200 } }) } }); await other.begin('Paint a lake');
+  r = await other.do('drag', { x: 270, y: 200, x2: 500, y2: 210, path: [{ x: 270, y: 200 }, { x: 300, y: 190 }, { x: 500, y: 210 }], seen: other.frames[other.frames.length - 1].frameId }); assert.equal(r.ok, false, 'a window with a name of its own lies there now: nothing is drawn on it'); await other.end();
+});
+
 test('a wait for words ends when other words came up with the click before it, and not at the clock', async () => {
   const pc = computer({ controls: [button('Book', 100, 100)], onSleep: (c) => { c.frame++; c.still = 50; } }); pc.after = (n) => { if (n === 'click') pc.controls.push({ kind: 'text', label: 'The server was busy. Press Book again.', x: 400, y: 300 }); }; await pc.begin('Book a seat');
   assert.ok((await pc.do('click', { name: 'Book' })).ok); const t = pc.now(); const r = await pc.do('wait', { text: 'Thank you', ms: 10000 }); assert.equal(r.ok, false); assert.match(r.reason, /something else came up and rests/); assert.ok(pc.now() - t < 3000, `${pc.now() - t}`); await pc.end();
