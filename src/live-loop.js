@@ -137,14 +137,23 @@ const partsOf = (task) => String(task).split(/[.;!?\n,。；！？，、।]+|\b
 /** Words of a wish in the forms people use when they ask for it; the labels of buttons are in gate.js. */
 const WANTS = {
   pay: /(?<!\p{L})(?:kauf(?:e|t|en)?|bestell(?:e|t|en)?|bezahl(?:e|t|en)?|zahl(?:e|t|en)|ach[eè]te[rz]?|pa[iy]e[rz]?|command(?:e|ez|er)(?=\s+(?:un|une|des|le|la|les|du|moi|\d))|c[oó]mpr(?:a|ar|e|ame|alo|ala)|p[aá]g(?:a|ar|ue|alo)|купи(?:те|ть)?|оплати(?:те|ть)?|закажи(?:те)?|заказать)(?!\p{L})|(?:^|\b(?:and|then|please|to)\s+)order\s+(?!by\b)|\b(?:submit|send|place|complete|finish|fill)\b[^.]*\border\b|(?:send|wire|transfer)\b[^.]*(?:\bmoney\b|[$€£¥]\s?\d|\d\s?(?:[$€£¥]|dollars?|euros?|pounds?|taka))|买|購|買(?:って|う|い)|付款|払|사\s?줘|주문해|결제해|কিন(?:ে|ো|তে|ুন|ব|বো)|অর্ডার কর|खरीद|ख़रीद|ऑर्डर कर|मंगवा|اشتر|ادفع|شراء|خرید|ซื้อ|வாங்க|కొన|ಖರೀದಿ|വാങ്ങ|ખરીદ|ਖਰੀਦ|קנה|קני|לקנות|αγόρασ|αγοράσ|πλήρωσ|(?<!\p{L})(?:mua|beli|belikan|nunua|köp|køb|kjøp|osta|vásárol\p{L}*|vegyél|cumpăr\p{L}*|kup(?:ić|uj\p{L}*)?|zapłać|zamów|satın al\p{L}*|sipariş|купи\p{L}*|придбай)(?!\p{L})/iu,
-  delete: /(?<!\p{L})(?:lösch(?:e|t|en)?|entfern(?:e|t|en)|supprime[rz]?|efface[rz]?|borr(?:a|ar|e)|elimin(?:a|ar|e)|удали(?:те|ть)?)(?!\p{L})|মুছে|মুছো|हटा|मिटा|删|刪|削除|消して|삭제|지워/iu,
+  // Also the ways people say it when they speak: "throw the blurry ones out", "get rid of it", "wirf es weg".
+  delete: new RegExp([
+    /(?<!\p{L})(?:lösch(?:e|t|en)?|entfern(?:e|t|en)|supprime[rz]?|efface[rz]?|borr(?:a|ar|e)|elimin(?:a|ar|e)|удали(?:те|ть)?)(?!\p{L})|মুছে|মুছো|हटा|मिटा|删|刪|削除|消して|삭제|지워/,
+    /(?<!\p{L})(?:(?:throw|toss|chuck)(?:BETWEEN|\s+)(?:out|away)|(?:take|cut|kick)(?:BETWEEN|\s+)out(?!\s+(?:a|an|to|for)\b)|get(?:ting)? rid of|discard|ditch|wipe|scrap(?=\s+(?:the|my|this|that|these|those|all|it)\b)|(?:bin|trash)(?=\s+(?:the|my|this|that|these|those|all|it|them|every)\b)|(?:don['’]?t|do not) (?:want|need) (?:\S+\s+){1,5}?any ?more|no longer (?:want|need))(?!\p{L})/,
+    /(?<!\p{L})(?:(?:schmei(?:ß|ss)(?:e|t|en)?|w[ei]rf(?:e|t|en)?|nimm|nehmt|nehmen sie|mach(?:e|t|en)?)(?:BETWEEN|\s+)(?:raus|heraus|hinaus|weg|fort)|weg damit)(?!\p{L})/,
+    /(?<!\p{L})(?:jet(?:te|ter|tez)|enl[eè]ve[rz]?|retire[rz]?|vire[rz]?|quit(?:a|ar|es?|ad|en)(?=\s+(?:el|la|los|las|es[eo]s?|est[eao]s?|tod[oa]s?|mi|mis)\b)|qu[ií]t[ae](?:l[oa]s?|me)|tira(?=\s+(?:el|la|los|las|fuori|fora|o|a|os|as)\b)|deshazte de|deshacerte de|togli(?:ere|ete|l[oaie])?|butta(?:re|te|l[oaie])?|cancella(?:re|te|l[oaie])?|rimuov(?:i|ere|ete|il[oaie])|apag(?:a|ar|ue)|remov(?:a|er)|exclu(?:i|ir|a)|jog(?:a|ar|ue)(?:BETWEEN|\s+)fora|livra-te de)(?!\p{L})/,
+    /(?<!\p{L})(?:verwijder(?:en)?|wis(?=\s+(?:de|het|dit|dat|deze|die|alle|alles)\b)|(?:gooi(?:en)?|haal|halen)(?:BETWEEN|\s+)(?:weg|eruit)|usuń(?:cie)?|usunąć|wyrzuć(?:cie)?|wyrzucić|skasuj(?:cie)?|skasować|убери(?:те)?|убрать|выброс(?:и|ить|ьте)|выкин(?:ь|ьте|уть)|сотри(?:те)?|стереть|видали(?:ти)?|прибер(?:и|іть)|викин(?:ь|ути)|smaž(?:te)?|smazat|odstraň(?:te)?|vyho(?:ď|dit|ďte)|vymaž(?:te)?|töröl\p{L}*|dobd ki|șterge(?:ți)?|sterge|aruncă|ta bort|radera|släng|slett?|fjern|poista|heitä pois|sil(?:in|iver|er misin)?|kaldır(?:ın)?|xo[áà]|xóa|vứt|hapus(?:kan)?|buang|διάγραψ\p{L}*|διέγραψ\p{L}*|σβήσ\p{L}*|πέτα(?:ξε)?)(?!\p{L})/,
+    /মুছুন|মুছতে|ডিলিট|বাদ দ(?:াও|িন|িয়ে)|ফেলে দ(?:াও|িন)|डिलीट|डिलिट|निकाल (?:दो|दीजिए|दें)|फेंक|हटवा|حذف|احذف|امسح|أزل|ازل|تخلص من|پاک کن|ہٹا|مٹا|扔|丢掉|去掉|移除|拿掉|不要了|捨て|取り除|消す|消せ|けして|버려|없애|빼\s?줘|ลบ|เอาออก|நீக்க|அழி|తొలగించ|తీసేయ|ಅಳಿಸ|ತೆಗೆದುಹಾಕ|ഇല്ലാതാക്ക|നീക്കം ചെയ്യ|કાઢી નાખ|ડિલીટ|ਹਟਾ|ਮਿਟਾ|(?<!\p{L})(?:מחק\p{L}*|תמחק\p{L}*|הסר\p{L}*|תסיר\p{L}*|זרוק\p{L}*)(?!\p{L})/,
+  ].map((re) => re.source.replace(/BETWEEN/g, '(?:\\s+(?!(?:and|then|und|dann|et|puis|y|e|en|i)\\s)\\S+){1,8}?\\s+')).join('|'), 'iu'),
 };
 /** Does this part of the task forbid it? The no stands close before the word ("do not send", "without paying"), or in some languages right behind it. */
 const NO_BEFORE = /(?:\b(?:not|never|no|without|don['’]?t|nicht|nie|kein\w*|ohne|ne|sans|jamais|nunca|sin|não|sem|non|mai|senza|niet|nooit|geen|не|нельзя)\b|(?<!\p{L})(?:не|नहीं|मत))\s+(?:\S+\s+){0,2}$|(?:不要|别|別|勿|不)\S{0,4}$|\bn['’]\s*$/iu;
 const NO_AFTER = /^\S*\s*(?:\S+\s+){0,3}(?:nicht|nichts|niet|niets|rien|pas)\s*$|^\S*?(?:しない|しなく|するな|하지\s?마|지\s?마|지\s?말)|^\s*(?:\S+\s+)?(?:না|मत|नहीं)(?:\s|$)|^বে না|^\s+(?:nothing|none|no(?! more|\.)|nichts|kein\w*|rien|aucune?|nada|niente|nessun\w*|niets|geen|nic|ничего)(?!\p{L})/iu;
+const NO_MORE = /any ?more$|^no longer/i; const NOTHING = /(?<!\p{L})(?:nichts|niets|rien|nada|niente|nothing|niks)(?!\p{L})/iu;
 function bans(x, cat) {
   const t = String(x); if (/\b(?:don['’]?t|do not|never)\s+forget\b|vergiss nicht|nicht vergessen|n['’]oublie|no (?:te )?olvid/i.test(t)) return false;
-  for (const re of [...words(cat), WANTS[cat]].filter(Boolean)) { const m = re.exec(t); if (m) return NO_BEFORE.test(t.slice(0, m.index)) || NO_AFTER.test(t.slice(m.index + m[0].length)); }
+  for (const re of [...words(cat), WANTS[cat]].filter(Boolean)) { const m = re.exec(t); if (m) return NO_BEFORE.test(t.slice(0, m.index)) || NO_AFTER.test(t.slice(m.index + m[0].length)) || (/\s/.test(m[0]) && !NO_MORE.test(m[0]) && (NOT.test(m[0]) || NOTHING.test(m[0]))); } // "wirf nichts weg"
   return false;
 }
 const says = (x, cat) => mentions(x, cat) || !!(WANTS[cat] && WANTS[cat].test(x));
@@ -2005,4 +2014,4 @@ function describeCall(c) {
   }
 }
 
-module.exports = { createLiveLoop, needs, TOOLS, instructions, startText, describeCall, streamError, holdOf, lastOfWay };
+module.exports = { createLiveLoop, needs, says, forbids, TOOLS, instructions, startText, describeCall, streamError, holdOf, lastOfWay };
