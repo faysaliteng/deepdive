@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Tries SwoopDive's hands on a connected phone or emulator, with the AI that reads from a script (test build only). No key and no network is needed.
+#   ./gradlew assembleDebug && ./device-test.sh [folder for the pictures]
+# Take a phone or an emulator for tests: it installs the test build, switches its accessibility service on, and adds one made-up contact.
+# No other tool that drives the phone may run beside it (Appium, uiautomator): while one does, Android runs no accessibility service.
+set -u
+cd "$(dirname "$0")" || exit 1
+PKG=com.swoopdive.app.debug; TAG=SwoopDiveTest; PAGE=http://127.0.0.1:8799/test; OUT=${1:-build/device-test}; mkdir -p "$OUT"; good=0; bad=0; n=0
+
+ok() { good=$((good + 1)); echo "  ok    $1"; }
+no() { bad=$((bad + 1)); echo "  FAILS $1"; log | tail -25 | sed 's/^/        /'; }
+log() { adb logcat -d -v raw -s "$TAG:I" | tr -d '\r'; }
+order() { adb shell content call --uri "content://$PKG.test" --method "$1" ${2:+--arg "$(printf %s "$2" | base64 | tr -d '\n')"} | tr -d '\r'; }
+shot() { n=$((n + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $n)-$1.png"; }
+# until <seconds> <pattern in the log>
+until_log() { local end=$((SECONDS + $1)); while [ $SECONDS -le $end ]; do log | grep -qE "$2" && return 0; sleep 0.3; done; return 1; }
+has() { if log | grep -qE "$2"; then ok "$1"; else no "$1"; fi; }
+hasnt() { if log | grep -qE "$2"; then no "$1"; else ok "$1"; fi; }
+begin() { echo "$1"; adb logcat -c; order "$2" > /dev/null; order job "$3" > /dev/null; }
+# job <title> <ask|auto> <order>: from the beginning to the end
+job() { begin "$1" "$2" "$3"; until_log 60 '^end: ' || { no "it comes to an end"; order stop > /dev/null; until_log 5 '^end: '; }; }
+page() { job "The test page" auto "do open $PAGE / wait Full name // done Full name | open"; }
+
+adb wait-for-device; adb install -r -t app/build/outputs/apk/debug/app-debug.apk > /dev/null || exit 1
+echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
+adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent HOME
+adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null
+for _ in $(seq 30); do order open | grep -q ready && on=1 && break; sleep 1; done
+[ "${on:-}" ] || { echo "Android does not run the service. Is another tool driving this phone?"; exit 1; }
+sleep 1; shot box
+
+page; has "a browser opens and its page is read" '^AI is told: "Full name" text field'; shot page
+job "A form" auto "do fill Full name = Rosa Lind / pick Size = L / on Gift wrap / click Save form / done Saved for Rosa Lind, size L, gift, password 0 letters | saved"
+has "typed, picked, ticked and pressed" '^end: done=true'; shot form
+job "A password nobody gave" auto "test hidden"; has "it is not typed" 'the person has not given this password'
+job "A password in the order" auto "do fill Password = letmein / click Save form / done password 7 letters | saved"; has "it is typed" '^end: done=true'
+job "Dragging" auto "do drag Milk card > Done box / done Milk is done | dragged"; has "the card lies in the box" '^end: done=true'; shot dragged
+job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows something new" '^AI is told: \+ '; has "and up again" '^end: done=true'
+job "A picture" auto "do look // done Full name | seen"; has "a picture is taken" '^picture: [0-9]{4,} bytes'
+adb forward tcp:8799 tcp:8799 > /dev/null; curl -s http://127.0.0.1:8799/picture -o "$OUT/what-the-ai-sees.jpg"; adb forward --remove tcp:8799
+
+begin "Ask first: sending" ask "do fill Message = Hello Kim / click Send // stop not sent"
+if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; shot asks; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; hasnt "and nothing is sent" '"Kim got'; else no "it asks"; order stop > /dev/null; fi
+begin "Ask first: sending, with a yes" ask "do click Send / done Kim got: Hello Kim | sent"
+if until_log 30 '^box: ASKING .*SEND'; then order yes > /dev/null; until_log 30 '^end: '; has "it is sent" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi
+begin "Ask first: deleting" ask "do click Delete chat // stop left alone"
+if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
+job "Auto: sending" auto "do fill Message = Hello again / click Send / done Kim got: Hello again | sent"; has "it is sent" '^end: done=true'; hasnt "without a question" '^box: ASKING'
+begin "Auto: paying" auto "do click Place order // stop not paid"
+if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is ordered" '"Order 77'; else no "it asks all the same"; order stop > /dev/null; fi
+
+begin "Pause" auto "do wait 1500 / fill Full name = After the pause / done Full name | gone on"
+until_log 10 'Waiting' ; order pause > /dev/null; if until_log 5 '^box: PAUSED'; then sleep 4; hasnt "nothing happens" '^end: '; shot paused; order resume > /dev/null; until_log 30 '^end: '; has "then it goes on" '^end: done=true'; else no "it pauses"; order stop > /dev/null; fi
+begin "Stop" auto "do wait 20000 / click Save form"
+until_log 10 'Waiting'; order stop > /dev/null; if until_log 2 '^end: .*stopped=true'; then ok "at once"; else no "at once"; fi
+begin "Something said in between" auto "do wait 4000 // done Full name | heard"
+until_log 10 'Waiting'; order say "in blue, please" > /dev/null; until_log 30 '^end: '; has "the AI hears it" 'The person says now: in blue, please'
+
+adb shell cmd uimode night no > /dev/null; adb shell am start -a android.settings.DISPLAY_SETTINGS > /dev/null; sleep 2
+job "Settings" auto "do on Dark theme / done Dark theme | dark"; if adb shell cmd uimode night | grep -q yes; then ok "a switch of the phone is on"; else no "a switch of the phone is on"; fi; shot settings; adb shell cmd uimode night no > /dev/null
+adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS > /dev/null; sleep 2
+job "SwoopDive in the settings" auto "do click SwoopDive // stop it is not mine"; has "it does not touch itself" 'belongs to SwoopDive itself'
+adb shell am start -a android.intent.action.DELETE -d "package:$PKG" > /dev/null; sleep 2
+begin "A question of the system" auto "do click OK // done | seen"
+if until_log 10 '^box: SYSTEM'; then ok "it waits for the person"; shot system; sleep 2; if adb shell pm path "$PKG" | grep -q package; then ok "and presses nothing"; else no "and presses nothing"; fi; adb shell input keyevent BACK; else no "it waits for the person"; fi; order stop > /dev/null; until_log 5 '^end: '
+adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact > /dev/null; sleep 3
+job "Contacts" auto "do if Cancel: wait 300 / fill First name = Rosa / fill Last name = Lind / click Save / wait 1500 // done | saved"; shot contacts
+if adb shell content query --uri content://com.android.contacts/contacts --projection display_name | grep -q "Rosa Lind"; then ok "the contact is in the phone"; else no "the contact is in the phone"; fi
+job "Clock" auto "do open Clock // done | open"; hasnt "it opens" 'Not done'; shot clock
+job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calculator'; then echo "  ----  this phone has none"; else has "12 times 34" '^end: done=true'; shot calculator; fi
+
+order close > /dev/null; adb shell input keyevent HOME; echo "$good good, $bad bad. Pictures: $OUT"; [ "$bad" = 0 ]
