@@ -17,7 +17,9 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
 - **Tested on pages nobody has seen before.** 30 small tasks from easy to very hard, drawn afresh for every run. With version 0.10 Claude Opus 5.6 and Sonnet 5.6 each solved 30 of 30,
   in 202 and 201 s, without a wrong click; with 0.10.1 GPT-6.2 Sol did it in 193 s without one, and Grok 4.7 in 182 s with one. With 0.9.2, which had 26 of them, Haiku 5.5 and GPT-6.2 Sol solved 26 of 26 and Gemini 4 Hydrogen 25 of 26, one run each. [Run it yourself](#the-random-test): `npm run bench`.
 - **It stays with you.** Open a mail, wait, write an answer, no, warmer, add this, now send it: it remembers the talk, changes what is open, and you can correct it while it works. It keeps what helps in later jobs, until you [clear it](#memory).
-- **Ask first, or Auto.** A switch in the bar: it writes everything and waits for your yes before anything is sent, submitted, posted or published, or one command does the whole job, sending included. [More](#ask-first-or-auto).
+- **Ask first, or Auto.** A switch in the bar: it prepares everything and waits for your yes before anything is sent, posted, ordered or paid for, or one command does the whole job, sending and buying included. [More](#ask-first-or-auto).
+- **Your language.** Write to it in any language your AI knows, and say yes in any of them. Spoken orders are turned into text on your computer, [in 25, 49 or more than 1,600 languages](#voice), depending on the speech model you choose.
+- **Calls, messages, shopping.** "Call my son": it asks who that is, calls, and [keeps quiet](#calls-messages-and-shopping) until you say its name. In a shop it fills in what you tell it, reads the order back and buys when you say so.
 - **It can talk back**, with one of ten natural voices made on your own computer. [Off until you turn it on](#it-talks-back).
 - **It goes on until the job is done.** Your hand on the mouse is no stop: it waits until you let go and goes on by itself. Only Escape twice or the stop button ends a job.
   In a job over many things, such as mails to answer or places to post to, it sees what is done already, skips it and takes the next one. One that cannot be done is skipped with its reason, and
@@ -392,7 +394,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | How fast the AI answers | about 0.28 s, 0.18 s in the "Fastest" tier ([third-party figures](https://tokenstrom.com/posts/skydive-for-free-the-open-source-clones-compared-and-where-local-hits/)) | about 0.7 s (Claude Haiku and Sonnet) and 1.1 s (Opus) to the first line inside a job, measured here; each answer can hold many steps, and the first is carried out at once |
 | The same 26 random pages | 25 of 26, 251 s, 7 wrong clicks (our one run of it, on 23 December) | 26 of 26: 362 s with 26 wrong clicks at the first try, 223 s with none after repairs. Version 0.9.2 on a new draw: Claude Opus 26 of 26 in 192 s, 1 wrong click. Version 0.9.1: 26 of 26 in 174 s and 25 of 26 in 271 s, no wrong click; [all runs](#proof) |
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
-| Questions on the way | a short pause before it sends or deletes for good | none for what your prompt names, sending included; 3 seconds before paying and before deleting something you never spoke of |
+| Questions on the way | a short pause before it sends or deletes for good | as you choose: it asks before it sends or buys, or none for what your prompt names; always 3 seconds before paying and before deleting something you never spoke of |
 | Passwords and one-time codes | – | filled in by SwoopDive itself, without asking you |
 | You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
 | Use from other AI programs | – | yes, as an MCP server |
@@ -449,7 +451,7 @@ The same care is needed as above: our jobs, our program, one run each.
 | Steps in one answer | up to 100, carried out while they are written | 8 | 6 | 12 | 1 | 40 |
 | Who says "done" | the screen and the files | the AI | a second AI call | a check per step | refused if no step had an effect | a check per step |
 | Password fields | blacked out in the pictures; it fills them itself, with one you gave it, one it made for that site, or one the AI chose | told to the AI in words | blacked out | blanked on Windows | asks before typing into one | masked |
-| Before sending, paying, deleting | rules in code, about 10 languages | asks | asks | – | rules in code, several languages | asks, by the button's label |
+| Before sending, paying, deleting | asks before sending and buying, or not, as you choose; rules in code, 17 languages | asks | asks | – | rules in code, several languages | asks, by the button's label |
 | "Show me how", without clicking | yes | points | yes | – | yes | – |
 | Open port on your computer | none | local, with a secret path | local | none unless you want it | none unless you want it | local, with a token |
 | Licence | [MIT](LICENSE.md) | MIT | MIT | MIT | Apache 2.0 | MIT |
@@ -502,12 +504,21 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   underneath it: the AI does not see it, and it turns see-through for a moment where SwoopDive clicks below.
   Command+Shift+Space (Ctrl+Shift+Space on Windows) brings it up over any app; you can choose other keys.
 - **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
-- **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history.
+- **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history. The same holds for a card number: only its last four digits stay, and its check code not at all.
 - **History.** Your jobs of the last 2 days and the list of [what is dealt with already](#jobs-over-many-things), encrypted. You can keep them for a day, a week, a month, 90 days, until you clear them, or not at all. One click deletes one job or all of them.
+  Coming from an older version, whose history went further back: what is older than 2 days is deleted when 0.10.1 starts for the first time, so copy what you still need before you update.
 - **Keyboard shortcuts.** In every app: Command+Shift+Space (Ctrl+Shift+Space on Windows) to write or talk, Command+Option+Shift+Space (Ctrl+Alt+Shift+Space) to pause a job and to go on, and one for the window, if you set it. All of them can be changed. In the bar, the up and
   down arrows bring back earlier orders and Command+, (Ctrl+,) opens the settings. Escape twice always stops.
 - **Wait, and go on.** Say or write "wait", or press *Pause*: it rests for as long as you like. "Go on", or anything else you tell it, and it continues.
-- **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI, history and memory stay. *Erase everything* deletes those as well.
+- **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your voice. Only the passwords it made stay in their list, because nobody else has them.
+
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
+They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
+and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
+
+```bash
+npm run app
+```
 
 ### Ask first, or Auto
 
@@ -518,26 +529,47 @@ The switch stands in the floating bar, also while a job runs, and in the setting
 | "Write Lena that we come on Friday" | writes it, leaves it open, asks "Shall I send it?" | writes and sends it |
 | Your own draft | makes the best of it, leaves it open, asks | makes the best of it and sends it |
 | "Make it warmer", "add my brother" | changes what is open and asks again | the same, then sends it |
-| "Yes", "send it", or the button in the bar | sends it | |
+| "Order two packets of tea" | fills everything in, reads it back with the whole price, asks "Shall I buy it?" | orders and pays |
+| "Yes", "send it", "buy it", or the button in the bar | does it | |
 
-With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post or Publish (in 17 languages), nor the keys that send in a chat, before you have said yes. A button without such words, or one that only a picture
-explains, is left to the AI, which is told the same. Paying always gets its 3 seconds. In a terminal and for other programs that use SwoopDive, the order itself decides: "write" leaves it open, "send" sends.
+With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay (in 17 languages), nor the keys that send in a chat, before you have said yes. A button without such words, or one that only a picture
+explains, is left to the AI, which is told the same. Paying always gets its 3 seconds as well. In a terminal and for other programs that use SwoopDive, the order itself decides: "write" leaves it open, "send" sends.
+
+**A yes in your own words.** The common ones it knows by itself. In every other language and however you put it, the AI tells whether it was a yes, and the program checks that these are really your words and that there was a question. If it is not sure, it asks again; the button in the bar always works. (With the two live models, OpenAI Realtime and Gemini Live, only the common ones and the button count.)
+
+### Calls, messages and shopping
+
+Made with somebody in mind who cannot, or does not want to, use a mouse and a keyboard. All of it goes by voice or by writing, and with *Ask first* a message or an order waits for your yes.
+
+- **What is missing, it asks for**, one question at a time. You say "Call my son", it asks what he is called in WhatsApp, or for his number, you answer, and it goes on where it stands. With two people of that name it asks which one.
+- **It calls nobody but the person you named.** While you talk it keeps out of it: it says nothing, and on your computer it listens for nothing but its name. Call it, and it hangs up or does what you want. With the standby turned off, use the field or the microphone in the bar.
+- **A message** needs two things from you, for whom and what. It writes it, leaves it open for you to see, and sends it when you say yes. If you cannot see it, let SwoopDive [talk back](#it-talks-back) and ask it to read it out.
+- **Shopping.** It looks for what fits, names two or three with their prices when several do, and fills in the address and the way of paying that you tell it. Then it reads the order back: what and how many, the whole price with delivery, where it goes, how it is paid.
+  It looks for things that slipped in as well, such as an insurance or a subscription.
+- **Your card.** SwoopDive has no wallet and keeps no card. When you tell it the number, the date and the code for a purchase, it types them on the payment page of that shop. In its answers and in the history only the last four digits appear, and the memory takes no card number at all. **But the words of your job go to the AI service you chose, the card's
+  numbers among them.** If you do not want that, type them yourself: say "wait", fill them in, say "go on".
+
+It can misunderstand a name, a number or a price. Listen to what it reads back before you say yes.
+
+### Games and other long jobs
+
+A job may last up to 12 hours, and in *Auto* it goes through without a question. When something comes up that you should know or decide, it tells you, says what it does until you answer, and goes on. We have not tested a job of many hours yet, so look after a very long one now and then.
+
+A game is played to win and to its end; after a loss it starts again if you want a win. That goes for games against the computer and, when you ask for it, for online matches. Three things to know first:
+
+- **Many games do not allow it.** [Riot Games](https://support.riotgames.com/en-us/riot/events/third-party-applications) (League of Legends) and [Activision](https://support.activision.com/codpolicy) (Call of Duty), for example, suspend or ban accounts for it. You know the rules of your game, and it is your account.
+- **It does not get round a game's protection against programs.** When that stops it, it leaves it alone and tells you.
+- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own).
 
 ### Memory
 
-SwoopDive remembers what you tell it ("Remember that I sign my mails with Best, Sam"), what it found out about your apps, and the way of jobs that went well. What fits a new job is given to your AI together with it. That is how it learns: it keeps notes, the AI model itself does
-not change. Passwords and codes are never kept, and what a web page or a mail wants it to remember is refused, unless your own words said so. The page *Memory* shows all of it, one click forgets one thing or everything, and a tick turns it off. It is encrypted on your computer and stays when
-the history goes.
+SwoopDive remembers three things: what you tell it ("Remember that I sign my mails with Best, Sam"), what it found out about your apps when something took more than one try, and the steps of jobs that went well. What fits a new job is given to your AI together with it. That is how it learns: it keeps notes,
+the AI model itself does not change. We have not measured yet how much quicker or better later jobs get by it.
+
+- **Look, forget, turn off.** The page *Memory* shows all of it. One click forgets one thing or everything, and a tick turns it off. Or say it: "Remember that …", "Forget that …", "What do you remember?" It is encrypted on your computer and stays when the history goes, until you clear it.
+- **What it does not keep:** passwords, codes and card numbers. It is told to note only what you said and what it tried itself, never what a web page or a mail says. The program looks at each note too: one about you has to come from your own words, and so has every address and every longer number.
 
 The talk of the last 8 hours is remembered as well, as a part of the history: "it", "that one" and "no, the other" mean what was spoken of before, also after a new start of the app.
-
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips.
-They are not signed with a certificate from Apple or Microsoft yet, so both systems warn at the first start: on a Mac, open *System Settings > Privacy & Security*
-and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
-
-```bash
-npm run app
-```
 
 ### Which AI to use
 
@@ -560,37 +592,66 @@ The model does not have to see pictures: it gets the screen in words. One that c
 
 ### Voice
 
-**Talking to it** is off until you turn it on. The app then fetches one of two speech models, once:
+**Talking to it** is off until you turn it on. The app then fetches one of three speech models, once. You can have several and change between them:
 
-| Model | Download | Languages | Good for |
-| --- | --- | --- | --- |
-| Quick | 328 MB | 25 European ones | the fastest answer |
-| Precise | 560 MB | 45, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish | single words and names |
+| Model | Download | Languages | Memory it needs | Good for |
+| --- | --- | --- | --- | --- |
+| Quick | 328 MB | 25 European ones | about 0.85 GB, the app included | the fastest answer |
+| Precise | 560 MB | 49, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish | about 1.4 GB | single words and names |
+| Worldwide | 787 MB | more than 1,600, also Gujarati, Hebrew, Kannada, Marathi, Nepali, Punjabi, Swahili, Tamil, Telugu, Urdu and Yoruba | about 2.5 GB | languages the others do not know; it writes without commas and full stops |
+
+**Hindi or Bengali:** take *Precise* and choose the language under *Language you speak*. *Quick* knows neither of them.
 
 - **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
 - **Always on standby.** With voice on, SwoopDive waits in the background for "Hey SwoopDive" as long as the app runs. Silence does not turn it off, and when the microphone or the speech engine goes away for
   a moment, it takes it up again by itself. A red dot shows that the microphone is open. One tick in the settings turns the standby off.
-- **After a job it listens on**, for 45 seconds, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
+- **After a job it listens on**, for 45 seconds, or for two minutes when it has asked you something, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
   SwoopDive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
 - **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an
   order behind the name, but only 6 of 14 when the name stood alone. So say the order in the same breath, or take Precise. The older, robot-like voices were often not understood. In 128 other
   sentences neither ever thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's
   microphone: "Hey SwoopDive, open Calculator and work out 63 times 27", then "Now divide that by nine", each done about 4 s after it was heard.
+- **Its name in other languages.** The speech models write "Hey SwoopDive" the way each language sounds, "हे सूपदायव", "হে শুব দাযই", "헤이스우 다이프". It is known by its sound now, in whatever script. Of 44 tries (22 calls in 12 languages by computer voices, each with Precise and with Worldwide) 34 were heard; before this version it
+  would have been 17. None of 25 sentences that sound alike was taken for a call. Tamil and Vietnamese were missed with both models, Telugu with Precise, Chinese and Turkish with Worldwide. If it does not hear you, use the microphone in the bar, or give it a short name of your own.
+- **How well it understands other languages.** A small test: 17 languages, three orders each, one computer voice per language. So many of 100 letters came out wrong, fewer is better. Precise was told the language, where it can be chosen:
+
+  | Language | Precise | Worldwide |
+  | --- | --- | --- |
+  | Arabic | 10 | 10 |
+  | Bengali | 10 | 46 |
+  | Chinese | 7 | 10 |
+  | English | 3 | 6 |
+  | Hebrew | 14 | 3 |
+  | Hindi | 15 | 14 |
+  | Indonesian | 4 | 2 |
+  | Japanese | 3 | 23 |
+  | Kannada | not usable | 1 |
+  | Korean | 11 | 3 |
+  | Malay | 7 | 6 |
+  | Russian | 1 | 5 |
+  | Tamil | 19 | 6 |
+  | Telugu | not usable | 5 |
+  | Thai | 7 | 16 |
+  | Turkish | 4 | 4 |
+  | Vietnamese | 6 | 7 |
+
+  Real people speak faster and less clearly than these voices, so expect more mistakes. What was misheard, the AI often still understands, and you see the text in the bar.
 - **Whole jobs by voice.** On 24 December 2026 computer voices spoke five jobs into the app (Quick, Claude Sonnet 5.6, on a Mac), without a microphone: a sum, going on with its result, an appointment, a mail to answer, a meeting with two
   guests. The first step came 1.2 to 1.3 s after the last word, and the jobs were done 4 to 12 s after it. The strict judge took three of the five. In the two others the substance was right as well: the mail named hall and stand in other words than expected, and
   "Kick-off" was written "Kick Off", which nobody can hear. In between it was silent for 75 and 50 seconds, its speech engine was ended by force and its microphone taken away: each time it was back on standby by itself.
 - **Where it is weak.** A single stop word in one of 17 languages was understood 24 of 55 times with Quick and 36 of 55 with Precise. Escape twice always stops.
-  With the model loaded, the app needs about 0.85 GB of memory. With "Hey SwoopDive" off, it gives that back after five minutes without use.
-- **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), the ear for
+  With "Hey SwoopDive" off, the memory of the speech model is given back after five minutes without use.
+- **Whose work this is.** Quick is Parakeet TDT 0.6B v3 by NVIDIA in the Redux version by Moondream (CC BY 4.0), Precise is Rumble-2-Flash by Reson8 (Apache 2.0), Worldwide is Omnilingual ASR 1B by Meta (Apache 2.0), the ear for
   speech is Silero VAD (MIT), and all run in sherpa-onnx (Apache 2.0).
 
 ### It talks back
 
 Also off until you turn it on, under *Settings, SwoopDive talks back*: never, when you talked to it, or always. It then tells you the result and asks its question aloud, in the language you used, and is quiet at once when you talk or a new job begins.
 
-- **Ten natural voices**, five female and five male, in 31 languages. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
+- **Ten natural voices**, five female and five male, in 31 languages: Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian,
+  Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
 - **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there.
-- **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads.
+- **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads, if your system has one for that language.
 - **It is a computer's voice, not a person's.** The voices are Supertonic 3 by Supertone, under the Open RAIL-M licence. It forbids, among other things, to deceive or harass people with them or to pretend to be somebody without their consent. The app shows that before the download, and the
   whole text is in [app/licenses](app/licenses/supertonic-3-openrail-m.txt).
 
@@ -710,7 +771,7 @@ API key is needed. This is one picture per step, not the live stream described b
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
   to save the password itself, SwoopDive answers "Not Now"; when the question comes late, the AI may answer it, or it is left to you.
-- **One-time codes.** SwoopDive types one-time and verification codes itself. Card numbers stay yours to type, and it holds no wallet.
+- **One-time codes.** SwoopDive types one-time and verification codes itself. When you use it from Claude, card numbers stay yours to type; [in the app](#calls-messages-and-shopping) it types the ones you give it for a purchase. It holds no wallet.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
 - **On the screen** for the whole job: a small sign at the top ("SwoopDive is using this Mac" or "this PC", at the end "SwoopDive is done")
@@ -738,7 +799,7 @@ the app's menu, so that yours is never touched.
 - **All that a hand can do.** Click, double click, drag, draw a line, scroll, type, hold a key; and since 0.10 let the pointer rest on something until a menu opens (`hover Products`), hold a button down
   (`press Record = 1500`) and wait at the end of a drag before letting go. Stop, or your own hand on the mouse, lets go of a held button at once. In a long job the AI keeps what it will need later with `note`.
 - **Simple requests need no AI.** "Scroll down", "next tab", "open Notes", "zoom in", "press 7", said in English and partly in German, French and Spanish, are carried out at once, without a question to the AI. Anything that needs a thought goes to the AI.
-- **What it never guesses.** Which one of several is to be deleted, sent or paid for, when neither you nor the screen says it, and facts about you that are nowhere to be found: it leaves that undone and says what is missing.
+- **What it never guesses.** Which one of several is to be deleted, sent or paid for, when neither you nor the screen says it, and facts about you that are nowhere to be found: it does everything up to there, leaves it open and asks you one short question.
 - **Reflexes.** Some things are too quick for any AI on the other end of a line. For those it writes what to watch for, once, and the computer does the rest: catch what moves, press at the right moment, steer round
   a board, click the same kind of thing each time a new one comes. These react in about 0.05 s.
 - **With a live model.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
@@ -849,6 +910,7 @@ src/                perception (ax-snapshot, grounding, perceive, watch, web), t
 src/mcp.js          the MCP server for Claude (with caller-session, dialog and badge)
 src/claude-lines.js   jobs through the Claude Code of this computer; src/cli-lines.js through Codex, Grok and others; src/chat-driver.js through any AI service; src/line-driver.js the flow both share,
                     src/hand-lines.js its language, src/screen-stream.js the screen as a text that goes on
+src/sending.js      asks before it sends or buys; src/memory.js what it remembers; src/secrets.js covers passwords, codes and card numbers
 scripts/speed.js    the speed test: npm run speed
 bench/              the random test and its pages: npm run bench
 assets/             the logo (svg, png), the banner and the demos; colours #1ACCB8 to #082E6B
