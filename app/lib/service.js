@@ -425,7 +425,7 @@ function createService(o) {
     if (!by || !theClaude() || !core.createAsker) return null; const model = s.speed === 'deliberate' ? 'sonnet' : 'haiku'; if (asker && askerFor !== model) { asker.close(); asker = null; } askerFor = model; if (!asker) asker = core.createAsker({ model }); return { searches: true, warm: asker.warm, ask: asker.ask };
   }
   /** What somebody says in a video, a talk or a call is checked while it goes on. It is no job: the hands stay free, and the user can tell it anything meanwhile. */
-  const facts = o.hear ? createFactCheck({ hear: o.hear, think: thinks, read: o.read || createLookUp({ langOf }), emit: (e) => emit(e), lost: () => { endFacts(); } }) : null; let checked = null;
+  const facts = o.hear ? createFactCheck({ hear: o.hear, think: thinks, langOf, read: o.read || createLookUp({ langOf }), emit: (e) => emit(e), lost: () => { endFacts(); } }) : null; let checked = null;
   async function checkFacts() {
     if (!facts) return { ok: false, error: 'This version cannot hear what the computer plays.' }; if (facts.on()) return { ok: true, did: 'facts' }; if (!agreed()) return { ok: false, needsYes: true, error: 'First say yes, in SwoopDive\'s window, that your AI may see your screen while a job runs.' };
     checked = null; const r = await facts.start({ language: store.settings().voiceLanguage || '' }); return { ...r, did: 'facts' };

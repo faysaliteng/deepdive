@@ -200,3 +200,9 @@ test('hands: with a link in the bar of the page, and with a second window behind
 test('standby: with a second window of the browser behind, a new message is answered once, and what stands in the other window is no message', async () => {
   const x = desk({ ...REAL }); around(x.w, { back: 'Mr. Weber' }); x.s.start(); await x.go(24000); assert.strictEqual(x.jobs.length, 0); x.w.write('Mr. Weber', 'Are the figures ready?'); await x.go(60000); assert.strictEqual(x.jobs.length, 1); assert.match(x.jobs[0].text, /figures ready/); assert.ok(!lastWords(x).r.others.some((o) => /another window|All releases/.test(o.text)));
 });
+
+test('standby: in the summary the name of somebody stands once', () => {
+  const { asLine } = require('../app/lib/standby');
+  assert.strictEqual(asLine({ who: 'Karim Haddad (boss)', what: 'Karim Haddad asks whether Friday is fine.' }), 'Karim Haddad asks whether Friday is fine.'); assert.strictEqual(asLine({ who: 'Priya', what: 'Priya ने लिखा है कि वह शाम को फोन करेगी' }), 'Priya ने लिखा है कि वह शाम को फोन करेगी');
+  assert.strictEqual(asLine({ who: 'Lena', what: 'wrote about money: “20 euros”' }), 'Lena wrote about money: “20 euros”'); assert.strictEqual(asLine({ who: 'Lena', what: 'She asks for the key.' }), 'Lena: She asks for the key.');
+});
