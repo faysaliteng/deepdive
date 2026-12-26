@@ -14,6 +14,7 @@ const CORE = fs.existsSync(path.join(__dirname, 'core', 'index.js')) ? path.join
 const mac = process.platform === 'darwin';
 const testFile = !app.isPackaged && process.env.SWOOPDIVE_APP_TEST; // drives the windows in the automated test; never in a built app
 if (!app.isPackaged && process.env.SWOOPDIVE_APP_DATA) app.setPath('userData', process.env.SWOOPDIVE_APP_DATA);
+if (testFile && process.platform === 'darwin' && require(path.resolve(testFile)).unseen) app.setActivationPolicy('accessory'); // a test nobody is to see stands in no Dock
 const sealedAs = testFile ? '' : require('./lib/moved').takeAlong(app.getPath('userData'));
 require('./lib/hear-window').early(app);
 const linux = process.platform === 'linux' ? require('./lib/linux') : null; const mcpOnly = !!linux && (linux.handOver(app, CORE) || linux.keyring.asks(app, safeStorage, { before: () => linux.early(app) })); const again = linux && !mcpOnly && linux.early(app); // again: how it has to be started to be able to work on this desktop
