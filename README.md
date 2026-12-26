@@ -208,8 +208,9 @@ Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down
 
 Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others, where the table says nothing else, with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
 
-| Versions 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the morning | Draw | Solved | Time for all | Wrong clicks |
+| Versions 0.12.3, 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the morning | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
+| 0.12.3 as published | f100-12140662 | 30 of 30 | 193.2 s | 0 |
 | 0.12.2 as published | f100-12140662 | 30 of 30 | 176.6 s | 0 |
 | 0.12.2, a state from half an hour earlier; on the snake page the steering followed the body instead of the head: 92 s instead of 15, repaired after this run | f100-12140662 | 30 of 30 | 262.2 s | 3 |
 | 0.12.1 as published | f100-12140662 | 30 of 30 | 188.9 s | 1 |
@@ -1251,7 +1252,7 @@ npm run bench                         # the random test, with your AI; uses the 
 npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.12.2.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.12.3.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
