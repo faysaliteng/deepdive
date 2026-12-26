@@ -709,7 +709,7 @@ The switch stands under the field of the floating bar, also while a job runs, an
 | "Order two packets of tea" | fills everything in, reads it back with the whole price, asks "Shall I buy it?" | orders and pays |
 | "Yes", "send it", "buy it", or the button in the bar | does it | |
 
-With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay (in 17 languages), nor the keys that send in a chat, before you have said yes. A button without such words, or one that only a picture
+With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay (in 17 languages), nor the keys that send in a chat or a mail program, nor Return in a form whose button says so, before you have said yes. A button without such words, or one that only a picture
 explains, is left to the AI, which is told the same. Paying always gets its 3 seconds as well. In a terminal and for other programs that use SwoopDive, the order itself decides: "write" leaves it open, "send" sends.
 
 **A yes in your own words.** The common ones it knows by itself. In every other language and however you put it, the AI tells whether it was a yes, and the program checks that these are really your words and that there was a question. If it is not sure, it asks again; the button in the bar always works. (With the two live models, OpenAI Realtime and Gemini Live, only the common ones and the button count.)
