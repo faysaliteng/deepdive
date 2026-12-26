@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What the app itself may do under Apple's hardened runtime (scripts/mac-sign.js takes the comments out before it signs).
+     Not here, because the app works without it: unsigned executable memory, library validation off (all its libraries bear the
+     same signature), Apple Events (it sends none to other apps: its box for a question is osascript's own), camera. -->
+<plist version="1.0">
+<dict>
+  <!-- V8, the JavaScript engine in Electron, writes machine code while it runs -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <!-- voice control: macOS still asks the user before the microphone can be used -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>

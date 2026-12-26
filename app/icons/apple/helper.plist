@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Electron's helper apps: the windows, the graphics, and the voice, which runs in a process of its own.
+     The microphone belongs to the app: macOS asks and looks there. -->
+<plist version="1.0">
+<dict>
+  <!-- V8 runs in each of them -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+</dict>
+</plist>
