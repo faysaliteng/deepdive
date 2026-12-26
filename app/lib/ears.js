@@ -11,6 +11,7 @@ const { isStop, nearlyStop, hasStop, called, calledOther, calledBoth, nameIs } =
 const { heard } = require('./quick');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
 const LIMITS = { whole: 280, open: 650, more: 1000 }; // ms of silence
+const ANSWERS = 260; // while a card asks: the silence after words that are its whole answer
 const HANG = 100; // the detector says "silent" this long after the last sound
 const BEFORE = 300; const AFTER = 300; // silence kept or added around speech: the models miss words without it
 const LOOK = 250; // hands-free: the pause after which a sentence is looked at
@@ -43,7 +44,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   const voice = (t, whole) => { const s = t.first == null ? null : speech(t, whole); try { return s && s.length > ms(300) && who ? who(s) : null; } catch (_) { return null; } };
   /** Is it the user who speaks there? Without a voice to compare with, everybody is. */
   const theirs = (t) => { if (!owner) return true; const v = voice(t); return !!v && v.length === owner.length && v.reduce((n, x, i) => n + x * owner[i], 0) >= LIKE; };
-  const limit = (text, t) => (t.teach ? LIMITS.more : isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || LIMITS.more);
+  const limit = (text, t) => (t.teach ? LIMITS.more : text && t.short === text ? ANSWERS : isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || LIMITS.more);
   function sound(t, to) {
     const a = Math.max(0, (t.first == null ? t.start : t.first) - ms(BEFORE) - t.from); const len = Math.max(0, to - t.from - a); const tail = Math.max(0, ms(AFTER) - Math.max(0, to - (t.last || to)));
     const head = Math.max(0, ms(BEFORE) - ((t.first == null ? t.start : t.first) - t.from - a)); const out = new Float32Array(head + len + tail);
@@ -179,6 +180,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     owner(voice) { owner = Array.isArray(voice) && voice.length ? Float32Array.from(voice) : null; },
     /** The key is still down: pauses no longer end the turn. */
     hold(id) { if (turn && turn.id === id && turn.mode === 'tap') turn.mode = 'hold'; },
+    /** These words are all that was asked for: when nothing follows them, it need not wait as long. */
+    enough(id, text) { if (turn && turn.id === id) turn.short = text; },
     /** The key was let go: a moment more for the last sound, then the end. */
     release(id) { if (turn && turn.id === id && !turn.end) turn.end = at + ms(turn.on ? 120 : 1); },
     /** No more sound will come: end now. */

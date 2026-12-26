@@ -8,7 +8,7 @@
  * that ended, a microphone that was unplugged or a computer that slept only interrupts it: it comes back by itself.
  */
 const { VOICES } = require('./mouth');
-const { isStop, isBye, nearlyStop, langOf, nameIs, spelling } = require('./words'); const { createOneEar } = require('./one-ear');
+const { isStop, isBye, nearlyStop, langOf, nameIs, spelling, flat } = require('./words'); const { createOneEar } = require('./one-ear');
 /** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
 const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
 const ALIKE = 0.42; // each sentence against the others: less, and somebody else spoke, or the room was too loud
@@ -41,7 +41,7 @@ function mayListen({ permission, details = {}, ours, on }) {
  * @param {function} [o.note]  (text, why) → the raw log: what went wrong with the engine, never what was said
  * @param {object} [o.mouth]   createMouth(): the natural voices; without them the window reads with the computer's own
  */
-function createVoice({ store, service, models, spawn, emit, mic, show = () => {}, warm = () => {}, changed = () => {}, note = () => {}, mouth = null, reader = null, one = createOneEar(), platform = process.platform, idleMs = IDLE, waits = WAITS, watchMs = 5000, now = Date.now }) {
+function createVoice({ store, service, models, spawn, emit, mic, show = () => {}, warm = () => {}, changed = () => {}, note = () => {}, mouth = null, reader = null, one = createOneEar(), platform = process.platform, idleMs = IDLE, waits = WAITS, watchMs = 5000, now = Date.now, card = null }) {
   let engine = null; let ready = false; let turn = null; let n = 0; let micOn = false; let speaking = false; let idle = null; let hush = null; let ended = null; let get = null; let closed = false; let misses = 0; let again = null; let watch = null; let heardAt = 0; let since = 0; let flows = false; let dead = 0; let spokenJob = false; let asking = 0; let owed = ''; let place = ''; let guard = null; let begun = 0; let lived = 0; let looked = 0; let starts = 0;
   const s = () => store.settings();
   const on = () => s().voice && models.has(s().voiceModel);
@@ -131,11 +131,11 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'wake') { quiet(); turn = { id: m.id, mode: 'tap', from: 'name', at: now() }; warm(); show(); sound(); tell({ text: '' }); return; }
     if (m.kind === 'error' && !turn && engine.wrong !== m.text) { engine.wrong = m.text; note('The part that listens has a fault', m.text); } // nobody is being listened to, so no window says it
     if (!turn || (m.id !== undefined && m.id !== turn.id)) return;
-    if (m.kind === 'speech') { turn.spoke = true; warm(); return; }
-    if (m.kind === 'partial') { if (turn.from !== 'teach') tell({ text: m.text }); return; }
+    if (m.kind === 'speech') { turn.spoke = true; turn.spokeAt = now(); if (cards) tell({ speaks: true }); warm(); return; }
+    if (m.kind === 'partial') { if (turn.from !== 'teach') tell({ text: m.text, ...(cards ? { speaks: true } : {}) }); if (cards && card && m.text && card.is(m.text)) op('enough', turn.id, m.text); return; }
     if (m.kind === 'error') { tell({ error: m.text }); return; }
     if (m.kind === 'final' && turn.from === 'teach') { over(); taught(m); return; }
-    if (m.kind === 'final') { const { from, next: again } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) act(m.text, from, again); }
+    if (m.kind === 'final') { const { from, next: again, spokeAt } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) act(m.text, from, again, spokeAt); else forCard(); }
   }
   const isBusy = () => service.busy();
   let lesson = null; // while it learns the user's voice: { voices, spelled, silent }
@@ -154,22 +154,30 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   function unteach(error = '') { if (!lesson) return; lesson = null; if (turn && turn.from === 'teach') { op('cancel', turn.id); over(); tell({ text: '' }); } known(); emit({ kind: 'voice_teach', ended: true, error }); }
   const stop = async (text = '', from = '') => { await service.stop(); emit({ kind: 'voice_did', did: 'stop', text, from }); return { did: 'stop' }; };
   /** What was said becomes what is done. It is never silent: the windows show what was heard, and when it cannot be done, why; that is said aloud too. */
-  async function act(text, from = '', again = false) {
+  async function act(text, from = '', again = false, since = now()) {
+    if (cards && card) { // a card asks: is that its answer?
+      if (ours && ours.till >= since - 300 && ours.words.includes(flat(text))) { forCard(); return { did: 'own' }; } // it was our own voice, reading the question out
+      const a = await card.answer(text, since, ours && ours.till >= since - 300); if (a && a.is && a.is !== 'stop' && !a.more) { emit({ kind: 'voice_did', did: 'card', ok: true, answer: a.is, text, from }); return { did: 'card', answer: a.is }; }
+      if (from === 'card' && !(a && a.is === 'stop') && !isBusy()) { forCard(); if (!a || !a.more) return { did: 'nothing' }; }
+    }
     owed = ''; place = from === 'win' ? 'win' : 'next';
     if (!isBusy() && again && (isBye(text) || isStop(text))) { emit({ kind: 'voice_did', did: 'bye', ok: true, text, from }); return { did: 'bye' }; }
     if (isBusy() && nearlyStop(text)) return stop(text, from);
     if (!s().voiceAuto) { emit({ kind: 'voice_text', text, from }); return { did: 'text' }; }
     spokenJob = true; asking++; said = ''; let r;
-    try { r = await service.say(text, { spoken: true, open: again }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
+    try { r = await service.say(text, { spoken: true, open: again || from === 'card' }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false;
     emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
   }
+  /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else or a job goes by what the computer plays: a voice from there is not theirs, unless it has learnt theirs. */
+  let cards = false; let ours = null; // what our own voice said last, and until when
+  function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet()) || (service.byEar && service.byEar() && !s().voiceOnly)) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER); sound(); tell({ text: '', ready }); return true; }
   /** Our own voice stops the moment the user has something to say. */
   function quiet() { if (speaking) { if (mouth) mouth.hush(); emit({ kind: 'hush' }); spoken(''); } }
   function spoken(text) {
-    clearTimeout(hush);
+    clearTimeout(hush); if (text && turn && turn.from === 'card' && !turn.spoke) { op('cancel', turn.id); over(); } // it listens again when that is said
     if (text) { speaking = String(text).slice(0, 8000); op('speaking', speaking); hush = setTimeout(() => spoken(''), 4000 + speaking.length * 150); if (hush.unref) hush.unref(); return; } // the end may never be told
-    if (!speaking) return; hush = setTimeout(() => { speaking = false; op('speaking', null); next(); }, 400); if (hush.unref) hush.unref(); // the room is still for a moment longer
+    if (!speaking) return; ours = { words: flat(speaking), till: now() }; hush = setTimeout(() => { speaking = false; op('speaking', null); next(); forCard(); }, 400); if (hush.unref) hush.unref(); // the room is still for a moment longer
   }
 
   let said = ''; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
@@ -211,6 +219,11 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       quiet(); misses = 0; clearTimeout(again); if (engine && engine.uses !== s().voiceModel) quit(); start();
       turn = { id: ++n, mode: mode === 'hold' ? 'hold' : 'tap', from, at: now() }; op('begin', turn.mode, turn.id); sound(); warm(); tell({ text: '', ready }); return { ok: true };
     },
+    /** A card has come, or is gone. */
+    asks(on1) { cards = !!on1; if (cards) { if (turn && !turn.spoke && turn.next) { op('cancel', turn.id); over(); } return forCard(); } if (turn && turn.from === 'card') { op('cancel', turn.id); over(); tell({ text: '', final: true, rest: true, was: 'card' }); } return false; },
+    /** A job begins in which a card may come: the engine is there in time. */
+    near() { if (on() && !engine) { start(); sound(); } },
+    speaking: () => !!speaking,
     /** The key or button is still down. */
     hold() { if (turn && turn.mode === 'tap') { turn.mode = 'hold'; op('hold', turn.id); } },
     /** Key up: a short press, or a slow one before a word was said, was a tap, and goes on by itself. */

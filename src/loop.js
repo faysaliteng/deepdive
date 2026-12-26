@@ -634,6 +634,7 @@ function createLoop(deps = {}) {
           while (r.status === 'running') {
             const c = await next();
             if (!c) break;
+            if (!fence && r.steer.length) { fence = 'the user has said something meanwhile, so the rest was not done; their words count now'; turnAbort.abort(); } // planned before their words
             if (fence) { dropped.push(c); continue; }
             if (c.cmd === 'done' || c.cmd === 'ask' || c.cmd === 'say') {
               if (acted) {
