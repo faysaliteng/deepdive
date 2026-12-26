@@ -1302,3 +1302,5 @@ Everybody is welcome: with a job that went wrong, a test on your own computer or
 ## License
 
 [MIT](LICENSE.md): use it, change it, share it, sell it, also at work. The names and logos have [a page of their own](TRADEMARKS.md).
+
+The names and marks of AI services and programs shown in SwoopDive belong to their makers. SwoopDive is not connected with them or endorsed by them.

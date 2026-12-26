@@ -41,13 +41,13 @@ const CALLS = {
   skills: (p) => (Object.hasOwn(SKILLS, p.action || '') ? ['skill', { text: SKILLS[p.action] }] : null),
 };
 /** Asked by the page itself all the time: these say nothing about what was done. */
-const SILENT = new Set(['log', 'logCuts', 'state', 'whose', 'serviceModels', 'planModels', 'findLocal']);
+const SILENT = new Set(['ai', 'log', 'logCuts', 'state', 'whose', 'serviceModels', 'planModels', 'findLocal']);
 function fromCall(op, p, r) {
   if (SILENT.has(op)) return []; if (op === 'check' && Array.isArray(r)) return r.map((x) => ['check', { text: x.name, ok: !!x.ok || !!x.soft, why: x.note, ms: x.ms }]);
   if (r && r.ok === false) return r.error ? [['error', { text: r.error, step: op }]] : []; const f = Object.hasOwn(CALLS, op) ? CALLS[op](p || {}, r || {}) : null; return f ? [f] : [];
 }
 
-const HEARD = { run: 'an order', steer: 'a word to the running job', stop: '“stop”', bye: 'a goodbye', nothing: 'nothing to do', rest: '“pause”', goon: '“go on”', memory: 'something about the memory', text: 'words that wait in the bar', facts: 'a word about the fact check' };
+const HEARD = { run: 'an order', steer: 'a word to the running job', stop: '“stop”', bye: 'a goodbye', nothing: 'nothing to do', rest: '“pause”', goon: '“go on”', memory: 'something about the memory', text: 'words that wait in the bar', facts: 'a word about the fact check', ai: 'a word about the AI in use' };
 /** What a line in the emergency mode's own list says. */
 const WATCH = {
   question: () => ['It asked “Are you OK?”'], warning: () => ['The loud warning began'], asked: () => ['The user asked for help'], back: () => ['The user is back'], locked: () => ['The screen was locked'], unlocked: () => ['The screen was unlocked'], over: () => ['Everybody on the list was tried'],
