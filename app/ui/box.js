@@ -26,7 +26,7 @@ const say = (id, text) => { put($(id), text || '', !working); $(id).hidden = !te
 const mood = (cls = '') => { $('box').classList.remove('good', 'bad', 'ask', 'calm'); if (cls) $('box').classList.add(cls); };
 /** What happens before something goes out: it asks first, or the job goes through to its end. Both stand there, the chosen one is lit; a click changes it, also in the middle of a job. */
 const sending = (how) => { auto = how === 'auto'; $('ask').setAttribute('aria-pressed', String(!auto)); $('auto').setAttribute('aria-pressed', String(auto)); };
-const state = (text, cls = '') => { $('state').textContent = text; mood(cls); };
+let asks = false; /* a question of the job stands there: the next step says that it was answered */ const state = (text, cls = '') => { asks = false; $('state').textContent = text; mood(cls); };
 /** The ring around the sign: works, talks, listens, hears you, or is only waiting for its name. */
 const ring = () => { const c = $('box').classList; const on = { talks: aloud, hears: !aloud && talking && !!mic.hearing, listens: !aloud && talking && !mic.hearing, busy: (working || checking) && !rests && !aloud && !talking, ears: ears && !calm }; for (const k of Object.keys(on)) c.toggle(k, on[k]); };
 /** What it has just learned from a correction, with the way to take that back. It stays a little longer than other lines and goes with the next job. */
@@ -68,13 +68,18 @@ function facts(e) {
   if (e.ready && !working) say('now', `I listen to what this computer plays, and look up what can be looked up.${e.name ? ` Until I stop, I do not hear “Hey ${e.name}”: press Stop or your shortcut.` : ''}`); if (e.heard) { say('heard', e.heard); if (!working) say('now', ''); } if (e.fact) fact(e.fact); if (e.note) told(e.note, true, 12000); if (e.ending && !working) { say('heard', ''); state('Looks up the last ones'); }
   if (e.over) { checking = false; say('heard', ''); $('keep').hidden = !(e.list && e.list.length); if (!working) { clearInterval(tick); reins(false); state('Checked', 'good'); say('now', e.message); } else told(e.message, false, 12000); hint(); }
 }
-const hint = () => { $('t').disabled = working && !steers; invite(); $('talk').classList.toggle('ears', ears); ring(); };
+/**
+ * Only the current step, if the user wants the box that small: then the field is there as long as somebody writes, talks or has put a file down, and a click on the box brings it. What is
+ * said, checked, is a list to be read, so there the box is as always.
+ */
+const slim = () => { const small = document.documentElement.dataset.shows === 'step'; $('box').classList.toggle('slim', small); $('box').classList.toggle('lists', small && (checking || !$('facts').hidden)); $('box').classList.toggle('open', small && (writing || talking || !!$('t').value || !$('files').hidden)); };
+const hint = () => { slim(); $('t').disabled = working && !steers; invite(); $('talk').classList.toggle('ears', ears); ring(); };
 /** The keys of a shortcut, the way they stand on the keyboard. */
 const keysOf = (x, platform) => (!x ? '' : platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 /** What is written already and comes next; while nothing is, it reads the screen. */
 const next = (list) => say('next', working ? (list && list.length ? `Next: ${list.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ')}` : 'Next: it reads the screen and decides') : '');
 /** Files dropped, pasted or chosen: the next words take them along. */
-const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) told(r.why || r.error, true, 12000); if (r.ok !== false) write(true); } });
+const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) told(r.why || r.error, true, 12000); if (r.ok !== false) write(true); } }); const lies = (f) => { gifts.show(f); slim(); };
 function begin(task, can, at = Date.now()) {
   if (heard && heard === task) told(''); // the job stands there itself now
   if (!checking) noFacts(); $('answer').hidden = true; t0 = at; n = 0; working = true; reins(true); steers = can; done = ''; calm = false; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('skill', ''); noted(''); say('now', 'Looking at the screen'); next(); say('thought', ''); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
@@ -82,8 +87,8 @@ function begin(task, can, at = Date.now()) {
 
 /** The field gets the keyboard only when it is wanted, and SwoopDive's hands rest for as long as it has it. */
 async function write(on) {
-  clearTimeout(rest); if (on && working) rest = setTimeout(() => write(false), QUIET); if (on === writing) return; writing = on;
-  if (on) { await api.call('write', { on: true }); if (writing) $('t').focus(); } else { $('t').blur(); await api.call('write', { on: false }); }
+  clearTimeout(rest); if (on && working) rest = setTimeout(() => write(false), QUIET); if (on === writing) return; writing = on; slim();
+  if (on) { await api.call('write', { on: true }); if (writing) $('t').focus(); } else { $('t').blur(); await api.call('write', { on: false }); slim(); }
 }
 async function send() {
   const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } $('t').value = ''; typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
@@ -98,13 +103,13 @@ async function send() {
 let hold = null;
 $('box').addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !e.isPrimary || e.target.closest('button') || e.offsetX > e.target.clientWidth + e.target.clientLeft) return; // a button, or a scroll bar
-  const field = !!e.target.closest('#field'); if (e.target === $('t') && writing && $('t').value) return; if (!field || !writing) e.preventDefault();
+  const field = !!e.target.closest('#field') || $('box').matches('.work.slim:not(.open)'); if (e.target === $('t') && writing && $('t').value) return; if (!field || !writing) e.preventDefault();
   hold = { x: e.screenX, y: e.screenY, field, moves: false }; $('box').setPointerCapture(e.pointerId); api.call('grab', { on: true });
 });
 $('box').addEventListener('pointermove', (e) => { if (!hold || hold.moves || Math.hypot(e.screenX - hold.x, e.screenY - hold.y) < 4) return; hold.moves = true; $('box').classList.add('held'); api.call('grab', { moves: true }); });
 const letGo = () => { if (!hold) return; const { field, moves } = hold; hold = null; $('box').classList.remove('held'); api.call('grab', { on: false }); if (moves || (!field && (working || talking))) return; if (talking) api.call('unlisten'); write(true); };
 for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').addEventListener(k, letGo);
-$('t').addEventListener('input', () => { typed = true; if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
+$('t').addEventListener('input', () => { typed = true; slim(); if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => { if (auto === (how === 'auto')) return; const r = await api.call('sends', { how }); if (r && r.ok) { sending(how); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
 $('unnote').addEventListener('click', async () => { noted(''); const r = await api.call('unnote'); told(r && r.ok ? 'Forgotten.' : (r && r.error) || 'That did not work.', !(r && r.ok)); });
@@ -158,20 +163,21 @@ function voice(e) {
 }
 async function look() {
   const s = await api.call('state'); if (!s) return; voiceOn = !!(s.voice && s.voice.usable); ears = !!(s.voice && s.voice.handsFree); name = (s.settings && s.settings.callName) || name; if (s.settings && s.settings.sends) sending(s.settings.sends); $('sends').hidden = !!s.settings && s.settings.approvals === 'ask'; pauseKey = s.settings ? keysOf(s.settings.pauseKey, s.platform) : ''; $('talk').title = !voiceOn ? 'Turn on voice' : ears ? `The microphone is on: say “Hey ${name}”, or click and talk` : 'Click and talk, or hold while you talk'; $('talk').classList.toggle('off', !voiceOn);
-  gifts.show(s.files || {}); if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint(); const [a, b] = await Promise.all(['standby', 'watch'].map((op) => api.call(op, { action: 'state' }))); if (a && a.config) standing({ on: a.on, until: a.config.until, first: true }); if (b && b.phase) watching(b); const p = await api.call('schedule', { action: 'state' }); if (p && p.ok) planned(p.show);
+  if (s.settings) wear(s.settings); lies(s.files || {}); if (s.busy && !working) begin(s.busy.task, !s.busy.quick, s.busy.at); hint(); const [a, b] = await Promise.all(['standby', 'watch'].map((op) => api.call(op, { action: 'state' }))); if (a && a.config) standing({ on: a.on, until: a.config.until, first: true }); if (b && b.phase) watching(b); const p = await api.call('schedule', { action: 'state' }); if (p && p.ok) planned(p.show);
 }
 api.on((e) => {
-  if (e.kind === 'fade') { const st = document.documentElement.style; if (e.to < 1) st.setProperty('--seen', String(e.to)); else st.removeProperty('--seen'); return; }
-  if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); return; }
+  if (e.kind === 'fade') { document.documentElement.style.setProperty('--seen', String(e.to)); return; }
+  if (e.kind === 'look') { wear(e.look); hint(); fit(); return; }
+  if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); slim(); fit(); return; }
   if (e.kind === 'away') { $('box').classList.toggle('away', !!e.on); return; }
   if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
-  if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; if (!talking) $('t').focus(); } look(); return; }
+  if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; slim(); if (!talking) $('t').focus(); } slim(); look(); return; }
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
-  if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); write(true); return; }
+  if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); slim(); write(true); return; }
   if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
-  if (e.kind === 'files') { gifts.show(e); return; }
+  if (e.kind === 'files') { lies(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
   if (e.kind === 'sends') { sending(e.sends); return; }
   if (e.kind === 'facts') { facts(e); return; } if (e.kind === 'listens') { say('heard', !e.on ? '' : e.text ? `Heard: “${e.text}”` : 'I am listening to what this computer plays. Nothing of it is kept.'); return; }
@@ -184,13 +190,13 @@ api.on((e) => {
     t0 = Date.now() - (e.ms || Date.now() - t0); clock(); state(WORDS[e.status] || 'Done', good ? 'good' : 'bad'); say('job', ''); say('skill', ''); next(); say('thought', ''); say('now', good || e.waits || e.question ? done : `${WORDS[e.status] || 'Not done'}. ${done}`); if (e.waits || e.question) state('It asks you', 'ask'); if (e.waits) { $('yes').textContent = e.yes || 'Yes, do it'; $('answer').hidden = false; } calm = !!e.quiet; if (calm) state('Quiet', 'calm'); if (checking && !e.waits && !e.question) checks(); hint();
   } else if (!working) return;
   else if (e.kind === 'switched') { steers = true; hint(); if (e.text) say('thought', e.text); }
-  else if (e.kind === 'step' && e.now) say('now', e.now);
+  else if (e.kind === 'step' && e.now) { if (asks && !rests) state('Working'); say('now', e.now); }
   else if (e.kind === 'step' && e.next) next(e.next);
-  else if (e.kind === 'step' && e.did) { if (e.ok) n++; add(e.ok ? e.did : `${e.did}: ${e.held ? e.why : `not done${e.why ? `, ${e.why}` : ''}`}`, e.ok ? '' : 'no'); count(); } else if (e.kind === 'step' && e.thought) say('thought', e.thought);
+  else if (e.kind === 'step' && e.did) { if (asks && !rests) state('Working'); if (e.ok) n++; add(e.ok ? e.did : `${e.did}: ${e.held ? e.why : `not done${e.why ? `, ${e.why}` : ''}`}`, e.ok ? '' : 'no'); count(); } else if (e.kind === 'step' && e.thought) say('thought', e.thought);
   else if (e.kind === 'say') say('thought', e.text);
   else if (e.kind === 'system_asks') { say('thought', e.reason); add(e.reason, 'ask'); }
-  else if (e.kind === 'confirm') { state('Asks you', 'ask'); say('now', e.reason || e.command); } else if (e.kind === 'confirm_pill') { state('In 3 seconds', 'ask'); say('now', `${e.reason}${/[.!?।？！。]$/.test(e.reason) ? '' : '.'} Press Esc twice to stop it.`); setTimeout(() => { if (working) state('Working'); }, 3200); } else if (e.kind === 'your_turn') { state('Your turn', 'ask'); next(); say('thought', ''); say('now', e.what || e.reason || e.text || 'Take your time.'); } else if (e.kind === 'paused') { if (rests) return; state(e.writing ? 'Waits for you' : 'Paused', 'ask'); say('now', e.writing ? 'Write on. I go on when you have sent it.' : e.dark ? `${e.reason.replace(/^(?!macOS)./, (c) => c.toUpperCase())}. I go on when ${e.until}.` : e.still ? 'Let go of the mouse and keyboard, and I go on.' : `${(e.reason || 'you are using the mouse or keyboard').replace(/^./, (c) => c.toUpperCase())}. I go on when you let go.`); } else if (e.kind === 'resumed') { state('Working'); say('now', e.lesson ? 'I look at it' : 'Going on'); }
+  else if (e.kind === 'confirm') { state('Asks you', 'ask'); asks = true; say('now', e.reason || e.command); } else if (e.kind === 'confirm_pill') { state('In 3 seconds', 'ask'); say('now', `${e.reason}${/[.!?।？！。]$/.test(e.reason) ? '' : '.'} Press Esc twice to stop it.`); setTimeout(() => { if (working) state('Working'); }, 3200); } else if (e.kind === 'your_turn') { state('Your turn', 'ask'); next(); say('thought', ''); say('now', e.what || e.reason || e.text || 'Take your time.'); } else if (e.kind === 'paused') { if (rests) return; state(e.writing ? 'Waits for you' : 'Paused', 'ask'); say('now', e.writing ? 'Write on. I go on when you have sent it.' : e.dark ? `${e.reason.replace(/^(?!macOS)./, (c) => c.toUpperCase())}. I go on when ${e.until}.` : e.still ? 'Let go of the mouse and keyboard, and I go on.' : `${(e.reason || 'you are using the mouse or keyboard').replace(/^./, (c) => c.toUpperCase())}. I go on when you let go.`); } else if (e.kind === 'resumed') { state('Working'); say('now', e.lesson ? 'I look at it' : 'Going on'); }
 });
-/** The window is as tall as what stands in it. On a small screen, or with large letters, the oldest steps make room, then the thoughts, then the older steps too: what it does now stays. */
-const fit = () => { const b = $('box'); const room = Math.min(b.classList.contains('bar') ? 660 : 750, (screen.availHeight || 900) - 44); const less = (n0) => { while (b.offsetHeight > room && $('done').children.length > n0) $('done').firstChild.remove(); }; const list = $('facts'); const lower = (least) => { if (!list.hidden && b.offsetHeight > room) list.style.maxHeight = `${Math.max(least, list.offsetHeight - (b.offsetHeight - room))}px`; }; list.style.maxHeight = ''; b.classList.remove('tight'); less(3); if (b.offsetHeight > room) b.classList.add('tight'); lower(110); /* it can be scrolled */ less($('files').hidden ? 1 : 0); lower(80); $('done').hidden = !$('done').children.length; api.call('fit', { height: $('box').offsetHeight + 20 }); };
-new ResizeObserver(fit).observe($('box')); new ResizeObserver(invite).observe($('t')); look();
+/** The window is as tall as what stands in it. On a small screen, or with large letters, the oldest steps make room, then the thoughts, then the older steps too: what it does now stays. What is still too tall then can be scrolled. All of it is counted as at 100 %, and told in the size the user has chosen. */
+const fit = () => { const b = $('box'); const size = b.currentCSSZoom || 1; const asks = b.classList.contains('asking'); const free = ((screen.availHeight || 900) - 44) / size; const room = Math.min(b.classList.contains('bar') ? 660 : 750, free); b.classList.remove('over'); b.style.maxHeight = ''; b.style.minHeight = !asks && b.classList.contains('work') && !b.classList.contains('slim') && room < 480 ? `${room}px` : ''; const less = (n0) => { while (b.offsetHeight > room && $('done').offsetHeight && $('done').children.length > n0) $('done').firstChild.remove(); }; const list = $('facts'); const lower = (least) => { if (!list.hidden && b.offsetHeight > room) list.style.maxHeight = `${Math.max(least, list.offsetHeight - (b.offsetHeight - room))}px`; }; list.style.maxHeight = ''; b.classList.remove('tight'); less(3); if (b.offsetHeight > room) b.classList.add('tight'); lower(110); /* it can be scrolled */ less($('files').hidden ? 1 : 0); lower(80); $('done').hidden = !$('done').children.length; const top = asks ? free : room; if (b.offsetHeight > top + 1) { b.classList.add('over'); b.style.maxHeight = `${top}px`; } api.call('fit', { height: Math.ceil((b.offsetHeight + 20) * size) }); };
+new ResizeObserver(fit).observe($('box')); window.addEventListener('resize', fit); new ResizeObserver(invite).observe($('t')); look();

@@ -8,15 +8,15 @@
 const fs = require('fs');
 const path = require('path');
 
-const { VOICES, TONES } = require('./mouth'); const { MODELS } = require('./models');
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'auto', payAsk: 'never', payLimit: 100, mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, awake: 'job', history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, findSkills: true, planFast: false, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, hideManagers: true, systemQuestions: true, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true, barFades: true, fadeTold: false, updates: true };
+const { VOICES, TONES } = require('./mouth'); const { MODELS } = require('./models'); const { LOOK, CHOICES, RANGE } = require('./look');
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'auto', payAsk: 'never', payLimit: 100, mode: 'drive', speed: 'balanced', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, awake: 'job', history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, findSkills: true, planFast: false, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, hideManagers: true, systemQuestions: true, voice: false, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, box: true, boxStays: true, barFades: true, fadeTold: false, ...LOOK, updates: true };
 /**
  * From the first day everything is allowed (the owner's decision of 26 December 2026), and the user can change it. Up to version 0.12.4 it asked before sending and above an amount: whoever has a
  * settings file from then in which that does not stand, or one that cannot be read, goes on being asked. Nothing turns "Ask first" into "Auto" but the user.
  */
 const BEFORE = { sends: 'ask', payAsk: 'above' };
 const LIVE = ['openai', 'gemini']; // the ones with live video; 'service' is one of the other AI services, the one whose id stands in `service`; 'plan' is another command-line program of this computer with the plan the user has there, the one that stands in `plan`; 'claude' is the Claude Code of this computer
-const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], awake: ['job', 'open', 'off'], speed: ['deliberate', 'balanced', 'fast'], historyDays: [1, 2, 7, 30, 90, 0], logDays: require('./raw-log').DAYS, sends: ['ask', 'auto'], payAsk: ['always', 'above', 'never'], talks: ['off', 'asked', 'always'], talkVoice: ['system', ...VOICES.map((v) => v.id)], talkSpeed: [0.8, 0.9, 1, 1.15, 1.3], talkTone: Object.keys(TONES), voiceModel: Object.keys(MODELS), voiceLanguage: require('./voice').LANGUAGES };
+const ALLOWED = { backend: [...LIVE, 'service', 'plan', 'claude'], approvals: ['task', 'ask'], mode: ['drive', 'background'], awake: ['job', 'open', 'off'], speed: ['deliberate', 'balanced', 'fast'], historyDays: [1, 2, 7, 30, 90, 0], logDays: require('./raw-log').DAYS, sends: ['ask', 'auto'], payAsk: ['always', 'above', 'never'], talks: ['off', 'asked', 'always'], talkVoice: ['system', ...VOICES.map((v) => v.id)], talkSpeed: [0.8, 0.9, 1, 1.15, 1.3], talkTone: Object.keys(TONES), voiceModel: Object.keys(MODELS), voiceLanguage: require('./voice').LANGUAGES, ...CHOICES };
 const PLANS = ['codex', 'grok', 'copilot', 'cursor', 'kimi', 'opencode'];
 const HISTORY = 500; const DAY = 86400000; // historyDays: how long a job stays in the history, 0: until the user clears it
 /** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
@@ -60,6 +60,7 @@ function createStore({ dir, cipher = null, shop = false }) {
       if (k === 'models') out.models = Object.fromEntries(LIVE.map((b) => [b, String((v && v[b]) || '').trim().slice(0, 120)]));
       else if (k === 'services') out.services = (Array.isArray(v) ? v : []).filter((x) => x && /^[a-z0-9]{1,40}$/.test(x.id) && /^https?:\/\//.test(x.url) && x.model).slice(0, 20).map((x) => ({ id: x.id, url: String(x.url).slice(0, 400), model: String(x.model).trim().slice(0, 120), format: x.format === 'anthropic' ? 'anthropic' : 'openai', sees: x.sees !== false }));
       else if (k === 'plan') out.plan = PLANS.includes(v) ? v : ''; else if (k === 'planModels') out.planModels = Object.fromEntries(PLANS.filter((p) => v && v[p] && typeof v[p].id === 'string' && v[p].id).map((p) => [p, { id: v[p].id.trim().slice(0, 160), sees: v[p].sees !== false }]));
+      else if (RANGE[k]) out[k] = typeof v === 'number' && v >= RANGE[k][0] && v <= RANGE[k][1] ? Math.round(v) : d;
       else if (k === 'payLimit') out.payLimit = typeof v === 'number' && v >= 0 && v <= 1e7 ? Math.round(v * 100) / 100 : d; else if (k === 'callName') out.callName = nameOf(v); else if (k === 'nameSpelled') out.nameSpelled = (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x && x.length < 41).slice(0, 12);
       else out[k] = typeof v !== typeof d || (ALLOWED[k] && !ALLOWED[k].includes(v)) ? (k in BEFORE ? kept[k] : d) : v;
     }
@@ -69,6 +70,8 @@ function createStore({ dir, cipher = null, shop = false }) {
   const keyed = (b) => LIVE.includes(b) || /^service:[a-z0-9]{1,40}$/.test(b);
   return {
     settings: () => ({ ...settings, models: { ...settings.models }, services: settings.services.map((x) => ({ ...x })) }),
+    /** What the settings would be with these, checked like them, and not kept: while a slider moves. */
+    check: (patch) => clean({ ...settings, ...patch }, settings),
     set(patch) { if (patch && patch.callName !== undefined && !patch.nameSpelled && nameOf(patch.callName) !== settings.callName) patch = { ...patch, nameSpelled: [] }; settings = clean({ ...settings, ...patch, models: { ...settings.models, ...((patch && patch.models) || {}) } }, settings); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`); return this.settings(); },
     /** Only for the engine; the window gets `keyInfo`. */
     key: (backend) => String(keys[backend] || ''),

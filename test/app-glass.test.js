@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'); const assert = require('assert'); const fs = require('fs'); const path = require('path'); const vm = require('vm');
-const ui = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8'); const css = ui('style.css');
+const ui = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8'); const css = ui('style.css'); const THEMES = require('../app/lib/look').CHOICES.theme.slice(1); // the first is what stands at the top
 
 const color = (s) => { const h = /^#([0-9a-f]{3,8})$/i.exec(s.trim()); if (h) { const x = h[1].length < 6 ? [...h[1]].map((c) => c + c).join('') : h[1]; return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)).concat(x.length > 6 ? parseInt(x.slice(6), 16) / 255 : 1); } if (s.trim() === 'transparent') return [0, 0, 0, 0]; const m = /rgba?\(([^)]+)\)/.exec(s)[1].split(',').map(Number); return m.length > 3 ? m : [...m, 1]; };
 const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]])); const block = (start) => { const i = css.indexOf(start); assert.ok(i >= 0, start); return css.slice(i, css.indexOf('}', i)); };
@@ -10,14 +10,15 @@ const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => 
 
 test('blue glass: every text keeps 4.5 to 1 whatever is behind the window or the bar, a white page included', () => {
   const root = vars(block(':root {')); const looks = { clear: root, solid: { ...root, ...vars(block('html.solid {')) }, 'less see-through': { ...root, ...vars(block('@media (prefers-reduced-transparency')) }, 'more contrast': { ...root, ...vars(block('@media (prefers-contrast')) } };
+  for (const t of THEMES) looks[t] = { ...root, ...vars(block(`:root[data-theme="${t}"], `)) }; looks['light, more contrast'] = { ...looks.light, ...vars(css.slice(css.lastIndexOf(':root[data-theme="light"] {'))) };
   const behind = { white: [255, 255, 255], black: [0, 0, 0], yellow: [255, 235, 60], grey: [128, 128, 128], red: [220, 40, 30] };
   for (const [look, v] of Object.entries(looks)) for (const [name, ground] of Object.entries(behind)) for (const low of [false, true]) {
     const c = (k) => color(v[k]); const page = pile(ground, c(low ? 'pane-low' : 'pane'), c('glow'), c('gleam')); const bar = pile(ground, c(low ? 'bar-low' : 'bar'));
     const places = { page, card: pile(page, c('card')), field: pile(page, c('card'), c('field')), rail: pile(page, c('rail')), 'the page chosen in the rail': pile(page, c('rail'), c('pick')), bar, 'field in the bar': pile(bar, c('bar-field')), 'Auto in the bar': pile(bar, c('bar-pick')) };
-    assert.ok(contrast(color(v.ink).slice(0, 3), pile(places.card, color('rgba(150, 210, 255, .13)'))) >= 4.5, `a button on a card, ${look}, over ${name}`);
+    assert.ok(contrast(color(v.ink).slice(0, 3), pile(places.card, c('button-lit'))) >= 4.5, `a button on a card, ${look}, over ${name}`);
     for (const [place, g] of Object.entries(places)) for (const text of ['ink', 'soft', 'sea', 'good', 'bad', 'ask']) { const n = contrast(color(v[text]).slice(0, 3), g); assert.ok(n >= 4.5, `${text} on ${place}, ${look}, over ${name}: ${n.toFixed(2)}`); }
   }
-  for (const stop of ['#9be8ff', '#4cc3f5', '#66cffa']) assert.ok(contrast(color(root['on-sea']).slice(0, 3), color(stop).slice(0, 3)) >= 4.5, stop);
+  for (const [look, v] of Object.entries(looks)) for (const stop of ['go', 'go-low', 'go-lit', 'go-lit-low', 'sea']) assert.ok(contrast(color(v['on-sea']).slice(0, 3), color(v[stop]).slice(0, 3)) >= 4.5, `${look}, ${stop}`); for (const [look, v] of Object.entries(looks)) assert.ok(contrast([255, 255, 255], color(v.note).slice(0, 3)) >= 4.5, `a note, ${look}`);
 });
 
 test('blue glass: what the user has set in the system counts, and nothing moves at rest', () => {
