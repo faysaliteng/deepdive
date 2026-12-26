@@ -34,6 +34,7 @@ pub enum How {
 }
 /// Why there is no key.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(windows, allow(dead_code))] // Windows never asks
 pub(crate) enum Why {
     /// Only with `Quiet`: the system would ask the user now.
     Asks,
@@ -58,7 +59,7 @@ impl Why {
 
 /// The name up to version 0.7 stands in this file when the Mac's Keychain holds the key under it (app/lib/moved.js).
 const NOTE: &str = "sealed-as.txt";
-const NAME: &str = "SwoopDive";
+pub(crate) const NAME: &str = "SwoopDive";
 
 /// The key of one data folder. The system is asked at most once while the program runs, as in Electron, and a no holds until the next start: otherwise somebody who
 /// said no to the reading and yes to the writing would have their old keys replaced by empty ones.
@@ -67,6 +68,8 @@ pub struct Seal { name: String, dir: PathBuf, key: Mutex<Option<Result<Key, Why>
 impl Seal {
     /// `name`: under which the system keeps the key (Electron: `app.getName()`). `dir`: the data folder; on Windows the key lies in it, in `Local State`.
     pub fn new(name: impl Into<String>, dir: impl Into<PathBuf>) -> Seal { Seal { name: name.into(), dir: dir.into(), key: Mutex::new(None) } }
+    /// With a key that is there already; the system is not asked. For tests.
+    pub fn with(key: Key, dir: impl Into<PathBuf>) -> Seal { Seal { name: String::new(), dir: dir.into(), key: Mutex::new(Some(Ok(key))) } }
     /// For a data folder of SwoopDive, with the name it was sealed under.
     pub fn of(dir: impl Into<PathBuf>) -> Seal {
         let dir = dir.into(); let note = std::fs::read_to_string(dir.join(NOTE)).unwrap_or_default(); let n = note.trim();
@@ -99,26 +102,29 @@ impl Seal {
 }
 fn broken(b: Broken) -> Fault { match b { Broken::NotSealed => Fault::new("not_sealed", "this is no sealed text"), Broken::Damaged => Fault::new("broken", "this sealed text is damaged, or it was sealed with another key"), Broken::NoKey => Why::NoStore.fault() } }
 
-/// The one of this data folder, for as long as the program runs.
-fn of(dir: &Path) -> Arc<Seal> {
-    static ALL: OnceLock<Mutex<Vec<Arc<Seal>>>> = OnceLock::new(); let mut all = ALL.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(s) = all.iter().find(|s| s.dir == dir) { return s.clone(); } let s = Arc::new(Seal::of(dir)); all.push(s.clone()); s
+/// The one of this folder and name, for as long as the program runs.
+fn of(dir: &Path, name: Option<&str>) -> Arc<Seal> {
+    static ALL: OnceLock<Mutex<Vec<Arc<Seal>>>> = OnceLock::new(); let new = match name { Some(n) if !n.is_empty() => Seal::new(n, dir), _ => Seal::of(dir) };
+    let mut all = ALL.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner()); if let Some(s) = all.iter().find(|s| s.dir == dir && s.name == new.name) { return s.clone(); } let s = Arc::new(new); all.push(s.clone()); s
 }
 
-/// For the engine. `a.dir` is the data folder of the app; texts and sealed texts go as bytes in `body` and come as bytes.
-/// `state` → `{ state, ok, store }`; `unlock`, `seal`, `open`; `take_over` `{ from, dir, again? }` and `go_back` `{ dir, to }` → what was done, see `take`; `settle` `{ dir }`.
-/// `seal`, `open`, `unlock` and `settle` may wait for the user, `take_over` and `go_back` for the disk.
+/// For the engine. `a.dir` is the data folder of the app, `a.name` the name it seals under (without it: what the folder says). Texts and sealed texts are bytes, in `body` and in the answer.
+///
+/// * `there` → true or false, `kind` → the store: as Electron's `isEncryptionAvailable` and `getSelectedStorageBackend`. Without `dir`, `there` only says whether this computer has a store.
+/// * `state` → `{ state, store }`, see `Seal::state`. `unlock`: gets the key now.
+/// * `close`, `open`: seals and opens.
+/// * `take_over` `{ dir, from?, again? }`, `go_back` `{ dir, to? }` → what was done, see `take::Report`; without `from` and `to` it is the folder of the Electron version. `settle` → `{ paths }`.
+///
+/// `close`, `open`, `unlock`, `settle` and `go_back` may wait for the user, `take_over` and `go_back` for the disk: never on the thread of the windows.
 pub fn call(op: &str, a: &Value, body: &[u8]) -> Result<(Value, Vec<u8>), Fault> {
-    let path = |k: &str| a.get(k).and_then(Value::as_str).map(PathBuf::from).filter(|p| p.is_absolute()).ok_or_else(|| Fault::new("EINVAL", format!("{k} is no whole path"))); let dir = path("dir")?;
-    let said = |r: std::io::Result<take::Report>| r.map(|r| (r.json(), vec![])).map_err(|e| Fault::new(if e.kind() == std::io::ErrorKind::StorageFull { "ENOSPC" } else { "EIO" }, e.to_string()));
+    let path = |k: &str| a.get(k).and_then(Value::as_str).map(PathBuf::from).filter(|p| p.is_absolute()); let need = |k: &str| path(k).ok_or_else(|| Fault::new("EINVAL", format!("{k} is no whole path"))); let electron = |k: &str| path(k).or_else(take::electron_folder).ok_or_else(|| Fault::new("EINVAL", format!("{k} is no whole path")));
+    let seal = || need("dir").map(|d| of(&d, a.get("name").and_then(Value::as_str))); let said = |r: std::io::Result<take::Report>| r.map(|r| (r.json(), vec![])).map_err(|e| Fault::new(if e.kind() == std::io::ErrorKind::StorageFull { "ENOSPC" } else { "EIO" }, e.to_string()));
     match op {
-        "state" => { let s = of(&dir); let state = s.state(); Ok((json!({ "state": state, "ok": !matches!(state, "none" | "refused" | "failed"), "store": s.store() }), vec![])) }
-        "unlock" => of(&dir).unlock().map(|()| (json!({}), vec![])),
-        "seal" => of(&dir).seal(body).map(|b| (json!({}), b)),
-        "open" => of(&dir).open(body).map(|b| (json!({}), b.to_vec())),
-        "take_over" => { let from = path("from")?; said(if a.get("again") == Some(&Value::Bool(true)) { take::take_over_again(&from, &dir) } else { take::take_over(&from, &dir) }) }
-        "settle" => take::settle(&dir, &of(&dir)).map(|n| (json!({ "paths": n }), vec![])),
-        "go_back" => said(take::go_back(&dir, &path("to")?, &of(&dir))),
+        "kind" => Ok((json!(system::store()), vec![])), "there" if path("dir").is_none() => Ok((json!(system::store() != "basic_text"), vec![])), "there" => Ok((json!(seal()?.available()), vec![])),
+        "state" => Ok((json!({ "state": seal()?.state(), "store": system::store() }), vec![])), "unlock" => seal()?.unlock().map(|()| (json!({}), vec![])),
+        "close" => seal()?.seal(body).map(|b| (json!({}), b)), "open" => seal()?.open(body).map(|b| (json!({}), b.to_vec())),
+        "take_over" => { let (from, to) = (electron("from")?, need("dir")?); said(if a.get("again") == Some(&Value::Bool(true)) { take::take_over_again(&from, &to) } else { take::take_over(&from, &to) }) }
+        "settle" => take::settle(&need("dir")?, &*seal()?).map(|n| (json!({ "paths": n }), vec![])), "go_back" => said(take::go_back(&need("dir")?, &electron("to")?, &*seal()?)),
         _ => Err(Fault::new("ENOSYS", format!("seal.{op}"))),
     }
 }

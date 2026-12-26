@@ -29,7 +29,7 @@ impl Bench {
     fn electron(&self, more: &[(&str, &Path)], theirs: &[String]) -> Value {
         let list = self.home.join("theirs.txt"); std::fs::write(&list, theirs.join("\n")).unwrap();
         let mut c = Command::new(&self.electron); if cfg!(target_os = "linux") { c.args(["--no-sandbox", "--ozone-platform=x11"]); if let Ok(s) = std::env::var("SEAL_STORE") { c.arg(format!("--password-store={s}")); } }
-        c.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/electron.js")).arg(format!("--user-data-dir={}", self.home.join("data").display())).env("SEAL_NAME", &self.name).env("SEAL_TEXT", TEXT).env("SEAL_THEIRS", &list); if cfg!(target_os = "macos") { c.env("HOME", &self.home); } for (k, v) in more { c.env(k, v); }
+        c.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/electron.js")).env("SEAL_DATA", self.home.join("data")).env("SEAL_NAME", &self.name).env("SEAL_TEXT", TEXT).env("SEAL_THEIRS", &list); if cfg!(target_os = "macos") { c.env("HOME", &self.home); } for (k, v) in more { c.env(k, v); }
         let said = feed(&mut c, b""); serde_json::from_str(said.lines().last().unwrap_or("{}")).unwrap_or(Value::Null)
     }
     fn rust(&self, op: &str, text: &[u8]) -> Value {
@@ -48,6 +48,14 @@ fn both_ways() {
     let mine = b.rust("seal", TEXT.as_bytes())["b"].as_str().unwrap().to_string(); assert_eq!(b.electron(&[], &[mine])["theirs"][0], TEXT);
     let b = Bench::new("Rust first").unwrap(); assert_eq!(b.rust("state", b"")["state"], "new"); let mine = b.rust("seal", TEXT.as_bytes())["b"].as_str().unwrap().to_string();
     let e = b.electron(&[], &[mine]); assert_eq!(e["theirs"][0], TEXT, "{e}"); assert_eq!(b.rust("open", e["sealed"][0].as_str().unwrap().as_bytes())["b"], b64(TEXT.as_bytes()));
+}
+
+/// Without a keyring nothing is sealed, as in the app: Chromium would do it with a password that everybody knows.
+#[cfg(target_os = "linux")]
+#[test]
+fn never_without_a_keyring() {
+    let b = Bench { electron: String::new(), home: temp("basic"), name: "Seal Probe basic".into() }; let run = |op: &str| -> Value { serde_json::from_str(&feed(Command::new(example("probe")).args(["--password-store=basic", &b.name, "/nonexistent", op]), b"x")).unwrap() };
+    assert_eq!((run("state")["state"].as_str(), run("state")["store"].as_str(), run("seal")["code"].as_str()), (Some("none"), Some("basic_text"), Some("no_store")));
 }
 
 /// Rust inside Electron, so that macOS has nothing to ask; and then as a program of its own, up to the question.
