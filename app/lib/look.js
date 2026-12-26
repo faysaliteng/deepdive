@@ -3,8 +3,8 @@
  * How the window and the floating bar look: what can be chosen, what it is at first, and how wide the bar and the box become by it. The colours stand in ui/style.css, under
  * the names of the themes; the pages put them on with ui/wear.js.
  */
-const LOOK = { floats: 'bar', beside: 'box', boxSide: 'right', barSize: 100, barSeen: 100, boxWide: 'normal', boxShows: 'all', theme: 'ocean', design: 'glass' }; const KEYS = Object.keys(LOOK);
-const CHOICES = { floats: ['bar', 'voice', 'none'], beside: ['box', 'text', 'none'], boxSide: ['right', 'left'], boxWide: ['narrow', 'normal', 'wide'], boxShows: ['all', 'step'], theme: ['ocean', 'night', 'light', 'forest', 'sunset', 'contrast'], design: ['glass', 'solid', 'minimal'] };
+const LOOK = { floats: 'bar', beside: 'box', boxSide: 'right', barSize: 100, barSeen: 100, boxWide: 'normal', boxShows: 'all', asksAt: 'top', theme: 'ocean', design: 'glass' }; const KEYS = Object.keys(LOOK);
+const CHOICES = { floats: ['bar', 'voice', 'none'], beside: ['box', 'text', 'none'], boxSide: ['right', 'left'], boxWide: ['narrow', 'normal', 'wide'], boxShows: ['all', 'step'], asksAt: ['top', 'box'], theme: ['ocean', 'night', 'light', 'forest', 'sunset', 'contrast'], design: ['glass', 'solid', 'minimal'] };
 const RANGE = { barSize: [60, 140], barSeen: [30, 100] }; // in percent
 /** The ground of the window before its page is there, where the system does not blur what lies behind; the same as --ground in style.css. */
 const GROUND = { ocean: '#061a3a', night: '#131417', light: '#e8eff6', forest: '#062419', sunset: '#2a0f14', contrast: '#000000' };
