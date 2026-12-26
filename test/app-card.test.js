@@ -168,6 +168,10 @@ test('card: when it cannot be seen, the box tells of the three seconds and asks 
   for (const yes of [true, false]) assert.strictEqual(await app.askHere({ lines: ['Delete 3 files'], category: 'delete' }, async () => { await rest(5); return yes; }), yes); is = true; const waits = app.askHere({ lines: ['Delete 3 files'] }, async () => { throw new Error('not needed'); }); await rest(320); assert.ok(cards1.press(cards1.id(), 'yes').ok); assert.strictEqual(await waits, true);
 });
 
+test('card: a list that is open in the bar closes when a card comes, and the place of the bar is counted without it', () => {
+  const app = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'); assert.match(app('main.js'), /show: \(c, where\) => \{ if \(c\) toBoxWindow\(\{ kind: 'carded' \}\); return paper\.show\(c, where\); \}/); assert.match(app('ui/box.js'), /if \(e\.kind === 'carded'\) \{ aiMenu\.close\(\); return; \}/); assert.match(app('main.js'), /listed && cameFrom \? cameFrom : box\.getBounds\(\)/);
+});
+
 test('card: the pointer counts only at the card: on it, or moving within reach of it; not where it lay before, nor anywhere else', () => {
   let t = 0; const x = host({ now: () => t }); x.mouse = { x: 700, y: 60 }; x.host.show({ id: 3, no: 'Don’t', yes: 'Allow' }, null); x.host.ops.cardFit({ id: 3, height: 125 }); const to = (px, py, ms = 60) => { t += ms; x.mouse = { x: px, y: py }; x.host.look(); return x.host.near(); };
   assert.strictEqual(to(700, 60), false, 'it lay there when the card came'); assert.strictEqual(to(702, 60), true, 'it moves on the card'); assert.strictEqual(to(702, 60, 5000), true, 'and rests on the button'); assert.strictEqual(to(720, 200), true, 'close to it, moving'); assert.strictEqual(to(720, 200, 800), false, 'close to it, resting'); for (const [px, py] of [[720, 300], [200, 60], [1300, 40], [20, 800]]) assert.strictEqual(to(px, py), false, `${px}, ${py}`); x.host.show(null); assert.strictEqual(x.host.near(), false);
@@ -178,9 +182,8 @@ test('card: it may answer its question and nothing else, takes no keyboard, and 
   const s = createStore({ dir: temp() }); assert.strictEqual(s.settings().asksAt, 'top'); s.set({ asksAt: 'box' }); assert.strictEqual(s.settings().asksAt, 'box'); s.set({ asksAt: 'moon' }); assert.strictEqual(s.settings().asksAt, 'top', 'nothing it does not know'); const { whole } = require('../app/lib/floats'); assert.deepStrictEqual([whole({ kind: 'confirm_pill' }), whole({ kind: 'confirm_pill', card: true }), whole({ kind: 'ended', waits: 'pay', card: true })], ['job', '', ''], 'shown at the top, the box need not');
 });
 
-let electron = ''; try { electron = require(path.join(__dirname, '..', 'app', 'node_modules', 'electron')); } catch (_) {} const there = !!electron && fs.existsSync(electron) && (process.platform !== 'linux' || !!process.env.DISPLAY);
-test('card: in every size, theme and design, with long names in English, German, Hindi, Bengali and Arabic: nothing cut or on each other, two buttons alike and the strong one at the right, readable on white and on black', { skip: !there && 'Electron is not installed here', timeout: 200000 }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-card-')); const env = { ...process.env }; for (const k of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'SHOTS']) delete env[k]; const p = require('child_process').spawn(electron, [path.join(__dirname, 'card-page.js'), `--user-data-dir=${dir}`], { env, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; let err = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; });
-  const timer = setTimeout(() => p.kill(), 190000); const code = await new Promise((r) => p.on('close', r)); clearTimeout(timer); fs.rmSync(dir, { recursive: true, force: true }); const line = out.split('\n').find((l) => l.startsWith('MEASURED ')); assert.ok(line, `code ${code}: ${out.slice(-600)}${err.slice(-600)}`); const list = JSON.parse(line.slice(9));
+const { measured, skip } = require('./helpers/measure');
+test('card: in every size, theme and design, with long names in English, German, Hindi, Bengali and Arabic: nothing cut or on each other, two buttons alike and the strong one at the right, readable on white and on black', { skip, timeout: 210000 }, async () => {
+  const list = await measured('card-page.js');
   assert.deepStrictEqual(list.filter((x) => x.bad.length).map((x) => `${x.name}, ${x.lang}, ${x.size} %, ${x.theme}, ${x.design}: ${x.bad.join('; ')}`), []); assert.ok(list.length >= 3000, `${list.length} measured`);
 });
