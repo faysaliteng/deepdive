@@ -79,3 +79,15 @@ test('no tool of the AI and no file of the engine but the settings of the app wr
   const { TOOLS } = require('../src/mcp'); assert.ok(TOOLS.length > 2); assert.doesNotMatch(JSON.stringify(TOOLS), /one.?window|which.?screen|onlyWindow/i);
   const main = fs.readFileSync(path.join(root, 'app', 'main.js'), 'utf8'); const box = /\[('fit'[^\]]*)\]/.exec(main); assert.ok(box && !/reach/.test(box[1]), 'the small bar cannot either');
 });
+test('both settings off, as they are at first: the helper hears word for word what it hears without them, and nothing is refused', async () => {
+  const { createWhichScreen } = require('../src/which-screen'); const run = async (build) => {
+    const heard = []; const helper = { call: async (cmd, args = {}) => { heard.push([cmd, JSON.parse(JSON.stringify(args))]); return { ok: true, nodes: [], front: { name: 'Mail', pid: 9 } }; }, on: () => () => {}, restart() {} };
+    const n = build(helper); await n.watchStart({ fps: 30, maxSide: 1600 }); await n.tree({}); await n.clickAt({ x: -900, y: 40 }); await n.drag({ x: 10, y: 10, x2: 5000, y2: 40 }); await n.scroll({ x: 9, y: 9, dy: 300 });
+    for (const combo of ['cmd+tab', 'cmd+space', 'cmd+h', 'cmd+q', 'ctrl+up', 'cmd+shift+4']) await n.key({ combo });
+    await n.type({ text: 'plum' }); heard.push(await n.person()); return heard;
+  };
+  const choice = chosen(null); const one = createOneWindow({ platform: 'darwin', choice }); const which = createWhichScreen({ choice, off: () => one.on() });
+  const without = await run((helper) => createMacNative({ helper })); const off = await run((helper) => one.wrap(which.wrap(createMacNative({ helper, always: () => one.extra() || which.extra() }))));
+  assert.deepStrictEqual(off, without); assert.ok(without.length > 12);
+  for (const [name, a] of [['open', { app: 'Terminal' }], ['key', { combo: 'cmd+tab' }], ['turn', {}]]) assert.strictEqual(one.refuse(name, a), ''); assert.strictEqual(await one.shut(async (x) => `opened ${x}`)('Terminal'), 'opened Terminal'); assert.strictEqual(await one.begin({}), null);
+});
