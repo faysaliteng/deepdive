@@ -303,6 +303,7 @@ test('voice: talk in the room after a job is no order: nothing is done, said or 
 test('voice: a goodbye as it is really said or heard', () => {
   const { isBye } = require('../app/lib/words');
   for (const t of ['Oh, thank you.', 'Great, thanks!', 'No, thank you.', 'Okay, bye.', "Alright, that's all.", 'Thank you, SwoopDive.']) assert.ok(isBye(t), t);
+  for (const t of ['Tschüss!', 'Nada más.', 'Não, obrigado.', 'È tutto', 'Hayır', 'Teşekkür ederim', 'Nie, dziękuję', 'Dziękuję', 'Это всё', 'Basta così']) assert.ok(isBye(t), t);
   for (const t of ['Good', 'Oh, open the second one.', 'Okay, no, the other tab.', 'Great, now send it.']) assert.ok(!isBye(t), t);
 });
 

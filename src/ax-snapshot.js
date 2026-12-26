@@ -1,5 +1,5 @@
 'use strict';
-const { siteOf } = require('./vault'); const { cardFields, SAID } = require('./card-fields');
+const { siteOf } = require('./vault'); const { cardFields, SAID } = require('./card-fields'); const { framesOf } = require('./human-check');
 /**
  * SwoopDive phase 1: a snapshot of one app's accessibility tree with short element ids.
  *
@@ -101,6 +101,8 @@ function buildSnapshot(raw, o = {}) {
   const pageOf = (n) => { for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (q.role === 'AXWebArea' || q.url) return q; return null; }; const cardy = cardFields(nodes, { windowOf, frameOf: (n) => { const p = pageOf(n); return p && pageOf(byIndex.get(p.p)) ? p : null; } });
   if (cardy.size) for (const n of nodes) { if (cardy.has(n.i) || !(n.p >= 0)) continue; for (let q = byIndex.get(n.p), k = 0; q && k < 6; q = byIndex.get(q.p), k++) if (cardy.has(q.i)) { cardy.set(n.i, { inner: true }); break; } }
   const known = String((o && o.covers) || '').split('\n').filter(Boolean); const tellsCard = known.length ? (n) => { const t = [n.title, n.desc, n.value, n.placeholder].join(' ').replace(/[\s-]+/g, ''); return known.some((k) => t.includes(k)); } : () => false; // the number that was typed, shown once more by the page
+  // The frames of a check that a person is there ("I am not a robot"), and what lies in them: it is the user's part, and nothing in the list below would tell of it (human-check.js).
+  const checks = framesOf(nodes, (n) => !!pageOf(byIndex.get(n.p))); const inCheck = (n) => { if (!checks.length) return false; for (let q = n, k = 0; q && k < 200; q = byIndex.get(q.p), k++) if (checks.includes(q)) return true; return false; };
   // Reading order inside a window; the focused window's elements come first, then the others in order.
   const focusedWin = windows.find((w) => w.title && w.title === String((raw && raw.focusedWindow) || '')) || windows[0] || null;
   const winRank = (n) => { const w = windowOf(n); if (!w) return windows.length + 1; return w === focusedWin ? 0 : windows.indexOf(w) + 1; };
@@ -158,7 +160,7 @@ function buildSnapshot(raw, o = {}) {
       frame: { x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h) },
       center: partly(n) || center(n), ...(outside(n) ? { off: true } : {}),
       enabled: n.enabled !== false,
-      focused: n.focused === true, ...(onTop(n) ? { over: true } : {}), ...(inPage(n) ? { page: true } : {}),
+      focused: n.focused === true, ...(onTop(n) ? { over: true } : {}), ...(inPage(n) ? { page: true } : {}), ...(inCheck(n) ? { check: true } : {}),
       secure,
       ...(secure ? { filled: isFilled(n), ...dotsOf(n) } : {}), ...(card ? { ...card, ...contentOf(n) } : {}),
       actions: Array.isArray(n.actions) ? n.actions.slice() : [],
@@ -223,7 +225,7 @@ function buildSnapshot(raw, o = {}) {
     // The front window's rectangle in screen points (the live capture is cropped to it when a target app is named).
     windowFrame: focusedWin && Number(focusedWin.w) > 0 ? { x: Number(focusedWin.x), y: Number(focusedWin.y), w: Number(focusedWin.w), h: Number(focusedWin.h) } : null,
     elements, page: outer ? String(outer.url) : '',
-    ...(pictures.length ? { pictures } : {}),
+    ...(pictures.length ? { pictures } : {}), ...(checks.length ? { checks: checks.map((n) => ({ x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h) })) } : {}),
     away,
     secureFrames, ...(cardFrames.length ? { cardFrames } : {}),
     webSoon: Number(raw && raw.webSoon) || 0, // ms until this browser shows what is on its pages

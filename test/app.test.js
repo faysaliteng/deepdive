@@ -82,7 +82,8 @@ test('app: a job needs a key and access; the engine runs it, the windows step as
   x.finish({ status: 'done', message: 'Tidy.', actions: 4, ms: 900 }); await until(() => !x.service.busy());
   assert.deepStrictEqual(x.events.map((e) => e.kind), ['started', 'ended', 'idle']); assert.strictEqual(x.away, 1); assert.strictEqual(x.back, 1); assert.strictEqual(x.store.jobs().past[0].message, 'Tidy.');
   await c('run', { task: 'again please' }); await until(() => x.runs.length === 2); await c('stop'); await until(() => !x.service.busy()); assert.strictEqual(x.store.jobs().past[0].status, 'stopped');
-  await c('set', { approvals: 'ask' }); await c('run', { task: 'with questions' }); await until(() => x.runs.length === 3); assert.strictEqual(x.made[1].approvals, 'ask'); await c('stop');
+  await c('set', { approvals: 'ask' }); await c('run', { task: 'with questions' }); await until(() => x.runs.length === 3); const hands = x.made[0]; assert.strictEqual(x.made.length, 1); assert.deepStrictEqual([hands.approvals(), hands.humanChecks()], ['ask', false]);
+  await c('set', { approvals: 'task', captcha: true }); assert.deepStrictEqual([hands.approvals(), hands.humanChecks()], ['task', true], 'a switch reaches the hands in the middle of a job'); await c('set', { captcha: false }); assert.strictEqual(hands.humanChecks(), false); await c('stop');
   assert.ok(!JSON.stringify(await c('state')).includes(KEY)); assert.strictEqual((await c('constructor')).ok, false);
   assert.strictEqual((await setup({ on: false }).service.call('run', { task: 'scroll down' })).needsAccess, true);
 });
@@ -180,7 +181,7 @@ test('app: removing one service leaves the keys alone that could not be read at 
 
 test('app: "ask for every step" holds for simple commands too, also when it is changed later', async () => {
   const x = setup(); const go = async () => { await x.service.call('run', { task: 'open Mail, press cmd+shift+d' }); await until(() => !x.service.busy()); };
-  await x.service.call('set', { approvals: 'ask' }); await go(); await x.service.call('set', { approvals: 'task' }); await go(); assert.deepStrictEqual(x.toolsFor.filter(Boolean), ['ask', 'task']);
+  await x.service.call('set', { approvals: 'ask' }); await go(); const [said] = x.toolsFor.filter(Boolean); assert.strictEqual(said(), 'ask'); await x.service.call('set', { approvals: 'task' }); await go(); assert.deepStrictEqual([x.toolsFor.filter(Boolean).length, said()], [1, 'task']);
 });
 
 test('app: a password of the job is covered in what the AI says at the end, on the screen and in the history; a full disk does not hold the app up', async () => {

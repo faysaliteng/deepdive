@@ -31,6 +31,11 @@ test('managers: the helper gets the list with every start of the stream, on both
   }
 });
 
+test('managers: switched on in the middle of a job, the next picture has them black already', async () => {
+  const starts = []; let on = false; let left = 0; const n = createManagers({ platform: 'darwin', on: () => on }).wrap({ watchStart: async (a) => { starts.push(!!a.hide); left = 3; return { ok: true }; }, watchStop: async () => ({ ok: true }), watchStatus: async () => ({ ok: true, watching: true, frameId: left-- > 0 ? 0 : 9 }), frame: async () => ({ ok: true, black: starts[starts.length - 1] }) });
+  await n.watchStart({ fps: 4 }); assert.strictEqual((await n.frame()).black, false); on = true; const [a, b] = await Promise.all([n.watchStatus(), n.frame()]); assert.strictEqual(a.frameId, 9); assert.strictEqual(b.black, true); assert.deepStrictEqual(starts, [false, true], 'begun anew once'); on = false; assert.strictEqual((await n.frame()).black, false); await n.watchStop(); on = true; await n.watchStatus(); assert.strictEqual(starts.length, 3, 'without a stream none is begun');
+});
+
 /** The real engine, tools and watcher on a made-up screen whose helper hides what `hide` names. */
 function screen({ front = SAFARI, hidden = [], hideManagers } = {}) {
   const s = { front, hidden, starts: [], masks: [] }; const x = ui({ controls: [B('Save', 900, 600), T('Order 12', 900, 100)] }); const { native } = x; const start = native.watchStart; const pic = native.frame; const hit = native.hit; let front1 = null;
