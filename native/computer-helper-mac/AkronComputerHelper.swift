@@ -2090,8 +2090,11 @@ final class Track {
         return out
     }
     /// The others that look like it: where they are and where they go, so that none of them is taken for it.
-    struct Like { var at: (x: Double, y: Double), pace = (x: 0.0, y: 0.0), missed = 0.0, seen = 1 }
-    var others: [Like] = []
+    struct Like { var at: (x: Double, y: Double), pace = (x: 0.0, y: 0.0), missed = 0.0, seen = 1, off = 0.0 } // `off`: how far its own look is from that of the thing
+    var trail: [(at: Date, x: Double, y: Double)] = [] // where it was in the last seconds
+    /// Is this the thing that was at that place at that time?
+    func was(_ x: Double, _ y: Double, _ then: Date) -> Bool { trail.min { abs($0.at.timeIntervalSince(then)) < abs($1.at.timeIntervalSince(then)) }.map { abs($0.at.timeIntervalSince(then)) < 0.25 && hypot($0.x - x, $0.y - y) <= reach * 1.3 } ?? false }
+    var others: [Like] = [], wrong = 0.0, own = 0.0 // `own`: how far the thing itself mostly is from the look that is kept of it
     /// One picture more: where the thing is now. False: it is not to be seen; for a moment it is taken to go on as it went.
     func next(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ shown: UInt64, _ pt: Double, _ now: Date) -> Bool {
         let dt = wasAt > 0 && shown > wasAt ? Swift.min(200, Double(shown - wasAt) * Reflex.tick) : 0; wasAt = shown; let gone = now.timeIntervalSince(seenAt)
@@ -2099,37 +2102,39 @@ final class Track {
         if first {
             let far = 260 * pt * Swift.max(1, Swift.min(2.5, age)), b = best(p, w, h, stride, at.x, at.y, far: far, pull: stands * 0.12 / far); if b.off > Swift.max(20, stands * 0.75) { return false }
             let c = alike(p, w, h, stride, b.x, b.y, far: 1, worst: 999, known: [(b.x, b.y)]).first ?? (b.x, b.y, b.off); if hypot(c.x - at.x, c.y - at.y) > 1.5 * pt { movedAt = now; moved = true }; at = (c.x, c.y); seenAt = now; measure(p, w, h, stride); first = false
-            others = alike(p, w, h, stride, at.x, at.y, far: 900 * pt, worst: stands * 0.35, known: []).filter { hypot($0.x - at.x, $0.y - at.y) > reach * 0.5 }.map { Like(at: ($0.x, $0.y)) }; return true
+            others = alike(p, w, h, stride, at.x, at.y, far: 900 * pt, worst: stands * 0.35, known: []).filter { hypot($0.x - at.x, $0.y - at.y) > reach * 0.5 }.map { Like(at: ($0.x, $0.y), off: $0.off) }; own = c.off; return true
         }
-        let slow = { (missed: Double) in missed < 200 ? 1.0 : exp(-dt / 200) }, on = { (l: Like) in (x: l.at.x + l.pace.x * dt, y: l.at.y + l.pace.y * dt) }, worst = Swift.max(12, stands * 0.6), all = [Like(at: at, pace: pace, missed: gone * 1000, seen: 99)] + others, to = all.map(on)
+        let slow = { (missed: Double) in missed < 200 ? 1.0 : exp(-dt / 200) }, on = { (l: Like) in (x: l.at.x + l.pace.x * dt, y: l.at.y + l.pace.y * dt) }, worst = Swift.max(12, stands * 0.6), all = [Like(at: at, pace: pace, missed: gone * 1000, seen: 99, off: own)] + others, to = all.map(on)
         let near = best(p, w, h, stride, to[0].x, to[0].y, far: 26 * pt + hypot(pace.x, pace.y) * dt, pull: stands * 0.35 / (26 * pt + hypot(pace.x, pace.y) * dt))
         let seen = alike(p, w, h, stride, to[0].x, to[0].y, far: Swift.max(300, Swift.min(900, reach / pt * 20)) * pt, worst: worst, known: near.off <= worst ? [(near.x, near.y)] : [])
         // Who is who: together they go as little out of their ways as can be. One that is nowhere is covered by another, or has gone.
-        let far = all.map { 70 * pt + (hypot($0.pace.x, $0.pace.y) + 2.2 * pt) * dt + Swift.min(500, $0.missed * 0.8) * pt }, miss = all.map { l in l.seen < 3 ? 0 : l.missed > 120 ? 40 * pt : 40 * pt + 2.4 * pt * dt }, hid = to.indices.map { i in to.indices.contains { $0 != i && miss[$0] > 0 && hypot(to[$0].x - to[i].x, to[$0].y - to[i].y) < reach * 1.7 } }, who = Track.whose(to, far, miss, seen, hid)
+        let far = all.map { 70 * pt + (hypot($0.pace.x, $0.pace.y) + 2.2 * pt) * dt + Swift.min(500, $0.missed * 0.8) * pt }, miss = all.map { l in l.seen < 3 ? 0 : l.missed > 120 ? 40 * pt : 40 * pt + 2.4 * pt * dt }, hid = to.indices.map { i in to.indices.contains { $0 != i && miss[$0] > 0 && hypot(to[$0].x - to[i].x, to[$0].y - to[i].y) < reach * 1.7 } }, who = Track.whose(to, far, miss, seen, hid, all.map { $0.off }, 130 * pt / stands)
         var mine: (x: Double, y: Double, off: Double)? = nil
         for (i, c) in who.enumerated() {
             if i == 0 { if c >= 0 { mine = seen[c] }; continue }; var o = others[i - 1]
-            if c >= 0 { let q = seen[c], clear = Swift.max(0.03, 1 - q.off / (stands * 0.35)) * (hid[i] && q.off > stands * 0.05 ? 0.4 : 1), nx = to[i].x + (q.x - to[i].x) * (0.3 + 0.7 * clear), ny = to[i].y + (q.y - to[i].y) * (0.3 + 0.7 * clear); if dt >= 4 { let k = 0.9 * clear; o.pace = (o.pace.x * (1 - k) + (nx - o.at.x) / dt * k, o.pace.y * (1 - k) + (ny - o.at.y) / dt * k) }; o.at = (nx, ny); o.missed = 0; o.seen += 1 } else { o.at = to[i]; let k = slow(o.missed); o.pace = (o.pace.x * k, o.pace.y * k); o.missed += Swift.max(dt, 1) }
+            if c >= 0 { let q = seen[c], clear = Swift.max(0.03, 1 - q.off / (stands * 0.35)) * (hid[i] && q.off > stands * 0.05 ? 0.4 : 1), nx = to[i].x + (q.x - to[i].x) * (0.3 + 0.7 * clear), ny = to[i].y + (q.y - to[i].y) * (0.3 + 0.7 * clear); if dt >= 4 { let k = 0.9 * clear; o.pace = (o.pace.x * (1 - k) + (nx - o.at.x) / dt * k, o.pace.y * (1 - k) + (ny - o.at.y) / dt * k) }; o.at = (nx, ny); o.missed = 0; o.seen += 1; if !hid[i] { o.off += (q.off - o.off) * 0.15 } } else { o.at = to[i]; let k = slow(o.missed); o.pace = (o.pace.x * k, o.pace.y * k); o.missed += Swift.max(dt, 1) }
             others[i - 1] = o
         }
-        others.removeAll { $0.missed > ($0.seen < 3 ? 60 : 600) }; for (c, q) in seen.enumerated() where !who.contains(c) && q.off <= stands * 0.35 && others.count < 11 && (mine != nil || gone < 0.1) && !others.contains(where: { hypot($0.at.x - q.x, $0.at.y - q.y) < reach * 0.5 }) { others.append(Like(at: (q.x, q.y))) }
+        others.removeAll { $0.missed > ($0.seen < 3 ? 60 : 600) }; for (c, q) in seen.enumerated() where !who.contains(c) && q.off <= stands * 0.35 && others.count < 11 && (mine != nil || gone < 0.1) && !others.contains(where: { hypot($0.at.x - q.x, $0.at.y - q.y) < reach * 0.5 }) { others.append(Like(at: (q.x, q.y), off: q.off)) }
         let covered = mine == nil && gone < 0.7 && seen.contains { hypot($0.x - to[0].x, $0.y - to[0].y) < reach * 0.8 }
         guard let b = mine else { if gone < 0.7 { at = (Swift.max(Double(box.x0), Swift.min(Double(box.x1), to[0].x)), Swift.max(Double(box.y0), Swift.min(Double(box.y1), to[0].y))); let k = slow(gone * 1000); pace = (pace.x * k, pace.y * k) }; return covered }
         // Half covered, or among its like: the look says less about the place, so the way it went counts more.
         let clear = Swift.max(0.0, 1 - b.off / (stands * 0.35)) * (hid[0] && b.off > stands * 0.05 ? 0.4 : 1), t = gone > 0.1 ? 1.0 : 0.3 + 0.7 * clear, nx = to[0].x + (b.x - to[0].x) * t, ny = to[0].y + (b.y - to[0].y) * t, dx = nx - at.x, dy = ny - at.y
         if dt >= 4 { let k = gone > 0.25 ? 0.5 : 0.9 * Swift.max(0.03, clear); pace = (pace.x * (1 - k) + dx / dt * k, pace.y * (1 - k) + dy / dt * k) }
-        if hypot(dx, dy) > 1.5 * pt { movedAt = now; moved = true }; at = (nx, ny); seenAt = now
+        if hypot(dx, dy) > 1.5 * pt { movedAt = now; moved = true }; at = (nx, ny); seenAt = now; if !hid[0], b.off - own < stands * 0.1 { own += (b.off - own) * 0.15 }
+        // Another one has been taken for it, while it was covered: as soon as one is to be seen again that looks as this one did all the time, it is that one.
+        if b.off - own > stands * 0.12, let q = seen.filter({ $0.off - own < stands * 0.05 }).min(by: { $0.off < $1.off }) { wrong += dt; if wrong > 120 { if let i = others.firstIndex(where: { hypot($0.at.x - q.x, $0.at.y - q.y) < reach * 0.8 }) { let was = pace; pace = others[i].pace; others[i] = Like(at: at, pace: was, seen: 9, off: b.off) } else { pace = (0, 0) }; at = (q.x, q.y); wrong = 0; return true } } else { wrong = 0 }
         if b.off < stands * 0.2 { let s = Track.sample(p, w, h, stride, b.x, b.y, reach); for i in 0..<look.count { lately[i] += (Double(s[i]) - lately[i]) / 8; look[i] = Int32((lately[i] + 2 * pick[i]) / 3) } } // it turns, or gets another light
         return true
     }
-    /// Which of the places seen belongs to whom, or -1. Everybody has one place, nobody goes further than `far` from where they were going; the squares of the ways are added, so that two that pass each other are not swapped. One that has only just come up (`miss` 0) gets what the others leave. The first one, the thing itself, is the last to go without; whoever goes by another one (`hid`) is most likely behind it.
-    static func whose(_ to: [(x: Double, y: Double)], _ far: [Double], _ miss: [Double], _ seen: [(x: Double, y: Double, off: Double)], _ hid: [Bool]) -> [Int] {
+    /// Which of the places seen belongs to whom, or -1. Everybody has one place, nobody goes further than `far` from where they were going; the squares of the ways are added, so that two that pass each other are not swapped. One that has only just come up (`miss` 0) gets what the others leave. Things that differ a little (a letter, a number on them) are told apart by that too: `off` is how far the look of each has been from that of the thing, `weight` makes a way of it. The first one, the thing itself, is the last to go without; whoever goes by another one (`hid`) is most likely behind it.
+    static func whose(_ to: [(x: Double, y: Double)], _ far: [Double], _ miss: [Double], _ seen: [(x: Double, y: Double, off: Double)], _ hid: [Bool], _ off: [Double], _ weight: Double) -> [Int] {
         var best = [Int](repeating: -1, count: to.count), cost = Double.infinity, taken = [Bool](repeating: false, count: seen.count), now = best, left = 20000
         // Written out step by step: older compilers give up on it as one expression.
         typealias Way = (c: Int, d: Double)
         func near(_ i: Int) -> [Way] {
             var all: [Way] = []; let reach: Double = far[i] * far[i]
-            for c in seen.indices { let dx: Double = seen[c].x - to[i].x, dy: Double = seen[c].y - to[i].y; let d: Double = dx * dx + dy * dy; if d <= reach { all.append((c: c, d: d)) } }
+            for c in seen.indices { let dx: Double = seen[c].x - to[i].x, dy: Double = seen[c].y - to[i].y; let d: Double = dx * dx + dy * dy, look: Double = (seen[c].off - off[i]) * weight; if d <= reach { all.append((c: c, d: d + look * look)) } }
             all.sort { (a: Way, b: Way) -> Bool in a.d < b.d }; return Array(all.prefix(4))
         }
         let ways: [[Way]] = to.indices.map(near)
@@ -2141,7 +2146,7 @@ final class Track {
         go(0, 0); for i in to.indices where miss[i] == 0 { if let w = ways[i].first(where: { w in !best.contains(w.c) }) { best[i] = w.c } }; return best
     }
     var aim: Aim? = nil // the window its moves go to, beside the person
-    func again(hold: Bool, click: Bool, pid: pid_t, until: Date) -> Track { let t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: until); t.pace = pace; t.seenAt = seenAt; t.pick = pick; t.lately = lately; t.first = first; t.wasAt = wasAt; t.stands = stands; t.others = others; return t }
+    func again(hold: Bool, click: Bool, pid: pid_t, until: Date) -> Track { let t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: until); t.pace = pace; t.seenAt = seenAt; t.pick = pick; t.lately = lately; t.first = first; t.wasAt = wasAt; t.stands = stands; t.others = others; t.own = own; return t }
 }
 final class Follow {
     let lock = NSLock(), hand = DispatchQueue(label: "swoopdive.follow", qos: .userInteractive)
@@ -2162,7 +2167,8 @@ final class Follow {
         for (id, t) in kept { if now > t.until { kept[id] = nil; count() } else { _ = t.next(p, w, h, stride, shown, pt, now) } }
         guard let t = now1 else { if kept.isEmpty { hand.async { if !reflex.on, !self.on { reflex.speed(false) } } }; return }
         if now > t.until { finish("time"); return }
-        if !t.next(p, w, h, stride, shown, pt, now) { if now.timeIntervalSince(t.seenAt) > 3 { finish("it was lost") }; return }
+        let there = t.next(p, w, h, stride, shown, pt, now); if there { t.trail.append((at: now, x: t.at.x, y: t.at.y)); if t.trail.count > 400 { t.trail.removeFirst(100) } }
+        if !there { if now.timeIntervalSince(t.seenAt) > 3 { finish("it was lost") }; return }
         let v = (x: t.pace.x / pt, y: t.pace.y / pt), seen = CGPoint(x: watch.originX + t.at.x / pt, y: watch.originY + t.at.y / pt)
         hand.async { [self] in go(t, seen, v, shown) }
     }
@@ -2183,6 +2189,8 @@ final class Follow {
         lock.lock(); let known = use.isEmpty ? nil : kept[use]?.again(hold: hold, click: click, pid: pid, until: wants); lock.unlock()
         if let k = known { t = k } else {
             if !use.isEmpty { throw bad("no_thing", "that thing is not watched any more") }
+            // Asked for once more while it goes on: nothing is begun anew when it is the same thing, held the same way.
+            if let g = req["same"] as? Bool, g { lock.lock(); defer { lock.unlock() }; guard let t = now1, let o = old, t.hold == hold, t.click == click, t.was((num(req["x"]) - ox) * Double(w) / pw, (num(req["y"]) - oy) * Double(h) / ph, o.at) else { return ["ok": true, "same": false] }; t.until = wants; return ["ok": true, "same": true] }
             let kx = Double(w) / pw, ky = Double(h) / ph; let x = (num(req["x"]) - ox) * kx, y = (num(req["y"]) - oy) * ky; guard x >= 0, y >= 0, x < Double(w), y < Double(h) else { throw bad("no_thing", "that point is not in the picture") }
             var box = (x0: 0, y0: 0, x1: w - 1, y1: h - 1); if let r = req["area"] as? [String: Any], num(r["w"]) >= 20, num(r["h"]) >= 20 { box = (Swift.max(0, Int((num(r["x"]) - ox) * kx)), Swift.max(0, Int((num(r["y"]) - oy) * ky)), Swift.min(w - 1, Int((num(r["x"]) + num(r["w"]) - ox) * kx)), Swift.min(h - 1, Int((num(r["y"]) + num(r["h"]) - oy) * ky))) }
             let from = old != nil && old!.w == w && old!.h == h ? old!.bgra : now, (look, reach, at) = from.withUnsafeBufferPointer { Track.picked($0.baseAddress!, w, h, x, y, box, kx) }
