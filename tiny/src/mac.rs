@@ -36,6 +36,9 @@ pub fn float(w: &WebviewWindow) {
     if let Some(web) = n.contentView().and_then(|v| v.subviews().firstObject()) { let none: *mut AnyObject = std::ptr::null_mut(); unsafe { let area: *mut AnyObject = msg_send![class!(NSTrackingArea), alloc]; let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)); let area: *mut AnyObject = msg_send![area, initWithRect: zero, options: 0x283usize, owner: &*web, userInfo: none]; let _: () = msg_send![&*web, addTrackingArea: area]; } }
 }
 pub fn made(_: &WebviewWindow, _: &Value) {}
+/// The engine's page is never on the screen. The system gives the process of such a page the lowest priority there is, and beside a busy program it hardly gets on: a question to Rust takes 5 ms instead of 0.2, or
+/// seconds. So the page is told that it can be seen; nothing is drawn, and no window comes up.
+pub fn never_rests(w: &WebviewWindow) { if std::env::var_os("SWOOPDIVE_RESTS").is_some() { return; } if let Ok(n) = ns(w) { pretend(&n, true, false); } }
 /// In a run that is not to be seen no window comes to the screen and none takes the keyboard. The page in it is told otherwise, so that it draws, moves and has a cursor as in front of a person.
 static SEEN: std::sync::Mutex<Vec<(usize, bool, bool)>> = std::sync::Mutex::new(vec![]); // window, shown, has the keyboard
 fn pretend(n: &NSWindow, shown: bool, key: bool) {
@@ -51,7 +54,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     let n = ns(w)?; let on = yes(a, "on"); let app = NSApplication::sharedApplication(mark());
     if crate::unseen() { let is = (n.isVisible(), n.isKeyWindow()); let to = match what { "show" | "focus" => Some((true, what == "show" || is.0)), "showInactive" => Some((true, is.1)), "hide" => Some((false, false)), "focusable" if !on => Some((is.0, false)), _ => None }; if let Some((shown, key)) = to { pretend(&n, shown, key && (!n.isKindOfClass(NSPanel::class()) || KEYS.lock().unwrap().contains(&(Retained::as_ptr(&n) as usize)))); if what != "focusable" { return Ok(Value::Null); } } }
     match what {
-        "show" => n.makeKeyAndOrderFront(None), "showInactive" => n.orderFrontRegardless(), "hide" => n.orderOut(None),
+        "show" => n.makeKeyAndOrderFront(None), "showInactive" => n.orderFrontRegardless(), "hide" => n.orderOut(None), "front" => { if !crate::unseen() && n.isVisible() { n.orderFrontRegardless(); } }
         "focus" => { if !n.isKindOfClass(NSPanel::class()) { #[allow(deprecated)] app.activateIgnoringOtherApps(true); } n.makeKeyAndOrderFront(None); if let Some(v) = n.contentView() { if let Some(web) = v.subviews().firstObject() { n.makeFirstResponder(Some(&web)); } } }
         "bounds" => { let f = n.frame(); let (x, y) = (num(a, "x").unwrap_or(f.origin.x), num(a, "y").unwrap_or(high() - f.origin.y - f.size.height)); let (wide, tall) = (num(a, "width").unwrap_or(f.size.width), num(a, "height").unwrap_or(f.size.height)); n.setFrame_display(NSRect::new(NSPoint::new(x, high() - y - tall), NSSize::new(wide, tall)), true); }
         "opacity" => n.setAlphaValue(num(a, "n").unwrap_or(1.0)), "focusable" => { let me = Retained::as_ptr(&n) as usize; { let mut k = KEYS.lock().unwrap(); k.retain(|x| *x != me); if on { k.push(me); } } if !on && n.isKeyWindow() { n.resignKeyWindow(); } } "through" => n.setIgnoresMouseEvents(on),

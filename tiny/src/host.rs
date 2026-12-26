@@ -3,9 +3,8 @@ use crate::hub;
 use crate::sys;
 use crate::wire::{int, num, text, yes, Answer, Fault};
 use serde_json::{json, Value};
-use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -49,7 +48,7 @@ fn act(a: &Value) -> Answer {
         "load" => { let u = text(a, "url"); let u = if u.contains("://") { u.to_string() } else { address(u) }; w.navigate(u.parse().map_err(bad)?).map_err(bad)? }
         "reload" => w.reload().map_err(bad)?, "minimize" => w.minimize().map_err(bad)?, "maximize" => w.maximize().map_err(bad)?, "restore" => { w.unminimize().map_err(bad)?; w.show().map_err(bad)? } "title" => w.set_title(text(a, "t")).map_err(bad)?,
         "destroy" => { w.destroy().map_err(bad)?; hub::forget(text(a, "w")); } "protect" => w.set_content_protected(on).map_err(bad)?, "taskbar" => w.set_skip_taskbar(!on).map_err(bad)?, "ground" => w.set_background_color(colour(text(a, "c"))).map_err(bad)?, "blur" | "corner" => {}
-        "zoom-to" => w.set_zoom(num(a, "n").unwrap_or(1.0)).map_err(bad)?, "devtools" => { #[cfg(debug_assertions)] w.open_devtools(); } "drag" => w.start_dragging().map_err(bad)?, "zoom" => { if w.is_maximized().unwrap_or(false) { w.unmaximize().map_err(bad)? } else { w.maximize().map_err(bad)? } }
+        "content" => w.set_size(LogicalSize::new(num(a, "width").unwrap_or(800.0), num(a, "height").unwrap_or(600.0))).map_err(bad)?, "zoom-to" => w.set_zoom(num(a, "n").unwrap_or(1.0)).map_err(bad)?, "devtools" => { #[cfg(debug_assertions)] w.open_devtools(); } "drag" => w.start_dragging().map_err(bad)?, "zoom" => { if w.is_maximized().unwrap_or(false) { w.unmaximize().map_err(bad)? } else { w.maximize().map_err(bad)? } }
         _ => { let (w, a, what) = (w.clone(), a.clone(), what.to_string()); return on_main(move |_| sys::act(&w, &what, &a))?.map(|v| (v, vec![])); }
     }
     none()
@@ -93,6 +92,7 @@ fn keys(op: &str, a: &Value) -> Answer {
 }
 fn dialog(op: &str, a: &Value) -> Answer {
     use tauri_plugin_dialog::{DialogExt, FilePath, MessageDialogButtons, MessageDialogKind, MessageDialogResult}; let has = |k: &str| a["properties"].as_array().into_iter().flatten().any(|p| p == k); let path = |f: FilePath| f.into_path().ok().map(|p| p.to_string_lossy().into_owned()); let parent = app().get_webview_window(text(a, "w")).filter(|w| w.is_visible().unwrap_or(false));
+    if crate::unseen() { eprintln!("asked in a run nobody sees: {op} {a}"); return ok(match op { "open" => json!([]), "save" => Value::Null, _ => json!(int(a, "cancelId")) }); } // nobody is there to answer
     match op {
         "open" | "save" => {
             let mut d = app().dialog().file().set_title(text(a, "title")).set_can_create_directories(true); if let Some(p) = &parent { d = d.set_parent(p); } let at = PathBuf::from(text(a, "defaultPath")); if at.is_dir() { d = d.set_directory(&at); } else { if let Some(p) = at.parent().filter(|p| p.is_dir()) { d = d.set_directory(p); } if let Some(n) = at.file_name() { d = d.set_file_name(n.to_string_lossy()); } }
