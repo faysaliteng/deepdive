@@ -1,0 +1,12 @@
+{
+ "module": "src/amounts.js",
+ "stamp": "063f01f0c60d",
+ "exports": [],
+ "left": {
+  "amountOf": "not yet",
+  "pricesIn": "not yet"
+ },
+ "tests": [
+  "swoopdive-wallet-rules"
+ ]
+}

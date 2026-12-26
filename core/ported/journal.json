@@ -1,0 +1,14 @@
+{
+ "module": "src/journal.js",
+ "stamp": "1d99aa86e093",
+ "exports": [],
+ "left": {
+  "createJournal": "not yet",
+  "defaultDir": "not yet"
+ },
+ "tests": [
+  "app-switches",
+  "swoopdive-found",
+  "swoopdive-grounding"
+ ]
+}

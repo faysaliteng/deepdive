@@ -36,3 +36,13 @@ macro_rules! async_func {
     ([$($c:ident),* $(,)?] |$a:ident| $b:expr) => {{ $( let $c = $c.clone(); )* $crate::js::Func::new(move |a: &$crate::js::Args| -> $crate::js::R { #[allow(unused_variables)] let $a = a.clone(); $( #[allow(unused_variables)] let $c = $c.clone(); )* Ok($crate::js::spawn(async move { $b })) }) }};
     (|$a:ident| $b:expr) => { $crate::async_func!([] |$a| $b) };
 }
+/// Expressions with a name, for the top of a file: `regexes! { GOES = r"^go", "iu"; }`, then `GOES.test(t)`
+#[macro_export]
+macro_rules! regexes {
+    ($($n:ident = $p:expr, $f:expr;)*) => { $( pub static $n: ::std::sync::LazyLock<$crate::js::Re> = ::std::sync::LazyLock::new(|| $crate::js::Re::new(&$p, $f)); )* };
+}
+/// Tables that are no plain list, as JSON: `tables! { LINES = r#"{"en":…}"#; }`, then `LINES.with(|t| t.path("en.go"))`. Read, never changed.
+#[macro_export]
+macro_rules! tables {
+    ($($n:ident = $j:expr;)*) => { ::std::thread_local! { $( pub static $n: $crate::js::Value = $crate::js::json::parse(&$j).expect("a table of our own"); )* } };
+}

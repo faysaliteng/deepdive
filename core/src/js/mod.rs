@@ -18,3 +18,8 @@ pub use re::{Caps, Re};
 pub use std::rc::Rc;
 pub use value::Value::{Null, Undefined};
 pub use value::{Args, Arr, Func, Obj, Prop, R, Value, type_error};
+
+/// `TABLE[key]` of an object whose values are texts
+pub fn pick(table: &'static [(&'static str, &'static str)], key: &str) -> Option<&'static str> {
+    table.iter().find(|x| x.0 == key).map(|x| x.1)
+}

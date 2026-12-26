@@ -1,0 +1,14 @@
+{
+ "module": "src/one-at-a-time.js",
+ "stamp": "1d0bbca6c1af",
+ "exports": [],
+ "left": {
+  "takeTurn": "not yet"
+ },
+ "tests": [
+  "app-updates",
+  "swoopdive-loop",
+  "swoopdive-turn",
+  "swoopdive-words"
+ ]
+}
