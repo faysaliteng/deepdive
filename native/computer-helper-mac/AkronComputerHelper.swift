@@ -82,6 +82,7 @@ func holdKeys(_ s: String) -> CGEventFlags {
 /// Only in the tests (`--play`): what would have been sent, instead of sending it, and the windows that are made up.
 var playPosted: [[String: Any]]? = nil, playWindows: [ScreenWindow]? = nil, playWoken: [Int] = []
 func postEvent(_ e: CGEvent) {
+    if let k = kept, !k.mayPost(e) { return }
     if playPosted != nil { playPosted!.append(["type": Int(e.type.rawValue), "to": targetPid.map { Int($0) } ?? 0, "own": false]); return }
     _ = _markSet
     lastPostAt = Date()
@@ -135,7 +136,7 @@ final class DragEscort {
     private let bag = NSPasteboard(name: .drag), before: Int, home: CGPoint?, may: Bool
     private var led: CGPoint?
     init() {
-        may = beside && aimed != nil && CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved) > 0.7
+        may = beside && aimed != nil && (kept != nil || CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved) > 0.7)
         before = may ? bag.changeCount : 0; home = may ? CGEvent(source: nil)?.location : nil
     }
     var leads: Bool { led != nil }
@@ -143,7 +144,8 @@ final class DragEscort {
     var carries: Bool { !may || bag.changeCount != before }
     private var theirs: Bool { guard let l = led, let c = CGEvent(source: nil)?.location else { return false }; return hypot(c.x - l.x, c.y - l.y) > 4 }
     func to(_ p: CGPoint) {
-        guard may, home != nil, led != nil || bag.changeCount != before, !theirs else { return }
+        guard may, home != nil, led != nil || bag.changeCount != before, !theirs || kept != nil else { return }
+        guard let p = kept == nil ? p : kept!.safe(p) else { return } // with one window only: never over another one, it would fall in there
         CGWarpMouseCursorPosition(p); led = p
     }
     /// macOS holds the mouse fast for a quarter of a second after such a move. On the way that is right: a hand that starts to move just then would take the thing along to another place.
@@ -614,7 +616,9 @@ struct ScreenWindow { let id: Int; let pid: pid_t; let layer: Int; let box: CGRe
 func realFront() -> NSRunningApplication? { let b = beside; beside = false; defer { beside = b }; return frontApp() }
 
 /// Every window on the screen, the front one first. `clear`: also those that are drawn quite clear just now, and SwoopDive's own sign.
-func windowsNow(clear: Bool = false) -> [ScreenWindow] {
+/// With "one window only" those that belong to it (OneWindow.swift); `all`: every one all the same.
+func windowsNow(clear: Bool = false, all every: Bool = false) -> [ScreenWindow] {
+    if !every, kept != nil { return keptOnly(windowsNow(clear: clear, all: true)) }
     if let made = playWindows { return made }
     let all = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
     return all.compactMap { w in
@@ -669,6 +673,7 @@ func noticeAt(_ p: CGPoint, _ pid: pid_t) -> Bool {
 func dockPid() -> pid_t { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier ?? 0 }
 /// The app whose icon in the Dock is at a point.
 func dockApp(_ p: CGPoint) -> URL? {
+    if kept != nil { return nil }
     let dock = AXUIElementCreateApplication(dockPid()); AXUIElementSetMessagingTimeout(dock, 0.3)
     var hit: AXUIElement? = nil
     guard AXUIElementCopyElementAtPosition(dock, Float(p.x), Float(p.y), &hit) == .success, let el = hit, axString(axAttr(el, kAXSubroleAttribute)) == "AXApplicationDockItem" else { return nil }
@@ -733,6 +738,7 @@ func sleepAgain(_ pid: pid_t, _ win: Int) {
 }
 /// The window of `ownApp` that has its keyboard: as accessibility says, else its front one.
 func keyWindow() -> Int {
+    if let k = kept { return k.keyWindow() }
     let el = AXUIElementCreateApplication(ownApp); AXUIElementSetMessagingTimeout(el, 0.5)
     if let w = axAttr(el, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID(), let f = windowOfElement { var id: UInt32 = 0; if f(w as! AXUIElement, &id) == 0, id > 0 { return Int(id) } }
     return windowsNow().first { $0.pid == ownApp && $0.layer == 0 && $0.box.width > 60 }?.id ?? 0
@@ -772,7 +778,7 @@ func caretPlace() -> [String: Any] {
     let pid = beside ? keyPid(keyWindow()) : frontApp()?.processIdentifier ?? 0
     let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.15)
     guard pid > 0, !isBrittle(pid), let v = axAttr(app, kAXFocusedUIElementAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return ["ok": true] }
-    let f = v as! AXUIElement; AXUIElementSetMessagingTimeout(f, 0.15)
+    let f = v as! AXUIElement; AXUIElementSetMessagingTimeout(f, 0.15); if let k = kept, !k.has(f) { return ["ok": true] }
     if let sel = axAttr(f, kAXSelectedTextRangeAttribute), CFGetTypeID(sel) == AXValueGetTypeID() {
         var r = CFRange(); AXValueGetValue(sel as! AXValue, .cfRange, &r)
         for (from, end) in [(r.location, false), (r.location - 1, true)] where from >= 0 { // at the end of a text there is only a letter before it
@@ -843,7 +849,7 @@ func elsewhere(_ pid: pid_t) -> Bool { if pid <= 0 { return false }; if beside, 
 /// The person's app and window go back there at once, unless they changed it themselves.
 func guardFront(_ was: pid_t) {
     if !beside || was <= 0 || was == ownApp || ownApp <= 0 { return }
-    let mine = ownApp, began = Date(), first = windowsNow().filter { $0.layer == 0 }
+    let mine = ownApp, began = Date(), first = windowsNow(all: true).filter { $0.layer == 0 }
     let theirs = first.first { $0.pid == was && $0.box.width > 60 && $0.box.height > 60 }
     let above = Set(first.prefix { $0.id != theirs?.id }.map { $0.id }) // what lay over it before is as they left it
     guards += 1; let round = guards
@@ -858,7 +864,7 @@ func guardFront(_ was: pid_t) {
                 usleep(60000)
             }
             guard let t = theirs else { continue }
-            let now = windowsNow().filter { $0.layer == 0 }
+            let now = windowsNow(all: true).filter { $0.layer == 0 }
             guard let k = now.firstIndex(where: { $0.id == t.id }) else { continue }
             if !now[..<k].contains(where: { $0.pid == mine && !above.contains($0.id) && $0.box.intersects(t.box) }) || theyDid() { continue }
             for w in (axAttr(el, kAXWindowsAttribute) as? [AXUIElement]) ?? [] { var id: UInt32 = 0; if windowOfElement?(w, &id) == 0, Int(id) == t.id { AXUIElementPerformAction(w, kAXRaiseAction as CFString); break } }
@@ -874,8 +880,8 @@ var raised: pid_t = 0, away = false
 /// its app coming forward. Then the window is raised, once for each window that covers it.
 var lifted = Set<Int>()
 func lift() {
-    let now = windowsNow().filter { $0.layer == 0 }
-    guard let k = now.firstIndex(where: { $0.pid == ownApp && $0.box.width > 200 && $0.box.height > 120 }) else { return }
+    let now = windowsNow(all: true).filter { $0.layer == 0 }
+    guard let k = now.firstIndex(where: { $0.pid == ownApp && $0.box.width > 200 && $0.box.height > 120 && kept?.has($0.id) != false }) else { return }
     let w = now[k]
     let over = now[..<k].filter { let i = $0.box.intersection(w.box); return $0.pid != ownApp && !lifted.contains($0.id) && !i.isNull && i.width * i.height > w.box.width * w.box.height / 4 }
     if over.isEmpty { return }
@@ -1300,9 +1306,10 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
     if focusedWindowOnly, let w = axAttr(app, kAXFocusedWindowAttribute) { roots.append(w as! AXUIElement) }
     else if let wins = axAttr(app, kAXWindowsAttribute) as? [AXUIElement] { roots.append(contentsOf: wins) }
     if includeMenus, let mb = axAttr(app, kAXMenuBarAttribute) { roots.append(mb as! AXUIElement) }
+    if let k = kept { roots = keptRoots(roots, axAttr(app, kAXMenuBarAttribute), k); if let f = focusedEl, !k.has(f) { focusedEl = nil } }
     let open = shell ? [] : openMenus(ra.processIdentifier, app)
     roots.insert(contentsOf: open, at: 0)
-    if roots.isEmpty { roots.append(contentsOf: (axAttr(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []) }
+    if roots.isEmpty, kept == nil { roots.append(contentsOf: (axAttr(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []) }
     var els: [AXUIElement] = []
     var parents: [Int] = []
     var depths: [Int] = []
@@ -1370,7 +1377,7 @@ func axTree(_ req: [String: Any]) throws -> [String: Any] {
         if let fr = fn.frame { f["x"] = Int(fr.minX.rounded()); f["y"] = Int(fr.minY.rounded()); f["w"] = Int(fr.width.rounded()); f["h"] = Int(fr.height.rounded()) }
         out["focus"] = f
     }
-    if let f = axAttr(app, kAXFocusedWindowAttribute) { let w = f as! AXUIElement; out["focusedWindow"] = titles.first { CFEqual($0.0, w) }?.1 ?? axString(axAttr(w, kAXTitleAttribute)) }
+    if let f = axAttr(app, kAXFocusedWindowAttribute), kept?.has(f as! AXUIElement) != false { let w = f as! AXUIElement; out["focusedWindow"] = titles.first { CFEqual($0.0, w) }?.1 ?? axString(axAttr(w, kAXTitleAttribute)) }
     let soon = webSoon(ra); if soon > 0 { out["webSoon"] = soon }
     return out
 }
@@ -2479,6 +2486,7 @@ func turnMouse(_ req: [String: Any]) {
 func displayNow(_ c: SCShareableContent, _ req: [String: Any]) -> SCDisplay? {
     let main = c.displays.first { $0.displayID == CGMainDisplayID() } ?? c.displays.first
     if c.displays.count < 2 { return main }
+    if kept != nil || req["display"] != nil, let d = askedDisplay(c, req) { return d }
     var at: CGPoint? = nil
     if let r = req["crop"] as? [String: Any], num(r["w"]) >= 40 { at = CGPoint(x: num(r["x"]) + num(r["w"]) / 2, y: num(r["y"]) + num(r["h"]) / 2) }
     else if let r = req["near"] as? [String: Any], num(r["w"]) >= 40 { at = CGPoint(x: num(r["x"]) + num(r["w"]) / 2, y: num(r["y"]) + num(r["h"]) / 2) }
@@ -2496,15 +2504,15 @@ func recover() {
     coverLock.lock(); defer { coverLock.unlock() }
     watch.lock.lock(); let gone = !watch.ended.isEmpty; watch.lock.unlock(); if gone { return }
     guard beside, let stream = watchStream as? SCStream else { return }
-    let over = covering(windowsNow()); if over == coveredBy { return }
+    let over = kept == nil ? covering(windowsNow()) : Set(windowsNow().map { $0.id }); if over == coveredBy { return }
     let sem = DispatchSemaphore(value: 0); var content: SCShareableContent? = nil
     SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { c, _ in content = c; sem.signal() }
     guard sem.wait(timeout: .now() + 1.5) == .success, let c = content, let d = c.displays.first(where: { $0.displayID == watchDisplay }) else { return }
     let out = c.windows.filter { w in over.contains(Int(w.windowID)) || (!watchBundle.isEmpty && w.owningApplication?.bundleIdentifier == watchBundle) || (signPid > 0 && w.owningApplication?.processID == signPid) }
-    let done = DispatchSemaphore(value: 0); veil.leaving(over)
-    stream.updateContentFilter(SCContentFilter(display: d, excludingWindows: out)) { _ in done.signal() }
+    let done = DispatchSemaphore(value: 0); if kept == nil { veil.leaving(over) }
+    stream.updateContentFilter(kept == nil ? SCContentFilter(display: d, excludingWindows: out) : keptFilter(c, d)) { _ in done.signal() }
     _ = done.wait(timeout: .now() + 1)
-    coveredBy = over; veil.left(over)
+    coveredBy = over; if kept == nil { veil.left(over) }
 }
 func followWindows() {
     if following { return }
@@ -2533,7 +2541,9 @@ func beginWatch(_ req: [String: Any]) throws -> [String: Any] {
     if let e = err { throw bad("sck", "\(e)") }
     guard let c = content, let display = displayNow(c, req) else { throw bad("no_display", "no display to capture") }
     let filter: SCContentFilter; veil.begin(req, out: [])
-    if pid > 0, let app = c.applications.first(where: { Int($0.processID) == pid }) {
+    if kept != nil {
+        signPid = pid_t(Int(num(req["excludePid"], 0))); coveredBy = Set(windowsNow().map { $0.id }); filter = keptFilter(c, display)
+    } else if pid > 0, let app = c.applications.first(where: { Int($0.processID) == pid }) {
         filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
     } else {
         // Never capture Akron's own overlay (the HUD) into the frame the model sees.
@@ -2551,13 +2561,10 @@ func beginWatch(_ req: [String: Any]) throws -> [String: Any] {
     // the model sees only that app and nothing beside it; frames then carry the crop's origin.
     // A display's place among the others: points on the second one start where that one starts.
     let dx = Double(display.frame.origin.x), dy = Double(display.frame.origin.y)
-    var ox = dx, oy = dy, cw = Double(display.width), ch = Double(display.height)
-    if let crop = req["crop"] as? [String: Any], num(crop["w"]) >= 40, num(crop["h"]) >= 40 {
-        let x = Swift.max(0, Swift.min(Double(display.width) - 40, num(crop["x"]) - dx)), y = Swift.max(0, Swift.min(Double(display.height) - 40, num(crop["y"]) - dy))
-        cw = Swift.min(Double(display.width) - x, num(crop["w"])); ch = Swift.min(Double(display.height) - y, num(crop["h"]))
-        ox = dx + x; oy = dy + y
-        cfg.sourceRect = CGRect(x: x, y: y, width: cw, height: ch)
-    }
+    let crop = (req["crop"] as? [String: Any]).map { CGRect(x: num($0["x"]), y: num($0["y"]), width: num($0["w"]), height: num($0["h"])) }.flatMap { $0.width >= 40 && $0.height >= 40 ? $0 : nil }
+    let part = cropOn(CGRect(x: dx, y: dy, width: Double(display.width), height: Double(display.height)), crop)
+    let ox = Double(part.at.x), oy = Double(part.at.y), cw = Double(part.cut.width), ch = Double(part.cut.height)
+    if crop != nil { cfg.sourceRect = part.cut }
     // `maxSide`: the picture's long side in pixels (up to the Retina 2x), so a small window stays readable.
     let maxSide = num(req["maxSide"])
     let outScale = maxSide > 0 ? Swift.max(0.1, Swift.min(2, maxSide / Swift.max(cw, ch))) : scale
@@ -2592,7 +2599,7 @@ func beginWatch(_ req: [String: Any]) throws -> [String: Any] {
         watchDisplay = display.displayID; watchBundle = excludeBundle
         if beside && pid <= 0 { followWindows() }
         loadReader()
-        return ["ok": true, "retries": watchRetries, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox != dx || oy != dy || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
+        return ["ok": true, "display": keyOf(display.displayID), "retries": watchRetries, "fps": fps, "width": cfg.width, "height": cfg.height, "pointsWidth": cw, "pointsHeight": ch, "originX": ox, "originY": oy, "scope": ox != dx || oy != dy || cw < Double(display.width) || ch < Double(display.height) ? "window" : pid > 0 ? "app" : "display"]
     }
     throw bad("timeout", "the screen stream did not start")
 }
@@ -2729,7 +2736,8 @@ func loadReader() {
 struct MenuPlace { let el: AXUIElement; let title: String; let enabled: Bool; let box: CGRect; let bar: Bool; let more: Bool; let mark: Bool }
 var ownMenu: [AXUIElement] = []
 var ownMenuOf: pid_t = 0
-func ownMenuPlaces() -> [MenuPlace] {
+func ownMenuPlaces() -> [MenuPlace] { let all = barPlaces(); return kept.map { keptMenu(all, $0) } ?? all }
+func barPlaces() -> [MenuPlace] {
     if ownMenuOf != ownApp { ownMenu = []; ownMenuOf = ownApp }
     guard let mb = axAttr(axApp(NSRunningApplication(processIdentifier: ownApp) ?? NSRunningApplication.current), kAXMenuBarAttribute) else { return [] }
     let screen = CGDisplayBounds(CGMainDisplayID()); var out: [MenuPlace] = []; var x = 10.0
@@ -2958,7 +2966,8 @@ func axHit(_ req: [String: Any]) throws -> [String: Any] {
     AXUIElementSetMessagingTimeout(root, 1.0)
     var hitEl: AXUIElement? = nil
     let err = AXUIElementCopyElementAtPosition(root, x, y, &hitEl)
-    guard err == .success, let found = hitEl else {
+    if let k = kept { hitEl = keptAt(err == .success ? hitEl : nil, point(req), k) }
+    guard err == .success || kept != nil, let found = hitEl else {
         // Nothing under the point: still say which app is in front, so the caller's grant and gate have a name.
         var miss: [String: Any] = ["ok": true, "hit": false, "code": "\(err.rawValue)"]
         if let fa = frontApp() { miss["app"] = appInfo(fa); miss["pid"] = Int(fa.processIdentifier) }
@@ -3690,6 +3699,7 @@ func runPlay() -> Never {
             res["woken"] = playWoken; playWoken = []; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
         case "later": follow.later(num(q["s"])) // the thing that is followed, and the screen, have been still for so much longer: the tests do not wait for a clock
         case "sent": follow.hand.sync {}; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
+        case "kept", "keep", "there", "at", "safe", "press", "entry", "display", "crop": res = playOneWindow(q, box)
         case "over": watch.lock.lock(); streamOver(text(q["why"])); watch.lock.unlock()
         case "moves": // pictures with boxes in them, one after the other, `dt` ms apart (or `times`: when the next one comes, for each): where the thing at `at` is followed to (`track`), how often each of the `spots` calls, and what is kept of the last looks (`past`); nothing is clicked
             let w = Int(num(q["w"], 800)), h = Int(num(q["h"], 400)), dt = num(q["dt"], 16), at = (q["at"] as? [String: Any]) ?? [:], all = (0, 0, w - 1, h - 1); var track: Track? = nil, way: [[Int]] = [], clock = Date(timeIntervalSince1970: 1e6), shown: UInt64 = 1_000_000_000
@@ -3734,7 +3744,7 @@ while let line = readLine(strippingNewline: true) {
     do {
         let own = text(req["cmd"]).hasPrefix("react_st") && text(req["cmd"]) != "react_start" || text(req["cmd"]) == "spots_status"
         if !own { acting.lock() }; defer { if !own { acting.unlock() } }
-        res = try autoreleasepool { text(req["cmd"]) == "spots_status" ? lookouts.status(Int(num(req["after"]))) : own ? (text(req["cmd"]) == "react_stop" ? { reflex.end("stopped"); follow.end("stopped"); return follow.mine ? follow.status() : reflex.status() }() : follow.mine ? follow.status() : reflex.status()) : try handle(req) }
+        res = try autoreleasepool { text(req["cmd"]) == "spots_status" ? lookouts.status(Int(num(req["after"]))) : own ? (text(req["cmd"]) == "react_stop" ? { reflex.end("stopped"); follow.end("stopped"); return follow.mine ? follow.status() : reflex.status() }() : follow.mine ? follow.status() : reflex.status()) : try ruled(req) }
     } catch let e as HelperError {
         res = ["ok": false, "code": e.code, "error": e.message]
     } catch {

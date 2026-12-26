@@ -338,6 +338,12 @@
       <label>Keep this computer awake<select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label>
       <p class="soft how" id="awake-how"></p>
       <label class="tick" id="login-row"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
+      <div id="reach" hidden>
+        <label class="tick" id="one-window-row"><input type="checkbox" id="one-window"> One window only</label>
+        <label id="one-window-pick" hidden>The window<select id="one-window-list"></select></label>
+        <p class="soft" id="one-window-note"></p>
+        <label id="screen-row" hidden>Which screen<select id="screen"></select></label>
+      </div>
       <label class="tick"><input type="checkbox" id="hide-managers"> Hide password managers from the AI</label>
       <p class="soft">The windows of 1Password, Bitwarden, KeePass, Apple’s Passwords and others are black in every picture that goes to the AI. It cannot hide the small window of a browser extension, or the pages where a browser keeps passwords. If SwoopDive is connected to Claude, restart Claude after a change.</p>
       <label class="tick" id="captcha-row"><input type="checkbox" id="captcha"> Allow SwoopDive to solve CAPTCHAs (“I am not a robot”)</label>
@@ -411,5 +417,6 @@
 <script src="skills.js"></script>
 <script src="schedule.js"></script>
 <script src="wallet.js"></script>
+<script src="reach.js"></script>
 </body>
 </html>
