@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * Voice on a real Windows desktop, from sound to the finished job: the app fetches its speech model as a user would, the
  * computer's own voice speaks into it (there is no microphone on a build machine), and the real engine does what it heard.

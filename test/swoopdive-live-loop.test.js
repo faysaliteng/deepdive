@@ -668,9 +668,11 @@ test('live: the prompt is the permission: no grant and no card for apps, Termina
   s.call('type', { text: 'rm old.txt\n', frame_id: last(s) }); await settle(200);
   assert.ok(h.events.some((e) => e.kind === 'confirm_pill' && /^About to run this command[^"]*$/.test(e.reason)), 'said in words for people'); assert.ok(h.now() - t0 >= 3000);
   assert.strictEqual(typed.length, 2);
-  s.call('type', { text: 'rm -rf ~\n', frame_id: last(s) }); await settle(80);
-  assert.strictEqual(s.results[s.results.length - 1].result.refused, true); assert.strictEqual(typed.length, 2);
-  h.loop.stop(); await run;
+  // One that could wipe much, and that nobody ordered: the same moment to stop it, and Stop in that time means it is never typed.
+  const pills = () => h.events.filter((e) => e.kind === 'confirm_pill').length; const before = pills();
+  s.call('type', { text: 'rm -rf ~\n', frame_id: last(s) }); for (let i = 0; i < 40 && pills() === before; i++) await settle(5);
+  assert.strictEqual(pills(), before + 1); assert.strictEqual(typed.length, 2, 'not yet typed while the moment runs');
+  h.loop.stop(); await run; assert.strictEqual(typed.length, 2);
 });
 
 test('live: before a Delete nobody is asked but the run stands still, and Stop in that time means it is not pressed', async () => {
@@ -686,7 +688,7 @@ test('live: before a Delete nobody is asked but the run stands still, and Stop i
   }
 });
 
-test('live: nobody is asked about paying: it is refused when the prompt did not speak of it, and pauses when it did; a reviewer runs alongside and its refusal stops the run', async () => {
+test('live: nobody is asked about paying: it is refused when the prompt did not speak of it, and pauses when it did; a reviewer runs alongside, and its doubt stops nothing', async () => {
   for (const [task, refused] of [['read the news', 1], ['sort the order list', 1], ['buy the blue mask', 0]]) {
     const cards = [];
     const h = rig({ hitTitle: 'Pay now', deps: { approvals: 'task', confirm: async (c) => { cards.push(c); return false; } } });
@@ -698,8 +700,9 @@ test('live: nobody is asked about paying: it is refused when the prompt did not 
   }
   const h = rig({ deps: { approvals: 'task', judge: { judge: async () => ({ verdict: 'deny', tier: 'reason', rule: 'judge', reason: 'not part of the task' }) } } });
   const s = fakeSession(); const run = h.loop.run({ task: 't', openSession: s.open }); await settle();
-  s.call('key', { combo: 'cmd+c', frame_id: last(s) }); await settle(80);
-  const o = await run; assert.strictEqual(o.status, 'handover'); assert.match(o.message, /not part of the task/);
+  s.call('key', { combo: 'cmd+c', frame_id: last(s) }); await settle(80); assert.strictEqual(s.results[s.results.length - 1].result.ok, true);
+  s.call('key', { combo: 'cmd+v', frame_id: last(s) }); await settle(80); assert.strictEqual(s.results[s.results.length - 1].result.ok, true, 'the work goes on');
+  h.loop.stop(); const o = await run; assert.strictEqual(o.status, 'stopped', 'ended by the user, not by the reviewer');
 });
 
 test('live: a drag goes from point to point of the picture; dropping on the Trash stands still first, and a point outside is refused', async () => {

@@ -1,1 +1,5 @@
+# The same line ends on every system, so that what a test reads is what stands in the project.
+* text=auto eol=lf
+*.bat -text
 src/icon-model.bin binary
+test/windows-problems/results.txt -text

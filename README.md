@@ -37,7 +37,7 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
   More [below](#its-own-pointer).
 - **It signs in for you.** A password you give it goes into the right field. For a new account it makes a strong one, keeps it in your Mac's Keychain (on Windows, sealed
   for your user) and types it only on that site.
-- **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry.
+- **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry. Once a day the app asks GitHub which version is the newest; the question says nothing about you, and one switch turns it off.
 
 Nothing here is a promise: [the proof](#proof) has the runs, and [who solved what](#who-solved-what) puts it side by side with ChatGPT Skydive and six free programs,
 also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
@@ -526,7 +526,7 @@ Edge, repaired since and not run again for this table. What was said above holds
 
 ### Fast scenes: Skydive-Arena
 
-[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, nine of them with sound that has to be heard. **SwoopDive does badly there.** One run each on
+[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, ten of them with speech or music. **With DeepSeek, SwoopDive does badly there.** One run each on
 26 December 2026, a state shortly before 0.12.1 (`5fa0554`), DeepSeek V4.1 Flash, Safari on a Mac; 0 to 1000 points. The other numbers are those the makers of the test have published; their open programs ran with DeepSeek V4.1 Flash too.
 
 | | cups | penguin | that | chorus | foley | stop | studio | courier | festival | duet | desk | mask | robot | mean |
@@ -540,6 +540,17 @@ Edge, repaired since and not run again for this table. What was said above holds
 
 Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes were plain faults of ours,
 repaired in 0.12.2, and the scores were not measured again since: SwoopDive did not read lines that the AI had wrapped in other marks, and in *robot* it took one of them for the end of the job after 13 seconds. For ordinary work in apps and on web pages the tables above and below say more; for games, music and rhythm take something else.
+
+**With a stronger AI it goes much better, but only eight tasks are measured.** One run each on 26 December 2026, a state after 0.12.3 (`6243ab9`; festival, duet and desk: `a7866fd`), GPT-6.3 Astra through Codex on a ChatGPT plan, same Mac, same rules:
+
+| | that | chorus | stop | studio | courier | festival | duet | desk |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Skydive | 994 | 430 | 972 | 938 | 1000 | 982 | 754 | 989 |
+| SwoopDive with GPT-6.3 Astra | 909 | 737 | 238 | 679 | 824 | 858 | 326 | 913 |
+
+Both the AI and SwoopDive's own state are others than in the table above, so the difference is not the AI's alone. In *chorus* SwoopDive recognised the tune by itself and pressed the key about 0.3 s later. In *stop* it decided right in four of five levels, but did too little of the work beside it.
+In *studio* it passed four of five levels; in the last one a drag was let go too late and the AI then gave no answer for 52 s. In *duet* it made the keys ready too late, and in one level not at all; where they were ready it hit all 29 notes, but also pressed 18 times when no note was there.
+*festival* and *duet* were played a second time, because in the first try the Mac itself asked a question on the screen; those tries do not count. During *desk* another such question stood open all the time; SwoopDive left it alone, and no step was refused because of it. The other five tasks have not been played with this AI.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
@@ -617,6 +628,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   GitHub Copilot, Cursor and Kimi Code are built to their documentation and not tested yet. Google Antigravity is left out, because [Google does not allow that use](https://antigravity.google/docs/faq). Each maker's rules apply and can change.
   **Quicker answers**, a tick at the ChatGPT plan, asks Codex for its own "fast" speed: the same model, in our test 5.9 s instead of 8.6 s for a whole answer (medians). It uses the plan up faster, so it is off until you turn it on.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
+  After an update a Mac can show a permission as on and still refuse it, because the entry belongs to the version before. *Shows on, but does not work?* removes SwoopDive's own entry for that one permission, after you press a second button, and opens the page where you turn it on again.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
 - **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
@@ -640,6 +652,10 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   down arrows bring back earlier orders and Command+, (Ctrl+,) opens the settings. Escape twice always stops.
 - **Wait, and go on.** Say or write "wait", or press *Pause*: it rests for as long as you like. "Go on", or anything else you tell it, and it continues.
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
+- **When the computer itself asks something.** SwoopDive answers there like anywhere else on your screen: whether an app may use something, or the password for an installation, if you gave it one. It can also press a button in a question that has nothing to do with your job. A tick in the settings, on from the start, turns that off (`--leave-system-questions` on the command line). Then such a window is yours: SwoopDive presses nothing in it, tells you once ("macOS asks you something. That answer is yours."), and goes on in its own window. When the question lies over the button it needs, it waits for you, 30 minutes at most. It knows such a window by the program that it belongs to. **Not known** are the question whether to open an app from the internet, the one about notifications, passkeys, and on Linux what GNOME and the portal ask themselves.
+- **Updates.** The page shows the version you have, the newest one and what is new in it. *Look for a new version once a day* is on from the start and can be turned off; GitHub then sees your internet address, as with every connection, and nothing else about you. A dot in the window says that there is a new one, and nothing is downloaded or installed before you press *Install*.
+  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows the installer opens;
+  an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux).
@@ -810,11 +826,22 @@ New in 0.12, tried on the Mac so far, and good for one thing at a time.
 - **Sounds without words:** it can act on a signal, on the beat of the music, or when a tune comes again, in another key and speed too. That works for single tones. From 0.12.3 on it also finds a tune under drums, bass and chords in mixes that we computed (69 of 72); we have not tried recordings of real music.
 - **Following and watching, on the Mac, from 0.12.1 on.** Beside your own pointer, SwoopDive's pointer can follow a moving thing, also with the button held down. It can watch one place or several, and click or press a key when something comes there. On 26 December 2026, with DeepSeek V4.1 Flash, through the app, on four pages of our own, one run each: a thing followed 1000 of 1000 points, followed with the button held 1000, one lamp watched 1000 (the key came 0.03 to 0.08 s after the light), four lamps watched 900. We changed what the AI is told after seeing misses on these same pages. So this shows that it can work, not how often it will work elsewhere.
 - **Not reliable while you work in another window.** The same jobs with a window of another program in front: 650 points for the four lamps, 0 for holding and following. The program in which something moves may not notice SwoopDive's pointer then, and a held button can be lost. Following without the button did not reach Safari at all there (0 of 14 rounds). Your own mouse stayed where it was, and your window got no key and no click. (The first text of 0.12.0 promised following and watching too early: in that version both refuse to start in a normal job.) **From 0.12.3 on a watched page gets all its clicks** when you change to another app for 6 to 13 seconds: 24 of 24 and 23 of 23, with 0.12.2 15 of 21. Holding scored 997 and 1000 in the same test (1000 with 0.12.2, too), following 999 twice. These runs used fixed lines instead of an AI. That was Safari, on pages of our own. We have not repeated the runs with an AI yet, so do not rely on it.
+- **What is to be done by sight in a job that listens** is asked for separately from the version after 0.12.3 on. On a page of our own, where every customer at a till is to be clicked until a voice says stop, DeepSeek V4.1 Flash got 1000 of 1000 points in one run (23 of 23, 0.05 to 0.4 s after each came). Three runs of earlier states of it had 215 to 474; one more does not count, because a window of another test lay over the page. **Things that slide up to a mark and stop beside it do not work:** 0 to 125 points in eight runs.
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes pictures from around that moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
 - **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: 196 and 98. So it is not reliable when words and pictures follow each other every second: [all 13 tasks](#fast-scenes-skydive-arena).
-- **Not proven in live jobs:** tunes and beats, whole voice messages, calls and dictation, and hearing during a job on Windows and Linux. When the computer is very busy it can fall behind by many seconds.
+- **Voice message, call, dictation.** Three pages of our own with computer voices, one run each on 26 December 2026 with the state after 0.12.3, 0 to 1000 points:
+
+  | | DeepSeek V4.1 Flash | GPT-6.3 Astra |
+  | --- | --- | --- |
+  | A voice message with a booking and a change of mind | 1000 | 1000 |
+  | A call with a colleague at a board, four requests | 650 | 1000 |
+  | A dictated lesson, four sentences | 33 | 1000 |
+
+  From the end of a request in the call to the click it took 2.3 to 2.5 s with DeepSeek and 3.3 to 5.8 s with Astra. DeepSeek put the red label on the wrong card, because it did not wait for "the one that is blinking". In the lesson it wrote all four sentences correctly, but the teacher's greeting too; the page compares line by line, so nearly nothing counted. These are clean computer voices without noise: real calls will be harder.
+- **Tunes in live jobs:** on a page of our own with tunes made by chance, it pressed the key for 0, 5, 3 and 4 of 5 in four runs of successive states with DeepSeek. The one wrong press was in the first of them.
+- **Not proven in live jobs:** beats, recordings of real music, real calls and recorded human voices, and hearing during a job on Windows and Linux. When the computer is very busy it can fall behind by many seconds.
 
 ### Games and other long jobs
 
@@ -1080,8 +1107,9 @@ API key is needed. This is one picture per step, not the live stream described b
 - **Your prompt is the permission.** Nobody is asked anything on the way. It sends without a stop, and deletes or quits
   without one when your prompt speaks of it. Before it deletes for good or quits what you never named (once in a job for each kind, not at every single thing), does what your prompt forbids, or runs a line
   such as `rm` or `sudo` that does not stand in your prompt, it stands still for 3 seconds and the sign says what comes; Escape twice stops it.
-  It pays only when your prompt speaks of buying or paying, after such a pause. Lines that would wipe a disk or run a remote script are refused.
-  Force Quit is refused unless your prompt speaks of ending that program, because what is not saved in it would be gone; a stuck program stays open and you are told.
+  The same goes for a line that would wipe a disk or run a script from the internet, for Force Quit (what is not saved in that program is gone) and for the browser's
+  tools for programmers (what runs there can do anything in your accounts). None of these is refused: if you are not at the computer, nobody stops them.
+  It pays only when your prompt speaks of buying or paying, after such a pause.
 - **Passwords.** One that you gave in the job is typed into the password field, and nowhere else is it repeated. For an account you want opened, SwoopDive makes one of 20
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
@@ -1135,8 +1163,8 @@ the app's menu, so that yours is never touched.
   fields, checks which app and window are in front, and checks numbers in the final answer against the screen.
 - **The prompt is the permission; safety is in code.** A gate decides locally before every click, keystroke and key combo:
   it pauses 3 seconds before deleting for good what the prompt never named and before paying, and pays only if the prompt spoke of it,
-  keeps what is typed into a password or code field out of every log, and refuses destructive shell lines. If the host supplies a judge (a small
-  fast model, then the main model), it runs alongside, and its refusal stops the run; a step already made stays made.
+  keeps what is typed into a password or code field out of every log, and pauses the same 3 seconds before a destructive shell line that was not ordered. If the host supplies a judge (a small
+  fast model, then the main model), it runs alongside; a doubt of it is shown and logged, and the job goes on.
   `approvals: 'ask'` asks per app and per risky step instead. A fail-closed audit hook refuses the action when the ledger
   cannot be written.
 - **The user owns the input.** Their click or key [in its way](#its-own-pointer) pauses the agent at once, queued commands are

@@ -50,11 +50,11 @@ test('a click where others lie over the window goes to the window, and never to 
   assert.strictEqual(kept.win, 3); assert.strictEqual(beyond.win, 0, 'there is only the other one: nothing');
 });
 test('a key goes out only to the program of the window, and only while a window that belongs has the keyboard', { skip: !built }, () => {
-  const key = (focus, to = APP) => play(DESK, only(3), { play: 'press', to, focus }, { play: 'sent' })[3].sent.length;
+  const key = (focus, to = APP) => play(DESK, only(3), { play: 'keyto', to, focus }, { play: 'sent' })[3].sent.length;
   assert.strictEqual(key(3), 1); assert.strictEqual(key(2), 0, 'another window of the same program has it'); assert.strictEqual(key(3, OTHER), 0); assert.strictEqual(key(3, 0), 0, 'to nobody in particular: that would be whoever is in front');
 });
 test('without the setting nothing is held back', { skip: !built }, () => {
-  assert.strictEqual(play(DESK, { play: 'press', to: OTHER, focus: 0 }, { play: 'sent' })[2].sent.length, 1);
+  assert.strictEqual(play(DESK, { play: 'keyto', to: OTHER, focus: 0 }, { play: 'sent' })[2].sent.length, 1);
 });
 test('the real arrow, which macOS wants for a file that is carried, is never led over another window', { skip: !built }, () => {
   const [, , open, covered] = play(DESK, only(3), { play: 'safe', x: 600, y: 400 }, { play: 'safe', x: 200, y: 200 });
@@ -86,4 +86,9 @@ test('closed is not the same as put away, and only what stays closed for a momen
   assert.strictEqual(is({ ended: true }).is, 'gone'); assert.strictEqual(is({ ended: true }).looks, 1, 'a program that has ended is not asked again');
   const once = is([{}, { ...known, seen: true }]); assert.deepStrictEqual([once.is, once.looks], ['there', 2], 'missed for one look');
   assert.ok(is({}).looks > 2);
+});
+test('a question of macOS is still noticed while one window is chosen, and it never belongs to that window', { skip: !built }, () => {
+  const desk = { play: 'beside', pid: APP, front: 700, list: [{ pid: 700, asks: true, ...box(200, 150, 300, 150) }, { pid: APP, ...box(100, 100, 600, 400) }] };
+  const [, , open, there] = play(desk, only(2), { play: 'question' }, { play: 'at', x: 300, y: 200 });
+  assert.deepStrictEqual(open.question, { id: 1, keys: true }, 'the person is told of it'); assert.notStrictEqual(there.win, 1);
 });

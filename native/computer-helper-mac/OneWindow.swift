@@ -471,7 +471,7 @@ func playOneWindow(_ q: [String: Any], _ box: ([String: Any]) -> CGRect) -> [Str
     case "keep": let k = Kept(id: Int(num(q["chosen"])), pid: pid_t(num(q["pid"])), began: 0); k.made = Set(((q["ids"] as? [Any]) ?? []).map { Int(num($0)) }); k.madeFocus = k.id; kept = k
     case "at": res["win"] = windowAt(point(q))?.id ?? 0
     case "safe": if let p = kept?.safe(point(q)) { res["x"] = Double(p.x); res["y"] = Double(p.y) }
-    case "press": kept?.madeFocus = Int(num(q["focus"])); let to = pid_t(num(q["to"])); targetPid = to > 0 ? to : nil; if let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true) { postEvent(e) }
+    case "keyto": kept?.madeFocus = Int(num(q["focus"])); let to = pid_t(num(q["to"])); targetPid = to > 0 ? to : nil; if let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true) { postEvent(e) }
     case "there":
         let looks = ((q["looks"] as? [[String: Any]]) ?? []).map { d -> Look in let y = { (k: String) in d[k] as? Bool ?? false }; return Look(ended: y("ended"), seen: y("seen"), known: y("known"), answers: y("answers"), listed: y("listed"), away: y("away"), elsewhere: y("elsewhere")) }
         var n = 0; res["is"] = Look.settled(wait: {}) { n += 1; return looks[Swift.min(n, looks.count) - 1] }; res["looks"] = n

@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * The packed npm package on a computer that has nothing but Node: installed in an empty folder, with an empty home and an empty npm
  * cache, and on a Mac with every tool of Xcode replaced by one that fails and says that it was called. Then `npx swoopdive mcp` is

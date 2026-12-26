@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * Pictures for the listing, 1920×1080, with made-up text. After store-live.js, on a machine that is thrown away: it changes the size of the screen.
  *   SHOTS=<folder> node test/store-shots.js     the window of the installed Store package

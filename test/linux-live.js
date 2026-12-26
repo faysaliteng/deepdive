@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * SwoopDive on a real Linux desktop with X11: the parts of the Linux helper against real apps (Mousepad, Calculator), then whole jobs through the MCP
  * tools. It takes over the mouse and keyboard, so it is no unit test. On a desktop of its own, which is also what CI does (.github/workflows/linux.yml):

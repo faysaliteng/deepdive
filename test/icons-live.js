@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * The recogniser of icons on a real Windows screen: pages in Edge with buttons that carry only a picture, and a drawn surface that says nothing about
  * itself, with icons of collections the model has never learned from. It opens a browser window, so it is no unit test: CI runs it on a Windows machine

@@ -130,12 +130,12 @@ function withScreen(h, { platform, mapRole, backgroundPosting, always = null }) 
   };
 }
 
-function createWinNative({ helper, spawnFn, scriptPath: sp, always = null } = {}) {
-  const { createHelperClient } = require('./helper-client');
+function createWinNative({ helper, spawnFn, scriptPath: sp, leaveAsks = null, always = null } = {}) {
+  const { createHelperClient, withAsks } = require('./helper-client');
   const script = sp || scriptPath(WIN_REL);
   const start = spawnFn || spawnWin;
   // Windows compiles the helper when it starts: the first request may take that much longer.
-  const h = helper || createHelperClient({ platform: 'win32', platforms: ['win32'], binPath: script, startMs: 20000, spawnFn: start });
+  const h = withAsks(helper || createHelperClient({ platform: 'win32', platforms: ['win32'], binPath: script, startMs: 20000, spawnFn: start }), leaveAsks);
   return {
     ...withScreen(h, { platform: 'win32', mapRole: winRole, backgroundPosting: true, always }),
     // The input monitor is a second process of the same helper: createMonitor({ binPath: monitorBin(), spawnFn: monitorSpawn }).
@@ -143,11 +143,11 @@ function createWinNative({ helper, spawnFn, scriptPath: sp, always = null } = {}
   };
 }
 
-function createLinuxNative({ helper, spawnFn, bin, scriptPath: sp, always = null } = {}) {
-  const { createHelperClient } = require('./helper-client'); const linux = require('./linux-helper');
+function createLinuxNative({ helper, spawnFn, bin, scriptPath: sp, leaveAsks = null, always = null } = {}) {
+  const { createHelperClient, withAsks } = require('./helper-client'); const linux = require('./linux-helper');
   const program = sp ? null : bin === undefined ? linux.locate() : bin; const script = program || sp || scriptPath(linux.SCRIPT);
   const start = spawnFn || linux.spawnLinux;
-  const h = helper || createHelperClient({ platform: 'linux', platforms: ['linux'], binPath: script, spawnFn: start });
+  const h = withAsks(helper || createHelperClient({ platform: 'linux', platforms: ['linux'], binPath: script, spawnFn: start }), leaveAsks);
   // Without the program there is no picture of the screen: only the controls, and clicks through AT-SPI.
   if (!program) return adapter(h, { platform: 'linux', mapRole: atspiRole, backgroundPosting: false });
   return { ...withScreen(h, { platform: 'linux', mapRole: atspiRole, backgroundPosting: false, always }),
@@ -157,10 +157,10 @@ function createLinuxNative({ helper, spawnFn, bin, scriptPath: sp, always = null
 }
 
 /** The native layer for this platform, or null where SwoopDive has none. */
-function createNativeFor({ platform = process.platform, helperDir = '', always = null } = {}) {
-  if (platform === 'darwin') return require('./native-mac').createMacNative({ helperDir, always });
-  if (platform === 'win32') return createWinNative({ always });
-  if (platform === 'linux') return createLinuxNative({ always });
+function createNativeFor({ platform = process.platform, helperDir = '', leaveAsks = null, always = null } = {}) {
+  if (platform === 'darwin') return require('./native-mac').createMacNative({ helperDir, leaveAsks, always });
+  if (platform === 'win32') return createWinNative({ leaveAsks, always });
+  if (platform === 'linux') return createLinuxNative({ leaveAsks, always });
   return null;
 }
 
