@@ -81,7 +81,7 @@ main #log-rows .line:hover, main #log-rows .line[aria-expanded="true"] { backgro
 @media (max-width: 820px) { #rawlog { --row: 54px; } main #log-rows .line { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; gap: 1px 10px; } #log-rows .kind { grid-column: 2; } #log-rows .took { grid-row: 1; grid-column: 3; } #log-rows .said { grid-row: 2; grid-column: 1 / -1; } }
 /* Updates, and the repair beside a permission. */
 #up-more > :last-child, #up-new > :last-child { margin-bottom: 0; } #up-more p { margin: 8px 0 0; } #up-load { margin-top: 8px; } #up-load .row { align-items: center; } #up-notes p { margin: 0 0 8px; } #up-new .soft { margin-bottom: 10px; } #up-line-row { margin-top: 10px; }
-.mend { margin-top: 6px; } .mend .does { margin-top: 9px; } .mend .link { font-size: 13px; } .mend .warn { color: var(--ask); }
+.mend { margin-top: 6px; } .mend .does { margin-top: 9px; } .mend .link { font-size: 13px; } .mend .warn { color: var(--ask); } .mend button { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 @media (min-width: 621px) and (max-height: 760px) { nav button { padding-block: 4px; } } /* thirteen pages: the last one, with its dot, is still in sight in the window as it opens */
 /* Files for the next words: one small piece of glass each. While one is held over the page, its edge lights up. */
 .files { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; } .files li { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); box-shadow: inset 0 1px 0 rgba(225, 245, 255, .2); font-size: .8125rem; }
