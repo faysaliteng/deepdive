@@ -28,6 +28,7 @@ esac; done
 [[ -e "$IN" ]] || end "$IN is not there"
 [[ "$(uname -s)" == Darwin ]] || end "Only a Mac can do this."
 IN="$(cd "$(dirname "$IN")" && pwd -P)/$(basename "$IN")"
+[[ -e "$ROOT/app/node_modules/electron-builder/cli.js" ]] || end "The tool that packs the .dmg and the .zip is missing: run npm ci in $ROOT/app first."
 
 if [[ $REHEARSE -eq 1 ]]; then ID=-; ADHOC=--adhoc; echo "A rehearsal: signed ad hoc, and nothing is sent to Apple. Not for publishing."
 else
