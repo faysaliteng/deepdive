@@ -1,6 +1,5 @@
 //! How much is to be paid, as it stands on the screen: on the button itself, or behind a word such as "Total". Read by this computer, not by the AI, for the sign
 //! before paying and for the setting "Ask me before paying". What is not clear is no amount: then the user is asked.
-// needs: nothing
 use crate::js::*;
 
 pub const L: &str = "\\p{L}\\p{M}";
@@ -21,25 +20,152 @@ regexes! {
     INCL = r"[(\s,]+(?:incl\p{L}*|inkl\p{L}*|einschl\p{L}*|y compris|with|mit|avec|con|com|met|z|включая|вкл\p{L}*|с учетом|в т\. ?ч)\.?(?=\s).*$", "iu";
 }
 
-// line 11: re!(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "g")
-// line 11: re!(r"\u066b", "g")
-// line 11: re!(r"\u066c", "g")
-// line 11: re!(r"\p{Nd}", "u")
-// line 13: re!(r"[\s'’\u00a0\u202f]", "g")
-// line 13: re!(r"^(.*?)(?:[.,](\d{1,2}))?$", "")
-// line 13: re!(r"[.,]", "g")
-// line 13: re!(r"^\d+$", "")
-// line 16: re!(r"\.$", "")
-// line 16: re!(r"\s+", "g")
-// line 37: re!(r"field|text area|button|link|window|web area", "")
-// line 37: re!(r"\s+", "g")
-// line 13: toNumber
-// line 15: pricesIn
-// line 35: amountOf
+/// A sum of money as it stands there
+#[derive(Clone)]
+pub struct Price {
+    pub value: f64,
+    pub currency: String,
+    pub text: String,
+}
+impl From<Price> for Value {
+    fn from(p: Price) -> Value {
+        obj! { "value" => p.value, "currency" => p.currency, "text" => p.text }
+    }
+}
+fn ascii(t: &str) -> String {
+    let is = |k: u32| char::from_u32(k).is_some_and(|c| re!(r"\p{Nd}", "u").test(c.encode_utf8(&mut [0; 4])));
+    let t = re!(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "g").replace(&s::nfkc(t), "").replace('\u{66b}', ".").replace('\u{66c}', ",");
+    if t.is_ascii() {
+        return t;
+    }
+    DIGITS
+        .replace_with(&t, |m| {
+            let c = m.s(0);
+            if c <= "9" {
+                return c.into();
+            }
+            let (mut k, mut n) = (c.chars().next().map_or(0, u32::from), 0);
+            while n < 9 && is(k - 1) {
+                k -= 1;
+                n += 1;
+            }
+            n.to_string()
+        })
+        .into()
+}
+/// "1.234,50", "1,234.50", "1 234,50", "1,29,999": what number is meant. The last sign with one or two digits behind it is the decimal one.
+fn to_number(t: &str) -> f64 {
+    let s = re!(r"[\s'’\u00a0\u202f]", "g").replace(t, "");
+    let Some(m) = re!(r"^(.*?)(?:[.,](\d{1,2}))?$").exec(&s) else { return f64::NAN };
+    let whole = m.s(1).replace(['.', ','], "");
+    if !whole.is_empty() && whole.bytes().all(|b| b.is_ascii_digit()) { num::parse(&format!("{whole}.{}", m.get(2).unwrap_or("0"))) } else { f64::NAN }
+}
+pub fn prices_in(text: &str) -> Vec<Price> {
+    let mut out = vec![];
+    for m in PRICE.iter(&ascii(text)) {
+        let c = s::trim(m.get(1).or(m.get(4)).unwrap_or(""));
+        let value = to_number(m.get(2).or(m.get(3)).unwrap_or(""));
+        if value.is_finite() {
+            out.push(Price { value, currency: pick(COINS, c).unwrap_or(c.strip_suffix('.').unwrap_or(c)).into(), text: s::trim(&re!(r"\s+", "g").replace(m.s(0), " ")).into() });
+        }
+    }
+    out
+}
+
+/// "Total incl. VAT", "Gesamt inkl. MwSt.": what is in it does not make it a part.
+fn core(t: &str) -> String {
+    let s = WITHIN.replace(t, " ");
+    if let Some(m) = INCL.exec(&s).filter(|m| m.index16() > 3) {
+        let before = &s[..m.start()];
+        let (own, all) = (prices_in(before), prices_in(&s));
+        if !own.is_empty() || all.len() < 2 {
+            return format!("{before} {}", if own.is_empty() { all.into_iter().map(|p| p.text).collect::<Vec<_>>().join(" ") } else { String::new() });
+        }
+    }
+    s.into()
+}
+fn same(a: &Price, b: &Price) -> bool {
+    (a.value - b.value).abs() < 0.005
+}
+fn one(l: &[Price]) -> Option<&Price> {
+    l.first().filter(|f| l.iter().all(|p| same(p, f)))
+}
+fn rank(t: &str) -> usize {
+    match DUE.test(t) {
+        true => 2,
+        false if PART.test(t) => 0,
+        false => TOTAL.test(t) as usize,
+    }
+}
+
+struct Line {
+    t: String,
+    c: Option<(f64, f64)>,
+    p: Vec<Price>,
+}
+/// `snap`: what the front window shows (ax-snapshot.js); `label`: the button that is about to be pressed. None: it cannot be told.
+pub fn amount_of(snap: &Value, label: &str) -> Option<Price> {
+    let own = prices_in(label);
+    let on_it = one(&own);
+    if !own.is_empty() && on_it.is_none() {
+        return None;
+    }
+    let mut all: Vec<Line> = vec![];
+    for e in snap.get("elements").iter().into_iter().chain(snap.get("away").iter()) {
+        if !e.truthy() || e.get("secure").truthy() || e.get("card").truthy() || re!(r"field|text area|button|link|window|web area").test(&e.get("kind").text()) {
+            continue;
+        }
+        let (label, value) = (e.get("label"), e.get("value"));
+        let t = if value.truthy() && value != label { format!("{} {}", label.text(), value.string()) } else { label.or(value).text().to_string() };
+        let t = re!(r"\s+", "g").replace(&t, " ");
+        let t = s::trim(&t);
+        if t.is_empty() || s::len(t) >= 200 {
+            continue;
+        }
+        let t = s::trim(&core(t)).to_string();
+        let c = e.get("center");
+        all.push(Line { p: prices_in(&t), t, c: c.truthy().then(|| (c.get("x").num(), c.get("y").num())) });
+    }
+    let mut found: [Vec<Price>; 3] = Default::default();
+    for (i, e) in all.iter().enumerate() {
+        let k = rank(&e.t);
+        if k == 0 {
+            continue;
+        }
+        if !e.p.is_empty() {
+            match one(&e.p) {
+                Some(p) => found[k].push(p.clone()),
+                None => found[k].extend(e.p.iter().cloned()),
+            }
+            continue;
+        }
+        if s::len(&e.t) > 60 {
+            continue;
+        }
+        // Beside it in the same row, or right below it; without places, the next words.
+        let x = match e.c {
+            None => all.get(i + 1).filter(|x| !x.p.is_empty()),
+            Some((ex, ey)) => {
+                let placed = || all.iter().filter(|x| !x.p.is_empty()).filter_map(|x| Some((x, x.c?)));
+                let mut near: Vec<_> = placed().filter(|(x, c)| (c.1 - ey).abs() <= 14.0 && c.0 > ex && rank(&x.t) == 0).collect();
+                num::sort(&mut near, |a, b| b.1.0 - a.1.0);
+                let mut under: Vec<_> = placed().filter(|(x, c)| c.1 > ey && c.1 - ey < 44.0 && (c.0 - ex).abs() < 120.0 && !PART.test(&x.t)).collect();
+                num::sort(&mut under, |a, b| a.1.1 - b.1.1);
+                near.first().or(under.first()).map(|x| x.0)
+            }
+        };
+        found[k].extend(x.and_then(|x| x.p.last()).cloned());
+    }
+    let listed = if found[2].is_empty() { &found[1] } else { &found[2] };
+    match on_it {
+        Some(p) => (listed.is_empty() || listed.iter().any(|x| same(x, p))).then(|| p.clone()),
+        None => one(listed).cloned(),
+    }
+}
 
 pub fn exports() -> Value {
     obj! {
-        // "amountOf" => function,
-        // "pricesIn" => function,
+        "amountOf" => func!(|a| Ok(amount_of(&a[0], &a[1].text()).map_or(Null, Value::from))),
+        "pricesIn" => func!(|a| Ok(prices_in(&a[0].text()).into())),
     }
 }

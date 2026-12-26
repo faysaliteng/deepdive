@@ -126,11 +126,11 @@ impl Parser<'_> {
         let Some(c) = self.t[self.i..].chars().next() else { return Value::error("SyntaxError", "Unexpected end of JSON input") };
         let n = s::len(self.t);
         let u = s::len(&self.t[..self.i]);
-        let around = if n <= 40 { format!("\"{}\"", self.t) } else { format!("{}\"{}\"{}", if u > 10 { "..." } else { "" }, s::slice(self.t, u.saturating_sub(10) as i64, (u + 10) as i64), if u + 10 < n { "..." } else { "" }) };
+        let around = if n <= 20 { format!("\"{}\"", self.t) } else { format!("{}\"{}\"{}", if u >= 10 { "..." } else { "" }, s::slice(self.t, u.saturating_sub(10) as i64, (u + 10) as i64), if u + 10 < n { "... " } else { " " }).trim_end().to_string() };
         Value::error("SyntaxError", format!("Unexpected token '{c}', {around} is not valid JSON"))
     }
     fn said(&self, what: &str) -> Value {
-        if self.i >= self.b.len() && !what.starts_with("Unterminated") { Value::error("SyntaxError", format!("{what} {}", self.place())) } else { Value::error("SyntaxError", format!("{what} {}", self.place())) }
+        Value::error("SyntaxError", format!("{what} {}", self.place()))
     }
     fn value(&mut self) -> R {
         match self.b.get(self.i) {
@@ -276,7 +276,13 @@ impl Parser<'_> {
                         Some(c @ (b'"' | b'\\' | b'/')) => out.push(*c as char),
                         Some(b'u') => {
                             let hex = |p: &Self, i: usize| p.t.get(i..i + 4).filter(|h| h.bytes().all(|c| c.is_ascii_hexdigit())).and_then(|h| u32::from_str_radix(h, 16).ok());
-                            let Some(a) = hex(self, self.i + 1) else { return Err(self.said("Bad Unicode escape in JSON")) };
+                            let Some(a) = hex(self, self.i + 1) else {
+                                self.i += 1;
+                                while self.b.get(self.i).is_some_and(u8::is_ascii_hexdigit) {
+                                    self.i += 1;
+                                }
+                                return Err(self.said("Bad Unicode escape in JSON"));
+                            };
                             self.i += 4;
                             let mut c = a;
                             if (0xd800..0xdc00).contains(&a)
@@ -289,7 +295,7 @@ impl Parser<'_> {
                             out.push(char::from_u32(c).unwrap_or('\u{fffd}'));
                         }
                         Some(_) => return Err(self.said("Bad escaped character in JSON")),
-                        None => return Err(self.said("Unterminated string in JSON")),
+                        None => return Err(self.wrong()),
                     }
                     self.i += 1;
                 }

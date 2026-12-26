@@ -204,3 +204,46 @@ pub fn hypot(v: &[f64]) -> f64 {
     }
     f64::sqrt(sum) * m
 }
+/// `list.sort((a, b) => …)`: takes a comparison that is no proper order (NaN, or one that contradicts itself) as JavaScript does, where Rust's own `sort_by` may panic. Stable.
+/// Up to 63 entries it goes the very way of V8, so that such a list comes out the same too.
+pub fn sort<T>(v: &mut Vec<T>, f: impl Fn(&T, &T) -> f64) {
+    fn go<T>(v: &[T], at: &mut [usize], f: &dyn Fn(&T, &T) -> f64) {
+        let n = at.len();
+        if n < 2 {
+            return;
+        }
+        if n > 63 {
+            let mid = n / 2;
+            go(v, &mut at[..mid], f);
+            go(v, &mut at[mid..], f);
+            let (a, b) = (at[..mid].to_vec(), at[mid..].to_vec());
+            let (mut i, mut j) = (0, 0);
+            for x in at.iter_mut() {
+                let right = i == a.len() || (j < b.len() && f(&v[b[j]], &v[a[i]]) < 0.0);
+                *x = if right { b[j] } else { a[i] };
+                if right { j += 1 } else { i += 1 }
+            }
+            return;
+        }
+        let falls = f(&v[at[1]], &v[at[0]]) < 0.0;
+        let mut run = 2;
+        while run < n && (f(&v[at[run]], &v[at[run - 1]]) < 0.0) == falls {
+            run += 1;
+        }
+        if falls {
+            at[..run].reverse();
+        }
+        for i in run..n {
+            let (mut l, mut r) = (0, i);
+            while l < r {
+                let m = l + (r - l) / 2;
+                if f(&v[at[i]], &v[at[m]]) < 0.0 { r = m } else { l = m + 1 }
+            }
+            at[l..=i].rotate_right(1);
+        }
+    }
+    let mut at: Vec<usize> = (0..v.len()).collect();
+    go(v, &mut at, &f);
+    let mut old: Vec<Option<T>> = std::mem::take(v).into_iter().map(Some).collect();
+    v.extend(at.into_iter().filter_map(|i| old[i].take()));
+}

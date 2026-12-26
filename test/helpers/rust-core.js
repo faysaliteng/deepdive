@@ -62,4 +62,11 @@ if (MODE === 'rust' || MODE === 'wire') {
     if (file) fs.appendFileSync(file, `${line}\n`); else { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); process.stderr.write(`core: ${sum(count.rust)} calls went to Rust, ${sum(count.js)} stayed in JavaScript${sum(count.js) ? ` (${Object.entries(count.js).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}\n`); }
   });
 }
-module.exports = { core, rust, wire, lists, nameOf, fileOf, ROOT, js: (name) => require(fileOf(name)) };
+if (MODE === 'record') { // for core/compare.js: what the tests call the JavaScript with, as far as it is plain data
+  const load = Module._load; const name = process.env.SWOOPDIVE_CORE_RECORD; const file = process.env.SWOOPDIVE_CORE_REPORT; const seen = new Set(); let done = null;
+  Module._load = function (request, parent, ...more) {
+    const real = load.call(this, request, parent, ...more); if (typeof request !== 'string' || !/^[./]|^[A-Za-z]:/.test(request)) return real; let at = ''; try { at = Module._resolveFilename(request, parent, ...more); } catch (_) { return real; } if (nameOf(at) !== name || (Module._cache[at] && !Module._cache[at].loaded)) return real;
+    if (!done) done = Object.fromEntries(Object.entries(real).map(([k, f]) => [k, typeof f !== 'function' ? f : Object.assign(function (...a) { if (seen.size < 4000 && a.every((x) => plain(x))) { const l = JSON.stringify([k, pack(a)]); if (l.length < 60000 && !seen.has(l)) { seen.add(l); fs.appendFileSync(file, `${l}\n`); } } return f.apply(this, a); }, f)])); return done;
+  };
+}
+module.exports = { open, plain, core, rust, wire, lists, nameOf, fileOf, ROOT, js: (name) => require(fileOf(name)) };

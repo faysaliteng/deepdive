@@ -1,1 +1,11 @@
-{ "module": "src/curve.js", "exports": ["curve"], "tests": ["swoopdive-teach"] }
+{
+ "module": "src/curve.js",
+ "exports": [
+  "curve"
+ ],
+ "tests": [
+  "swoopdive-teach"
+ ],
+ "from": "1e7e965 2026-12-25T03:02:23+01:00",
+ "stamp": "ea523ac12024"
+}

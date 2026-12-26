@@ -68,11 +68,14 @@ pub fn exports() -> Value {
         "curve" => func!(|a| {
             let points = a[0].iter();
             let p: Vec<Point> = points.iter().map(|p| Point { x: p.get("x").num(), y: p.get("y").num() }).collect();
-            let same = p.iter().enumerate().filter(|(i, a)| *i == 0 || far(**a, p[i - 1]) > 0.5).count() < 2;
-            if same {
-                return Ok(points.into_iter().take(2).collect::<Vec<_>>().into()); // the very points that were given, with whatever else they hold
+            let own: Vec<usize> = (0..p.len()).filter(|i| *i == 0 || far(p[*i], p[i - 1]) > 0.5).collect();
+            if own.len() < 2 {
+                return Ok(points.into_iter().take(2).collect::<Vec<_>>().into());
             }
-            Ok(curve(&p, a[1].un(80).num()).into_iter().map(|p| obj! { "x" => p.x, "y" => p.y }).collect::<Vec<_>>().into())
+            let mut out: Vec<Value> = curve(&p, a[1].un(80).num()).into_iter().map(|p| obj! { "x" => p.x, "y" => p.y }).collect();
+            let last = out.len() - 1;
+            (out[0], out[last]) = (points[own[0]].clone(), points[own[own.len() - 1]].clone()); // the very points that were given, with whatever else they hold
+            Ok(out.into())
         }),
     }
 }

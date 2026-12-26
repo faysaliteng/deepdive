@@ -11,7 +11,7 @@ description = "The logic of SwoopDive, without Node"
 name = "swoopdive_core"
 
 [dependencies]
-regress = { version = "0.12", features = ["utf16"] }
+regress = { path = "vendor/regress", features = ["utf16"] }
 unicode-normalization = "0.1.26"
 indexmap = "2"
 serde_json = { version = "1.0.157", features = ["preserve_order"] }

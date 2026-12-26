@@ -6,17 +6,19 @@ pub mod fs;
 pub mod host;
 pub mod json;
 pub mod num;
+pub mod os;
 pub mod promise;
 pub mod re;
 pub mod s;
 mod value;
 
 pub use date::Date;
-pub use host::{Alone, Host, HostKind, HostObj, builtin, global, host, module, set_host};
+pub use host::{Alone, Host, HostKind, HostObj, builtin, clear, global, host, module, now, random, set_host, set_interval, set_timeout};
 pub use promise::{Promise, all, aw, race, sleep, spawn, tick};
 pub use re::{Caps, Re};
+pub use std::cell::{Cell, RefCell};
 pub use std::rc::Rc;
-pub use value::Value::{Null, Undefined};
+pub use value::Value::{Bool, Null, Undefined};
 pub use value::{Args, Arr, Func, Obj, Prop, R, Value, type_error};
 
 /// `TABLE[key]` of an object whose values are texts
