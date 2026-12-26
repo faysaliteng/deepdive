@@ -202,10 +202,10 @@ function showBar(quietly = false) {
   if (!box.isVisible()) appear(); else if (was !== shape && [was, shape].includes('voice')) swap(shape); sayShape(); pass(); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
 /** The list of the AIs in the bar (ui/ai-menu.js): it opens where there is room, above the bar or below it, and as long as it is there nothing hides the bar. The voice button has no room for it: there the bar comes for as long. */
-let listed = '';
+let listed = ''; let cameFrom = null;
 function listAis(on) {
-  if (!on) { listed = ''; hideSoon(4000); return { ok: true }; } clearTimeout(hiding); fade.use(); if (shape === 'voice' || !box.isVisible()) { full = 'read'; become('bar', true); }
-  const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const over = b.y + b.height - a.y; const under = a.y + a.height - b.y; listed = shape === 'bar' && (!putAt.bar || over > under) ? 'up' : 'down'; return { ok: true, up: listed === 'up', room: Math.min(looks.most(shape, worn), listed === 'up' ? over : under) };
+  if (!on) { const b = box.getBounds(); if (cameFrom && listed && cameFrom.shape === shape && cameFrom.x === b.x) set({ ...b, y: listed === 'up' ? cameFrom.y + cameFrom.height - b.height : cameFrom.y }); cameFrom = null; listed = ''; hideSoon(4000); return { ok: true }; } clearTimeout(hiding); fade.use(); if (shape === 'voice' || !box.isVisible()) { full = 'read'; become('bar', true); }
+  const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const over = b.y + b.height - a.y; const under = a.y + a.height - b.y; listed = shape === 'bar' && (!putAt.bar || over > under) ? 'up' : 'down'; cameFrom = { ...b, shape }; const room = Math.max(listed === 'up' ? over : under, Math.min(a.height, looks.list(shape, worn))); return { ok: true, up: listed === 'up', room: Math.min(looks.most(shape, worn), room) };
 }
 /** The + button: the system's own dialog. A running job rests meanwhile, so that nothing it types can land there. */
 let picking = false;
