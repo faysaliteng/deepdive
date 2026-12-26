@@ -22,8 +22,8 @@ function how({ command = {}, element = null, focused = null, end = null, verdict
   if (terminal) return (cmd === 'type' && /\n/.test(String(command.text || ''))) || (enters && k !== 'space') ? (SHELL.test(`${line}${cmd === 'type' ? command.text : ''}`) ? (KILLS.test(`${line}${cmd === 'type' ? command.text : ''}`) ? 'quit' : 'delete') : '') : '';
   if (cmd === 'drag') return end && BIN.test(said(end)) ? 'delete' : '';
   if (cmd === 'key' && !enters) {
-    if (/esc/.test(k)) return /cmd/.test(k) && /alt/.test(k) && /shift/.test(k) ? 'quit' : ''; if (!/delete$|^del$/.test(k)) return ''; const mods = k.split('+').slice(0, -1).sort().join('+'); if (writes && !/shift/.test(mods)) return ''; // in a field it only takes letters away
-    if (/^(?:alt\+)?cmd\+shift$/.test(mods)) return 'empty'; if (mods) return ['cmd', 'alt+cmd', 'shift'].includes(mods) || verdict.category === 'delete' ? 'delete' : ''; return verdict.category === 'delete' || (!!focused && LISTS.test(focused.kind || '') && !SHEETS.test(String((app && app.name) || ''))) ? 'delete' : '';
+    if (/esc/.test(k)) return /cmd/.test(k) && /alt/.test(k) && /shift/.test(k) ? 'quit' : ''; if (!/delete$|^del$/.test(k)) return ''; const mods = k.split('+').slice(0, -1).sort().join('+'); if (writes && mods !== 'cmd+shift') return ''; // in a field it only takes letters away
+    if (/^(?:alt\+)?cmd\+shift$/.test(mods)) return 'empty'; if (mods) return ['cmd', 'alt+cmd'].includes(mods) || verdict.category === 'delete' ? 'delete' : ''; return verdict.category === 'delete' || (!!focused && LISTS.test(focused.kind || '') && !SHEETS.test(String((app && app.name) || ''))) ? 'delete' : '';
   }
   const on = enters ? focused : ['click', 'double', 'press'].includes(cmd) ? element : null; if (!on && !enters) return ''; const label = said(on); if (enters && writes) return '';
   if (verdict.rule === 'force-quit') return 'quit'; if (verdict.rule === 'unsaved') return 'unsaved'; if (REPLACE.test(label)) return about && EXISTS.test(about) ? 'replace' : '';
