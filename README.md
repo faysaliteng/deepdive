@@ -1251,7 +1251,7 @@ npm run bench                         # the random test, with your AI; uses the 
 npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.12.2.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.12.3.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
