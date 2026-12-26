@@ -404,6 +404,10 @@ test('loop: Balanced reuses the settled view and marks an unchanged view; Fast a
 });
 
 // ---- 12. the loop: steer, barge-in, the monitor and Escape twice
+test('loop: what was planned before the words of the user is not carried out after them', async () => {
+  const seen = []; let h = null; const plan = async ({ messages, onDelta }) => { const u = messages[messages.length - 1].content; seen.push(Array.isArray(u) ? u.map((p) => p.text || '').join('\n') : String(u)); if (seen.length > 1) { onDelta('done "ok"\n'); return 'done "ok"\n'; } onDelta('press e1\n'); await new Promise((r) => setTimeout(r, 60)); h.loop.steer('make that four'); onDelta('press e2\n'); return 'press e1\npress e2\n'; };
+  h = harness({ nodes: [{ role: 'AXButton', title: 'A', x: 1, y: 1, w: 9, h: 9 }, { role: 'AXButton', title: 'B', x: 20, y: 1, w: 9, h: 9 }], replies: [], plan, monitor: fakeMonitor(), speedName: 'balanced' }); await h.loop.run({ task: 't' }); const on = h.native.calls.filter((c) => c[0] === 'node').map((c) => JSON.stringify(c[1])); assert.ok(on.length, 'the first was pressed'); assert.strictEqual(new Set(on.map((x) => (/"index":(\d+)/.exec(x) || [])[1])).size, 1, on.join()); assert.match(seen[1], /make that four/);
+});
 test('loop: a spoken "wait" pauses before the next action, a note reaches the planner, "stop" ends the run, Escape twice stops it', async () => {
   let release;
   const gateP = new Promise((r) => { release = r; });

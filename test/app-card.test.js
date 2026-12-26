@@ -48,6 +48,10 @@ test('card: a click on it is its answer; a click beside it, a key and the wheel 
   const once = (kind, then = () => {}) => { let done = false; return (ms, cb, pc) => { if (done || ms < 500) return; done = true; cb({ type: 'input', kind, at: 0 }); then(pc); }; }; let x = await seconds({ does: once('click', (pc) => pc.loop.answer(false)) }); assert.deepStrictEqual([x.paused, x.clicks, x.r.declined], [false, 0, true]); x = await seconds({ does: once('click') }); assert.deepStrictEqual([x.paused, x.clicks], [true, 0]); for (const k of ['key', 'scroll']) { x = await seconds({ does: once(k) }); assert.deepStrictEqual([x.paused, x.clicks], [true, 0], k); }
 });
 
+test('card: what the user says meanwhile calls the step off, and the card goes with it; the next card asks anew', async () => {
+  let said = false; const x = await seconds({ does: (ms, _cb, pc) => { if (ms > 800 && !said) { said = true; pc.loop.halt(); } } }); assert.deepStrictEqual([x.paused, x.clicks, x.r.ok, !!x.r.declined], [false, 0, false, false]); assert.match(x.r.reason, /has said something/); assert.ok(x.ms < 1000, `${x.ms} ms`);
+});
+
 test('card: without one, and before what the AI itself announces, the engine is as before', async () => {
   const pc = await pay({ onSleep: (p) => { if (pill(p)) { p.loop.speaks(true); p.loop.answer(false); } } }, { cards: () => false }); const r = await pc.do('click', { name: 'Pay now' }); assert.strictEqual(over(pc).length, 0); assert.ok(r.declined || r.ok); await pc.end();
   const ai = await pay(); const c = await ai.do('confirm', { reason: 'I send the mail' }); assert.strictEqual(c.ok, true); const e = ai.events.find((x) => x.kind === 'confirm_pill'); assert.strictEqual(e.byAI, true); assert.strictEqual(cardFor(e, FREE), '', 'its own words are no reason for a card'); assert.strictEqual(over(ai).length, 0); await ai.end();
@@ -114,6 +118,13 @@ test('card by voice: SwoopDive’s own voice reading the question is no answer; 
 test('card: “Don’t” to the question at the end leaves it, and a later yes no longer means it', async () => {
   const x = desk({ settings: { sends: 'auto', payAsk: 'always' } }); await x.job('buy the lamp'); assert.strictEqual(x.press(bill(64)), 'held'); x.finish('The lamp costs $64. Shall I pay?'); await x.idle(); const e = x.last(); assert.strictEqual(e.waits, 'pay'); assert.strictEqual(cardFor(e, x.store.settings()), 'asks');
   assert.deepStrictEqual(await x.service.call('no'), { ok: true, did: 'no' }); assert.strictEqual((await x.service.call('no')).ok, false, 'there is nothing left to say no to'); await x.job('yes'); assert.strictEqual(x.press(bill(64)), 'held', 'this yes was not for the lamp'); x.finish('Shall I pay?'); await x.idle();
+});
+
+test('card: “Allow” lets this one mail go, “Allow all 5” the rest of the job, too', async () => {
+  const mail = (to) => ({ goes: 'send', to, subject: 'Friday', label: 'Send' }); for (const all of [false, true]) {
+    const x = desk({ settings: { sends: 'ask', payAsk: 'never' } }); await x.job('answer the five mails'); assert.strictEqual(x.press(null, 'send'), 'held'); x.finish('The answer to Lena is ready. Shall I send it?'); await x.idle(); assert.strictEqual(x.last().waits, 'send'); const n = x.runs.length; assert.ok((await x.service.call('yes', { all })).ok); for (let i = 0; i < 900 && x.runs.length === n; i++) await rest(2);
+    const ask = x.agent().asksFirst; assert.strictEqual(ask('send', null, mail('Lena')), false, 'the one that was asked about'); x.went(mail('Lena')); assert.strictEqual(ask('send', null, mail('Omar')), !all, all ? 'the next one goes as well' : 'the next one is asked about again'); x.finish('Sent.'); await x.idle();
+  }
 });
 
 test('card: at the top in the middle, below the menu bar; aside when what is pressed or the box is there; never off the screen', () => {

@@ -19,7 +19,7 @@ const DELETES = /^(?:(?:yes|ok|okay|sure|please|ja|oui|sí|si|sim)[\s,]+)*(?:del
 function answerOf(text, { kind = '', all = false, sending }) {
   const t = String(text || '').normalize('NFC').trim(); const none = { is: '', more: true }; const plain = flat(t); if (!plain) return { is: '', more: false }; if (isStop(t)) return { is: 'stop', more: false }; if (isPause(t)) return { is: 'no', more: false };
   const agrees = (x) => { const s = sending.lets(x, { waits: true }); const b = sending.buys(x, { waits: true }); return kind === 'pay' ? b : kind === 'send' ? s : (s && b) || (kind === 'delete' && (DELETES.test(x.replace(/[\p{P}\p{S}]+$/u, '')) || DELETES.test(flat(x)))); };
-  if (agrees(t)) return { is: 'yes', more: false }; const less = t.replace(ALL, ' '); if (less !== t && (FEW.test(less) || agrees(less.replace(/\d+/g, ' ')))) return { is: all ? 'all' : 'yes', more: false };
+  const less = t.replace(ALL, ' '); if (agrees(t)) return { is: all && less !== t ? 'all' : 'yes', more: false }; if (less !== t && (FEW.test(less) || agrees(less.replace(/\d+/g, ' ')))) return { is: all ? 'all' : 'yes', more: false };
   const count = (x) => (CJK.test(x) ? [...x.replace(/[^\p{L}\p{N}]/gu, '')].length / 2 : x.split(/[^\p{L}\p{M}\p{N}'’]+/u).filter(Boolean).length); const beside = count(plain.replace(NOTS, ' ')); // so many words besides the "no"
   return STARTS.test(plain) || STARTS.test(t) || (count(plain) <= 4 && HAS.test(t)) ? { is: 'no', more: beside > 2 } : none;
 }
