@@ -23,7 +23,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdiv
 
 /** The copy from the Microsoft Store: updates come from there, and it asks once before an AI sees the screen. */
 const SHOP = !!process.windowsStore || (!app.isPackaged && process.env.SWOOPDIVE_STORE === '1');
-let win = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let hears = null; let closedMic = null; // hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
+let win = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let hears = null; let upkeep = null; let closedMic = null; // upkeep: new versions, and permissions that got stuck; hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
 
 function secure(w) {
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -181,6 +181,7 @@ const told = (e) => {
   else if (e.kind === 'action') log(`  step: ${e.command}${e.ok === false ? ` (failed)${e.why ? `: ${e.why}` : ''}` : ''}`); else if (e.kind === 'switched') log(`  ${e.text}`); else if (e.kind === 'ended') log(`  ${e.status}: ${e.message}`);
 };
 const tell = (e) => {
+  if (e.kind === 'ended' && upkeep) upkeep.ended(e);
   if (absent && ['sound', 'speak', 'hush'].includes(e.kind)) hears.own(absent.speaks(e)); // what SwoopDive says itself is no part of a call or a talk
   if (e.kind === 'sound') { if (win && !win.isDestroyed()) win.webContents.send('event', e); toBoxWindow({ kind: 'talks', on: true }); return; } // our own voice: the main window plays it, the ring on the bar shows it
   told(e); if (e.kind === 'voice_passed') return; toBox(e); if (e.kind === 'step') return; if (win && !win.isDestroyed()) win.webContents.send('event', e); if (voice && !e.away) voice.aloud(e); if (e.kind === 'watch') { askLoud(!!e.on && ['asks', 'loud'].includes(e.phase)); if (e.on && ['calls', 'over'].includes(e.phase) && !box.isVisible()) showBar(true); } if (e.kind === 'standby' && (e.on ? !box.isVisible() : e.report)) showBar(true); if (e.kind === 'schedule') { if (e.text && !box.isVisible()) showBar(true); if (e.text && e.show && e.show.type === 'remind') shell.beep(); if (!e.show && !service.busy() && !writes) hideSoon(e.text ? 20000 : 4000); return; } if (['started', 'idle', 'rests'].includes(e.kind)) { rests = e.kind === 'rests' && e.on; menus(); setKeys(); }
@@ -225,7 +226,7 @@ const access = {
   list: () => [...(mac ? [
     { id: 'control', name: controlName(process.getSystemVersion()), needed: true, on: systemPreferences.isTrustedAccessibilityClient(false), why: 'Lets SwoopDive use the mouse and keyboard.' },
     { id: 'screen', name: 'Screen Recording', needed: true, on: systemPreferences.getMediaAccessStatus('screen') === 'granted', why: 'Lets SwoopDive see the screen while a job runs. macOS may ask you to quit and reopen the app.' },
-  ] : linux ? desk.list() : [{ id: 'none', name: 'Windows', needed: false, on: true, why: 'Windows needs no permission. Programs that run as administrator do not take clicks from SwoopDive.' }]), ...micLine()],
+  ].map((a) => (upkeep ? upkeep.mark(a) : a)) : linux ? desk.list() : [{ id: 'none', name: 'Windows', needed: false, on: true, why: 'Windows needs no permission. Programs that run as administrator do not take clicks from SwoopDive.' }]), ...micLine()],
   open: (id) => {
     if (linux) { const x = desk.list().find((a) => a.id === id); if (x && x.line) clipboard.writeText(x.line); return; }
     if (!PANES[id] || (!mac && id !== 'mic')) return;
@@ -303,7 +304,7 @@ else {
   app.on('window-all-closed', () => {});
   app.on('before-quit', () => { quitting = true; });
   let closed = false;
-  app.on('will-quit', (e) => { globalShortcut.unregisterAll(); if (mouse) mouse.from.stop(); if (awake) awake.close(); if (voice) voice.close(); if (hears) hears.close(); if (absent) absent.close(); if (closed || !service) return; e.preventDefault(); closed = true; Promise.race([service.close(), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).finally(() => app.exit(0)); }); // a second quit() does not end the app once this one was held up
+  app.on('will-quit', (e) => { globalShortcut.unregisterAll(); if (mouse) mouse.from.stop(); if (awake) awake.close(); if (voice) voice.close(); if (hears) hears.close(); if (absent) absent.close(); if (upkeep) upkeep.close(); if (closed || !service) return; e.preventDefault(); closed = true; Promise.race([service.close(), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).finally(() => app.exit(0)); }); // a second quit() does not end the app once this one was held up
   app.whenReady().then(async () => {
     app.setName('SwoopDive');
     // The windows get nothing from the system but sound, and that only while voice is on.
@@ -313,6 +314,7 @@ else {
     session.defaultSession.setPermissionCheckHandler((w, permission, _origin, details) => allowed(w, permission, details));
     if (linux) await linux.keyring.open({ state: () => linux.keyringState(CORE), show: linux.keyring.show({ BrowserWindow, ipcMain, screen, prefs, icon: path.join(CORE, 'assets', 'logo.png') }), ask: (how) => (how ? linux.keyring.helperAsks(linux.program(CORE)) : linux.keyring.appAsks({ main: app.isPackaged ? [] : [app.getAppPath()] })), leaving: (f) => app.once('will-quit', f) });
     const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
+    upkeep = require('./lib/upkeep').createUpkeep({ electron: require('electron'), dir, core: CORE, shop: SHOP, store: () => store, service: () => service, voice: () => voice, openAccess: access.open, send: (e) => { if (win && !win.isDestroyed()) win.webContents.send('event', e); }, show: (page) => { showWindow(); win.webContents.send('event', { kind: 'goto', page }); } }); // before anything that may wait for the user: after an update it says that the new version runs
     store = require('./lib/store').createStore({ dir, cipher: seal, shop: SHOP });
     const models = require('./lib/models').createModels({ dir: path.join(dir, 'voice'), fetch: (url, o) => net.fetch(url, o) }); const ears = () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' });
     const mouth = require('./lib/mouth').createMouth({ store, models, emit: tell, spawn: () => utilityProcess.fork(path.join(__dirname, 'lib', 'talk-worker.js'), [], { serviceName: 'SwoopDive talks', stdio: 'ignore' }) });
@@ -355,7 +357,7 @@ else {
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
         if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'ask' ? 4000 : shape === 'box' ? 770 : 680, screen.getDisplayMatching(box.getBounds()).workArea.height, Math.round(Number(payload && payload.height)) || 148), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
-      if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); // the window only: the floating bar is stopped above
+      if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); if (op === 'updates' || op === 'repair') return upkeep.op(op, payload || {}); // the window only: the floating bar is stopped above
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
       if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
@@ -371,7 +373,7 @@ else {
     if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); }
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
-    absent.begin(); if (error) tell({ kind: 'note', text: `${error} (Settings, Keyboard shortcuts)` });
+    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Settings, Keyboard shortcuts)` });
     if (!testFile) setTimeout(() => service.ready(), process.argv.includes('--hidden') ? 8000 : 600).unref(); // a computer that is still signing in has enough to do
     if (fake && fake.start) fake.start({ app, win, bar: box, box, service, store, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });

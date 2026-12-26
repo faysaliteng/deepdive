@@ -37,7 +37,7 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
   More [below](#its-own-pointer).
 - **It signs in for you.** A password you give it goes into the right field. For a new account it makes a strong one, keeps it in your Mac's Keychain (on Windows, sealed
   for your user) and types it only on that site.
-- **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry.
+- **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry. Once a day the app asks GitHub which version is the newest; the question says nothing about you, and one switch turns it off.
 
 Nothing here is a promise: [the proof](#proof) has the runs, and [who solved what](#who-solved-what) puts it side by side with ChatGPT Skydive and six free programs,
 also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
@@ -617,6 +617,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   GitHub Copilot, Cursor and Kimi Code are built to their documentation and not tested yet. Google Antigravity is left out, because [Google does not allow that use](https://antigravity.google/docs/faq). Each maker's rules apply and can change.
   **Quicker answers**, a tick at the ChatGPT plan, asks Codex for its own "fast" speed: the same model, in our test 5.9 s instead of 8.6 s for a whole answer (medians). It uses the plan up faster, so it is off until you turn it on.
 - **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
+  After an update a Mac can show a permission as on and still refuse it, because the entry belongs to the version before. *Shows on, but does not work?* removes SwoopDive's own entry for that one permission, after you press a second button, and opens the page where you turn it on again.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
 - **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
   can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
@@ -638,6 +639,9 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   down arrows bring back earlier orders and Command+, (Ctrl+,) opens the settings. Escape twice always stops.
 - **Wait, and go on.** Say or write "wait", or press *Pause*: it rests for as long as you like. "Go on", or anything else you tell it, and it continues.
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
+- **Updates.** The page shows the version you have, the newest one and what is new in it. *Look for a new version once a day* is on from the start and can be turned off; GitHub then sees your internet address, as with every connection, and nothing else about you. A dot in the window says that there is a new one, and nothing is downloaded or installed before you press *Install*.
+  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows the installer opens;
+  an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux).

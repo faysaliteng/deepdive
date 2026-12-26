@@ -26,7 +26,7 @@ const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'N
 
 const card = (name, about, using, ...rest) => el('div', { className: 'card' }, el('div', { className: 'row' }, el('strong', { textContent: name }), el('span', { className: 'soft', textContent: about }), el('span', { className: 'grow' }), el('span', { className: 'good', textContent: using ? 'In use' : '' })), ...rest);
 async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 'Testing…'; const r = await api.call(op, payload); b.disabled = false; b.textContent = 'Test'; note(r.ok ? `${name} answered in ${took(r.ms)}.` : r.error, !r.ok); }
-async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); }
+async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); updates.refresh(); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(good); await refresh(); return r; }
 
 // Every model of a service, to choose from. A list is asked for when it is opened, and kept while the window is open.
@@ -98,7 +98,7 @@ function draw() {
   $('claude-state').textContent = c.broken ? 'Claude’s settings file cannot be read, so SwoopDive leaves it alone.' : !c.installed ? 'Claude Desktop is not on this computer.' : c.connected && c.current ? 'Connected. Ask Claude: “Use SwoopDive to open Calculator and add 2 and 3.”' : c.connected ? 'Claude has a different SwoopDive. Connect again to use this one.' : 'Adds SwoopDive to Claude’s tools. Then quit Claude and open it again.';
   $('connect').disabled = !c.installed || !!c.broken || !!c.current; $('disconnect').hidden = !c.connected; $('claude-line').textContent = c.line; $('claude-mac').hidden = S.platform !== 'darwin';
 
-  $('access-list').replaceChildren(...S.access.map((a) => el('li', {}, el('div', {}, a.name, el('small', { textContent: a.why })), a.on ? el('span', { className: 'good', textContent: a.needed ? 'On' : 'Ready' }) : a.how === 'none' ? '' : a.how === 'line' ? does(el('code', { textContent: a.line }), button('Copy', () => act('access', { id: a.id }, 'Copied. Paste it in a terminal.'))) : button('Turn on', () => act('access', { id: a.id }), 'main'))));
+  $('access-list').replaceChildren(...S.access.map((a) => el('li', {}, el('div', {}, a.name, el('small', { textContent: a.why }), mends(a)), a.on ? el('span', { className: 'good', textContent: a.needed ? 'On' : 'Ready' }) : a.how === 'none' ? '' : a.how === 'line' ? does(el('code', { textContent: a.line }), button('Copy', () => act('access', { id: a.id }, 'Copied. Paste it in a terminal.'))) : button('Turn on', () => act('access', { id: a.id }), 'main'))));
 
   $('history-note').textContent = !s.history ? 'No history is kept.' : S.sealed ? 'Your jobs, kept encrypted on this computer.' : 'Your jobs until SwoopDive quits.';
   $('past').replaceChildren(...S.jobs.past.map((j) => el('li', {}, el('div', {}, asWritten(j.task), el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)}${j.files ? ` · with ${j.files.map((f) => apart(f.name)).join(', ')}` : ''}`), j.message ? asWritten(j.message, 'small') : ''), does(...(j.away ? [] : [button('Again', () => start(j.task, j.app, j.files ? j.at : 0))]), ...(j.facts && j.facts.length ? [button('Save the list', () => act('saveFacts', { at: j.at }, 'Saved.'))] : []), ...(j.away ? [] : [button('Save', () => act('save', j, 'Saved under Job.'))]), button('Delete', () => act('unpast', { at: j.at }))))));
@@ -177,6 +177,7 @@ function line(text, cls = '') { const n = el('li', { className: cls }, el('time'
 function event(e) {
   if (['standby', 'watch', 'watch_practice'].includes(e.kind)) { absent.event(e); return undefined; }
   if (e.kind === 'schedule') { schedule.event(e); return undefined; }
+  if (e.kind === 'updates') return updates.event(e);
   if (e.kind === 'note') return note(e.text, true);
   if (e.kind === 'goto') { page(e.page); return refresh(); }
   if (e.kind === 'mic') return mic(e.on);
