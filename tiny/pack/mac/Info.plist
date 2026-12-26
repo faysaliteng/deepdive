@@ -14,13 +14,13 @@
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleAllowMixedLocalizations</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.3</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
   <key>NSQuitAlwaysKeepsWindows</key><false/>
   <key>NSHumanReadableCopyright</key><string>AkronLogic</string>
-  <key>NSMicrophoneUsageDescription</key><string>@NSMicrophoneUsageDescription@</string>
-  <key>NSAppleEventsUsageDescription</key><string>@NSAppleEventsUsageDescription@</string>
+  <key>NSMicrophoneUsageDescription</key><string>SwoopDive listens when you hold the talk button, or for “Hey SwoopDive” when you turn that on. The sound is turned into text on this Mac; it is never sent anywhere and never saved.</string>
+  <key>NSAppleEventsUsageDescription</key><string>SwoopDive asks you with a system dialog before risky steps.</string>
 </dict>
 </plist>
