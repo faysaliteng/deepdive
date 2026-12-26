@@ -71,6 +71,10 @@ test('a job listens: a line that is refused is told with its reason at once, als
   const z = made([`click Play\n${no}\nlisten\n`, 'done Next | Done.']); await z.run('Listen to the voice and answer each card'); assert.strictEqual(z.asked.length, 2); assert.match(z.asked[1], /Left out, no action: when dark blue/, 'and when another line of the answer was done');
 });
 
+test('a job listens: a line for a tune that was never heard is told at once, not taken as ready', async () => {
+  const x = made(['when tune 3 always: click Next\nlisten\n', 'listen\n', 'done Next | Done.']); const run = x.run('Listen to the music and click Next when the tune comes again'); await until(() => x.asked.length === 2, 'told'); assert.match(x.asked[1], /Not made ready: when tune 3 always: click Next \(there is no tune 3 yet/); await rest(60); x.said('Go on.'); await run;
+});
+
 test('a job listens: without an ear it is said once, and the job goes on; with another job nothing listens', async () => {
   const x = made(['listen\n', 'done | I cannot hear this computer.'], { deaf: true }); const r = await x.run('Write down what they say'); assert.strictEqual(r.status, 'done'); assert.match(x.asked[1], /cannot be heard: there is no speech model/); const y = made(['done | Four.']); await y.run('What is two and two?'); assert.strictEqual(y.ear, null); assert.strictEqual(y.stops, 0);
 });
