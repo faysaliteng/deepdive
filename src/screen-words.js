@@ -18,11 +18,15 @@ const rankOf = (e) => (e.covered ? 4 : e.over || e.focused ? 0 : e.enabled === f
 const HOLDS = /^(web area|group|window|scroll area|tab group|split group|splitter|application|layout area|list|table|outline|row|toolbar|canvas|unknown|sheet|dialog|article|section|main|region)$/; // what others lie in: a shape in it is not told by it
 
 const PALE = /white|gr[ae]y|black/;
+const ADDRESS = /^(?:https?|file|about|edge|chrome|ftp|data|blob):\S/i;
 const WORDY = /heading|text|link|button|field|item|tab|segment|combo|pop-?up/; // what carries words: a letter in it is no shape of its own
 
 /** What stands there without a name or a word: balls, tiles, pieces on a board. For a model without eyes the only sign of them. */
 function shapesIn({ shapes, elements = [], lines = [], box, at, seen, most = SHAPES }) {
-  const named = elements.filter((e) => e.frame && e.frame.w > 0 && !HOLDS.test(e.kind)).map((e) => ({ ...e.frame, wordy: WORDY.test(e.kind) && !!(e.label || e.value) })); const out = [];
+  const within = (e) => elements.some((o) => o !== e && o.frame && (o.label || o.value) && o.frame.w * o.frame.h < e.frame.w * e.frame.h * 0.5 && inside(o.frame.x + o.frame.w / 2, o.frame.y + o.frame.h / 2, e.frame));
+  // On Windows a browser calls its whole page a text area, with the address as its text. What other things lie in holds them; the shapes on it are no letters of it.
+  const holds = (e) => HOLDS.test(e.kind) || (/^(?:text area|document)$/.test(e.kind) && (ADDRESS.test(String(e.value || '')) || (e.frame.w > 200 && e.frame.h > 150 && within(e))));
+  const named = elements.filter((e) => e.frame && e.frame.w > 0 && !holds(e)).map((e) => ({ ...e.frame, wordy: WORDY.test(e.kind) && !!(e.label || e.value) })); const out = [];
   for (const s of shapes || []) {
     const cx = s.x + s.w / 2; const cy = s.y + s.h / 2; if (box && !inside(cx, cy, box)) continue; const p = at(cx, cy); if (!seen(p)) continue;
     if (box && s.w > box.w * 0.6 && s.h > box.h * 0.6) continue; if (named.some((f) => inside(cx, cy, f) && (f.wordy || f.w * f.h < s.w * s.h * 12)) || named.some((f) => inside(f.x + f.w / 2, f.y + f.h / 2, s))) continue;
