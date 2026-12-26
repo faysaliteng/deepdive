@@ -1,5 +1,6 @@
 //! What the Windows installer (tiny/pack/windows/installer.nsi) has done outside of its own script, through the small program `swoopdive-setup`: the old version is closed and laid aside,
 //! the new one is started and watched, and when it does not say that it runs, the old one is put back. The moves are the same on every system, so they are tested on all three.
+#[cfg(any(windows, test))]
 use crate::system;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -80,6 +81,20 @@ pub fn signer(file: &Path) -> String {
     let r = system::run(&shell, &["-NoProfile", "-NonInteractive", "-Command", &format!("$s = Get-AuthenticodeSignature -LiteralPath '{name}'; if ($s.Status -eq 'Valid') {{ $s.SignerCertificate.Subject }}")], Duration::from_secs(60)); if r.ok { r.out.trim().to_string() } else { String::new() }
 }
 
+/// First of all in the app's `main`, before any window: is there something to draw the windows with? The installer sees to it, but the Store lays the app without asking, and WebView2 can be
+/// removed. Where it is missing the user is asked, and with a yes it is fetched from Microsoft (out of the Store's package its page is opened: what a packaged program writes about programs into the
+/// registry stays inside the package). False: the app cannot run, and the user knows why. `quiet`: started by a program or at the login, so it only says it on its error output.
+#[cfg(windows)]
+pub fn before_start(quiet: bool) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*; if webview().is_some() { return true; } const PAGE: &str = "https://developer.microsoft.com/microsoft-edge/webview2/consumer/";
+    let say = |text: &str, kind| unsafe { MessageBoxW(std::ptr::null_mut(), system::wide(text).as_ptr(), system::wide("SwoopDive").as_ptr(), kind | MB_SETFOREGROUND) }; const LACKS: &str = "SwoopDive draws its windows with Microsoft's WebView2, which this computer does not have.";
+    if quiet { eprintln!("{LACKS} It is at {PAGE}"); return false; } if say(&format!("{LACKS}\n\nGet it from Microsoft now? It is free."), MB_YESNO | MB_ICONINFORMATION) != IDYES { return false; }
+    let page = || { let _ = std::process::Command::new(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()) + "\\explorer.exe").arg(PAGE).spawn(); }; if from_store() { page(); return false; }
+    match get_webview(&std::env::temp_dir(), false) { Ok(()) => true, Err(e) => { say(&format!("WebView2 could not be installed: {e}.\n\nMicrosoft's page for it opens now. Install it there and start SwoopDive again."), MB_OK | MB_ICONEXCLAMATION); page(); false } }
+}
+#[cfg(not(windows))]
+pub fn before_start(_quiet: bool) -> bool { true }
+
 /// Did this copy come from the Microsoft Store (or out of another package of Windows)? Then the Store brings its updates, and there is no switch for robot checks in it.
 #[cfg(windows)]
 pub fn from_store() -> bool { let mut n = 0; unsafe { windows_sys::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName(&mut n, std::ptr::null_mut()) != 15700 } } // APPMODEL_ERROR_NO_PACKAGE
@@ -110,7 +125,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_is_asked() {
-        assert!(!from_store()); let me = std::env::current_exe().unwrap(); let dir = me.parent().unwrap(); assert!(!inside(dir).contains(&std::process::id())); let t = place(); let exe = t.join("ping me.exe"); fs::copy("C:\\Windows\\System32\\ping.exe", &exe).unwrap();
+        assert!(!from_store()); assert_eq!(before_start(true), webview().is_some()); let me = std::env::current_exe().unwrap(); let dir = me.parent().unwrap(); assert!(!inside(dir).contains(&std::process::id())); let t = place(); let exe = t.join("ping me.exe"); fs::copy("C:\\Windows\\System32\\ping.exe", &exe).unwrap();
         let mut p = std::process::Command::new(&exe).args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap(); std::thread::sleep(Duration::from_millis(500)); assert_eq!(inside(&t), [p.id()]); assert!(inside(&t.join("ping")).is_empty(), "a folder whose name only begins the same"); assert!(close(&t, Duration::from_millis(300))); assert!(!p.wait().unwrap().success() || inside(&t).is_empty()); fs::remove_dir_all(&t).unwrap();
         assert!(signer(Path::new("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe")).contains("O=Microsoft Corporation,")); assert_eq!(signer(&me), "");
     }

@@ -1,0 +1,98 @@
+{
+ "SwoopDive-mac-arm64.dmg": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ },
+ "SwoopDive-mac-x64.dmg": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ },
+ "SwoopDive-win-x64.exe": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ },
+ "SwoopDive-win-arm64.exe": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ },
+ "SwoopDive-linux-amd64.deb": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ },
+ "SwoopDive-linux-arm64.deb": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ },
+ "SwoopDive-linux-x86_64.AppImage": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ },
+ "SwoopDive-linux-arm64.AppImage": {
+  "bytes": 8000000,
+  "installed": 20000000,
+  "parts": {
+   "engine": 1,
+   "guides": 1,
+   "helper": 1,
+   "licences": 1,
+   "pictures": 1,
+   "windows": 1
+  }
+ }
+}
