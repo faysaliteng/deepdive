@@ -23,6 +23,7 @@ class WebContents extends EventEmitter {
   send(channel, ...args) { if (this.w.gone) return; const { head, bytes } = bridge.wrap(args); bridge.now('win.send', { w: this.w.label, channel, args: head }, bytes); }
   isLoading() { return this.loads; } reload() { this.loads = true; call('win.do', { w: this.w.label, do: 'reload' }); } setWindowOpenHandler(f) { this.opens = f; } setAudioMuted() {} isDestroyed() { return this.w.gone; }
   executeJavaScript(code) { const id = ++nth; return new Promise((yes, no) => { evals.set(id, { yes, no }); later('win.run', { w: this.w.label, id, code: String(code) }).catch((e) => { evals.delete(id); no(e); }); }); }
+  get debugger() { return this.hand || (this.hand = app.hand ? app.hand(this) : null); } setZoomFactor(n) { this.zoom = n; call('win.do', { w: this.w.label, do: 'zoom-to', n }); } getZoomFactor() { return this.zoom || 1; }
   capturePage() { return bridge.go('win.picture', { w: this.w.label }).then((r) => picture(buf(r.body), r.v)); } openDevTools() { call('win.do', { w: this.w.label, do: 'devtools' }); }
 }
 class BrowserWindow extends EventEmitter {
