@@ -131,8 +131,9 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'wake') { quiet(); turn = { id: m.id, mode: 'tap', from: 'name', at: now() }; warm(); show(); sound(); tell({ text: '' }); return; }
     if (m.kind === 'error' && !turn && engine.wrong !== m.text) { engine.wrong = m.text; note('The part that listens has a fault', m.text); } // nobody is being listened to, so no window says it
     if (!turn || (m.id !== undefined && m.id !== turn.id)) return;
-    if (m.kind === 'speech') { turn.spoke = true; turn.spokeAt = now(); if (cards) tell({ speaks: true }); warm(); return; }
-    if (m.kind === 'partial') { if (turn.from !== 'teach') tell({ text: m.text, ...(cards ? { speaks: true } : {}) }); if (cards && card && m.text && card.is(m.text)) op('enough', turn.id, m.text); return; }
+    if (m.kind === 'speech') { turn.spoke = true; turn.spokeAt = now(); warm(); return; }
+    if (m.kind === 'near') { turn.near = true; if (cards) tell({ speaks: true }); return; } // somebody near the microphone, and not the television
+    if (m.kind === 'partial') { if (turn.from !== 'teach') tell({ text: m.text, ...(cards && (turn.near || (card && m.text && card.is(m.text))) ? { speaks: true } : {}) }); if (cards && card && m.text && card.is(m.text)) op('enough', turn.id, m.text); return; }
     if (m.kind === 'error') { tell({ error: m.text }); return; }
     if (m.kind === 'final' && turn.from === 'teach') { over(); taught(m); return; }
     if (m.kind === 'final') { const { from, next: again, spokeAt } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) act(m.text, from, again, spokeAt); else forCard(); }
