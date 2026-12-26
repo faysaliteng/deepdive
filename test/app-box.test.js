@@ -14,13 +14,14 @@ test('box: one floating thing with a place to write, a microphone, the next move
 test('box: it goes to the right when a job begins and back when it is over; it stays on the screen when the app steps aside, and does not bring the window back', () => {
   const t = part('function toBox(e)', '/** What floats over'); assert.match(t, /'started' && !e\.quick\) \|\| e\.kind === 'switched'\) become\(service\.facts\(\) \? due\(\) : floats\.works\(worn, free\(\)\)\)/); assert.match(t, /'ended'\).*become\(full \|\| shape === 'bar' \? 'bar' : [^;]*rest\(\), !!full\)/); assert.deepStrictEqual([require('../app/lib/floats').works({ beside: 'box' }), require('../app/lib/floats').rests({ floats: 'bar' })], ['box', 'bar']);
   const f = part('async function away()', 'function back()'); assert.ok(f.indexOf('win.hide()') > 0 && f.indexOf('win.hide()') < f.indexOf('await handBack()'), 'the window by itself first: showing the bar again would bring it back'); assert.match(part('async function handBack()', 'async function away()'), /app\.isActive\(\)[^\n]*app\.hide\(\);[^\n]*app\.isHidden\(\)[^\n]*box\.showInactive\(\)/, 'macOS hides the app a moment later: that is waited for');
-  assert.match(part('function become(kind', 'async function write(on'), /^[^/]*if \(shape === 'box' && was !== shape\) putAt\.box = null;[^/]* sayShape\(\);/m, 'where it was dragged to counts for that job, and the page is told its new shape');
+  assert.match(part('function become(kind', 'async function write(on'), /if \(shape === 'box' && was !== shape && !\(was === 'small' && came === 'box'\)\) putAt\.box = null;[^/]* sayShape\(\);/, 'where it was dragged to counts for that job, and the page is told its new shape');
 });
 
 test('box: on Windows another window that comes to lie over it does not stay there; while the user writes, their letters are left alone', () => {
-  const main = app('main.js'); assert.match(part('function makeBox()', 'function stayOnTop()'), /if \(!mac\) setInterval\(stayOnTop, 300\)/); const code = main.slice(main.indexOf('function stayOnTop()'), main.indexOf('\n', main.indexOf('function stayOnTop()'))); assert.ok(code.length > 60);
-  const run = (o = {}) => { const did = []; const x = { gone: false, seen: true, writes: false, ...o }; const box = x.none ? null : { isDestroyed: () => x.gone, isVisible: () => x.seen, setAlwaysOnTop: (on, level) => did.push([on, level]) }; new Function('box', 'writes', `${code} stayOnTop();`)(box, x.writes); return did; };
+  const main = app('main.js'); assert.match(part('function makeBox()', 'function stayOnTop()'), /const beat = \(\) => \{ if \(box\.isDestroyed\(\)\) return; if \(!mac\) stayOnTop\(\);.*setTimeout\(beat, shape === 'small' \|\| !box\.isVisible\(\) \? 2000 : 1000\)/); const code = main.slice(main.indexOf('function stayOnTop()'), main.indexOf('\n', main.indexOf('function stayOnTop()'))); assert.ok(code.length > 60);
+  const run = (o = {}) => { const did = []; const x = { gone: false, seen: true, writes: false, ...o }; const box = x.none ? null : { isDestroyed: () => x.gone, isVisible: () => x.seen, setAlwaysOnTop: (on, level) => did.push([on, level]), ...(x.keeps ? { keepOnTop: (on) => did.push(on) } : {}) }; new Function('box', 'writes', `${code} stayOnTop();`)(box, x.writes); return did; };
   assert.deepStrictEqual(run(), [[true, 'pop-up-menu']]); for (const o of [{ writes: true }, { seen: false }, { gone: true }, { none: true }]) assert.deepStrictEqual(run(o), [], JSON.stringify(o));
+  assert.deepStrictEqual([run({ keeps: true }), run({ keeps: true, writes: true }), run({ keeps: true, gone: true })], [[true], [false], []], 'where the system\'s side sees to it itself it is told only whether');
 });
 
 test('box: it can be taken hold of anywhere but on a button, goes with the mouse, and stays where it was let go, whole on the screen', async () => {
@@ -28,7 +29,7 @@ test('box: it can be taken hold of anywhere but on a button, goes with the mouse
   let cursor = { x: 500, y: 800 }; let at = { x: 430, y: 782, width: 440, height: 160 }; const area = { x: 0, y: 33, width: 1440, height: 867 };
   const box = { isDestroyed: () => false, isVisible: () => true, getPosition: () => [at.x, at.y], getBounds: () => ({ ...at }), setBounds: (b) => { at = { ...b }; } };
   const screen = { getCursorScreenPoint: () => cursor, getDisplayMatching: () => ({ workArea: area }) }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const make = new Function('box', 'screen', 'looks', `let hiding = null; ${part('let worn =', 'const toBoxWindow')} tall = 160; ${part('function spotFor(kind)', '/** From the bar to the box')} return { grab, putAt };`);
+  const make = new Function('box', 'screen', 'looks', `let hiding = null; const store = { settings: () => ({}), set() {} }; ${part('let worn =', 'const toBoxWindow')} tall = 160; ${part('function spotFor(kind)', '/** From the bar to the box')} return { grab, putAt };`);
   const w = make(box, screen, require('../app/lib/look')); w.grab({ on: true }); cursor = { x: 502, y: 801 }; await wait(30); assert.strictEqual(at.x, 430, 'a click does not move it'); w.grab({ on: false }); assert.strictEqual(w.putAt.bar, null, 'and is no new place');
   cursor = { x: 500, y: 800 }; w.grab({ on: true }); w.grab({ moves: true }); cursor = { x: 300, y: 400 }; await wait(30); assert.deepStrictEqual([at.x, at.y], [230, 382], 'it goes with the mouse'); w.grab({ on: false }); assert.deepStrictEqual(w.putAt.bar, [230, 382]);
   cursor = { x: 900, y: 900 }; await wait(30); assert.deepStrictEqual([at.x, at.y], [230, 382], 'let go, it stays');
@@ -54,4 +55,15 @@ test('box: how long it took stands in figures, also over an hour, and a long pat
   const js = app('ui/box.js'); const { took, short } = new Function(`${js.split('\n').filter((l) => /^const (two|LONG) = /.test(l)).join('\n')} return { took, short };`)();
   assert.deepStrictEqual([0, 9960, 59990, 60000, 75000, 3599000, 3735400].map((ms) => took(ms)), ['0.0 s', '9.9 s', '59 s', '1:00 min', '1:15 min', '59:59 min', '1:02:15 h']); assert.strictEqual(took(9960, true), '9 s');
   assert.strictEqual(short('/private/tmp/holiday-2026/pictures/drafts/work/trip-to-the-sea.odg'), '/private/…/trip-to-the-sea.odg'); assert.strictEqual(short('https://www.example.com/orders/2026/12/25/confirmation-4242.html'), 'example.com/…/confirmation-4242.html'); assert.strictEqual(short('C:\\Users\\Sam\\Documents\\Holiday\\2026\\list.xlsx'), 'C:\\Users\\…\\list.xlsx');
+});
+
+test('box: an order written while simple commands still run gives the keyboard back first, so they end and it is the next one; one to a job of the AI is told before its hands go on', async () => {
+  const js = app('ui/box.js'); const from = js.indexOf('async function write(on) {'); const code = js.slice(from, js.indexOf('\n}\n', js.indexOf('async function send() {', from)) + 2); assert.ok(code.includes('async function send() {') && !/disabled = working/.test(js), 'the field takes letters at any time');
+  const play = async (steers) => {
+    const did = []; const t = { value: 'click B', focus() {}, blur() {} }; let held = true; let ends; const first = new Promise((r) => { ends = r; }); const goes = () => { if (!held) ends(); }; // the hands rest while the user writes; the first job ends only when they do not
+    const call = async (what, o) => { did.push(what === 'write' ? `write ${o.on}` : `${what} ${o.text}`); if (what === 'write') { held = o.on; goes(); } if (what === 'tell' && !steers) await first; return { ok: true, did: steers ? 'steer' : 'run' }; };
+    const send = new Function('t', 'api', 'steers', `let rest = 0, writing = true, typed = true, working = true; const QUIET = 1e6; const $ = (id) => (id === 't' ? t : { hidden: true }); const slim = () => {}, keep = () => {}, agreed = () => {}, told = () => {}, setText = (x) => { t.value = x; }; ${code} return send;`)(t, { call }, steers);
+    const over = await Promise.race([send().then(() => true), new Promise((r) => setTimeout(() => r(false), 1000))]); return { over, did, left: t.value };
+  };
+  assert.deepStrictEqual(await play(false), { over: true, did: ['write false', 'tell click B'], left: '' }); assert.deepStrictEqual(await play(true), { over: true, did: ['tell click B', 'write false'], left: '' });
 });

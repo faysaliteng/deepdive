@@ -48,7 +48,7 @@ const { chunksOf } = require('./loop'); const userFiles = require('./files');
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
 const { signsIn, padOf, isCalculator } = require('./keypad'); const typing = require('./typing');
 const { floorCategory, mentions, neverWords, words, onCheck, anyCheck, isBrowser } = require('./gate'); const sending = require('./sending'); const outgoing = require('./outgoing'); const wipes = require('./wipes'); const { cardOf } = require('./ask-card'); const stray = require('./stray'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
-const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
+const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt, maySend } = require('./icons'); const { alike } = require('./alike'); const FILLED = /field|combo|text ?(?:area|view)/i; const SEEKS = /search|find|address|url|suche|buscar|recherch|cerca|szukaj|поиск|搜|検索|검색|बحث|खोज|খুঁজ/i; /** Is something written that could go out: a field with text in it that is none to search with? */ const ready = (v) => ((v && v.elements) || []).some((e) => e && !e.secure && FILLED.test(e.kind || '') && String(e.value || '').trim() && !SEEKS.test(`${e.kind} ${e.label || ''} ${e.placeholder || ''}`)); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides'); const exact = require('./named');
 const { createWalletHand } = require('./wallet-hand'); const walletRules = require('./wallet-rules'); const { amountOf } = require('./amounts'); const { SAID, PARTS } = require('./card-fields'); const { siteOf } = require('./vault');
@@ -115,6 +115,8 @@ const HELD = 'A password field has the keyboard focus, so SwoopDive sends no pic
 
 /** Keys that press what has the keyboard, and what is a page and no control in it. */
 const PRESSES = /^(?:shift\+)?(?:return|enter|space)$/i; const PAGES = /web ?area|group|canvas|window/i;
+/** The way of the pointer, against the usual one: easy to follow with the eye, or as short as can be. */
+const PACES = { calm: 2.6, normal: 1, quick: 0.35 };
 /** `approvals: 'task'`: what a step that the gate would ask about gets instead: nothing, a pause, or still the question. */
 const STANDS = 20000; // so much longer than its seconds a pause lasts at most, however long somebody speaks
 const PAUSE_WORDS = { send: 'send this', pay: 'pay', delete: 'delete this', quit: 'quit', shell: 'run this command' };
@@ -211,7 +213,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
+    pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   /** How long a step that nobody has to say yes to can be stopped before it is done: 0 where the user has switched that off. Read before every step. */
@@ -228,14 +230,16 @@ function createLiveLoop(deps = {}) {
   const makeWay = async (points) => { try { if (hud.makeWay) await hud.makeWay(points.filter(Boolean)); } catch (_) {} };
   let seenAt = null; let thereAt = 0; let ways = 0; // where SwoopDive's pointer is, or is going, and when it will be there
   /** The way of the pointer in ms: long enough to be followed with the eye, short enough not to be waited for. */
-  const wayMs = (d) => (d < 3 ? 0 : Math.round(Math.min(170, 60 + d / 7)));
+  const wayMs = (d) => (d < 3 ? 0 : Math.round(Math.min(170, 60 + d / 7) * slower()));
+  /** How fast the user wants the pointer to go (PACES): read before every way. */
+  const slower = () => PACES[typeof pointerPace === 'function' ? pointerPace() : pointerPace] || 1;
   const cursor = (x, y, text, ripple, ms) => {
     if (current && (current.paused || current.status !== 'running')) return; // they have the mouse, and their own arrow with it; and nothing moves any more after a stop
     ways++; const same = seenAt && seenAt.x === x && seenAt.y === y; if (!ripple && same && now() - thereAt < 1500) return; // it is there, or on its way there
-    if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : ways > 1 ? 170 : 0; thereAt = now() + ms; } // after the person had the mouse it comes from their arrow, wherever that is
+    if (!ripple && !same) { if (ms === undefined) ms = seenAt ? wayMs(Math.hypot(x - seenAt.x, y - seenAt.y)) : ways > 1 ? Math.round(170 * slower()) : 0; thereAt = now() + ms; } // after the person had the mouse it comes from their arrow, wherever that is
     seenAt = { x, y }; try { hud.cursor && hud.cursor({ x, y, label: text, ripple, ms }); } catch (_) {} };
   /** A click happens when the pointer is there, as with a hand, not while it is still on its way. */
-  const arrive = async () => { const left = thereAt - now(); if (hud.cursor && left > 4) await sleep(Math.min(200, left)); };
+  const arrive = async () => { const left = thereAt - now(); if (hud.cursor && left > 4) await sleep(Math.min(200 * Math.max(1, slower()), left)); };
   const log = (e) => { try { journal && journal.append({ at: now(), ...e }); } catch (_) {} };
   const auditSoft = (e) => { try { audit(e); } catch (_) {} };
   let current = null;
@@ -1041,7 +1045,7 @@ function createLiveLoop(deps = {}) {
           }
         }
         const w = name.toLowerCase().split(/\s+/).filter((x) => x.length > 2);
-        near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop|text area/i.test(e.kind) && w.some((x) => String(e.label).toLowerCase().includes(x))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
+        near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop|text area/i.test(e.kind) && (w.some((x) => String(e.label).toLowerCase().includes(x)) || alike(name, e.label))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
         // A browser tells what is in a page only after the first question for it, and a slow computer takes a while: a page that
         // is still empty for us, or still growing, gets longer than a name that is simply not there.
         if (all.length > count) { count = all.length; grewAt = now(); }
@@ -1489,6 +1493,9 @@ function createLiveLoop(deps = {}) {
       // "Ask before sending": what is ready stays open until the user says yes. The host knows whether they have.
       const shown = care && !(el && el.label) ? { ...(el || {}), kind: 'button', label: care.word } : wordless(el) && typeof a.target === 'string' ? { ...(el || {}), kind: 'button', label: a.target.replace(/\b(?:the|button)\b|["“”]/gi, ' ').trim() } : el; // a page that draws itself: then the AI's own words for it count, for more care and never for less
       let goes = !a.hover && !own1 ? sending.goesOut({ command: cmd, element: shown, app: appInfo, focused, verdict, view: seen, line: r.shell }) : '';
+      // "Ask first", and a button that no word names: it is asked about where something is written that could go out with it, unless its sign is known to be harmless (icons.js).
+      const mute = !goes && !a.hover && !own1 && verdict.verdict !== 'deny' && asksFirst && asksFirst.reads && asksFirst.reads('send') ? (['click', 'double'].includes(cmd.cmd) && pt ? { el, pt } : cmd.cmd === 'key' && /^(space|return|enter)$/i.test(cmd.combo || '') && focused && focused.frame && /button|link|image/.test(focused.kind || '') && wordless(focused) ? { el: focused, pt: { x: focused.frame.x + focused.frame.w / 2, y: focused.frame.y + focused.frame.h / 2 } } : null) : null;
+      if (mute && (r.wrote || ready((await appSnapshot()) || view)) && (await maySend(native, mute.el, mute.pt).catch(() => ({})))) { if (a.inAdvance) return finish({ ok: false, refused: true, reason: 'this is not done in advance', under }); goes = 'send'; log({ kind: 'may_send', cmd: safe }); }
       // Where the sign would say "About to pay", it is a payment for the setting as well, whatever the button is called ("Subscribe"). But a newsletter costs nothing: there has to be a price on the page, or the user speaks of money.
       if (!goes && !a.hover && !own1 && free() && verdict.verdict === 'confirm' && verdict.category === 'pay' && needs(verdict, cmd, r.words, { el: el || focused, before: saidBefore ? saidBefore() : [], after: saidNow ? saidNow() : [], app: appInfo }) === 'pause') {
         const v0 = (await appSnapshot()) || view; const on = String((shown && shown.label) || (focused && focused.label) || ''); if (money([...(saidBefore ? saidBefore() : []), r.words, ...(saidNow ? saidNow() : [])]) || amountOf(v0, on) || (await readAmount(v0, on, appInfo))) goes = 'pay';
@@ -1813,35 +1820,33 @@ function createLiveLoop(deps = {}) {
      * the helper carries it out picture by picture. It ends when it is done, when its time is over, and with the person's hand.
      */
     // What the page says, without its numbers (a score goes on counting), and its address. A browser's own bar and tabs say nothing about the page.
-    const pageNow = async () => {
-      try {
-        const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined, budgetMs: 600 }) : null; const e = (v && v.snapshot && v.snapshot.elements) || [];
-        const web = e.find((x) => x.kind === 'web area' && x.frame && x.frame.w > 200 && x.frame.h > 150); const within = (x) => !web || !x.center || (x.center.y >= web.frame.y && x.center.y <= web.frame.y + web.frame.h && x.center.x >= web.frame.x && x.center.x <= web.frame.x + web.frame.w);
-        const bar = web ? e.find((x) => /field/.test(x.kind) && x.center && x.center.y < web.frame.y && x.value) : null;
-        return { at: bar ? String(bar.value) : '', words: new Set(e.filter((x) => (x.label || x.value) && /text|heading/.test(x.kind) && !/field|area/.test(x.kind) && within(x)).map((x) => String(x.label || x.value).replace(/\d+/g, '#'))) };
-      } catch (_) { return null; }
+    const pageOf = (e) => {
+      const web = e.find((x) => x.kind === 'web area' && x.frame && x.frame.w > 200 && x.frame.h > 150); const within = (x) => !web || !x.center || (x.center.y >= web.frame.y && x.center.y <= web.frame.y + web.frame.h && x.center.x >= web.frame.x && x.center.x <= web.frame.x + web.frame.w);
+      const bar = web ? e.find((x) => /field/.test(x.kind) && x.center && x.center.y < web.frame.y && x.value) : null;
+      return { at: bar ? String(bar.value) : '', words: new Set(e.filter((x) => (x.label || x.value) && /text|heading/.test(x.kind) && !/field|area/.test(x.kind) && within(x)).map((x) => String(x.label || x.value).replace(/\d+/g, '#'))) };
     };
+    const pageNow = async () => { try { const v = engine && typeof engine.see === 'function' ? await engine.see({ app: r.app || undefined, budgetMs: 600 }) : null; return pageOf((v && v.snapshot && v.snapshot.elements) || []); } catch (_) { return null; } };
     async function steer(a, { pt, to, appInfo, under }) {
-      const ms = Math.max(1000, Math.min(120000, Number(a.ms) || 60000)); const times = Math.max(1, Math.min(200, Math.round(Number(a.times) || 1))); const s = createSteer({ from: pt, to, looks: a.looks || '', goalLooks: a.goalLooks || '', times, keys: a.keys === 'wasd' ? 'wasd' : 'arrows' });
+      const ms = Math.max(1000, Math.min(120000, Number(a.ms) || 60000)); const open = !a.times; const times = open ? 1 : Math.max(1, Math.min(200, Math.round(Number(a.times) || 1))); const s = createSteer({ from: pt, to, looks: a.looks || '', goalLooks: a.goalLooks || '', times: open ? 0 : times, keys: a.keys === 'wasd' ? 'wasd' : 'arrows' });
       const began = now(); let end = null; const pid = !r.beside && appInfo && appInfo.pid > 0 && platform === 'darwin' ? appInfo.pid : undefined; label('Here: Steering by itself');
       const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null; const where = win && platform === 'darwin' && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : null; let page = where; let tries = 3; // a browser that is busy does not say at once which page it is
       // The helpers of Windows and Linux do not know their page: there the words of the page are read, and when none of those that had stayed is left, it is another one. A single line that reads differently can be a message.
-      let words = null; let other = false; let reading = false; let readAt = 0; let had = 0; let put = 0;
-      // It has no pictures while it reads. So it reads when a new page may have come, after each goal and when the thing is suddenly elsewhere, and seldom otherwise.
-      const read = () => { if (where || platform === 'darwin' || reading || (now() < readAt && s.news() === had)) return null; reading = true; had = s.news();
+      let words = snap && snap.elements && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? pageOf(snap.elements) : null; if (words && !words.words.size) words = null; let other = false; let reading = false; let readAt = 0; let had = 0; let put = 0; let gotAt = began; let got = 0;
+      // It has no pictures while it reads, and what goes by itself does not wait. So the words of the page that is known are where it begins, and it reads only when there may be another one: when the thing is suddenly elsewhere, is gone, or has stood still for long.
+      const read = () => { const moved = s.jumps() !== had; if (where || platform === 'darwin' || reading || !(moved || (now() >= readAt && (!words || s.gone() || s.still(now()) > 2500)))) return null; reading = true; had = s.jumps();
         return pageNow().then((v) => { if (!v || !v.words.size) return; if (!words) { words = v; return; } const left = [...words.words].filter((x) => v.words.has(x)); const elsewhere = !!words.at && !!v.at && words.at !== v.at;
           if (left.length) { if (elsewhere && left.length * 2 <= words.words.size) other = true; else words = { ...words, words: new Set(left), sure: true }; } else if (elsewhere || words.words.size > 2 || (words.sure && (words.words.size > 1 || v.words.size > 2))) other = true; }).finally(() => { reading = false; readAt = now() + 2500; }); };
       while (!end) {
         read(); if (other) { const n = s.left(true); end = { ok: n >= times, end: 'another page came up' }; break; }
         if (!stillGood() || r.paused || r.cutAt >= began) { end = { ok: false, end: r.paused ? 'the user took over' : stillGood() ? 'it was called off, because something was heard' : 'stopped' }; break; }
-        if (now() - began > ms) { end = { ok: false, end: `the ${Math.round(ms / 1000)} s were over` }; break; }
-        const seen = await native.shapes({ all: true, page, stays: page === undefined }); page = where && seen && seen.page === false && --tries > 0 ? where : undefined; if (seen && seen.gone) { const n = s.left(); end = { ok: n >= times, end: 'another page came up' }; break; } // not often enough: what was planned after it is not for this page
+        if (s.done() > got) { got = s.done(); gotAt = now(); } if (now() - (open ? gotAt : began) > ms || now() - began > 300000) { end = { ok: open && got > 0, end: `the ${Math.round(ms / 1000)} s were over` }; break; }
+        const seen = await native.shapes({ all: true, page, stays: page === undefined, area: s.area() || undefined }); page = where && seen && seen.page === false && --tries > 0 ? where : undefined; if (seen && seen.gone) { const n = s.left(); end = { ok: n >= times, end: 'another page came up' }; break; } // not often enough: what was planned after it is not for this page
         const v = s.see((seen && seen.shapes) || [], now()); if (v.end != null) { end = v; break; }
         if (s.jumps() !== put) { put = s.jumps(); const reads = read(); if (reads) await reads; if (other) continue; } // put somewhere else it stands still, and can wait until it is known whether this is still its page
         if (v.key) { await native.key({ combo: v.key, pid }); pulse(); } else await sleep(12);
       }
       if (native.diary) { try { await native.diary({ mark: true }); } catch (_) {} } // its own way is no news
-      label(''); const n = s.done(); const what = `it got there ${n} time${n === 1 ? '' : 's'}`; log({ kind: 'steer', done: n, times, presses: s.presses(), ms: now() - began, why: end.end });
+      label(''); const n = s.done(); const what = `it got there ${n} time${n === 1 ? '' : 's'}`; log({ kind: 'steer', done: n, times: open ? 0 : times, presses: s.presses(), ms: now() - began, why: end.end });
       return end.ok ? { ok: true, via: 'steer', under, note: `Done: ${what}${end.end ? `, then ${end.end}` : ''}.` } : { ok: false, reason: `${end.end}; ${what} before that`, under };
     }
     /**
@@ -1913,8 +1918,11 @@ function createLiveLoop(deps = {}) {
       if (a.when === 'steer') return steer(a, { pt, to, appInfo, under });
       const snap = engine && engine.last && engine.last(); const win = snap && snap.windowFrame && (!snap.app || !appInfo || snap.app.pid === appInfo.pid) ? snap.windowFrame : null;
       const ms = Math.max(200, Math.min(120000, Number(a.ms) || 10000)); const times = Math.max(1, Math.min(500, Math.round(Number(a.times) || 1))); const began = now(); const key = a.combo ? String(a.combo) : '';
+      // Named by its colour alone, a thing comes up on the page (on Windows a browser calls that a text area with the address in it). A sign of that colour in the bar of the browser is none of them.
+      const on = win && a.color && !pt && ((snap.elements || []).find((e) => (e.kind === 'web area' || (/^(?:text area|document)$/.test(e.kind) && /^(?:https?|file|about|edge|chrome):\S/i.test(String(e.value || '')))) && e.frame && e.frame.w > 200 && e.frame.h > 100) || {}).frame; const x0 = on && Math.max(win.x, on.x); const y0 = on && Math.max(win.y, on.y);
+      const part = on ? { x: x0, y: y0, w: Math.min(win.x + win.w, on.x + on.w) - x0, h: Math.min(win.y + win.h, on.y + on.h) - y0 } : win;
       if (ms > 4000) label('Here: Reacting by itself');
-      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform === 'darwin' ? appInfo.pid : undefined, area: win || undefined, page: win && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
+      const started = await native.react.start({ to: a.when === 'change' ? 'change' : 'like', ...(pt || {}), ...(to ? { x2: to.x, y2: to.y } : {}), color: a.color ? colorOf(a.color) : undefined, combo: key || undefined, times, ms, frame: fr && fr.pic, pid: !r.beside && appInfo && appInfo.pid > 0 && platform === 'darwin' ? appInfo.pid : undefined, area: (part && part.w > 0 && part.h > 0 ? part : win) || undefined, page: win && appInfo && appInfo.pid > 0 ? { pid: appInfo.pid, x: win.x + win.w / 2, y: win.y + win.h * 0.6 } : undefined, never: neverWords() });
       if (!started || started.ok === false) return { ok: false, reason: String((started && started.error) || 'the reflex did not start').slice(0, 160), under };
       let st = null; let shown = 0; let doneAt = now(); let lookAt = now() + 600; let page = null; let over = ''; let gone = null; let lookedAt = 0; // the first comparison comes soon: only then is it known what stays on this page
       const look = pageNow; const first = ms > 4000 ? look().then((v) => { page = v; }) : null;
@@ -2389,7 +2397,9 @@ function bears(el, target) {
   if (!name) return false;
   // What kind of control it is may be said with more words in the target ("Article drop-down list"), never left out of the control's own name.
   const kindless = words(raw(target).replace(/(\s+(key|button|link|icon|item|tab|text|input|entry|number|field|combo|box|check|checkbox|sign|drop-?down|down|drop|select|list|menu|spinner))+$/, '').trim());
-  return name === plain(target) || words(raw(el.label)) === kindless;
+  if (name === plain(target) || words(raw(el.label)) === kindless) return true;
+  // "Click a word" loses its article on the way here, but the field may be called "A word": the article of its own name may be missing.
+  const bare = raw(el.label).replace(/^an?\s+/, ''); return bare !== raw(el.label) && bare.length > 1 && (words(bare) === plain(target) || words(bare) === kindless);
 }
 
 /** A box of several lines ("Message"), as `bears` knows a field of one line. The whole text of a program is one too, so it has its name only where nothing else has it. */

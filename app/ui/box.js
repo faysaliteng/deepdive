@@ -42,9 +42,11 @@ const count = () => { $('count').textContent = !n ? '' : n === 1 ? '1 step done'
 /** Pause and Stop stand there only while there is something to pause or to stop. */
 const reins = (on) => { $('rest').hidden = !on; $('stop').hidden = !on; };
 /** The orders given before, newest first: the arrow up brings them back into the field, like in a terminal. */
+/** The field grows with its text by itself (field-sizing). Safari before 26.2 does not know that: there it is done here, whenever words are put in, typed or not. */
+const grow = window.CSS && CSS.supports('field-sizing', 'content') ? () => {} : () => { const t = $('t'); t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }; const setText = (text) => { $('t').value = text; grow(); };
 const lines = []; let line = -1; let mine = '';
 const keep = (t) => { const i = lines.indexOf(t); if (i >= 0) lines.splice(i, 1); lines.unshift(t); lines.splice(30); line = -1; };
-function recall(by) { if (line < 0) mine = $('t').value; const to = Math.max(-1, Math.min(lines.length - 1, line + by)); if (to === line) return; line = to; $('t').value = line < 0 ? mine : lines[line]; $('t').setSelectionRange($('t').value.length, $('t').value.length); }
+function recall(by) { if (line < 0) mine = $('t').value; const to = Math.max(-1, Math.min(lines.length - 1, line + by)); if (to === line) return; line = to; setText(line < 0 ? mine : lines[line]); $('t').setSelectionRange($('t').value.length, $('t').value.length); }
 const resting = (on) => { rests = on; $('rest').textContent = on ? 'Go on' : 'Pause'; $('rest').setAttribute('aria-pressed', String(on)); if (!working) return; state(on ? 'Paused' : 'Working', on ? 'ask' : ''); if (on) say('now', `I wait as long as you like. Say “go on”, tell me something${pauseKey ? `, or press ${pauseKey}` : ''}.`); hint(); };
 /** What stands in the empty field: the longest of these that fits, never half a sentence. */
 const invites = () => (talking ? ['I am listening…', 'Listening…'] : working ? (!steers ? ['One moment…'] : rests ? ['Tell it something, and it goes on', 'Tell it something'] : ['Tell it something while it works', 'Tell it something']) : calm ? (ears ? [`I keep quiet. Say “Hey ${name}” when you need me`, `Say “Hey ${name}” when you need me`, `Say “Hey ${name}”`] : ['I keep quiet. Write here when you need me', 'Write here when you need me']) : ears ? [`Say “Hey ${name}”, or write here`, `Say “Hey ${name}”`] : done ? ['What next?'] : ['What should SwoopDive do?', 'What shall I do?']).concat('Write here');
@@ -72,8 +74,10 @@ function facts(e) {
  * Only the current step, if the user wants the box that small: then the field is there as long as somebody writes, talks or has put a file down, and a click on the box brings it. What is
  * said, checked, is a list to be read, so there the box is as always.
  */
-const slim = () => { const small = document.documentElement.dataset.shows === 'step'; $('box').classList.toggle('slim', small); $('box').classList.toggle('lists', small && (checking || !$('facts').hidden)); $('box').classList.toggle('open', small && (writing || talking || !!$('t').value || !$('files').hidden)); };
-const hint = () => { slim(); $('t').disabled = working && !steers; invite(); $('talk').classList.toggle('ears', ears); ring(); };
+/** Words that are not sent yet hold the bar: it does not shrink over them. */
+let draft = false; const drafts = () => { const on = !!$('t').value.trim(); if (on !== draft) { draft = on; api.call('near', { typed: on }); } };
+const slim = () => { drafts(); const small = document.documentElement.dataset.shows === 'step'; $('box').classList.toggle('slim', small); $('box').classList.toggle('lists', small && (checking || !$('facts').hidden)); $('box').classList.toggle('open', small && (writing || talking || !!$('t').value || !$('files').hidden)); };
+const hint = () => { slim(); invite(); $('talk').classList.toggle('ears', ears); ring(); };
 /** The keys of a shortcut, the way they stand on the keyboard. */
 const keysOf = (x, platform) => (!x ? '' : platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 /** What is written already and comes next; while nothing is, it reads the screen. */
@@ -90,10 +94,11 @@ async function write(on) {
   clearTimeout(rest); if (on && working) rest = setTimeout(() => write(false), QUIET); if (on === writing) return; writing = on; slim();
   if (on) { await api.call('write', { on: true }); if (writing) $('t').focus(); } else { $('t').blur(); await api.call('write', { on: false }); slim(); }
 }
+/** A job of the AI takes what is said on its way, and only then the hands go on. Simple commands (`steers` is false) take nothing: there the keyboard goes back first, they end, and this is the next job. They would wait for the field, and the field for them. */
 async function send() {
-  const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } $('t').value = ''; typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
-  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { $('t').value = text; told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
-  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
+  const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } setText(''); typed = false; if (text) keep(text); const was = working && steers; const p = was ? api.call('tell', { text }) : null;
+  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { setText(text); told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
+  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { setText(text); told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
 }
 /**
  * The whole thing can be taken hold of and moved, wherever the mouse is on it, except on a button or in words the user is writing. A press that does not
@@ -102,14 +107,14 @@ async function send() {
  */
 let hold = null;
 $('box').addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !e.isPrimary || (e.target.closest('button') && !e.target.closest('#orb')) || e.offsetX > e.target.clientWidth + e.target.clientLeft) return; // a button, or a scroll bar
+  if (e.button !== 0 || !e.isPrimary || (e.target.closest('button') && !e.target.closest('#orb, #tiny')) || e.offsetX > e.target.clientWidth + e.target.clientLeft) return; // a button, or a scroll bar
   const field = !!e.target.closest('#field') || $('box').matches('.work.slim:not(.open)'); if (e.target === $('t') && writing && $('t').value) return; if (!field || !writing) e.preventDefault();
-  hold = { x: e.screenX, y: e.screenY, field, orb: !!e.target.closest('#orb'), moves: false }; $('box').setPointerCapture(e.pointerId); api.call('grab', { on: true });
+  hold = { x: e.screenX, y: e.screenY, field, orb: !!e.target.closest('#orb'), tiny: !!e.target.closest('#tiny'), moves: false }; $('box').setPointerCapture(e.pointerId); api.call('grab', { on: true });
 });
 $('box').addEventListener('pointermove', (e) => { if (!hold || hold.moves || Math.hypot(e.screenX - hold.x, e.screenY - hold.y) < 4) return; hold.moves = true; $('box').classList.add('held'); api.call('grab', { moves: true }); });
-const letGo = () => { if (!hold) return; const { field, moves, orb } = hold; hold = null; $('box').classList.remove('held'); api.call('grab', { on: false }); if (orb) { if (!moves) air.press(); return; } if (moves || (!field && (working || talking))) return; if (talking) api.call('unlisten'); write(true); };
+const letGo = () => { if (!hold) return; const { field, moves, orb, tiny } = hold; hold = null; $('box').classList.remove('held'); api.call('grab', { on: false }); if (tiny) { if (!moves) api.call('near', { open: true }); return; } if (orb) { if (!moves) air.press(); return; } if (moves || (!field && (working || talking))) return; if (talking) api.call('unlisten'); write(true); };
 for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').addEventListener(k, letGo);
-$('t').addEventListener('input', () => { typed = true; slim(); if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
+$('t').addEventListener('keyup', () => api.call('near', { typed: !!$('t').value.trim() })); $('t').addEventListener('input', () => { typed = true; grow(); slim(); if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => { if (auto === (how === 'auto')) return; const r = await api.call('sends', { how }); if (r && r.ok) { sending(how); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
 $('unnote').addEventListener('click', async () => { noted(''); const r = await api.call('unnote'); told(r && r.ok ? 'Forgotten.' : (r && r.error) || 'That did not work.', !(r && r.ok)); });
@@ -119,7 +124,7 @@ const agreed = () => { $('answer').hidden = true; state('Planned', 'good'); };
 $('stop').addEventListener('click', () => (working ? api.call('stop') : api.call('facts', { on: false }))); $('keepList').addEventListener('click', async () => { const r = await api.call('saveFacts'); if (r && !r.no) told(r.ok ? `Saved as ${r.name}.` : r.error || 'That did not work.', !r.ok, 12000); }); $('rest').addEventListener('click', () => api.call('rest', { on: !rests })); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));
 /** Enter sends, Shift and Enter begin a new line. The arrows bring back earlier orders as long as one line stands there; in several lines they move in the text. */
 const single = () => { const c = getComputedStyle($('t')); return $('t').scrollHeight < 2 * parseFloat(c.lineHeight) + parseFloat(c.paddingTop); };
-$('t').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) $('f').requestSubmit(); return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && lines.length && (line >= 0 || single())) { e.preventDefault(); recall(e.key === 'ArrowUp' ? 1 : -1); } });
+$('t').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) { if ($('f').requestSubmit) $('f').requestSubmit(); else $('f').dispatchEvent(new Event('submit', { cancelable: true })); } return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && lines.length && (line >= 0 || single())) { e.preventDefault(); recall(e.key === 'ArrowUp' ? 1 : -1); } });
 // While it asks whether the user is OK, every key is the answer.
 document.addEventListener('keydown', (e) => { if (!big) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) api.call('watch', { action: 'ok' }); }, true);
 $('watch-fine').addEventListener('click', (e) => api.call('watch', { action: 'ok', ...(e.detail ? { at: [e.screenX, e.screenY] } : {}) })); $('watch-help').addEventListener('click', () => api.call('watch', { action: 'help' }));
@@ -127,7 +132,9 @@ document.addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey ||
 // The keys of the shortcut were pressed before this window was in front; the first one let go ends a held sentence.
 document.addEventListener('keyup', (e) => { if (talking && !typed && e.key !== 'Escape') api.call('release'); }); window.addEventListener('blur', () => { if (talking) api.call('release'); });
 const down = () => { if (!voiceOn) { api.call('settings'); return; } api.call('listen', { from: 'bar' }); }; const up = () => { if (voiceOn) api.call('release'); };
-$('talk').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; $('talk').setPointerCapture(e.pointerId); write(false); down(); }); $('talk').addEventListener('pointerup', up); $('talk').addEventListener('pointercancel', up);
+// On Linux the bar goes for a moment when it gives the keyboard back (main.js, write). A window that goes while a button is pressed in it never hears that the button came up, and WebKit takes the next press for a mere movement: so there the keyboard goes back when the button is up.
+const lifted = () => new Promise((r) => { for (const n of ['pointerup', 'pointercancel']) $('talk').addEventListener(n, r, { once: true }); });
+$('talk').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; $('talk').setPointerCapture(e.pointerId); if (writing && /Linux/.test(navigator.platform)) lifted().then(() => write(false)); else write(false); down(); }); $('talk').addEventListener('pointerup', up); $('talk').addEventListener('pointercancel', up);
 $('talk').addEventListener('keydown', (e) => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (e.repeat) api.call('held'); else down(); });
 
 /** What goes on while the user is away stands under the field. When standby is over, what came of it stands there like the answer of a job. */
@@ -157,7 +164,7 @@ function planned(s) {
 
 function voice(e) {
   const on = e.listening && e.from !== 'win'; const was = talking; talking = on; mic = e; ears = !!e.handsFree; if (on && !was) typed = false;
-  $('talk').setAttribute('aria-pressed', String(on)); $('talk').setAttribute('aria-label', on ? 'Done talking' : 'Talk');   if ((on || was) && e.text !== undefined && !typed) { $('t').value = e.final ? '' : e.text; $('t').scrollTop = $('t').scrollHeight; }
+  $('talk').setAttribute('aria-pressed', String(on)); $('talk').setAttribute('aria-label', on ? 'Done talking' : 'Talk');   if ((on || was) && e.text !== undefined && !typed) { setText(e.final ? '' : e.text); $('t').scrollTop = $('t').scrollHeight; }
   if (e.error) told(e.error, true, 12000); else if (e.stranger) told('Somebody called me, but not in your voice. Is it you? Click the microphone.', false, 6000); else if (e.next) told('I am listening: what next?', false, 0); else if (e.rest) told(e.handsFree ? `Say “Hey ${name}” to go on.` : 'Click the microphone to go on.'); else if (on) told(e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'I am listening.', false, 0); else if (was && e.nothing) told(e.handsFree ? `I am still here: say “Hey ${name}” when you want something.` : 'I did not hear any words. Try again.'); else if (was && e.final) told(iHeard(e.text)); else if (was) told(''); if (e.text && !e.error && !typed) { if (on && !e.next) air.say(e.text, { ms: 0, tail: true }); else if (was && e.final) air.say(`“${e.text}”`, { ms: 6000, tail: true }); } // what they say stands there by itself, live
   hint();
 }
@@ -168,16 +175,15 @@ async function look() {
 api.on((e) => {
   if (e.kind === 'fade') { document.documentElement.style.setProperty('--seen', String(e.to)); return; }
   if (e.kind === 'look') { wear(e.look); hint(); fit(); return; }
-  if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); air.shape(e); slim(); fit(); return; }
+  if (e.kind === 'shape') { document.getElementById('box').classList.toggle('bar', e.shape === 'bar'); document.getElementById('box').classList.toggle('work', e.shape === 'box'); document.getElementById('box').classList.toggle('asking', e.shape === 'ask'); document.getElementById('box').classList.toggle('tiny', e.shape === 'small'); if (e.shape === 'small') aiMenu.close(false); air.shape(e); slim(); fit(); return; }
   if (e.kind === 'carded') { aiMenu.close(); return; }
   if (e.kind === 'level') { air.level(e.level); return; } if (e.kind === 'over') { air.over(e.on); return; }
-  if (e.kind === 'away') { $('box').classList.toggle('away', !!e.on); return; }
   if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
   if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; slim(); if (!talking) $('t').focus(); } slim(); look(); return; }
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
-  if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); slim(); write(true); return; }
+  if (e.kind === 'voice_text' && e.from !== 'win') { setText(e.text); told('Enter starts it.'); slim(); write(true); return; }
   if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
   if (e.kind === 'files') { lies(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
@@ -201,5 +207,7 @@ api.on((e) => {
   else if (e.kind === 'confirm') { state('Asks you', 'ask'); asks = true; say('now', e.reason || e.command); } else if (e.kind === 'confirm_pill') { state('In 3 seconds', 'ask'); say('now', `${e.reason}${/[.!?।？！。]$/.test(e.reason) ? '' : '.'}${e.card ? '' : ' Press Esc twice to stop it.'}`); setTimeout(() => { if (working) state('Working'); }, 3200); } else if (e.kind === 'your_turn') { state('Your turn', 'ask'); next(); say('thought', ''); say('now', e.what || e.reason || e.text || 'Take your time.'); } else if (e.kind === 'paused') { if (rests) return; state(e.writing ? 'Waits for you' : 'Paused', 'ask'); say('now', e.writing ? 'Write on. I go on when you have sent it.' : e.dark ? `${e.reason.replace(/^(?!macOS)./, (c) => c.toUpperCase())}. I go on when ${e.until}.` : e.still ? 'Let go of the mouse and keyboard, and I go on.' : `${(e.reason || 'you are using the mouse or keyboard').replace(/^./, (c) => c.toUpperCase())}. I go on when you let go.`); } else if (e.kind === 'resumed') { state('Working'); say('now', e.lesson ? 'I look at it' : 'Going on'); }
 });
 /** The window is as tall as what stands in it. On a small screen, or with large letters, the oldest steps make room, then the thoughts, then the older steps too: what it does now stays. What is still too tall then can be scrolled. All of it is counted as at 100 %, and told in the size the user has chosen. */
-const fit = () => { const b = $('box'); if (b.classList.contains('voice')) return; const size = b.currentCSSZoom || 1; const asks = b.classList.contains('asking'); const free = ((screen.availHeight || 900) - 44) / size; const room = Math.min(b.classList.contains('bar') ? 660 : 750, free); b.classList.remove('over'); b.style.maxHeight = ''; b.style.minHeight = !asks && b.classList.contains('work') && !b.classList.contains('slim') && room < 480 ? `${room}px` : ''; const less = (n0) => { while (b.offsetHeight > room && $('done').offsetHeight && $('done').children.length > n0) $('done').firstChild.remove(); }; const list = $('facts'); const lower = (least) => { if (!list.hidden && b.offsetHeight > room) list.style.maxHeight = `${Math.max(least, list.offsetHeight - (b.offsetHeight - room))}px`; }; list.style.maxHeight = ''; b.classList.remove('tight', 'full'); less(3); if (b.offsetHeight > room) b.classList.add('tight'); lower(110); /* it can be scrolled */ less($('files').hidden ? 1 : 0); if (b.offsetHeight > room) b.classList.add('full'); lower(80); $('done').hidden = !$('done').children.length; const top = asks ? free : room; if (b.offsetHeight > top + 1) { b.classList.add('over'); b.style.maxHeight = `${top}px`; } api.call('fit', { height: Math.ceil((b.offsetHeight + 20) * size) }); };
+$('tiny').addEventListener('click', (e) => { if (!e.detail) api.call('near', { open: true }); }); // from a screen reader; the mouse is looked after where the whole thing is dragged
+document.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!big) api.call('menu'); });
+const fit = () => { const b = $('box'); if (b.matches('.voice, .tiny')) return; const size = zoomOf(b); const asks = b.classList.contains('asking'); const free = ((screen.availHeight || 900) - 44) / size; const room = Math.min(b.classList.contains('bar') ? 660 : 750, free); b.classList.remove('over'); b.style.maxHeight = ''; b.style.minHeight = !asks && b.classList.contains('work') && !b.classList.contains('slim') && room < 480 ? `${room}px` : ''; const less = (n0) => { while (b.offsetHeight > room && $('done').offsetHeight && $('done').children.length > n0) $('done').firstChild.remove(); }; const list = $('facts'); const lower = (least) => { if (!list.hidden && b.offsetHeight > room) list.style.maxHeight = `${Math.max(least, list.offsetHeight - (b.offsetHeight - room))}px`; }; list.style.maxHeight = ''; b.classList.remove('tight', 'full'); less(3); if (b.offsetHeight > room) b.classList.add('tight'); lower(110); /* it can be scrolled */ less($('files').hidden ? 1 : 0); if (b.offsetHeight > room) b.classList.add('full'); lower(80); $('done').hidden = !$('done').children.length; const top = asks ? free : room; if (b.offsetHeight > top + 1) { b.classList.add('over'); b.style.maxHeight = `${top}px`; } api.call('fit', { height: Math.ceil((b.offsetHeight + 20) * size) }); };
 new ResizeObserver(fit).observe($('box')); window.addEventListener('resize', fit); new ResizeObserver(invite).observe($('t')); look();

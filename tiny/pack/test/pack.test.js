@@ -5,7 +5,7 @@
  * The Mac's image has its own test (mac-from-electron.test.js), and whole installations are walked through by live.js on GitHub's machines.
  */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { spawnSync } = require('child_process');
-const lib = require('../lib'); const { PARTS, lay, complete } = require('../parts'); const windows = require('../windows'); const store = require('../store'); const linux = require('../linux'); const sizes = require('../sizes'); const { options, pack } = require('../pack'); const licences = require('../licenses'); const old = require('../../../app/lib/updates');
+const lib = require('../lib'); const { PARTS, lay, complete } = require('../parts'); const windows = require('../windows'); const store = require('../store'); const linux = require('../linux'); const mac = require('../mac'); const sizes = require('../sizes'); const { options, pack } = require('../pack'); const licences = require('../licenses'); const old = require('../../../app/lib/updates');
 const { ROOT, ID, walk } = lib; const V = '9.0.0'; const made = []; test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); }); const folder = () => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive pack '))); made.push(d); return d; };
 const text = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8').replace(/\r\n/g, '\n'); const said = (f, words) => assert.throws(f, (e) => e.said === true && words.test(e.message), `${words}`);
 /** The first bytes of a program, as far as anybody looks at them. */
@@ -23,9 +23,15 @@ test('the version stands in one place, and the others have to agree', () => {
   put('tiny/Cargo.toml', '[package]\nversion = "1.2.2"\n'); said(() => lib.version(d), /tiny\/Cargo\.toml is version 1\.2\.2/); put('app/package.json', '{"version":"1.2.3-beta"}'); said(() => lib.version(d), /is no version/); assert.match(lib.version(), /^\d+\.\d+\.\d+$/);
 });
 
+test('one command writes the number of the version into every file that says it', () => {
+  const v = require('../../../scripts/version'); assert.deepStrictEqual(v.wrong(), []); const d = folder(); for (const [f] of v.FILES) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(d, f)); }
+  v.write('97.98.99', d); assert.deepStrictEqual(v.wrong(d), []); assert.strictEqual(lib.version(d), '97.98.99'); for (const [f] of v.FILES) { const [a, b] = [ROOT, d].map((r) => fs.readFileSync(path.join(r, f), 'utf8').split('\n')); const other = b.filter((l, i) => l !== a[i]); assert.strictEqual(a.length, b.length); assert.ok(other.length && other.every((l) => l.includes('97.98.99')), f); if (f.endsWith('.json')) JSON.parse(b.join('\n')); }
+  said(() => v.write('97.98.98', d), /lower/); said(() => v.write('1.2', d), /no version/); fs.writeFileSync(path.join(d, 'tiny/Cargo.toml'), '[package]\n'); said(() => v.read(d), /tiny\/Cargo\.toml: the number/);
+});
+
 test('what kind of program a file is', () => {
   const d = folder(); for (const k of ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'mac-x64', 'mac-arm64']) assert.strictEqual(lib.kindOf(program(path.join(d, k), k)), k); fs.writeFileSync(path.join(d, 't'), 'x'.repeat(100)); assert.strictEqual(lib.kindOf(path.join(d, 't')), ''); fs.writeFileSync(path.join(d, 'e'), ''); assert.strictEqual(lib.kindOf(path.join(d, 'e')), '');
-  const other = lib.kindOf(process.execPath); assert.ok(other.startsWith({ darwin: 'mac-', win32: 'win-', linux: 'linux-' }[process.platform]), other); fs.writeFileSync(path.join(d, 'p'), Buffer.concat([Buffer.alloc(50), Buffer.from(path.join(os.homedir(), 'x'))])); assert.deepStrictEqual(lib.traces(path.join(d, 'p'))[0], os.homedir());
+  const other = lib.kindOf(process.execPath); assert.ok(other.startsWith({ darwin: 'mac-', win32: 'win-', linux: 'linux-' }[process.platform]), other); fs.writeFileSync(path.join(d, 'p'), Buffer.concat([Buffer.alloc(50), Buffer.from(path.join(os.homedir(), 'x'))])); assert.ok(lib.traces(path.join(d, 'p'))[0].startsWith(`${os.homedir()}: "`));
 });
 
 test('nothing goes out with a part missing, for another processor, or with a path of the computer that built it', () => {
@@ -36,8 +42,14 @@ test('nothing goes out with a part missing, for another processor, or with a pat
   said(() => pack('linux', { arch: 'x64', program: p, version: '1.0.0' }), /only for --trial/); said(() => options(['--what']), /unknown: --what/); said(() => options(['--arch']), /needs a value/); assert.deepStrictEqual(options(['--arch', 'x64', '--trial']), { beside: [], arch: 'x64', trial: true });
 });
 
-test('the parts are those of the version with Electron, and they are in the repository', () => {
-  for (const p of PARTS.filter((x) => !x.may && !x.make)) assert.ok(fs.existsSync(path.join(ROOT, p.from)), p.from); const was = JSON.parse(text('app', 'package.json')).build; const froms = JSON.stringify(was).match(/"from":"[^"]+"/g).map((s) => s.slice(8, -1).replace(/^\.\.\//, '')); assert.ok(froms.some((f) => f.startsWith('build/computer-helper')), froms.join()); assert.deepStrictEqual([...new Set(PARTS.map((p) => p.part))].sort(), ['engine', 'guides', 'helper', 'licences', 'pictures', 'windows']);
+test('a build for tests, which seals no keys, never lies in a package that goes out, and no other build is taken for one', () => {
+  const d = folder(); const real = program(path.join(d, 'real'), 'mac-arm64'); const tests = program(path.join(d, 'tests'), 'mac-arm64'); fs.appendFileSync(tests, 'swoopdive: a build for tests, not to ship'); const beside = [program(path.join(d, 'swoopdive-speech'), 'mac-arm64')]; const o = { arch: 'arm64', beside, out: path.join(d, 'out') };
+  for (const what of ['mac', 'windows', 'store', 'linux']) for (const trial of [false, true]) said(() => pack(what, { ...o, trial, program: tests }), /is a build for tests: it seals no keys/); said(() => pack('mac', { ...o, program: real, apart: true }), /no build for tests: it would work with the data of the user/); said(() => pack('linux', { ...o, program: tests, apart: true }), /for the Mac/); assert.strictEqual(fs.existsSync(o.out), false);
+  assert.strictEqual(options(['--apart']).apart, true); assert.ok(text('tiny', 'src', 'stage.rs').includes('*b"swoopdive: a build for tests, not to ship"'), 'the words by which it is known stand in the program');
+});
+
+test('the parts are in the repository', () => {
+  for (const p of PARTS.filter((x) => !x.may && !x.make)) assert.ok(fs.existsSync(path.join(ROOT, p.from)), p.from); assert.deepStrictEqual([...new Set(PARTS.map((p) => p.part))].sort(), ['engine', 'guides', 'helper', 'licences', 'pictures', 'windows']);
 });
 
 test('Windows: the installer finds, replaces and removes what the one with Electron has laid', () => {
@@ -48,6 +60,12 @@ test('Windows: the installer finds, replaces and removes what the one with Elect
 });
 /** How electron-builder makes the number out of the id of the app: a UUID of version 5. */
 function guid(id) { const h = require('crypto').createHash('sha1').update(Buffer.from('50e065bc313411e69bab38c9862bdaf3', 'hex')).update(id).digest(); h[6] = (h[6] & 15) | 80; h[8] = (h[8] & 63) | 128; const x = h.toString('hex'); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`; }
+
+test('Windows: the installer never takes the error of an earlier line for one of the line before', () => {
+  const lines = text('tiny', 'pack', 'windows', 'installer.nsi').split('\n').map((l) => l.replace(/\s;.*$/, '').trim()); const sets = /^(?:ReadRegStr|ReadRegDWORD|ExecWait|ExecShell|Exec|File|Delete|RMDir|Rename|CreateShortCut|WriteReg\w+|WriteUninstaller|DeleteReg\w+|CopyFiles|\$\{GetOptions\})\b|^\$\{GetOptions\}/; let asked = 0;
+for (const l of lines) for (const m of l.matchAll(/\$PLUGINSDIR\\([\w-]+\.exe)/g)) assert.ok(!/setup|install|update|patch/i.test(m[1]), `${m[1]}: Windows on ARM asks for an administrator because of this name`);
+  lines.forEach((l, i) => { if (!/^\$\{(?:If|IfNot|AndIf|OrIf)\} \$\{Errors\}/.test(l)) return; asked++; let j = i - 1; while (j >= 0 && lines[j] !== 'ClearErrors') { assert.ok(!/^(?:Section|Function|!macro|SectionEnd|FunctionEnd|!macroend)\b/.test(lines[j]), `line ${i + 1} of installer.nsi asks for an error without ClearErrors before it`); j--; } assert.ok(lines.slice(j, i).some((x) => sets.test(x)), `line ${i + 1}: nothing there can fail`); }); assert.ok(asked >= 4, String(asked));
+});
 
 test('the Store: the next version of the same package, and "I am not a robot" is the user’s part', () => {
   assert.deepStrictEqual(['0.12.4', '0.13.0', '1.0.0'].map(store.number), ['1.12.4.0', '1.13.0.0', '2.0.0.0']); const env = { SWOOPDIVE_STORE_IDENTITY: '1.Swoop', SWOOPDIVE_STORE_PUBLISHER: 'CN=1-2', SWOOPDIVE_STORE_PUBLISHER_NAME: 'A & "B"' }; const m = store.manifest({ version: '0.13.0', arch: 'arm64', env });
@@ -67,9 +85,12 @@ test('Linux: the .deb is the next version of the same package, in the same place
 });
 test('Linux: the AppImage starts the app, or says which line installs what it lacks', { skip: process.platform === 'win32' && 'a shell is needed' }, () => {
   const x = trial('x64'); const { root } = linux.imageTree(x); for (const f of ['AppRun', 'swoopdive.desktop', 'swoopdive.png', '.DirIcon', 'usr/lib/swoopdive/swoopdive']) assert.ok(fs.existsSync(path.join(root, f)), f); assert.match(fs.readFileSync(path.join(root, 'swoopdive.desktop'), 'utf8'), /^X-AppImage-Version=9\.0\.0$/m);
-  // a made-up program that answers the question for its libraries like the system's loader
-  const exe = path.join(root, 'usr/lib/swoopdive/swoopdive'); const put = (lacks) => { fs.writeFileSync(exe, `#!/bin/sh\nif [ -n "$LD_TRACE_LOADED_OBJECTS" ]; then printf '\\tlibc.so.6 => /lib/libc.so.6 (0x1)\\n${lacks ? '\\tlibwebkit2gtk-4.1.so.0 => not found\\n' : ''}'; exit 0; fi\necho "runs $*"\n`); fs.chmodSync(exe, 0o755); }; const go = (...a) => spawnSync('/bin/sh', [path.join(root, 'AppRun'), ...a], { encoding: 'utf8', input: '', env: { PATH: '/usr/bin:/bin' } });
-  put(false); assert.strictEqual(go('--hidden', 'a b').stdout, 'runs --hidden a b\n'); put(true); const r = go('--mcp'); assert.strictEqual(r.status, 127); assert.strictEqual(r.stdout, ''); assert.match(r.stderr, /needs[^]*WebKitGTK 4\.1[^]*Missing: libwebkit2gtk-4\.1\.so\.0/); fs.writeFileSync(path.join(x.out, 'r'), 'other'); said(() => linux.image({ ...x, runtime: path.join(x.out, 'r') }, { root }), /its checksum is another one/); said(() => linux.image(x, { root }), /--runtime is needed/);
+  const exe = path.join(root, 'usr/lib/swoopdive/swoopdive'); const go = (...a) => spawnSync('/bin/sh', [path.join(root, 'AppRun'), ...a], { encoding: 'utf8', input: '', env: { PATH: '/usr/bin:/bin' } }); const PART = 'libswoopdive-made-up.so.1'; let put;
+  if (process.platform === 'linux') { // a real program, and a library that is there or not: the system's own loader answers for a script before anybody reads it
+    const cc = (code, ...a) => { const r = spawnSync('cc', ['-x', 'c', '-', ...a], { encoding: 'utf8', input: code }); assert.strictEqual(r.status, 0, `cc is needed: ${r.error || r.stderr}`); }; const d = folder(); const lib = path.join(d, PART); const build = () => cc('int part(void) { return 0; }', '-shared', '-fPIC', `-Wl,-soname,${PART}`, '-o', lib); build();
+    fs.rmSync(exe, { force: true }); cc('#include <stdio.h>\nint part(void);\nint main(int n, char **a) { printf("runs"); for (int i = 1; i < n; i++) printf(" %s", a[i]); printf("\\n"); return part(); }', '-x', 'none', lib, `-Wl,-rpath,${d}`, '-o', exe); put = (lacks) => { if (lacks) fs.rmSync(lib); else build(); };
+  } else put = (lacks) => { fs.writeFileSync(exe, `#!/bin/sh\nif [ -n "$LD_TRACE_LOADED_OBJECTS" ]; then printf '\\tlibc.so.6 => /lib/libc.so.6 (0x1)\\n${lacks ? `\\t${PART} => not found\\n` : ''}'; exit 0; fi\necho "runs $*"\n`); fs.chmodSync(exe, 0o755); };
+  put(false); assert.strictEqual(go('--hidden', 'a b').stdout, 'runs --hidden a b\n'); put(true); const r = go('--mcp'); assert.strictEqual(r.status, 127); assert.strictEqual(r.stdout, ''); assert.match(r.stderr, /needs[^]*WebKitGTK 4\.1[^]*Missing: libswoopdive-made-up\.so\.1/); fs.writeFileSync(path.join(x.out, 'r'), 'other'); said(() => linux.image({ ...x, runtime: path.join(x.out, 'r') }, { root }), /its checksum is another one/); said(() => linux.image(x, { root }), /--runtime is needed/);
 });
 
 test('the licences of other people’s parts: each text once, and everybody’s own line above it', () => {
@@ -77,7 +98,24 @@ test('the licences of other people’s parts: each text once, and everybody’s 
   assert.deepStrictEqual(g.map((x) => x.who.map((w) => [w.name, ...w.rights].join('|'))), [['a 1.0.0|Copyright (c) 2020 A', 'b 1.0.0|Ann'], ['c 1.0.0|Ann'], ['d 1.0.0 (inner)']]); assert.match(g[0].text, /^The MIT License\n\nPermission is hereby granted/); assert.match(g[1].text, /Its licence is MPL-2\.0/); assert.match(g[2].text, /Copyright \[yyyy\]/); assert.doesNotMatch(licences.page(g), /@/); assert.ok(PARTS.some((x) => x.from === 'tiny/licenses-rust.txt' && !x.may));
 });
 
+test('Mac: the oldest macOS of a program is read in both forms that the linker has for it', () => {
+  assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 12.0\n      sdk 27.2\n   ntools 1\n     tool LD\n  version 27106.1\n'), '12.0'); assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.13\n      sdk 27.2\n'), '10.13'); assert.strictEqual(mac.oldest('x:\n'), '');
+  assert.strictEqual(JSON.parse(text('tiny/tauri.conf.json')).bundle.macOS.minimumSystemVersion, mac.OLDEST, 'Tauri tells it to the linker, whatever build.sh says');
+});
+test('a path of the computer that built it is found in a program, with what stands around it', () => {
+  const f = path.join(folder(), 'p'); fs.writeFileSync(f, Buffer.concat([Buffer.alloc(9), Buffer.from('/home/somebody/.cargo/registry/src/x/part.c'), Buffer.alloc(3)])); const { traces } = require('../lib'); assert.deepStrictEqual(traces(f, ['/home/somebody']), ['/home/somebody: "/home/somebody/.cargo/registry/src/x/part.c"']); assert.deepStrictEqual(traces(f, ['/home/nobody']), []);
+});
+
 test('it stays small: what grows is named, and what is new needs a limit', () => {
   const p = { name: 'x.dmg', bytes: 5e6, installed: 9e6, parts: { engine: 2e6 } }; const l = { 'x.dmg': { bytes: 5.1e6, installed: 9.1e6, parts: { engine: 2.1e6 } } }; assert.deepStrictEqual(sizes.over([p], l), []); assert.match(sizes.over([{ ...p, bytes: 6e6 }], l).join(), /^x\.dmg, to download: 6\.00 MB, and 5\.10 MB is the limit$/); assert.match(sizes.over([{ ...p, parts: { engine: 3e6, chromium: 1e8 } }], l).join('\n'), /engine: 3\.00 MB[^]*chromium has no limit yet/); assert.match(sizes.over([{ ...p, name: 'y' }], l).join(), /y has no limits yet/);
   const f = path.join(folder(), 'l.json'); sizes.write([p], f); assert.deepStrictEqual(sizes.over([p], JSON.parse(fs.readFileSync(f, 'utf8'))), []); assert.match(sizes.table([p]), /5\.00 MB to download/); for (const [n, x] of Object.entries(JSON.parse(text('tiny', 'pack', 'limits.json')))) { assert.ok(x.bytes < 20e6 && x.installed < 40e6, `${n}: the limits are for a small app`); assert.ok(Object.keys(x.parts).length > 4, n); }
+});
+
+test('one summary for everything: a missing file and a job that is not green are said, and the package for the Store is the one of store.yml', () => {
+  const T = require('../together.js'); const came = folder(); const out = folder(); const put = (d, n, x) => { fs.mkdirSync(path.join(came, d), { recursive: true }); fs.writeFileSync(path.join(came, d, n), x); }; const V = '1.2.3'; for (const n of T.FILES(V)) put('tiny-any', n, n); for (const n of T.STORE(V)) { put('tiny-windows-x64', n, 'made-up names'); put('store-package-x64', n, 'real names'); }
+  const at = { status: 'completed', started_at: '2026-12-26T14:00:00Z', completed_at: '2026-12-26T14:01:30Z' }; const good = { ...at, name: 'mac / app', conclusion: 'success', failed: [] }; const bad = { ...at, name: 'windows / hands (windows-2025, x64)', conclusion: 'failure', failed: ['Put in'] }; fs.mkdirSync(path.join(out, 'logs'));
+  fs.writeFileSync(path.join(out, 'logs', T.file(bad.name)), '2026-12-26T14:39:30.1234567Z first: window 900, letters 950 ms\n2026-12-26T14:39:31.1234567Z something else\n2026-12-26T14:39:32.1234567Z FAIL simple commands (3 ms): x\n'); assert.strictEqual(T.file(bad.name), 'windows-hands-windows-2025-x64.txt');
+  let r = T.together(came, out, [good, { name: 'all', status: 'in_progress' }], V); assert.deepStrictEqual(r.wrong, []); assert.match(r.text, /Every job is green/); assert.strictEqual(fs.readFileSync(path.join(out, 'store', T.STORE(V)[0]), 'utf8'), 'real names'); assert.strictEqual(fs.readFileSync(path.join(out, 'SHA256SUMS.txt'), 'utf8').trim().split('\n').length, T.FILES(V).length);
+  assert.strictEqual(T.FILES(V, ['mac', 'win', 'linux']).length, 8); assert.deepStrictEqual(T.FILES(V, ['mac', 'win']).filter((f) => /linux/.test(f)), []); if (!T.SYSTEMS.includes('linux')) assert.deepStrictEqual(T.together(came, out, [good, { ...at, name: 'linux', conclusion: 'skipped' }], V).wrong, []); assert.deepStrictEqual(T.together(came, out, [{ ...at, name: 'mac / hands', conclusion: 'skipped' }], V).wrong, ['mac / hands: skipped']);
+  fs.unlinkSync(path.join(came, 'tiny-any', T.FILES(V)[3])); r = T.together(came, out, [good, bad], V); assert.deepStrictEqual(r.wrong, [`missing: ${T.FILES(V)[3]}`, 'windows / hands (windows-2025, x64): failure (Put in)']); assert.match(r.text, /first: window 900/); assert.match(r.text, /FAIL simple commands/); assert.ok(!/something else/.test(r.text)); assert.ok(!/2026-12-26T14:39/.test(r.text)); assert.ok(fs.existsSync(path.join(out, 'summary.md')));
 });

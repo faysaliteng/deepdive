@@ -9,6 +9,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const firstFile = require('./first-file');
 
 const { LEFT, checksFor } = require('./human-check'); const { MANY, BY_HAND } = require('./marks'); const { partSaid } = require('./wallet-rules');
 const RULES = `You are SwoopDive. You use the user's own computer for them: you see its screen and work with the real mouse and keyboard, in any app and any browser, through the swoopdive tools. Those are your only tools.
@@ -58,12 +59,11 @@ function outcome(said) {
 const goesOn = (said) => /^(?:Step \d+ of .*)?Still going: /.test(said);
 
 /** Where the command line of Claude Code usually is: an app started from the Dock or the Start menu has no shell PATH. */
-function findClaude({ env = process.env, home = os.homedir(), platform = process.platform, exists = (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } } } = {}) {
+function findClaude({ env = process.env, home = os.homedir(), platform = process.platform, exists } = {}) {
   const p = platform === 'win32' ? path.win32 : path.posix;
   const names = platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude'];
   const dirs = [p.join(home, '.local', 'bin'), ...(platform === 'win32' ? [p.join(env.APPDATA || p.join(home, 'AppData', 'Roaming'), 'npm')] : ['/opt/homebrew/bin', '/usr/local/bin', p.join(home, '.claude', 'local'), p.join(home, '.volta', 'bin'), p.join(home, '.npm-global', 'bin'), p.join(home, '.bun', 'bin')]), ...String(env.PATH || env.Path || '').split(p.delimiter)];
-  for (const d of dirs) if (d && p.isAbsolute(d)) for (const n of names) if (exists(p.join(d, n))) return p.join(d, n);
-  return '';
+  const all = [...new Set(dirs)].filter((d) => d && p.isAbsolute(d)).flatMap((d) => names.map((n) => p.join(d, n))); return exists ? all.find(exists) || '' : firstFile(all);
 }
 
 /** Its environment: ours, less what a Claude session around us left there (a nested one would report to that). */
@@ -80,7 +80,7 @@ const pictured = (all) => (all || []).flatMap((p) => [{ type: 'text', text: p.la
 const describe = (s = {}) => ({
   open: () => `open ${s.app || ''}`, type: () => (s.card != null || s.address != null ? `type the ${partSaid(s)}` : s.given === true || s.password ? 'type the password' : `type ${String(s.text || '').length} characters`), key: () => `${s.ms > 0 ? 'hold' : 'press'} ${s.combo || ''}`, wait: () => (s.text || s.gone ? 'wait for the screen' : `wait ${s.ms || 0} ms`),
   scroll: () => `scroll ${s.dy > 0 ? 'down' : 'up'}`, point: () => `point to ${s.name || s.text || ''}`, click: () => `${s.hover ? 'rest on' : s.press > 0 ? 'hold' : 'click'} ${s.name || s.target || `${s.x} ${s.y}`}${s.hold ? ` holding ${s.hold}` : ''}`, drag: () => (s.smooth ? `drag ${s.x} ${s.y} through ${(s.path || []).length + 2} points` : Array.isArray(s.path) && s.path.length ? `drag ${s.x} ${s.y} through ${s.path.length} points` : 'drag'), look: () => 'look', yours: () => 'your turn',
-  react: () => (s.combo ? `react with ${s.combo}` : 'react by itself'), turn: () => 'turn the view',
+  arrange: () => 'arrange the board', react: () => (s.combo ? `react with ${s.combo}` : 'react by itself'), turn: () => 'turn the view',
 }[s.action] || (() => String(s.action || 'step')))().slice(0, 80);
 
 /** What went wrong, for a person. */

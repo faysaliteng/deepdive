@@ -640,7 +640,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   in its old place, with the result, a button for the settings and a cross to close it. Take hold of it anywhere and drag it wherever you like, also while it works; at the next job it is back at the right side. It lies on top of everything, and SwoopDive works
   underneath it: the AI does not see it, and it turns see-through for a moment where SwoopDive clicks below.
   Command+Shift+Space (Ctrl+Shift+Space on Windows) brings it up over any app; you can choose other keys.
-  When you do not use the bar, it turns invisible after three seconds and the mouse goes through it. It is back when the mouse rests at its place, with the shortcut, or when you call it. Beside a job the box is thin glass, and solid under the mouse, when it asks and when it is over. A tick in the settings keeps the bar in sight; under Wayland on Linux it always stays. In the settings you also choose its size, opacity, colours and design, how wide the box is, and whether the box shows everything or only the current step.
+  When nobody uses the bar for a minute, or when you close it, a small round button stays in its place at the edge of the screen; it is whole again when the mouse comes to that, with the shortcut, or when you call it. Beside a job the box is thin glass, and solid under the mouse, when it asks and when it is over. After how long, or never, you choose in *Look and voice*; under Wayland on Linux the bar always stays. There you also choose its size, opacity, colours and design, how wide the box is, and whether the box shows everything or only the current step.
   Instead of the bar you can have only a small round voice button, with a wave as loud as your voice, and beside the work only that button with one line of text, or nothing; a question and an error are always shown in full.
   A click on the name of the AI in the bar shows every AI you have set up, each with its mark; "use DeepSeek" or "switch the model to Opus" does the same, said or written. It counts from the next job on.
   What stops for 3 seconds, and what you want to be asked, shows on a small card at the top of the screen with “Don’t” and “Allow”; with the voice on you can also say it.
@@ -665,9 +665,10 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux).
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
+It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer; the installer fetches it from Microsoft when it is missing. On an older macOS version 0.12.4 is the last one that runs.
 The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. The installer for Windows
-is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
+is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
 
 ```bash
 npm run app
@@ -687,7 +688,7 @@ Get-FileHash $HOME\Downloads\SwoopDive-*.exe
 
 ### On Linux
 
-New in 0.12, and less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors:
+The newest version for Linux is [0.12.4](https://github.com/faysaliteng/swoopdive/releases/tag/v0.12.4); the small version follows. When SwoopDive tells you there that 0.13 is out, that one is for Mac and Windows only: yours stays as it is. It is less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors:
 
 ```bash
 sudo apt install ./SwoopDive-*-linux-*.deb
@@ -1158,6 +1159,9 @@ the app's menu, so that yours is never touched.
 - **What it never guesses.** Which one of several is to be deleted, sent or paid for, when neither you nor the screen says it, and facts about you that are nowhere to be found: it does everything up to there, leaves it open and asks you one short question.
 - **Reflexes.** Some things are too quick for any AI on the other end of a line. For those it writes what to watch for, once, and the computer does the rest: catch what moves, press at the right moment, steer round
   a board, click the same kind of thing each time a new one comes. These react in about 0.05 s.
+- **Boards with one empty place.** In a sliding puzzle, or wherever things in rows can only move into the one empty place, the AI says how they shall stand at the end. Your computer finds the way there and
+  makes each move with a real click, and looks after every one whether the thing has moved. Any board from 2 x 3 to 5 x 5, with numbers, letters or names on it. It never knows by itself which order is the right one: the AI
+  takes that from what you ask for or from the page. If an order cannot be reached, or a piece is missing in it, SwoopDive says so before the first click.
 - **With a live model.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
   something changes); its function calls run the moment they arrive. That needs an **OpenAI Realtime** key (`gpt-realtime-2.1`)
   or a **Gemini Live** key.
@@ -1280,7 +1284,7 @@ native/             the macOS helper (Swift), the Windows helper (C#, compiled o
 bin/swoopdive.js     the CLI demo
 site/               the website, swoopdive.com: `npm run site` puts the version in and writes it to site/dist/
 server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
-app/                the window and the floating bar (Electron); it only calls the package above
+app/                the windows and what is behind them; `tiny/` holds the program around it (Rust, Tauri)
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
 
@@ -1294,7 +1298,7 @@ npm run bench                         # the random test, with your AI; uses the 
 npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.12.4.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.13.0.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.

@@ -1,0 +1,150 @@
+name: SwoopDive without Electron, tried on Windows
+# The Rust app on a real Windows desktop, from its source: it is started, looked at and used (tiny/test/win-try.js). Only for the test branch tiny-win.
+on:
+  push:
+    branches: [tiny-win]
+permissions:
+  contents: read
+concurrency:
+  group: tiny-win-try-${{ github.sha }} # a new push leaves the one before to its end
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+jobs:
+  eyes:
+    # the eyes and hands of the test by themselves, for a Windows machine without Rust
+    if: contains(github.event.head_commit.message, '[eyes]')
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-pc-windows-msvc; cargo build --locked --release --target aarch64-pc-windows-msvc --manifest-path tiny/test/win/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eyes
+          path: tiny/test/win/target/aarch64-pc-windows-msvc/release/wintry.exe
+          retention-days: 3
+  who:
+    # who starts the window of wsl.exe on the ARM machine? First the bare machine, then a console that has nothing to do with SwoopDive, then SwoopDive and its test, with an installer that is there already
+    if: contains(github.event.head_commit.message, '[who]')
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 on
+      - name: 1. The bare machine
+        run: |
+          "phase 1 from $(Get-Date -Format HH:mm:ss)"; Start-Sleep 40; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
+      - name: 2. A console window that is not ours
+        run: |
+          "phase 2 from $(Get-Date -Format HH:mm:ss)"; Start-Process cmd -ArgumentList '/c', 'ping -n 5 127.0.0.1'; Start-Sleep 30; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 say; exit 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-windows-arm64
+          run-id: 51972585672
+          github-token: ${{ github.token }}
+          path: ready
+      - run: cargo build --locked --manifest-path tiny/test/win/Cargo.toml; Get-ChildItem -Recurse ready | ForEach-Object FullName
+      - name: 3. SwoopDive and its test
+        run: |
+          "phase 3 from $(Get-Date -Format HH:mm:ss)"; $env:WIN_MORE = '1'; $env:INSTALLER = (Get-ChildItem -Recurse ready -Filter '*win-arm64.exe' | Select-Object -First 1).FullName; "installer $env:INSTALLER"; node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed; exit 0
+      - if: always()
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 say
+  try:
+    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]')"
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable && rustc -V
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tiny/target
+            tiny/test/win/target
+          key: tiny-win-try-${{ matrix.os }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
+          restore-keys: tiny-win-try-${{ matrix.os }}-
+      - name: The app and the eyes of the test
+        run: |
+          node tiny/build.js
+          cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+          cargo build --locked --release --manifest-path tiny/Cargo.toml --features trial,tauri/custom-protocol
+          ls -l tiny/target/release/*.exe tiny/test/win/target/debug/*.exe
+      - name: Used on the desktop
+        run: |
+          set +e -o pipefail; node tiny/test/win-try.js tiny/target/release/swoopdive.exe tiny/test/win/target/debug/wintry.exe seen 2>&1 | tee tried.txt; e=$?; node tiny/pack/together.js told tried.txt 'Tried, ${{ matrix.os }}'; exit $e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-${{ matrix.os }}
+          path: seen
+          retention-days: 3
+  packed:
+    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]')"
+    # the app as a user gets it: built like a release, put in by its installer, used from outside
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable && rustc -V
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tiny/target
+            tiny/test/win/target
+          key: tiny-win-packed-${{ matrix.arch }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
+          restore-keys: tiny-win-packed-${{ matrix.arch }}-
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: choco install nsis -y --no-progress
+      - name: The app and its installer
+        run: |
+          cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+          bash tiny/pack/build.sh app ${{ matrix.arch }}; b=tiny/built/${{ matrix.arch }}
+          node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
+          ls -l dist-tiny/*.exe
+      - name: What stands on the desktop before SwoopDive has ever been started here
+        shell: powershell
+        run: |
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(wsl|wslhost|wslservice|SwoopDive|WindowsTerminal|SystemPropertiesPerformance)' } | ForEach-Object { "before: $($_.Name) $($_.ProcessId) from $($_.ParentProcessId) since $($_.CreationDate) $($_.CommandLine)" }
+          "before: now $(Get-Date)"
+          exit 0
+      - name: Used on the desktop
+        run: |
+          set +e -o pipefail; export WIN_MORE=1; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed 2>&1 | tee packed.txt; e=$?; node tiny/pack/together.js told packed.txt 'Packed, Windows ${{ matrix.arch }}'; exit $e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-packed-${{ matrix.arch }}
+          path: seen
+          retention-days: 3

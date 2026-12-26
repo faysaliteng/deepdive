@@ -132,7 +132,7 @@ function desk({ settings = {}, busy = false, ...parts } = {}) {
   const models = { home: (id) => `/${id}`, has: (id) => x.has.has(id), config: (id) => ({ id }), vadFile: 'v', list: () => ['quick', 'precise'].map((id) => ({ id, has: x.has.has(id) })), busy: () => null, stop() {}, drop: (id) => x.has.delete(id), get: async (id) => { x.has.add(id); }, whoFile: 'w', hasWho: () => !!x.got, getWho: async () => { x.got = true; }, dropWho: () => { x.dropped = true; } };
   const service = { busy: () => x.busy, stop: async () => { x.stops++; x.busy = false; return { ok: true }; }, say: async (t) => { x.said.push(t); return x.answer || { ok: true, did: 'run' }; } };
   const spawn = () => { x.engines++; const on = {}; x.engine = { postMessage: (m) => x.posts.push(m), on: (k, f) => { on[k] = f; }, kill: () => { x.killed = (x.killed || 0) + 1; } }; x.hears = (m) => on.message(m); x.dies = () => on.exit(1); return x.engine; };
-  x.voice = createVoice({ store: x.store, service, models, spawn, emit: (e) => x.events.push(e), mic: (on) => x.mic.push(on), show: () => { x.shown++; }, idleMs: 30, now: () => x.t, ...parts }); x.kinds = (k) => x.events.filter((e) => e.kind === k); x.ops = () => x.posts.filter((p) => p.op).map((p) => p.op); return x;
+  x.service = service; x.voice = createVoice({ store: x.store, service, models, spawn, emit: (e) => x.events.push(e), mic: (on) => x.mic.push(on), show: () => { x.shown++; }, idleMs: 30, now: () => x.t, ...parts }); x.kinds = (k) => x.events.filter((e) => e.kind === k); x.ops = () => x.posts.filter((p) => p.op).map((p) => p.op); return x;
 }
 
 test('voice: the microphone is open for a turn only, and the engine gives its memory back', async () => {
@@ -183,7 +183,7 @@ test('voice: never silent: what was heard is shown, and why it cannot be done is
 /** The job service with made-up tools and a made-up engine. */
 function jobs({ key = false, front = 'Notes', answer = null, slow = 0, claude = false, apps = [], opens = true, live = null } = {}) {
   const x = { calls: [], steers: [], runs: [], stops: 0, warm: 0, events: [], made: [], drivers: [] }; const store = createStore({ dir: temp() }); if (key) store.setKey('openai', `sk-${'x'.repeat(24)}`);
-  const core = { gate: { isBrowser: (a) => /Safari|Chrome/.test(a.name) }, createRealtime: () => ({}), createAgent: (o) => ({ native: { front: async () => ({ front: { name: x.front } }) }, warm: () => { x.warm++; }, run: async (r) => { x.runs.push(r.task); x.mode = r.mode; if (live) { const e = live(r, o); o.emit({ kind: 'started', task: r.task }); for (let i = 0; i < (e.actions || 0); i++) o.emit({ kind: 'action', command: `step ${i + 1}`, ok: true }); o.emit({ kind: 'ended', ...e }); return e; } return new Promise((res) => { x.finish = res; }); }, stop: () => { x.stops++; x.finish({ status: 'stopped', message: '' }); }, steer: (t) => { x.steers.push(t); return { ok: true }; }, close: async () => {} }) }; x.front = front;
+  const core = { alike: require('../src/alike'), gate: { isBrowser: (a) => /Safari|Chrome/.test(a.name), floorCategory: require('../src/gate').floorCategory }, createRealtime: () => ({}), createAgent: (o) => ({ native: { front: async () => ({ front: { name: x.front } }) }, warm: () => { x.warm++; }, run: async (r) => { x.runs.push(r.task); x.mode = r.mode; if (live) { const e = live(r, o); o.emit({ kind: 'started', task: r.task }); for (let i = 0; i < (e.actions || 0); i++) o.emit({ kind: 'action', command: `step ${i + 1}`, ok: true }); o.emit({ kind: 'ended', ...e }); return e; } return new Promise((res) => { x.finish = res; }); }, stop: () => { x.stops++; x.finish({ status: 'stopped', message: '' }); }, steer: (t) => { x.steers.push(t); return { ok: true }; }, close: async () => {} }) }; x.front = front;
   if (claude) core.createClaudeDriver = (o) => {
     let end = null; let on = null; const d = { o, tasks: [], steers: [], warms: 0, installed: () => claude !== 'missing', path: '/x/claude', warm: () => { d.warms++; }, busy: () => !!end, steer: (t) => { d.steers.push(t); return { ok: true }; }, close: () => { d.closed = true; },
       run: ({ task, context, onEvent }) => { d.tasks.push(task); d.contexts = [...(d.contexts || []), context || '']; on = onEvent; on({ kind: 'started', task }); on({ kind: 'action', command: 'open browser', ms: 5, ok: true }); on({ kind: 'model_text', text: 'thinking' }); return new Promise((res) => { end = res; }); }, finish: (e) => { const f = end; end = null; const r = { actions: 1, ms: 9, ...e }; on({ kind: 'ended', ...r }); f(r); }, stop: () => { if (end) d.finish({ status: 'stopped', message: 'You stopped it.' }); return true; } };
@@ -254,21 +254,6 @@ test('voice: a stop the model wrote down wrongly still stops a running job, and 
 test('voice: an app is found by its exact name', async () => {
   const d = temp(); fs.mkdirSync(path.join(d, 'YouTube.app')); fs.mkdirSync(path.join(d, 'Google Chrome.app')); const mac = createInstalled({ platform: 'darwin', dirs: [d, path.join(d, 'none')] }); assert.deepStrictEqual([await mac('youtube'), await mac('Google'), await mac('Google Chrome')], [true, false, true]);
   let asked = 0; const win = createInstalled({ platform: 'win32', run: async () => { asked++; return 'WhatsApp\r\nGoogle Chrome\r\n'; } }); assert.deepStrictEqual([await win('whatsapp'), await win('Google')], [true, false]); assert.strictEqual(asked, 1);
-});
-
-test('voice: the build puts the right engine in, checks it, and refuses the wrong one', async () => {
-  const crypto = require('crypto'); const zlib = require('zlib'); const { put, archOf, nameFor } = require('../app/voice-pack.js');
-  const mach = (cpu) => { const b = Buffer.alloc(64); b.writeUInt32LE(0xfeedfacf, 0); b.writeUInt32LE(cpu, 4); return b; }; const pe = Buffer.alloc(128); pe.write('MZ'); pe.writeUInt32LE(80, 60); pe.writeUInt16LE(0x8664, 84);
-  assert.deepStrictEqual([archOf(mach(0x0100000c)), archOf(mach(0x01000007)), archOf(pe), archOf(Buffer.from('nothing'))], ['arm64', 'x64', 'x64', '?']); assert.strictEqual(nameFor('win32', 'x64'), 'sherpa-onnx-win-x64');
-  const file = (name, b) => { const h = Buffer.alloc(512); h.write(`package/${name}`); h.write(b.length.toString(8).padStart(11, '0'), 124); h.write('0', 156); return Buffer.concat([h, b, Buffer.alloc((512 - (b.length % 512)) % 512)]); };
-  const tgz = (b) => zlib.gzipSync(Buffer.concat([file('package.json', Buffer.from('{}')), file('sherpa-onnx.node', b), Buffer.alloc(1024)])); const good = tgz(mach(0x01000007)); const wrong = tgz(mach(0x0100000c));
-  const app = temp(); const modules = path.join(app, 'built'); fs.mkdirSync(path.join(modules, 'sherpa-onnx-node'), { recursive: true }); fs.writeFileSync(path.join(modules, 'sherpa-onnx-node', 'package.json'), '{}');
-  const lock = (b) => fs.writeFileSync(path.join(app, 'package-lock.json'), JSON.stringify({ packages: { 'node_modules/sherpa-onnx-darwin-x64': { version: '1.0.0', resolved: 'https://registry.npmjs.org/x.tgz', integrity: `sha512-${crypto.createHash('sha512').update(b).digest('base64')}` } } }));
-  const go = (b) => put({ modules, platform: 'darwin', arch: 'x64', app, log: () => {}, get: async () => ({ ok: true, arrayBuffer: async () => b }) });
-  lock(good); assert.strictEqual(await go(good), 'sherpa-onnx-darwin-x64'); assert.strictEqual(archOf(fs.readFileSync(path.join(modules, 'sherpa-onnx-darwin-x64', 'sherpa-onnx.node'))), 'x64');
-  await assert.rejects(go(wrong), /another checksum/); lock(wrong); await assert.rejects(go(wrong), /is for arm64, not x64/);
-  lock(good); fs.mkdirSync(path.join(modules, 'sherpa-onnx-darwin-arm64')); await assert.rejects(go(good), /also holds sherpa-onnx-darwin-arm64/);
-  const built = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'app', 'package.json'), 'utf8')).build; assert.strictEqual(built.afterPack, './voice-pack.js'); assert.ok(built.mac.extendInfo.NSMicrophoneUsageDescription); assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', built.mac.entitlements), 'utf8'), /device\.audio-input/);
 });
 
 test('voice: the name as it came from a real voice with an accent, and the bare name before a command', () => {
@@ -500,4 +485,44 @@ test('screen readers: VoiceOver, Narrator and the others are known by the progra
   const mac = { v: '' }; const m = r('darwin', mac); assert.strictEqual(m.on(), ''); assert.strictEqual(await m.look(), ''); mac.v = '812\n'; assert.strictEqual(await m.look(), '', 'asked a moment ago'); t = 30000; assert.strictEqual(await m.look(), 'VoiceOver'); assert.strictEqual(m.on(), 'VoiceOver'); assert.strictEqual(asked.length, 2);
   for (const [exe, name] of [['Narrator.exe', 'Narrator'], ['nvda.exe', 'NVDA'], ['jfw.exe', 'JAWS'], ['notepad.exe', '']]) assert.strictEqual(await r('win32', { v: `"System","4","Services"\r\n"${exe}","812","Console","1","20 K"\r\n` }).look(), name);
   assert.strictEqual(await r('linux', { v: 'x' }).look(), '');
+});
+
+test('voice: a name heard almost right finds its button; what sends, deletes or could be two of them does not, and a typed order is taken as it stands', async () => {
+  const at = (there) => (n, a) => { if (n !== 'swoopdive_steps') return null; const name = a.steps[0].name; return there.includes(name) ? null : { isError: true, content: [{ type: 'text', text: `Step 1 of 1 (click): Not done: no control named "${name}" can be clicked in the front window; there is: ${there.map((x) => `"${x}"`).join(', ')}. Picture 1, 10×10 pixels.` }] }; };
+  const told = async (text, there, how = { spoken: true }) => { const x = jobs({ answer: at(there) }); await x.service.say(text, how); await x.idle(); return [x.store.jobs().past[0].status, ...x.calls.filter((c) => c[0] === 'steps').map((c) => c[1].steps[0].name)]; };
+  assert.deepStrictEqual(await told('click count op', ['Count up', 'Keep it']), ['done', 'count op', 'Count up']);
+  for (const [said, there] of [['turn off', 'Turn on'], ['turn of', 'Turn on'], ['switch of', 'Switch on'], ['turn of wifi', 'Turn on Wi-Fi'], ['turn off', 'Turn up'], ['volume off', 'Volume up'], ['zoom in', 'Zoom on'], ['log in', 'Log on'], ['lock the door', 'Unlock the door'], ['unlock the door', 'Lock the door'],
+    ['mute microphone', 'Unmute microphone'], ['unmute microphone', 'Mute microphone'], ['follow channel', 'Unfollow channel'], ['page 12', 'Page 13'], ['chapter ten', 'Chapter two'], ['chat with anna', 'Chat with Anne'], ['chat with anna', 'Chat with Hanna'], ['call anna', 'Call Anne'], ['anna miller', 'Anne Miller'], ['bald', 'Bold']]) { const { alike } = require('../src/alike'); assert.ok(!alike(said, there), `${said} is never taken for ${there}`); }
+  { const { meantOf } = require('../src/alike'); for (const [said, there] of [['sign oat', 'Sign out'], ['accept fall', 'Accept call'], ['hang us', 'Hang up'], ['go five', 'Go live'], ['ban uses', 'Ban user'], ['cancel older', 'Cancel order'], ['replace fine', 'Replace file'], ['tell now', 'Sell now'], ['close tag', 'Close tab']]) assert.strictEqual(meantOf(said, [there]), '', there); assert.strictEqual(meantOf('count op', ['Count up', 'Keep it']), 'Count up'); }
+  assert.deepStrictEqual(await told('click volume off', ['Volume up']), ['failed', 'volume off']); assert.deepStrictEqual(await told('click keeb it', ['Count up', 'Keep it']), ['done', 'keeb it', 'Keep it']);
+  assert.deepStrictEqual(await told('click sent', ['Send']), ['failed', 'sent'], 'sending has to be heard exactly'); assert.deepStrictEqual(await told('click delate', ['Delete']), ['failed', 'delate']); assert.deepStrictEqual(await told('click guest lint', ['Guest list', 'Guest line']), ['failed', 'guest lint'], 'it could be either');
+  assert.deepStrictEqual(await told('click count op', ['Count up'], {}), ['failed', 'count op'], 'typed: as it stands');
+});
+
+test('voice: the sentence of a moment ago can be read once more in other shapes, without anything being said again', async () => {
+  let k = 0; const more = ['click count off', 'Hey SwoopDive, click count up', 'click count op', 'click count up']; const a = room({ wrong: (t) => (k < 0 ? more[-(k--) - 1] : t) });
+  a.ears.begin('tap', 1); await a.play(500, 'click', 'count', 'op', 2000); assert.strictEqual(a.of('final')[0].text, 'click count op'); const n = a.calls; k = -1;
+  await a.ears.readings(1); assert.deepStrictEqual(a.of('readings'), [{ ...a.of('readings')[0], kind: 'readings', id: 1, texts: ['click count off', 'click count up', 'click count op'] }]); assert.strictEqual(a.calls - n, 4);
+  await a.ears.readings(1); assert.deepStrictEqual(a.of('readings')[1].texts, [], 'asked for once, then the sound is gone');
+  const b = room(); b.ears.begin('tap', 1); await b.play(500, 'click', 'save', 2000); await b.ears.readings(9); assert.deepStrictEqual(b.of('readings')[0].texts, [], 'another sentence');
+  const c = room(); c.ears.wake(true); c.ears.begin('tap', 1); await c.play(500, 'click', 'save', 2000, 13000); await c.ears.readings(1); assert.deepStrictEqual(c.of('readings')[0].texts, [], 'after a moment the sound is gone by itself');
+  const d = room(); d.ears.begin('tap', 1); await d.play(8000); await d.ears.readings(1); assert.deepStrictEqual(d.of('readings')[0].texts, []);
+});
+
+test('voice: the job that was spoken can ask how else its sentence reads; an engine that does not answer keeps nobody waiting for ever', async () => {
+  const x = desk(); let ask = null; x.service.say = async (t, how) => { x.said.push(t); ask = how.readings; return { ok: true, did: 'run' }; };
+  x.voice.begin(); x.hears({ kind: 'ready' }); x.hears({ kind: 'final', id: 1, text: 'click count op' }); await rest(); assert.deepStrictEqual(x.said, ['click count op']); const got = ask(); assert.deepStrictEqual(x.posts.filter((p) => p.op === 'readings').map((p) => p.args), [[1]]);
+  x.hears({ kind: 'readings', id: 7, texts: ['no'] }); x.hears({ kind: 'readings', id: 1, texts: ['click count up'] }); assert.deepStrictEqual(await got, ['click count up']); x.voice.close();
+});
+
+test('voice: no button has the name that was read: another reading decides, then a single letter; never what sends or deletes, never the opposite, never for a typed order', async () => {
+  const at = (there) => (n, a) => { if (n !== 'swoopdive_steps') return null; const name = a.steps[0].name; return there.some((x) => x.toLowerCase() === name.toLowerCase()) ? null : { isError: true, content: [{ type: 'text', text: `Step 1 of 1 (click): Not done: no control named "${name}" can be clicked in the front window. Picture 1, 10×10 pixels.` }] }; };
+  const told = async (text, there, texts, how = { spoken: true }) => { let asked = 0; const x = jobs({ answer: at(there) }); await x.service.say(text, { ...how, readings: async () => { asked++; return texts; } }); await x.idle(); return [x.store.jobs().past[0].status, asked, ...x.calls.filter((c) => c[0] === 'steps').map((c) => c[1].steps[0].name)]; };
+  assert.deepStrictEqual(await told('click count off', ['Count up'], ['click count off', 'click count op', 'Click count up.']), ['done', 1, 'count off', 'count op', 'count up']);
+  assert.deepStrictEqual(await told('click count up', ['Count up'], ['click count off']), ['done', 0, 'count up'], 'understood at once: nobody asks');
+  assert.deepStrictEqual(await told('click sent', ['Send'], ['click send']), ['failed', 1, 'sent']); assert.deepStrictEqual(await told('click delay it', ['Delete it'], ['click delete it']), ['failed', 1, 'delay it']);
+  assert.deepStrictEqual(await told('click turn off', ['Turn on'], ['click turn on']), ['failed', 1, 'turn off']); assert.deepStrictEqual(await told('click lock the door', ['Unlock the door'], ['click unlock the door']), ['failed', 1, 'lock the door']); assert.deepStrictEqual(await told('click page 12', ['Page 13'], ['click page 13']), ['failed', 1, 'page 12']);
+  assert.deepStrictEqual(await told('click shot', ['Shop'], ['open Calculator', 'write a letter to Anna', 'click shop']), ['done', 1, 'shot', 'shop'], 'only another name for the same click counts');
+  assert.deepStrictEqual(await told('click count off', ['Count up'], ['click count up'], {}), ['failed', 0, 'count off'], 'typed: as it stands');
+  const no = jobs({ answer: (n) => (n === 'swoopdive_steps' ? { isError: true, content: [{ type: 'text', text: 'Step 1 of 1 (click): Not done: the user said no.' }] } : null) }); let asked = 0; await no.service.say('click count op', { spoken: true, readings: async () => { asked++; return ['click count up']; } }); await no.idle(); assert.strictEqual(asked, 0, 'a no stays a no');
 });

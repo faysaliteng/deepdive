@@ -1,12 +1,14 @@
 name: SwoopDive without Electron, Windows
-# The Rust parts are tested, the app, its installer and the package for the Store are built, for Intel and for ARM. Then a Windows with 0.12.4 from the releases brings itself to the new one with its
-# own updater, back from one that does not start, and it is removed and installed again. Nothing is published, and nothing is signed.
+# The Rust parts are tested, the app, its installer and the package for the Store are built, for Intel and for ARM. Then a Windows with 0.12.4 is brought to the new one by the updater of that
+# version (the installer alone with a made-up 0.12.4, the real app with the published one), back from one that does not start, and it is removed and installed again. Nothing is published, and nothing is signed.
 on:
   push:
-    branches: [tiny, 'tiny-**']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands', '!tiny-app']
   workflow_dispatch:
+  workflow_call: # tiny-release.yml has it done for the branch tiny-app
 permissions:
   contents: read
+  actions: read # the Store's part takes the programs of this very run
 concurrency:
   group: tiny-windows-${{ github.ref }}
   cancel-in-progress: true
@@ -32,6 +34,10 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable && rustc -V
       - name: Every Rust part and its tests
         run: bash tiny/pack/test/crates.sh
+      - name: The voice, from nothing to a sentence that was said and written down
+        run: SPEECH_ROUND="$RUNNER_TEMP/voice" SPEECH_APP="$PWD/tiny/target/debug/examples/app.exe" node --test tiny/crates/speech/test/round.test.js
+        env:
+          NODE_NO_WARNINGS: 1
   update:
     # with a made-up small app: the installer, the updater of 0.12.4 and the way back do not have to wait for the app itself
     strategy:
@@ -57,8 +63,10 @@ jobs:
       - name: 0.12.4 brings itself to the made-up new one, and back
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
-        run: node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --broken trial-9.9.9 --broken-to 9.9.9
+        run: node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --old tiny/built/${{ matrix.arch }}/stand-in.exe --broken trial-9.9.9 --broken-to 9.9.9
   app:
+    # the branch tiny-pack is for the parts and the packages without the app itself
+    if: ${{ github.ref_name != 'tiny-pack' }}
     strategy:
       fail-fast: false
       matrix:
@@ -74,16 +82,21 @@ jobs:
       - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: choco install nsis -y --no-progress
       - run: bash tiny/pack/build.sh app ${{ matrix.arch }}
-      - name: The installer and the package for the Store
-        env:
-          SWOOPDIVE_STORE_IDENTITY: ${{ secrets.SWOOPDIVE_STORE_IDENTITY }}
-          SWOOPDIVE_STORE_PUBLISHER: ${{ secrets.SWOOPDIVE_STORE_PUBLISHER }}
-          SWOOPDIVE_STORE_PUBLISHER_NAME: ${{ secrets.SWOOPDIVE_STORE_PUBLISHER_NAME }}
+      - name: The installer, and a package for the Store with made-up names (store.yml makes the one to upload, out of the same programs)
         run: |
           b=tiny/built/${{ matrix.arch }}; [ -f $b/swoopdive-speech.exe ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
           node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
           node tiny/pack/pack.js store --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe
           (cd dist-tiny && sha256sum *.exe | tee SHA256SUMS-win-${{ matrix.arch }}.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs-windows-${{ matrix.arch }}
+          path: |
+            tiny/built/${{ matrix.arch }}/SwoopDive.exe
+            tiny/built/${{ matrix.arch }}/swoopdive-speech.exe
+            tiny/dist/engine.js
+            tiny/licenses-rust.txt
+          retention-days: 14
       - name: The same app under a number that 0.12.4 takes for a newer one, and a higher one that does not start, for the job "live"
         run: |
           b=tiny/built/${{ matrix.arch }}; bash tiny/pack/build.sh trial ${{ matrix.arch }}
@@ -106,13 +119,21 @@ jobs:
       - name: What they weigh
         run: node tiny/pack/sizes.js --check dist-tiny/sizes-*.json
       - name: The package for the Store, signed on the spot, installed, opened and removed
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.ref_name != 'tiny-app' }} # there store.yml does it with the real names, in the same run
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/pack/test/store.ps1 -Arch ${{ matrix.arch }}
+  store:
+    # the packages to upload, with the names of Partner Center: as soon as the programs are there
+    needs: app
+    if: ${{ !cancelled() && github.ref_name == 'tiny-app' }}
+    uses: ./.github/workflows/store.yml
+    with:
+      run: ${{ github.run_id }}
+    secrets: inherit
   live:
     # 0.12.4 takes the installer for x64 on ARM too, so both installers are on both machines
     needs: app
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.ref_name != 'tiny-pack' }}
     strategy:
       fail-fast: false
       matrix:
@@ -132,4 +153,40 @@ jobs:
       - name: 0.12.4 brings itself to this one, and back from one that does not start
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
-        run: node tiny/pack/test/live.js --to 9.0.0 --packages live/new --real --broken live/broken --broken-to 9.9.9
+        run: node tiny/pack/test/live.js --to 9.0.0 --packages live/new --published --real --broken live/broken --broken-to 9.9.9
+  hands:
+    # the very installer of the job "app", in the hands of a person: put in, opened seven times with a clock beside it, asked with real keys
+    needs: app
+    if: ${{ !cancelled() && github.ref_name != 'tiny-pack' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-windows-${{ matrix.arch }}
+          path: dist-tiny
+      - run: rustup update stable --no-self-update && rustup default stable && cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+      - name: No window of wsl.exe on GitHub's ARM machine
+        if: matrix.arch == 'arm64'
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
+      - name: Put in, opened, asked, and looked at from outside
+        run: |
+          set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'Hands, Windows ${{ matrix.arch }}'; exit $e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-windows-hands-${{ matrix.arch }}
+          path: hands
+          retention-days: 5
