@@ -77,7 +77,7 @@ const mouse = linux && { from: linux.createPointer({ core: CORE }), at() { const
 const free = () => !process.env.WAYLAND_DISPLAY && process.env.XDG_SESSION_TYPE !== 'wayland' && (!linux || (seeThrough && mouse.from.works()));
 const fade = require('./lib/fade').makeFade({
   on: () => store.settings().barFades && free(), seen: () => !!box && !box.isDestroyed() && box.isVisible(),
-  used: () => !['bar', 'voice'].includes(shape) || opened || writes || asked || !!held || picking || service.busy() || service.holds() || !!service.facts() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
+  used: () => !['bar', 'voice'].includes(shape) || !!listed || opened || writes || asked || !!held || picking || service.busy() || service.holds() || !!service.facts() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
   at: () => { const p = mouse ? mouse.at() : screen.getCursorScreenPoint(); const b = box.getBounds(); if (!p) return null; if (shape === 'voice') return spot && looks.onVoice(spot, p, opened) ? p : null; return p.x > b.x + 10 && p.x < b.x + b.width - 10 && p.y > b.y + 10 && p.y < b.y + b.height - 10 ? p : null; },
   show: (away) => { if (box.isDestroyed()) return; solid(); toBoxWindow({ kind: 'away', on: away }); pass(); },
   first: () => { if (store.settings().fadeTold) return 0; store.set({ fadeTold: true }); toBoxWindow({ kind: 'voiceless', text: 'I turn invisible when you do not need me. Rest the mouse here, or use the shortcut, and I am back.' }); return 9000; },
@@ -204,6 +204,12 @@ function showBar(quietly = false) {
   clearTimeout(hiding); fade.use(); asker = 'bar'; const was = shape; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else if (!quietly && shape === 'voice') shape = 'bar';
   if (!box.isVisible()) appear(); else if (was !== shape && [was, shape].includes('voice')) swap(shape); sayShape(); pass(); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
+/** The list of the AIs in the bar (ui/ai-menu.js): it opens where there is room, above the bar or below it, and as long as it is there nothing hides the bar. The voice button has no room for it: there the bar comes for as long (`soon`: and goes again at once). */
+let listed = ''; let cameFrom = null;
+function listAis(on, soon = false) {
+  if (!on) { const b = box.getBounds(); if (cameFrom && listed && cameFrom.shape === shape && cameFrom.x === b.x) set({ ...b, y: listed === 'up' ? cameFrom.y + cameFrom.height - b.height : cameFrom.y }); cameFrom = null; listed = ''; hideSoon(soon ? 300 : 4000); return { ok: true }; } clearTimeout(hiding); fade.use(); if (shape === 'voice' || !box.isVisible()) { full = 'read'; become('bar', true); }
+  const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const over = b.y + b.height - a.y; const under = a.y + a.height - b.y; listed = shape === 'bar' && (!putAt.bar || over > under) ? 'up' : 'down'; cameFrom = { ...b, shape }; const room = Math.max(listed === 'up' ? over : under, Math.min(a.height, looks.list(shape, worn))); return { ok: true, up: listed === 'up', room: Math.min(looks.most(shape, worn), room) };
+}
 /** The + button: the system's own dialog. A running job rests meanwhile, so that nothing it types can land there. */
 let picking = false;
 async function pick(inWindow) {
@@ -255,7 +261,7 @@ const lasts = () => store.settings().floats !== 'none' || !!(service && service.
 function hideSoon(ms) {
   clearTimeout(hiding); if (lasts() && !full && !service.busy() && shape === rest()) return;
   hiding = setTimeout(() => {
-    if (!box.isVisible() || writes || picking || ['job', 'end'].includes(full) || voice.status().listening) return; if (full === 'read' && shape !== 'voice' && fade.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
+    if (!box.isVisible() || writes || picking || listed || ['job', 'end'].includes(full) || voice.status().listening) return; if (full === 'read' && shape !== 'voice' && fade.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
     if (service.busy() || service.facts()) { if (shape !== due() && !(quick && shape === 'bar')) become(due()); } else if (service.holds()) return; else if (!lasts()) hideBar(); else if (shape !== rest()) become(rest());
   }, ms);
 } // a file that lies there waits for its words
@@ -446,20 +452,21 @@ else {
     ipcMain.handle('swoopdive', (e, op, payload) => {
       if (paper && paper.is(e.sender)) return Object.prototype.hasOwnProperty.call(paper.ops, op) ? paper.ops[op](payload || {}) : { ok: false, error: 'not allowed' }; // the card answers its question, and nothing else
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'near', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'schedule', 'facts', 'saveFacts', 'unnote'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (float && !['fit', 'near', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'schedule', 'facts', 'saveFacts', 'unnote', 'ai'].includes(op)) return { ok: false, error: 'not allowed' };
       if (float && ['watch', 'standby'].includes(op) && !['ok', 'help', 'stop', 'state'].includes(payload && payload.action)) return { ok: false, error: 'not allowed' }; // it answers and ends, the setting up is in the window
       if (float && op === 'schedule') { const { action, n } = payload || {}; if (action === 'state') return service.call('schedule', { action }).then((r) => ({ ok: r.ok, show: r.show })); return ['cancel', 'later', 'now', 'leave'].includes(action) ? service.call('schedule', { action, n }) : { ok: false, error: 'not allowed' }; }
       if (['run', 'tell', 'yes', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar'; if (float && ['tell', 'yes'].includes(op) && full !== 'job') { full = ''; hideSoon(15000); }
       if (float) {
-        if (op === 'window') { if (writes) write(false, true); showWindow(); if (payload && ['standby', 'emergency', 'schedule', 'look-voice'].includes(payload.page)) win.webContents.send('event', { kind: 'goto', page: payload.page }); return { ok: true }; }
+        if (op === 'window') { if (writes) write(false, true); showWindow(); if (payload && ['standby', 'emergency', 'schedule', 'look-voice', 'ai'].includes(payload.page)) win.webContents.send('event', { kind: 'goto', page: payload.page, at: String(payload.at || '').slice(0, 80) }); return { ok: true }; }
         if (op === 'settings') { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page: 'settings' }); return { ok: true }; }
         if (op === 'sends') return service.call('set', { sends: payload && payload.how === 'auto' ? 'auto' : 'ask' }); // the one setting it may change
         if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); return { ok: true }; } // it never listens on unseen; the list is in the history
+        if (op === 'near' && payload && 'list' in payload) return listAis(!!payload.list, !!payload.soon);
         if (op === 'near') { if (payload && 'text' in payload) aired = !!payload.text; else if (payload && payload.open && shape === 'voice') opens(true); else if (payload && payload.read && shape === 'voice') { full = 'read'; become('bar', true); hideSoon(20000); } else reach(); return { ok: true }; } // the mouse moves over the voice button's window; a text is there beside it; the button was clicked while it works; the whole answer is wanted
         if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
         if (op === 'fit' && shape === 'voice') return { ok: true }; // always the same size
-        if (op === 'fit') { const wants = Math.round(Number(payload && payload.height)) || 132; const only = shape === 'box' && Date.now() > loose && Math.abs(box.getBounds().width - spotFor('box').width) < 2 && !(worn.boxShows === 'step' && wants < tall - 24); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place; the small box with one step gets small again when a question or the field is gone */ const h = Math.max(56, Math.min(looks.most(shape, worn), screen.getDisplayMatching(box.getBounds()).workArea.height, wants), only ? tall : 0); if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
+        if (op === 'fit') { const wants = Math.round(Number(payload && payload.height)) || 132; const only = shape === 'box' && Date.now() > loose && Math.abs(box.getBounds().width - spotFor('box').width) < 2 && !(worn.boxShows === 'step' && wants < tall - 24); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place; the small box with one step gets small again when a question or the field is gone */ const h = Math.max(56, Math.min(looks.most(shape, worn), screen.getDisplayMatching(box.getBounds()).workArea.height, wants), only ? tall : 0); if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && (!putAt.bar || listed === 'up'); tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
       if (op === 'showCard') return showCard();
       if (op === 'tryLook') { dress(store.check(Object.fromEntries(looks.KEYS.filter((k) => payload && payload[k] !== undefined).map((k) => [k, payload[k]])))); return { ok: true }; } // a slider moves: seen at once, kept when it is let go

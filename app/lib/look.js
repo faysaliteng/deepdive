@@ -18,6 +18,8 @@ const lookOf = (s) => Object.fromEntries(KEYS.map((k) => [k, s && s[k] !== undef
 const scale = (shape, s) => (shape === 'ask' ? 1 : lookOf(s).barSize / 100);
 const width = (shape, s) => (shape === 'ask' ? ASK : Math.round((shape === 'box' ? BOX[lookOf(s).boxWide] : shape === 'voice' ? VOICE.button + 2 * VOICE.room + VOICE.text : BAR) * scale(shape, s)));
 /** The tallest it may become; the screen counts besides. */
+/** The least height for the bar with the list of the AIs open: where neither side has that much, the bar gives way for as long as the list is there. */
+const list = (shape, s) => Math.round(430 * scale(shape, s));
 const most = (shape, s) => (shape === 'ask' ? 4000 : Math.round((shape === 'box' ? 770 : 680) * scale(shape, s)));
 /** The height by which the box stands in the middle: that of a full list, or of the small box with one step. So its top stays where it is while it grows. */
 const middle = (s) => Math.round((lookOf(s).boxShows === 'step' ? 150 : 560) * scale('box', s));
@@ -32,4 +34,4 @@ function voiceSpot(s, a, at = null) {
 }
 /** Is the mouse on the button, or, while the small buttons are there, on their column? */
 const onVoice = (spot, p, open = false) => (open ? Math.abs(p.x - spot.x) <= spot.r && p.y >= spot.window.y && p.y <= spot.window.y + spot.window.height : Math.hypot(p.x - spot.x, p.y - spot.y) <= (spot.r * VOICE.button) / (VOICE.button + 2 * VOICE.room) + 2);
-module.exports = { LOOK, KEYS, CHOICES, RANGE, GROUND, lookOf, scale, width, most, middle, VOICE, voiceSpot, onVoice };
+module.exports = { LOOK, KEYS, CHOICES, RANGE, GROUND, lookOf, scale, width, most, list, middle, VOICE, voiceSpot, onVoice };

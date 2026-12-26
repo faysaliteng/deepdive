@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="brands.css">
 <script src="wear.js"></script>
 </head>
 <body>
@@ -407,7 +408,7 @@
     <div class="tabs" role="tablist" aria-label="General"><button role="tab" id="tab-general-basics" data-page="general-basics" aria-controls="general-basics">Basics</button><button role="tab" id="tab-history" data-words="past jobs, earlier, keep, clear" data-page="history" aria-controls="history">History</button><button role="tab" id="tab-rawlog" data-words="log, protocol, steps, export, download, errors" data-page="rawlog" aria-controls="rawlog">Log</button><button role="tab" id="tab-updates" data-words="version, new, install, upgrade" data-page="updates" aria-controls="updates">Updates</button></div>
     <div id="general-basics" role="tabpanel" aria-labelledby="tab-general-basics" hidden>
       <div class="card sets">
-        <div class="set" data-words="fast, slow, speed, quick, model"><label><span>Pace</span><select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p class="more" hidden>“Careful” takes smaller steps. With Claude Code it also takes the model Opus, “Balanced” takes Sonnet, and “Fast” takes Haiku.</p></div>
+        <div class="set" data-words="fast, slow, speed, quick, model"><label><span>Pace</span><select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p class="more" hidden>“Careful” takes smaller steps. With Claude Code the pace also chooses the model: “Fast” takes Haiku, the quickest; “Balanced” takes Sonnet, quick and good; “Careful” takes Opus, for hard jobs.</p></div>
         <div class="set" data-words="pointer, cursor, background"><label><span>Mouse</span><select id="mode"><option value="drive">Its own pointer, beside your mouse</option><option value="background">In the background, where the app allows it</option></select></label><p class="more" hidden>With its own pointer your mouse stays free. In the background is only for an AI with live video: it works in its app behind your window. Not every app takes that, and a page in Safari does not: what is typed or clicked there does not arrive. Every other AI, Claude Code too, works with its own pointer, and so do simple commands like “click Send” and other programs that use SwoopDive.</p></div>
         <div class="set" data-words="sleep, screen, display, energy, battery"><label><span>Keep this computer awake</span><select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label><p class="more" id="awake-how" hidden></p></div>
         <div class="set" id="login-row" data-words="start, login, autostart, startup, boot"><label class="tick"><input type="checkbox" id="openAtLogin"> Open SwoopDive when I sign in</label><p class="more" hidden>It waits quietly in the menu bar or beside the clock. Your plans need it: they are only carried out while SwoopDive is open.</p></div>
@@ -474,6 +475,7 @@
 <div id="note" role="status" dir="auto" hidden></div>
 <script src="files.js"></script>
 <script src="picker.js"></script>
+<script src="brands.js"></script>
 <script src="app.js"></script>
 <script src="absent.js"></script>
 <script src="log.js"></script>
