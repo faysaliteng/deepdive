@@ -64,6 +64,14 @@ test('a job listens: as long as nothing is made ready, the AI is reminded with a
   assert.strictEqual(seen(await go('click Play\nwhen green 320 410 always: click 320 410\nlisten\n', 'Listen to the voice and click the lamp whenever it is green')), 0, 'a line for the screen');
 });
 
+test('a job listens: a line for a word does not stand for what is to be done by sight; that is asked for once, and a colour that comes and goes is still told', async (t) => {
+  const go = async (first, screens) => { const x = made([first, ...Array(8).fill('listen\n')], { news: true }); const run = x.run('Listen to the voice, click Halt when it says halt, and press space whenever a parcel is at the door'); t.after(async () => { x.stop(); await run; }); await until(() => x.ear && x.done.includes('Play'), 'play'); await rest(60); for (let i = 0; i < screens.length; i++) { x.changes(screens[i]); await until(() => x.asked.length >= i + 2, `screen ${i}`); await rest(60); } return x; };
+  const plain = [1, 2, 3].map((i) => `Screen ${10 + i}, all of it:\n"Parcel ${i}" heading 5,5`); const seen = (x) => x.asked.filter((a) => /only words are made ready for so far/.test(a)).length;
+  const x = await go('click Play\nwhen heard halt: click Halt\nlisten\n', plain); assert.strictEqual(seen(x), 1, 'once, not with every screen'); assert.match(x.asked[1], /Parcel 1/); assert.match(x.asked[1], /only words are made ready for so far/);
+  assert.strictEqual(seen(await go('click Play\nwhen heard halt: click Halt\nwhen change 320 410 always: key space\nlisten\n', plain)), 0, 'the screen is watched already'); assert.strictEqual(seen(await go('click Play\nlisten\n', plain)), 0, 'nothing at all is ready: the other reminder');
+  const y = await go('click Play\nwhen heard halt: click Halt\nlisten\n', ['Screen 11, all of it:\nMeanwhile at 320,410, oldest first: orange 0.9 s, gray 1.4 s, orange 0.9 s; now gray']); assert.match(y.asked[1], /Orange came up 2 times/);
+});
+
 test('a job listens: a line that is refused is told with its reason at once, also when the AI wants to listen on; the same line again is not told twice', async () => {
   const no = 'when dark blue 300 200 always: key enter'; const x = made([`${no}\nlisten\n`, 'when dark blue 300 200 always: click 300 200\nlisten\n', 'done Next | Done.']); const run = x.run('Listen to the voice and answer each card'); await until(() => x.asked.length === 2, 'told at once, though nobody spoke');
   assert.match(x.asked[1], /Left out, no action: when dark blue 300 200 always: key enter \(the key enter is never pressed in advance/); await until(() => x.armed.size === 1, 'the line in its place'); await rest(40); assert.strictEqual(x.asked.length, 2, 'then it listens'); x.said('Go on.'); await run;
