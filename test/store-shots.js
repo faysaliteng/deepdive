@@ -56,10 +56,10 @@ Get-Process CalculatorApp, Calculator, Notepad, ApplicationFrameHost -ErrorActio
   const job = async (steps) => { const r = await tools.call('swoopdive_start', { task: 'use SwoopDive', app: 'SwoopDive', steps }); await tools.call('swoopdive_stop', {}); if (r.isError) console.log(say(r).slice(0, 300)); await sleep(1500); };
   await place('SwoopDive', 16, 24, 1400, 950); await sleep(1500);
   await job([{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'Open the calendar and put the dentist on Friday at 10' }]); await shot('job');
-  await job([{ action: 'click', name: 'AI and keys' }]); await shot('ai');
-  await job([{ action: 'click', name: 'Settings' }]); await shot('settings');
-  await job([{ action: 'click', name: 'History' }]); await shot('history');
-  await job([{ action: 'click', name: 'Settings' }, { action: 'wait', ms: 500 }, { action: 'scroll', dy: 30 }, { action: 'wait', ms: 500 }, { action: 'click', name: 'Take it back' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'Job' }]); await shot('asks');
+  await job([{ action: 'click', name: 'AI' }]); await shot('ai');
+  await job([{ action: 'click', name: 'Permissions' }]); await shot('settings');
+  await job([{ action: 'click', name: 'General' }, { action: 'wait', ms: 500 }, { action: 'click', name: 'History' }]); await shot('history');
+  await job([{ action: 'click', name: 'Permissions' }, { action: 'wait', ms: 500 }, { action: 'scroll', dy: 30 }, { action: 'wait', ms: 500 }, { action: 'click', name: 'Take it back' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'Job' }]); await shot('asks');
   await tools.close(); cover.kill(); await ps('Get-Process SwoopDive -ErrorAction SilentlyContinue | Stop-Process -Force');
 }
 
