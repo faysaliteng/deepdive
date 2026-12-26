@@ -28,6 +28,11 @@ test('a page that tells nothing of itself: the words read in the picture count, 
   await goes('click', { x: 500, y: 400 }, o); let n = 0; const pc = page({ controls: [], words: async () => { n++; return [{ text: 'Score 12', x: 10, y: 10, w: 60, h: 20 }]; } }); await pc.begin('play the game'); for (let i = 0; i < 6; i++) await pc.do('click', { x: 300 + i * 20, y: 300 }); assert.strictEqual(pc.clicks(), 6); assert.ok(n < 3, `a game is not read again before every click (${n})`); await pc.end();
 });
 
+test('hands that find their places themselves have none beforehand: a game goes on', async () => {
+  let started = 0; const react = { start: async () => { started++; return { ok: true }; }, status: async () => ({ ok: true, on: false, done: 1, spots: [[100, 100]] }), stop: async () => ({ ok: true, on: false, done: 1 }) };
+  const pc = page({ controls: [JOIN], words: async () => [], native: { react } }); await pc.begin('Click the circles as they come'); for (const color of ['blue', 'red']) { const r = await pc.do('react', { color, times: 1, ms: 200 }); assert.doesNotMatch(String(r.reason || r.note || ''), /Cannot read/); assert.ok(r.ok, JSON.stringify(r)); } assert.strictEqual(started, 2); await pc.end();
+});
+
 test('a box without a name is what the words beside it say', async () => {
   const text = (label, x, y, w) => ({ kind: 'text', role: 'AXStaticText', label, value: label, x, y, w, h: 20, page: true }); const box = (x, y) => ({ kind: 'checkbox', role: 'AXCheckBox', label: '', value: '0', x, y, w: 16, h: 16, page: true });
   const controls = [box(60, 200), text('Newsletter', 120, 200, 90), box(260, 200), text('I am not a robot', 350, 200, 140)]; const hits = controls.filter((c) => c.kind === 'checkbox').map((c) => ({ ...c, label: '0' }));
