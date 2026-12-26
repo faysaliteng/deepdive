@@ -10,12 +10,13 @@ const MAX = 20; // steps in one line
 const KEYS = {
   enter: 'return', eingabe: 'return', eingabetaste: 'return', entree: 'return', intro: 'return', invio: 'return', esc: 'escape', echap: 'escape', del: 'delete', entf: 'delete', suppr: 'delete', supr: 'delete', canc: 'delete',
   'page up': 'pageup', 'page down': 'pagedown', spacebar: 'space', 'space bar': 'space', leertaste: 'space', espace: 'space', espacio: 'space', espaco: 'space', spazio: 'space', tabulator: 'tab', 'back space': 'backspace',
+  'volume up': 'volumeup', 'volume down': 'volumedown', 'play pause': 'playpause', 'next track': 'nexttrack', 'previous track': 'previoustrack',
   'up arrow': 'up', 'arrow up': 'up', 'pfeil nach oben': 'up', 'pfeil hoch': 'up', 'fleche haut': 'up', 'fleche du haut': 'up', 'flecha arriba': 'up', 'seta para cima': 'up', 'freccia su': 'up',
   'down arrow': 'down', 'arrow down': 'down', 'pfeil nach unten': 'down', 'pfeil runter': 'down', 'fleche bas': 'down', 'fleche du bas': 'down', 'flecha abajo': 'down', 'seta para baixo': 'down', 'freccia giu': 'down',
   'left arrow': 'left', 'arrow left': 'left', 'pfeil nach links': 'left', 'fleche gauche': 'left', 'flecha izquierda': 'left', 'seta para a esquerda': 'left', 'freccia sinistra': 'left',
   'right arrow': 'right', 'arrow right': 'right', 'pfeil nach rechts': 'right', 'fleche droite': 'right', 'flecha derecha': 'right', 'seta para a direita': 'right', 'freccia destra': 'right',
 };
-const NAMED = /^(return|escape|delete|backspace|tab|space|up|down|left|right|home|end|pageup|pagedown|f([1-9]|1[0-2])|[a-z0-9])$/;
+const NAMED = /^(return|escape|delete|backspace|tab|space|up|down|left|right|home|end|pageup|pagedown|volumeup|volumedown|mute|playpause|nexttrack|previoustrack|f([1-9]|1[0-2])|[a-z0-9])$/;
 const MOD = { cmd: 'cmd', command: 'cmd', ctrl: 'ctrl', control: 'ctrl', strg: 'ctrl', steuerung: 'ctrl', controle: 'ctrl', alt: 'alt', option: 'alt', shift: 'shift', umschalt: 'shift', maj: 'shift', mayus: 'shift', maiusc: 'shift' };
 const NUM = {};
 [['one', 'ein', 'une', 'una', 'uma'], ['two', 'zwei', 'deux', 'dos', 'duas', 'due'], ['three', 'drei', 'trois', 'tres', 'tre'], ['four', 'vier', 'quatre', 'cuatro', 'quatro', 'quattro'], ['five', 'funf', 'cinq', 'cinco', 'cinque'], ['six', 'sechs', 'seis', 'sei'], ['seven', 'sieben', 'sept', 'siete', 'sete', 'sette'], ['eight', 'acht', 'huit', 'ocho', 'oito', 'otto'], ['nine', 'neun', 'neuf', 'nueve', 'nove'], ['ten', 'zehn', 'dix', 'diez', 'dez', 'dieci'], ['eleven'], ['twelve']].forEach((l, i) => l.forEach((w) => { NUM[w] = i + 1; }));
@@ -57,6 +58,16 @@ const AGAIN = /^(?:(?:do (?:that|it|this) )?(?:again|once more|one more time)|sa
 const DOWN = /^(?:scroll(?: further| more)? down|(?:scroll(?:e|en)? )(?:weiter )?(?:nach )?(?:unten|runter)|(?:nach )?(?:unten|runter) scrollen|nach unten|(?:fais )?defile[rz]? vers le bas|descends|(?:desplaza(?:te|r)? |scroll )(?:hacia |para )?abajo|baja(?:r)?|(?:rola(?:r)? |role )(?:para )?baixo|desce(?:r)?|(?:scorri |scorrere |scrolla )(?:verso il basso|in (?:giu|basso)|giu))$/;
 const UP = /^(?:scroll(?: further| more)? up|(?:scroll(?:e|en)? )(?:weiter )?(?:nach )?(?:oben|hoch)|(?:nach )?(?:oben|hoch) scrollen|nach oben|(?:fais )?defile[rz]? vers le haut|remonte|(?:desplaza(?:te|r)? |scroll )(?:hacia |para )?arriba|sube|subir|(?:rola(?:r)? |role )(?:para )?cima|sobe|(?:scorri |scorrere |scrolla )(?:verso l'alto|in (?:su|alto)|su))$/;
 const LITTLE = / ?\b(?:a (?:little )?bit|a little|slightly|ein (?:bisschen|wenig|stuck)|etwas|un peu|un poco|un poquito|um pouco|um pouquinho|un po')(?= |$)/;
+/** Sound and music: [key, how often on a Mac (a sixteenth a time), how often elsewhere (2 % a time), how people say it]. The keys of the keyboard, so they reach whatever plays. "Pause" alone is not here: it can mean SwoopDive itself. */
+const THE = String.raw`(?:the |my |this |die |das |den |la |le |les |el |a |o |il |l')?`; const NOISE = String.raw`(?:volume|sound|music|song|track|video|audio|lautstarke|ton|musik|lied|son|volumen|sonido|musica|cancion|som|brano|canzone|suono)`;
+const SOUND = [
+  ['volumeup', 2, 5, `(?:turn |put )?${THE}volume up|(?:turn|make) (?:it|${THE}${NOISE}) (?:up|louder)|turn up ${THE}${NOISE}|(?:a (?:bit|little) )?louder|(?:mach(?:e)? )?(?:es |${THE}${NOISE} )?(?:etwas )?lauter|(?:mets |monte )?${THE}(?:son )?(?:un peu )?plus fort|monte ${THE}(?:son|volume)|(?:sube|subir) ${THE}(?:volumen|musica|sonido)|mas alto|(?:aumenta|aumente|aumentar) ${THE}(?:volume|som|musica)|mais alto|(?:alza|alzare) ${THE}(?:volume|musica)|piu forte`],
+  ['volumedown', 2, 5, `(?:turn |put )?${THE}volume down|(?:turn|make) (?:it|${THE}${NOISE}) (?:down|quieter|softer)|turn down ${THE}${NOISE}|(?:a (?:bit|little) )?quieter|(?:mach(?:e)? )?(?:es |${THE}${NOISE} )?(?:etwas )?leiser|baisse ${THE}(?:son|volume|musique)|moins fort|(?:baja|bajar) ${THE}(?:volumen|musica|sonido)|mas bajo|(?:diminui|diminua|abaixa|abaixe) ${THE}(?:volume|som|musica)|mais baixo|(?:abbassa|abbassare) ${THE}(?:volume|musica)|piu piano`],
+  ['mute', 1, 1, `(?:un)?mute(?: (?:it|${THE}(?:${NOISE}|computer|speakers?)))?|(?:turn )?(?:the )?sound (?:on|off)|turn (?:on|off) the sound|(?:schalte? )?(?:den )?ton (?:aus|an|ein)|(?:schalte )?stumm(?:schalten)?|coupe le son|(?:remets|remettre) le son|silencia(?:r)?(?: el sonido)?|quita el sonido|(?:tira|tirar|corta) o som|(?:togli|disattiva) l'audio`],
+  ['playpause', 1, 1, `(?:pause|resume|continue) (?:the |my |this )?(?:music|song|track|video|playback|podcast)|(?:musik|lied|video|das video|die musik) (?:anhalten|pausieren|fortsetzen|weiter)|(?:mets|mettre) (?:la musique|la video|la chanson) en pause|pausa la (?:musica|cancion|canzone)|pausa(?:r)? (?:a musica|o video|el video|il video)`],
+  ['nexttrack', 1, 1, `(?:play |go to )?(?:the )?next (?:song|track)|skip (?:this |the )?(?:song|track)|(?:nachstes|nachster) (?:lied|song|titel)|(?:chanson|piste|morceau) suivante?|(?:siguiente cancion|cancion siguiente)|proxima (?:musica|faixa)|(?:prossima canzone|prossimo brano|canzone successiva)`],
+  ['previoustrack', 1, 1, `(?:play |go to )?(?:the )?previous (?:song|track)|(?:voriges|vorheriges|letztes) (?:lied)|(?:chanson|piste) precedente|(?:cancion anterior|anterior cancion)|musica anterior|canzone precedente`],
+].map(([k, m, w, say]) => [k, m, w, new RegExp(`^(?:${say})$`)]);
 const LOT = / ?\b(?:a lot|very far|far|much|viel|weit|beaucoup|mucho|muito|molto)(?= |$)/;
 const PLEASE = "(?:please|bitte|por favor|s'il (?:te|vous) pla[iî]t|per favore|per piacere)";
 const THANKS = new RegExp(`[,\\s]+${PLEASE}$`, 'i');
@@ -99,9 +110,10 @@ function one(part, platform) {
   // Several times: only for keys and scrolling, never for words.
   if ((m = /^(.+?),? (?:(\d{1,2}|\p{L}+) ?(?:times|mal|fois|veces|vezes|volte)|(twice|thrice))$/iu.exec(t))) {
     const n = m[3] ? (/^tw/i.test(m[3]) ? 2 : 3) : Number(m[2]) || NUM[fold(m[2])]; const r = n >= 1 && n <= MAX ? one(m[1], platform) : null;
-    if (r && r.steps.length === 1 && ['key', 'scroll'].includes(r.steps[0].action)) return { steps: Array.from({ length: n }, () => ({ ...r.steps[0] })) };
+    if (r && r.steps.every((x) => ['key', 'scroll'].includes(x.action) && x.combo === r.steps[0].combo)) return { steps: Array.from({ length: n }, () => r.steps.map((x) => ({ ...x }))).flat() };
     return null;
   }
+  for (const [combo, onMac, elsewhere, say] of SOUND) if (say.test(f)) return { steps: Array.from({ length: mac ? onMac : elsewhere }, () => ({ action: 'key', combo })) };
   for (const c of T) if (c.say.test(f)) return { steps: [{ action: 'key', combo: mac ? c.m : c.w, ...(c.elsewhere ? { elsewhere: c.elsewhere[mac ? 0 : 1] } : {}) }] };
   const s = f.replace(LITTLE, '').replace(LOT, '').trim(); const down = DOWN.test(s);
   if (down || UP.test(s)) return { steps: [{ action: 'scroll', dy: (down ? 1 : -1) * (LITTLE.test(f) ? 5 : LOT.test(f) ? 60 : 15) }] };

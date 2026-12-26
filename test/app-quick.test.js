@@ -98,3 +98,11 @@ test('quick: an order for later is a plan, not an app of that name; a word said 
   const app = (line) => parse(line, 'darwin')[0].app;
   for (const [line, name] of [['open open Safari', 'Safari'], ['open Spotify now', 'Spotify'], ['open Day One', 'Day One'], ['open Two Dots', 'Two Dots'], ['open Monday', 'Monday'], ['open Studio 5000', 'Studio 5000'], ['öffne öffne Spotify', 'Spotify']]) assert.strictEqual(app(line), name, line);
 });
+
+test('quick: sound and music go by the keys of the keyboard, without an AI', () => {
+  const keys = (line, os = 'darwin') => { const p = parse(line, os); return p && p.map((s) => s.combo); };
+  for (const [key, mac, win, lines] of [['volumeup', 2, 5, ['Louder.', 'turn it up please', 'volume up', 'make it louder', 'lauter', 'plus fort', 'sube el volumen']], ['volumedown', 2, 5, ['quieter', 'turn the volume down', 'mach die Musik leiser', 'baisse le son', 'abbassa il volume']], ['mute', 1, 1, ['mute', 'unmute', 'mute the computer', 'turn off the sound', 'press mute']], ['playpause', 1, 1, ['pause the music', 'resume the video']], ['nexttrack', 1, 1, ['next song', 'skip this track', 'nächstes Lied', 'próxima música']], ['previoustrack', 1, 1, ['previous song']]])
+    for (const line of lines) { assert.deepStrictEqual(keys(line), Array(mac).fill(key), line); assert.deepStrictEqual(keys(line, 'win32'), Array(win).fill(key), line); }
+  assert.strictEqual(keys('volume up three times').length, 6); assert.deepStrictEqual(keys('press volume up'), ['volumeup']);
+  for (const line of ['pause', 'mute me', 'mute the microphone', 'mute Anna', 'play some jazz', "don't turn it up", 'turn up the brightness', 'turn the lights up', 'next', 'next slide', 'make the text louder', 'volume to 30', 'turn it off']) assert.strictEqual(parse(line, 'darwin'), null, line);
+});
