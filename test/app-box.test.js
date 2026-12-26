@@ -12,9 +12,9 @@ test('box: one floating thing with a place to write, a microphone, the next move
 });
 
 test('box: it goes to the right when a job begins and back when it is over; it stays on the screen when the app steps aside, and does not bring the window back', () => {
-  const t = part('function toBox(e)', '/** What floats over'); assert.match(t, /'started' && !e\.quick\) \|\| e\.kind === 'switched'\) become\('box'\)/); assert.match(t, /'ended'\).*become\('bar'\)/);
+  const t = part('function toBox(e)', '/** What floats over'); assert.match(t, /'started' && !e\.quick\) \|\| e\.kind === 'switched'\) become\(service\.facts\(\) \? due\(\) : floats\.works\(worn, free\(\)\)\)/); assert.match(t, /'ended'\).*become\(full \|\| shape === 'bar' \? 'bar' : [^;]*rest\(\), !!full\)/); assert.deepStrictEqual([require('../app/lib/floats').works({ beside: 'box' }), require('../app/lib/floats').rests({ floats: 'bar' })], ['box', 'bar']);
   const f = part('async function away()', 'function back()'); assert.ok(f.indexOf('win.hide()') > 0 && f.indexOf('win.hide()') < f.indexOf('await handBack()'), 'the window by itself first: showing the bar again would bring it back'); assert.match(part('async function handBack()', 'async function away()'), /app\.isActive\(\)[^\n]*app\.hide\(\);[^\n]*app\.isHidden\(\)[^\n]*box\.showInactive\(\)/, 'macOS hides the app a moment later: that is waited for');
-  assert.match(part('function become(kind)', 'async function write(on'), /^[^/]*if \(kind === 'box' && was !== kind\) putAt\.box = null; toBoxWindow\(\{ kind: 'shape', shape: kind \}\);/m, 'where it was dragged to counts for that job, and the page is told its new shape');
+  assert.match(part('function become(kind', 'async function write(on'), /^[^/]*if \(shape === 'box' && was !== shape\) putAt\.box = null;[^/]* sayShape\(\);/m, 'where it was dragged to counts for that job, and the page is told its new shape');
 });
 
 test('box: on Windows another window that comes to lie over it does not stay there; while the user writes, their letters are left alone', () => {
