@@ -25,6 +25,7 @@
   <button data-page="standby">Standby<i class="dot" id="standby-dot" role="img" aria-label="It is on" title="It is on" hidden></i></button>
   <button data-page="emergency">Emergency<i class="dot" id="emergency-dot" role="img" aria-label="It is on" title="It is on" hidden></i></button>
   <button data-page="settings">Settings</button>
+  <button data-page="updates">Updates<i class="dot" id="updates-dot" role="img" aria-label="There is a new version" title="There is a new version" hidden></i></button>
   </div>
   <div id="mic-on" role="status" hidden><span id="mic-on-text">Microphone on. Say “Hey SwoopDive”.</span><button id="mic-off">Turn off</button></div>
   <p id="version"></p>
@@ -403,6 +404,31 @@
     <div class="row" id="reset-row"></div>
     <p class="soft">“Erase everything” also deletes your keys, wallet, saved jobs, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list above, because nobody else has them.</p>
   </section>
+
+  <section id="updates" hidden>
+    <h1>Updates</h1>
+    <div class="card">
+      <div class="row"><strong id="up-now" class="grow" role="status"></strong><button id="up-look">Check now</button><button id="up-install" class="main" hidden>Install</button></div>
+      <p id="up-store" hidden>This copy comes from the Microsoft Store, and the Store keeps it up to date. SwoopDive itself does not look for new versions here.</p>
+      <div id="up-more">
+        <p class="soft" id="up-at"></p>
+        <p id="up-came" hidden></p>
+        <div id="up-load" hidden><div class="row"><span id="up-load-text" class="grow" role="status"></span><button id="up-stop">Stop</button></div><progress id="up-bar" max="1" value="0" aria-label="Download"></progress></div>
+        <p id="up-bad" class="bad" role="status" hidden></p>
+        <p id="up-source" class="soft" hidden>This copy runs from its source code, so there is nothing to install. “git pull” brings the newest state.</p>
+        <div id="up-hand" hidden><p id="up-hand-text" role="status"></p><div id="up-line-row"><pre id="up-line" tabindex="0"></pre><button id="up-copy">Copy</button></div></div>
+      </div>
+    </div>
+    <div id="up-all">
+      <div id="up-new" class="card" hidden><h3 id="up-title"></h3><p class="soft" id="up-day"></p><div id="up-notes"></div><p><a id="up-page" href="#" target="_blank" rel="noreferrer">All of it on GitHub</a></p></div>
+      <div class="card">
+        <label class="tick"><input type="checkbox" id="up-daily"> Look for a new version once a day</label>
+        <p class="soft">SwoopDive then asks GitHub which version is the newest. It sends nothing about you or this computer; GitHub sees your internet address, as with every connection. Nothing is downloaded or installed before you press “Install”.</p>
+      </div>
+      <p class="soft" id="up-mac">After an update macOS may ask for its permissions again, and for your Mac’s password, so that the new version can read the keys you saved: SwoopDive is not signed with a certificate from Apple yet, so to macOS each version is a new app. If SwoopDive is connected to Claude, restart Claude afterwards.</p>
+      <p class="soft" id="up-win">SwoopDive closes, and its installer opens. If SwoopDive is connected to Claude, restart Claude afterwards.</p>
+    </div>
+  </section>
 </main>
 <div id="note" role="status" dir="auto" hidden></div>
 <script src="files.js"></script>
@@ -413,5 +439,6 @@
 <script src="skills.js"></script>
 <script src="schedule.js"></script>
 <script src="wallet.js"></script>
+<script src="updates.js"></script>
 </body>
 </html>
