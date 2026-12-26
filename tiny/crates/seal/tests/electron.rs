@@ -37,6 +37,7 @@ impl Bench {
         serde_json::from_str(&feed(c.args([&self.name, &*self.home.join("data").to_string_lossy(), op]), text)).unwrap()
     }
 }
+impl Drop for Bench { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.home); } }
 fn texts() -> [String; 3] { [TEXT.into(), "x".repeat(4096), "0123456789abcdef".into()] }
 
 /// Two programs: Electron and `probe`.
