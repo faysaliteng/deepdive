@@ -167,7 +167,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.5.0"; // 2.5.0: nothing is pressed in a question of Windows for a permission or a password, whatever was asked for, and such a window is never the app in front. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
+  public const string VERSION = "2.6.0"; // 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();

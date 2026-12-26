@@ -16,7 +16,7 @@ import (
 //go:embed LICENSES.txt
 var licenses string
 
-const version = "0.13.0" // 0.13.0: nothing is pressed in a question of the system for a permission or a password, and such a window is never the app in front
+const version = "0.14.0" // 0.14.0: which screen; a question of the system for a permission or a password is a window like any other, unless a request says `leave`
 
 // These would reach the field for the password when the screen is locked.
 var hands = map[string]bool{"click": true, "drag": true, "scroll": true, "turn": true, "type": true, "key": true, "paste": true, "activate": true, "open": true, "react_start": true}
