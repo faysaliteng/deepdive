@@ -47,7 +47,7 @@ test('look: the opacity is the page’s, so what turns the window see-through fo
 });
 
 test('look: the card stands by itself, has everything once, and knows the same standard as the store', () => {
-  const page = app('ui/index.html'); const card = page.slice(page.indexOf('<section id="bar-card">'), page.indexOf('</section>', page.indexOf('<section id="bar-card">'))); assert.ok(card.length > 500);
+  const page = app('ui/index.html'); const card = page.slice(page.indexOf('<section id="bar-card"'), page.indexOf('</section>', page.indexOf('<section id="bar-card"'))); assert.ok(card.length > 500);
   for (const id of ['barSize', 'barSeen', 'boxWide', 'boxShows', 'design', 'show-box', 'box-stays', 'bar-fades', 'look-back']) { assert.strictEqual(page.split(`id="${id}"`).length, 2, `${id} once`); assert.ok(card.includes(`id="${id}"`), id); assert.ok(!app('ui/app.js').includes(`$('${id}')`), `${id}: look.js looks after it`); }
   for (const [k, list] of Object.entries(looks.CHOICES)) assert.deepStrictEqual([...(k === 'theme' ? card.slice(card.indexOf('id="themes"')).split('</fieldset>')[0] : card.slice(card.indexOf(`<select id="${k}"`)).split('</select>')[0]).matchAll(/value="(\w+)"/g)].map((m) => m[1]), list, k);
   for (const [k, [low, high]] of Object.entries(looks.RANGE)) assert.match(card, new RegExp(`id="${k}" min="${low}" max="${high}"`)); const standard = new Function(`return ${/const STANDARD = (\{[^}]*\})/.exec(app('ui/look.js'))[1]}`)(); for (const [k, v] of Object.entries(standard)) assert.strictEqual(v, DEFAULTS[k], k); for (const k of looks.KEYS) assert.ok(k in standard, k);
