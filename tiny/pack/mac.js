@@ -19,7 +19,7 @@ function make({ program, arch, version, out, beside = [], trial = false }) {
   const said1 = require('../../app/package.json').build.mac.extendInfo; const text = fs.readFileSync(path.join(__dirname, 'mac', 'Info.plist'), 'utf8').replace(/@(\w+)@/g, (_, k) => xml(k === 'VERSION' ? version : said1[k])); fs.writeFileSync(path.join(c, 'Info.plist'), text); fs.writeFileSync(path.join(c, 'PkgInfo'), 'APPL????');
   copy(program, path.join(c, 'MacOS', NAME), { program: true }); const files = [{ part: 'program', file: `Contents/MacOS/${NAME}` }]; for (const b of beside) { copy(b, path.join(c, 'MacOS', path.basename(b)), { program: true }); files.push({ part: 'speech', file: `Contents/MacOS/${path.basename(b)}` }); }
   for (const f of lay({ to: res, platform: 'darwin', arch, version, trial })) files.push({ ...f, file: `Contents/Resources/${f.file}` }); icon(path.join(ROOT, 'app', 'icons', 'icon.png'), path.join(res, 'icon.icns')); files.push({ part: 'pictures', file: 'Contents/Resources/icon.icns' });
-  require('../../scripts/mac-sign').sign(app, '-', { log: () => {}, rules: require('./mac/sign.config').entitlements, root: ROOT, usage: null }); return { app, files };
+  require('../../scripts/mac-sign').sign(app, '-', { log: () => {}, rules: require('./mac/sign.config').entitlements, root: ROOT, usage: null, alone: true }); return { app, files };
 }
 
 /** The disk image of a release: the app, a link to Applications, and nothing else, packed with LZMA, which macOS opens since 10.15. */
@@ -28,7 +28,8 @@ function disk(app, out) {
   const to = path.join(out, `${NAME}-${version}-mac-${arch}.dmg`); const tmp = fs.mkdtempSync(path.join(out, '.disk-')); const box = path.join(tmp, 'box'); fs.mkdirSync(box);
   try {
     run('/usr/bin/ditto', [app, path.join(box, `${NAME}.app`)]); fs.symlinkSync('/Applications', path.join(box, 'Applications')); fs.copyFileSync(path.join(__dirname, 'mac', 'DS_Store'), path.join(box, '.DS_Store'));
-    run('/usr/bin/hdiutil', ['create', '-srcfolder', box, '-volname', `${NAME} ${version}`, '-fs', 'HFS+', '-format', 'ULMO', '-ov', '-quiet', to]); run('/usr/bin/hdiutil', ['verify', '-quiet', to]);
+    // in two steps: made and packed in one, the same app came to 4.6 MB or to 5.7 MB, as it happened
+    const plain = path.join(tmp, 'plain.dmg'); run('/usr/bin/hdiutil', ['create', '-srcfolder', box, '-volname', `${NAME} ${version}`, '-fs', 'HFS+', '-format', 'UDRO', '-quiet', plain]); run('/usr/bin/hdiutil', ['convert', plain, '-format', 'ULMO', '-ov', '-quiet', '-o', to]); run('/usr/bin/hdiutil', ['verify', '-quiet', to]);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); } return to;
 }
 
