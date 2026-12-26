@@ -74,7 +74,7 @@ const GONE = /^(?:the screen (?:is|was) locked|the computer ask(?:s|ed)|the disp
 const cutTo = (t, n) => { const x = String(t || ''); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
 const plainText = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** @param {object} o `{ createAgent, confirm?, hostBundle?, stepMs?, idleMs?, maxMs?, agentOptions? }` */
-function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 12 * 3600000, approvals = 'task', humanChecks = false, agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null, marks = createMarks(), guides = null } = {}) {
+function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = createBadge(), hostBundle = process.env.__CFBundleIdentifier || '', stepMs = 45000, idleMs = 180000, maxMs = 12 * 3600000, approvals = 'task', humanChecks = false, mode = null, agentOptions = {}, inWords = false, onEvent = undefined, makeWay = null, marks = createMarks(), guides = null } = {}) {
   const caller = createCallerSession();
   let prior = null; // the job before: what it was and how it ended
   let given = []; // files of the user for this job: these may be opened, no others
@@ -379,7 +379,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       // A point needs a picture, and there is none yet: what comes before it is done, and the picture after that is the answer.
       const blind = (s) => !!s && (['type', 'key', 'open', 'wait', 'look'].includes(s.action) || (['scroll', 'click'].includes(s.action) && s.x == null && (s.action === 'scroll' || !!s.name))); let cut = first && !live ? first.findIndex((s) => !blind(s)) : -1; const ahead = live ? first.upTo(blind) : cut < 0 ? first : first.slice(0, cut);
       caller.reset(); elsewhere.clear(); lights.list = []; stream.reset(); read = '';
-      const ended = theAgent().run({ task: String(a.task), app: String(a.app || ''), maxMs, ...(a.show === true ? { mode: 'show' } : {}) }).catch((e) => ({ status: 'failed', message: String((e && e.message) || e) }));
+      const ended = theAgent().run({ task: String(a.task), app: String(a.app || ''), maxMs, ...(a.show === true ? { mode: 'show' } : mode && mode() === 'background' ? { mode: 'background' } : {}) }).catch((e) => ({ status: 'failed', message: String((e && e.message) || e) }));
       const own = job = { ended, over: null, tell: null }; ended.then((end) => { own.over = { end }; if (own.tell) own.tell(own.over); }); prior = { task: String(a.task), app: String(a.app || ''), status: '', at: 0 };
       const r = await answer();
       const some = live ? (await ahead.at(0)) !== undefined || first.broken : ahead && ahead.length;

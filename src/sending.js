@@ -5,7 +5,7 @@
  *   auto  one job is done to its end.
  * The AI is told which one holds, and in "ask" the hands themselves do not press such a button before the yes.
  */
-const { LOCAL_FLOOR, isChatApp, isCheckoutPage } = require('./gate'); const { langOf } = require('./language');
+const { LOCAL_FLOOR, isChatApp, isCheckoutPage, isTerminal } = require('./gate'); const { langOf } = require('./language');
 
 const TOLD = {
   ask: 'The user has chosen “Ask before sending”. Prepare everything and fill in all of it, but stop before the button or the key that sends, posts, publishes or submits it, also when the job says to send it: leave it open, and end the job with one short sentence about it and the question whether to do it. When their words now are the yes to that question, or only tell you to send what is open, do that at once and do not ask again. When they want something changed, change what is open and ask again. Searching, opening, saving, signing in, looking something up, having an entry or an answer checked and going on to the next page are not sending: do them without a question. Ordering and paying wait in the same way: fill in all of it, stop before the button that orders or pays, then read it back to the user in one or two sentences (what and how many, the whole price with delivery, where it goes, how it is paid, of a card only the last four digits), ask them to check it, and whether to buy it.',
@@ -35,25 +35,30 @@ const COSTS = /[$€£¥₹৳₽₩₺]\s?\d|\d\s?(?:[$€£¥₹৳₽₩₺]|
 
 /** "Pay with card": a way to pay that is chosen, not the button that pays. */
 const WITH = /(?<!\p{L})(?:with|by|in|via|using|mit|per|auf|avec|par|en|con|com|met|op|z|kart\p{L}*|card|invoice|rechnung)(?!\p{L})/iu;
-/** Return in a field of a page presses the button of its form: the first one that comes after the field. Is that the one that pays? */
-function formPays(view, focused, pays) {
-  if (!view || !focused || !focused.frame || !/field|combo/.test(focused.kind || '') || FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return false; const all = (view.elements || []).filter((e) => e && e.page && e.frame); const f = focused.frame;
-  const i = all.findIndex((e) => Math.abs(e.frame.x - f.x) <= 3 && Math.abs(e.frame.y - f.y) <= 3 && /field|combo/.test(e.kind || '')); const b = i < 0 ? null : all.slice(i + 1).find((e) => /^button$/.test(e.kind || '') && e.enabled !== false); return !!b && pays(b);
+/** The keys by which a mail program sends, beside ⌘↩: ⇧⌘D in Mail on the Mac, Alt+S in Outlook on Windows. */
+const mailKeys = (combo, app) => { const who = `${(app && app.name) || ''} ${(app && app.bundleId) || ''}`; const k = combo.split('+').map((x) => (/^(?:command|meta)$/.test(x) ? 'cmd' : x)).sort().join('+'); return (k === 'cmd+d+shift' && /^mail |com\.apple\.mail\b/i.test(who)) || (k === 'alt+s' && /outlook/i.test(who)) || (HARD.test(combo) && MAILS.test(who)); };
+/** A line in a terminal that sends a mail or a message. */
+const SHELL = /(?:^|[\s;&|(])(?:sendmail|msmtp|mutt|neomutt|mailx|swaks|send-mailmessage)(?=\s|$)|(?:^|[;&|(]\s*)mail\s+(?:-\w|\S+@)|tell\s+app(?:lication)?\b[\s\S]*\bsend\b/i;
+/** Return in a field of a page presses the button of its form: the first one that comes after the field. What does that one do? In a form with a password it signs in. */
+function byForm(view, focused, kind) {
+  if (!view || !focused || !focused.frame || !/field|combo/.test(focused.kind || '') || FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; const all = (view.elements || []).filter((e) => e && e.page && e.frame); const f = focused.frame;
+  const i = all.findIndex((e) => Math.abs(e.frame.x - f.x) <= 3 && Math.abs(e.frame.y - f.y) <= 3 && /field|combo/.test(e.kind || '')); const b = i < 0 ? null : all.slice(i + 1).find((e) => /^button$/.test(e.kind || '') && e.enabled !== false); const out = b ? kind(b) : ''; return out === 'send' && (focused.secure || all.some((e) => e.secure)) ? '' : out;
 }
 /**
  * Does this step let something go out? 'send', 'pay' or ''. `verdict` is what the rules of gate.js say about it.
- * A button or a link that says so with a few words; ⌘↩ and Return where they send. Return in a page's form is left to the AI: it also adds a line to a list.
+ * A button or a link that says so with a few words; the keys of a mail program, ⌘↩ and Return where they send, also in a form whose button says so. Where it says something else, Return is left to the AI: it
+ * also adds a line to a list. `line`: what stands in the terminal already, for the Return after it.
  */
-function goesOut({ command, element = null, app = null, focused = null, verdict = {}, view = null } = {}) {
+function goesOut({ command, element = null, app = null, focused = null, verdict = {}, view = null, line = '' } = {}) {
   const cmd = String((command && command.cmd) || ''); const combo = String((command && command.combo) || '').toLowerCase().replace(/\s+/g, '');
   const says = (e) => { const t = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/\([^)]*\)/g, ' ').trim(); return !!t && t.split(/\s+/).length <= 5 && !STARTS.test(t) && GOES.test(t) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
   const pays = (e) => { const t = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[$€£¥₹৳₽₩₺]?\s?\d[\d.,]*\s?(?:[$€£¥₹৳₽₩₺]|usd|eur|inr)?/gi, ' ').trim(); return !!t && t.split(/\s+/).length <= 6 && PAYS.test(t) && !NO_PAY.test(t) && (!CHOICE.test(`${e.kind || ''} ${e.role || ''}`) || (/^(?:static )?text$/.test(e.kind || '') && t.split(/\s+/).length <= 3 && !WITH.test(t))) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
   const kind = (e) => (pays(e) ? 'pay' : says(e) ? 'send' : '');
   if (['click', 'double', 'press'].includes(cmd)) return kind(element) || (verdict.rule === 'dialog' && verdict.category === 'pay' ? 'pay' : '');
-  if (cmd === 'type' && /\n/.test(String(command.text || '')) && formPays(view, focused, pays)) return 'pay';
-  if (cmd === 'type') return /\n/.test(String(command.text || '')) && ['newline-sends', 'chat-return'].includes(verdict.rule) && !MAILS.test(String((app && (app.name || app.bundleId)) || '')) ? 'send' : '';
-  if (cmd !== 'key') return ''; if (HARD.test(combo)) return verdict.category === 'send' ? 'send' : ''; if (combo === 'space') return kind(focused); if (!RETURN.test(combo)) return '';
-  if (kind(focused)) return kind(focused); if (focused && FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; if ((verdict.rule === 'browser-return' && isCheckoutPage(app)) || formPays(view, focused, pays)) return 'pay'; // the page's form goes off with it
+  if ((cmd === 'type' && /\n/.test(String(command.text || ''))) || (cmd === 'key' && RETURN.test(combo))) { if (isTerminal(app)) return SHELL.test(`${line}${cmd === 'type' ? command.text : ''}`) ? 'send' : ''; }
+  if (cmd === 'type') return !/\n/.test(String(command.text || '')) ? '' : byForm(view, focused, kind) || (['newline-sends', 'chat-return'].includes(verdict.rule) && !MAILS.test(String((app && (app.name || app.bundleId)) || '')) ? 'send' : '');
+  if (cmd !== 'key') return ''; if (mailKeys(combo, app)) return 'send'; if (HARD.test(combo)) return verdict.category === 'send' ? 'send' : ''; if (combo === 'space') return kind(focused); if (!RETURN.test(combo)) return '';
+  if (kind(focused)) return kind(focused); if (focused && FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; if ((verdict.rule === 'browser-return' && isCheckoutPage(app)) || byForm(view, focused, kind) === 'pay') return 'pay'; if (byForm(view, focused, kind)) return 'send'; // the page's form goes off with it
   return verdict.rule === 'chat-return' || (verdict.rule === 'return-sends' && isChatApp(app) && !MAILS.test(String((app && (app.name || app.bundleId)) || ''))) ? 'send' : '';
 }
 

@@ -165,10 +165,10 @@ function createService(o) {
   /** For one job: what it is told, and where what it writes down goes. */
   function remembers(task) {
     if (!learns()) return null; let n = 0; const mine = busy; if (mine && mine.planned) return { shut: true, told: memory.told(task, { lines: true }), known: memory.told(task), keep: () => ({ ok: false, why: 'nothing is learned from a planned job' }) }; if (mine && mine.away) return { shut: true, told: memory.told(mine.away.title), known: memory.told(mine.away.title), keep: () => ({ ok: false, why: 'while the user is away nothing is learned from what others write' }) };
-    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; if (r.ok && !k.lesson && !k.app && mine) mine.noted = true; return r; })(memory.keep({ ...k, text: hide(k.text) }, saidBy(task, mine), [task, ...(mine ? mine.words : [])].join('\n')))) };
+    return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (!learns() ? { ok: false, why: 'the user has turned the memory off' } : n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; if (r.ok && !k.lesson && !k.app && mine) mine.noted = true; return r; })(memory.keep({ ...k, text: hide(k.text) }, saidBy(task, mine), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
   const now1 = { approvals: () => how().approvals, humanChecks: () => store.settings().captcha === true, hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false };
-  const toolsFor = () => { return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), ...now1, asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), agentOptions: purse, confirm, badge, approvals: now1.approvals, humanChecks: now1.humanChecks, inWords: true, marks: theMarks(), ...watched })); };
+  const toolsFor = () => { return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), ...now1, asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), agentOptions: purse, confirm, badge, approvals: now1.approvals, humanChecks: now1.humanChecks, mode: () => store.settings().mode, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -203,12 +203,16 @@ function createService(o) {
     return key ? core.createRealtime({ backend: s.backend, apiKey: key, model: s.models[s.backend] }) : null;
   }
   const signFor = () => { const s = tools.createSign(badge, live); if (o.makeWay && s.hud) s.hud.makeWay = o.makeWay; return s; };
-  const runs = () => require('path').join(o.dir, 'journal'); // the engine's own log of what it did, for as long as the history
+  const runs = () => require('path').join(o.dir, 'journal');
+  /** The engine's own log of what it did stays as long as the history and the log, by the shorter of the two times. With one of them off nothing is written, and what was there goes. */
+  const lineDays = () => { const s = store.settings(); return s.history && s.logDays ? Math.min(s.historyDays || 90, s.logDays) : 0; };
+  const book1 = core.createJournal ? core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: lineDays }) : null; const diary = () => ledger({ ...book1, append: (e) => (lineDays() ? book1.append(e) : undefined) });
+  const wipe = () => { for (const f of ['journal.jsonl', 'journal.jsonl.1']) try { require('fs').rmSync(require('path').join(runs(), f), { force: true }); } catch (_) {} }; const sweep = () => { if (!lineDays()) wipe(); else if (book1) book1.expire(); };
   /** The engine is built once. What the user has set is read before every step (`now1`), so that a switch counts at once, also in the middle of a job. */
   function theAgent() {
     if (!agent) {
       agent = core.createAgent({
-        realtime, ...now1, asksFirst, saidBefore, strange, files: known1, fence, ...purse, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, ...now1, asksFirst, saidBefore, strange, files: known1, fence, ...purse, confirm, ...(book1 ? { journal: diary() } : { journalDir: runs(), journalTtlDays: lineDays() || 1 }), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
@@ -495,10 +499,9 @@ function createService(o) {
     return out;
   }
 
-  const wipe = () => { for (const f of ['journal.jsonl', 'journal.jsonl.1']) try { require('fs').rmSync(require('path').join(runs(), f), { force: true }); } catch (_) {} };
-  const absent = !core.people || !core.fence || !store.absent ? null : createAbsent({ core, store, emit, run, busy: () => !!busy || !!(schedule && schedule.calling()), stop, agent: () => core.createAgent({ realtime: () => null, hud: {}, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), makeWay: o.makeWay || null, ...(o.absent || {}) });
+  const absent = !core.people || !core.fence || !store.absent ? null : createAbsent({ core, store, emit, run, busy: () => !!busy || !!(schedule && schedule.calling()), stop, agent: () => core.createAgent({ realtime: () => null, hud: {}, hideManagers: now1.hideManagers, systemQuestions: now1.systemQuestions, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), makeWay: o.makeWay || null, ...(o.absent || {}) });
   /** What the user wants done at another time (schedule.js). It takes its turn after the jobs, and when standby or the emergency mode has something to do. */
-  schedule = !core.schedule || !core.plans || !store.schedule ? null : createSchedule({ core, keep: store.schedule, emit, run, log: (d) => jot('schedule', d), busy: () => !!busy || !!(absent && (absent.watch.asks() || absent.watch.calling())), calls: () => !!silent, asksFirst: () => store.settings().sends === 'ask' || store.settings().approvals === 'ask', days: () => (store.settings().history ? store.settings().historyDays || 90 : 0),
+  schedule = !core.schedule || !core.plans || !store.schedule ? null : createSchedule({ core, keep: store.schedule, emit, run, log: (d) => jot('schedule', d), words: () => store.settings().history, busy: () => !!busy || !!(absent && (absent.watch.asks() || absent.watch.calling())), calls: () => !!silent, asksFirst: () => store.settings().sends === 'ask' || store.settings().approvals === 'ask', days: () => (store.settings().history ? store.settings().historyDays || 90 : 0),
     publicOf, namesPublic, saysAI: SAYS_AI, asksBack: (t) => !!sending && sending.asks(t), ...(absent ? { hands: () => absent.hands, speak: (x) => absent.speak(x) } : {}), ...(o.schedule || {}) });
   const ops = {
     ...(absent ? absent.ops : {}),
@@ -508,7 +511,7 @@ function createService(o) {
     /** A job listens along, and the user does not want that any more: the sound is let go of at once, the job goes on without it. */
     deaf: () => { if (!busy || !busy.listens || !busy.deaf) return { ok: false }; busy.deaf(); return { ok: true }; },
     /** The page of the raw log: rows from the newest, what a shorter time would delete, and all of it gone at once. */
-    log: (p) => raw.page(p), logCuts: ({ days } = {}) => raw.cuts(Number(days) || 0), clearLog: () => raw.clear(),
+    log: (p) => raw.page(p), logCuts: ({ days } = {}) => raw.cuts(Number(days) || 0), clearLog: () => { wipe(); return raw.clear(); },
     /** The list of a check as a page to keep: of the last one, or of one in the history. */
     factsPage: ({ at: when } = {}) => { const j = when ? store.jobs().past.find((x) => x.at === when) : null; const c = j && j.facts ? { at: j.at, list: j.facts, message: j.message } : when ? null : checked; return c && c.list.length ? { ok: true, at: c.at, page: asPage(c.list, c) } : { ok: false, error: 'There is no list to save.' }; },
     /** The yes to its question, by the button in the bar: in the language of that question. */
@@ -563,6 +566,7 @@ function createService(o) {
     /** The AI services are not among these: an address changes only together with its key. */
     set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
       if (s.sends !== before.sends) { if (busy && !busy.quick && sending && s.approvals !== 'ask') pass(sending.TOLD[s.sends]); emit({ at: Date.now(), kind: 'sends', sends: s.sends }); }
+      if (['history', 'historyDays', 'logDays'].some((k) => s[k] !== before[k])) sweep();
       if (s.logDays !== before.logDays) await (s.logDays ? raw.clean() : raw.clear());
       if (s.historyDays !== before.historyDays) { store.prune(); talk = null; if (files) files.sweep(); }
       if (before.agreed && !s.agreed && shop && busy && !busy.quick) await stop(); // the yes was taken back in the middle of a job
@@ -589,7 +593,7 @@ function createService(o) {
     /** Factory settings. `all`: everything that was collected goes too; the passwords SwoopDive made stay, since nobody else has them. */
     reset: async ({ all = false } = {}) => {
       if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; const before = store.settings(); let kept = ''; if (all) { talk = []; if (absent) absent.forget(); if (schedule) schedule.forget(); if (noted) noted.forget(); if (memory) memory.clear(); if (desk) desk.clear(); wipe(); try { require('fs').rmSync(require('path').join(o.dir, 'grants.json'), { force: true }); } catch (_) {} if (agent) { await agent.close(); agent = null; } if (seeing) { await seeing.close(); seeing = null; } billed = null; if (wallet) { try { await wallet.clear(); } catch (_) { kept = 'The secret store of this computer did not let go of everything in the wallet. Look at the page Wallet, and delete it there.'; } } }
-      const s = store.reset({ all }); if (reach) reach.reset(); if (files) files.sweep(); const r = o.onSettings ? await o.onSettings(s, before) : null; if (['approvals', 'captcha', 'hideManagers', 'systemQuestions'].some((k) => s[k] !== before[k])) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (_) {} }
+      const s = store.reset({ all }); sweep(); if (reach) reach.reset(); if (files) files.sweep(); const r = o.onSettings ? await o.onSettings(s, before) : null; if (['approvals', 'captcha', 'hideManagers', 'systemQuestions'].some((k) => s[k] !== before[k])) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (_) {} }
       if (all) await raw.clear(); else if (s.logDays !== before.logDays) await raw.clean(); return (r && r.error) || kept ? { ok: true, note: [kept, r && r.error].filter(Boolean).join(' ') } : { ok: true };
     },
     /** A password that SwoopDive made, for its owner: into the clipboard, never into the window. */
@@ -602,7 +606,7 @@ function createService(o) {
     },
     dropLogin: async ({ site, user } = {}) => ({ ok: !!(vault && await vault.remove(String(site), String(user))) }),
   };
-  const tidy = () => { raw.clean(); try { store.prune(); if (files) files.sweep(); } catch (_) {} }; tidy(); const hourly = setInterval(tidy, 3600000); if (hourly.unref) hourly.unref(); // the history ends by itself, also while the app stays open for weeks
+  const tidy = () => { raw.clean(); sweep(); try { store.prune(); if (files) files.sweep(); } catch (_) {} }; tidy(); const hourly = setInterval(tidy, 3600000); if (hourly.unref) hourly.unref(); // the history ends by itself, also while the app stays open for weeks
   return {
     run,
     async call(op, payload) {
