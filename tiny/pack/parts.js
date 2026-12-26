@@ -12,7 +12,7 @@ const PARTS = [
   { part: 'guides', from: 'guides', to: 'app/guides' },
   { part: 'pictures', from: 'assets/logo.png', to: 'app/assets/logo.png' }, { part: 'pictures', from: 'src/icon-model.bin', to: 'app/src/icon-model.bin' }, { part: 'licences', from: 'src/icon-model.NOTICES.md', to: 'app/src/icon-model.NOTICES.md' },
   { part: 'licences', from: 'app/licenses', to: 'app/app/licenses' }, { part: 'licences', from: 'LICENSE.md', to: 'app/LICENSE.md' }, { part: 'licences', from: 'TRADEMARKS.md', to: 'app/TRADEMARKS.md' },
-  { part: 'licences', from: 'tiny/js/vendor/LICENSES.txt', to: 'app/licenses-js.txt', may: true }, { part: 'licences', from: 'tiny/licenses-rust.txt', to: 'app/licenses-rust.txt', may: true },
+  { part: 'licences', from: 'tiny/js/vendor/LICENSES.txt', to: 'app/licenses-js.txt' }, { part: 'licences', from: 'tiny/licenses-rust.txt', to: 'app/licenses-rust.txt', make: 'node tiny/pack/licenses.js <target triple>' },
   { part: 'helper', on: 'darwin', from: 'build/computer-helper/akron-computer-helper', to: 'app/build/computer-helper/akron-computer-helper', program: true, make: 'npm run build:helper' },
   { part: 'helper', on: 'win32', from: 'native/computer-helper-win', to: 'app/native/computer-helper-win' },
   { part: 'helper', on: 'linux', from: 'build/computer-helper-linux/{arch}/akron-linux-helper', to: 'computer-helper-linux/akron-linux-helper', program: true, make: 'npm run build:helper:linux' },

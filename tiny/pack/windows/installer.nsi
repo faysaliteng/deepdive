@@ -360,5 +360,5 @@ Section "Uninstall"
   DeleteRegKey HKCU "${UNINSTALL}"
   DeleteRegKey HKCU "${KEY}"
   RMDir /r "$INSTDIR"
-  ; the settings and the chats stay in %APPDATA%\SwoopDive, as always
+  ; the settings and the chats stay in %APPDATA%\SwoopDive App (and in SwoopDive, those of the version with Electron), as always
 SectionEnd

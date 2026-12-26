@@ -11,12 +11,12 @@
 fn main() {
     use std::path::{Path, PathBuf}; use std::process::Command; use std::time::Duration; use swoopdive_update::{setup, system};
     const PROGRAM: &str = "SwoopDive.exe"; let args: Vec<String> = std::env::args().skip(1).collect(); let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or(""); let dir = PathBuf::from(arg(1)); let most = Duration::from_secs(20); let secs = |i: usize| Duration::from_secs(arg(i).parse().unwrap_or(0));
-    let data = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("SwoopDive").join("update"); let open = |args: &[&str]| { let mut c = Command::new(dir.join(PROGRAM)); c.args(args).current_dir(&dir); system::apart(&mut c); c.spawn() };
-    let undo = |word: &str| { setup::tell(&data, word); setup::close(&dir, Duration::ZERO); let was = setup::back(&dir, PROGRAM, most).unwrap_or(false); if was { let _ = open(&[]); } };
+    let roaming = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()); let open = |args: &[&str]| { let mut c = Command::new(dir.join(PROGRAM)); c.args(args).current_dir(&dir); system::apart(&mut c); c.spawn() };
+    let undo = |at: &[PathBuf], word: &str| { setup::tell(at, word); setup::close(&dir, Duration::ZERO); let was = setup::back(&dir, PROGRAM, most).unwrap_or(false); if was { let _ = open(&[]); } };
     let ok = match arg(0) {
         "webview" => setup::webview().is_some() || setup::get_webview(Path::new(arg(1)), args.iter().any(|a| a == "--silent")).is_ok(),
-        "close" => setup::close(&dir, secs(2)), "aside" => setup::aside(&dir, PROGRAM, most).is_ok(), "done" => { setup::done(&dir, PROGRAM); true } "back" => { undo(arg(2)); true }
-        "start" => { let waits = setup::began(&data, arg(2)); let _ = std::fs::remove_file(data.join("started")); let good = match open(&["--updated"]) { Ok(mut p) => !waits || setup::watch(&data, secs(3), || matches!(p.try_wait(), Ok(None))), Err(_) => false }; if good { setup::done(&dir, PROGRAM); } else { undo("start"); } good }
+        "close" => setup::close(&dir, secs(2)), "aside" => setup::aside(&dir, PROGRAM, most).is_ok(), "done" => { setup::done(&dir, PROGRAM); true } "back" => { undo(&setup::begun(&roaming, None), arg(2)); true }
+        "start" => { let at = setup::begun(&roaming, Some(arg(2))); for d in &at { let _ = std::fs::remove_file(d.join("started")); } let good = match open(&["--updated"]) { Ok(mut p) => at.is_empty() || setup::watch(&at, secs(3), || matches!(p.try_wait(), Ok(None))), Err(_) => false }; if good { setup::done(&dir, PROGRAM); } else { undo(&at, "start"); } good }
         _ => false,
     };
     std::process::exit(if ok { 0 } else { 1 });
