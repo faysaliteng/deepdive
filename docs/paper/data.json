@@ -1897,7 +1897,7 @@
   ]
  },
  "arena": {
-  "show": false,
+  "show": true,
   "note": "Skydive-Arena, 13 public tasks, points from 0 to 1000. The published scores are those of the MiniSkydive repository, commit 3979e60. Put the points of SwoopDive, in this order, into 'swoopdive' (13 numbers), say how they were measured in 'how', and set 'show' to true: the row then appears in the paper. 'said' is a sentence on what follows from it.",
   "tasks": [ "A1", "A2", "B1", "B2", "B3", "C1", "C2", "D1", "D2", "E1", "E2", "E3", "E4" ],
   "names": [ "cups", "penguin", "that", "chorus", "foley", "stop", "studio", "courier", "festival", "duet", "desk", "mask", "robot" ],
@@ -1908,9 +1908,9 @@
    { "name": "Open-Skydive", "points": [ 171, 257, 128, 96, 62, 742, 306, 307, 40, 14, 636, 189, 0 ] },
    { "name": "Freefall", "points": [ 163, 241, 0, 10, 0, 450, 627, 285, 132, 2, 469, 226, 0 ] }
   ],
-  "swoopdive": null,
-  "how": "",
-  "said": ""
+  "swoopdive": [0, 57, 196, 0, 0, 98, 249, 766, 42, 0, 270, 1, 0],
+  "how": "one run each on 26 December 2026, a state shortly before version 0.12.1 (commit 5fa0554), DeepSeek V4.1 Flash without thinking, Safari on a Mac with M4",
+  "said": "That is the lowest mean in the table, also below the plain picture loop of the makers of the test; four single models that they tested as well have fewer (12.3 to 61.9). One task went well, courier; in nine of the thirteen SwoopDive has fewer than 100 points. In the runs we looked into, spoken words were heard, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes are plain faults of ours: SwoopDive did not read lines that the AI had wrapped in other marks, and in robot it took one of them for the end of the job after 13 s."
  },
  "duels": {
     "show": true,

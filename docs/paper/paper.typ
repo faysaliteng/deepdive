@@ -320,7 +320,7 @@ Later runs used new draws (@fig-spread). The #C.big.runs whole runs of 0.9.0 to 
 == The answer
 
 - *On a level*, as far as one run can say: solved pages and total time on our 26 random pages, once SwoopDive had been repaired with pages of this kind.
-- *Skydive is ahead* at the first try on unknown pages of that test; on single quick pages (17 of 26); in acting while the person still speaks; and, by its published scores, in tasks with sound and rhythm#if not D.arena.show [ on which SwoopDive has no result].
+- *Skydive is ahead* at the first try on unknown pages of that test; on single quick pages (17 of 26); in acting while the person still speaks; and, by its published scores, far ahead in tasks with sound, rhythm and moving things#if D.arena.show [: #f(C.arena.Skydive, d: 0) points on average against #f(C.arena.SwoopDive, d: 0) (@tab-arena)] else [ on which SwoopDive has no result].
 - *SwoopDive offers what Skydive’s page does not*: a free choice of the model, open source, and on macOS work beside the person with its own pointer.
 - *What cannot be known* from outside: how Skydive’s model is trained, how often it looks, what is decided on the computer and what on the server, and whether it has anything like our reflexes. Two programs can behave alike and be built differently. Nothing in this report is evidence about the inside of Skydive, and we used only public sources and our own run of the product.
 
@@ -343,7 +343,7 @@ Later runs used new draws (@fig-spread). The #C.big.runs whole runs of 0.9.0 to 
 = Limits <limits>
 
 - *Things that exist only as a picture.* Photos, drawings, games and programs that tell the system nothing about their controls need pictures, and there SwoopDive is slower and less sure.
-- *Hearing.* Since version 0.12 a job can listen to what the computer plays. It answers a single spoken signal in about 0.4 s, but it is not reliable when words and pictures follow each other every second: in three runs each it had between 197 and 392 and between 0 and 313 of 1000 points in the tasks _that_ and _stop_ of Skydive-Arena, where Skydive has 994 and 972.
+- *Hearing.* Since version 0.12 a job can listen to what the computer plays. It answers a single spoken signal in about 0.4 s, but it is not reliable when words and pictures follow each other every second: in three earlier runs each it had between 197 and 392 and between 0 and 313 of 1,000 points in the tasks _that_ and _stop_ of Skydive-Arena, and 196 and 98 in the run of @tab-arena.
 - *Long and hard thinking.* The least thinking is right for clicks and wrong for puzzles. The sliding puzzle is the page that failed most often in earlier versions.
 - *Small models.* They lose pages and click wrong (@tab-ai).
 - *Public tests.* SwoopDive has not been run through OSWorld or another large public test.
@@ -362,7 +362,7 @@ A program that clicks by itself can do harm: send to the wrong person, delete, p
 
 = Conclusion
 
-A computer-use agent can be made much quicker from the outside, without a model of one’s own. By our measurements and the simple model, the greatest gain comes from asking less often: several steps in one answer, and rules on the computer for what can be foreseen. Carrying out an answer while it is being written matters less than we had thought, and on our random test two thirds of the time is not the model’s. On a test of our own the result is of the same order as our one run of Skydive, which was better at the first try and quicker on most single pages. Whether that holds elsewhere has to be shown by others, on tests that we did not write.
+A computer-use agent can be made much quicker from the outside, without a model of one’s own. By our measurements and the simple model, the greatest gain comes from asking less often: several steps in one answer, and rules on the computer for what can be foreseen. Carrying out an answer while it is being written matters less than we had thought, and on our random test two thirds of the time is not the model’s. On a test of our own the result is of the same order as our one run of Skydive, which was better at the first try and quicker on most single pages. On the public tasks whose clock does not stop, SwoopDive is far behind Skydive and also behind the other open programs. Whether that holds elsewhere has to be shown by others, on tests that we did not write.
 
 = Reproducibility
 

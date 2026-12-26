@@ -184,7 +184,7 @@ Checked in the saved file. Shown twice as fast.
 
 ## Proof
 
-How it works, where its time goes and how close it comes to Skydive, with the limits of our tests, stands in [the paper](docs/paper/swoopdive-paper.pdf) (9 pages, a technical report, not peer-reviewed; [on the website](https://swoopdive.com/paper.html)).
+How it works, where its time goes and how close it comes to Skydive, with the limits of our tests, stands in [the paper](docs/paper/swoopdive-paper.pdf) (10 pages, a technical report, not peer-reviewed; [on the website](https://swoopdive.com/paper.html)).
 
 **SwoopDive's own speed**, without the thinking time of any AI. Each time runs from the request to the answer with the new picture:
 
@@ -448,7 +448,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | Claude Sonnet 5.6 | 0 of 26 | stopped by itself | 0 | waits for a person at every Return key |
 | [TipTour](https://github.com/milind-soni/tiptour-macos) | – | cannot take part: it does not type | – | – | – |
 
-**Where SwoopDive loses:** Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
+**Where SwoopDive loses:** in [fast scenes with sound and movement](#fast-scenes-skydive-arena) it is far behind Skydive and behind the other open programs. Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
 [seven Windows problems](#with-other-free-projects) open-skydive solved all 7. And it was localdive that finished the photo job first.
 
 **Try it yourself, with any program:** the pages and jobs are a repository of their own, the [AI Computer Use Benchmark Test](https://github.com/faysaliteng/ai-computer-use-benchmark-test).
@@ -519,6 +519,23 @@ In the race with V4 Pro, 190 of SwoopDive's 210 wrong clicks fell on one page, a
 solving them, so the run does not count, and SwoopDive now refuses it. An hour before, the first two races had been run on two other draws with the same AI over a slower service: SwoopDive 20 of 26 and MiniSkydive 5 of the 23 it came to; SwoopDive 24 of 30 and ZeroDive 17 of 30. So a small AI makes far more mistakes than the large ones in the tables above, with SwoopDive too, and a slow
 service costs pages. Of the 19 pages both had solved on the Mac, MiniSkydive was quicker on five: a form, a stop at the right moment, typing, pairs, and what lies under the pointer. It is made for watching, listening and speaking at the same time, which these pages do not ask for. The slider page took SwoopDive 34 seconds on Windows; that was a fault of ours with
 Edge, repaired since and not run again for this table. What was said above holds here too: we wrote the pages, and SwoopDive was repaired with pages of this kind.
+
+### Fast scenes: Skydive-Arena
+
+[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, nine of them with sound that has to be heard. **SwoopDive does badly there.** One run each on
+26 December 2026, a state shortly before 0.12.1 (`5fa0554`), DeepSeek V4.1 Flash, Safari on a Mac; 0 to 1000 points. The other numbers are those the makers of the test have published; their open programs ran with DeepSeek V4.1 Flash too.
+
+| | cups | penguin | that | chorus | foley | stop | studio | courier | festival | duet | desk | mask | robot | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Skydive | 768 | 716 | 994 | 430 | 938 | 972 | 938 | 1000 | 982 | 754 | 989 | 799 | 311 | **814.7** |
+| MiniSkydive | 355 | 316 | 330 | 93 | 52 | 680 | 889 | 934 | 546 | 37 | 924 | 277 | 456 | **453.0** |
+| The makers' plain picture loop | 227 | 406 | 130 | 0 | 13 | 347 | 841 | 753 | 426 | 11 | 847 | 209 | 246 | **342.8** |
+| Open-Skydive | 171 | 257 | 128 | 96 | 62 | 742 | 306 | 307 | 40 | 14 | 636 | 189 | 0 | **226.8** |
+| Freefall | 163 | 241 | 0 | 10 | 0 | 450 | 627 | 285 | 132 | 2 | 469 | 226 | 0 | **200.4** |
+| SwoopDive | 0 | 57 | 196 | 0 | 0 | 98 | 249 | 766 | 42 | 0 | 270 | 1 | 0 | **129.2** |
+
+Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes are plain faults of ours, and
+we are repairing them: SwoopDive did not read lines that the AI had wrapped in other marks, and in *robot* it took one of them for the end of the job after 13 seconds. For ordinary work in apps and on web pages the tables above and below say more; for games, music and rhythm take something else.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
@@ -790,7 +807,7 @@ New in 0.12, tried on the Mac so far, and good for one thing at a time.
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes pictures from around that moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
-- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: *that* 196, *stop* 98, and *chorus*, where Skydive has 430, 0. So it is not reliable when words and pictures follow each other every second.
+- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: 196 and 98. So it is not reliable when words and pictures follow each other every second: [all 13 tasks](#fast-scenes-skydive-arena).
 - **Not proven in live jobs:** tunes and beats, whole voice messages, calls and dictation, and hearing during a job on Windows and Linux. When the computer is very busy it can fall behind by many seconds.
 
 ### Games and other long jobs

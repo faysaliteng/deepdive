@@ -18,7 +18,7 @@
 <main id="main">
 <h1>An agent that asks its AI less often</h1>
   <p class="lead">How SwoopDive works, where its time goes, and how close it comes to Skydive. A technical report by AkronLogic, December 2026. It is not peer-reviewed, and we wrote the program and most of the tests in it ourselves.</p>
-  <p class="papers"><a class="button" href="swoopdive-paper.pdf">Read the paper (PDF, 9 pages)</a> <a class="quiet" href="#cite">Cite it</a></p>
+  <p class="papers"><a class="button" href="swoopdive-paper.pdf">Read the paper (PDF, 10 pages)</a> <a class="quiet" href="#cite">Cite it</a></p>
 
 <section id="plain">
   <h2>In plain words</h2>
@@ -27,6 +27,7 @@
   <p>SwoopDive rings less often. It sends the words that stand on the screen, and after that only what has changed. The AI answers with several steps at once: fill in the name, fill in the year, press Send. For quick things, such as a ball that rolls across the page, the AI writes one rule, and the computer follows the ball by itself.</p>
   <p>We measured where the time goes, and were wrong about two things. On our test only about a third of it is the AI. And a trick we were proud of, to start while the AI is still writing, saves almost nothing there, because the answers are so short. What helps is to ask less often.</p>
   <p>Is it as good as Skydive, the product of OpenAI? On our own test the two are of the same order. At the first try Skydive was clearly better. After we had repaired SwoopDive with those very pages it was a little quicker, which proves less. We ran Skydive only once. How it works inside is not public, and two programs that behave alike need not be built alike.</p>
+  <p>In fast scenes with sound and movement the answer is no. On the public test Skydive-Arena, which we did not write, SwoopDive has 129 of 1,000 points on average, Skydive 815, and four other open programs between 200 and 453.</p>
   <p>Do not take our word for it. Most numbers come from single runs. The test is open, and anybody can repeat it with any program.</p>
   </div>
 </section>
@@ -35,7 +36,7 @@
   <h2>Abstract</h2>
   <div class="prose">
 <!--abstract-->
-  <p>Programs that let an AI model use a computer are often slow because they work in a loop: take a picture, ask the model, act, take a picture again. SwoopDive is an open-source agent for macOS and Windows that shortens this loop from the outside, with any model that can write text. It describes the screen as text and then sends only what changed; the model answers with short lines, one for each action, and each line is carried out as soon as it is written; and quick reactions run as rules on the computer itself. We took apart the time of 16 whole test runs. Only about a third of it (27 to 41 %) is the model. Writing the answer is 4 %, so on this test acting while the answer is still being written saves little; by our estimate, asking less often saves more. On 26 random pages that we wrote ourselves, with the same model for all, SwoopDive 0.9.2 solved 25 pages in 236 s, and three other open agents solved 13 to 16 in 919 to 1,125 s. Our only run of OpenAI’s Skydive solved 25 of 26 pages in 251 s. On those same pages SwoopDive needed 362 s at its first try and 223 s after repairs, and Skydive was the quicker one on 17 of the 26. On this test the two are of the same order; single runs cannot rank them. Of 101 made-up everyday jobs, 82 were right at the first try. Similar behaviour does not show a similar inside, and we claim none.</p>
+  <p>Programs that let an AI model use a computer are often slow because they work in a loop: take a picture, ask the model, act, take a picture again. SwoopDive is an open-source agent for macOS and Windows that shortens this loop from the outside, with any model that can write text. It describes the screen as text and then sends only what changed; the model answers with short lines, one for each action, and each line is carried out as soon as it is written; and quick reactions run as rules on the computer itself. We took apart the time of 16 whole test runs. Only about a third of it (27 to 41 %) is the model. Writing the answer is 4 %, so on this test acting while the answer is still being written saves little; by our estimate, asking less often saves more. On 26 random pages that we wrote ourselves, with the same model for all, SwoopDive 0.9.2 solved 25 pages in 236 s, and three other open agents solved 13 to 16 in 919 to 1,125 s. Our only run of OpenAI’s Skydive solved 25 of 26 pages in 251 s. On those same pages SwoopDive needed 362 s at its first try and 223 s after repairs, and Skydive was the quicker one on 17 of the 26. On this test the two are of the same order; single runs cannot rank them. On the public Skydive-Arena, 13 tasks with a clock that does not stop, it is different: SwoopDive has 129 of 1,000 points on average, Skydive 815, and four other open agents between 200 and 453. Of 101 made-up everyday jobs, 82 were right at the first try. Similar behaviour does not show a similar inside, and we claim none.</p>
 <!--/abstract-->
   </div>
 </section>
