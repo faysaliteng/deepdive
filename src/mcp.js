@@ -4,7 +4,8 @@
  * step, SwoopDive carries it out. No API key, no listening socket. Nothing is written to disk but the marks of jobs
  * over many things (marks.js), and those only when the caller gives them a file.
  *
- * The client cannot approve anything itself: per-app access and risky steps are put to the person in a dialog.
+ * What the user told the client is the permission, so nobody is asked: before paying, and before deleting or quitting something that was never named, there are three seconds in which it can be stopped.
+ * With `approvals: 'ask'` (`swoopdive mcp --ask`) each app and each risky step is put to the person in a dialog instead; the client cannot answer it.
  */
 const { createCallerSession } = require('./caller-session');
 const { createGrants } = require('./grants');

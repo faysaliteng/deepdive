@@ -47,7 +47,7 @@ test('box: Enter sends, Shift and Enter begin a new line; the two choices stand 
   const js = app('ui/box.js'); const line = js.split('\n').find((l) => l.startsWith("$('t').addEventListener('keydown'")); const said = []; let on = null; const f = { requestSubmit: () => said.push('sent') };
   new Function('$', 'lines', 'line', 'single', 'recall', line)((id) => (id === 'f' ? f : { addEventListener: (_k, fn) => { on = fn; } }), ['x'], -1, () => true, (by) => said.push(`recall ${by}`)); const key = (k, o = {}) => { let kept = false; on({ key: k, preventDefault: () => { kept = true; }, ...o }); return kept; };
   assert.ok(key('Enter')); assert.ok(!key('Enter', { shiftKey: true })); assert.ok(!key('Enter', { isComposing: true }), 'it only chose a word of the input method'); assert.ok(key('Enter', { repeat: true })); assert.ok(key('ArrowUp')); assert.deepStrictEqual(said, ['sent', 'recall 1']);
-  const page = app('ui/box.html'); assert.match(page, /id="sends" role="group"[^>]*><button[^>]*id="ask"[^>]*>Ask first<\/button><button[^>]*id="auto"[^>]*>Auto<\/button>/); assert.match(js, /if \(auto === \(how === 'auto'\)\) return;/);
+  const page = app('ui/box.html'); assert.match(page, /id="sends" role="group"[^>]*><button[^>]*id="ask"[^>]*>Ask first<\/button><button[^>]*id="auto"[^>]*>Auto<\/button>/); assert.match(js, /if \(auto === \(how === 'auto'\)\) return;/); assert.ok(!/id="(?:ask|auto)"[^>]*aria-pressed="true"/.test(page), 'until the setting is known neither is lit'); assert.match(js, /let auto = null;/);
 });
 
 test('box: how long it took stands in figures, also over an hour, and a long path is shortened in its middle', () => {
