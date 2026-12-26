@@ -9,12 +9,13 @@
  *   node scripts/mac-sign.js finish <folder>                what has to be written when these are final
  *   node scripts/mac-sign.js problems < log.json            the notary service's log in plain lines; exit 1 when there is an error in it
  * "-" instead of the SHA-1, and `check --adhoc`: a rehearsal without a certificate (scripts/mac-sign-notarize.sh --rehearse).
- * What belongs to this app alone is in mac-sign.config.js. The rules are Apple's: "Resolving common notarization issues".
+ * What belongs to this app alone is in mac-sign.config.js, or in the file that MAC_SIGN_CONFIG names (tiny/pack/mac/sign.config.js for SwoopDive without Electron).
+ * The rules are Apple's: "Resolving common notarization issues".
  */
 const fs = require('fs'); const os = require('os'); const path = require('path'); const { spawnSync } = require('child_process');
 
 const KIND = 'Developer ID Application'; const LIBRARY = 'com.apple.security.cs.disable-library-validation'; const DEBUG = 'com.apple.security.get-task-allow';
-const config = () => require('./mac-sign.config'); const ROOT = path.join(__dirname, '..');
+const config = () => require(process.env.MAC_SIGN_CONFIG ? path.resolve(process.env.MAC_SIGN_CONFIG) : './mac-sign.config'); const ROOT = path.join(__dirname, '..');
 const said = (text) => Object.assign(new Error(text), { said: true });
 const run = (cmd, args, o = {}) => { const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64e6, ...o }); if (r.error) throw r.error; return { ok: r.status === 0, out: r.stdout || '', err: r.stderr || '' }; };
 const must = (cmd, args, o) => { const r = run(cmd, args, o); if (!r.ok) throw said(`${cmd} ${args[0]}: ${(r.err || r.out).trim().slice(-1200)}`); return r.out; };
