@@ -28,8 +28,10 @@ fn colour(c: &str) -> Option<tauri::window::Color> { let h = c.trim_start_matche
 /// Trial builds also take switches from outside: the tests open the door for the tools of Chromium with it, to hear what the pages complain about.
 #[cfg(windows)] pub fn browser() -> String { let more = if cfg!(feature = "trial") { std::env::var("SWOOPDIVE_BROWSER").unwrap_or_default() } else { String::new() }; format!("{BROWSER} {more}").trim().into() }
 /// Only our own pages are shown, and all they need is the microphone. Whether the user lets this app have it is asked elsewhere.
-fn allows(k: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse { use tauri::webview::{PermissionKind::Microphone, PermissionResponse::{Allow, Deny}}; if matches!(k, Microphone) { Allow } else { Deny } }
+fn allows(k: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse { use tauri::webview::{PermissionKind::Microphone, PermissionResponse::{Allow, Deny}}; #[cfg(all(feature = "trial", target_os = "macos"))] if crate::unseen() && std::env::var_os("SWOOPDIVE_MOCK_MIC").is_none() { return Deny; } /* a run that nobody sees does not listen to the room */ if matches!(k, Microphone) { Allow } else { Deny } }
 const PAGE: &str = include_str!("../js/page.js");
+#[cfg(target_os = "macos")] const MIC: &str = include_str!("../js/mic.js");
+#[cfg(target_os = "macos")] pub fn asks_mic(label: &str, on: bool) { use tauri::Manager; if let Some(w) = app().get_webview_window(label) { let _ = on_main(move |_| sys::asks(&w, on)); } }
 /// How the windows are addressed: each system's web view has its own way to write an address of ours.
 pub fn address(rest: &str) -> String { if cfg!(windows) { format!("http://ui.localhost/{rest}") } else { format!("ui://localhost/{rest}") } }
 
@@ -41,7 +43,7 @@ fn make(a: Value) -> Answer {
     if let (Some(w), Some(h)) = (num(&a, "minWidth"), num(&a, "minHeight")) { b = b.min_inner_size(w, h); }
     if !clear { if let Some(c) = colour(text(&a, "backgroundColor")) { b = b.background_color(c); } }
     b = if text(&a, "preload").ends_with("app/preload.js") { b.initialization_script(PAGE) } else { b.initialization_script(format!("window.__alone = true;{PAGE}")) };
-    #[cfg(target_os = "macos")] { if text(&a, "titleBarStyle").starts_with("hidden") { b = b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true); } if text(&a, "vibrancy") == "under-window" { use tauri::window::{Effect, EffectState, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::UnderWindowBackground).state(EffectState::Active).build()); } }
+    #[cfg(target_os = "macos")] { b = b.initialization_script(MIC); if text(&a, "titleBarStyle").starts_with("hidden") { b = b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true); } if text(&a, "vibrancy") == "under-window" { use tauri::window::{Effect, EffectState, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::UnderWindowBackground).state(EffectState::Active).build()); } }
     #[cfg(not(target_os = "macos"))] if text(&a, "titleBarStyle") == "hidden" { b = b.decorations(false); }
     #[cfg(windows)] { if text(&a, "backgroundMaterial") == "acrylic" { use tauri::window::{Effect, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::Acrylic).build()); } }
     let (l1, l2) = (label.clone(), label.clone()); b = b.on_navigation(|u| u.scheme() == "ui" || u.scheme() == "about" || u.host_str() == Some("ui.localhost")).on_new_window(move |u, _| { hub::engine(json!({ "k": "win", "w": l1, "e": "opens", "url": u.as_str() })); tauri::webview::NewWindowResponse::Deny }).on_page_load(move |_, p| { if p.event() == tauri::webview::PageLoadEvent::Finished && p.url().path() != "/blank" { hub::engine(json!({ "k": "win", "w": l2, "e": "loaded" })); } });
@@ -141,13 +143,28 @@ fn dialog(op: &str, a: &Value) -> Answer {
 }
 pub fn image(op: &str, a: &Value, body: &[u8]) -> Answer { let _ = body; sys::image(op, a, body) }
 
+/// The mouse near a place on the screen. The app asked for it twenty times a second, each time a request through three processes: 22 % of a core on Windows while nothing happened.
+/// So it is looked at here, and the app hears of it only when it has moved near that place, and once when it has left. A new place ends the look at the one before.
+static NEAR: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+const BESIDE: f64 = 16.0;
+fn mouse_in(r: [f64; 4]) -> Option<(f64, f64)> { let (v, _) = call("screen.mouse", &Value::Null, &[]).ok()?; let (x, y) = (num(&v, "x")?, num(&v, "y")?); (x >= r[0] - BESIDE && y >= r[1] - BESIDE && x <= r[0] + r[2] + BESIDE && y <= r[1] + r[3] + BESIDE).then_some((x, y)) }
+fn near(a: &Value) -> Answer {
+    let mine = { let mut n = NEAR.lock().unwrap(); *n += 1; *n }; let at = &a["at"]; if at.is_null() { return none(); }
+    let r = ["x", "y", "width", "height"].map(|k| num(at, k).unwrap_or(0.0)); let said = |p: Option<(f64, f64)>| match p { Some((x, y)) => json!({ "x": x, "y": y }), None => Value::Null };
+    let first = mouse_in(r); let _ = std::thread::Builder::new().name("swoopdive-near".into()).spawn(move || { let mut last = first; loop {
+        std::thread::sleep(std::time::Duration::from_millis(40)); if *NEAR.lock().unwrap() != mine { return; }
+        let now = mouse_in(r); if now != last { last = now; hub::engine(json!({ "k": "near", "n": mine, "p": said(now) })); }
+    } });
+    ok(json!({ "n": mine, "p": said(first) }))
+}
+
 pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     let (part, name) = op.split_once('.').unwrap_or((op, ""));
     match (part, name) {
         ("win", "new") => make(a.clone()), ("win", "do") => act(a), ("win", "run") => run(a), ("win", "picture") => sys::picture(&window(a)?),
         ("win", "send") => { let v = json!({ "ch": text(a, "channel"), "args": a["args"] }); hub::emit(text(a, "w"), &v, body); none() }
         #[cfg(feature = "trial")] ("screen", "all" | "mouse") if !MADE_UP.lock().unwrap()[name].is_null() => ok(MADE_UP.lock().unwrap()[name].clone()),
-        ("screen", "all") => ok(displays()), ("screen", "mouse") => sys::mouse(), ("tray", n) => tray(n, a, body), ("keys", n) => keys(n, a), ("dialog", n) => dialog(n, a),
+        ("screen", "all") => ok(displays()), ("screen", "mouse") => sys::mouse(), ("screen", "near") => near(a), ("tray", n) => tray(n, a, body), ("keys", n) => keys(n, a), ("dialog", n) => dialog(n, a),
         // The menu under the mouse. The call that shows it comes back when it is closed, so nobody waits for it here; what was chosen comes the way of every menu.
         ("menu", "pop") => { let (w, items, id) = (window(a)?, a["items"].clone(), a["id"].clone()); let over = move || hub::engine(json!({ "k": "popped", "id": id })); if crate::unseen() { eprintln!("a menu in a run nobody sees: {items}"); over(); return none(); } app().run_on_main_thread(move || { if let Ok(m) = menu(&items) { let _ = w.as_ref().window().popup_menu(&m); POPPED.with(|p| *p.borrow_mut() = Some(m)); } over(); }).map_err(bad)?; none() }
         ("menu", "app") => { let items = a["items"].clone(); on_main(move |a| -> tauri::Result<()> { if items.is_null() { a.remove_menu()?; } else { a.set_menu(menu(&items)?)?; } Ok(()) })?.map_err(bad)?; none() }
