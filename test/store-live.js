@@ -21,12 +21,13 @@ const out = process.env.SHOTS || '.'; fs.mkdirSync(out, { recursive: true }); co
   await check('without the yes a job for an AI does not begin', async () => { const r = await job('ask for a job in SwoopDive', [{ action: 'click', name: 'The job' }, { action: 'type', text: 'tidy my desktop' }, { action: 'click', name: 'Start' }, { action: 'wait', ms: 1500 }], 'no-yes'); const t = await words('SwoopDive'); must(/First say yes/.test(t), t); return r; });
   await check('the yes is given with one click', async () => { await job('say yes in SwoopDive', [{ action: 'click', name: YES }, { action: 'wait', ms: 1200 }], 'yes'); const t = await words('SwoopDive'); must(!/may see my screen while/.test(t), t); must(/Before the first job/.test(t), t); });
   await check('the settings: no CAPTCHA tick, no start at sign-in, the yes can be taken back, privacy and help are there', async () => {
-    await job('open the settings of SwoopDive', [{ action: 'click', name: 'Settings' }, { action: 'wait', ms: 1200 }], 'settings'); let t = await words('SwoopDive');
+    await job('open the permissions of SwoopDive', [{ action: 'click', name: 'Permissions' }, { action: 'wait', ms: 1200 }], 'settings'); let t = await words('SwoopDive');
     // On a small screen the end of the page is below the edge of the window, and what cannot be seen is not told: scrolled there, as a person would.
-    for (let i = 0; i < 6 && !/Passwords SwoopDive made/.test(t); i++) { await job('scroll the settings of SwoopDive', [{ action: 'scroll', dy: 20 }, { action: 'wait', ms: 500 }], `settings-${i + 2}`); t += ` | ${await words('SwoopDive')}`; }
-    must(!/CAPTCHA/i.test(t), 'a CAPTCHA tick'); must(!/Open when I sign in/.test(t), 'opens at sign-in'); for (const w of ['Take it back', 'Privacy', 'Help']) must(t.includes(w), `no ${w}: ${t}`);
+    for (let i = 0; i < 6 && !/Take it back/.test(t); i++) { await job('scroll the permissions of SwoopDive', [{ action: 'scroll', dy: 20 }, { action: 'wait', ms: 500 }], `settings-${i + 2}`); t += ` | ${await words('SwoopDive')}`; }
+    await job('open the general settings of SwoopDive', [{ action: 'click', name: 'General' }, { action: 'wait', ms: 1200 }], 'general'); t += ` | ${await words('SwoopDive')}`;
+    must(!/CAPTCHA/i.test(t), 'a CAPTCHA tick'); must(!/Open (?:SwoopDive )?when I sign in/.test(t), 'opens at sign-in'); for (const w of ['Take it back', 'Privacy', 'Help']) must(t.includes(w), `no ${w}: ${t}`);
   });
-  await check('history: a bad answer can be reported', async () => { await job('open the history of SwoopDive', [{ action: 'click', name: 'History' }, { action: 'wait', ms: 1200 }], 'history'); must(/Report it/.test(await words('SwoopDive')), await words('SwoopDive')); });
+  await check('history: a bad answer can be reported', async () => { await job('open the history of SwoopDive', [{ action: 'click', name: 'General' }, { action: 'wait', ms: 500 }, { action: 'click', name: 'History' }, { action: 'wait', ms: 1200 }], 'history'); must(/Report it/.test(await words('SwoopDive')), await words('SwoopDive')); });
   // Who has the keyboard while it works, and what Calculator shows: a job that types into nothing looks like one that is done.
   const trace = async (ms) => {
     const t0 = Date.now(); const seen = []; let was = '';

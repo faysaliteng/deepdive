@@ -84,10 +84,10 @@ function defaultOpenTerminal(platform, native) {
  * @param {object} [o.native]          a native layer (default: the platform's helper)
  * @param {string} [o.helperDir]       folder of the macOS helper binary (default: env AKRON_COMPUTER_HELPER, the app's resources, the repo build)
  * @param {string} [o.journalDir] [o.grantsFile] [o.cipher]   storage (the host's data folder; optional line cipher)
- * @param {boolean}  [o.humanChecks]   true: the user allows SwoopDive to answer "I am not a robot" itself; without it that step is theirs
+ * @param {boolean|function} [o.humanChecks] true: the user allows SwoopDive to answer "I am not a robot" itself; without it that step is theirs. A function is asked before every step
  * @param {boolean|function} [o.hideManagers] false: password managers' windows are shown to the AI like all others (default: they are black in every picture, and their words are left out); a function is asked each time
  * @param {boolean|function} [o.systemQuestions] false: the user answers what the computer itself asks (permissions, its password window), and nothing is pressed there; default: SwoopDive answers there like anywhere else. A function is asked each time
- * @param {string}   [o.approvals]     'task' (default): the prompt is the permission, a 3 s pause before sending or deleting; 'ask': a card per app and per risky step
+ * @param {string|function} [o.approvals] (or a function that says which, asked before every step) 'task' (default): the prompt is the permission, a 3 s pause before sending or deleting; 'ask': a card per app and per risky step
  * @param {function} [o.confirm]       async ({ title, lines, category, runId, signal }) → bool (the approval card). Default: refuse.
  * @param {function} [o.requestGrant]  async ({ app, tier, runId, signal }) → bool (the per-app grant card). Default: confirm.
  * @param {function} [o.audit]         (event) → void; throws to refuse (fail closed). Default: the journal.
@@ -141,7 +141,7 @@ function createAgent(o = {}) {
     fast: useTiers && canDecide ? (q) => model.decide({ ...q, maxTokens: 80, tier: 'fast', timeoutMs: 1500 }) : null,
     reason: canDecide ? (q) => model.decide({ ...q, maxTokens: 160, tier: 'main' }) : null,
   });
-  const common = { engine, native, gate, grants, leaveAsks, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, ...(o.files ? { files: o.files, openFile: shut(o.openFile || createOpenFile(platform, native)), usualApp: o.usualApp || ((file, on) => usualApp(file, on, native)) } : {}), emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher, humanChecks: o.humanChecks === true, managers };
+  const common = { engine, native, gate, grants, leaveAsks, confirm, requestGrant, hud, audit, journal, openApp, openTerminal, ...(o.files ? { files: o.files, openFile: shut(o.openFile || createOpenFile(platform, native)), usualApp: o.usualApp || ((file, on) => usualApp(file, on, native)) } : {}), emit, speak: o.speak || null, enabled: o.enabled || null, judge, monitor, watcher, humanChecks: typeof o.humanChecks === 'function' ? o.humanChecks : o.humanChecks === true, managers };
   // The live loop is SwoopDive. Without the screen stream (no helper, another platform) a run fails with a clear reason.
   const live = o.live !== undefined ? o.live : watcher ? createLiveLoop({ ...common, platform, ...(one ? { oneWindow: one } : {}), excludeBundle: o.excludeBundle || '', ownPid: o.ownPid || 0, ...(o.mail ? { mail: o.mail } : {}), ...(o.ownName ? { ownName: o.ownName } : {}), ...(o.ownPointer === false ? { ownPointer: false } : {}), ...(o.keyDelayMs > 0 ? { keyDelayMs: o.keyDelayMs } : {}), ...(o.approvals ? { approvals: o.approvals } : {}), ...(o.asksFirst ? { asksFirst: o.asksFirst } : {}), ...(o.saidBefore ? { saidBefore: o.saidBefore } : {}), ...(o.strange ? { strange: o.strange } : {}), ...(o.fence ? { fence: o.fence } : {}), ...(o.handoverMs > 0 ? { handoverMs: o.handoverMs } : {}), ...(o.resumeAfterMs > 0 ? { resumeAfterMs: o.resumeAfterMs } : {}), ...(o.trustGiven ? { trustGiven: true } : {}), vault: o.vault === undefined ? createVault({ platform }) : o.vault, ...(o.wallet ? { wallet: o.wallet, walletShut: o.walletShut || null } : {}), ...(o.saidNow ? { saidNow: o.saidNow } : {}) }) : null;
 

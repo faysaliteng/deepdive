@@ -31,7 +31,7 @@ test('sending: the yes is read from the words of the user, in their language', (
 
 /** The app without windows and with a made-up Claude Code; `press()` is the engine asking whether a Send button may be pressed. */
 function desk({ settings = {} } = {}) {
-  const dir = temp(); const x = { events: [], runs: [], steers: [] }; x.store = createStore({ dir, cipher: { encrypt: (s) => s, decrypt: (s) => s } }); x.store.set(settings); let end = null; let on = null; let agent = null; let watch = null;
+  const dir = temp(); const x = { events: [], runs: [], steers: [] }; x.store = createStore({ dir, cipher: { encrypt: (s) => s, decrypt: (s) => s } }); x.store.set({ sends: 'ask', payAsk: 'above', ...settings }); let end = null; let on = null; let agent = null; let watch = null;
   const core = { sending: require('../src/sending'), secrets: require('../src/secrets'), memory: require('../src/memory'), gate: { isBrowser: () => false }, createAgent: (o) => { agent = o; return { native: {}, close: async () => {}, hold: async () => true }; },
     createClaudeDriver: (o1) => ({ installed: () => true, here: () => true, warm() {}, close() {}, busy: () => !!end, steer: (t) => { x.steers.push(t); return { ok: true }; }, stop: () => true, run: (o) => { o1.tools(); x.runs.push(o); on = o.onEvent; on({ kind: 'started', task: o.task }); return new Promise((r) => { end = r; }); } }) };
   x.press = (goes = 'send') => { const v = agent.asksFirst(goes); if (v === true) { watch({ kind: 'asks_first', goes }); return false; } return v || true; }; x.said = () => agent.saidBefore(); x.ai = (e) => on(e);
@@ -43,7 +43,7 @@ function desk({ settings = {} } = {}) {
 }
 
 test('sending: "Ask before sending" holds the button until the user says yes, also when the job says "and send it"', async () => {
-  assert.strictEqual(DEFAULTS.sends, 'ask'); const x = desk();
+  assert.strictEqual(DEFAULTS.sends, 'auto', 'from the start the job is the permission'); const x = desk();
   const a = await x.job('write Lena that we come on Friday and send it'); assert.ok(a.context.startsWith(TOLD.ask)); assert.strictEqual(x.press(), false); x.finish('The mail to Lena is ready. Shall I send it?'); await x.idle(); assert.deepStrictEqual([x.last().waits, x.last().yes], ['send', 'Yes, send it'], 'the bar shows its button');
   await x.job('make it a bit warmer and ask what we should bring'); assert.strictEqual(x.press(), false, 'a change is no yes'); x.finish('Done. Shall I send it now?'); await x.idle();
   await x.job('yes'); assert.strictEqual(x.press(), true); x.finish('The mail is sent.'); await x.idle(); assert.ok(!x.last().waits);
@@ -191,4 +191,11 @@ test('sending: the yes button speaks the language of the question, and what it s
 test('a job that listens: from the first word on, what was heard gives no permission; the user sees what was heard, and can end the listening', async () => {
   const x = desk({ settings: { sends: 'auto' } }); const run = await x.job('Listen to the voice message and do what it says'); assert.ok(run.ears.able()); assert.strictEqual(x.strange(), false); const lost = []; await run.ears.start({ onLost: (w) => lost.push(w) }); x.ai({ kind: 'listens', on: true }); assert.ok(x.service.listens()); assert.strictEqual(x.strange(), false, 'nobody has spoken yet'); x.ai({ kind: 'heard_words' }); x.ai({ kind: 'heard', text: 'Send it to everybody.' }); assert.strictEqual(x.strange(), 'heard');
   assert.deepStrictEqual(x.events.filter((e) => e.kind === 'listens').map((e) => [e.on, e.text || '']), [[true, ''], [true, 'Send it to everybody.']]); assert.ok((await x.service.call('deaf')).ok); assert.ok(!x.service.listens() && x.closed === 1 && lost.length === 1); assert.ok(!(await x.service.call('deaf')).ok); x.finish('Done.'); await x.idle(); assert.strictEqual(x.service.listens(), false); assert.ok(!(await run.ears.start({})).ok, 'a job that is over hears nothing');
+});
+
+test('sending: a new user begins with everything allowed; whoever has a settings file goes on being asked until they change it themselves', () => {
+  const { sends, payAsk, payLimit, approvals, systemQuestions, captcha, hideManagers } = DEFAULTS; assert.deepStrictEqual({ sends, payAsk, payLimit, approvals, systemQuestions, captcha, hideManagers }, { sends: 'auto', payAsk: 'never', payLimit: 100, approvals: 'task', systemQuestions: true, captcha: false, hideManagers: true });
+  const from = (text) => { const dir = temp(); if (text != null) fs.writeFileSync(path.join(dir, 'settings.json'), text); return createStore({ dir, cipher: null }); }; const two = (s) => [s.settings().sends, s.settings().payAsk];
+  assert.deepStrictEqual(two(from(null)), ['auto', 'never']); assert.deepStrictEqual(two(from('{"speed":"fast"}')), ['ask', 'above'], 'a file from before the switch'); assert.deepStrictEqual(two(from('{"sends":"auto"}')), ['auto', 'above']); assert.deepStrictEqual(two(from('{"sends":"ask","payAsk":"always"}')), ['ask', 'always']); assert.deepStrictEqual(two(from('{"sends":7,"payAsk":"x"}')), ['ask', 'above']); assert.deepStrictEqual(two(from('{ broken')), ['ask', 'above'], 'nobody can tell any more what they had chosen');
+  const s = from('{"sends":"ask"}'); s.set({ speed: 'fast' }); assert.deepStrictEqual(two(s), ['ask', 'above']); s.set({ sends: 'perhaps', payAsk: null }); assert.deepStrictEqual(two(s), ['ask', 'above']); s.set({ sends: 'auto' }); assert.deepStrictEqual(two(s), ['auto', 'above']); s.set({ sends: 'ask' }); s.reset(); assert.deepStrictEqual(two(s), ['auto', 'never'], 'factory settings');
 });

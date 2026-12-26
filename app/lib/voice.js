@@ -206,7 +206,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     hear(samples) { if (micOn && samples instanceof Float32Array && samples.length && samples.length <= 16000) { post(samples); if (engine) engine.sent += samples.length; heardAt = now(); flows = true; dead = 0; if (misses && ready && heardAt - since > STEADY) misses = 0; if (turn && !turn.heard) { turn.heard = true; tell({}); } } },
     /** `tap` ends by itself, `hold` when let go. */
     begin({ mode = 'tap', from = '' } = {}) {
-      if (!on()) return { ok: false, error: 'Voice is off. Turn it on in Settings.', off: true };
+      if (!on()) return { ok: false, error: 'Voice is off. Turn it on under Look and voice.', off: true };
       if (turn) { this.done(); return { ok: true, ended: true }; }
       quiet(); misses = 0; clearTimeout(again); if (engine && engine.uses !== s().voiceModel) quit(); start();
       turn = { id: ++n, mode: mode === 'hold' ? 'hold' : 'tap', from, at: now() }; op('begin', turn.mode, turn.id); sound(); warm(); tell({ text: '', ready }); return { ok: true };

@@ -991,7 +991,7 @@ public static class Helper {
     }
     return D("ok", true, "via", "send-input");
   }
-  static readonly HashSet<int> EXTENDED = new HashSet<int>(new int[] { 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D, 0x6F, PAD_ENTER });
+  static readonly HashSet<int> EXTENDED = new HashSet<int>(new int[] { 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D, 0x6F, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3, PAD_ENTER });
   const int PAD_ENTER = 0x10D; // Enter of the number pad: the same key code as Return, told apart by the mark of an extended key alone
   static Native.INPUT KeyInput(int vk, bool up) {
     Native.INPUT a = new Native.INPUT(); a.type = 1; a.u.ki.wVk = (ushort)(vk & 0xFF); a.u.ki.wScan = (ushort)Native.MapVirtualKey((uint)(vk & 0xFF), 0); a.u.ki.dwFlags = (up ? 2u : 0u) | (EXTENDED.Contains(vk) ? 1u : 0u); a.u.ki.dwExtraInfo = MARK; return a;
@@ -1214,7 +1214,8 @@ public static class Helper {
     { "return", 0x0D }, { "enter", 0x0D }, { "tab", 0x09 }, { "escape", 0x1B }, { "esc", 0x1B }, { "space", 0x20 }, { "backspace", 0x08 }, { "delete", 0x2E }, { "del", 0x2E }, { "forwarddelete", 0x2E }, { "insert", 0x2D },
     { "up", 0x26 }, { "down", 0x28 }, { "left", 0x25 }, { "right", 0x27 }, { "home", 0x24 }, { "end", 0x23 }, { "pageup", 0x21 }, { "pagedown", 0x22 }, { "page_up", 0x21 }, { "page_down", 0x22 }, { "menu", 0x5D }, { "apps", 0x5D }, { "printscreen", 0x2C }, { "capslock", 0x14 },
     { "numpad0", 0x60 }, { "numpad1", 0x61 }, { "numpad2", 0x62 }, { "numpad3", 0x63 }, { "numpad4", 0x64 }, { "numpad5", 0x65 }, { "numpad6", 0x66 }, { "numpad7", 0x67 }, { "numpad8", 0x68 }, { "numpad9", 0x69 },
-    { "numpadmultiply", 0x6A }, { "numpadadd", 0x6B }, { "numpadsubtract", 0x6D }, { "numpaddecimal", 0x6E }, { "numpaddivide", 0x6F }, { "numpadenter", PAD_ENTER } };
+    { "numpadmultiply", 0x6A }, { "numpadadd", 0x6B }, { "numpadsubtract", 0x6D }, { "numpaddecimal", 0x6E }, { "numpaddivide", 0x6F }, { "numpadenter", PAD_ENTER },
+    { "mute", 0xAD }, { "volumedown", 0xAE }, { "volumeup", 0xAF }, { "nexttrack", 0xB0 }, { "previoustrack", 0xB1 }, { "playpause", 0xB3 } }; // sound and music: they belong to the whole computer
   static readonly Dictionary<string, int> MODS = new Dictionary<string, int> {
     // A Mac shortcut from the model means the same thing here: cmd is Ctrl, option is Alt.
     { "cmd", 0x11 }, { "command", 0x11 }, { "ctrl", 0x11 }, { "control", 0x11 }, { "alt", 0x12 }, { "option", 0x12 }, { "opt", 0x12 }, { "shift", 0x10 }, { "win", 0x5B }, { "windows", 0x5B }, { "super", 0x5B }, { "meta", 0x5B } };

@@ -78,7 +78,7 @@ const clean = (c = {}) => {
 function createStandby({ people, keep, hands, work, talk = null, emit = () => {}, awake = () => {}, free = () => true, cut = () => {}, now = Date.now, every = EVERY, grace = GRACE, later = (f, ms) => { const t = setTimeout(f, ms); if (t.unref) t.unref(); return () => clearTimeout(t); } }) {
   const was = keep.read() || {}; let config = clean(was.config); let st = { on: false, since: 0, starts: 0, last: 0, seen: {}, told: {}, not: {}, owed: {}, sent: [], report: null, ...(was.state || {}) }; let last = was.report || null;
   let base = {}; let timer = null; let busy = false; let locked = 0; let off = null; let wait = {}; let rang = {}; let ends = 0; let begins = false; let closing = null;
-  const save = () => { try { keep.write({ config, state: st, report: last }); } catch (_) {} };
+  let unsaved = ''; const save = () => { try { keep.write({ config, state: st, report: last }); unsaved = ''; } catch (e) { unsaved = String((e && e.message) || e); } };
   const line = (e) => { st.report.items.push({ at: now(), ...e }); if (st.report.items.length > 300) st.report.items.splice(0, 50); save(); emit({ kind: 'standby', on: true, item: st.report.items[st.report.items.length - 1] }); };
   const waits = (who, what) => { const l = st.report.waits; if (!l.some((x) => x.who === who && same(x.what, what))) { l.push({ at: now(), who, what: String(what).slice(0, 400) }); save(); } };
   /** One look, and never one without an end: a window that gives no answer is told like one that is closed, and the next look comes. */
@@ -213,7 +213,7 @@ function createStandby({ people, keep, hands, work, talk = null, emit = () => {}
     return [`Standby is over: ${r.why}.`, got ? `${n(got, 'message or call', 'messages and calls')}${who ? ` from ${who}` : ''}, ${answered || 'none'} answered.` : r.waits.some((w) => w.early) ? '' : (r.blind || []).some((b) => !b.who || !b.to) ? 'I have seen no message from the people you named.' : 'Nobody whom you named has written or called.', apart.length ? `I could not watch ${[...new Set(apart.map((b) => b.where))].slice(0, 3).join(', ')} all the time: ${apart[apart.length - 1].why}.` : '', lost.length ? `I did not find ${[...new Set(lost.map((b) => b.who))].slice(0, 5).join(', ')} on ${lost[0].where}.` : '', r.waits.length ? `${n(r.waits.length, 'thing waits', 'things wait')} for you: ${r.waits.slice(0, 2).map(asLine).join('; ').slice(0, 300)}${/[.!?”]$/.test(r.waits[Math.min(1, r.waits.length - 1)].what) ? '' : '.'}` : '', r.others.length ? `${n(r.others.length, 'other message or call was', 'other messages and calls were')} left alone.` : ''].filter(Boolean).join(' ');
   }
   return {
-    start, end, tick, wake, lock, touched, on: () => st.on, busy: () => busy, set: (patch) => { config = clean({ ...config, ...patch }); save(); return config; }, lacks, inShort,
+    start, end, tick, wake, lock, touched, on: () => st.on, busy: () => busy, set: (patch) => { config = clean({ ...config, ...patch }); save(); return config; }, unsaved: () => unsaved, lacks, inShort,
     state: () => ({ on: st.on, starts: st.starts, since: st.since, locked: !!locked, config, report: st.on ? st.report : last }), forget() { if (st.on) end('it was cleared'); config = clean(); last = null; st = { ...st, seen: {}, report: null }; keep.write(null); },
     close() { clearInterval(timer); timer = null; if (closing) { closing(); closing = null; } if (off) off(); off = null; if (st.on) { st.last = now(); save(); } awake(false); },
   };

@@ -29,6 +29,7 @@ on Bold                    a switch, a check box or a format button is on afterw
 set Volume = 63            a slider stands exactly at that value afterwards (also 40%)
 type Some text\\n           goes where the keyboard is; \\n is Return (a Windows path is written as it is: C:\\temp\\notes.txt)
 key ${MOD}+l
+key volumeup               sound and music, whatever is in front: also volumedown, mute, playpause, nexttrack, previoustrack
 scroll 20                  down 20 lines, about a screen (-20: up; scroll 20 at 300 400)
 stroke 300 400 > 350 320 > 420 380 > 500 300     draws one smooth line through these points with the button held, as a hand does: to draw or to paint (at the end: in 2 s, for how slowly). A drag through more than two points makes corners
 drag 100 200 > 300 400     also by name: drag Report.pdf > Archive (drag 100 200 > 300 400 rest 800: it waits 800 ms at the end before it lets go, where something has to open or snap in first)

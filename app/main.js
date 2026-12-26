@@ -300,18 +300,20 @@ const access = {
 const KEYS = { shortcut, pauseKey: () => { service.call('rest'); }, windowKey: () => showWindow() };
 let kept = {}; // which keys are ours now, and what they do
 function setKeys(s = store.settings()) {
-  const want = {}; let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (want[s[k]]) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; }
+  const want = {}; const all = new Set(); let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (all.has(s[k])) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; all.add(s[k]); } // the one for the pause counts too while no job runs
   for (const k of Object.keys(kept)) if (want[k] !== kept[k]) { globalShortcut.unregister(k); delete kept[k]; }
   for (const [k, act] of Object.entries(want)) if (!kept[k]) { try { if (globalShortcut.register(k, act)) kept[k] = act; else error = 'Another app uses this shortcut already. Choose a different one.'; } catch (_) { error = 'This is not a shortcut the system knows.'; } }
   return error;
 }
+/** The keys for the pause are ours only while a job runs: whether another app has them is found out when they are chosen, not in the middle of a job. */
+function taken(k) { if (kept[k]) return ''; try { if (!globalShortcut.register(k, () => {})) return 'Another app uses this shortcut already. Choose a different one.'; globalShortcut.unregister(k); return ''; } catch (_) { return 'This is not a shortcut the system knows.'; } }
 function onSettings(s, before) {
-  if (Object.keys(KEYS).some((k) => s[k] !== before[k])) { const error = setKeys(s); if (error) { setKeys(before); return { error }; } }
+  if (Object.keys(KEYS).some((k) => s[k] !== before[k])) { const error = setKeys(s) || (s.pauseKey && s.pauseKey !== before.pauseKey && taken(s.pauseKey)); if (error) { setKeys(before); return { error }; } }
   if (awake) awake.choose(s.awake);
   if (s.openAtLogin !== before.openAtLogin && app.isPackaged && linux) { try { linux.openAtLogin(s.openAtLogin); } catch (e) { return { error: `It could not be set: ${String((e && e.message) || e).slice(0, 160)}` }; } } else if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
   if (voice && ['voice', 'voiceModel', 'voiceLanguage', 'voiceWake', 'voiceOnly', 'callName'].some((k) => s[k] !== before[k])) voice.apply();
   dress(s); if (s.beside !== before.beside && (service.busy() || service.facts()) && full !== 'job') become(due()); if (s.floats !== before.floats && !service.busy()) { if (s.floats !== 'none') showBar(true); else hideBar(); }
-  menus(); return null;
+  menus(); for (const [w, kind] of [[win, 'settings'], [box, 'bar']]) if (w && !w.isDestroyed()) w.webContents.send('event', { kind }); return null; // changed in the menu bar, the floating bar or the window: all of them show it at once
 }
 /** A skill from a file: the page Skills shows it whole, and only the button there adds it. */
 async function pickSkill() {
@@ -436,7 +438,7 @@ else {
     if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); }
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
-    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Settings, Keyboard shortcuts)` });
+    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });
     if (!testFile) setTimeout(() => service.ready(), process.argv.includes('--hidden') ? 8000 : 600).unref(); // a computer that is still signing in has enough to do
     if (fake && fake.start) fake.start({ app, win, bar: box, box, service, store, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });

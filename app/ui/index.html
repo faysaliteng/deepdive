@@ -47,8 +47,7 @@
         <button class="main" id="run">Start</button>
         <button type="button" id="keep">Save job</button>
       </div>
-      <div id="job-ai"></div>
-      <p class="soft" id="who"></p>
+      <p class="soft"><span id="who"></span> <a href="#ai" id="job-ai" data-go="ai" hidden>Change AI</a></p>
       <p class="soft" id="talk-note" role="status" hidden></p>
     </form>
     <div id="live" class="card" hidden>
@@ -99,11 +98,11 @@
       <div id="local-all">
       <p class="soft">A model that runs on this computer costs nothing, and your screen stays here. It needs a strong computer.</p>
       <ul id="locals" class="list rows"></ul>
-      <div class="row"><button id="find-local">Look again</button><button id="local-other">Another address</button></div>
+      <div class="row"><button id="find-local">Look again</button><button id="local-other" class="link">Another program on this computer</button></div>
       </div>
       <div id="local-home"></div>
     </div>
-    <details class="about"><summary>Who sees my screen?</summary><p>While a job runs, the AI in use gets pictures of your screen and the words on it: Anthropic with Claude Code, OpenAI with Codex, and so on. A key goes only to its own service. With a model on this computer nothing leaves it; the cloud models in Ollama run on Ollama’s servers. SwoopDive’s maker gets nothing.</p></details>
+    <details class="about" id="who-sees"><summary>Who sees my screen?</summary><p>While a job runs, the AI in use gets pictures of your screen and the words on it: Anthropic with Claude Code, OpenAI with Codex, and so on. A key goes only to its own service. With a model on this computer nothing leaves it; the cloud models in Ollama run on Ollama’s servers. SwoopDive’s maker gets nothing.</p></details>
     <details id="claude" class="about"><summary data-words="mcp, claude desktop, connect, tools">Use SwoopDive inside Claude</summary>
     <p>The other way round: you ask in Claude, and Claude uses SwoopDive as its hands. It needs no key. The pictures of your screen become part of that conversation.</p>
     <h3>Claude Desktop</h3><p id="claude-state"></p><div class="row"><button class="main" id="connect">Connect</button><button id="disconnect" hidden>Disconnect</button></div>
@@ -115,7 +114,7 @@
   <section id="permissions" hidden>
     <h1>Permissions</h1>
     <div class="card now" id="may"><p><strong id="may-state"></strong> <span id="may-how" class="soft"></span></p><div class="row"><button id="may-all" aria-pressed="false" data-words="stop asking, yes to all, no questions, auto, never ask">Allow everything</button><button id="may-ask" aria-pressed="false" data-words="ask first, confirm, careful, safe">Ask me more</button></div></div>
-    <h2>What this computer allows</h2 data-words="accessibility, screen recording, microphone, access, privacy">
+    <h2 data-words="accessibility, screen recording, microphone, access, privacy">What this computer allows</h2>
     <div id="access">
       <ul id="access-list" class="list rows"></ul>
       <button id="check" data-words="test, works, broken, accessibility, screen recording">Check my computer</button>
@@ -141,7 +140,7 @@
         </div>
         <div class="set" data-words="password, 1password, bitwarden, secret, private"><label class="tick"><input type="checkbox" id="hide-managers"> Hide password managers from the AI</label><p class="more" hidden>The windows of 1Password, Bitwarden, KeePass, Apple’s Passwords and others are black in every picture that goes to the AI. It cannot hide the small window of a browser extension, or the pages where a browser keeps passwords. If SwoopDive is connected to Claude, restart Claude after a change.</p></div>
       </div>
-    <div id="yes-row" class="card" hidden><p>You said yes: while a job runs, the AI you chose gets pictures of your screen and the words on it.</p><button id="unyes">Take it back</button></div>
+    <div id="yes-row" class="card" hidden><p>You said yes: your AI may see your screen while a job runs. <a href="#who-sees" data-go="who-sees">Who sees what?</a></p><button id="unyes">Take it back</button></div>
   </section>
 
   <section id="look" hidden>
@@ -284,6 +283,7 @@
           <ul id="sb-places" class="people" aria-labelledby="sb-where"></ul>
           <div class="row"><button type="button" id="sb-more">Add an app or a website</button></div>
           <label>Your name, as I say it<input id="sb-me" maxlength="60" dir="auto" autocomplete="off" placeholder="Sam"></label>
+          <p id="sb-me-said" class="myname" hidden></p>
         </div>
         <h2>What I may do</h2>
         <div class="card form">
@@ -316,7 +316,8 @@
         </div>
         <h2>What I say</h2>
         <div class="card form">
-          <label>Your name<input id="em-name" maxlength="80" dir="auto" autocomplete="off" placeholder="Meera Mehra"></label>
+          <label>Your name<input id="em-name" maxlength="60" dir="auto" autocomplete="off" placeholder="Meera Mehra"></label>
+          <p id="em-name-said" class="myname" hidden></p>
           <label>Language of the call and of the question<select id="em-lang"></select></label>
           <label>Your address<input id="em-address" maxlength="300" dir="auto" autocomplete="off" placeholder="12 Lake Road, second floor"></label>
           <label>What helpers should know<textarea id="em-helpers" rows="2" maxlength="600" dir="auto" placeholder="The key is with the neighbour on the ground floor."></textarea></label>
@@ -396,12 +397,12 @@
     <div id="general-basics" role="tabpanel" aria-labelledby="tab-general-basics" hidden>
       <div class="card sets">
         <div class="set" data-words="fast, slow, speed, quick, model"><label><span>Pace</span><select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p class="more" hidden>“Careful” takes smaller steps. With Claude Code it also takes the model Opus, “Balanced” takes Sonnet, and “Fast” takes Haiku.</p></div>
-        <div class="set" data-words="pointer, cursor, background"><label><span>Mouse</span><select id="mode"><option value="drive">Its own pointer, beside your mouse</option><option value="background">In the background, where the app allows it</option></select></label><p class="more" hidden>With its own pointer your mouse stays free. In the background an app need not even come to the front, but not every app allows that.</p></div>
+        <div class="set" data-words="pointer, cursor, background"><label><span>Mouse</span><select id="mode"><option value="drive">Its own pointer, beside your mouse</option><option value="background">In the background, where the app allows it</option></select></label><p class="more" hidden>With its own pointer your mouse stays free. In the background is only for an AI with live video: it works in its app behind your window. Not every app takes that, and a page in Safari does not: what is typed or clicked there does not arrive. Every other AI, Claude Code too, works with its own pointer, and so do simple commands like “click Send” and other programs that use SwoopDive.</p></div>
         <div class="set" data-words="sleep, screen, display, energy, battery"><label><span>Keep this computer awake</span><select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label><p class="more" id="awake-how" hidden></p></div>
         <div class="set" id="login-row" data-words="start, login, autostart, startup, boot"><label class="tick"><input type="checkbox" id="openAtLogin"> Open SwoopDive when I sign in</label><p class="more" hidden>It waits quietly in the menu bar or beside the clock. Your plans need it: they are only carried out while SwoopDive is open.</p></div>
       </div>
       <p class="soft"><a href="https://swoopdive.com/support.html" target="_blank" rel="noreferrer">Help</a> · <a href="https://swoopdive.com/privacy.html" target="_blank" rel="noreferrer">Privacy</a></p>
-      <h2>Factory settings</h2 data-words="reset, erase, delete everything, default, start over, wipe">
+      <h2 data-words="reset, erase, delete everything, default, start over, wipe">Factory settings</h2>
       <p class="soft">Puts every setting back to how it was on the first day. Your AI and its key, wallet, saved jobs, history, memory and skills stay.</p>
       <div class="row" id="reset-row"></div>
       <details class="about"><summary>What “Erase everything” deletes</summary><p>“Erase everything” also deletes your keys, wallet, saved jobs, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list under Wallet and passwords, because nobody else has them.</p></details>

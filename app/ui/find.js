@@ -4,7 +4,7 @@
  * a setting that is added later is found as well. Choosing one opens its page and its tab, scrolls to it and puts the keyboard on it.
  */
 const find = (() => {
-  const input = $('find-text'); const box = $('find-list'); let hits = []; let at = -1; const plain = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); const words = (t) => plain(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const input = $('find-text'); const box = $('find-list'); let hits = []; let at = -1; const plain = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); const words = (t) => plain(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => (/^[a-z]{2,}[^s]s$/.test(w) ? w.slice(0, -1) : w)); // “asks” is “ask”
   /** What is no setting of the app: fields of a card, an address, a skill, a plan, a job; and what is switched off for this computer. */
   const NOT = '#job, #ai-form, #card-form, #address-form, #skill-form, #skill-draft, #remember-form, #plan-add, #plan-list, #plan-over, #log-find, .people, .picker, .list'; const PAGE = 'main > section, [role="tabpanel"], .more';
   const off = (e) => { for (let x = e; x && x.tagName !== 'MAIN'; x = x.parentElement) if (x.hidden && !x.matches(PAGE)) return true; return false; };
@@ -22,7 +22,7 @@ const find = (() => {
   /** Every word that is typed has to fit somewhere; the name counts most, then the other words, then the explanation. */
   function look(text) {
     const q = words(text); if (!q.length) return []; const fits = (list, w) => (list.includes(w) ? 1 : list.some((x) => x.startsWith(w)) ? 0.8 : w.length > 3 && list.some((x) => x.length > 3 && (x.includes(w) || w.startsWith(x))) ? 0.4 : 0);
-    return all().map((x, i) => { let sum = 0; for (const w of q) { const n = Math.max(10 * fits(x.a, w), 7 * fits(x.b, w), 3 * fits(x.c, w), 2 * fits(x.d, w)); if (!n && !/^(?:the|a|an|my|to|of|for|in|on|it|is|how|do|i|can|with|and|or|set|setting|settings|change|use)$/.test(w)) return null; sum += n; } return { ...x, i, sum }; }).filter((x) => x && x.sum > 0).sort((a, b) => b.sum - a.sum || a.i - b.i).slice(0, 8);
+    return all().map((x, i) => { let sum = 0; for (const w of q) { const n = Math.max(10 * fits(x.a, w), 7 * fits(x.b, w), 3 * fits(x.c, w), 2 * fits(x.d, w)); if (!n && !/^(?:the|a|an|my|me|your|to|of|for|in|on|it|its|is|be|are|how|do|does|i|you|can|with|and|or|when|where|what|please|so|make|let|set|setting|settings|change|use|want)$/.test(w)) return null; sum += n; } return { ...x, i, sum }; }).filter((x) => x && x.sum > 0).sort((a, b) => b.sum - a.sum || a.i - b.i).slice(0, 8);
   }
   const mark = (n) => { at = n; for (const [i, o] of [...box.children].entries()) o.setAttribute('aria-selected', String(i === at)); if (at >= 0) { input.setAttribute('aria-activedescendant', `find-${at}`); box.children[at].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant'); };
   function draw() {

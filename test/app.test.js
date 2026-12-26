@@ -82,7 +82,8 @@ test('app: a job needs a key and access; the engine runs it, the windows step as
   x.finish({ status: 'done', message: 'Tidy.', actions: 4, ms: 900 }); await until(() => !x.service.busy());
   assert.deepStrictEqual(x.events.map((e) => e.kind), ['started', 'ended', 'idle']); assert.strictEqual(x.away, 1); assert.strictEqual(x.back, 1); assert.strictEqual(x.store.jobs().past[0].message, 'Tidy.');
   await c('run', { task: 'again please' }); await until(() => x.runs.length === 2); await c('stop'); await until(() => !x.service.busy()); assert.strictEqual(x.store.jobs().past[0].status, 'stopped');
-  await c('set', { approvals: 'ask' }); await c('run', { task: 'with questions' }); await until(() => x.runs.length === 3); assert.strictEqual(x.made[1].approvals, 'ask'); await c('stop');
+  await c('set', { approvals: 'ask' }); await c('run', { task: 'with questions' }); await until(() => x.runs.length === 3); const hands = x.made[0]; assert.strictEqual(x.made.length, 1); assert.deepStrictEqual([hands.approvals(), hands.humanChecks()], ['ask', false]);
+  await c('set', { approvals: 'task', captcha: true }); assert.deepStrictEqual([hands.approvals(), hands.humanChecks()], ['task', true], 'a switch reaches the hands in the middle of a job'); await c('set', { captcha: false }); assert.strictEqual(hands.humanChecks(), false); await c('stop');
   assert.ok(!JSON.stringify(await c('state')).includes(KEY)); assert.strictEqual((await c('constructor')).ok, false);
   assert.strictEqual((await setup({ on: false }).service.call('run', { task: 'scroll down' })).needsAccess, true);
 });
@@ -180,7 +181,7 @@ test('app: removing one service leaves the keys alone that could not be read at 
 
 test('app: "ask for every step" holds for simple commands too, also when it is changed later', async () => {
   const x = setup(); const go = async () => { await x.service.call('run', { task: 'open Mail, press cmd+shift+d' }); await until(() => !x.service.busy()); };
-  await x.service.call('set', { approvals: 'ask' }); await go(); await x.service.call('set', { approvals: 'task' }); await go(); assert.deepStrictEqual(x.toolsFor.filter(Boolean), ['ask', 'task']);
+  await x.service.call('set', { approvals: 'ask' }); await go(); const [said] = x.toolsFor.filter(Boolean); assert.strictEqual(said(), 'ask'); await x.service.call('set', { approvals: 'task' }); await go(); assert.deepStrictEqual([x.toolsFor.filter(Boolean).length, said()], [1, 'task']);
 });
 
 test('app: a password of the job is covered in what the AI says at the end, on the screen and in the history; a full disk does not hold the app up', async () => {
@@ -249,3 +250,10 @@ test('app: the plan of another program on this computer does the jobs: tried fir
   await c('run', { task: 'once more please' }); await until(() => x.plan.end); await c('stop'); await until(() => !x.service.busy()); assert.strictEqual(x.store.jobs().past[0].status, 'stopped');
   assert.ok((await c('check')).some((l) => l.name === 'Codex answers' && l.ok)); assert.deepStrictEqual(createStore({ dir: x.dir, cipher }).settings().planModels, { codex: { id: 'gpt-a', sees: false } }, 'and it is remembered');
 });
+test('store: a settings file that nobody can read is put aside and said, not written over in silence; what could not be saved does not count, and is said in words; "Erase everything" takes what was put aside', { skip: process.platform === 'win32' && 'folders without the right to write are different there' }, () => {
+  for (const text of ['{"speed":"fast","payLi', 'null', '\u0000\u0000\u0000']) { const dir = temp(); fs.writeFileSync(path.join(dir, 'settings.json'), text); const s = createStore({ dir, cipher }); assert.strictEqual(s.lost, true, JSON.stringify(text)); assert.strictEqual(fs.readFileSync(path.join(dir, 'settings.json.unread'), 'utf8'), text); s.set({ speed: 'fast' }); assert.strictEqual(createStore({ dir, cipher }).lost, false); assert.ok(fs.existsSync(path.join(dir, 'settings.json.unread'))); }
+  const dir = temp(); assert.strictEqual(createStore({ dir, cipher }).lost, false, 'the first start is no loss'); const s = createStore({ dir, cipher }); s.set({ speed: 'fast' }); s.save({ task: 'first' }); fs.chmodSync(dir, 0o500);
+  try { if (process.getuid && process.getuid() === 0) return; for (const f of [() => s.set({ speed: 'deliberate' }), () => s.save({ task: 'second' }), () => s.setKey('openai', KEY), () => s.unsave(s.jobs().saved[0].id)]) assert.throws(f, (e) => /This was not saved: SwoopDive may not write into its own folder\./.test(e.message) && !e.message.includes(dir)); assert.strictEqual(s.settings().speed, 'fast'); assert.deepStrictEqual(s.jobs().saved.map((j) => j.task), ['first']); assert.strictEqual(s.key('openai'), ''); } finally { fs.chmodSync(dir, 0o700); }
+  for (const f of ['jobs.bin.unread', 'keys.bin.unread', 'memory.bin.unread', 'settings.json.unread', 'settings.json.new']) fs.writeFileSync(path.join(dir, f), 'x'); fs.writeFileSync(path.join(dir, 'mine.unread'), 'x'); s.reset({ all: false }); assert.ok(fs.existsSync(path.join(dir, 'jobs.bin.unread')), 'only “Erase everything” does'); s.reset({ all: true }); assert.deepStrictEqual(fs.readdirSync(dir).filter((f) => /unread|new/.test(f)), ['mine.unread']);
+});
+test('store: the same job saved twice is one', () => { const s = createStore({ dir: temp(), cipher }); s.save({ task: 'a', app: 'Notes' }); s.save({ task: 'a', app: 'Notes' }); s.save({ task: 'a' }); assert.strictEqual(s.jobs().saved.length, 2); });

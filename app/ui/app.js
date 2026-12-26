@@ -8,17 +8,22 @@ const NAMES = { openai: 'OpenAI', gemini: 'Google Gemini' };
 const NOTES = document.documentElement.classList.contains('linux') ? 'Text Editor' : 'Notes'; // no desktop for Linux has a program called Notes
 const EXAMPLES = ['open Calculator, type 12*34, press return', 'scroll down', 'press page down', `open ${NOTES}, wait 1 s, type "Hello"`]; if (NOTES !== 'Notes') { $('task').placeholder = `Open ${NOTES} and write a shopping list with milk and eggs`; $('app').placeholder = NOTES; }
 const TALK = 'Click and talk, or hold while you talk'; const MB = (n) => `${Math.round(n / 1e6)} MB`;
-const HOWS = { approvals: { task: 'It works without asking. It only stops for 3 seconds before paying, or before deleting what you never named.', ask: 'You say yes or no each time.' }, sends: { ask: 'It prepares everything, reads it back to you, and waits for your yes before it sends, posts, orders or pays.', auto: 'One command does everything, sending and buying what you ordered included.' }, awake: { job: 'The screen stays on until the job is done. A laptop with its lid closed sleeps all the same.', open: 'The screen stays on the whole time, so anybody who comes by can use this computer, and a battery runs down faster. A laptop with its lid closed sleeps all the same.', off: 'When the computer falls asleep, a job stands still. Standby, the emergency mode and plans still keep it awake while they need it.' } };
+const HOWS = { approvals: { task: 'It works without asking. It only stops for 3 seconds before paying, or before deleting what you never named.', ask: 'You say yes or no: once for each app, until SwoopDive is closed, and every time before a risky step. This counts for Claude too when it uses SwoopDive; restart Claude after a change.' }, sends: { ask: 'It prepares everything, reads it back to you, and waits for your yes before it sends, posts, orders or pays. When Claude or another program uses SwoopDive, what you tell that program decides.', auto: 'One command does everything, sending and buying what you ordered included. On the page Wallet you choose whether it asks before paying.' }, awake: { job: 'The screen stays on until the job is done. A laptop with its lid closed sleeps all the same.', open: 'The screen stays on the whole time, so anybody who comes by can use this computer, and a battery runs down faster. A laptop with its lid closed sleeps all the same.', off: 'When the computer falls asleep, a job stands still. Standby, the emergency mode and plans still keep it awake while they need it.' } };
 const KEYS = ['shortcut', 'pauseKey', 'windowKey']; let S = null; let t0 = 0; let noteTimer = 0;
 
+$('note').addEventListener('click', () => { $('note').hidden = true; }); // it may lie over something
 function note(text, bad = false) { $('note').textContent = text; $('note').className = bad ? 'bad' : ''; $('note').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('note').hidden = true; }, bad ? 9000 : 4000); }
 /** Every page, and every part of one, has an address: the id of what is meant. Those of earlier versions, and a single setting, lead there too: the page comes up, its tab, what is folded opens, and it is scrolled to. */
 const ALSO = { settings: 'look-bar', passwords: 'logins-title', shortcuts: 'look-keys' }; const TABS = '[role="tabpanel"]';
+/** Without internet a download would try for half a minute without a word. */
+const offline = () => { if (navigator.onLine !== false) return false; note('This computer has no internet connection. Connect it, then press the button again.', true); return true; };
+let forCalls = false; // the way to the natural voices came from Standby or Emergency: they are fetched for calls, and whether it talks back otherwise stays as it is
 function page(name) {
+  if (name !== 'talk-get') forCalls = false;
   const goal = $(ALSO[name] || name); const s = goal && goal.closest('main > section'); if (!s) return; const here = !s.hidden; for (const x of document.querySelectorAll('main > section')) x.hidden = x !== s; const all = [...s.querySelectorAll(TABS)];
   if (all.length) { const now = goal.closest(TABS) || (here && all.find((p) => !p.hidden)) || (s.id === 'ai' && $(kindOf())) || all[0]; for (const p of all) { p.hidden = p !== now; const t = $(`tab-${p.id}`); t.setAttribute('aria-selected', String(p === now)); t.tabIndex = p === now ? 0 : -1; } if (now.id === 'ai-local') near.look(); }
   for (const b of document.querySelectorAll('nav button[data-page]')) { if (b.dataset.page === s.id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  if (s.id !== 'wallet') wallet.leave(); if (s.id !== 'ai') form(false); const main = document.querySelector('main'); main.scrollTop = 0; for (let d = goal.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; if (goal !== s && !goal.matches(TABS)) { const top = goal.getBoundingClientRect().top; if (top > innerHeight / 2) goal.scrollIntoView({ block: 'center' }); }
+  if (s.id === 'permissions' && !here) reach.refresh(); absent.left(); if (s.id !== 'wallet') wallet.leave(); if (s.id !== 'ai') form(false); const main = document.querySelector('main'); main.scrollTop = 0; for (let d = goal.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; if (goal !== s && !goal.matches(TABS)) { const top = goal.getBoundingClientRect().top; if (top > innerHeight / 2) goal.scrollIntoView({ block: 'center' }); }
   const now = document.querySelector('nav [aria-current]').textContent; $('pages').textContent = now; $('pages').setAttribute('aria-label', `Pages. This one: ${now}`); pages(false);
 }
 /** Something needs the user: a dot in the menu, and on the tab where it is. */
@@ -28,12 +33,12 @@ function dot(id, on) { const d = $(`${id}-dot`); d.hidden = !on; const t = $(`ta
  * open, or a button waits for its second click, it stays as it is.
  */
 function fresh(list, rows) {
-  const a = document.activeElement; const inside = list !== a && list.contains(a); if ((inside && a.matches('input:not([type="checkbox"]), textarea')) || list.querySelector('[data-sure], .picker-menu:not([hidden])')) return; const all = (x) => [...x.querySelectorAll('button, input, select, a[href]')]; const row = inside ? [...list.children].findIndex((x) => x.contains(a)) : -1; const at = row < 0 ? -1 : all(list.children[row]).indexOf(a);
+  const a = document.activeElement === document.body ? list.querySelector('button:disabled') || document.body : document.activeElement; /* a button that says “Testing…” was pressed there, and is grey for so long */ const inside = list !== a && list.contains(a); if ((inside && a.matches('input:not([type="checkbox"]), textarea')) || list.querySelector('[data-sure], .picker-menu:not([hidden])')) return; const all = (x) => [...x.querySelectorAll('button, input, select, a[href]')]; const row = inside ? [...list.children].findIndex((x) => x.contains(a)) : -1; const at = row < 0 ? -1 : all(list.children[row]).indexOf(a);
   list.replaceChildren(...rows); if (row < 0) return; const to = list.children[Math.min(row, list.children.length - 1)]; const b = to && all(to).filter((x) => !x.disabled); if (b && b.length) b[Math.min(Math.max(at, 0), b.length - 1)].focus({ preventScroll: true });
 }
 /** Behind a “?” stands what a setting does, for those who want to know. */
 function explain() {
-  for (const p of document.querySelectorAll('.set > .more')) { const b = el('button', { type: 'button', className: 'q', textContent: '?' }); const of = p.parentElement.querySelector('label'); const name = () => ((of.querySelector('span') || of).textContent || '').trim(); if (!p.id) p.id = `${p.parentElement.querySelector('input, select').id}-more`; b.setAttribute('aria-controls', p.id); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', `What it means: ${name()}`); b.title = 'What it means'; b.addEventListener('click', () => { p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }); p.before(b); }
+  for (const p of document.querySelectorAll('.set > .more')) { const b = el('button', { type: 'button', className: 'q', textContent: '?' }); const of = p.parentElement.querySelector('label'); const name = () => ((of.querySelector('span') || of).textContent || '').trim(); if (!p.id) p.id = `${p.parentElement.querySelector('input, select').id}-means`; b.setAttribute('aria-controls', p.id); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', `What it means: ${name()}`); b.title = 'What it means'; b.addEventListener('click', () => { p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }); p.before(b); }
 }
 /** In a narrow window the pages are a list that opens; in a wide one it always stands there. */
 const pages = (on) => $('pages').setAttribute('aria-expanded', String(on));
@@ -100,14 +105,9 @@ const near = (() => {
 })();
 /** Under which tab the AI in use stands. */
 const kindOf = () => (!S || !S.who || ['claude', 'plan'].includes(S.who) ? 'ai-plans' : S.who === 'service' && S.service && S.service.own ? 'ai-local' : 'ai-keys');
-/** On the job page: everything that can do the job, every model of every saved service. */
-const jobAi = picker({ label: 'AI', hint: 'Choose an AI', free: false,
-  load: async () => { const s = S.settings; const own = [...(S.claudeCode ? [{ id: 'claude', title: 'Claude Code', about: 'on your Claude plan', on: S.who === 'claude', use: 'claude' }] : []), ...S.plans.map((x) => ({ id: `plan:${x.id}`, title: x.name, about: `on ${PLANS[x.id][0]}`, on: S.who === 'plan' && s.plan === x.id, plan: x.id })), ...Object.keys(NAMES).filter((b) => S.keys[b].saved).map((b) => ({ id: b, title: NAMES[b], about: 'live video', on: S.who === b, use: b }))];
-    const rest = await Promise.all(S.services.map(async (x) => { const using = S.who === 'service' && s.service === x.id; try { return { name: x.name, items: (await modelsOf(x.id, { id: x.id })).map((m) => ({ ...entry(m, using && m.id === x.model), x })) }; } catch (e) { return { name: x.name, error: e.message, items: [{ id: x.model, on: using, x }] }; } }));
-    return { groups: [...(own.length ? [{ name: '', items: own }] : []), ...rest] }; },
-  pick: (m) => (m.plan ? hire(m.plan, null, jobAi) : m.use ? act('set', { backend: m.use }, `${m.title} is in use.`) : employ(m.x, m.id, jobAi)) });
-
+let toldLost = false;
 function draw() {
+  if (S.lost && !toldLost && document.hasFocus()) { toldLost = true; note('The file with your settings could not be read, so the settings are as on the first day. Only before sending and paying it asks you, in case you had chosen that. Keys, jobs, history and memory are still there.', true); }
   const s = S.settings; const has = !!S.who; const missing = S.access.filter((a) => a.needed && !a.on);
   $('version').textContent = S.version ? `Version ${S.version}` : '';
   dot('access', missing.length > 0);
@@ -118,8 +118,7 @@ function draw() {
   $('first').replaceChildren(el('h3', { textContent: 'Before the first job' }), el('ol', {}, li(ready, S.shop ? 'Add an AI' : 'Add an AI, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : '')));
   const planned = S.who === 'plan' ? S.plans.find((x) => x.id === s.plan) : null;
   $('who').textContent = planned ? `${planned.name} does the job, on ${PLANS[planned.id][0]}${planned.model ? ` (${planned.model})` : ''}. It sees your whole screen while it runs.` : S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : S.who === 'service' && S.service.own === 'here' ? `${S.service.model} in ${S.service.name} does the job. It runs on this computer, so nothing of your screen leaves it.` : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : !S.agreed ? 'Until you say yes, only simple commands run, without an AI.' : 'No AI yet, and no Claude Code on this computer: only simple commands will run.';
-  const mine = S.services.find((x) => x.id === s.service); if (!jobAi.isOpen()) jobAi.set(S.who, planned ? `${planned.name}${planned.model ? ` · ${planned.model}` : ''}` : S.who === 'claude' ? 'Claude Code' : S.who === 'service' && mine ? `${mine.model} · ${mine.name}` : S.who ? `${NAMES[S.who]} (live video)` : '');
-  $('job-ai').hidden = !S.claudeCode && !S.plans.length && !S.services.length && !Object.keys(NAMES).some((b) => S.keys[b].saved);
+  $('job-ai').hidden = !S.who; // which AI does the job is said here and chosen under AI
   gifts.show(S.files || {}); $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
   $('stop').hidden = !S.busy; $('steer-form').hidden = !S.busy;
   $('saved-title').hidden = !S.jobs.saved.length;
@@ -181,7 +180,7 @@ function drawVoice(s, v) {
   $('voiceLanguage').value = s.voiceLanguage;
   const best = suits(v.models, S.tongues); const named = best ? new Intl.DisplayNames(['en'], { type: 'language' }).of(best.language) : ''; const title = (id) => (v.models.find((m) => m.id === id) || {}).name || '';
   $('voice-which').textContent = `${best ? `This computer also uses ${named}: take ${title(best.id)} for it. ` : ''}For Hindi and Bengali take Precise, and then choose yours under “Language you speak”. For a language that neither Quick nor Precise knows, take Worldwide.`;
-  const load = async (m) => { getting({ id: m.id, part: 0 }); const r = await api.call('getModel', { id: m.id }); if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
+  const load = async (m) => { if (offline()) return; getting({ id: m.id, part: 0 }); const r = await api.call('getModel', { id: m.id }); if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
   fresh($('voice-models'), v.models.map((m) => el('li', {}, el('div', {}, m.name, best && best.id === m.id ? el('span', { className: 'tag', textContent: `For ${named}` }) : '', el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
     m.has && s.voiceModel === m.id ? el('span', { className: 'good', textContent: 'In use' }) : '', m.has && s.voiceModel !== m.id ? button('Use this one', () => act('set', { voiceModel: m.id, voice: true })) : '',
     m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting }))));
@@ -211,9 +210,11 @@ const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('Command
 function fill(j) { page('job'); $('task').value = j.task; $('app').value = j.app || ''; $('task').focus(); }
 /** Files dropped on the window, pasted or chosen: the next job takes them along, or the one that is running with the next word to it. */
 const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) note(r.why || r.error, true); if (r.ok !== false) { page('job'); (S && S.busy ? $('steer') : $('task')).focus(); } } });
+let began = 0; // a double click starts one job, and is no wish for a second one
 async function start(task, app = '', from = 0) {
+  if (Date.now() - began < 500) return; began = Date.now();
   const r = await api.call('run', { task, app, from });
-  if (r.said) { note(r.said); if (r.page) page(r.page); refresh(); return; }
+  if (!r.ok) began = 0; else $('note').hidden = true; if (r.said) { note(r.said); if (r.page) page(r.page); refresh(); return; }
   if (!r.ok) { note(r.error, true); if (r.needsKey) page('ai'); if (r.needsAccess) page('access'); if (r.needsYes) page('job'); } else page('job');
 }
 function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), asWritten(text)); $('log').append(n); $('log').scrollTop = 1e6; }
@@ -225,7 +226,7 @@ function event(e) {
   if (e.kind === 'goto') { page(e.page); return refresh(); }
   if (e.kind === 'mic') return mic(e.on);
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
-  if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends') return refresh();
+  if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
   if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
@@ -295,7 +296,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && talking)
 navigator.mediaDevices.addEventListener('devicechange', () => api.call('micChanged'));
 $('mic-off').addEventListener('click', () => act('set', { voiceWake: false }, 'The microphone is off.'));
 $('voice-get-stop').addEventListener('click', () => api.call('stopGet'));
-$('callName').addEventListener('change', () => act('set', { callName: $('callName').value }, 'Saved.').then(() => { $('callName').value = S.settings.callName; })); $('teach').addEventListener('click', teach); $('teach-stop').addEventListener('click', () => api.call('stopTeach')); $('forget-voice').addEventListener('click', () => act('forgetVoice', {}, 'Your voice is forgotten. It answers to everybody again.'));
+$('callName').addEventListener('change', async () => { const typed = $('callName').value.trim(); const r = await act('set', { callName: typed }); const now = S.settings.callName; $('callName').value = now; if (r && r.ok === false) return; if (typed && now === 'SwoopDive' && !/swoop\s?dive/i.test(typed)) note(`“${typed.slice(0, 40)}” cannot be a name: it needs at least two letters. It is called SwoopDive.`, true); else note(`Saved. It is called ${now}.`); }); $('teach').addEventListener('click', teach); $('teach-stop').addEventListener('click', () => api.call('stopTeach')); $('forget-voice').addEventListener('click', () => act('forgetVoice', {}, 'Your voice is forgotten. It answers to everybody again.'));
 $('voiceOnly').addEventListener('change', () => { if ($('voiceOnly').checked && !S.voice.knowsMe) { $('voiceOnly').checked = false; teach(); } else act('set', { voiceOnly: $('voiceOnly').checked }, 'Saved.'); });
 $('voice').addEventListener('change', () => act('set', { voice: $('voice').checked })); $('voiceWake').addEventListener('change', () => act('set', { voiceWake: $('voiceWake').checked })); $('voiceStay').addEventListener('change', () => act('set', { voiceStay: $('voiceStay').checked })); $('voiceAuto').addEventListener('change', () => act('set', { voiceAuto: $('voiceAuto').value === 'yes' }, 'Saved.')); $('voiceLanguage').addEventListener('change', () => act('set', { voiceLanguage: $('voiceLanguage').value }, 'Saved.'));
 
@@ -312,7 +313,7 @@ $('examples').append(...EXAMPLES.map((x) => button(x, () => fill({ task: x }))))
 
 // One form for every AI: paste a key, choose a service, or take one that runs on this computer. It stands under the tab where it was opened.
 let picked = false; let changed = null; const newModel = picker({ label: 'Model', load: async () => { const r = await api.call('serviceModels', typed()); if (!r.ok) throw new Error(r.error); return { groups: [{ items: r.models.map((m) => entry(m, false)) }] }; }, pick: (m) => newModel.set(m.id) });
-$('ai-model').append(newModel.node); $('job-ai').append(jobAi.node); const inCatalog = (id) => S.catalog.find((x) => x.id === id) || null; const inCatalogUrl = (u) => S.catalog.find((x) => x.url && x.url === u) || null; const WHOSE = 'SwoopDive sees whose key it is.';
+$('ai-model').append(newModel.node); const inCatalog = (id) => S.catalog.find((x) => x.id === id) || null; const inCatalogUrl = (u) => S.catalog.find((x) => x.url && x.url === u) || null; const WHOSE = 'SwoopDive sees whose key it is.';
 /** Opens the form: `at` under which tab, `id` a service from the catalogue, `change` one that is saved. Shut, it keeps nothing of what was typed. */
 function form(on, { at = 'key', id = '', url = '', model = null, change = null } = {}) {
   $('ai-form').hidden = !on; $('key-start').hidden = on && at === 'key'; $('service-all').hidden = on && at === 'key'; $('local-all').hidden = on && at === 'local'; for (const i of ['ai-key', 'ai-url', 'ai-live']) $(i).value = ''; $('ai-whose').textContent = WHOSE; picked = !!id; changed = on ? change : null; if (!on) return; $(`${at}-home`).append($('ai-form'));
@@ -320,7 +321,7 @@ function form(on, { at = 'key', id = '', url = '', model = null, change = null }
   $('ai-service').replaceChildren(...(at === 'local' ? [...S.catalog.filter((x) => x.local), other].map((x) => el('option', { value: x.id, textContent: x.name })) : [el('option', { value: '', textContent: 'Choose…' }), group('Sees your screen as live video', cloud.filter((x) => x.live)), group('Any model of', cloud.filter((x) => !x.live)), group('Everything else', [other])]));
   const was = change && !change.live ? inCatalogUrl(change.url) : null; choose(change ? (change.live ? change.id : was ? was.id : 'other') : id, change && !change.live ? { url: change.url, model: change.model } : { url, model }); $('ai-service').parentElement.hidden = !!change; $('ai-url').readOnly = !!change; $('ai-live').value = change && change.live ? S.settings.models[change.id] : '';
   $('ai-title').textContent = change ? `Change ${change.live ? NAMES[change.id] : change.name}` : at === 'local' ? 'An AI on this computer' : 'Add an API key'; const end = change && (change.live ? S.keys[change.id].end : change.key.end); if (end) $('ai-key').placeholder = `Ends in ${end}: leave it empty to keep it`;
-  $('ai-form').scrollIntoView({ block: 'nearest' }); const first = [...(at === 'local' && !change ? [$('ai-url')] : []), $('ai-key'), $('ai-url'), $('ai-model').querySelector('button')].find((x) => x.checkVisibility()); if (first) first.focus({ preventScroll: true });
+  $('ai-form').scrollIntoView({ block: 'nearest' }); const first = [...(at === 'local' && !change ? [$('ai-url')] : []), $('ai-key'), $('ai-url'), $('ai-model').querySelector('button')].find((x) => x.getClientRects().length); if (first) first.focus({ preventScroll: true });
 }
 /** The fields that belong to the chosen service. */
 function choose(id, { url = '', model = null } = {}) {
@@ -374,12 +375,12 @@ for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
   if (e.key === 'Backspace') { act('set', { [field]: '' }, 'The shortcut is off.'); return; }
   const k = e.code === 'Space' ? 'Space' : /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : '';
   const mac = S.platform === 'darwin'; const mods = [(mac ? e.metaKey : e.ctrlKey) && 'CommandOrControl', mac && e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
-  if (!k || (!mods.some((m) => m !== 'Shift') && !/^F/.test(k))) return;
+  if (!k || (!mods.some((m) => m !== 'Shift') && !/^F/.test(k))) { if (!['Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)) note(`A shortcut is a letter, a digit or Space together with ${mac ? 'Command, Control or Option' : 'Ctrl'}. F1 to F12 work alone.`, true); return; }
   act('set', { [field]: [...mods, k].join('+') }, 'Saved.');
 });
 // A new voice, speed or way of talking is heard at once.
 for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
 $('sample').addEventListener('click', () => api.call('sampleVoice')); $('talk-drop').addEventListener('click', () => act('dropModel', { id: 'talk' }, 'The natural voices are removed.'));
-$('talk-load').addEventListener('click', async () => { getting({ id: 'talk', part: 0 }); const r = await api.call('getModel', { id: 'talk' }); if (r.ok) { note('The natural voices are here.'); api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
+$('talk-load').addEventListener('click', async () => { if (offline()) return; getting({ id: 'talk', part: 0 }); const calls = forCalls; const r = await api.call('getModel', { id: 'talk', calls }); if (r.ok) { note('The natural voices are here.'); if (!calls) api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
 window.addEventListener('focus', () => { if (document.readyState !== 'loading') refresh(); }); // before that the other scripts are not there yet
 window.addEventListener('DOMContentLoaded', () => { api.on(event); page('job'); refresh(); }); // the pages of absent.js are there then; an answer that comes at once would not find them

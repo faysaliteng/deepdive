@@ -5,7 +5,7 @@
  *   auto  one job is done to its end.
  * The AI is told which one holds, and in "ask" the hands themselves do not press such a button before the yes.
  */
-const { LOCAL_FLOOR, isChatApp, isCheckoutPage } = require('./gate'); const { langOf } = require('./language');
+const { LOCAL_FLOOR, isChatApp, isCheckoutPage, isTerminal } = require('./gate'); const { langOf } = require('./language');
 
 const TOLD = {
   ask: 'The user has chosen “Ask before sending”. Prepare everything and fill in all of it, but stop before the button or the key that sends, posts, publishes or submits it, also when the job says to send it: leave it open, and end the job with one short sentence about it and the question whether to do it. When their words now are the yes to that question, or only tell you to send what is open, do that at once and do not ask again. When they want something changed, change what is open and ask again. Searching, opening, saving, signing in, looking something up, having an entry or an answer checked and going on to the next page are not sending: do them without a question. Ordering and paying wait in the same way: fill in all of it, stop before the button that orders or pays, then read it back to the user in one or two sentences (what and how many, the whole price with delivery, where it goes, how it is paid, of a card only the last four digits), ask them to check it, and whether to buy it.',
@@ -25,27 +25,42 @@ const MAILS = /\b(?:mail|outlook|spark|airmail|mimestream|thunderbird)\b/i; cons
 
 /** Buttons that order or pay. The way to the checkout, lists of orders and ways of paying are none. */
 const TO_IT = /^(?:zur kasse|afrekenen|结账|結帳|شراء|ऑर्डर|অর্ডার|abonnieren|abonneren|assinar)$/u; const money = [...LOCAL_FLOOR.pay.filter((w) => !TO_IT.test(w)), 'zahlungspflichtig bestellen', 'realizar el pago', 'fazer pedido', 'effettua ordine', 'ऑर्डर करें', 'ऑर्डर दें', 'भुगतान करें', 'अभी खरीदें', 'পেমেন্ট করুন', 'অর্ডার করুন', '提交订单', '提交訂單'];
-const PAYS = new RegExp(`(?<![\\p{L}\\p{N}])(?:pay|buy|purchase|donate|(?:place|submit|send|confirm|complete|finish)(?: (?:your|the|my|an?|this))? (?:order|purchase|payment|booking)|order (?:now|it|and pay)|book (?:now|and pay|it)|transfer|send money|withdraw|deposit|${money.filter((w) => !CJK.test(w)).map(esc).join('|')})(?![\\p{L}\\p{M}\\p{N}])|${money.filter((w) => CJK.test(w)).map(esc).join('|')}`, 'iu');
+const PAYS = new RegExp(`(?<![\\p{L}\\p{N}])(?:pay|buy|purchase|donate|(?:place|submit|send|confirm|complete|finish|authori[sz]e|approve)(?: (?:your|the|my|an?|this))? (?:order|purchase|payment|booking)|order (?:now|it|and pay)|book (?:now|and pay|it)|transfer|send money|withdraw|deposit|${money.filter((w) => !CJK.test(w)).map(esc).join('|')})(?![\\p{L}\\p{M}\\p{N}])|${money.filter((w) => CJK.test(w)).map(esc).join('|')}`, 'iu');
 const NO_PAY = /\b(?:history|details?|track\w*|options?|methods?|later|again|orders|cart|basket|bag|guide|with confidence|how|why|terms)\b|मेरे|আমার|\?/iu; const CHOICE = /radio|check ?box|option|tab\b|menu|list|text|heading|image|switch|slider/i;
+/** A button with a price in it that does something for it: "Upgrade for $20", "Confirm $140.00". What only shows a price, or from which price on, is none. */
+const PRICED = /^[^\p{L}]*(?:subscribe|upgrade|renew|rent|hire|reserve|top ?up|confirm|authori[sz]e|order|book|tip|unlock|send|abonnieren|buchen|reservieren|mieten|bestätigen|s['’]abonner|réserver|louer|confirmer|suscribirse|reservar|alquilar|confirmar|abbonati|prenota|noleggia|conferma|assinar|alugar|boeken|huren|bevestigen|abonneren|subskrybuj|zarezerwuj|potwierdź|подписаться|забронировать|подтвердить)(?!\p{L})(?!.*(?<!\p{L})(?:from|under|over|ab|dès|desde|da|vanaf|od|от)(?!\p{L}))/iu;
 /** The way to the checkout. It only opens the page where the address and the card are asked for. */
 const WAY = /^[^\p{L}\p{M}\p{N}]*(?:(?:proceed|go|continue|on) to (?:the )?)?(?:secure )?check ?out[^\p{L}\p{M}\p{N}]*$|^[^\p{L}\p{M}\p{N}]*(?:(?:weiter )?zur kasse(?: gehen)?|naar de kassa|afrekenen|passer (?:à|a) la caisse|aller (?:à|a) la caisse|ir a (?:la )?caja|vai alla cassa|ir para o caixa|przejdź do kasy|перейти к оформлению|去结账|去結帳|结账|結帳|レジに進む|चेकआउट(?: पर जाएं| करें)?|চেকআউট(?: করুন)?)[^\p{L}\p{M}\p{N}]*$/iu;
 const toCheckout = (label, app) => WAY.test(String(label || '').trim()) && !/checkout|payment|\/pay\b/i.test(String((app && app.url) || ''));
 /** Words about buying or paying, or a price: in a question of ours, or in what the user says. */
 const COSTS = /[$€£¥₹৳₽₩₺]\s?\d|\d\s?(?:[$€£¥₹৳₽₩₺]|(?:usd|eur|inr|bdt|rs|rupees?|euros?|dollars?|pounds?|taka)\b)|\b(?:buy|pay|purchase|order|book)\b|(?<!\p{L})(?:kauf\w*|bestell\w*|bezahl\w*|zahl(?:e|en|t)|achet\w*|ach[eè]t\w*|pay(?:er|ez|e)|command(?:e|er|ez)|compr\w*|pag(?:a|ar|ue|o|are)|acquist\w*|ordin\w*|koop|kopen|betal\w*|kup\w*|zapła\w*|zamów\w*|куп\w*|оплат\w*|закаж\w*|заказ\w*|satın|öde\w*|sipariş)(?!\p{L})|खरीद|ख़रीद|ऑर्डर|भुगतान|पेमेंट|रुपये|रुपए|কিন|কেন|অর্ডার|পেমেন্ট|টাকা|شراء|اشتر|ادفع|دفع|买|購|付款|支付|下单|買|払|注文|사\s?줘|구매|결제|주문/iu;
 
+/** "Pay with card": a way to pay that is chosen, not the button that pays. */
+const WITH = /(?<!\p{L})(?:with|by|in|via|using|mit|per|auf|avec|par|en|con|com|met|op|z|kart\p{L}*|card|invoice|rechnung)(?!\p{L})/iu;
+/** The keys by which a mail program sends, beside ⌘↩: ⇧⌘D in Mail on the Mac, Alt+S in Outlook on Windows. */
+const mailKeys = (combo, app) => { const who = `${(app && app.name) || ''} ${(app && app.bundleId) || ''}`; const k = combo.split('+').map((x) => (/^(?:command|meta)$/.test(x) ? 'cmd' : x)).sort().join('+'); return (k === 'cmd+d+shift' && /^mail |com\.apple\.mail\b/i.test(who)) || (k === 'alt+s' && /outlook/i.test(who)) || (HARD.test(combo) && MAILS.test(who)); };
+/** A line in a terminal that sends a mail or a message. */
+const SHELL = /(?:^|[\s;&|(])(?:sendmail|msmtp|mutt|neomutt|mailx|swaks|send-mailmessage)(?=\s|$)|(?:^|[;&|(]\s*)mail\s+(?:-\w|\S+@)|tell\s+app(?:lication)?\b[\s\S]*\bsend\b/i;
+/** Return in a field of a page presses the button of its form: the first one that comes after the field. What does that one do? In a form with a password it signs in. */
+function byForm(view, focused, kind) {
+  if (!view || !focused || !focused.frame || !/field|combo/.test(focused.kind || '') || FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; const all = (view.elements || []).filter((e) => e && e.page && e.frame); const f = focused.frame;
+  const i = all.findIndex((e) => Math.abs(e.frame.x - f.x) <= 3 && Math.abs(e.frame.y - f.y) <= 3 && /field|combo/.test(e.kind || '')); const b = i < 0 ? null : all.slice(i + 1).find((e) => /^button$/.test(e.kind || '') && e.enabled !== false); const out = b ? kind(b) : ''; return out === 'send' && (focused.secure || all.some((e) => e.secure)) ? '' : out;
+}
 /**
  * Does this step let something go out? 'send', 'pay' or ''. `verdict` is what the rules of gate.js say about it.
- * A button or a link that says so with a few words; ⌘↩ and Return where they send. Return in a page's form is left to the AI: it also adds a line to a list.
+ * A button or a link that says so with a few words; the keys of a mail program, ⌘↩ and Return where they send, also in a form whose button says so. Where it says something else, Return is left to the AI: it
+ * also adds a line to a list. `line`: what stands in the terminal already, for the Return after it.
  */
-function goesOut({ command, element = null, app = null, focused = null, verdict = {} } = {}) {
+function goesOut({ command, element = null, app = null, focused = null, verdict = {}, view = null, line = '' } = {}) {
   const cmd = String((command && command.cmd) || ''); const combo = String((command && command.combo) || '').toLowerCase().replace(/\s+/g, '');
   const says = (e) => { const t = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/\([^)]*\)/g, ' ').trim(); return !!t && t.split(/\s+/).length <= 5 && !STARTS.test(t) && GOES.test(t) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
-  const pays = (e) => { const t = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[$€£¥₹৳₽₩₺]?\s?\d[\d.,]*\s?(?:[$€£¥₹৳₽₩₺]|usd|eur|inr)?/gi, ' ').trim(); return !!t && t.split(/\s+/).length <= 6 && PAYS.test(t) && !NO_PAY.test(t) && !CHOICE.test(`${e.kind || ''} ${e.role || ''}`) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
+  const pays = (e) => { const named = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, ''); if (/^button$/.test((e && e.kind) || '') && named.trim().split(/\s+/).length <= 7 && named.search(PRICE) >= 0 && PRICED.test(named) && !NO_PAY.test(named)) return true; const t = named.replace(/[$€£¥₹৳₽₩₺]?\s?\d[\d.,]*\s?(?:[$€£¥₹৳₽₩₺]|usd|eur|inr)?/gi, ' ').trim(); return !!t && t.split(/\s+/).length <= 6 && PAYS.test(t) && !NO_PAY.test(t) && (!CHOICE.test(`${e.kind || ''} ${e.role || ''}`) || (/^(?:static )?text$/.test(e.kind || '') && t.split(/\s+/).length <= 3 && !WITH.test(t))) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
   const kind = (e) => (pays(e) ? 'pay' : says(e) ? 'send' : '');
   if (['click', 'double', 'press'].includes(cmd)) return kind(element) || (verdict.rule === 'dialog' && verdict.category === 'pay' ? 'pay' : '');
-  if (cmd === 'type') return /\n/.test(String(command.text || '')) && ['newline-sends', 'chat-return'].includes(verdict.rule) && !MAILS.test(String((app && (app.name || app.bundleId)) || '')) ? 'send' : '';
-  if (cmd !== 'key') return ''; if (HARD.test(combo)) return verdict.category === 'send' ? 'send' : ''; if (combo === 'space') return kind(focused); if (!RETURN.test(combo)) return '';
-  if (kind(focused)) return kind(focused); if (focused && FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; if (verdict.rule === 'browser-return' && isCheckoutPage(app)) return 'pay'; // the page's form goes off with it
+  if ((cmd === 'type' && /\n/.test(String(command.text || ''))) || (cmd === 'key' && RETURN.test(combo))) { if (isTerminal(app)) return SHELL.test(`${line}${cmd === 'type' ? command.text : ''}`) ? 'send' : ''; }
+  if (cmd === 'type') return !/\n/.test(String(command.text || '')) ? '' : byForm(view, focused, kind) || (['newline-sends', 'chat-return'].includes(verdict.rule) && !MAILS.test(String((app && (app.name || app.bundleId)) || '')) ? 'send' : '');
+  if (cmd !== 'key') return ''; if (mailKeys(combo, app)) return 'send'; if (HARD.test(combo)) return verdict.category === 'send' ? 'send' : ''; if (combo === 'space') return kind(focused); if (!RETURN.test(combo)) return '';
+  if (kind(focused)) return kind(focused); if (focused && FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; if ((verdict.rule === 'browser-return' && isCheckoutPage(app)) || byForm(view, focused, kind) === 'pay') return 'pay'; if (byForm(view, focused, kind)) return 'send'; // the page's form goes off with it
   return verdict.rule === 'chat-return' || (verdict.rule === 'return-sends' && isChatApp(app) && !MAILS.test(String((app && (app.name || app.bundleId)) || ''))) ? 'send' : '';
 }
 

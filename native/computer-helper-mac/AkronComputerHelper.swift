@@ -510,6 +510,18 @@ func keepKeyboard(_ was: TISInputSource) {
         if let now = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(), inputSourceString(now, kTISPropertyInputSourceID) != id { TISSelectInputSource(was); return }
     }
 }
+/// The keys for sound and music. They belong to the whole computer and to no window, so macOS takes them as an event of its own kind.
+let MEDIA: [String: Int] = ["volumeup": 0, "volumedown": 1, "mute": 7, "playpause": 16, "nexttrack": 17, "previoustrack": 18]
+func pressMedia(_ key: Int) throws {
+    if kept != nil { throw bad("bad_request", "with one window only, sound and music stay with the person") }
+    for down in [true, false] {
+        guard let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: down ? 0xa00 : 0xb00), timestamp: 0, windowNumber: 0, context: nil,
+                                         subtype: 8, data1: (key << 16) | ((down ? 0xa : 0xb) << 8), data2: -1)?.cgEvent else { throw bad("error", "macOS did not make the key") }
+        if playPosted != nil { playPosted!.append(["type": Int(e.type.rawValue), "to": 0, "own": false]); continue }
+        lastPostAt = Date(); e.post(tap: .cghidEventTap); sleepMs(12)
+    }
+}
+
 func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
     refreshLayout()
     var flags: CGEventFlags = []
@@ -526,6 +538,7 @@ func pressCombo(_ combo: String, holdMs: Double) throws -> [String: Any] {
     }
     if main.isEmpty { main = parts.last ?? "return" }
     main = SIGN_NAMES[main] ?? main
+    if let m = MEDIA[main] { try pressMedia(m); return ["ok": true] }
     var code: CGKeyCode
     var unicode: String? = nil
     if let c = NAMED[main] {

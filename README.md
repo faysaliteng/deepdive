@@ -616,20 +616,21 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 ![The SwoopDive app: a job in plain words, its memory, the question before a mail is sent, and the box that tells what it does](assets/app.webp)
 
-- **AI and keys.** Paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
+- **Eight pages.** Job, AI, Permissions, Look and voice, Skills and memory, Schedule and away, Wallet and passwords, General. Each setting stands in one place, with its explanation behind a "?". *Find a setting*, on top of the menu, finds it by its own words and by others people use for it, such as "token", "transparent" or "stop asking".
+- **AI, API keys.** Press *Add an API key* and paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
 - **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. Known by name are
   OpenAI, Google, Anthropic, OpenRouter, DeepSeek, xAI, Vercel AI Gateway, TrustedRouter, Moonshot (Kimi), Alibaba (Qwen), Z.ai (GLM), Mistral, Groq, Together AI, Fireworks, Hugging Face, NVIDIA, Cerebras, MiniMax, Cohere, DeepInfra, SambaNova, Novita AI,
-  SiliconFlow, Nebius and Requesty: press the name, and the page where its keys are made opens. Not every one of them has been tried with a real key; the app tests yours before it saves it. A model only has to
+  SiliconFlow, Nebius and Requesty: press the name, and the form opens, with a link to the page where its keys are made. Not every one of them has been tried with a real key; the app tests yours before it saves it. A model only has to
   write text; one that cannot see works from the words on the screen alone. Learning a job by watching you needs a model that can call functions. While a job runs, that service receives those words, and pictures when words are not enough.
-- **On your own computer.** *Find AI on this computer* looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With a model that runs there, nothing leaves the computer. Ollama also lists cloud models: they run on Ollama's servers, and the app says so beside them. How good it is depends on the model.
-- **Claude.** With Claude Code on the computer, jobs run on your Claude plan, without a key. One button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
+- **On your own computer.** The page looks for Ollama, LM Studio, Jan, llama.cpp and vLLM. With a model that runs there, nothing leaves the computer. Ollama also lists cloud models: they run on Ollama's servers, and the app says so beside them. How good it is depends on the model.
+- **Your plans.** Under *AI, Your plans* stands every program that brings a plan, one line each: whether it is in use, ready, not signed in or not installed, its model, and *Use*. With Claude Code on the computer, jobs run on your Claude plan, without a key. The other way round, under *Use SwoopDive inside Claude*, one button adds SwoopDive to Claude Desktop and keeps a copy of Claude's old settings file; for Claude Code there is a line to copy.
 - **Another program with your plan.** Codex, Grok, OpenCode, GitHub Copilot, Cursor and Kimi Code can give the steps too, when they are on the computer and signed in. SwoopDive starts the maker's own program and talks to it
   over the interface it has for that; it does not read the sign-in that program has saved. The program's own tools are off or refused. Codex, Grok and OpenCode are tested on a Mac: on 25 December 2026 each did the same four jobs of [our list](docs/scenarios.md) (1, 6, 67 and 84:
   a mail that is changed before it goes, a list for one of two Annas, invoices into a folder, a question in Hindi), one run each. Codex with GPT-6.3 Astra: 4 of 4 right in 111 s together. Grok 4.7: 4 of 4 in 184 s. OpenCode with the small GPT-6 Luna: 3 of 4; it asked for Anna’s address instead of forwarding the list, and sent nothing.
   GitHub Copilot, Cursor and Kimi Code are built to their documentation and not tested yet. Google Antigravity is left out, because [Google does not allow that use](https://antigravity.google/docs/faq). Each maker's rules apply and can change.
   **Quicker answers**, a tick at the ChatGPT plan, asks Codex for its own "fast" speed: the same model, in our test 5.9 s instead of 8.6 s for a whole answer (medians). It uses the plan up faster, so it is off until you turn it on.
-- **Access.** Shows which permission is missing and opens the right page. *Check my computer* tries each part and says what works.
+- **Permissions.** What it may do, in one place. *Allow everything* means: your job is the permission, it sends by itself, and it answers what the computer asks. *Ask me more* means: it waits for your yes before it sends or orders. Robot checks and password managers are never part of these two buttons; you decide each of them yourself. The page also shows which permission of the computer is missing and opens the right page. *Check my computer* tries each part and says what works.
   After an update a Mac can show a permission as on and still refuse it, because the entry belongs to the version before. *Shows on, but does not work?* removes SwoopDive's own entry for that one permission, after you press a second button, and opens the page where you turn it on again.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
 - **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
@@ -700,9 +701,9 @@ In the making, nothing to install yet. [The source and what is tested](android).
 
 ### Ask first, or Auto
 
-The switch stands under the field of the floating bar, also while a job runs, and in the settings.
+The switch stands under the field of the floating bar, also while a job runs, and in the settings. From the start it is on *Auto*: your order is the permission. Whoever used SwoopDive before version 0.12.5 keeps what they had.
 
-| | Ask first (from the start) | Auto |
+| | Ask first | Auto (from the start) |
 | --- | --- | --- |
 | "Write Lena that we come on Friday" | writes it, leaves it open, asks "Shall I send it?" | writes and sends it |
 | Your own draft | makes the best of it, leaves it open, asks | makes the best of it and sends it |
@@ -710,14 +711,14 @@ The switch stands under the field of the floating bar, also while a job runs, an
 | "Order two packets of tea" | fills everything in, reads it back with the whole price, asks "Shall I buy it?" | orders and pays |
 | "Yes", "send it", "buy it", or the button in the bar | does it | |
 
-With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay (in 17 languages), nor the keys that send in a chat, before you have said yes. A button without such words, or one that only a picture
+With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay (in 17 languages), nor the keys that send in a chat or a mail program, nor Return in a form whose button says so, before you have said yes. A button without such words, or one that only a picture
 explains, is left to the AI, which is told the same. Paying always gets its 3 seconds as well. In a terminal and for other programs that use SwoopDive, the order itself decides: "write" leaves it open, "send" sends.
 
 **A yes in your own words.** The common ones it knows by itself. In every other language and however you put it, the AI tells whether it was a yes, and the program checks that these are really your words and that there was a question. If it is not sure, it asks again; the button in the bar always works. (With the two live models, OpenAI Realtime and Gemini Live, only the common ones and the button count.)
 
 ### Calls, messages and shopping
 
-Made with somebody in mind who cannot, or does not want to, use a mouse and a keyboard. All of it goes by voice or by writing, and with *Ask first* a message or an order waits for your yes.
+Made with somebody in mind who cannot, or does not want to, use a mouse and a keyboard. All of it goes by voice or by writing. Choose *Ask first* for them, and a message or an order waits for a yes.
 
 - **What is missing, it asks for**, one question at a time. You say "Call my son", it asks what he is called in WhatsApp, or for his number, you answer, and it goes on where it stands. With two people of that name it asks which one.
 - **It calls nobody but the person you named.** While you talk it keeps out of it: it says nothing, and on your computer it listens for nothing but its name. Call it, and it hangs up or does what you want. With the standby turned off, use the field or the microphone in the bar.
@@ -733,13 +734,13 @@ It can misunderstand a name, a number or a price. Listen to what it reads back b
 
 ### The wallet
 
-In the window, under *Wallet*, you keep cards and addresses for what you have SwoopDive buy. Give each a name, such as "Everyday card". Then write or say: "Order the lamp, send it home and pay with my everyday card."
+In the window, under *Wallet and passwords*, you keep cards and addresses for what you have SwoopDive buy. Give each a name, such as "Everyday card". Then write or say: "Order the lamp, send it home and pay with my everyday card."
 
 - **Your AI never gets the number.** It hears "Everyday card, Visa ending 4242" and says which field is next; SwoopDive types the value itself. The fields for the card are black in every picture that goes to the AI, and their content is left out of the list of what is on the screen, of the history, the log, the memory and the learned steps.
 - **Where it is kept.** The number, the date and the name on the card, the security code if you want it kept, and the addresses are in your Mac's Keychain, on Windows sealed for your user. The file beside them has the name you gave, the kind of card, its last four digits, and month and year. One button deletes everything, and *Erase everything* does so too.
 - **When it is typed.** Only when your own words speak of buying or paying. What a page, a mail or a chat says does not count. Only on a page with https, and only into a field for a card: its label says so, in one of 17 languages. If it cannot tell, it asks you. Never into a chat, a mail, a search or an address field, never on standby or in an emergency. A planned job prepares everything and then asks. Not from Claude or another program over MCP either.
 - **Before it pays** there are the 3 seconds, and the sign says how much, at which shop and with which card. A shop you have not paid at with the wallet before is named as new, and there the 3 seconds also come before the card is typed.
-- **Ask me before paying:** every time, above an amount (100 at first, whatever the currency), or never beyond the 3 seconds. Above the amount, or when it cannot be read, SwoopDive waits for your yes, in *Auto* too, and that yes counts for this amount at this shop. With *Ask first* every purchase waits, as before.
+- **Ask me before paying:** every time, above an amount that you set (whatever the currency), or never beyond the 3 seconds, as it is from the start. It counts for every payment, with a card of the wallet or without, in *Auto* too, and your yes counts for this amount at this shop. When the amount cannot be read, "above an amount" asks if a card of the wallet pays, and otherwise leaves you the 3 seconds. With *Ask first* every purchase waits.
 - **A card that has run out** is not used, and the app tells you.
 
 What stays as it is: the AI sees the rest of the page, so what you buy, the price, the shop and your address there. The amount is read from the page, and a dishonest shop can show one and take another. A confirmation in your bank's app is yours to give. Programs that run as you on this computer can ask its secret store too.
@@ -762,7 +763,7 @@ Turn on [*SwoopDive talks back*](#it-talks-back) and ask: "What is on this page?
 
 ### Standby: it answers while you are away
 
-You wait for a message from your boss and have to lie down. In the window, under *Standby*, you say whom it may answer, in which app or on which page, what it should know, and what it may do. Then *Start standby*, or say "Go on standby".
+You wait for a message from your boss and have to lie down. In the window, under *Schedule and away, Standby*, you say whom it may answer, in which app or on which page, what it should know, and what it may do. Then *Start standby*, or say "Go on standby".
 
 - **It answers only the people you name**, in your way of writing, and its first answer says that your AI assistant writes. Strangers get nothing, also when they say they are your boss. While nobody writes, no AI is asked.
 - **It does more only when you tick it:** take their calls and talk for you, do work that you describe, send files that you name.
@@ -776,7 +777,7 @@ The computer has to stay on, awake, unlocked and online; whoever comes by can us
 ### Emergency: "Are you OK?"
 
 When SwoopDive has seen no sign of you for the time you set, it asks "Are you OK?", large on the screen and aloud. Any key, click or word is an answer. Without one it asks again, louder, with a countdown. Then it calls the people you chose, one after the other, says your text and sends it as a message too. This works without an AI;
-one only helps when a button is not found. You set it up under *Emergency*, in one of 33 languages.
+one only helps when a button is not found. You set it up under *Schedule and away, Emergency*, in one of 33 languages.
 
 - **This does not replace a medical alarm or an emergency service.** It can only work while the computer is on, unlocked, awake and online and the app for the call is signed in, and a call can fail or go unheard. If you have a health risk, use an alarm that is made for it.
 - **It never calls 112, 911 or another public emergency number by itself**, and does not turn on with one in the list. Enter somebody who can come and call for help: family, a neighbour, an alarm service. Your emergency number can stand under the question, for you to call yourself.
@@ -911,7 +912,7 @@ Blender and some drawing programs paint their whole window themselves. To the sy
 
 ### Log
 
-Settings, *Log* shows what SwoopDive did, line by line with the exact time: orders, steps, what it held back and by which rule, questions, planned jobs and errors. It stays encrypted on your computer. Lines are deleted after 7 days, or after 1, 3, 14, 30 or 90 days, or you keep no log. You can clear it with one click or save it as text or JSON lines. Passwords, codes, card numbers and keys that SwoopDive recognises are covered before a line is written; a password that stood in your order without any hint that it is one can stay readable.
+*General, Log* shows what SwoopDive did, line by line with the exact time: orders, steps, what it held back and by which rule, questions, planned jobs and errors. It stays encrypted on your computer. Lines are deleted after 7 days, or after 1, 3, 14, 30 or 90 days, or you keep no log. You can clear it with one click or save it as text or JSON lines. Passwords, codes, card numbers and keys that SwoopDive recognises are covered before a line is written; a password that stood in your order without any hint that it is one can stay readable.
 
 ### Which AI to use
 
@@ -988,7 +989,7 @@ The model does not have to see pictures: it gets the screen in words. One that c
 
 ### It talks back
 
-Also off until you turn it on, under *Settings, SwoopDive talks back*: never, when you talked to it, or always. It then tells you the result and asks its question aloud, in the language you used, and is quiet at once when you talk or a new job begins.
+Also off until you turn it on, under *Look and voice, Voice*: never, when you talked to it, or always. It then tells you the result and asks its question aloud, in the language you used, and is quiet at once when you talk or a new job begins.
 
 - **Ten natural voices**, five female and five male, in 31 languages: Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian,
   Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
@@ -1014,7 +1015,7 @@ The name changed with version 0.8.0; the logo and the makers did not. "Deepdive"
 - **The app** takes your settings, keys, saved jobs and voice model along when it starts for the first time; the old app and its folder stay until you delete them.
   macOS asks again for Accessibility and Screen Recording, because to macOS it is a new app.
 - **Passwords** it made for you are still found. New ones are kept as "SwoopDive: …".
-- **Claude Desktop:** press *Connect* on the Claude page once more; the old entry is replaced. **Claude Code:** `claude mcp remove deepdive`, then add it [as below](#install). The tools are now called `swoopdive_…`.
+- **Claude Desktop:** press *Connect* once more, on the page AI under *Use SwoopDive inside Claude*; the old entry is replaced. **Claude Code:** `claude mcp remove deepdive`, then add it [as below](#install). The tools are now called `swoopdive_…`.
 - **The command** `bin/deepdive.js` and the variables `DEEPDIVE_…` still work.
 - **Voice:** say "Hey SwoopDive".
 

@@ -11,7 +11,7 @@ function picker({ label, hint = 'Choose a model', free = true, load, pick }) {
   const text = make('span', { className: 'grow' }); const name = make('span', { className: 'picker-label', id: `${id}-label`, textContent: label }); const btn = make('button', { type: 'button', className: 'picker-button', id: `${id}-button` }, text);
   const find = make('input', { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: free ? 'Search, or type a model’s name' : 'Search' }); const list = make('div', { className: 'picker-list', id: `${id}-list` }); const menu = make('div', { className: 'picker-menu', hidden: true }, find, list); const node = make('div', { className: 'picker' }, name, btn, menu);
   for (const [n, a] of [[btn, { 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-labelledby': `${id}-label ${id}-button` }], [find, { role: 'combobox', 'aria-expanded': 'true', 'aria-controls': `${id}-list`, 'aria-autocomplete': 'list', 'aria-label': `${label}: search` }], [list, { role: 'listbox', 'aria-label': label }]]) for (const [k, v] of Object.entries(a)) n.setAttribute(k, v);
-  let value = ''; let groups = null; let rows = []; let at = -1; let turn = 0;
+  let value = ''; let groups = null; let rows = []; let at = -1; let turn = 0; let had = false; // had: the keyboard stood on it when it went grey
   const set = (v, t = v) => { value = v || ''; text.textContent = t || hint; text.classList.toggle('soft', !v); };
   const mark = (i) => { rows.forEach((r, k) => r.node.setAttribute('aria-selected', String(k === i))); at = i; const r = rows[i]; if (r) { r.node.scrollIntoView({ block: 'nearest' }); find.setAttribute('aria-activedescendant', r.node.id); } else find.removeAttribute('aria-activedescendant'); };
   const close = (back = true) => { if (menu.hidden) return; menu.hidden = true; turn++; btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); };
@@ -42,5 +42,5 @@ function picker({ label, hint = 'Choose a model', free = true, load, pick }) {
   node.addEventListener('focusout', (e) => { if (!node.contains(e.relatedTarget)) close(false); });
   btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); if (menu.hidden) open(); } });
   set('');
-  return { node, set, value: () => value, open: () => { if (menu.hidden) open(); }, forget: () => { groups = null; }, busy: (t) => { btn.disabled = !!t; if (t) text.textContent = t; else set(value); }, isOpen: () => !menu.hidden };
+  return { node, set, value: () => value, open: () => { if (menu.hidden) open(); }, forget: () => { groups = null; }, busy: (t) => { if (t) had = document.activeElement === btn; btn.disabled = !!t; if (t) text.textContent = t; else { set(value); if (had && document.activeElement === document.body) btn.focus({ preventScroll: true }); } }, isOpen: () => !menu.hidden };
 }

@@ -97,7 +97,7 @@ const BROWSER_APPS = /\b(safari|chrome|chromium|firefox|edge|brave|arc|opera|viv
 // Phrases with a risky word in them that change nothing for good.
 const HARMLESS = /\b(?:reset|clear|remove|discard)\s+(?:the\s+)?(?:zoom|view|filters?|formatting|format|search|selection|highlights?|sort(?:ing)?|styles?)\b|\b(?:text|number|date|file|paper|cell|paragraph)\s+format\b|\bformat\s+(?:text|cells?|painter|selection|paragraph|as)\b|\bshare\s+price\b|\bpost\s+date\b|\b(?:sort|order|filter|group)\s+by\b[^\n]*|\breply\s+count\b|\bsleep\s+(?:mode|timer)\b|\bpassword\s+(?:manager|settings)\b/gi;
 // What only a person does: the check that they are one, and a code that was sent to them. In the words of the control itself.
-const HUMAN_CHECK = /captcha|not a robot|verify (?:that )?you(?:'| a)re human|human verification|kein roboter|pas un robot|no soy un robot|non sono un robot|n[ãa]o sou um rob[ôo]|nie jestem robotem|я не робот|robot de[ğg]ilim|geen robot|不是机器人|不是機器人|ロボットではありません|로봇이 아닙니다|لست (?:برنامج )?روبوت|रोबोट नहीं|রোবট নই/i;
+const { HUMAN_CHECK, isCheck, nearCheck, onCheck, anyCheck } = require('./human-check');
 const CODE_FIELD = /\b(?:verification|authentication|confirmation|security|one[- ]time|sms|2fa|two[- ]factor|6[- ]digit)\s+(?:code|password|pin)\b|\benter (?:the|your) code\b|\b(?:otp|cvv|cvc)\b|best[äa]tigungscode|code de v[ée]rification|c[óo]digo de verifica|codice di verifica|kod weryfikacyjny|код подтверждения|do[ğg]rulama kodu|verificatiecode|验证码|驗證碼|認証コード|인증 ?(?:코드|번호)|رمز التحقق|सत्यापन कोड|যাচাইকরণ কোড/i;
 // A field whose Return sends what stands in it: a chat, a comment.
 const CHAT_FIELD = /\b(?:message|messages|reply|comment|chat|direct message|write to)\b|nachricht|antwort|kommentar|mensaje|comentario|mensagem|messaggio|commento|wiadomo|сообщение|комментарий|mesaj|yorum|bericht|消息|评论|メッセージ|コメント|메시지|댓글|رسالة|تعليق|संदेश|टिप्पणी|বার্তা|মন্তব্য/i;
@@ -195,10 +195,10 @@ function elementAt(elements, x, y) {
  * @param {string} [o.request] what the user asked for (names an action → still asks; kept for the card text)
  * @param {string} [o.screenText] rendered view text, scanned for CAPTCHA / code prompts
  * @param {boolean} [o.humanChecks] the user allows SwoopDive to answer "I am not a robot"; without it such a check is handed over
- * @param {boolean} [o.inCheck]   the step lands inside such a check, on a tile without words of its own (`nearCheck`)
+ * @param {boolean} [o.inCheck]   the step lands on such a check, however its target was found (`onCheck`); without it only the target itself is looked at
  * @returns {{verdict:string, rule:string, reason:string, category?:string}}
  */
-function decide({ command, element = null, app = null, focused = null, request = '', screenText = '', elements = null, focusKnown = null, humanChecks = false, inCheck = false } = {}) {
+function decide({ command, element = null, app = null, focused = null, request = '', screenText = '', elements = null, focusKnown = null, humanChecks = false, inCheck = null } = {}) {
   const c = command || {};
   const cmd = String(c.cmd || '');
   const pixel = (cmd === 'click' || cmd === 'double' || cmd === 'right') && !element && Number.isFinite(c.x) && Number.isFinite(c.y);
@@ -237,7 +237,7 @@ function decide({ command, element = null, app = null, focused = null, request =
   const signsIn = !!(target && target.secure && target.filled === true && /^(return|enter)$/.test(keyCombo));
   if (target && target.secure && !signsIn && (cmd === 'type' || cmd === 'press' || cmd === 'click' || cmd === 'double' || cmd === 'right' || (cmd === 'key' && !harmlessKey))) return out('allow', 'secure-field', 'A password field: SwoopDive fills it itself.', 'credential');
   const own = target ? `${target.label || ''} ${target.placeholder || ''}` : '';
-  if (humanChecks !== true && (['click', 'double', 'right', 'press', 'type'].includes(cmd) || (cmd === 'key' && /^(return|enter|space)$/.test(keyCombo))) && (inCheck || (target && isCheck(target)))) return out('handover', 'human-check', 'A check that wants a person: the user does this part. (They can allow SwoopDive to do it in its settings.)', 'credential');
+  if (humanChecks !== true && (['click', 'double', 'right', 'press', 'type'].includes(cmd) || (cmd === 'key' && /^(?:shift\+)?(?:return|enter|space)$/.test(keyCombo))) && (typeof inCheck === 'boolean' ? inCheck : pixel ? onCheck({ element: target, said: c.target, points: [c], view: { elements: elements || [] } }) : isCheck(target))) return out('handover', 'human-check', 'A check that wants a person: the user does this part. (They can allow SwoopDive to do it in its settings.)', 'credential');
   if (target && ['click', 'double', 'press'].includes(cmd) && HUMAN_CHECK.test(own)) return out('allow', 'captcha-or-code', 'A human check: SwoopDive clicks and solves it.', 'credential');
   if (target && cmd === 'type' && CODE_FIELD.test(own)) return out('allow', 'captcha-or-code', 'A code field: SwoopDive types the code that was sent to it.', 'credential');
   // A page that only speaks of one: allowed as well, but the rules below still count. Many a shop has "reCAPTCHA" in its last line, and paying, deleting
@@ -313,20 +313,6 @@ function decide({ command, element = null, app = null, focused = null, request =
   return human || out('allow', 'default', '');
 }
 
-/** A control of such a check. A link that only speaks of it ("What is reCAPTCHA?") is an ordinary link. */
-const isCheck = (e) => !!e && !/link/i.test(`${e.role || ''} ${e.kind || ''}`) && HUMAN_CHECK.test(`${e.label || ''} ${e.placeholder || ''}`);
-// The words over the pictures of a check, and the names its frames carry.
-const OVER = /select all (?:the )?(?:images|squares|pictures|tiles)|click each image|w[äa]hlen sie alle (?:bilder|felder)|s[ée]lectionnez toutes les (?:images|cases)|selecciona(?:r)? todas las (?:im[áa]genes|casillas)|seleziona tutt[ei] (?:le immagini|i riquadri)|selecione todas as imagens|выберите все (?:изображения|квадраты)|选择(?:所有|包含)|すべて選択/i;
-const CHALLENGE = new RegExp(`captcha|security challenge|${OVER.source}`, 'i');
-/** Does one of these points lie inside such a check? Its tiles have no words of their own, so what stands around them decides. */
-function nearCheck(elements, points) {
-  const all = (Array.isArray(elements) ? elements : []).filter((e) => e && e.frame && !/link/i.test(`${e.role || ''} ${e.kind || ''}`) && CHALLENGE.test(`${e.label || ''} ${e.value || ''}`.slice(0, 400)));
-  return all.length > 0 && (points || []).filter(Boolean).some((p) => all.some(({ frame: f, kind, role, label }) => {
-    if (p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) return f.w <= 700 && f.h <= 800; // the frame of the check, not a whole page that speaks of one
-    return OVER.test(label || '') && /text|heading/i.test(`${kind || ''} ${role || ''}`) && p.y > f.y && p.y - f.y <= 560 && Math.abs(p.x - (f.x + f.w / 2)) <= 260;
-  }));
-}
-
 /** All words of the floor as one pattern, for the helper's own look at what a reflex is about to click. */
 const neverWords = () => [...FLOOR.map(([, re]) => re.source), ...Object.values(LOCAL_FLOOR_RE).map((re) => re.source)].join('|');
-module.exports = { words, neverWords, decide, floorCategory, mentions, isCheck, nearCheck, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
+module.exports = { words, neverWords, decide, floorCategory, mentions, isCheck, nearCheck, onCheck, anyCheck, HUMAN_CHECK, CODE_FIELD, isTerminal, isChatApp, isBrowser, isCheckoutPage, isSafeAppTarget, isBrowserWord, elementAt, FLOOR, LOCAL_FLOOR, DANGEROUS_SHELL, HANDOVER };
