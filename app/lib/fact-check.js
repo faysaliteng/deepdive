@@ -83,7 +83,7 @@ function createFactCheck({ hear, think, read = null, emit = () => {}, lost = () 
   return {
     on: () => !!live && !live.over, list: () => (live ? live.all.map(view) : []),
     async start({ language } = {}) {
-      if (live) return { ok: false, error: 'I am checking already.' }; const t = think(); if (!t) return { ok: false, needsKey: true, error: 'To look claims up I need an AI. Choose one under AI and keys.' }; if (!t.searches && !read) return { ok: false, error: 'This AI cannot search the web.' };
+      if (live) return { ok: false, error: 'I am checking already.' }; const t = think(); if (!t) return { ok: false, needsKey: true, error: 'To look claims up I need an AI. Choose one on the page AI.' }; if (!t.searches && !read) return { ok: false, error: 'This AI cannot search the web.' };
       const me = live = { think: t, all: [], queue: [], fresh: [], old: [], busy: 0, picking: false, over: false, misses: 0, fault: '', idle: null, began: now(), pieces: 0 }; tell(me, { starts: true }); let r = null;
       try { if (t.warm) { t.warm(t.searches ? PICK : PICK_READ, { n: 1 }); if (t.searches) t.warm(JUDGE, { search: true, n: most }); }
       r = await hear.start({ language, onPiece: (p) => { if (live !== me) return; me.pieces++; me.fresh.push(p); tell(me, { heard: p.text }); me.last = pick(me); }, onError: (text) => { if (live === me) tell(me, { note: text }); }, onLost: (why) => { if (live !== me || me.over) return; tell(me, { note: `I do not hear this computer any more: ${String(why).replace(/\.$/, '')}.` }); lost(); } }); } catch (e) { r = { ok: false, error: `The sound of this computer cannot be heard. ${String((e && e.message) || e).slice(0, 160)}` }; }

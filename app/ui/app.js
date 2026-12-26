@@ -11,6 +11,7 @@ const TALK = 'Click and talk, or hold while you talk'; const MB = (n) => `${Math
 const HOWS = { approvals: { task: 'It works without asking. It only stops for 3 seconds before paying, or before deleting what you never named.', ask: 'You say yes or no each time.' }, sends: { ask: 'It prepares everything, reads it back to you, and waits for your yes before it sends, posts, orders or pays.', auto: 'One command does everything, sending and buying what you ordered included.' }, awake: { job: 'The screen stays on until the job is done. A laptop with its lid closed sleeps all the same.', open: 'The screen stays on the whole time, so anybody who comes by can use this computer, and a battery runs down faster. A laptop with its lid closed sleeps all the same.', off: 'When the computer falls asleep, a job stands still. Standby, the emergency mode and plans still keep it awake while they need it.' } };
 const KEYS = ['shortcut', 'pauseKey', 'windowKey']; let S = null; let t0 = 0; let noteTimer = 0;
 
+$('note').addEventListener('click', () => { $('note').hidden = true; }); // it may lie over something
 function note(text, bad = false) { $('note').textContent = text; $('note').className = bad ? 'bad' : ''; $('note').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('note').hidden = true; }, bad ? 9000 : 4000); }
 /** Every page, and every part of one, has an address: the id of what is meant. Those of earlier versions, and a single setting, lead there too: the page comes up, its tab, what is folded opens, and it is scrolled to. */
 const ALSO = { settings: 'look-bar', passwords: 'logins-title', shortcuts: 'look-keys' }; const TABS = '[role="tabpanel"]';
@@ -18,7 +19,7 @@ function page(name) {
   const goal = $(ALSO[name] || name); const s = goal && goal.closest('main > section'); if (!s) return; const here = !s.hidden; for (const x of document.querySelectorAll('main > section')) x.hidden = x !== s; const all = [...s.querySelectorAll(TABS)];
   if (all.length) { const now = goal.closest(TABS) || (here && all.find((p) => !p.hidden)) || (s.id === 'ai' && $(kindOf())) || all[0]; for (const p of all) { p.hidden = p !== now; const t = $(`tab-${p.id}`); t.setAttribute('aria-selected', String(p === now)); t.tabIndex = p === now ? 0 : -1; } if (now.id === 'ai-local') near.look(); }
   for (const b of document.querySelectorAll('nav button[data-page]')) { if (b.dataset.page === s.id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  if (s.id !== 'wallet') wallet.leave(); if (s.id !== 'ai') form(false); const main = document.querySelector('main'); main.scrollTop = 0; for (let d = goal.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; if (goal !== s && !goal.matches(TABS)) { const top = goal.getBoundingClientRect().top; if (top > innerHeight / 2) goal.scrollIntoView({ block: 'center' }); }
+  if (s.id === 'permissions' && !here) reach.refresh(); if (s.id !== 'wallet') wallet.leave(); if (s.id !== 'ai') form(false); const main = document.querySelector('main'); main.scrollTop = 0; for (let d = goal.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; if (goal !== s && !goal.matches(TABS)) { const top = goal.getBoundingClientRect().top; if (top > innerHeight / 2) goal.scrollIntoView({ block: 'center' }); }
   const now = document.querySelector('nav [aria-current]').textContent; $('pages').textContent = now; $('pages').setAttribute('aria-label', `Pages. This one: ${now}`); pages(false);
 }
 /** Something needs the user: a dot in the menu, and on the tab where it is. */
@@ -28,12 +29,12 @@ function dot(id, on) { const d = $(`${id}-dot`); d.hidden = !on; const t = $(`ta
  * open, or a button waits for its second click, it stays as it is.
  */
 function fresh(list, rows) {
-  const a = document.activeElement; const inside = list !== a && list.contains(a); if ((inside && a.matches('input:not([type="checkbox"]), textarea')) || list.querySelector('[data-sure], .picker-menu:not([hidden])')) return; const all = (x) => [...x.querySelectorAll('button, input, select, a[href]')]; const row = inside ? [...list.children].findIndex((x) => x.contains(a)) : -1; const at = row < 0 ? -1 : all(list.children[row]).indexOf(a);
+  const a = document.activeElement === document.body ? list.querySelector('button:disabled') || document.body : document.activeElement; /* a button that says “Testing…” was pressed there, and is grey for so long */ const inside = list !== a && list.contains(a); if ((inside && a.matches('input:not([type="checkbox"]), textarea')) || list.querySelector('[data-sure], .picker-menu:not([hidden])')) return; const all = (x) => [...x.querySelectorAll('button, input, select, a[href]')]; const row = inside ? [...list.children].findIndex((x) => x.contains(a)) : -1; const at = row < 0 ? -1 : all(list.children[row]).indexOf(a);
   list.replaceChildren(...rows); if (row < 0) return; const to = list.children[Math.min(row, list.children.length - 1)]; const b = to && all(to).filter((x) => !x.disabled); if (b && b.length) b[Math.min(Math.max(at, 0), b.length - 1)].focus({ preventScroll: true });
 }
 /** Behind a “?” stands what a setting does, for those who want to know. */
 function explain() {
-  for (const p of document.querySelectorAll('.set > .more')) { const b = el('button', { type: 'button', className: 'q', textContent: '?' }); const of = p.parentElement.querySelector('label'); const name = () => ((of.querySelector('span') || of).textContent || '').trim(); if (!p.id) p.id = `${p.parentElement.querySelector('input, select').id}-more`; b.setAttribute('aria-controls', p.id); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', `What it means: ${name()}`); b.title = 'What it means'; b.addEventListener('click', () => { p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }); p.before(b); }
+  for (const p of document.querySelectorAll('.set > .more')) { const b = el('button', { type: 'button', className: 'q', textContent: '?' }); const of = p.parentElement.querySelector('label'); const name = () => ((of.querySelector('span') || of).textContent || '').trim(); if (!p.id) p.id = `${p.parentElement.querySelector('input, select').id}-means`; b.setAttribute('aria-controls', p.id); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', `What it means: ${name()}`); b.title = 'What it means'; b.addEventListener('click', () => { p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }); p.before(b); }
 }
 /** In a narrow window the pages are a list that opens; in a wide one it always stands there. */
 const pages = (on) => $('pages').setAttribute('aria-expanded', String(on));
@@ -211,9 +212,11 @@ const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('Command
 function fill(j) { page('job'); $('task').value = j.task; $('app').value = j.app || ''; $('task').focus(); }
 /** Files dropped on the window, pasted or chosen: the next job takes them along, or the one that is running with the next word to it. */
 const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) note(r.why || r.error, true); if (r.ok !== false) { page('job'); (S && S.busy ? $('steer') : $('task')).focus(); } } });
+let began = 0; // a double click starts one job, and is no wish for a second one
 async function start(task, app = '', from = 0) {
+  if (Date.now() - began < 500) return; began = Date.now();
   const r = await api.call('run', { task, app, from });
-  if (r.said) { note(r.said); if (r.page) page(r.page); refresh(); return; }
+  if (!r.ok) began = 0; else $('note').hidden = true; if (r.said) { note(r.said); if (r.page) page(r.page); refresh(); return; }
   if (!r.ok) { note(r.error, true); if (r.needsKey) page('ai'); if (r.needsAccess) page('access'); if (r.needsYes) page('job'); } else page('job');
 }
 function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), asWritten(text)); $('log').append(n); $('log').scrollTop = 1e6; }
@@ -320,7 +323,7 @@ function form(on, { at = 'key', id = '', url = '', model = null, change = null }
   $('ai-service').replaceChildren(...(at === 'local' ? [...S.catalog.filter((x) => x.local), other].map((x) => el('option', { value: x.id, textContent: x.name })) : [el('option', { value: '', textContent: 'Choose…' }), group('Sees your screen as live video', cloud.filter((x) => x.live)), group('Any model of', cloud.filter((x) => !x.live)), group('Everything else', [other])]));
   const was = change && !change.live ? inCatalogUrl(change.url) : null; choose(change ? (change.live ? change.id : was ? was.id : 'other') : id, change && !change.live ? { url: change.url, model: change.model } : { url, model }); $('ai-service').parentElement.hidden = !!change; $('ai-url').readOnly = !!change; $('ai-live').value = change && change.live ? S.settings.models[change.id] : '';
   $('ai-title').textContent = change ? `Change ${change.live ? NAMES[change.id] : change.name}` : at === 'local' ? 'An AI on this computer' : 'Add an API key'; const end = change && (change.live ? S.keys[change.id].end : change.key.end); if (end) $('ai-key').placeholder = `Ends in ${end}: leave it empty to keep it`;
-  $('ai-form').scrollIntoView({ block: 'nearest' }); const first = [...(at === 'local' && !change ? [$('ai-url')] : []), $('ai-key'), $('ai-url'), $('ai-model').querySelector('button')].find((x) => x.checkVisibility()); if (first) first.focus({ preventScroll: true });
+  $('ai-form').scrollIntoView({ block: 'nearest' }); const first = [...(at === 'local' && !change ? [$('ai-url')] : []), $('ai-key'), $('ai-url'), $('ai-model').querySelector('button')].find((x) => x.getClientRects().length); if (first) first.focus({ preventScroll: true });
 }
 /** The fields that belong to the chosen service. */
 function choose(id, { url = '', model = null } = {}) {
@@ -374,7 +377,7 @@ for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
   if (e.key === 'Backspace') { act('set', { [field]: '' }, 'The shortcut is off.'); return; }
   const k = e.code === 'Space' ? 'Space' : /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : '';
   const mac = S.platform === 'darwin'; const mods = [(mac ? e.metaKey : e.ctrlKey) && 'CommandOrControl', mac && e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
-  if (!k || (!mods.some((m) => m !== 'Shift') && !/^F/.test(k))) return;
+  if (!k || (!mods.some((m) => m !== 'Shift') && !/^F/.test(k))) { if (!['Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)) note(`A shortcut is a letter, a digit or Space together with ${mac ? 'Command, Control or Option' : 'Ctrl'}. F1 to F12 work alone.`, true); return; }
   act('set', { [field]: [...mods, k].join('+') }, 'Saved.');
 });
 // A new voice, speed or way of talking is heard at once.

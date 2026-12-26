@@ -11,7 +11,7 @@ const updates = (() => {
     $('up-look').disabled = works; show('up-install', !!n && !hand && !U.source); $('up-install').disabled = works; show('up-source', U.source && !!n);
     show('up-load', works && (phase !== 'looks' || own)); if (works) put('up-load-text', LOADS[phase]()); show('up-bar', phase === 'loads'); $('up-bar').value = U.part; show('up-stop', phase === 'loads'); show('up-bad', !!U.error); put('up-bad', U.error || '');
     show('up-hand', !!hand); if (hand) { put('up-hand-text', hand.text); show('up-line-row', !!hand.line); put('up-line', hand.line || ''); }
-    show('up-came', !!came); if (came) { $('up-came').className = came.good ? 'good' : 'bad'; put('up-came', came.good && system === 'darwin' ? `${came.text} If macOS asks for its permissions again, look under Access.` : came.text); }
+    show('up-came', !!came); if (came) { $('up-came').className = came.good ? 'good' : 'bad'; put('up-came', came.good && system === 'darwin' ? `${came.text} If macOS asks for its permissions again, look under Permissions.` : came.text); }
     show('up-new', !!n); if (n) { put('up-title', `What is new in ${n.version}`); put('up-day', n.at ? `From ${day(n.at)}` : ''); const lines = n.notes.length ? n.notes : ['There is no description.']; if ([...$('up-notes').children].map((x) => x.textContent).join('\n') !== lines.join('\n')) $('up-notes').replaceChildren(...lines.map((t) => asWritten(t, 'p'))); $('up-page').href = n.page; }
     show('up-mac', system === 'darwin'); show('up-win', system === 'win32'); if (document.activeElement !== $('up-daily')) $('up-daily').checked = U.on;
   }

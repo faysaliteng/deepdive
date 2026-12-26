@@ -240,7 +240,7 @@ const access = {
 const KEYS = { shortcut, pauseKey: () => { service.call('rest'); }, windowKey: () => showWindow() };
 let kept = {}; // which keys are ours now, and what they do
 function setKeys(s = store.settings()) {
-  const want = {}; let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (want[s[k]]) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; }
+  const want = {}; const all = new Set(); let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (all.has(s[k])) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; all.add(s[k]); } // the one for the pause counts too while no job runs
   for (const k of Object.keys(kept)) if (want[k] !== kept[k]) { globalShortcut.unregister(k); delete kept[k]; }
   for (const [k, act] of Object.entries(want)) if (!kept[k]) { try { if (globalShortcut.register(k, act)) kept[k] = act; else error = 'Another app uses this shortcut already. Choose a different one.'; } catch (_) { error = 'This is not a shortcut the system knows.'; } }
   return error;
@@ -373,7 +373,7 @@ else {
     if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); }
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
-    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Settings, Keyboard shortcuts)` });
+    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });
     if (!testFile) setTimeout(() => service.ready(), process.argv.includes('--hidden') ? 8000 : 600).unref(); // a computer that is still signing in has enough to do
     if (fake && fake.start) fake.start({ app, win, bar: box, box, service, store, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });
