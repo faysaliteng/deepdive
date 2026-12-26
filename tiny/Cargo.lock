@@ -3616,6 +3616,8 @@ dependencies = [
  "block2",
  "flate2",
  "futures-util",
+ "gdkx11",
+ "gtk",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -3636,6 +3638,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tokio",
  "tokio-tungstenite",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

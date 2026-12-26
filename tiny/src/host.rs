@@ -20,13 +20,17 @@ pub fn on_main<T: Send + 'static>(f: impl FnOnce(&AppHandle) -> T + Send + 'stat
 fn window(a: &Value) -> Result<WebviewWindow, Fault> { app().get_webview_window(text(a, "w")).ok_or_else(|| Fault::new("ENOENT", "Object has been destroyed")) }
 fn colour(c: &str) -> Option<tauri::window::Color> { let h = c.trim_start_matches('#'); let v = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok(); match h.len() { 6 => Some(tauri::window::Color(v(0)?, v(2)?, v(4)?, 255)), 8 => Some(tauri::window::Color(v(2)?, v(4)?, v(6)?, v(0)?)), _ => None } }
 
+/// How WebView2 is started, the same for every window: wry's own switches, sound without a click before it, and pages that nobody sees go on as fast as the others (the engine is one).
+#[cfg(windows)] pub const BROWSER: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+/// Only our own pages are shown, and all they need is the microphone. Whether the user lets this app have it is asked elsewhere.
+fn allows(k: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse { use tauri::webview::{PermissionKind::Microphone, PermissionResponse::{Allow, Deny}}; if matches!(k, Microphone) { Allow } else { Deny } }
 const PAGE: &str = include_str!("../js/page.js");
 /// How the windows are addressed: each system's web view has its own way to write an address of ours.
 pub fn address(rest: &str) -> String { if cfg!(windows) { format!("http://ui.localhost/{rest}") } else { format!("ui://localhost/{rest}") } }
 
 fn make(a: Value) -> Answer {
     let label = text(&a, "w").to_string(); let url = address("blank").parse().map_err(bad)?; let app = app(); let clear = yes(&a, "transparent") || !text(&a, "vibrancy").is_empty() || text(&a, "backgroundColor") == "#00000000"; let float = yes(&a, "transparent") || text(&a, "type") == "panel" || text(&a, "type") == "toolbar";
-    let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::CustomProtocol(url)).title(text(&a, "title")).inner_size(num(&a, "width").unwrap_or(800.0), num(&a, "height").unwrap_or(600.0)).visible(false).focused(false).decorations(a["frame"] != json!(false)).transparent(clear).resizable(a["resizable"] != json!(false)).minimizable(a["minimizable"] != json!(false)).maximizable(a["maximizable"] != json!(false)).skip_taskbar(yes(&a, "skipTaskbar")).always_on_top(yes(&a, "alwaysOnTop")).shadow(a["hasShadow"] != json!(false)).accept_first_mouse(yes(&a, "acceptFirstMouse")).zoom_hotkeys_enabled(false).devtools(cfg!(debug_assertions));
+    let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::CustomProtocol(url)).title(text(&a, "title")).inner_size(num(&a, "width").unwrap_or(800.0), num(&a, "height").unwrap_or(600.0)).visible(false).focused(false).decorations(a["frame"] != json!(false)).transparent(clear).resizable(a["resizable"] != json!(false)).minimizable(a["minimizable"] != json!(false)).maximizable(a["maximizable"] != json!(false)).skip_taskbar(yes(&a, "skipTaskbar")).always_on_top(yes(&a, "alwaysOnTop")).shadow(a["hasShadow"] != json!(false)).accept_first_mouse(yes(&a, "acceptFirstMouse")).zoom_hotkeys_enabled(false).devtools(cfg!(debug_assertions)).on_permission_request(|_, k| allows(k)); #[cfg(windows)] { b = b.additional_browser_args(BROWSER); }
     if !yes(&a, "throttled") || float { b = b.background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled); }
     if a["focusable"] == json!(false) && !cfg!(target_os = "macos") { b = b.focusable(false); }
     if let (Some(w), Some(h)) = (num(&a, "minWidth"), num(&a, "minHeight")) { b = b.min_inner_size(w, h); }
@@ -47,7 +51,7 @@ fn act(a: &Value) -> Answer {
         "state" => return state(&w),
         "load" => { let u = text(a, "url"); let u = if u.contains("://") { u.to_string() } else { address(u) }; w.navigate(u.parse().map_err(bad)?).map_err(bad)? }
         "reload" => w.reload().map_err(bad)?, "minimize" => w.minimize().map_err(bad)?, "maximize" => w.maximize().map_err(bad)?, "restore" => { w.unminimize().map_err(bad)?; w.show().map_err(bad)? } "title" => w.set_title(text(a, "t")).map_err(bad)?,
-        "destroy" => { w.destroy().map_err(bad)?; hub::forget(text(a, "w")); } "protect" => w.set_content_protected(on).map_err(bad)?, "taskbar" => w.set_skip_taskbar(!on).map_err(bad)?, "ground" => w.set_background_color(colour(text(a, "c"))).map_err(bad)?, "blur" | "corner" => {}
+        "destroy" => { w.destroy().map_err(bad)?; hub::forget(text(a, "w")); } "protect" => w.set_content_protected(on).map_err(bad)?, "taskbar" => w.set_skip_taskbar(!on).map_err(bad)?, "ground" => w.set_background_color(colour(text(a, "c"))).map_err(bad)?, "blur" | "corner" if cfg!(target_os = "macos") => {}
         "content" => w.set_size(LogicalSize::new(num(a, "width").unwrap_or(800.0), num(a, "height").unwrap_or(600.0))).map_err(bad)?, "zoom-to" => w.set_zoom(num(a, "n").unwrap_or(1.0)).map_err(bad)?, "devtools" => { #[cfg(debug_assertions)] w.open_devtools(); } "drag" => w.start_dragging().map_err(bad)?, "zoom" => { if w.is_maximized().unwrap_or(false) { w.unmaximize().map_err(bad)? } else { w.maximize().map_err(bad)? } }
         _ => { let (w, a, what) = (w.clone(), a.clone(), what.to_string()); return on_main(move |_| sys::act(&w, &what, &a))?.map(|v| (v, vec![])); }
     }
