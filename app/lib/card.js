@@ -21,20 +21,23 @@ function cardOf(e) {
  * show(card or null), ear(on): the microphone may listen for the answer; hint(): may the card say that it listens; sending: src/sending.js.
  */
 function createCards({ show, ear = () => {}, sending = null, now = Date.now, timer = setTimeout }) {
-  let card = null; let n = 0; let done = () => {}; let late = null;
+  let card = null; let n = 0; let done = () => {}; let late = null; let others = 0;
   function close(answer = '') { if (!card) return false; clearTimeout(late); const f = done; card = null; done = () => {}; ear(false); show(null); f(answer); return true; }
   /** A new card takes the place of the one before, whose question is over then. `reads`: it goes by itself after so many ms, whatever it says. */
-  function open(c, then = () => {}, { listens = true, reads = 0, where = null, failed = () => {} } = {}) { close(); const id = ++n; card = { ...c, id, at: now() }; done = then; Promise.resolve(show(card, where)).then((ok) => { if (ok === false && card && card.id === id) failed(); }); if (listens && c.no) ear(true); if (reads) { const mine = card.id; late = timer(() => { if (card && card.id === mine) close(); }, reads); if (late && late.unref) late.unref(); } return card.id; }
+  function open(c, then = () => {}, { listens = true, reads = 0, where = null, failed = () => {} } = {}) { close(); const id = ++n; card = { ...c, id, at: now() }; done = then; others = 0; Promise.resolve(show(card, where)).then((ok) => { if (ok === false && card && card.id === id) failed(); }); if (listens && c.no) ear(true); if (reads) { const mine = card.id; late = timer(() => { if (card && card.id === mine) close(); }, reads); if (late && late.unref) late.unref(); } return card.id; }
   /** A click on a button of the card with this number. */
   function press(id, what) { if (!card || card.id !== id) return { ok: false, why: 'gone' }; if (now() - card.at < SEEN) return { ok: false, why: 'new' }; if (!['yes', 'no', 'all'].includes(what) || !card[what]) return { ok: false, why: 'none' }; close(what); return { ok: true, answer: what }; }
   /** Something was said while a card is there; `since`: when it began, so that a "yes" to something before counts for nothing. Null: no card, or nothing for it. */
   function heard(text, since = now()) {
     if (!card || !card.no || !sending) return null; const a = answerOf(text, { kind: card.about, all: !!card.all, sending }); if (a.is === 'stop') { close('no'); return { is: 'stop', more: false }; }
-    if (!a.is || (a.is !== 'no' && since < card.at)) return { is: '', more: a.more }; close(a.is); return a;
+    if (!a.is || (a.is !== 'no' && since < card.at)) { others++; return { is: '', more: a.more }; } close(a.is); return a;
   }
+  const means = (t) => !!card && !!card.no && !!sending && !!answerOf(t, { kind: card.about, all: !!card.all, sending }).is;
+  /** Somebody speaks: may that be for the card, so that its time stands still? The first sound of a voice may, and a few words; a whole sentence, and after one of those the next sound, is a talk, a song or the television: there only words that are an answer. */
+  function meant(text = '') { if (!card || !card.no) return false; const t = String(text).trim(); if (t && means(t)) return true; if (others) return false; const long = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff]/.test(t) ? t.length / 2 : t.split(/\s+/).length; return long <= 6; }
   /** The card is on the screen now: from here on it counts how long it was seen. */
   function seen(id) { if (card && card.id === id) card.at = now(); }
-  return { open, close, press, heard, seen, means: (t) => !!card && !!card.no && !!sending && !!answerOf(t, { kind: card.about, all: !!card.all, sending }).is, kind: () => (card ? card.kind : ''), card: () => card, id: () => (card ? card.id : 0) };
+  return { open, close, press, heard, seen, means, meant, kind: () => (card ? card.kind : ''), card: () => card, id: () => (card ? card.id : 0) };
 }
 /**
  * Has the card to show this event? 'soon': the seconds in which a step can be stopped, which the engine itself keeps; 'asks': a question that waits, and only one the user has chosen to be asked: with everything allowed no card

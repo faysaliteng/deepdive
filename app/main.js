@@ -248,7 +248,7 @@ function showCard() {
 }
 /** What the microphone hears while a card asks: the time stands still from the first sound of a voice on, and the card shows that it listens. True: this is for the card alone. */
 function hearsCard(e) {
-  if (!cards || !/^voice/.test(e.kind)) return false; const own = e.kind === 'voice' && (e.from === 'card' || e.was === 'card') && !e.error; if (cards.id()) { if (e.speaks) service.speaks(true); if (e.kind === 'voice_did' || (e.final && !e.text)) service.speaks(false); if (e.kind === 'voice') paper.send({ kind: 'ear', on: !!voice && voice.status().listening && !!cards.card().no, text: e.text || '' }); } return own || e.did === 'card';
+  if (!cards || !/^voice/.test(e.kind)) return false; const own = e.kind === 'voice' && (e.from === 'card' || e.was === 'card') && !e.error; if (cards.id()) { if (e.speaks) service.speaks(cards.meant(e.text)); if (e.kind === 'voice_did' || (e.final && !e.text)) service.speaks(false); if (e.kind === 'voice') paper.send({ kind: 'ear', on: !!voice && voice.status().listening && !!cards.card().no, text: e.text || '' }); } return own || e.did === 'card';
 }
 const lasts = () => store.settings().floats !== 'none' || !!(service && service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service && service.schedule && service.schedule.show()) || !!(voice && voice.on() && store.settings().voiceStay);
 /** Something was to be read, or the user was writing: soon it is as they have chosen, the voice button, the box, or nothing. A question stays until it is answered. */
@@ -425,7 +425,7 @@ else {
     awake = require('./lib/awake').createAwake({ blocker: require('electron').powerSaveBlocker, mode: store.settings().awake });
     absent = require('./lib/absent-host').createAbsentHost({ electron: require('electron'), ear: hears.line('call'), mouth: () => mouth, voice: () => voice, service: () => service });
     service = require('./lib/service').createService({ absent: absent.options, schedule: absent.plans,
-      hear: hears.line('facts'), ears: hears.line('job'), reader, core: require(CORE), store, shop: SHOP, cipher: seal, dir, peek: require('./lib/peek').createPeek({ BrowserWindow, session, nativeImage }), emit: tell, away, back, makeWay, ask: askHere, cards: atTop, bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
+      hear: hears.line('facts'), ears: hears.line('job'), reader, core: require(CORE), store, shop: SHOP, cipher: seal, dir, peek: require('./lib/peek').createPeek({ BrowserWindow, session, nativeImage }), emit: tell, away, back, makeWay, ask: askHere, cards: Object.assign(() => atTop(), { holds: () => paper.near() || !!(voice && voice.on() && voice.speaking()) }), bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
       entry: (linux && linux.entry()) || { command: process.execPath, args: [path.join(CORE, 'bin', 'swoopdive.js'), 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }, ...((fake && fake.options) || {}),
@@ -439,7 +439,7 @@ else {
       spawn: (fake && fake.ears && fake.ears(ears)) || ears,
     });
     const talk = {
-      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micClosed: () => { if (closedMic) closedMic(); }, micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) { toBoxWindow({ kind: 'talks', on: false }); hears.own(false); } if (p.none) voiceless(String(p.none)); const r = voice.spoken(p.text || ''); if (cards && cards.kind() === 'soon') service.speaks(!!p.text); return r; },
+      listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micClosed: () => { if (closedMic) closedMic(); }, micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) { toBoxWindow({ kind: 'talks', on: false }); hears.own(false); } if (p.none) voiceless(String(p.none)); return voice.spoken(p.text || ''); },
       getModel: (p) => voice.get(String(p.id), { calls: !!p.calls }), stopGet: () => voice.stopGet(), dropModel: (p) => voice.drop(String(p.id)), teach: () => voice.teach(), stopTeach: () => voice.stopTeach(), forgetVoice: () => voice.forgetVoice(), sampleVoice: () => voice.sample(),
     };
     ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) { voice.hear(samples); wave(samples); } });

@@ -521,13 +521,13 @@ function createLiveLoop(deps = {}) {
     };
     /**
      * The seconds in which a step can be stopped. Nobody has to say anything. Where the host shows a card for it (`cards`), "Don't" holds back this one step and "Allow now" lets it go at once, and the time stands
-     * still while somebody speaks or their hand is on its way there. A click beside the card, a key and the wheel are the user's own work, as ever. False: they said no.
+     * still while somebody answers it aloud (`speaks`) or while the host says so (`cards.holds()`: their pointer is at the card); wherever else they move the mouse, nothing happens. A click beside the card, a key and the wheel are the user's own work, as ever. False: they said no.
      */
     const seconds = async (ms, card = true) => {
-      const p = r.pill = { card: card && !!(cards && cards()), answer: '', speaks: 0, handAt: 0, clickAt: 0 }; let left = ms; const t0 = now(); let was = t0; let stood = false;
+      const p = r.pill = { card: card && !!(cards && cards()), answer: '', speaks: 0, clickAt: 0 }; let left = ms; const t0 = now(); let was = t0; let stood = false;
       while (left > 0 && !p.answer && stillGood() && !r.paused) {
         await sleep(p.card ? 40 : 100); const t = now(); if (p.answer) break; if (p.clickAt && t - p.clickAt > 400) { r.lastUserInputAt = p.clickAt; r.yieldTo('you clicked', 'click'); break; }
-        const still = p.card && t - t0 < ms + STANDS && ((p.speaks > 0 && t - p.speaks < 10000) || (p.handAt > 0 && t - p.handAt < 700) || p.clickAt > 0); if (!still) left -= t - was; was = t;
+        const still = p.card && t - t0 < ms + STANDS && ((p.speaks > 0 && t - p.speaks < 1500) || p.clickAt > 0 || !!(cards.holds && cards.holds())); if (!still) left -= t - was; was = t;
         if (still !== stood) { stood = still; emit({ type: 'swoopdive', kind: 'pill', runId: r.runId, still, left: Math.max(0, left) }); }
       }
       if (p.card && r.paused && !p.answer) await sleep(120); // Esc on the card: the key is noticed before the answer it stands for
@@ -1987,7 +1987,7 @@ function createLiveLoop(deps = {}) {
           }
           if (e.type === 'input' && e.kind !== 'mouse' && r.field) r.field.open = false; // their hand came near it: from now on what stands there may be half a password
           if (e.type === 'input') { r.handAt = now(); if (r.mode === 'show') { if (e.kind !== 'mouse') r.didAt = now(); return; } } // being shown something, it is their hand that works
-          if (e.type === 'input' && r.pill && r.pill.card && (e.kind === 'mouse' || e.kind === 'click')) { if (e.kind === 'mouse') r.pill.handAt = now(); else r.pill.clickAt = r.pill.clickAt || now(); return; } // on its way to the card, or on it
+          if (e.type === 'input' && r.pill && r.pill.card && (e.kind === 'mouse' || e.kind === 'click')) { if (e.kind === 'click') r.pill.clickAt = r.pill.clickAt || now(); return; } // moving the mouse stops nothing; a click may be one on the card
           if (e.type === 'input' && !r.asking && !fromCard) {
             r.lastUserInputAt = e.at || now();
             // Yield: what is queued was planned on frames older than this input; drop it (the nack path answers each).
