@@ -169,9 +169,9 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (!isBusy() && !asking) spokenJob = false;
     emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
   }
-  /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else. */
+  /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else or a job goes by what the computer plays: a voice from there is not theirs, unless it has learnt theirs. */
   let cards = false; let ours = null; // what our own voice said last, and until when
-  function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet())) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER); sound(); tell({ text: '', ready }); return true; }
+  function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet()) || (service.byEar && service.byEar() && !s().voiceOnly)) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER); sound(); tell({ text: '', ready }); return true; }
   /** Our own voice stops the moment the user has something to say. */
   function quiet() { if (speaking) { if (mouth) mouth.hush(); emit({ kind: 'hush' }); spoken(''); } }
   function spoken(text) {

@@ -7,13 +7,16 @@ const { answerOf } = require('./answers');
 const SEEN = 300; // ms: a click that was meant for something else does not hit a card that has just come
 const DOES = { Pay: 'Pays', Send: 'Sends', Delete: 'Deletes', Quit: 'Quits', Run: 'Runs', Post: 'Posts', Publish: 'Publishes', Submit: 'Submits', Order: 'Orders', Buy: 'Buys', Close: 'Closes', Empty: 'Empties', Remove: 'Removes', Type: 'Types', Force: 'Forces', Move: 'Moves', Share: 'Shares', Book: 'Books', Answer: 'Answers', Click: 'Clicks', Press: 'Presses' };
 const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1).replace(/[\s,;:.–-]+$/u, '')}…` : s; };
+/** A title has three lines, and the seconds stand at its end: a long subject in quotation marks gives way first, then a word longer than a line loses its middle. To whom it goes, and the type of a file, can always be read. */
+const signs = (t) => [...new Intl.Segmenter().segment(t)].map((x) => x.segment); const mid = (w, n) => { const l = signs(w); return l.length > n ? `${l.slice(0, Math.ceil((n - 1) * 0.6)).join('')}…${l.slice(-Math.floor((n - 1) * 0.4)).join('')}` : w; };
+const fits = (t) => { let s = String(t || '').replace(/\s+/g, ' ').trim(); if (signs(s).length > 76) s = s.replace(/“([^”]*)”/u, (_, q) => `“${cut(q, 30)}”`); return cut(s.split(' ').map((w) => mid(w, w.includes('@') ? 42 : 31)).join(' '), 92); };
 const big = (t) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase()); const bare = (t, end = '?？؟।!！:：') => String(t || '').trim().replace(new RegExp(`[${end}]+$`, 'u'), '');
 
 /** What the card says. `seconds`: it goes on by itself after them. */
 function cardOf(e) {
   const a = e.asks || {}; const waits = a.waits === undefined ? !e.ms : !!a.waits; const ms = waits ? 0 : Number(a.ms || e.ms) || 3000; const kind = a.kind || e.category || '';
   if (!e.asks && e.kind === 'ended') return { kind: 'asks', about: e.waits, title: { send: 'Send this?', pay: 'Pay this?', delete: 'Delete this?' }[e.waits] || 'Do this?', more: cut(String(e.message || '').split(/(?<=[.!?।？！。])\s+/u).slice(-2).join(' '), 160), ms: 0, no: 'Don’t', yes: 'Allow', all: '' };
-  const what = cut(big(a.title ? bare(a.title) : bare(String(e.reason || e.command || 'Do this').replace(/^About to /i, ''), '?？؟.।。!！:：')), 150); const more = cut(a.detail || '', 160); const rest = waits ? Number(a.more) || 0 : 0; const next = a.more === true && waits;
+  const what = fits(big(a.title ? bare(a.title) : bare(String(e.reason || e.command || 'Do this').replace(/^About to /i, ''), '?？؟.।。!！:：'))); const more = cut(a.detail || '', 160); const rest = waits ? Number(a.more) || 0 : 0; const next = a.more === true && waits;
   return { kind: waits ? 'asks' : 'soon', about: kind, title: waits ? `${what}?` : `${what.replace(/^\p{L}+/u, (w) => DOES[w] || w)} in {s} s`, more, ms, no: 'Don’t', yes: waits ? 'Allow' : 'Allow now', all: rest > 1 ? `Allow all ${rest}` : next ? 'Allow the rest too' : '' };
 }
 
