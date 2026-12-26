@@ -4,7 +4,7 @@
  * text on the screen, each with its middle in the pixels of the newest picture. Controls come from the accessibility
  * tree, text from the word reader of the computer; both stay on it until the model gets them, like the picture.
  */
-const { nameOfColor } = require('./colors'); const { BETWEEN } = require('./rows'); const { lookAt, wordless } = require('./icons');
+const { nameOfColor } = require('./colors'); const { BETWEEN, frontOf } = require('./rows'); const { lookAt, wordless } = require('./icons');
 const CONTROLS = 90; const SHAPES = 24; const ICONS = 48; const TEXTS = 110; const LONG = 170;
 const short = (n) => String(Math.round(n * 1000) / 1000);
 const plain = (t) => String(t || '').toLowerCase().normalize('NFC').replace(BETWEEN, '');
@@ -95,9 +95,7 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   const k = Number(frame.scale) || 1; const at = (x, y) => [Math.round((x - (frame.originX || 0)) * k), Math.round((y - (frame.originY || 0)) * k)]; const seen = (p) => p[0] >= 0 && p[1] >= 0 && p[0] <= frame.width && p[1] <= frame.height;
   const out = []; const parts = []; const part = (kind, head, items, rest = '', full = items) => { if (items.length) { parts.push({ kind, head, items, full, rest: rest.trim() }); out.push(`${head}\n${items.map((i) => `${i.line} ${i.p.join(',')}${i.end || ''}`).join('\n')}${rest}`); } };
   const snap = snapshot && snapshot.elements ? snapshot : null; const box = snap && snap.windowFrame; const app = (snap && snap.app && snap.app.name) || '';
-  const front = snap ? ((snap.elements.find((e) => box && e.windowIndex && inside(e.center.x, e.center.y, box)) || {}).windowIndex || 0) : 0;
-  // On Windows an open menu or list is a window of its own; it lies over the one in front and belongs to it.
-  const up = new Set(((snap && snap.windows) || []).filter((w) => w.popup).map((w) => w.n)); const here = (e) => !front || !e.windowIndex || e.windowIndex === front || up.has(e.windowIndex);
+  const here = frontOf(snap);
   const mine = snap ? snap.elements.filter((e) => here(e) && !e.off) : []; // what a list has scrolled away has a place as well, but something else is seen there
   if (app) { const c = box ? [at(box.x, box.y), at(box.x + box.w, box.y + box.h)] : null; out.push(`In front: ${app}${snap.focusedWindow ? `, window "${cut(snap.focusedWindow, 80)}"` : ''}${c ? `, from ${c[0].join(',')} to ${c[1].join(',')}` : ''}.${snap.silent ? ' It does not answer: this program hangs.' : ''}`); parts.push({ kind: 'front', app, line: out[0] }); }
 
@@ -156,7 +154,7 @@ function screenWords({ snapshot = null, lines = null, menus = null, shapes = nul
   // The words of controls that were left out come after the text nothing else tells.
   if (own.length > TEXTS && told !== list) { const left = new Set(list.filter((i) => !told.includes(i)).flatMap((i) => i.knows)); own.sort((a, b) => left.has(a.id.slice(2)) - left.has(b.id.slice(2))); }
   part('text', 'Text in it:', own.slice(0, TEXTS), own.length > TEXTS ? `\n(${own.length - TEXTS} more lines)` : '', own);
-  const forms = shapesIn({ shapes, elements: snap ? snap.elements : [], lines: lines || [], box, at, seen, most: Infinity }); const alone = (guesses || []).filter((g) => g.of !== 'control'); const taken = new Set();
+  const forms = shapesIn({ shapes, elements: snap ? snap.elements.filter(here) : [], lines: lines || [], box, at, seen, most: Infinity }); const alone = (guesses || []).filter((g) => g.of !== 'control'); const taken = new Set();
   // What was recognised on a box is told with the box; a piece of a drawing that was recognised as a whole is not told for itself.
   const holds = (a, b, by = 2) => b.x >= a.x - by && b.y >= a.y - by && b.x + b.w <= a.x + a.w + by && b.y + b.h <= a.y + a.h + by;
   for (const f of forms) { const g = f.frame.w <= 96 && f.frame.h <= 64 ? alone.filter((q) => holds(f.frame, q)) : []; f.end = g.length === 1 && !taken.has(g[0]) ? ` (${g[0].say})` : ''; if (f.end) taken.add(g[0]); }
