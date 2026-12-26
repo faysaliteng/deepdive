@@ -1497,7 +1497,8 @@ function createLiveLoop(deps = {}) {
       // Just before acting: the user's hand wins, the judged app is in front, and (after a card) the same control is still there.
       if (call.name !== 'open') {
         // A click on Windows brings the window under it to the front by itself, and the taskbar has none to bring.
-        if (!(pt && (isFixture(hit) || (platform !== 'darwin' && r.mode !== 'background'))) && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
+        // On the Mac there are windows whose program is never the one in front: that for the password of the Mac, those of the small programs in the menu bar.
+        if (!(pt && (isFixture(hit) || (hit && hit.agent) || (platform !== 'darwin' && r.mode !== 'background'))) && !(await keepFront(appInfo))) return finish({ ok: false, reason: `${(appInfo && appInfo.name) || 'the app'} is not in front` });
         if (pt && (asked || raised) && el) { const own = named && named.menu ? await inMenus(el.label, el.kind === 'menu item') : null; const again = named && named.menu ? own && own.el : elFromHit(await elementAt(pt)); if (!again || again.label !== el.label || again.kind !== el.kind) return finish({ ok: false, stale: true, reason: raised ? 'another window came to the front and lies over that point; look at the fresh frame' : 'the screen changed while the user was asked; look at the fresh frame' }); }
       }
       if (!stillGood()) return finish({ ok: false, reason: 'stopped' });

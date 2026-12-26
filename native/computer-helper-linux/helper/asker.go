@@ -23,7 +23,7 @@ var askers = map[string]bool{
 
 const asksWhy = "the system asks the person something there, and that answer is theirs"
 
-// leaveAsks: the user answers these themselves (a setting, with every request). False, the default and the owner's decision (OWNER-APPROVED.md): such a window is a window like any other.
+// leaveAsks: the user answers these themselves (a setting, with every request). False, the default and the owner's decision: such a window is a window like any other.
 var leaveAsks atomic.Bool
 
 var standIn = testAsker(os.Executable()) // only for the tests: the file name of a program that plays such a question

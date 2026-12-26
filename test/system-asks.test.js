@@ -149,7 +149,7 @@ test('windows: an installed app does not hand on the switch by which a test play
   assert.deepStrictEqual(got, [{ A: '1', SWOOPDIVE_TEST_ASKER: '' }, undefined, undefined]);
 });
 
-// ---- Whose answer it is: SwoopDive's, unless the user takes it back (the owner's decision, OWNER-APPROVED.md).
+// ---- Whose answer it is: SwoopDive's, unless the user takes it back (the owner's decision).
 test('the switch: on from the start, asked with every request, and only a clear no holds SwoopDive back', async () => {
   const { withAsks } = require('../src/helper-client'); const sent = []; let leave = false; const h = withAsks({ call: async (cmd, args) => { sent.push([cmd, args]); return { ok: true }; }, available: () => true }, () => leave);
   await h.call('click', { x: 1 }); leave = true; await h.call('click', { x: 2 }); await h.call('ping'); leave = false; await h.call('key', { combo: 'a' }); assert.deepStrictEqual(sent, [['click', { x: 1 }], ['click', { x: 2, leave: true }], ['ping', { leave: true }], ['key', { combo: 'a' }]]); assert.strictEqual(h.available(), true);

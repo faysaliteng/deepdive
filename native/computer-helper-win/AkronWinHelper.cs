@@ -351,7 +351,7 @@ public static class Helper {
   static readonly string standIn = (Environment.GetEnvironmentVariable("SWOOPDIVE_TEST_ASKER") ?? "").ToLowerInvariant(); // only for the tests: the file name of a program that plays such a question; the app never hands it on
   static readonly string systemFolder = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
   static readonly Dictionary<uint, long> judged = new Dictionary<uint, long>(); // for a second only: Windows gives the number of a program that has ended to the next one
-  static volatile bool leave; // the user answers these themselves (a setting, with every request); false, the default and the owner's decision (OWNER-APPROVED.md): such a window is a window like any other
+  static volatile bool leave; // the user answers these themselves (a setting, with every request); false, the default and the owner's decision: such a window is a window like any other
   static bool AsksPid(uint pid) {
     if (!leave || pid == 0) return false; long now = clock.ElapsedMilliseconds, v; lock (judged) if (judged.TryGetValue(pid, out v) && now < Math.Abs(v)) return v > 0;
     string path = "", file = ""; IntPtr p = Native.OpenProcess(0x1000, false, pid);

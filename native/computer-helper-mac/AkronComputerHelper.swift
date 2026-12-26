@@ -628,7 +628,7 @@ func windowsNow(clear: Bool = false) -> [ScreenWindow] {
 // MARK: - Questions of the system
 //
 // macOS itself asks the person for a permission or a password, in a window that belongs to a process of its own. SwoopDive may answer there like anywhere else: that is the owner's decision and the
-// default (OWNER-APPROVED.md). Only when the user has switched that off in the settings (`leave`, with every request) is that answer theirs, whatever the job says and whatever the AI writes:
+// default (README, "When the computer itself asks something"). Only when the user has switched that off in the settings (`leave`, with every request) is that answer theirs, whatever the job says and whatever the AI writes:
 // nothing is clicked in such a window, no key goes to it, and it never counts as the app in front. `may` refuses a whole command before anything of it is done; `bars` is the last gate, which
 // every single event passes, also those of the reflexes. A process is known by the file it runs from, in the part of the disk that nobody can write to, never by its name or its words.
 //
@@ -645,6 +645,17 @@ enum Asker {
     static func isOne(_ file: String) -> Bool { (file.hasPrefix("/System/") && files.contains { file.contains("/\($0)/") }) || (!stand.isEmpty && file == stand) }
     static func file(_ pid: pid_t) -> String { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(pid, &b, UInt32(b.count)) > 0 ? String(cString: b) : "" }
     static func asks(_ pid: pid_t) -> Bool { if let m = made { return m.contains(pid) }; return leave && pid > 0 && isOne(file(pid)) }
+    /// SwoopDive may answer: the window of the question that it clicked last. Its program belongs to another user of the system and takes nothing that is sent to it alone, so the
+    /// computer's own mouse and keyboard do it, as a hand does, for as long as that window is open and nothing else has been clicked.
+    static var byHand: (win: Int, pid: pid_t)? = nil
+    static func handles(_ w: ScreenWindow?) -> Bool { guard !leave, made == nil, let w = w, isOne(file(w.pid)) else { return false }; return true }
+    static func stillOpen() -> Bool { guard let q = byHand else { return false }; if leave || !windowsNow().contains(where: { $0.id == q.win }) { byHand = nil; return false }; return true }
+    /// Would a key go there? Otherwise it would land in whatever the person has in front.
+    static func hasKeys(_ q: pid_t) -> Bool {
+        if isRealFront(q) || IsSecureEventInputEnabled() { return true }; let sys = AXUIElementCreateSystemWide(); AXUIElementSetMessagingTimeout(sys, 0.2); var v: CFTypeRef? = nil, pid: pid_t = 0
+        guard AXUIElementCopyAttributeValue(sys, kAXFocusedApplicationAttribute as CFString, &v) == .success, let el = v, CFGetTypeID(el) == AXUIElementGetTypeID(), AXUIElementGetPid(el as! AXUIElement, &pid) == .success else { return false }
+        return pid == q
+    }
     private static let lock = NSLock()
     private static var kept: (at: Date, all: [ScreenWindow], asked: Bool) = (.distantPast, [], false)
     /// The windows on the screen, the front one first, not older than `ms`, and nothing at all while none of them asks: that is nearly always.
@@ -3069,7 +3080,7 @@ func axHit(_ req: [String: Any]) throws -> [String: Any] {
     var node = snapNodeDict(n, index: 0, parent: -1, depth: 0, focused: false, actions: acts)
     node["snap"] = snap
     var out: [String: Any] = ["ok": true, "hit": true, "snap": snap, "node": node, "pid": Int(owner)]
-    if owner > 0, let ra = NSRunningApplication(processIdentifier: owner) { out["app"] = appInfo(ra) }
+    if owner > 0, let ra = NSRunningApplication(processIdentifier: owner) { out["app"] = appInfo(ra); if ra.activationPolicy != .regular { out["agent"] = true } } // a window that lies over the others and never makes its program the one in front, like that for the password of the Mac
     return out
 }
 /// `rep` redrawn at the given size with a coordinate grid: thin lines every `grid` pixels, each crossing labelled "x,y".
@@ -3233,6 +3244,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     if let n = req["pid"] as? NSNumber, n.intValue > 0 { targetPid = pid_t(n.intValue) } else { targetPid = nil }
     // `beside`: the app SwoopDive worked in, for a helper that has just taken over from another; 0 is the one in front.
     aimed = nil; defer { if cmd != "down" { arrow.back() } }
+    var pointerWas: CGPoint? = nil; defer { if let p = pointerWas { sleepMs(40); CGWarpMouseCursorPosition(p) } } // the person's own arrow goes back to where it was
     if let b = req["beside"] as? NSNumber { hostPid = pid_t((req["host"] as? NSNumber)?.int32Value ?? 0); if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
     if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
     Asker.leave = req["leave"] as? Bool == true; Asker.barred = false; try Asker.may(cmd, req)
@@ -3243,7 +3255,8 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         if req["menu"] as? Bool == true { guardFront(was); wake(ownApp, keyWindow()) }
         else if cmd == "type" || cmd == "key" {
             if !ownMenu.isEmpty { ownMenu = []; if cmd == "key", ["escape", "esc"].contains(text(req["combo"]).lowercased()) { return ["ok": true] } }
-            let w = keyWindow(); targetPid = keyPid(w); wake(ownApp, w) } else if cmd == "click", point(req).y < 38, isRealFront(ownApp), ownMenuPlaces().contains(where: { $0.bar && $0.box.contains(point(req)) }) { onBar = true } else if cmd != "click" || dockApp(point(req)) == nil { ownMenu = []; let before = ownApp; try aim(point(req)); targetPid = aimed?.pid; if before != ownApp { recover(); comeForward() } }
+            if Asker.stillOpen(), let q = Asker.byHand { if !Asker.hasKeys(q.pid) { throw bad("no_keys", "the window that was clicked last does not have the keyboard: nothing was typed. Look, and click into its field first") } } else { let w = keyWindow(); targetPid = keyPid(w); wake(ownApp, w) } } else if cmd == "click", point(req).y < 38, isRealFront(ownApp), ownMenuPlaces().contains(where: { $0.bar && $0.box.contains(point(req)) }) { onBar = true } else if cmd != "click" || dockApp(point(req)) == nil { ownMenu = []; let before = ownApp; try aim(point(req)); targetPid = aimed?.pid; if before != ownApp { recover(); comeForward() }
+            if Asker.handles(aimed), let w = aimed { if ["click", "down", "drag"].contains(cmd) { Asker.byHand = (w.id, w.pid) }; pointerWas = CGEvent(source: nil)?.location; aimed = nil; targetPid = nil } else if ["click", "down", "drag"].contains(cmd) { Asker.byHand = nil } }
         guardFront(was)
     }
     switch cmd {
