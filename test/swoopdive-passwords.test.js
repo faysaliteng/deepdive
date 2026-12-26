@@ -30,7 +30,7 @@ test('live: a password in a password field is typed (given, or chosen by the mod
   const r = await pc.do('type', { text: 'Tr0ub4dor&3\n' }); assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.match(typed(pc), /^Tr0ub4dor&3/);
   await pc.end(); assert.ok(!JSON.stringify(pc.events).includes('Tr0ub4dor'), 'in no event'); assert.ok(pc.events.some((e) => e.kind === 'started' && /password is ••••/.test(e.task)));
   const no = form(); await no.begin('Sign in to the shop as sam, the password is Tr0ub4dor&3'); await no.do('click', { x: 100, y: 100 }); const nr = await no.do('type', { text: 'admin123' }); assert.strictEqual(nr.ok, true); assert.match(typed(no), /^admin123/); await no.end();
-  const late = form(); await late.begin('Sign in to the shop as sam with my password'); await late.do('click', { x: 100, y: 100 }); late.loop.steer('it is Sesame99'); assert.strictEqual((await late.do('type', { text: 'Sesame99' })).ok, true); await late.end();
+  const late = form(); await late.begin('Sign in to the shop as sam with my password'); await late.do('click', { x: 100, y: 100 }); late.loop.steer('it is Sesame99'); const early = await late.do('type', { text: 'my password' }); assert.strictEqual(early.superseded, true, 'what was on its way before the user spoke is called off'); assert.strictEqual(typed(late), ''); assert.strictEqual((await late.do('type', { text: 'Sesame99' })).ok, true); assert.match(typed(late), /^Sesame99/); await late.end();
 });
 
 test('live: what the browser has filled in is used; after the hand of the user came near it, it is theirs again', async () => {
