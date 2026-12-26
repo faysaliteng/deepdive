@@ -73,7 +73,7 @@ test('command line: with --calls Claude Code starts a server of its own, and wha
 });
 
 test('mouse in the background: the window says for what it does not count, and a simple command does not have it', () => {
-  const ui = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8'); assert.match(ui('index.html'), /<p class="soft how" id="mode-how"><\/p>/); const js = ui('app.js');
-  const text = /mode: \{ background: '([^']*)' \}/.exec(js); assert.ok(text); for (const re of [/simple commands/, /window in front of you/, /another program uses SwoopDive/]) assert.match(text[1], re); assert.match(js, /\$\('mode-how'\)\.hidden = s\.mode !== 'background'/);
+  const ui = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8'); const text = /<select id="mode">.*?<p class="more" hidden>([^<]*)<\/p>/.exec(ui('index.html')); assert.ok(text);
+  for (const re of [/simple commands/, /window in front of you/, /another program uses SwoopDive/]) assert.match(text[1], re);
   const service = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'service.js'), 'utf8'); const byHand = service.split('\n').find((l) => l.includes('const byHand =')); assert.ok(byHand && !/\bmode:/.test(byHand), 'when simple commands get it too, the text has to change');
 });

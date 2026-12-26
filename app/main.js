@@ -23,19 +23,21 @@ if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdiv
 
 /** The copy from the Microsoft Store: updates come from there, and it asks once before an AI sees the screen. */
 const SHOP = !!process.windowsStore || (!app.isPackaged && process.env.SWOOPDIVE_STORE === '1');
-let win = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let hears = null; let upkeep = null; let closedMic = null; // upkeep: new versions, and permissions that got stuck; hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
+let win = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let hears = null; let upkeep = null; let closedMic = null; const looks = require('./lib/look'); // upkeep: new versions, and permissions that got stuck; hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
 
 function secure(w) {
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   w.webContents.on('will-navigate', (e) => e.preventDefault());
 }
-/** Blue glass: a Mac and Windows 11 (22H2 and later) blur what is behind the window themselves; elsewhere the page brings its own blue ground. The app is dark on every system, so the menus and lists the system draws fit to it. */
+/** Blue glass: a Mac and Windows 11 (22H2 and later) blur what is behind the window themselves; elsewhere the page brings its own blue ground. The app is as dark or as light as its theme on every system, so the menus and lists the system draws fit to it. */
 const CLEAR = mac || (process.platform === 'win32' && Number(require('os').release().split('.')[2]) >= 22621);
-const glass = CLEAR ? { backgroundColor: '#00000000', ...(mac ? { vibrancy: 'under-window', visualEffectState: 'active' } : { backgroundMaterial: 'acrylic' }) } : { backgroundColor: '#061a3a' };
+const glass = CLEAR ? { backgroundColor: '#00000000', ...(mac ? { vibrancy: 'under-window', visualEffectState: 'active' } : { backgroundMaterial: 'acrylic' }) } : {};
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false };
+/** Windows and Linux: the three buttons of the window lie on the page, so they need a colour that is seen on it. */
+function cornerButtons() { if (!mac && win.setTitleBarOverlay) win.setTitleBarOverlay({ color: '#00000000', symbolColor: worn.theme === 'light' ? '#0f2338' : '#dff1ff', height: 36 }); }
 function makeWindow() {
-  win = new BrowserWindow({ width: 960, height: 680, minWidth: 720, minHeight: 520, show: false, title: 'SwoopDive', ...glass, titleBarStyle: mac ? 'hiddenInset' : 'hidden', ...(mac ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#dff1ff', height: 36 } }), autoHideMenuBar: true, icon: path.join(CORE, 'assets', 'logo.png'), webPreferences: { ...prefs, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }); // it holds the microphone, also while it is hidden
-  secure(win); win.loadFile(path.join(__dirname, 'ui', 'index.html'), { query: { os: mac ? 'mac' : process.platform, glass: CLEAR ? 'clear' : 'solid' } });
+  win = new BrowserWindow({ width: 960, height: 680, minWidth: 720, minHeight: 520, show: false, title: 'SwoopDive', ...glass, ...(CLEAR ? {} : { backgroundColor: looks.GROUND[worn.theme] }), titleBarStyle: mac ? 'hiddenInset' : 'hidden', ...(mac ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#dff1ff', height: 36 } }), autoHideMenuBar: true, icon: path.join(CORE, 'assets', 'logo.png'), webPreferences: { ...prefs, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }); // it holds the microphone, also while it is hidden
+  cornerButtons(); secure(win); win.loadFile(path.join(__dirname, 'ui', 'index.html'), { query: { os: mac ? 'mac' : process.platform, glass: CLEAR ? 'clear' : 'solid', ...worn } });
   if (testFile) { win.on('page-title-updated', (e) => e.preventDefault()); win.setTitle('SwoopDive (test build, hears recordings only)'); }
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
 }
@@ -44,9 +46,9 @@ function makeWindow() {
  * next. It takes the keyboard only while the user writes in it, and it is not in SwoopDive's own pictures (on a Mac by the app's name, on Windows by the window itself).
  */
 function makeBox() {
-  box = new BrowserWindow({ width: WIDE.bar, height: tall, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : linux ? { type: 'toolbar', focusable: true, transparent: seeThrough, ...(seeThrough ? {} : { backgroundColor: '#0a2650' }) } : {}), webPreferences: prefs });
+  box = new BrowserWindow({ width: looks.width('bar', worn), height: tall, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, focusable: false, acceptFirstMouse: true, skipTaskbar: true, alwaysOnTop: true, title: 'SwoopDive bar', ...(mac ? { type: 'panel' } : linux ? { type: 'toolbar', focusable: true, transparent: seeThrough, ...(seeThrough ? {} : { backgroundColor: '#0a2650' }) } : {}), webPreferences: prefs });
   box.setAlwaysOnTop(true, 'pop-up-menu'); /* above every window, menus and full-screen apps too; only SwoopDive's own pointer goes over it */ if (mac) box.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); else if (linux) box.setVisibleOnAllWorkspaces(true); else box.setContentProtection(true);
-  secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'), linux && !seeThrough ? { query: { glass: 'solid' } } : {}); keysFor(false); if (linux) box.setOpacity = (n) => toBoxWindow({ kind: 'fade', to: n }); // on Linux Electron has no such thing: the page does it
+  secure(box); box.loadFile(path.join(__dirname, 'ui', 'box.html'), { query: { ...(linux && !seeThrough ? { glass: 'solid' } : {}), ...worn } }); keysFor(false); if (linux) box.setOpacity = (n) => toBoxWindow({ kind: 'fade', to: n }); // on Linux Electron has no such thing: the page does it
   box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
   box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref(); setInterval(() => fade.look(), 300).unref();
 }
@@ -54,8 +56,9 @@ function makeBox() {
 function keysFor(on, then = () => {}) { if (!linux) { box.setFocusable(on); then(); return null; } return linux.windowHint(CORE, linux.idOf(box.getNativeWindowHandle()), on ? 'keys' : 'nokeys').then(() => { if (!box.isDestroyed()) then(); }); }
 /** Now and then Windows lays an ordinary window over one that is on top of everything, and leaves it there. So it is said again as long as the box is seen; not while the user writes in it: the small window for Chinese or Japanese letters lies over the field. */
 function stayOnTop() { if (box && !box.isDestroyed() && box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
-const WIDE = { bar: 580, box: 420, ask: 860 }; const putAt = { bar: null, box: null }; let shape = 'bar'; let stepped = 0; let writes = false; let wroteAt = 0; let tall = 148; let gliding = 0; let turning = null;
-const GAP = 56; const FULL = 560; // half an inch to the edge; the height of the box with a full list, by which it stands in the middle: so its top, with the field, stays where it is while the list grows
+let worn = looks.lookOf(); const putAt = { bar: null, box: null }; let shape = 'bar'; // worn: how the user wants it to look
+let stepped = 0; let writes = false; let wroteAt = 0; let tall = 132; let gliding = 0; let turning = null; let loose = 0; // until then the box may get smaller, too: the user has just changed its size
+const GAP = 56; // half an inch to the edge
 const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); };
 const mute = new Set();
 /** The user waits for a voice that never comes: said once for each language, in the bar and in the window. */
@@ -78,9 +81,19 @@ const READS = { noted: 12000, voiceless: 12000, voice_text: 12000, ended: 12000,
 const reads = (e) => (['schedule', 'standby', 'watch'].includes(e.kind) && !e.text && !e.report ? 0 : READS[e.kind] || (/^voice(?:_did)?$/.test(e.kind) && (e.error || e.why || e.nothing) ? 10000 : 0));
 /** Where it stands: the box at the right in the middle, the bar at the lower edge, where it covers least; or where the user put it. */
 function spotFor(kind) {
-  const a = (box.isVisible() ? screen.getDisplayMatching(box.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea; const w = Math.min(WIDE[kind], a.width - 24);
-  const [x, y] = putAt[kind] || (kind === 'ask' ? [a.x + (a.width - w) / 2, a.y + (a.height - tall) / 2] : kind === 'box' ? [a.x + a.width - w - GAP + 10, a.y + Math.max(0, (a.height - FULL) / 2)] : [a.x + (a.width - w) / 2, a.y + a.height - tall - 12]);
+  const a = (box.isVisible() ? screen.getDisplayMatching(box.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea; const w = Math.min(looks.width(kind, worn), a.width - 24);
+  const [x, y] = putAt[kind] || (kind === 'ask' ? [a.x + (a.width - w) / 2, a.y + (a.height - tall) / 2] : kind === 'box' ? [a.x + a.width - w - GAP + 10, a.y + Math.max(0, (a.height - looks.middle(worn)) / 2)] : [a.x + (a.width - w) / 2, a.y + a.height - tall - 12]);
   return { x: Math.round(Math.max(a.x, Math.min(a.x + a.width - w, x))), y: Math.round(Math.max(a.y, Math.min(a.y + a.height - tall, y))), width: w, height: tall };
+}
+/**
+ * The user has chosen another look, or tries one while a slider moves: the window and what the system draws in it follow at once, and the bar or the box, where it stands. How see-through it is
+ * the page does itself (--own in style.css): so whatever makes the window more see-through for a moment, solid() brings it back to what the user has chosen, and a question is there whole.
+ */
+function dress(s) {
+  const was = worn; worn = looks.lookOf(s); nativeTheme.themeSource = worn.theme === 'light' ? 'light' : 'dark'; if (looks.KEYS.every((k) => was[k] === worn[k])) return;
+  if (win && !win.isDestroyed()) { if (!CLEAR) win.setBackgroundColor(looks.GROUND[worn.theme]); cornerButtons(); }
+  if (!box || box.isDestroyed()) return; toBoxWindow({ kind: 'look', look: worn }); fade.use(4000); if (asked) return;
+  if (['barSize', 'boxWide', 'boxShows'].some((k) => was[k] !== worn[k])) { if (was.barSize !== worn.barSize) tall = Math.max(56, Math.round((tall * worn.barSize) / was.barSize)); loose = Date.now() + 800; if (box.isVisible() && !gliding && !(held && held.moves)) set(spotFor(shape)); }
 }
 /** The user has taken hold of it: it goes with the mouse, everywhere, until they let go; there it stays. */
 let held = null;
@@ -240,7 +253,7 @@ const access = {
 const KEYS = { shortcut, pauseKey: () => { service.call('rest'); }, windowKey: () => showWindow() };
 let kept = {}; // which keys are ours now, and what they do
 function setKeys(s = store.settings()) {
-  const want = {}; let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (want[s[k]]) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; }
+  const want = {}; const all = new Set(); let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (all.has(s[k])) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; all.add(s[k]); } // the one for the pause counts too while no job runs
   for (const k of Object.keys(kept)) if (want[k] !== kept[k]) { globalShortcut.unregister(k); delete kept[k]; }
   for (const [k, act] of Object.entries(want)) if (!kept[k]) { try { if (globalShortcut.register(k, act)) kept[k] = act; else error = 'Another app uses this shortcut already. Choose a different one.'; } catch (_) { error = 'This is not a shortcut the system knows.'; } }
   return error;
@@ -250,7 +263,7 @@ function onSettings(s, before) {
   if (awake) awake.choose(s.awake);
   if (s.openAtLogin !== before.openAtLogin && app.isPackaged && linux) { try { linux.openAtLogin(s.openAtLogin); } catch (e) { return { error: `It could not be set: ${String((e && e.message) || e).slice(0, 160)}` }; } } else if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
   if (voice && ['voice', 'voiceModel', 'voiceLanguage', 'voiceWake', 'voiceOnly', 'callName'].some((k) => s[k] !== before[k])) voice.apply();
-  if (s.box !== before.box && service.busy()) become('box'); if (s.boxStays !== before.boxStays && !service.busy()) { if (s.boxStays) showBar(true); else hideBar(); }
+  dress(s); if (s.box !== before.box && service.busy()) become('box'); if (s.boxStays !== before.boxStays && !service.busy()) { if (s.boxStays) showBar(true); else hideBar(); }
   menus(); return null;
 }
 /** A skill from a file: the page Skills shows it whole, and only the button there adds it. */
@@ -355,8 +368,9 @@ else {
         if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); return { ok: true }; } // it never listens on unseen; the list is in the history
         if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
-        if (op === 'fit') { const h = Math.max(56, Math.min(shape === 'ask' ? 4000 : shape === 'box' ? 770 : 680, screen.getDisplayMatching(box.getBounds()).workArea.height, Math.round(Number(payload && payload.height)) || 148), shape === 'box' && box.getBounds().width === WIDE.box ? tall : 0); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place */ if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
+        if (op === 'fit') { const wants = Math.round(Number(payload && payload.height)) || 132; const only = shape === 'box' && Date.now() > loose && Math.abs(box.getBounds().width - spotFor('box').width) < 2 && !(worn.boxShows === 'step' && wants < tall - 24); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place; the small box with one step gets small again when a question or the field is gone */ const h = Math.max(56, Math.min(looks.most(shape, worn), screen.getDisplayMatching(box.getBounds()).workArea.height, wants), only ? tall : 0); if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && !putAt.bar; tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
+      if (op === 'tryLook') { dress(store.check(Object.fromEntries(looks.KEYS.filter((k) => payload && payload[k] !== undefined).map((k) => [k, payload[k]])))); return { ok: true }; } // a slider moves: seen at once, kept when it is let go
       if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); if (op === 'updates' || op === 'repair') return upkeep.op(op, payload || {}); // the window only: the floating bar is stopped above
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
@@ -365,7 +379,7 @@ else {
     });
     if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's
     if (linux) { await Promise.race([desk.look(), new Promise((r) => setTimeout(r, 3000))]); seeThrough = !!(desk.last() && desk.last().composited); }
-    nativeTheme.themeSource = 'dark'; makeWindow(); makeBox();
+    worn = looks.lookOf(store.settings()); nativeTheme.themeSource = worn.theme === 'light' ? 'light' : 'dark'; makeWindow(); makeBox();
     const icon = nativeImage.createFromPath(path.join(__dirname, 'ui', mac ? 'trayTemplate.png' : 'tray.png'));
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', () => open()); }
     const error = setKeys(); menus();
@@ -373,7 +387,7 @@ else {
     if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); }
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
-    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Settings, Keyboard shortcuts)` });
+    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });
     if (!testFile) setTimeout(() => service.ready(), process.argv.includes('--hidden') ? 8000 : 600).unref(); // a computer that is still signing in has enough to do
     if (fake && fake.start) fake.start({ app, win, bar: box, box, service, store, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });

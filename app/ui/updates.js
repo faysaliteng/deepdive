@@ -5,13 +5,13 @@ const updates = (() => {
   const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); const day = (t) => new Date(t).toLocaleDateString(undefined, { dateStyle: 'long' });
   const LOADS = { looks: () => 'Looking…', loads: () => `Downloading: ${Math.round(U.part * 100)} %`, checks: () => 'Downloaded. Checking it…', goes: () => 'SwoopDive closes now. In a moment the new version opens.' };
   function draw() {
-    const { store, newest: n, phase, hand, came, system } = U; const works = Object.hasOwn(LOADS, phase); show('up-all', !store); show('up-look', !store); show('up-store', store); show('updates-dot', !store && !!n);
+    const { store, newest: n, phase, hand, came, system } = U; const works = Object.hasOwn(LOADS, phase); show('up-all', !store); show('up-look', !store); show('up-store', store); dot('updates', !store && !!n);
     put('up-now', store || !n ? (!store && U.at && !U.error ? `You have the newest version, ${U.version}` : `You have version ${U.version}`) : phase === 'ready' ? `Version ${n.version} is here and checked` : `There is a new version: ${n.version}`); if (store) { show('up-install', false); show('up-more', false); return; } show('up-more', true);
     put('up-at', [n ? `You have version ${U.version}.` : '', U.at ? `Last checked: ${when(U.at)}.` : 'Not checked yet.'].filter(Boolean).join(' '));
     $('up-look').disabled = works; show('up-install', !!n && !hand && !U.source); $('up-install').disabled = works; show('up-source', U.source && !!n);
     show('up-load', works && (phase !== 'looks' || own)); if (works) put('up-load-text', LOADS[phase]()); show('up-bar', phase === 'loads'); $('up-bar').value = U.part; show('up-stop', phase === 'loads'); show('up-bad', !!U.error); put('up-bad', U.error || '');
     show('up-hand', !!hand); if (hand) { put('up-hand-text', hand.text); show('up-line-row', !!hand.line); put('up-line', hand.line || ''); }
-    show('up-came', !!came); if (came) { $('up-came').className = came.good ? 'good' : 'bad'; put('up-came', came.good && system === 'darwin' ? `${came.text} If macOS asks for its permissions again, look under Access.` : came.text); }
+    show('up-came', !!came); if (came) { $('up-came').className = came.good ? 'good' : 'bad'; put('up-came', came.good && system === 'darwin' ? `${came.text} If macOS asks for its permissions again, look under Permissions.` : came.text); }
     show('up-new', !!n); if (n) { put('up-title', `What is new in ${n.version}`); put('up-day', n.at ? `From ${day(n.at)}` : ''); const lines = n.notes.length ? n.notes : ['There is no description.']; if ([...$('up-notes').children].map((x) => x.textContent).join('\n') !== lines.join('\n')) $('up-notes').replaceChildren(...lines.map((t) => asWritten(t, 'p'))); $('up-page').href = n.page; }
     show('up-mac', system === 'darwin'); show('up-win', system === 'win32'); if (document.activeElement !== $('up-daily')) $('up-daily').checked = U.on;
   }

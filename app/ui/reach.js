@@ -5,7 +5,7 @@ const reach = (() => {
   const nameOf = (w) => `${w.app || 'Window'}${w.title && w.title !== w.app ? ` · ${cut(w.title, 60)}` : ''}`;
   const fill = (list, options, value) => { const same = list.options.length === options.length && options.every((o, i) => list.options[i].value === o.value && list.options[i].textContent === o.text); if (!same) list.replaceChildren(...options.map((o) => el('option', { value: o.value, textContent: o.text }))); list.value = value; };
   function draw() {
-    if (!now || !now.ok) { $('reach').hidden = true; return; }
+    may(); if (!now || !now.ok) { $('reach').hidden = true; return; }
     const { offered, on, window: w, gone, windows, screens, screen } = now; $('reach').hidden = !offered && screens.length < 2;
     $('one-window-row').hidden = !offered; $('one-window').checked = on; $('one-window-pick').hidden = !offered || !on;
     const there = w && !gone; const all = windows.map((x) => ({ value: String(x.id), text: nameOf(x) })); if (there && !windows.some((x) => x.id === w.id)) all.unshift({ value: String(w.id), text: nameOf(w) });
@@ -20,5 +20,6 @@ const reach = (() => {
   $('one-window-list').addEventListener('change', () => { const id = Number($('one-window-list').value); if (id) press('window', { on: true, id }, 'Only this window, from the next job on.'); });
   $('one-window-list').addEventListener('focus', refresh); $('screen').addEventListener('change', () => press('screen', { key: $('screen').value }, 'Saved.'));
   api.on((e) => { if (e.kind === 'ended' || e.kind === 'changed') refresh(); }); window.addEventListener('focus', refresh); refresh();
-  return { refresh };
+  /** For the buttons above: is only one window open to the AI, and that no more. */
+  return { refresh, on: () => !!(now && now.on), off: () => press('window', { on: false }) };
 })();

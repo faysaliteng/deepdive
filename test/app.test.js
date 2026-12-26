@@ -107,8 +107,8 @@ test('app: simple commands run without a key through the tools Claude uses; a re
 test('app: the check says what works, and the windows cannot run scripts from elsewhere', async () => {
   const x = setup(); x.store.setKey('openai', KEY); const list = await x.service.call('check'); assert.deepStrictEqual(list.map((l) => l.ok), [true, true, true, true]); assert.match(list[2].note, /2 controls in Notes/);
   const dir = path.join(__dirname, '..', 'app');
-  for (const f of ['index.html', 'box.html']) { const t = fs.readFileSync(path.join(dir, 'ui', f), 'utf8'); assert.match(t, /default-src 'none'; script-src 'self'/); assert.ok(!/<script(?! src="(app|box|picker|files|absent|log|skills|schedule|wallet|reach|updates)\.js")|\son\w+=/.test(t), f); }
-  for (const f of ['ui/app.js', 'ui/box.js', 'ui/picker.js', 'ui/absent.js', 'ui/log.js', 'ui/skills.js', 'ui/schedule.js', 'ui/reach.js', 'ui/updates.js', 'call/ear.js']) assert.ok(!/innerHTML|insertAdjacentHTML|eval\(/.test(fs.readFileSync(path.join(dir, f), 'utf8')), f);
+  for (const f of ['index.html', 'box.html']) { const t = fs.readFileSync(path.join(dir, 'ui', f), 'utf8'); assert.match(t, /default-src 'none'; script-src 'self'/); assert.ok(!/<script(?! src="(app|box|picker|files|absent|log|skills|schedule|wallet|reach|updates|find|look|wear)\.js")|\son\w+=/.test(t), f); }
+  for (const f of ['ui/app.js', 'ui/box.js', 'ui/picker.js', 'ui/absent.js', 'ui/log.js', 'ui/skills.js', 'ui/schedule.js', 'ui/reach.js', 'ui/updates.js', 'ui/look.js', 'ui/wear.js', 'ui/find.js', 'call/ear.js']) assert.ok(!/innerHTML|insertAdjacentHTML|eval\(/.test(fs.readFileSync(path.join(dir, f), 'utf8')), f);
   assert.match(fs.readFileSync(path.join(dir, 'call', 'ear.html'), 'utf8'), /default-src 'none'; script-src 'self'/);
   const main = fs.readFileSync(path.join(dir, 'main.js'), 'utf8'); assert.match(main, /contextIsolation: true, nodeIntegration: false, sandbox: true/); assert.ok(!/createServer|\.listen\(/.test(main));
 });
@@ -163,7 +163,7 @@ test('app: the floating bar lies on top of everything and stays put, SwoopDive w
 
 test('app: the bar grows with a long answer, so that the question at its end is seen', () => {
   const dir = path.join(__dirname, '..', 'app'); const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-  assert.match(read('ui/box.js'), /const fit = [^\n]*api\.call\('fit', \{ height: \$\('box'\)\.offsetHeight \+ 20 \}\)[^\n]*\nnew ResizeObserver\(fit\)\.observe\(\$\('box'\)\)/); assert.match(read('main.js'), /op === 'fit'.*payload && payload\.height.*set\(\{ \.\.\.b, height: h/); assert.match(read('ui/style.css'), /#box\.bar #now[^{]*\{[^}]*overflow: auto/);
+  assert.match(read('ui/box.js'), /const fit = [^\n]*api\.call\('fit', \{ height: Math\.ceil\(\(b\.offsetHeight \+ 20\) \* size\) \}\)[^\n]*\nnew ResizeObserver\(fit\)\.observe\(\$\('box'\)\)/); assert.match(read('main.js'), /op === 'fit'.*payload && payload\.height.*set\(\{ \.\.\.b, height: h/); assert.match(read('ui/style.css'), /#box\.bar #now[^{]*\{[^}]*overflow: auto/);
 });
 
 test('app: a password in a job goes to the job only; the ones SwoopDive made are copied, never shown', async () => {
