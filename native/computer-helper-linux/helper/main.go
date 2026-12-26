@@ -286,6 +286,10 @@ func x11Cmd(s *Screen, cmd string, r D) D {
 	case "watch_stop":
 		s.watchStop()
 		return D{"ok": true}
+	case "screens":
+		return s.screens()
+	case "to_screen":
+		return s.toScreen(r)
 	case "watch_status":
 		return s.watchStatus(int64(clamp(num(r, "maxAge", 16), 0, 200)))
 	case "settle":
