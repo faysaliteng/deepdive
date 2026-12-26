@@ -9,7 +9,7 @@ use objc2::{class, define_class, msg_send, ClassType, MainThreadMarker, MainThre
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEvent, NSPanel, NSPasteboard, NSPasteboardTypeString, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace};
 use objc2_foundation::{ns_string, NSObjectProtocol, NSArray, NSDistributedNotificationCenter, NSLocale, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize, NSString, NSURL};
 use serde_json::{json, Value};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
@@ -64,9 +64,6 @@ pub fn image(op: &str, a: &Value, _body: &[u8]) -> Answer {
 }
 pub fn open(what: &str) -> Answer { let s = Command::new("/usr/bin/open").arg(what).stderr(Stdio::null()).status()?; if s.success() { Ok((json!(true), vec![])) } else { Err(bad("it could not be opened")) } }
 pub fn reveal(p: &str) -> Answer { Command::new("/usr/bin/open").args(["-R", p]).spawn()?; Ok((Value::Null, vec![])) }
-/// The computer stays awake as long as this is kept; the system's own program looks after it and ends with us.
-pub struct Hold(Child); impl Drop for Hold { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
-pub fn hold(screen: bool) -> Result<Hold, Fault> { Ok(Hold(Command::new("/usr/bin/caffeinate").args([if screen { "-di" } else { "-i" }, "-w", &std::process::id().to_string()]).stdin(Stdio::null()).spawn()?)) }
 
 #[link(name = "ApplicationServices", kind = "framework")] extern "C" { fn AXIsProcessTrustedWithOptions(o: *const AnyObject) -> Bool; fn CGPreflightScreenCaptureAccess() -> bool; fn CGRequestScreenCaptureAccess() -> bool; fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64; }
 #[link(name = "AVFoundation", kind = "framework")] extern "C" {}
