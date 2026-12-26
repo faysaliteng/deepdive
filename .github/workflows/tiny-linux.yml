@@ -32,12 +32,12 @@ jobs:
       - name: Every Rust part and its tests
         run: sh scripts/linux-desk.sh bash tiny/pack/test/crates.sh
   packages:
-    # trial: the made-up app of the tests; app: the real one
+    # trial: the made-up app of the tests; app: the real one, which the branch tiny-pack leaves out
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, ubuntu-22.04-arm]
-        what: [trial, app]
+        what: ${{ fromJSON(github.ref_name == 'tiny-pack' && '["trial"]' || '["trial", "app"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -93,7 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
-        what: [trial, app]
+        what: ${{ fromJSON(github.ref_name == 'tiny-pack' && '["trial"]' || '["trial", "app"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

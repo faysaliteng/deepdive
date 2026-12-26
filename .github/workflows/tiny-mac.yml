@@ -46,6 +46,8 @@ jobs:
           for v in 9.0.0 9.9.9; do node tiny/pack/pack.js mac --arch arm64 --trial --version $v --program tiny/built/arm64/stand-in --out trial-$v; done
           node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --broken trial-9.9.9 --broken-to 9.9.9
   app:
+    # the branch tiny-pack is for the parts and the packages without the app itself
+    if: ${{ github.ref_name != 'tiny-pack' }}
     runs-on: macos-15
     timeout-minutes: 75
     steps:
