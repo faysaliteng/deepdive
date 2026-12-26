@@ -18,7 +18,7 @@ test('the check of a page in Safari is handed over by its name, by its place and
 });
 
 test('what stands beside it is pressed as ever: another box, the button, the field; and with the switch on so is the check', async () => {
-  await goes('click', { name: 'Send me the newsletter' }); await goes('click', { x: 400, y: 240 }); await goes('click', { name: 'Join' }, { hits: [JOIN] }); await goes('click', { x: 100, y: 300, target: 'Join button below the CAPTCHA' }, { hits: [JOIN] }); await goes('click', { x: 400, y: 100 }, { hits: [NAME] });
+  await goes('click', { name: 'Send me the newsletter' }); await goes('click', { name: 'Send me the newsletter', whole: async () => true }); await goes('click', { x: 400, y: 240, whole: async () => true }); await goes('click', { x: 400, y: 240 }); await goes('click', { name: 'Join' }, { hits: [JOIN] }); await goes('click', { x: 100, y: 300, target: 'Join button below the CAPTCHA' }, { hits: [JOIN] }); await goes('click', { x: 400, y: 100 }, { hits: [NAME] });
   await goes('click', { name: 'I am not a robot' }, { deps: { humanChecks: true } }); await goes('click', { x: 400, y: 200 }, { deps: { humanChecks: true } }); await goes('key', { combo: 'space' }, { deps: { humanChecks: true }, focus: { ...ROBOT, frame: { x: 58, y: 188, w: 685, h: 24 } } });
 });
 
