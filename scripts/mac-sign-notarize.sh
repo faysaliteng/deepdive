@@ -28,7 +28,6 @@ esac; done
 [[ -e "$IN" ]] || end "$IN is not there"
 [[ "$(uname -s)" == Darwin ]] || end "Only a Mac can do this."
 IN="$(cd "$(dirname "$IN")" && pwd -P)/$(basename "$IN")"
-[[ -e "$ROOT/app/node_modules/electron-builder/cli.js" ]] || end "The tool that packs the .dmg and the .zip is missing: run npm ci in $ROOT/app first."
 
 if [[ $REHEARSE -eq 1 ]]; then ID=-; ADHOC=--adhoc; echo "A rehearsal: signed ad hoc, and nothing is sent to Apple. Not for publishing."
 else
@@ -37,6 +36,7 @@ else
 The owner stores it once with: xcrun notarytool store-credentials $PROFILE"
 fi
 
+[[ -e "$ROOT/app/node_modules/electron-builder/cli.js" ]] || echo "Note: electron-builder is not there, so no .dmg and no .zip can be packed at the end. Better stop, and run npm ci in $ROOT/app first."
 OUT="${OUT:-$(dirname "$IN")/$([[ $REHEARSE -eq 1 ]] && echo rehearsal || echo apple)}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd -P)"
 WORK="$(mktemp -d "$OUT/.work.XXXXXX")"; DISK=""
 clean() { [[ -z "$DISK" ]] || hdiutil detach "$DISK" -quiet || hdiutil detach "$DISK" -force -quiet || true; case "$WORK" in "$OUT"/.work.??????) rm -rf "$WORK" ;; esac; }

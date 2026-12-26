@@ -35,7 +35,7 @@ function theText(c) { const w = WORDS[c.lang] || WORDS.en; const dot = (t) => (/
 function createWatchOver({ keep, hands, say, make = async () => null, hush = () => {}, help = null, loud = () => {}, hears = () => {}, emit = () => {}, awake = () => {}, free = () => true, cut = () => {}, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), every = 1000 }) {
   hush = safely(hush); loud = safely(loud); hears = safely(hears); awake = safely(awake); emit = safely(emit);
   const was = keep.read() || {}; let config = clean(was.config); let st = { on: false, phase: 'off', at: 0, until: 0, last: 0, practice: false, log: [], ...(was.state || {}) }; let timer = null; let off = null; let run = 0; let spoke = 0; let locked = false; let moved = 0; let pressed = 0; let helped = 0; let after = false; let saved = 0;
-  const save = () => { saved = now(); try { keep.write({ config, state: st }); } catch (_) {} };
+  let unsaved = ''; const save = () => { saved = now(); try { keep.write({ config, state: st }); unsaved = ''; } catch (e) { unsaved = String((e && e.message) || e); } };
   const log = (what, more = {}) => { st.log.push({ at: now(), what, ...more }); st.log = st.log.slice(-200); save(); show(); };
   const w = () => WORDS[config.lang] || WORDS.en; const folk = () => config.contacts.filter((c) => !publicOf(c)); const first = () => (folk()[0] || {}).name || '';
   const show = () => emit({ kind: 'watch', ...state() });
@@ -153,7 +153,7 @@ function createWatchOver({ keep, hands, say, make = async () => null, hush = () 
   function lock(on) { locked = !!on; if (!st.on) return; if (on) log('locked'); else { log('unlocked'); alive('input'); } }
   return {
     start, stop, practise, set, tick, alive, call, wake, lock, touched, lacks, prepare, state, on: () => st.on, asks: () => ['asks', 'loud'].includes(st.phase), calling: () => st.phase === 'calls',
-    setup: () => ({ config, text: config.name ? theText(config) : '', ready: !!sound('call'), limits: LIMITS, notes: config.contacts.filter(publicOf).map((c) => ({ who: c.name, note: NOTE })) }), forget() { stop(); config = clean(); st = { ...st, log: [] }; keep.write(null); keep.setSounds(null); },
+    unsaved: () => unsaved, setup: () => ({ config, text: config.name ? theText(config) : '', ready: !!sound('call'), limits: LIMITS, notes: config.contacts.filter(publicOf).map((c) => ({ who: c.name, note: NOTE })) }), forget() { stop(); config = clean(); st = { ...st, log: [] }; keep.write(null); keep.setSounds(null); },
     close() { run++; quietly(); if (st.on) { st.last = now(); save(); } disarm(); },
   };
 }

@@ -258,13 +258,15 @@ function setKeys(s = store.settings()) {
   for (const [k, act] of Object.entries(want)) if (!kept[k]) { try { if (globalShortcut.register(k, act)) kept[k] = act; else error = 'Another app uses this shortcut already. Choose a different one.'; } catch (_) { error = 'This is not a shortcut the system knows.'; } }
   return error;
 }
+/** The keys for the pause are ours only while a job runs: whether another app has them is found out when they are chosen, not in the middle of a job. */
+function taken(k) { if (kept[k]) return ''; try { if (!globalShortcut.register(k, () => {})) return 'Another app uses this shortcut already. Choose a different one.'; globalShortcut.unregister(k); return ''; } catch (_) { return 'This is not a shortcut the system knows.'; } }
 function onSettings(s, before) {
-  if (Object.keys(KEYS).some((k) => s[k] !== before[k])) { const error = setKeys(s); if (error) { setKeys(before); return { error }; } }
+  if (Object.keys(KEYS).some((k) => s[k] !== before[k])) { const error = setKeys(s) || (s.pauseKey && s.pauseKey !== before.pauseKey && taken(s.pauseKey)); if (error) { setKeys(before); return { error }; } }
   if (awake) awake.choose(s.awake);
   if (s.openAtLogin !== before.openAtLogin && app.isPackaged && linux) { try { linux.openAtLogin(s.openAtLogin); } catch (e) { return { error: `It could not be set: ${String((e && e.message) || e).slice(0, 160)}` }; } } else if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
   if (voice && ['voice', 'voiceModel', 'voiceLanguage', 'voiceWake', 'voiceOnly', 'callName'].some((k) => s[k] !== before[k])) voice.apply();
   dress(s); if (s.box !== before.box && service.busy()) become('box'); if (s.boxStays !== before.boxStays && !service.busy()) { if (s.boxStays) showBar(true); else hideBar(); }
-  menus(); return null;
+  menus(); for (const [w, kind] of [[win, 'settings'], [box, 'bar']]) if (w && !w.isDestroyed()) w.webContents.send('event', { kind }); return null; // changed in the menu bar, the floating bar or the window: all of them show it at once
 }
 /** A skill from a file: the page Skills shows it whole, and only the button there adds it. */
 async function pickSkill() {
