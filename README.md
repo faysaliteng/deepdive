@@ -534,8 +534,8 @@ Edge, repaired since and not run again for this table. What was said above holds
 | Freefall | 163 | 241 | 0 | 10 | 0 | 450 | 627 | 285 | 132 | 2 | 469 | 226 | 0 | **200.4** |
 | SwoopDive | 0 | 57 | 196 | 0 | 0 | 98 | 249 | 766 | 42 | 0 | 270 | 1 | 0 | **129.2** |
 
-Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes are plain faults of ours, and
-we are repairing them: SwoopDive did not read lines that the AI had wrapped in other marks, and in *robot* it took one of them for the end of the job after 13 seconds. For ordinary work in apps and on web pages the tables above and below say more; for games, music and rhythm take something else.
+Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes were plain faults of ours,
+repaired in 0.12.2, and the scores were not measured again since: SwoopDive did not read lines that the AI had wrapped in other marks, and in *robot* it took one of them for the end of the job after 13 seconds. For ordinary work in apps and on web pages the tables above and below say more; for games, music and rhythm take something else.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
@@ -1009,7 +1009,7 @@ claude mcp add --scope user swoopdive -- npx -y swoopdive mcp
 }
 ```
 
-**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.12.1` stays with that one.
+**Another MCP client:** the command `npx`, the arguments `-y swoopdive mcp`, over stdio. npx looks for a newer version when it starts; `swoopdive@0.12.2` stays with that one.
 On Linux it needs [a desktop with X11](#on-linux).
 
 #### macOS permissions
@@ -1249,7 +1249,7 @@ npm run bench                         # the random test, with your AI; uses the 
 npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.12.1.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.12.2.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.

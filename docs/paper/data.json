@@ -1910,7 +1910,7 @@
   ],
   "swoopdive": [0, 57, 196, 0, 0, 98, 249, 766, 42, 0, 270, 1, 0],
   "how": "one run each on 26 December 2026, a state shortly before version 0.12.1 (commit 5fa0554), DeepSeek V4.1 Flash without thinking, Safari on a Mac with M4",
-  "said": "That is the lowest mean in the table, also below the plain picture loop of the makers of the test; four single models that they tested as well have fewer (12.3 to 61.9). One task went well, courier; in nine of the thirteen SwoopDive has fewer than 100 points. In the runs we looked into, spoken words were heard, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes are plain faults of ours: SwoopDive did not read lines that the AI had wrapped in other marks, and in robot it took one of them for the end of the job after 13 s."
+  "said": "That is the lowest mean in the table, also below the plain picture loop of the makers of the test; four single models that they tested as well have fewer (12.3 to 61.9). One task went well, courier; in nine of the thirteen SwoopDive has fewer than 100 points. In the runs we looked into, spoken words were heard, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes were plain faults of ours, repaired in version 0.12.2 and not measured again: SwoopDive did not read lines that the AI had wrapped in other marks, and in robot it took one of them for the end of the job after 13 s."
  },
  "duels": {
     "show": true,
