@@ -79,6 +79,11 @@ test('a job listens: the question about the screen comes soon also when nothing 
   for (let i = 0; i < 900 && x.asked.length < 2; i++) await rest(5); assert.strictEqual(x.asked.length, 2, 'asked'); assert.ok(Date.now() - t0 < 4500, `after ${Date.now() - t0} ms`); assert.match(x.asked[1], /only words are made ready for so far/); assert.match(x.asked[1], /image_url/); x.said('That is all.'); await run;
 });
 
+test('a job listens: the question about the screen also comes when the AI does its lines first and says only then that it listens', async () => {
+  const x = made(['when heard halt: click Halt\nclick Play\n', 'listen\n', 'when change 320 410 always: key space\nlisten\n', 'done Next | Done.'], { news: true }); const run = x.run('Listen to the voice, click Halt when it says halt, and press space whenever a parcel is at the door'); await until(() => x.asked.length === 2, 'the lines are done');
+  for (let i = 0; i < 900 && x.asked.length < 3; i++) await rest(5); assert.strictEqual(x.asked.length, 3, 'asked'); assert.match(x.asked[2], /3 s: nobody has said anything yet\. Before you go on, one question only/); await until(() => x.armed.size === 2, 'the place is watched'); await rest(300); assert.strictEqual(x.asked.length, 3, 'then it listens'); x.said('That is all.'); await run;
+});
+
 test('a job listens: a line that is refused is told with its reason at once, also when the AI wants to listen on; the same line again is not told twice', async () => {
   const no = 'when dark blue 300 200 always: key enter'; const x = made([`${no}\nlisten\n`, 'when dark blue 300 200 always: click 300 200\nlisten\n', 'done Next | Done.']); const run = x.run('Listen to the voice and answer each card'); await until(() => x.asked.length === 2, 'told at once, though nobody spoke');
   assert.match(x.asked[1], /Left out, no action: when dark blue 300 200 always: key enter \(the key enter is never pressed in advance/); await until(() => x.armed.size === 1, 'the line in its place'); await rest(40); assert.strictEqual(x.asked.length, 2, 'then it listens'); x.said('Go on.'); await run;
