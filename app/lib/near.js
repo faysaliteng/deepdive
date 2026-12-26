@@ -36,7 +36,7 @@ const apart = (a, b) => { let n = 0; for (let k = 0; k < BANDS; k++) n += (a[k] 
 function createNear() {
   const spectrum = createSpectrum(FRAME);
   let loud; let voiced; let colour; let level; let near; // for each frame: its loudness, a voice or not, its colour, the speaker's loudness as known then, was it them
-  let speaker; let peak; let before; let first; let jumped; // the speaker's loudness, now and at its highest; the room's before them; the first voice of this turn; did they speak up out of a stiller room
+  let speaker; let peak; let before; let first; let jumped; let clear; // the speaker's loudness, now and at its highest; the room's before them; the first voice of this turn; did they speak up out of a stiller room; and is it certain that they were not there before
   let start; let last; let born; let talk; let rest; let since; let lean; // their first and last frame; where the turn began; frames of a voice before them; the three loudest frames since their last, and how many of those were a voice; what the colour says
   const third = (a, b) => { let x = -Infinity; let y = x; let z = x; for (let i = Math.max(0, a); i < b; i++) { const v = loud[i]; if (v > x) { z = y; y = x; x = v; } else if (v > y) { z = y; y = v; } else if (v > z) z = v; } return z; };
   const gap = () => (before === null ? UNKNOWN : Math.max(LEAST, Math.min(MOST, (speaker - before) / 2)));
@@ -48,8 +48,8 @@ function createNear() {
   function begins(w, i) {
     start = i; for (let q = i; q >= 0 && q > i - WORD - 4; q--) if (loud[q] >= w - STEP) start = q;
     const from = Math.max(0, start - BEFORE); const to = Math.max(0, start - 1); talk = 0; for (let q = from; q < to; q++) if (voiced[q]) talk++;
-    before = to - from < KNOWN ? null : Math.min(loud.slice(from, to).sort((a, b) => b - a)[Math.floor((to - from) / 10)], third(to - JUST, to) + 6);
-    speaker = peak = w; if (first === null) first = w; jumped = before !== null && w > before + STEP; them(i);
+    const most = to - from < KNOWN ? null : loud.slice(from, to).sort((a, b) => b - a)[Math.floor((to - from) / 10)]; before = most === null ? null : Math.min(most, third(to - JUST, to) + 6);
+    speaker = peak = w; if (first === null) first = w; jumped = before !== null && w > before + STEP; clear = to - from >= AT_ONCE && w > most + STEP; them(i);
   }
   /** The mean colour of the frames from a to b that `take` says yes to, without the soft ones; null when they are too few. */
   function mean(a, b, take) {
@@ -81,6 +81,8 @@ function createNear() {
       const q = loud.length - 1 - last - TAIL; if (speaker === null || q < HANG) return false; const w = rest[2]; if (q >= LONG && w <= speaker - (before === null ? UNKNOWN : FAR)) return true; if (before === null) return false;
       return w <= room() ? leans() > -THEM : q >= LOOK && leans() > ROOM && w <= Math.min(before + GREY, peak - LEAST);
     },
+    /** Is it certain that this is somebody who was not there before: louder than all of the last seconds, pauses of a television or not? */
+    clear: () => speaker !== null && clear,
     /** Have they only just begun? Then what sounds like the room may still be them. */
     young,
     /** For how many samples they have been silent. */
@@ -95,7 +97,7 @@ function createNear() {
       return { from: back(start), to: Math.max(0, n - 1 - last - TAIL) * FRAME, pauses };
     },
     /** A turn begins: the speaker is learned anew, the room stays known. */
-    begin() { speaker = before = first = null; peak = -Infinity; jumped = false; start = last = born = loud.length; talk = 0; level.fill(null); near.fill(false); them(last); },
+    begin() { speaker = before = first = null; peak = -Infinity; jumped = clear = false; start = last = born = loud.length; talk = 0; level.fill(null); near.fill(false); them(last); },
     /** The microphone was closed: nothing is known. */
     reset() { loud = []; voiced = []; colour = []; level = []; near = []; me.begin(); },
     get state() { return { speaker, before, start, last, talk, near, n: loud.length }; },

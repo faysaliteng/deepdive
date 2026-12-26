@@ -12,6 +12,7 @@ const { isStop, nearlyStop, hasStop, called, calledOther, calledBoth, nameIs } =
 const { heard } = require('./quick'); const { createNear } = require('./near');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
 const LIMITS = { whole: 280, open: 650, more: 1000 }; // ms of silence
+const ANSWERS = 260; // while a card asks: the silence after words that are its whole answer
 const HANG = 100; // the detector says "silent" this long after the last sound
 const BEFORE = 300; const AFTER = 300; // silence kept or added around speech: the models miss words without it
 const LOOK = 250; // hands-free: the pause after which a sentence is looked at
@@ -46,7 +47,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   const voice = (t, whole) => { const s = t.first == null ? null : speech(t, whole); try { return s && s.length > ms(300) && who ? who(s) : null; } catch (_) { return null; } };
   /** Is it the user who speaks there? Without a voice to compare with, everybody is. */
   const theirs = (t) => { if (!owner) return true; const v = voice(t); return !!v && v.length === owner.length && v.reduce((n, x, i) => n + x * owner[i], 0) >= LIKE; };
-  const limit = (text, t) => (t.teach ? LIMITS.more : isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || LIMITS.more);
+  const limit = (text, t) => (t.teach ? LIMITS.more : text && t.short === text ? ANSWERS : isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || LIMITS.more);
   /** Where the speaker is to be heard, when others are too. Not while a name is still being listened for, and not in a sentence that is read out. */
   const beside = (t) => (t.mode === 'wake' || t.teach || t.first == null ? null : near.beside());
   function sound(t, until) {
@@ -165,7 +166,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     t.frames.push(samples);
     if (t.mode === 'wake') while (t.first != null && at - t.from > ms(speaking != null ? 4000 : WINDOW)) { t.before = null; t.from += t.frames.shift().length; t.first = Math.max(t.first, t.from); }
     if (on) t.voice = at; const room = on && t.mode !== 'wake' && !t.teach && near.only(); if (room) { on = false; t.room = true; } // somebody speaks there, but not the one who spoke to us
-    if (on) { t.room = false; if (t.first == null) { t.first = at - samples.length; if (t.mode !== 'wake') emit({ kind: 'speech', id: t.id }); } t.last = at; t.on = true; }
+    if (on) { t.room = false; if (t.first == null) { t.first = at - samples.length; if (t.mode !== 'wake') emit({ kind: 'speech', id: t.id }); } t.last = at; t.on = true; if (!t.near && t.mode !== 'wake' && !t.teach && (t.called || t.mode === 'hold' || near.clear())) { t.near = true; emit({ kind: 'near', id: t.id }); } } // that is meant for us: they called the name, hold the button, or spoke up in a room that was stiller; a television that was there already is not
     else if (t.on) { t.on = false; t.last = Math.max(t.first, at - (room ? near.silent() : ms(HANG))); if (t.name && t.last - t.name < ms(TAIL)) { t.first = t.last = null; return; } if (t.mode !== 'wake' && !covers(t) && !(running && t.asked >= t.last)) ask(t); }
     if (t.mode === 'wake') listen(t, news);
     // Text while speaking, as often as the recogniser can afford.
@@ -191,6 +192,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     owner(voice) { owner = Array.isArray(voice) && voice.length ? Float32Array.from(voice) : null; },
     /** The key is still down: pauses no longer end the turn. */
     hold(id) { if (turn && turn.id === id && turn.mode === 'tap') turn.mode = 'hold'; },
+    /** These words are all that was asked for: when nothing follows them, it need not wait as long. */
+    enough(id, text) { if (turn && turn.id === id) turn.short = text; },
     /** The key was let go: a moment more for the last sound, then the end. */
     release(id) { if (turn && turn.id === id && !turn.end) turn.end = at + ms(turn.on ? 120 : 1); },
     /** No more sound will come: end now. */
