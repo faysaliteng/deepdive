@@ -142,6 +142,11 @@ function pays(task, { before = [], after = [], yes = false } = {}) {
   const of = (x) => { const y = x.replace(/\b(transfer|deposit|subscribe)\b/gi, ' '); return PAY_WORDS.test(x) || WANTS.pay.test(x) || mentions(y, 'pay'); }; if (yes) return 'pause';
   for (const w of [...before, task, ...after].reverse()) { const p = partsOf(w).filter(of); if (p.length) return p.some((x) => !bans(x, 'pay')) ? 'pause' : 'refuse'; } return 'refuse';
 }
+/** Do the user's words speak of money, and not only of subscribing? The last word about it counts. */
+function money(said) {
+  for (const w of [...said].reverse()) { if (!partsOf(w).some((x) => PAY_WORDS.test(x) || WANTS.pay.test(x) || mentions(x, 'pay'))) continue; const y = String(w).replace(/(?<!\p{L})(?:subscri|abonn|suscri|assin)\p{L}*/giu, ' '); return partsOf(y).some((x) => (PAY_WORDS.test(x) || WANTS.pay.test(x) || mentions(x, 'pay')) && !bans(x, 'pay')); }
+  return false;
+}
 const partsOf = (task) => String(task).split(/[.;!?\n,。；！？，、।]+|\b(?:but|then|aber|dann|mais|pero|ma|maar)\b/i);
 /** Words of a wish in the forms people use when they ask for it; the labels of buttons are in gate.js. */
 const WANTS = {
@@ -1434,8 +1439,10 @@ function createLiveLoop(deps = {}) {
       // "Ask before sending": what is ready stays open until the user says yes. The host knows whether they have.
       const shown = care && !(el && el.label) ? { ...(el || {}), kind: 'button', label: care.word } : wordless(el) && typeof a.target === 'string' ? { ...(el || {}), kind: 'button', label: a.target.replace(/\b(?:the|button)\b|["“”]/gi, ' ').trim() } : el; // a page that draws itself: then the AI's own words for it count, for more care and never for less
       let goes = !a.hover && !own1 ? sending.goesOut({ command: cmd, element: shown, app: appInfo, focused, verdict, view: seen, line: r.shell }) : '';
-      // Where the sign would say "About to pay", it is a payment for the setting as well, whatever the button is called ("Subscribe").
-      if (!goes && !a.hover && !own1 && free() && verdict.verdict === 'confirm' && verdict.category === 'pay' && needs(verdict, cmd, r.words, { el: el || focused, before: saidBefore ? saidBefore() : [], after: saidNow ? saidNow() : [], app: appInfo }) === 'pause') goes = 'pay';
+      // Where the sign would say "About to pay", it is a payment for the setting as well, whatever the button is called ("Subscribe"). But a newsletter costs nothing: there has to be a price on the page, or the user speaks of money.
+      if (!goes && !a.hover && !own1 && free() && verdict.verdict === 'confirm' && verdict.category === 'pay' && needs(verdict, cmd, r.words, { el: el || focused, before: saidBefore ? saidBefore() : [], after: saidNow ? saidNow() : [], app: appInfo }) === 'pause') {
+        const v0 = (await appSnapshot()) || view; const on = String((shown && shown.label) || (focused && focused.label) || ''); if (money([...(saidBefore ? saidBefore() : []), r.words, ...(saidNow ? saidNow() : [])]) || amountOf(v0, on) || (await readAmount(v0, on, appInfo))) goes = 'pay';
+      }
       // With a card of the wallet in the form it is known what this step costs, or that it cannot be read: "Ask me before paying" goes by that.
       const card1 = !!purse && !a.hover && !own1 && purse.typed(); const v1 = card1 || goes === 'pay' ? (await appSnapshot()) || view : null; const bill = card1 ? purse.paying({ view: v1, command: cmd, element: shown, focused: focused || (v1 && v1.focus), goes: goes === 'pay' ? 'pay' : '', verdict, run: r.runId }) : null;
       if (bill && bill.kind === 'pay') { goes = 'pay'; if (verdict.verdict === 'allow' || (verdict.verdict === 'confirm' && verdict.category !== 'pay')) verdict = { verdict: 'confirm', tier: 'rules', rule: 'wallet-pay', category: 'pay', reason: `This pays with ${bill.card.name}.` }; } else if (bill && free() && verdict.verdict === 'allow') verdict = { ...verdict, verdict: 'pause', rule: 'wallet-on', sign: walletRules.onSign({ ...bill, label: (el && el.label) || '' }) };
