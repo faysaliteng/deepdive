@@ -20,7 +20,7 @@ The versions with Electron that people have (0.12.4 and 0.12.5) bring themselves
 - The disk image has one real `.app` at its top, and no second one. A link to `/Applications` may be there.
 - `CFBundleIdentifier` is `com.akronlogic.swoopdive`, `CFBundleShortVersionString` is the version, and `LSMinimumSystemVersion` is not above the user's macOS (12.0).
 - `codesign --verify --deep --strict` accepts it. Is the version that runs signed with a certificate, the new one has to have the same team.
-- The old version swaps the two apps and opens the new one without any words behind it (`open -n`). **Within 40 seconds the new one writes the file `~/Library/Application Support/SwoopDive/update/started`.** Otherwise the old one is put back. `Swap::settle` does it, and it is called early in the start: before the engine is loaded, and before anything that can wait for the user.
+- The old version swaps the two apps and opens the new one without any words behind it (`open -n`). **Within 40 seconds the new one writes the file `~/Library/Application Support/SwoopDive/update/started`.** If it does not, and does not run any more either, the old one is put back. `Swap::settle` does it, and it is called early in the start: before the engine is loaded, and before anything that can wait for the user.
 
 ## Windows
 
@@ -38,7 +38,7 @@ The versions with Electron that people have (0.12.4 and 0.12.5) bring themselves
 
 ## What users have in other places
 
-- The data stays where it is: `~/Library/Application Support/SwoopDive`, `%APPDATA%\SwoopDive`, `$XDG_CONFIG_HOME/SwoopDive` or `~/.config/SwoopDive`.
+- The data of the version with Electron is in `~/Library/Application Support/SwoopDive`, `%APPDATA%\SwoopDive`, `$XDG_CONFIG_HOME/SwoopDive` or `~/.config/SwoopDive`. The new version takes it over once into `SwoopDive App` beside it (`tiny/crates/seal`) and leaves the old folder as it is. The first `started` is written into the old folder, because the old version looks there. From then on the updates are noted in the new one.
 - Claude's settings hold the program with `<resources>/app/core/bin/swoopdive.js mcp` behind it and `ELECTRON_RUN_AS_NODE=1`, and for an AppImage `--mcp`. Both have to go on working (`started_for`), even though that file does not exist any more.
 - `resources` is `Contents/Resources` on a Mac, and beside the program elsewhere.
 

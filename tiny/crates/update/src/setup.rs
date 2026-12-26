@@ -25,12 +25,17 @@ pub fn back(dir: &Path, program: &str, most: Duration) -> std::io::Result<bool> 
 /// The new version runs: the old one is not needed any more. What cannot be deleted now goes at the next update.
 pub fn done(dir: &Path, program: &str) { let old = aside_of(dir); if ours(&old, program) { let _ = patient(Duration::from_secs(5), || fs::remove_dir_all(&old)); } }
 
-/// Is this the update that SwoopDive itself began, to this version? Only then the new one says that it runs, and only then somebody can wait for it.
-pub fn began(data: &Path, version: &str) -> bool { fs::read(data.join("swap.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).is_some_and(|r| r["step"] == "swap" && r["to"] == version) }
-/// Waits until the new version says that it runs. `lives`: does its process still run? True also when it only takes long.
-pub fn watch(data: &Path, most: Duration, mut lives: impl FnMut() -> bool) -> bool { let end = Instant::now() + most; let there = || data.join("started").exists(); loop { if there() { return true; } if !lives() { return there(); } if Instant::now() >= end { return true; } std::thread::sleep(Duration::from_millis(200)); } }
+/// Where the updates of this user are noted: in the folder of the version without Electron, and in the one of the version with it, which began the first update to this one.
+pub const HOMES: [&str; 2] = ["SwoopDive App", "SwoopDive"];
+/// The notes of an update that SwoopDive itself has begun, to this version (or to any). Only then the new one says that it runs, and only then somebody can wait for it.
+pub fn begun(roaming: &Path, version: Option<&str>) -> Vec<PathBuf> {
+    let to = |d: &Path| fs::read(d.join("swap.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).filter(|r| r["step"] == "swap").map(|r| r["to"].as_str().unwrap_or("").to_string());
+    HOMES.iter().map(|h| roaming.join(h).join("update")).filter(|d| to(d).is_some_and(|t| version.is_none_or(|v| v == t))).collect()
+}
+/// Waits until the new version says that it runs, in one of these folders. `lives`: does its process still run? True also when it only takes long.
+pub fn watch(at: &[PathBuf], most: Duration, mut lives: impl FnMut() -> bool) -> bool { let end = Instant::now() + most; let there = || at.iter().any(|d| d.join("started").exists()); loop { if there() { return true; } if !lives() { return there(); } if Instant::now() >= end { return true; } std::thread::sleep(Duration::from_millis(100)); } }
 /// For the old version, which reads it at its next start (`Swap::settle`).
-pub fn tell(data: &Path, word: &str) { let _ = fs::create_dir_all(data); let _ = fs::write(data.join("result"), format!("{word}\n")); }
+pub fn tell(at: &[PathBuf], word: &str) { for d in at { let _ = fs::write(d.join("result"), format!("{word}\n")); } }
 
 /// The processes whose program lies in this folder. The program for Claude is one of them, and it holds the files as much as the window does.
 #[cfg(windows)]
@@ -119,8 +124,11 @@ mod tests {
     }
     #[test]
     fn the_new_version_has_to_say_that_it_runs() {
-        let d = place(); assert!(!watch(&d, MOST, || false), "it ended without a word"); assert!(watch(&d, MOST, || true), "it runs and only takes long"); let mut n = 0; assert!(watch(&d, Duration::from_secs(9), || { n += 1; if n == 2 { fs::write(d.join("started"), "2.0.0").unwrap(); } true })); assert_eq!(n, 2);
-        assert!(watch(&d, MOST, || false), "it said so and handed over to one that ran already"); assert!(!began(&d, "2.0.0")); fs::write(d.join("swap.json"), r#"{"step":"swap","from":"1.0.0","to":"2.0.0"}"#).unwrap(); assert!(began(&d, "2.0.0") && !began(&d, "2.0.1")); tell(&d, "start"); assert_eq!(fs::read_to_string(d.join("result")).unwrap(), "start\n"); fs::remove_dir_all(&d).unwrap();
+        let t = place(); let old = t.join("SwoopDive/update"); let own = t.join("SwoopDive App/update"); let d = [old.clone()]; assert!(begun(&t, None).is_empty(), "there is no folder yet"); fs::create_dir_all(&old).unwrap(); fs::create_dir_all(&own).unwrap();
+        assert!(!watch(&d, MOST, || false), "it ended without a word"); assert!(watch(&d, MOST, || true), "it runs and only takes long"); let mut n = 0; assert!(watch(&d, Duration::from_secs(9), || { n += 1; if n == 2 { fs::write(old.join("started"), "2.0.0").unwrap(); } true })); assert_eq!(n, 2);
+        assert!(watch(&d, MOST, || false), "it said so and handed over to one that ran already"); assert!(begun(&t, Some("2.0.0")).is_empty()); let note = |d: &Path, step: &str, to: &str| fs::write(d.join("swap.json"), format!(r#"{{"step":"{step}","from":"1.0.0","to":"{to}"}}"#)).unwrap();
+        note(&old, "swap", "2.0.0"); assert_eq!(begun(&t, Some("2.0.0")), [old.clone()], "the version with Electron began it"); assert!(begun(&t, Some("2.0.1")).is_empty()); note(&own, "swap", "2.0.1"); assert_eq!(begun(&t, Some("2.0.1")), [own.clone()], "and the next one this version: the old note does not count"); assert_eq!(begun(&t, None).len(), 2); note(&own, "copy", "2.0.1"); assert_eq!(begun(&t, None), [old.clone()]);
+        tell(&begun(&t, None), "start"); assert_eq!(fs::read_to_string(old.join("result")).unwrap(), "start\n"); assert!(!own.join("result").exists()); fs::remove_dir_all(&t).unwrap();
     }
     #[cfg(windows)]
     #[test]

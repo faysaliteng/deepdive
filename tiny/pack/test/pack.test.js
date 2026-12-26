@@ -5,7 +5,7 @@
  * The Mac's image has its own test (mac-from-electron.test.js), and whole installations are walked through by live.js on GitHub's machines.
  */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { spawnSync } = require('child_process');
-const lib = require('../lib'); const { PARTS, lay, complete } = require('../parts'); const windows = require('../windows'); const store = require('../store'); const linux = require('../linux'); const sizes = require('../sizes'); const { options, pack } = require('../pack'); const old = require('../../../app/lib/updates');
+const lib = require('../lib'); const { PARTS, lay, complete } = require('../parts'); const windows = require('../windows'); const store = require('../store'); const linux = require('../linux'); const sizes = require('../sizes'); const { options, pack } = require('../pack'); const licences = require('../licenses'); const old = require('../../../app/lib/updates');
 const { ROOT, ID, walk } = lib; const V = '9.0.0'; const made = []; test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); }); const folder = () => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive pack '))); made.push(d); return d; };
 const text = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8').replace(/\r\n/g, '\n'); const said = (f, words) => assert.throws(f, (e) => e.said === true && words.test(e.message), `${words}`);
 /** The first bytes of a program, as far as anybody looks at them. */
@@ -70,6 +70,11 @@ test('Linux: the AppImage starts the app, or says which line installs what it la
   // a made-up program that answers the question for its libraries like the system's loader
   const exe = path.join(root, 'usr/lib/swoopdive/swoopdive'); const put = (lacks) => { fs.writeFileSync(exe, `#!/bin/sh\nif [ -n "$LD_TRACE_LOADED_OBJECTS" ]; then printf '\\tlibc.so.6 => /lib/libc.so.6 (0x1)\\n${lacks ? '\\tlibwebkit2gtk-4.1.so.0 => not found\\n' : ''}'; exit 0; fi\necho "runs $*"\n`); fs.chmodSync(exe, 0o755); }; const go = (...a) => spawnSync('/bin/sh', [path.join(root, 'AppRun'), ...a], { encoding: 'utf8', input: '', env: { PATH: '/usr/bin:/bin' } });
   put(false); assert.strictEqual(go('--hidden', 'a b').stdout, 'runs --hidden a b\n'); put(true); const r = go('--mcp'); assert.strictEqual(r.status, 127); assert.strictEqual(r.stdout, ''); assert.match(r.stderr, /needs[^]*WebKitGTK 4\.1[^]*Missing: libwebkit2gtk-4\.1\.so\.0/); fs.writeFileSync(path.join(x.out, 'r'), 'other'); said(() => linux.image({ ...x, runtime: path.join(x.out, 'r') }, { root }), /its checksum is another one/); said(() => linux.image(x, { root }), /--runtime is needed/);
+});
+
+test('the licences of other people’s parts: each text once, and everybody’s own line above it', () => {
+  const mit = fs.readFileSync(path.join(ROOT, 'LICENSE.md'), 'utf8').replace(/^#.*\n/, ''); const p = (name, more) => ({ name, version: '1.0.0', license: 'MIT', authors: ['Ann <ann@example.org>'], text: '', ...more }); const g = licences.groups([p('a', { text: `MIT License\n\nCopyright (c) 2020 A\n\n${mit.slice(mit.indexOf('Permission is'))}` }), p('b'), p('c', { license: 'MPL-2.0' }), p('d', { license: 'Apache-2.0', at: 'inner', text: 'Apache\n\nCopyright [yyyy] [name]' })]);
+  assert.deepStrictEqual(g.map((x) => x.who.map((w) => [w.name, ...w.rights].join('|'))), [['a 1.0.0|Copyright (c) 2020 A', 'b 1.0.0|Ann'], ['c 1.0.0|Ann'], ['d 1.0.0 (inner)']]); assert.match(g[0].text, /^The MIT License\n\nPermission is hereby granted/); assert.match(g[1].text, /Its licence is MPL-2\.0/); assert.match(g[2].text, /Copyright \[yyyy\]/); assert.doesNotMatch(licences.page(g), /@/); assert.ok(PARTS.some((x) => x.from === 'tiny/licenses-rust.txt' && !x.may));
 });
 
 test('it stays small: what grows is named, and what is new needs a limit', () => {

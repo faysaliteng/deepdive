@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds what goes into a package: the app, the program that hears and speaks, and on Windows the helper of the installer. On that system itself (a Mac builds for both of its processors).
-#   tiny/pack/build.sh app     [x64|arm64]     engine.js, SwoopDive, swoopdive-speech, swoopdive-setup
+#   tiny/pack/build.sh app     [x64|arm64]     engine.js, licenses-rust.txt, SwoopDive, swoopdive-speech, swoopdive-setup
 #   tiny/pack/build.sh trial   [x64|arm64]     only the made-up app of the tests, and swoopdive-setup
 # Everything is laid into tiny/built/<arch>/. No path of this computer stays in the programs, and nothing newer than macOS 12 or glibc of this system is asked for.
 set -euo pipefail
@@ -14,6 +14,10 @@ export MACOSX_DEPLOYMENT_TARGET=12.0
 # the separator is one that no path has: folders of users have blanks in them
 SEP=$'\x1f'; FLAGS="--remap-path-prefix=$CARGO_HOME_=cargo${SEP}--remap-path-prefix=$ROOT=swoopdive"; if [[ -n "$EXE" ]]; then W="$(cygpath -w "$ROOT")"; FLAGS="$FLAGS${SEP}--remap-path-prefix=$W=swoopdive${SEP}-Ctarget-feature=+crt-static"; fi
 export CARGO_ENCODED_RUSTFLAGS="$FLAGS"
+# macOS 27 does not load a library that the compiler has stripped, and the macros of other crates are such libraries: "can't find crate for ..._derive"
+export CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none
+# tiny/src/main.rs: the folder of the source has no place in a program that goes out
+export SWOOPDIVE_PACKED=1
 rustup target list --installed 2>/dev/null | grep -qx "$TRIPLE" || rustup target add "$TRIPLE"
 one() { # <folder with Cargo.toml> <kind> <name> <name in the package> [more for cargo]
   local dir="$1" kind="$2" name="$3" to="$4"; shift 4; (cd "$dir" && cargo build --locked --release --target "$TRIPLE" "--$kind" "$name" "$@"); local from="$CARGO_TARGET_DIR/$TRIPLE/release/$name$EXE"; [[ $kind != example ]] || from="$CARGO_TARGET_DIR/$TRIPLE/release/examples/$name$EXE"; cp -f "$from" "$OUT/$to$EXE"; ls -l "$OUT/$to$EXE"
@@ -22,7 +26,7 @@ one() { # <folder with Cargo.toml> <kind> <name> <name in the package> [more for
 case "$WHAT" in
   trial) one "$ROOT/tiny/crates/update" example stand-in stand-in --no-default-features ;;
   app)
-    node "$ROOT/tiny/build.js"
+    node "$ROOT/tiny/build.js"; node "$ROOT/tiny/pack/licenses.js" "$TRIPLE"
     one "$ROOT/tiny" bin swoopdive SwoopDive --features tauri/custom-protocol
     if [[ -f "$ROOT/tiny/crates/speech/Cargo.toml" ]]; then one "$ROOT/tiny/crates/speech" bin swoopdive-speech swoopdive-speech; else echo "NOTE: tiny/crates/speech is not in this source, so there is no program that hears and speaks" >&2; fi ;;
   *) echo "app or trial" >&2; exit 2 ;;
