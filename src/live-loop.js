@@ -1580,7 +1580,7 @@ function createLiveLoop(deps = {}) {
         // No question, only time to stop it: the user sees what comes next.
         const what = PAUSE_WORDS[verdict.category] || 'do this';
         const s1 = verdict.sign || (verdict.category === 'pay' ? signed : null); label(`${s1 ? s1.short : `About to ${what}`} (Esc twice to stop)`);
-        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: s1 ? s1.long : `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs, category: verdict.category, ...(el && el.frame ? { at: { x: Math.round(el.frame.x + el.frame.w / 2), y: Math.round(el.frame.y + el.frame.h / 2) } } : {}) });
+        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: s1 ? s1.long : `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs, category: verdict.category, ...(el && el.frame ? { spot: { x: Math.round(el.frame.x + el.frame.w / 2), y: Math.round(el.frame.y + el.frame.h / 2) } } : {}) });
         const t1 = now(); const may = await seconds(pauseMs);
         log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: may && stillGood() && !r.paused && !(r.haltAt >= t1) });
         if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); if (r.haltAt >= t1) { label('SwoopDive is watching your screen'); return finish({ ok: false, reason: SPOKE, under }); }

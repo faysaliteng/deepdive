@@ -230,7 +230,7 @@ function toCard(e) {
   if (e.kind === 'started') { if (cards.kind() !== 'asks' || !e.quick) cards.close(); if (atTop()) paper.warm(); if (voice && atTop()) voice.near(); return e; }
   if (e.kind === 'ended') { cards.close(); if (e.passed && open1 && atTop()) { ask(open1); return e; } open1 = null; } if (!atTop()) return e; const { cardFor, cardOf } = require('./lib/card'); const how = cardFor(e, store.settings()); if (!how) return e;
   if (how === 'tells') { cards.open({ kind: 'tells', about: '', title: 'Your computer asks you something', more: e.reason || '', ms: 0, no: '', yes: 'OK', all: '' }, () => {}, { reads: 12000 }); return { ...e, card: true }; }
-  if (how === 'soon') { cards.open(cardOf(e), (a) => { if (a) service.answer(a !== 'no'); }, { where: e.at ? onScreen(e.at) : null }); return { ...e, card: true }; }
+  if (how === 'soon') { cards.open(cardOf(e), (a) => { if (a) service.answer(a !== 'no'); }, { where: e.spot ? onScreen(e.spot) : null }); return { ...e, card: true }; }
   if (e.kind === 'confirm') { last = e; return { ...e, card: true }; } open1 = e; ask(e); return { ...e, card: true };
 }
 let last = null; // what the engine's question is about, told just before it asks
@@ -239,7 +239,7 @@ function ask(e) { const { cardOf } = require('./lib/card'); cards.open(cardOf(e)
 /** A question in the middle of a job that waits (service.js). When the card cannot be seen, the computer's own window asks. */
 function askHere(x, dialog) {
   if (!atTop()) return dialog(); const { cardOf } = require('./lib/card'); const e = last && x && x.category ? last : { kind: 'confirm', asks: { kind: '', title: String(((x && x.lines) || ['Do this'])[0]), detail: '', waits: true } }; last = null;
-  return new Promise((done) => { let id = 0; const off = () => { if (cards.id() === id) cards.close(); }; const end = (yes) => { if (x && x.signal) x.signal.removeEventListener('abort', off); done(yes); }; id = cards.open(cardOf(e), (a) => end(a === 'yes' || a === 'all'), { reads: 118000, where: e.at ? onScreen(e.at) : null, failed: () => { if (cards.id() === id) { cards.close('dialog'); Promise.resolve(dialog()).then(end); } } }); if (x && x.signal) { if (x.signal.aborted) off(); else x.signal.addEventListener('abort', off, { once: true }); } });
+  return new Promise((done) => { let id = 0; const off = () => { if (cards.id() === id) cards.close(); }; const end = (yes) => { if (x && x.signal) x.signal.removeEventListener('abort', off); done(yes); }; id = cards.open(cardOf(e), (a) => end(a === 'yes' || a === 'all'), { reads: 118000, where: e.spot ? onScreen(e.spot) : null, failed: () => { if (cards.id() === id) { cards.close('dialog'); Promise.resolve(dialog()).then(end); } } }); if (x && x.signal) { if (x.signal.aborted) off(); else x.signal.addEventListener('abort', off, { once: true }); } });
 }
 /** An example of the card, for whoever chooses when it comes: it says so, and does nothing. */
 function showCard() {

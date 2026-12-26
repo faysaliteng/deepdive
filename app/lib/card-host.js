@@ -19,14 +19,14 @@ function createCardHost({ pane, page, screen, look, box = () => null, cursor, ne
   let w = null; let ready = false; let card = null; let at = null; let tall = 125; let clock = null; let over = null; let away = false; let back = null; let shown = null; let from = false; /* it has not moved since the card came */ let last = null; let moved = 0; const size = () => (look().barSize || 100) / 100;
   const send = (e) => { if (w && !w.isDestroyed() && ready) w.webContents.send('event', e); };
   function open() { if (w && !w.isDestroyed()) return; ready = false; w = pane({ width: WIDE + 2 * PAD, height: tall }); w.loadFile(page, { query: look() }); w.webContents.on('render-process-gone', () => { const x = w; w = null; ready = false; if (!x.isDestroyed()) x.destroy(); if (shown) shown(false); }); w.on('close', (e) => { if (card) e.preventDefault(); }); }
-  const area = () => screen.getDisplayNearestPoint(at || near() || cursor() || { x: 0, y: 0 }).workArea;
+  const real = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null); const area = () => screen.getDisplayNearestPoint(real(at) || real(near()) || real(cursor()) || { x: 0, y: 0 }).workArea;
   function put() { const k = size(); const b = place(area(), { width: Math.round((WIDE + 2 * PAD) * k), height: tall }, at, box()); const is = w.getBounds(); if (['x', 'y', 'width', 'height'].some((n) => is[n] !== b[n])) w.setBounds(b); }
   /** Only on the card itself the mouse stops; and only while it is there, Esc means "Don't". */
   function look1() { if (!w || w.isDestroyed() || !card) return; const k = size() * PAD; const b = w.getBounds(); const p = cursor(); if (p && (!last || p.x !== last.x || p.y !== last.y)) { if (last) { moved = now(); from = false; } last = p; } const on = !away && (!p || hits({ x: b.x + k, y: b.y + k, width: b.width - 2 * k, height: b.height - 2 * k }, p)); if (on === over) return; over = on; if (on) w.setIgnoreMouseEvents(false); else w.setIgnoreMouseEvents(true, linux ? undefined : { forward: true }); if (on && p && card.no) esc.on(() => { if (card) press(card.id, 'no'); }); else esc.off(); }
   /** Shows it, or takes it away. True: it is there to be seen; false: that did not work, and the question has to be asked in another way. */
   function show(c, where = null) {
     if (shown) { const f = shown; shown = null; f(false); } card = c; if (!c) { clearInterval(clock); clock = null; esc.off(); over = null; if (w && !w.isDestroyed()) { w.hide(); send({ kind: 'card', card: null }); } return Promise.resolve(true); }
-    at = where; open(); if (w.isVisible()) w.hide(); send({ kind: 'card', card: c }); return new Promise((done) => { const late = setTimeout(() => { if (shown === f) { shown = null; done(false); } }, 2500); const f = (ok) => { clearTimeout(late); done(ok); }; shown = f; });
+    at = real(where); open(); if (w.isVisible()) w.hide(); send({ kind: 'card', card: c }); return new Promise((done) => { const late = setTimeout(() => { if (shown === f) { shown = null; done(false); } }, 2500); const f = (ok) => { clearTimeout(late); done(ok); }; shown = f; });
   }
   const ops = {
     cardReady() { ready = true; send({ kind: 'look', look: look() }); if (card) send({ kind: 'card', card }); return { ok: true }; },
