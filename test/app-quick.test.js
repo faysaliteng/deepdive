@@ -92,3 +92,9 @@ test('quick: an address of this computer or of one in the house is an address, n
   for (const [t, a] of [['open 127.0.0.1:54261', '127.0.0.1:54261'], ['go to localhost:3000/shop', 'localhost:3000/shop'], ['open 192.168.1.1.', '192.168.1.1']]) assert.deepStrictEqual(at(t), ['ctrl+l', a, 'return'], t);
   assert.notDeepStrictEqual(at('open 1.2.3'), ['ctrl+l', '1.2.3', 'return']); assert.notDeepStrictEqual(at('open 300.1.1.1'), ['ctrl+l', '300.1.1.1', 'return']);
 });
+
+test('quick: an order for later is a plan, not an app of that name; a word said twice counts once', () => {
+  for (const line of ['open Spotify at six', 'Open Spotify at 6:30 pm.', 'open Spotify tomorrow', 'open Notes tomorrow', 'open Notes in ten minutes', 'open Safari every morning', 'open Safari on Monday', 'open Calendar when I come home', 'öffne Spotify um 18 Uhr', 'öffne Spotify morgen', 'ouvre Spotify demain', 'abre Spotify a las 6', 'apri Spotify domani']) for (const os of ['darwin', 'win32']) assert.strictEqual(parse(line, os), null, line);
+  const app = (line) => parse(line, 'darwin')[0].app;
+  for (const [line, name] of [['open open Safari', 'Safari'], ['open Spotify now', 'Spotify'], ['open Day One', 'Day One'], ['open Two Dots', 'Two Dots'], ['open Monday', 'Monday'], ['open Studio 5000', 'Studio 5000'], ['öffne öffne Spotify', 'Spotify']]) assert.strictEqual(app(line), name, line);
+});

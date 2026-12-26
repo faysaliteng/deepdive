@@ -64,6 +64,8 @@ const FILLER = new RegExp(`^\\s*(?:${PLEASE}|ok(?:ay)?|hey|hi|hello|so|well|than
 const LEAD = /^\s*(?:and then|and|then|und dann|und|dann|et puis|et|puis|y luego|y|luego|e depois|e poi|e|depois|poi)\s+/i;
 const AND = /\s+(?:and then|and|then|und dann|und|dann|et puis|et|puis|y luego|y|luego|e depois|e poi|e|depois|poi)\s+/gi;
 /** Words a command starts with: after "type … and" they may be the next command or part of the text, so the AI decides. */
+/** The end of an order that names a time: not for now, so not for the quick way. Folded words, without accents. */
+const LATER = /\s(?:tomorrow|tonight|later|morgen(?: fruh| abend)?|spater|heute (?:abend|nacht)|demain|plus tard|ce soir|manana|mas tarde|esta noche|amanha|mais tarde|hoje a noite|domani|piu tardi|stasera|(?:at|um|gegen|a las?|as|alle) (?:noon|midnight|\d{1,2}(?:[:.h]\d{0,2})?(?: ?(?:am|pm|uhr|h|horas|o'?clock))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eins|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|elf|zwolf)(?: (?:in the (?:morning|evening|afternoon)|uhr|o'?clock))?|(?:in|after|for|en|dans|em|tra|fra) (?:an?|half an?|\d{1,3}|two|three|five|ten|fifteen|twenty|thirty|einer?|zwei|drei|funf|zehn|une?|una?|uma?) (?:sec|second|min|minute|hour|day|week|sekunde|stunde|tag|woche|heure|jour|segundo|minuto|hora|dia|ora|giorno)[a-z]*|(?:on|every|am|jeden) (?:mon|tues|wednes|thurs|fri|satur|sun)days?|every (?:day|morning|evening|hour|week|\d+ \w+)|when (?:i|it|the) .+)$/;
 const VERB = /^(?:press|hit|push|open|launch|close|click|tap|type|scroll|go|search|find|select|copy|paste|cut|save|send|delete|submit|wait|switch|reload|zoom|undo|drucke?|offne|klick|schliess|speicher|send|suche|appuie|ouvre|clique|ferme|envoie|cherche|pulsa|presiona|abre|haz|cierra|guarda|envia|busca|pressione|aperte|feche|salve|envie|premi|apri|clicca|chiudi|salva|invia|cerca)/;
 const NOT_APP = /\b(and|then|to|with|in|on|the|a|an|my|it|this|that|these|those|new|another|all|again|over|first|second|third|last|next|previous|tab|window|folder|document|page|link|email|mail from|https?|www|und|der|die|das|den|dem|ein|eine|einen|mein|meine|meinen|mit|im|auf|et|le|la|les|un|une|mon|ma|mes|avec|dans|sur|el|los|las|una|mi|mis|con|en|os|as|um|uma|meu|minha|com|no|na|il|lo|gli|mio|mia|nel|nella|su)\b|[/\\]/;
 const NOT_SEARCH = /\b(my|mine|our|this|that|these|those|here|it|files?|folders?|documents?|(?:e-?)?mails?|inbox|messages?|contacts?|downloads?|desktop|mein\w*|dies\w*|datei\w*|ordner|mon|ma|mes|ce|cet|cette|fichiers?|dossiers?|mi|mis|este|esta|archivos?|carpetas?|correos?|meus?|minhas?|arquivos?|pastas?|mio|mia|miei|questo|questa|cartell[ae])\b|\bon [\w.]+$|:/;
@@ -89,7 +91,7 @@ const bare = (s) => { const m = /^(?:"([^"]+)"|“([^”]+)”|„([^“”]+)[�
 
 /** One part → { steps, free } or null. `free`: it ends in words of the user's own, which may go on. */
 function one(part, platform) {
-  const mac = platform === 'darwin'; const raw = lead(part.trim()); let m;
+  const mac = platform === 'darwin'; const raw = lead(part.trim()).replace(/^(open|öffne|ouvre|abre|abra|apri|press|click|scroll|close)\s+\1\s+/i, '$1 '); let m;
   const type = /^(?:type|tippe|tape|teclea|digite|digita)\s+(.+)$/is.exec(raw);
   if (type) { const q = bare(type[1]); if (!q && /^["“„«]/.test(type[1])) return null; return q ? { steps: [{ action: 'type', text: q }] } : /^(?:auf|sur|en|em|su)\s/i.test(type[1]) ? null : { free: 'type', steps: [{ action: 'type', text: type[1] }] }; }
   const own = raw.replace(THANKS, '').replace(/^¿|^¡/, '').trim(); // for commands that end in the user's own words: "click Buy now"
@@ -106,6 +108,7 @@ function one(part, platform) {
   if ((m = /^wait(?: (?:for )?(?:(\d+(?:\.\d+)?|[a-z]+) ?(?:s|sec|seconds?)?))?$/.exec(f))) { const n = m[1] ? Number(m[1]) || NUM[m[1]] || (/^a$/.test(m[1]) ? 1 : 0) : 1; return n && n <= 60 ? { steps: [{ action: 'wait', ms: Math.round(n * 1000), full: true }] } : null; }
   // A web address, in the browser in front.
   if ((m = /^(?:go to|visit|navigate to|browse to|take me to|show me|bring up|pull up|open(?: up)?|geh(?:e)? (?:zu|auf)|öffne|va(?:s)? (?:sur|à)|ouvre|ve a|ir a|abre|abra|vai (?:para|a|su)|vá para|apri)\s+(.+)$/i.exec(t)) && address(m[1]) && !/^open\s+https?:/i.test(t)) return { steps: [{ action: 'key', combo: mac ? 'cmd+l' : 'ctrl+l', web: true }, { action: 'type', text: address(m[1]) }, { action: 'key', combo: 'return' }] };
+  if (LATER.test(f) && opening(t, platform)) return null; // "open Spotify at six" is a plan, no app of that name
   const o = opening(t, platform);
   if (o && o.inside) return { steps: site(o.site, platform, o.inside) };
   if (o && o.app) return { ...(o.sure ? {} : { free: 'open' }), steps: [{ action: 'open', app: o.app, ...(o.site ? { site: o.site } : {}) }] };
