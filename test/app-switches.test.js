@@ -74,6 +74,6 @@ test('command line: with --calls Claude Code starts a server of its own, and wha
 
 test('mouse in the background: the window says for what it does not count, and a simple command does not have it', () => {
   const ui = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8'); const text = /<select id="mode">.*?<p class="more" hidden>([^<]*)<\/p>/.exec(ui('index.html')); assert.ok(text);
-  for (const re of [/simple commands/, /window in front of you/, /another program uses SwoopDive/]) assert.match(text[1], re);
+  for (const re of [/only for an AI with live video/, /a page in Safari does not/, /Every other AI, Claude Code too, works with its own pointer/, /simple commands/, /other programs that use SwoopDive/]) assert.match(text[1], re);
   const service = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'service.js'), 'utf8'); const byHand = service.split('\n').find((l) => l.includes('const byHand =')); assert.ok(byHand && !/\bmode:/.test(byHand), 'when simple commands get it too, the text has to change');
 });
