@@ -7,7 +7,7 @@ require('./helpers/by-hand');
  * helper's state. --real (for machines nobody works at) also starts a job in
  * Notepad, on Linux in Mousepad, and wants a picture back; not on a Mac.
  *
- *   npm pack && node test/npm-install-check.js swoopdive-0.12.3.tgz [--real]
+ *   npm pack && node test/npm-install-check.js swoopdive-0.12.4.tgz [--real]
  */
 const { spawn, spawnSync, execFileSync } = require('child_process'); const crypto = require('crypto'); const fs = require('fs'); const os = require('os'); const path = require('path');
 

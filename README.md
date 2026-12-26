@@ -208,8 +208,9 @@ Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down
 
 Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others, where the table says nothing else, with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
 
-| Versions 0.12.3, 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the morning | Draw | Solved | Time for all | Wrong clicks |
+| Versions 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the morning | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
+| 0.12.4, as published except for the version number | f100-12140662 | 30 of 30 | 180.7 s | 1 |
 | 0.12.3 as published | f100-12140662 | 30 of 30 | 175.2 s | 0 |
 | 0.12.3, a state from half an hour earlier, not published | f100-12140662 | 30 of 30 | 193.2 s | 0 |
 | 0.12.2 as published | f100-12140662 | 30 of 30 | 176.6 s | 0 |
@@ -241,6 +242,7 @@ All with Claude Sonnet 5.6 on a Claude plan, on the same Mac. On these pages the
 | GPT-6 Luna | a ChatGPT plan, through Codex | f100-12140662 | 27 of 30 | 618.3 s | 41 |
 | DeepSeek V4.1 Flash 1214, screen in words only | a key, through such a service | f100-12140662 | 26 of 30 | 625.8 s | 32 |
 | DeepSeek V4.1 Flash 1214, with pictures | a key, through such a service | f100-12140662 | 25 of 30 | 940.5 s | 36 |
+| DeepSeek V4.1 Flash, on Windows 11 in a virtual machine, in Edge, version 0.12.4 (26 December); two runs of states from the same morning had 26 of 30 in 604 s and 24 of 30 in 680.5 s, version 0.12.3 had 27 of 30 in 637.9 s | a key, straight from DeepSeek | zero-2, another draw | 27 of 30 | 616.4 s | 184 |
 
 The same draw as below, one whole run each, in the days 0.10.1 was made; we knew these pages by then, the models did not. Two earlier runs with Grok solved only 4 and 3 of 30, and that was our fault: SwoopDive did Grok's lines twice. It is repaired, and the run in the table came after that. The two small models, Luna and Flash, can do easy jobs; for hard ones take a big model.
 
@@ -826,7 +828,7 @@ New in 0.12, tried on the Mac so far, and good for one thing at a time.
 - **Sounds without words:** it can act on a signal, on the beat of the music, or when a tune comes again, in another key and speed too. That works for single tones. From 0.12.3 on it also finds a tune under drums, bass and chords in mixes that we computed (69 of 72); we have not tried recordings of real music.
 - **Following and watching, on the Mac, from 0.12.1 on.** Beside your own pointer, SwoopDive's pointer can follow a moving thing, also with the button held down. It can watch one place or several, and click or press a key when something comes there. On 26 December 2026, with DeepSeek V4.1 Flash, through the app, on four pages of our own, one run each: a thing followed 1000 of 1000 points, followed with the button held 1000, one lamp watched 1000 (the key came 0.03 to 0.08 s after the light), four lamps watched 900. We changed what the AI is told after seeing misses on these same pages. So this shows that it can work, not how often it will work elsewhere.
 - **Not reliable while you work in another window.** The same jobs with a window of another program in front: 650 points for the four lamps, 0 for holding and following. The program in which something moves may not notice SwoopDive's pointer then, and a held button can be lost. Following without the button did not reach Safari at all there (0 of 14 rounds). Your own mouse stayed where it was, and your window got no key and no click. (The first text of 0.12.0 promised following and watching too early: in that version both refuse to start in a normal job.) **From 0.12.3 on a watched page gets all its clicks** when you change to another app for 6 to 13 seconds: 24 of 24 and 23 of 23, with 0.12.2 15 of 21. Holding scored 997 and 1000 in the same test (1000 with 0.12.2, too), following 999 twice. These runs used fixed lines instead of an AI. That was Safari, on pages of our own. We have not repeated the runs with an AI yet, so do not rely on it.
-- **What is to be done by sight in a job that listens** is asked for separately from the version after 0.12.3 on. On a page of our own, where every customer at a till is to be clicked until a voice says stop, DeepSeek V4.1 Flash got 1000 of 1000 points in one run (23 of 23, 0.05 to 0.4 s after each came). Three runs of earlier states of it had 215 to 474; one more does not count, because a window of another test lay over the page. **Things that slide up to a mark and stop beside it do not work:** 0 to 125 points in eight runs.
+- **What is to be done by sight in a job that listens** is asked for separately from version 0.12.4 on. On a page of our own, where every customer at a till is to be clicked until a voice says stop, DeepSeek V4.1 Flash got 1000 of 1000 points in one run (23 of 23, 0.05 to 0.4 s after each came). Three runs of earlier states of it had 215 to 474; one more does not count, because a window of another test lay over the page. **Things that slide up to a mark and stop beside it do not work:** 0 to 125 points in eight runs.
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes pictures from around that moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
@@ -1283,7 +1285,7 @@ npm run bench                         # the random test, with your AI; uses the 
 npm run paper                         # the technical report: figures and PDF out of docs/paper/data.json; needs typst
 node test/windows-live.js pictures    # Windows only: 43 checks in real apps
 npm pack                              # on a Mac: the npm package, with the macOS helper built afresh
-node test/npm-install-check.js swoopdive-0.12.3.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
+node test/npm-install-check.js swoopdive-0.12.4.tgz   # installs that file in an empty folder and starts it with npx; leaves the screen alone
 ```
 
 Dependencies: `pngjs` (masking screenshots) and `ws` (the realtime websocket). Node 20 or newer.
