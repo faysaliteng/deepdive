@@ -65,7 +65,7 @@ function createService(o) {
   };
   /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
   const heldBack = (e) => { if (busy && e && e.goes === 'other') { busy.rule = `${busy.strange === 'heard' ? 'what was heard' : 'a stranger\'s notes'} (${e.stray})`; return; } if (busy) { busy.held = (e && e.goes) || 'send'; busy.rule = `ask first (${busy.held})`; } };
-  const watched = { onEvent: (e) => { step(e); if (e.kind === 'asks_first') heldBack(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
+  const watched = { onEvent: (e) => { step(e); if (e.kind === 'asks_first') heldBack(e); if (['confirm_pill', 'your_turn', 'paused', 'resumed', 'system_asks'].includes(e.kind)) send(e); }, ...(o.makeWay ? { makeWay: o.makeWay } : {}) };
   /**
    * "Ask first": nothing is sent, submitted, posted, published, ordered or paid for before the user's yes. Whether they gave it is read from their own words here, not left
    * to the AI: the answer to the question at the end of the last job, "send it", or a word to the running job. A yes to a purchase counts once: a second button that costs something is asked for again.

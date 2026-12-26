@@ -73,6 +73,7 @@ function printEvent(e) {
     case 'nack': return console.error(`${t}   refused stale: ${e.command}`);
     case 'confirm': return console.error(`${t}   asking you: ${e.command} — ${e.reason}`);
     case 'confirm_pill': return console.error(`${t}   about to: ${e.reason} (Ctrl-C or Esc twice to stop)`);
+    case 'system_asks': return console.error(`${t}   ${e.reason}`);
     case 'paused': return console.error(`${t}   paused: ${e.reason}`);
     case 'resumed': return console.error(`${t}   resumed after ${e.afterMs} ms`);
     case 'say': return console.log(e.text);

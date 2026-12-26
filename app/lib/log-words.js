@@ -61,7 +61,7 @@ function createHeard({ note, told = (t) => t, now = Date.now }) {
   const since = now(); const known = new WeakSet(); let watch = ''; let held = false;
   const EVENTS = {
     switched: (e) => note('ai', { text: e.text || 'The AI takes the job over', ai: e.by }), say: (e) => note('say', { text: told(e.text) }), rests: (e) => note('pause', { text: e.on ? 'The user paused the job' : 'The job goes on' }),
-    confirm_pill: (e) => note('notice', { text: e.reason, ms: e.ms }), your_turn: (e) => note('question', { text: `The user's turn: ${told(e.what)}` }),
+    confirm_pill: (e) => note('notice', { text: e.reason, ms: e.ms }), system_asks: (e) => note('notice', { text: e.reason }), your_turn: (e) => note('question', { text: `The user's turn: ${told(e.what)}` }),
     paused: (e) => { if (e.still) return; held = true; note('pause', { text: `SwoopDive waits: ${e.writing ? 'the user is writing to it' : e.reason || 'the user is busy'}` }); }, resumed: () => { if (held) note('pause', { text: 'SwoopDive goes on' }); held = false; },
     memory: (e) => { if (!e.noted) note('memory', { text: 'The memory was changed by a word of the user' }); }, noted: (e) => note('memory', { text: `Noted from a correction: ${told(e.text)}` }),
     skills: (e) => (e.window ? null : 'seek' in e ? note('skill', { text: `Looked on the internet for “${told(e.seek)}”: ${e.found ? `“${told(e.found)}”` : 'nothing that fits'}`, ...(e.where ? { where: told(e.where) } : {}) }) : note('skill', { text: e.use ? `It works by the skill “${told(e.use)}”` : 'The skills were changed by a word of the user', ...(e.from === 'file' ? { where: 'from a file' } : e.from === 'online' ? { where: 'from the internet' } : {}) })),
