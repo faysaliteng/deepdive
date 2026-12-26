@@ -40,10 +40,10 @@ const air = (() => {
   el('orb').addEventListener('click', (e) => { if (!e.detail) press(); }); // from a screen reader; the mouse is looked after where the whole thing is dragged (box.js)
   el('mini-stop').addEventListener('click', () => { if (working) api.call('stop'); else if (talking) api.call('unlisten'); else api.call('facts', { on: false }); });
   el('mini-write').addEventListener('click', () => (cut ? api.call('near', { read: true }) : write(true))); // the whole answer, or the field to write in
-  el('mini-set').addEventListener('click', () => api.call('settings'));
+  el('mini-set').addEventListener('click', () => api.call('settings')); el('mini-go').addEventListener('click', () => api.call('rest', { on: false })); // it was paused with the shortcut or by a word
   let asked = 0; document.addEventListener('mousemove', () => { const t = Date.now(); if (!here() || t - asked < 30) return; asked = t; api.call('near'); });
   /** Where the button stands in its window: the text and the small buttons are on the sides that have room. */
-  function shape(e) { root.classList.toggle('voice', e.shape === 'voice'); if (e.shape !== 'voice') { root.classList.remove('opened'); told = false; return; } root.dataset.text = e.left ? 'left' : 'right'; root.dataset.small = e.up ? 'above' : 'below'; buttons(); draw(); }
-  const buttons = () => { el('mini-stop').hidden = !(working || talking || checking); el('orb').setAttribute('aria-pressed', String(talking)); el('orb').setAttribute('aria-label', talking ? 'Done talking' : 'Talk to SwoopDive'); };
+  function shape(e) { root.classList.toggle('voice', e.shape === 'voice'); if (e.shape !== 'voice') { root.classList.remove('opened'); return; } told = null; root.dataset.text = e.left ? 'left' : 'right'; root.dataset.small = e.up ? 'above' : 'below'; buttons(); draw(); }
+  const buttons = () => { el('mini-stop').hidden = !(working || talking || checking); el('mini-go').hidden = !(working && rests); el('mini-set').hidden = working && rests; el('orb').setAttribute('aria-pressed', String(talking)); el('orb').setAttribute('aria-label', talking ? 'Done talking' : 'Talk to SwoopDive'); };
   paint(); return { say, level, rest, press, shape, buttons, over: (on) => { buttons(); root.classList.toggle('opened', on); }, clear: () => say(''), text: () => (last ? last.text : '') };
 })();

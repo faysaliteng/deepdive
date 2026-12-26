@@ -142,7 +142,7 @@ function stays() {
   if (was.left !== spot.left || was.up !== spot.up) swap('voice'); else if (b.x !== to.x || b.y !== to.y) glide('voice', 120); pass();
 }
 /** Between the voice button and the bar or the box nothing glides: the window is clear for a moment, and there it is as the other. */
-function swap(kind) { letDrop(); const me = ++gliding; box.setOpacity(0); set(spotFor(kind)); sayShape(); setTimeout(() => { if (box.isDestroyed()) return; if (me === gliding) { gliding = 0; set(spotFor(kind)); } if (!gliding) box.setOpacity(clear ? 0.3 : 1); }, 90); }
+function swap(kind) { letDrop(); const me = ++gliding; if (kind !== 'voice') tall = 132; /* not as tall as the last box was: it only grows, and what is too much would take the clicks unseen */ box.setOpacity(0); set(spotFor(kind)); sayShape(); setTimeout(() => { if (box.isDestroyed()) return; if (me === gliding) { gliding = 0; set(spotFor(kind)); } if (!gliding) box.setOpacity(clear ? 0.3 : 1); }, 90); }
 /** One swift way from here to there; it can be turned round in the middle. */
 function glide(kind, ms = 260) {
   const from = box.getBounds(); const t0 = Date.now(); const me = ++gliding; let calm = false; try { calm = require('electron').systemPreferences.getAnimationSettings().prefersReducedMotion; } catch (_) {}
@@ -310,7 +310,7 @@ function onSettings(s, before) {
   if (awake) awake.choose(s.awake);
   if (s.openAtLogin !== before.openAtLogin && app.isPackaged && linux) { try { linux.openAtLogin(s.openAtLogin); } catch (e) { return { error: `It could not be set: ${String((e && e.message) || e).slice(0, 160)}` }; } } else if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
   if (voice && ['voice', 'voiceModel', 'voiceLanguage', 'voiceWake', 'voiceOnly', 'callName'].some((k) => s[k] !== before[k])) voice.apply();
-  dress(s); if (s.beside !== before.beside && (service.busy() || service.facts()) && !full) become(due()); if (s.floats !== before.floats && !service.busy()) { if (s.floats !== 'none') showBar(true); else hideBar(); }
+  dress(s); if (s.beside !== before.beside && (service.busy() || service.facts()) && full !== 'job') become(due()); if (s.floats !== before.floats && !service.busy()) { if (s.floats !== 'none') showBar(true); else hideBar(); }
   menus(); return null;
 }
 /** A skill from a file: the page Skills shows it whole, and only the button there adds it. */
