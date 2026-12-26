@@ -311,7 +311,7 @@ function createLiveLoop(deps = {}) {
      */
     const rowMark = async (call, el, pt, focused) => {
       try {
-        const menu = !!el && /menu item/.test(el.kind); const key = !pt && ['key', 'type'].includes(call.name); if (!pt && !key) return null; const s = await appSnapshot(); if (!s) return null; const front = frontWindow(s);
+        const menu = !!el && /menu item/.test(el.kind); const key = !pt && ['key', 'type'].includes(call.name); if (!pt && !key && !menu) return null; const s = await appSnapshot(); if (!s) return null; const front = frontWindow(s);
         const on = key ? (focused && focused.frame && focused.label && !/field|text ?area|combo|list|table|outline|web ?area|group|window/.test(focused.kind) ? focused : null) : menu ? null : el;
         if (on && on.frame && String(on.label || '').trim()) return { on, key, m: rows.mark(rows.ofWindow(s, on, front), whereOf(on)) };
         if (key || menu) return { key, focus: key && s.focus ? `${s.focus.kind} ${s.focus.label}` : '', behind: r.row && s.app && s.app.pid === r.row.pid ? r.row : null, menu };

@@ -7,10 +7,10 @@ const NAMES = ['Anna', 'Bob', 'Carl'];
 const lay = (l, { label = 'Delete', extra = [], grid = false } = {}) => [...l.flatMap((n, i) => { const [name, ...more] = [].concat(n); return grid ? [words(name, 100, { x: 100 + i * 200, w: 150 }), press(label, 200, { x: 100 + i * 200, w: 120, of: name })]
   : [words(name, 100 + i * 40, { x: 100, w: 150 }), ...more.map((t, k) => words(t, 100 + i * 40, { x: 260 + k * 120, w: 110 })), press(label, 98 + i * 40, { x: 700, w: 80, h: 24, of: name })]; }), ...extra];
 /** One step on such a list. `then` changes the list (or does something else) while the loop waits for its three seconds, 1.5 s after they began. What was pressed is told by its row. */
-async function step({ list = NAMES, then = null, task = 'tidy up this page', act, more = {}, deps = {}, before = null }) {
+async function step({ list = NAMES, then = null, task = 'tidy up this page', act, more = {}, deps = {}, before = null, also = {} }) {
   const did = []; let since = 0; let over = false; const own = (l) => lay(l, more).map((t) => (t.of ? { ...t, after: () => did.push(t.of) } : t)); const put = (l) => { pc.shop.things.splice(0, pc.shop.things.length, ...own(l)); pc.frame++; };
   const onSleep = (_, t) => { const waits = pc.events.some((e) => e.kind === 'confirm_pill'); if (!then || over || !waits) return; since = since || t; if (t - since < 1500) return; over = true; if (typeof then === 'function') then(pc); else put(then); };
-  const pc = shop({ frame: '', form: [], page: lay(list, more), deps, onSleep }); pc.put = put; pc.did = did; pc.shop.things.forEach((t) => { if (t.of) t.after = () => did.push(t.of); });
+  const pc = shop({ frame: '', form: [], page: lay(list, more), deps, onSleep, also }); pc.put = put; pc.did = did; pc.shop.things.forEach((t) => { if (t.of) t.after = () => did.push(t.of); });
   await pc.begin(task); if (before) await before(pc); const r = await act(pc); await pc.end(); return { r, did, pc, pills: pc.events.filter((e) => e.kind === 'confirm_pill').length };
 }
 const click = (i, o = {}) => (pc) => pc.do('click', { x: 740, y: 110 + i * 40, target: 'Delete', ...o });
@@ -54,4 +54,9 @@ test('in a menu that belongs to a row: the entry is chosen only while that row i
   const entry = (pc) => ({ role: 'AXMenuItem', title: 'Delete', x: 300, y: 300, w: 120, h: 20, after: () => pc.did.push('menu') }); const o = { more: { label: 'Open' }, before: async (pc) => { await pc.do('click', { x: 150, y: 110 + 40, button: 'right', target: 'Bob' }); pc.did.length = 0; pc.shop.things.push(entry(pc)); }, act: (pc) => pc.do('click', { x: 360, y: 310, target: 'Delete' }) };
   const a = await step({ ...o, then: (pc) => { const m = pc.shop.things.pop(); pc.put(['New', ...NAMES]); pc.shop.things.push(m); } }); assert.strictEqual(a.pills, 1); assert.deepStrictEqual(a.did, []); assert.ok(a.r.stale); assert.match(a.r.reason, /row/);
   const b = await step(o); assert.deepStrictEqual(b.did, ['menu']);
+});
+
+test('an entry of a menu that is chosen by its name has no place of its own on the screen: its row counts all the same', async () => {
+  let lies = false; const also = { menus: async () => ({ items: lies ? [{ title: 'Delete', x: 0, y: 0, w: 0, h: 0, enabled: true, bar: false, beside: true }] : [] }) }; const o = { also, more: { label: 'Open' }, before: async (pc) => { await pc.do('click', { x: 150, y: 150, button: 'right', target: 'Bob' }); pc.did.length = 0; lies = true; }, act: (pc) => pc.do('click', { name: 'Delete' }) };
+  const n = (x) => x.pc.calls.filter((c) => c[0] === 'click' && c[1].menu).length; const a = await step({ ...o, then: ['New', ...NAMES] }); assert.strictEqual(a.pills, 1); assert.strictEqual(n(a), 0); assert.match(a.r.reason, /row/); lies = false; const b = await step(o); assert.strictEqual(n(b), 1);
 });
