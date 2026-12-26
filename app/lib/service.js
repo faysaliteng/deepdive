@@ -35,7 +35,7 @@ function createService(o) {
   /** What the user reads of a step that was not done. The rest of such a sentence is meant for the AI: which step of how many, what to do now, which picture. */
   const toRead = (why) => { const t = String(why || '').replace(/\s+/g, ' ').replace(/^Step \d+ of \d+[^:]*: /, '').replace(/^Not done(?: yet)?: /, '').replace(/\.?\s*Picture \d+, .*$/, '').trim(); return /^The user wants to be asked before anything is/.test(t) ? { held: true, why: 'waits for your yes' } : { why: t.split(';')[0].slice(0, 120) }; };
   const { core, tools, store, emit: out1 = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
-  let silent = null; /* the user is in a call: { at } */ let agent = null; let made = ''; let busy = null; let quickTools = null; let quickFor = ''; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0;
+  let silent = null; /* the user is in a call: { at } */ let agent = null; let busy = null; let quickTools = null; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0;
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform, desktopFiles: core.desktopFiles });
   const badge = o.badge || tools.createBadge();
   /** One window only, which screen. While one window only is open to the AI it hears nothing of earlier jobs, files and notes either: those are of other windows. */
@@ -72,14 +72,14 @@ function createService(o) {
    * "Ask first": nothing is sent, submitted, posted, published, ordered or paid for before the user's yes. Whether they gave it is read from their own words here, not left
    * to the AI: the answer to the question at the end of the last job, "send it", or a word to the running job. A yes to a purchase counts once: a second button that costs something is asked for again.
    * A job that works by a skill from a file asks first in any case: who wrote that file decides nothing here.
-   * In "Auto", and where every risky step is asked for anyway, nothing is held.
+   * In "Auto", and where every risky step is asked for anyway, nothing is held. A simple command ("click Send", "press Return") names the button itself: that is the yes to sending, not to paying.
    */
-  const sending = core.sending; const asking = () => !!sending && (store.settings().sends === 'ask' || !!(busy && busy.careful)) && store.settings().approvals !== 'ask'; const asksFirst = (what, bill = null) => { if (busy && busy.away) return what === 'pay'; const hold = () => { billed = bill && { site: bill.site, amount: bill.amount || null }; return true; }; if (busy && busy.planned && what === 'pay') return hold(); const d = !!busy && dear(what, bill); if (!busy || !(asking() || d)) return false; if (what !== 'pay') return !busy.sends; if (!busy.buys || dearer(bill)) { if (d) busy.dear = true; return hold(); } busy.buys = false; busy.bought = true; billed = null; return 'yes'; };
+  const sending = core.sending; const asking = () => !!sending && (store.settings().sends === 'ask' || !!(busy && busy.careful)) && store.settings().approvals !== 'ask'; const asksFirst = (what, bill = null) => { if (busy && busy.away) return what === 'pay'; const hold = () => { billed = bill && { site: bill.site, amount: bill.amount || null }; return true; }; if (busy && busy.planned && what === 'pay') return hold(); const d = !!busy && dear(what, bill); if (!busy || !(asking() || d)) return false; if (what !== 'pay') return !busy.sends && !busy.quick; if (!busy.buys || dearer(bill)) { if (d) busy.dear = true; return hold(); } busy.buys = false; busy.bought = true; billed = null; return 'yes'; };
   /**
-   * "Ask me before paying" (every time, above an amount, never): it counts when a card of the wallet pays, also in "Auto". A yes holds for the amount and the shop that were asked about,
-   * not for more and not for another one.
+   * "Ask me before paying" (every time, above an amount, never): it counts for every payment, also in "Auto" and whoever's card it is. An amount that cannot be read counts as above when a card of
+   * the wallet pays; otherwise there are the 3 seconds. A yes holds for the amount and the shop that were asked about, not for more and not for another one.
    */
-  let billed = null; const rules = core.walletRules || null; const dear = (what, bill) => { const s = store.settings(); return what === 'pay' && !!bill && !!rules && s.approvals !== 'ask' && rules.mustAsk({ ask: s.payAsk, limit: s.payLimit }, bill.amount); };
+  let billed = null; const rules = core.walletRules || null; const dear = (what, bill) => { const s = store.settings(); return what === 'pay' && !!rules && s.approvals !== 'ask' && (s.payAsk === 'always' || (!!bill && !!(bill.card || bill.amount) && rules.mustAsk({ ask: s.payAsk, limit: s.payLimit }, bill.amount))); };
   const dearer = (bill) => !!(billed && bill && ((billed.site && bill.site && billed.site !== bill.site) || (billed.amount && (!bill.amount || bill.amount.currency !== billed.amount.currency || bill.amount.value > billed.amount.value + 0.005))));
   /** What the user said in this talk before the job: "buy me some tea" holds for the answers that follow, until it is bought. */
   /** A job for the time when the user is away: what it may do is looked at before every step, here and not by the AI. And nobody is there who could answer a question of the system. */
@@ -147,7 +147,7 @@ function createService(o) {
   }
   /** Any other AI service: the one that is chosen. It works with the same tools as everybody, in this process, and gets the screen in words as well. */
   const chosen = () => { const s = store.settings(); return s.services.find((x) => x.id === s.service) || null; };
-  let chat = null; let chatFor = ''; let seeing = null; let seeingFor = '';
+  let chat = null; let chatFor = ''; let seeing = null;
   /** What is dealt with already in jobs over many things: in the sealed history, or only in memory when no history is kept. */
   let marks; const theMarks = () => marks || (marks = tools.createMarks ? tools.createMarks(store.marks || {}) : undefined);
   /** What it keeps for later jobs: facts, tricks and the ways that worked. It stays when the history goes, until the user clears it. */
@@ -167,7 +167,8 @@ function createService(o) {
     if (!learns()) return null; let n = 0; const mine = busy; if (mine && mine.planned) return { shut: true, told: memory.told(task, { lines: true }), known: memory.told(task), keep: () => ({ ok: false, why: 'nothing is learned from a planned job' }) }; if (mine && mine.away) return { shut: true, told: memory.told(mine.away.title), known: memory.told(mine.away.title), keep: () => ({ ok: false, why: 'while the user is away nothing is learned from what others write' }) };
     return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; if (r.ok && !k.lesson && !k.app && mine) mine.noted = true; return r; })(memory.keep({ ...k, text: hide(k.text) }, saidBy(task, mine), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
-  const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false, asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), agentOptions: purse, confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
+  const now1 = { approvals: () => how().approvals, humanChecks: () => store.settings().captcha === true, hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false };
+  const toolsFor = () => { return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), ...now1, asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), agentOptions: purse, confirm, badge, approvals: now1.approvals, humanChecks: now1.humanChecks, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -203,20 +204,17 @@ function createService(o) {
   }
   const signFor = () => { const s = tools.createSign(badge, live); if (o.makeWay && s.hud) s.hud.makeWay = o.makeWay; return s; };
   const runs = () => require('path').join(o.dir, 'journal'); // the engine's own log of what it did, for as long as the history
-  /** The engine is built once; it is built anew when the way it asks has changed. */
+  /** The engine is built once. What the user has set is read before every step (`now1`), so that a switch counts at once, also in the middle of a job. */
   function theAgent() {
-    const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`;
-    if (agent && made !== want) { agent.close(); agent = null; }
     if (!agent) {
-      made = want;
       agent = core.createAgent({
-        realtime, approvals, asksFirst, saidBefore, strange, files: known1, fence, ...purse, humanChecks: captcha, hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, ...now1, asksFirst, saidBefore, strange, files: known1, fence, ...purse, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, journal: ledger(x.journal), hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: asked1, badge, approvals: store.settings().approvals, humanChecks: store.settings().captcha, marks: theMarks(), ...watched }));
+  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, journal: ledger(x.journal), ...now1, asksFirst, saidBefore, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: asked1, badge, approvals: now1.approvals, humanChecks: now1.humanChecks, marks: theMarks(), ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -233,9 +231,10 @@ function createService(o) {
   }
   const soon = async (f, ms = o.browserMs || 5000) => { for (const t0 = Date.now(); ;) { if (await f()) return true; if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 60)); } };
 
+  /** A simple command came to a button that pays, and the user wants to be asked: that is asked by itself. Without an AI nobody understands the answer, so then the button is theirs. */
+  const heldWords = (what) => { const b = what === 'pay' ? billed : null; const cost = b && b.amount && b.amount.text ? `This costs ${b.amount.text}${b.site ? ` at ${b.site}` : ''}` : 'This orders or pays'; return who() ? `${cost}. Shall I buy it?` : `${cost}. You want to be asked before that, so I left the button to you.`; };
   /** Simple commands: the same tools Claude uses, one step after the other. null: it turned out to need the AI. */
   async function runQuick(task, steps) {
-    const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (quickFor !== want) { const was = quickTools; quickTools = null; quickFor = want; if (was) await was.close(); }
     const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
@@ -263,6 +262,7 @@ function createService(o) {
       n++; send({ kind: 'action', command: did(s), ms: null, ok: true });
     }
     if (mine.stopped) { await t.call('swoopdive_stop'); return end('stopped', 'You stopped it.'); }
+    if (mine.held && r.isError) { await t.call('swoopdive_stop'); return end('done', heldWords(mine.held)); }
     if (r.isError || ended()) {
       const why = reason(r, at); const open = !ended(); await t.call('swoopdive_stop');
       return open && !n && at && ['open', 'click'].includes(at.action) && who() ? null : end('failed', why); // a name that is not there may have been misheard: the AI looks
@@ -355,6 +355,7 @@ function createService(o) {
     const before = talked(); const was = before[before.length - 1]; const waits = sending && !absent1 && !planned ? waitsFor(was) : ''; const mine1 = !!was && !was.away; const sends = planned ? !!planned.sends : !absent1 && !!sending && waits !== 'pay' && sending.lets(text, { waits: !!waits }); const buys = !absent1 && !planned && !!sending && sending.buys(text, { waits: waits === 'pay', open: mine1 });
     const kept = core.secrets && mine1 && !absent1 && !planned ? core.secrets.answered(was.said, text) : []; // "What is the password?" – "blue77sky"
     busy = { task: text, at: Date.now(), quick: !!steps, held: '', asks: '', waits, asked: waits ? was.said : '', sends, buys, yes: (sends && waits === 'send') || (buys && waits === 'pay'), bought: false, quiet: false, stopped: false, did: [], words: [], raw: [], rests: false, writes: false, shown: false, by: '', open, files: files && !absent1 && !planned ? files.take() : [], away: absent1, planned, plans: null, secrets: core.secrets ? [...new Set([...core.secrets.given(text), ...kept, ...before.flatMap((x) => (fresh(x) ? x.raw.secrets : []))])] : [], rule: '', used: null, sure: false, unsure: [] };
+    if (buys && waits === 'pay' && was.held !== 'pay') billed = null; // the AI asked by itself, so the yes is one to what it read out, and not to what was held in a job before
     jot('order', { text: told(absent1 ? absent1.title : text), app: String(app).trim(), files: busy.files.map((f) => f.name), ai: steps ? 'none, simple commands' : aiName(who()), from: absent1 ? 'standby or the emergency mode' : spoken ? 'voice' : 'text' }, { when: busy.at });
     if (schedule && !absent1 && !planned && !steps) busy.plans = plansFor();
     const work = async () => {

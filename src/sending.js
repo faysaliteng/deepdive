@@ -33,19 +33,27 @@ const toCheckout = (label, app) => WAY.test(String(label || '').trim()) && !/che
 /** Words about buying or paying, or a price: in a question of ours, or in what the user says. */
 const COSTS = /[$€£¥₹৳₽₩₺]\s?\d|\d\s?(?:[$€£¥₹৳₽₩₺]|(?:usd|eur|inr|bdt|rs|rupees?|euros?|dollars?|pounds?|taka)\b)|\b(?:buy|pay|purchase|order|book)\b|(?<!\p{L})(?:kauf\w*|bestell\w*|bezahl\w*|zahl(?:e|en|t)|achet\w*|ach[eè]t\w*|pay(?:er|ez|e)|command(?:e|er|ez)|compr\w*|pag(?:a|ar|ue|o|are)|acquist\w*|ordin\w*|koop|kopen|betal\w*|kup\w*|zapła\w*|zamów\w*|куп\w*|оплат\w*|закаж\w*|заказ\w*|satın|öde\w*|sipariş)(?!\p{L})|खरीद|ख़रीद|ऑर्डर|भुगतान|पेमेंट|रुपये|रुपए|কিন|কেন|অর্ডার|পেমেন্ট|টাকা|شراء|اشتر|ادفع|دفع|买|購|付款|支付|下单|買|払|注文|사\s?줘|구매|결제|주문/iu;
 
+/** "Pay with card": a way to pay that is chosen, not the button that pays. */
+const WITH = /(?<!\p{L})(?:with|by|in|via|using|mit|per|auf|avec|par|en|con|com|met|op|z|kart\p{L}*|card|invoice|rechnung)(?!\p{L})/iu;
+/** Return in a field of a page presses the button of its form: the first one that comes after the field. Is that the one that pays? */
+function formPays(view, focused, pays) {
+  if (!view || !focused || !focused.frame || !/field|combo/.test(focused.kind || '') || FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return false; const all = (view.elements || []).filter((e) => e && e.page && e.frame); const f = focused.frame;
+  const i = all.findIndex((e) => Math.abs(e.frame.x - f.x) <= 3 && Math.abs(e.frame.y - f.y) <= 3 && /field|combo/.test(e.kind || '')); const b = i < 0 ? null : all.slice(i + 1).find((e) => /^button$/.test(e.kind || '') && e.enabled !== false); return !!b && pays(b);
+}
 /**
  * Does this step let something go out? 'send', 'pay' or ''. `verdict` is what the rules of gate.js say about it.
  * A button or a link that says so with a few words; ⌘↩ and Return where they send. Return in a page's form is left to the AI: it also adds a line to a list.
  */
-function goesOut({ command, element = null, app = null, focused = null, verdict = {} } = {}) {
+function goesOut({ command, element = null, app = null, focused = null, verdict = {}, view = null } = {}) {
   const cmd = String((command && command.cmd) || ''); const combo = String((command && command.combo) || '').toLowerCase().replace(/\s+/g, '');
   const says = (e) => { const t = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/\([^)]*\)/g, ' ').trim(); return !!t && t.split(/\s+/).length <= 5 && !STARTS.test(t) && GOES.test(t) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
-  const pays = (e) => { const t = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[$€£¥₹৳₽₩₺]?\s?\d[\d.,]*\s?(?:[$€£¥₹৳₽₩₺]|usd|eur|inr)?/gi, ' ').trim(); return !!t && t.split(/\s+/).length <= 6 && PAYS.test(t) && !NO_PAY.test(t) && !CHOICE.test(`${e.kind || ''} ${e.role || ''}`) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
+  const pays = (e) => { const t = String((e && e.label) || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[$€£¥₹৳₽₩₺]?\s?\d[\d.,]*\s?(?:[$€£¥₹৳₽₩₺]|usd|eur|inr)?/gi, ' ').trim(); return !!t && t.split(/\s+/).length <= 6 && PAYS.test(t) && !NO_PAY.test(t) && (!CHOICE.test(`${e.kind || ''} ${e.role || ''}`) || (/^(?:static )?text$/.test(e.kind || '') && t.split(/\s+/).length <= 3 && !WITH.test(t))) && !FIELD.test(`${e.kind || ''} ${e.role || ''}`); };
   const kind = (e) => (pays(e) ? 'pay' : says(e) ? 'send' : '');
   if (['click', 'double', 'press'].includes(cmd)) return kind(element) || (verdict.rule === 'dialog' && verdict.category === 'pay' ? 'pay' : '');
+  if (cmd === 'type' && /\n/.test(String(command.text || '')) && formPays(view, focused, pays)) return 'pay';
   if (cmd === 'type') return /\n/.test(String(command.text || '')) && ['newline-sends', 'chat-return'].includes(verdict.rule) && !MAILS.test(String((app && (app.name || app.bundleId)) || '')) ? 'send' : '';
   if (cmd !== 'key') return ''; if (HARD.test(combo)) return verdict.category === 'send' ? 'send' : ''; if (combo === 'space') return kind(focused); if (!RETURN.test(combo)) return '';
-  if (kind(focused)) return kind(focused); if (focused && FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; if (verdict.rule === 'browser-return' && isCheckoutPage(app)) return 'pay'; // the page's form goes off with it
+  if (kind(focused)) return kind(focused); if (focused && FIND.test(`${focused.kind || ''} ${focused.label || ''} ${focused.placeholder || ''}`)) return ''; if ((verdict.rule === 'browser-return' && isCheckoutPage(app)) || formPays(view, focused, pays)) return 'pay'; // the page's form goes off with it
   return verdict.rule === 'chat-return' || (verdict.rule === 'return-sends' && isChatApp(app) && !MAILS.test(String((app && (app.name || app.bundleId)) || ''))) ? 'send' : '';
 }
 

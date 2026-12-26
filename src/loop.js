@@ -284,6 +284,15 @@ function createLoop(deps = {}) {
     return sameApp(fa, app) || (run.pin && sameApp(fa, run.pin));
   }
 
+  const solves = () => (typeof humanChecks === 'function' ? humanChecks() : humanChecks) === true;
+  /** Does it press a check that a person is there ("I am not a robot"), by its id, its place, its words or the keyboard? That is the user's part (human-check.js). */
+  function pressesCheck(c, el, focused, snapshot) {
+    const at = (e) => (e && e.frame && e.frame.w > 0 ? { x: e.frame.x + e.frame.w / 2, y: e.frame.y + e.frame.h / 2 } : null); const pixel = !el && Number.isFinite(c.x) && Number.isFinite(c.y);
+    if (['press', 'click', 'double', 'right'].includes(c.cmd)) return gate.onCheck({ element: el || (pixel ? gate.elementAt(snapshot ? snapshot.elements : [], c.x, c.y) : null), meant: el, said: [c.label, c.target].filter((t) => typeof t === 'string'), points: [pixel ? { x: c.x, y: c.y } : at(el)], view: snapshot });
+    if (c.cmd === 'type' || (c.cmd === 'key' && /^(?:shift\+)?(?:return|enter|space)$/i.test(String(c.combo || '').replace(/\s+/g, '')))) { const f = el || focused; return f ? gate.onCheck({ element: f, points: [at(f)], view: snapshot }) : c.cmd === 'key' && !!snapshot && snapshot.focusKnown === false && gate.anyCheck(snapshot); }
+    return false;
+  }
+
   /** Run one parsed command. Returns a feedback line for the planner. */
   async function execute(run, c, view) {
     const snapshot = view.snapshot;
@@ -315,7 +324,7 @@ function createLoop(deps = {}) {
     if (obsToCmdMs != null) run.timing.obsToCmd.push(obsToCmdMs);
     if (queueMs != null) run.timing.queue.push(queueMs);
     // The gate rules first (and, behind them, the two-tier judge). Nothing below runs without its verdict.
-    const input = { command: c, element: el, app, focused, request: run.task, screenText: view.text, elements: snapshot ? snapshot.elements : [], focusKnown: snapshot ? snapshot.focusKnown : null, humanChecks };
+    const input = { command: c, element: el, app, focused, request: run.task, screenText: view.text, elements: snapshot ? snapshot.elements : [], focusKnown: snapshot ? snapshot.focusKnown : null, humanChecks: solves(), inCheck: !solves() && pressesCheck(c, el, focused, snapshot) };
     const verdict = judge ? await judge.judge(input) : { ...gate.decide(input), tier: 'rules' };
     if (c.cmd === 'type' && !verdict.page && /^(secure-field|captcha-or-code)$/.test(verdict.rule)) c.secret = true; // typed, and written down nowhere
     run.timing.judge.push(now() - tj);
@@ -560,7 +569,7 @@ function createLoop(deps = {}) {
         if (unchanged) r.timing.unchanged++;
         lastViewText = view.text; lastViewApp = appKey;
         const steer = r.steer.splice(0);
-        const messages = buildMessages({ humanChecks, task: r.task, view: view.text, feedback, history, image: view.image ? view.image.dataUrl : null, app: view.surface === 'web' ? `${view.snapshot.app.title || ''} ${view.snapshot.app.url || ''}`.trim() : (view.snapshot.app && view.snapshot.app.name) || app, mode: r.mode, maxCommands, chain: !!prof.chain, unchanged, surface: view.surface || r.surface, steer });
+        const messages = buildMessages({ humanChecks: solves(), task: r.task, view: view.text, feedback, history, image: view.image ? view.image.dataUrl : null, app: view.surface === 'web' ? `${view.snapshot.app.title || ''} ${view.snapshot.app.url || ''}`.trim() : (view.snapshot.app && view.snapshot.app.name) || app, mode: r.mode, maxCommands, chain: !!prof.chain, unchanged, surface: view.surface || r.surface, steer });
         // The model tier: Fast asks the small model first for every step, Balanced for routine continuation
         // steps; a tier that yields nothing usable is escalated to the main model in the same turn.
         const routine = prof.fastTier === 'always' || (prof.fastTier === 'routine' && isRoutineTurn({ turn: r.turns, feedback, sameApp: appKey === (r.lastAppKey || appKey), interrupted: r.interrupts > (r.lastInterrupts || 0) }));
