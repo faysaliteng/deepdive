@@ -55,4 +55,4 @@ async function wave() {
 app.dock && app.dock.hide(); app.on('window-all-closed', () => {});
 app.whenReady().then(async () => { const found = []; let seen = null; try {
   const jobs = []; for (const lang of process.env.TONGUE ? [process.env.TONGUE] : Object.keys(WORDS)) for (const [name, x] of Object.entries(states(WORDS[lang]))) if (!process.env.ONLY || name.includes(process.env.ONLY)) for (const size of [60, 80, 100, 120, 140]) for (const left of [true, false]) for (const up of [true, false]) jobs.push({ lang, name, x, size, left, up });
-  seen = await wave(); await Promise.all(Array.from({ length: 6 }, () => through(jobs, found))); } catch (e) { console.log(`FAILED ${e.stack}`); } console.log(`MEASURED ${JSON.stringify({ list: found, wave: seen })}`); app.exit(0); });
+  seen = await wave(); await Promise.all(Array.from({ length: 6 }, () => through(jobs, found))); } catch (e) { console.log(`FAILED ${e.stack}`); } process.stdout.write(`\nMEASURED ${JSON.stringify({ list: found, wave: seen })}\n`, () => app.exit(0)); }); // out only when all of it is written: a long list was cut at the end of a pipe
