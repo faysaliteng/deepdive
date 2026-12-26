@@ -1124,6 +1124,8 @@ API key is needed. This is one picture per step, not the live stream described b
   characters, keeps it in your Mac's Keychain (on Windows, sealed for your user), and types it again only on the site it was made for, over https. Claude gives the
   order and never sees that password. What the browser has filled in is used too. When Safari then asks whether
   to save the password itself, SwoopDive answers "Not Now"; when the question comes late, the AI may answer it, or it is left to you.
+- **Letters stay in their window.** Before every stroke SwoopDive looks whether the window in front and the field with the keyboard are still the ones it began in. When another window comes up by itself, it stops, goes back, and types what is
+  missing; when you were the one who changed the window, or a stop came, it ends there. A password goes only into a field for passwords. The last few letters can already be on their way when a window opens; it sees on a Mac how many did not arrive, and types them again.
 - **One-time codes.** SwoopDive types one-time and verification codes itself. When you use it from Claude, card numbers stay yours to type; [in the app](#calls-messages-and-shopping) it types them, from [the wallet](#the-wallet) or as you say them. The wallet is not open to other programs: over MCP there is no word of it.
 - These rules read words and labels. They cannot know every button, so watch it when something matters.
 - `swoopdive mcp --ask` brings back a dialog for each app and each risky step.
