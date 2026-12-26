@@ -39,10 +39,13 @@ pub fn traces() -> bool { static T: OnceLock<bool> = OnceLock::new(); *T.get_or_
 /// This program with a script of the engine in front (`… bin/swoopdive.js mcp`), as Electron does it with ELECTRON_RUN_AS_NODE: no window, no Dock, the words go to whoever started it.
 fn script() -> Option<String> { let a = std::env::args().nth(1)?; (a.ends_with(".js") && std::env::var_os("ELECTRON_RUN_AS_NODE").is_some()).then_some(a) }
 
+/// From source, as `electron <file.js>` does it: the pages that measure for the tests (test/…-page.js) are programs of their own. Never in a built app.
+fn page_of_a_test() -> Option<String> { let a = std::env::args().nth(1)?; (!place().packaged && script().is_none() && a.ends_with(".js")).then_some(a) }
+
 fn hello() -> Value {
     let p = place(); let env: HashMap<String, String> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect(); let at = |r: tauri::Result<PathBuf>| r.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); let paths = host::app().path(); let s = |p: &Path| p.to_string_lossy().trim_end_matches(['/', '\\']).trim_start_matches(r"\\?\").to_string();
-    let data = paths.data_dir().map(|d| d.join("SwoopDive")).unwrap_or_default(); let mut v = json!({
-        "platform": if cfg!(target_os = "macos") { "darwin" } else if cfg!(windows) { "win32" } else { "linux" }, "arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" }, "pid": std::process::id(), "argv": std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>(), "exe": std::env::current_exe().map(|e| s(&e)).unwrap_or_default(), "script": script(),
+    let own = if p.packaged { None } else { std::env::args().find_map(|a| a.strip_prefix("--user-data-dir=").map(PathBuf::from)) }; let data = own.unwrap_or_else(|| paths.data_dir().map(|d| d.join("SwoopDive")).unwrap_or_default()); let mut v = json!({
+        "platform": if cfg!(target_os = "macos") { "darwin" } else if cfg!(windows) { "win32" } else { "linux" }, "arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" }, "pid": std::process::id(), "argv": std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>(), "exe": std::env::current_exe().map(|e| s(&e)).unwrap_or_default(), "script": script(), "main": page_of_a_test(),
         "resources": s(&p.resources), "root": s(&p.root), "packaged": p.packaged, "version": version(), "env": env, "cwd": std::env::current_dir().map(|d| s(&d)).unwrap_or_else(|_| "/".into()), "home": at(paths.home_dir()), "tmp": s(&std::env::temp_dir()), "appData": at(paths.data_dir()), "userData": s(&data), "documents": at(paths.document_dir()), "downloads": at(paths.download_dir()), "desktop": at(paths.desktop_dir()), "logs": s(&data.join("logs")),
         "cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1), "cpu": "", "memory": 0, "host": "", "user": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).unwrap_or_default(), "tty": std::io::IsTerminal::is_terminal(&std::io::stdin()), "locale": "en-US", "languages": ["en-US"], "system": "", "release": "",
     });
