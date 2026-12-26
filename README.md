@@ -1161,8 +1161,8 @@ the app's menu, so that yours is never touched.
   fields, checks which app and window are in front, and checks numbers in the final answer against the screen.
 - **The prompt is the permission; safety is in code.** A gate decides locally before every click, keystroke and key combo:
   it pauses 3 seconds before deleting for good what the prompt never named and before paying, and pays only if the prompt spoke of it,
-  keeps what is typed into a password or code field out of every log, and refuses destructive shell lines. If the host supplies a judge (a small
-  fast model, then the main model), it runs alongside, and its refusal stops the run; a step already made stays made.
+  keeps what is typed into a password or code field out of every log, and pauses the same 3 seconds before a destructive shell line that was not ordered. If the host supplies a judge (a small
+  fast model, then the main model), it runs alongside; a doubt of it is shown and logged, and the job goes on.
   `approvals: 'ask'` asks per app and per risky step instead. A fail-closed audit hook refuses the action when the ledger
   cannot be written.
 - **The user owns the input.** Their click or key [in its way](#its-own-pointer) pauses the agent at once, queued commands are
