@@ -1,0 +1,11 @@
+'use strict';
+/** The first thing in the hidden page: the names a Node program finds around it, then the app itself, or one part of it, or the tools for another program. */
+const node = require('./node'); const { process, Buffer, fetch, bridge, modules, hello } = node; const { clock, oops } = bridge; const g = globalThis;
+const put = (k, v) => Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: false }); put('global', g); put('process', process); put('Buffer', Buffer); put('fetch', fetch); for (const k of Object.keys(clock)) put(k, clock[k]);
+const line = (to) => (...a) => { bridge.now('app.out', { to }, bridge.enc.encode(`${modules.util.format(...a)}\n`)); }; put('console', { log: line(1), info: line(1), debug: line(1), warn: line(2), error: line(2), trace: line(2), table: line(1), time() {}, timeEnd() {} });
+bridge.on('!', (e) => { if (e && e.over) return; if (process.listenerCount('uncaughtException')) process.emit('uncaughtException', e); else bridge.go('app.log', { text: `engine: ${(e && e.stack && `${e}\n${e.stack}`) || e}` }).catch(() => {}); }); self.addEventListener('unhandledrejection', (e) => { e.preventDefault(); oops(e.reason); }); self.addEventListener('error', (e) => { e.preventDefault(); oops(e.error || e.message); });
+const builtin = (n) => { const m = n.replace(/^node:/, ''); if (m === 'electron') return require('./electron'); if (m === 'pngjs') return require('./png'); if (Object.prototype.hasOwnProperty.call(modules, m)) return modules[m]; return null; };
+module.exports = { builtin, run(load) {
+  if (self.location.search === '?part') { self.onmessage = ({ data }) => { const port = { postMessage: (m) => self.postMessage({ m }), on() {}, once() {} }; Object.assign(modules.worker_threads, { isMainThread: false, parentPort: port, workerData: data.workerData }); try { load(data.file); self.postMessage({ over: true }); } catch (e) { self.postMessage({ over: true, error: String((e && e.message) || e) }); } }; return; }
+  bridge.listen().catch(oops); try { if (hello.script) { process.argv.splice(1, 1, hello.script); load(hello.script); } else load(modules.path.join(hello.root, 'app', 'main.js')); } catch (e) { oops(e); if (hello.script) process.exit(1); }
+} };

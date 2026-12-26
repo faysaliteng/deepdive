@@ -1,0 +1,108 @@
+//! macOS: what Tauri does not do, or not the way this app needs it. The floating bar is a panel that takes the keyboard without bringing the app to the front, as in Electron.
+use crate::hub;
+use crate::host::{bad, on_main};
+use crate::wire::{num, text, yes, Answer, Fault};
+use block2::RcBlock;
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, Bool};
+use objc2::{class, define_class, msg_send, ClassType, MainThreadMarker, MainThreadOnly};
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEvent, NSPanel, NSPasteboard, NSPasteboardTypeString, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace};
+use objc2_foundation::{ns_string, NSObjectProtocol, NSArray, NSDistributedNotificationCenter, NSLocale, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize, NSString, NSURL};
+use serde_json::{json, Value};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{AppHandle, Manager, WebviewWindow};
+
+static KEYS: AtomicBool = AtomicBool::new(false); // may the floating window have the keyboard
+define_class!(
+    #[unsafe(super(NSPanel))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "SwoopDivePanel"]
+    struct Panel;
+    impl Panel {
+        #[unsafe(method(canBecomeKeyWindow))] fn key(&self) -> bool { KEYS.load(Ordering::SeqCst) }
+        #[unsafe(method(canBecomeMainWindow))] fn main(&self) -> bool { false }
+    }
+);
+fn ns(w: &WebviewWindow) -> Result<Retained<NSWindow>, Fault> { let p = w.ns_window().map_err(bad)? as *mut NSWindow; unsafe { Retained::retain(p) }.ok_or_else(|| bad("the window is gone")) }
+fn mark() -> MainThreadMarker { MainThreadMarker::new().expect("main thread") }
+/// Electron counts from the upper edge of the first screen, macOS from its lower one.
+fn high() -> f64 { NSScreen::screens(mark()).firstObject().map(|s| s.frame().size.height).unwrap_or(0.0) }
+
+pub fn float(w: &WebviewWindow) {
+    let Ok(n) = ns(w) else { return }; unsafe { objc2::ffi::object_setClass(Retained::as_ptr(&n) as *mut AnyObject, Panel::class()); } // smaller than the class it was made as, so nothing of it lies outside
+    n.setStyleMask(n.styleMask() | NSWindowStyleMask::NonactivatingPanel); n.setHidesOnDeactivate(false); n.setMovableByWindowBackground(false); let _: () = unsafe { msg_send![&*n, setFloatingPanel: true] }; let _: () = unsafe { msg_send![&*n, setBecomesKeyOnlyIfNeeded: false] }; n.setLevel(101);
+}
+pub fn made(_: &WebviewWindow, _: &Value) {}
+pub fn state(w: &WebviewWindow) -> Value { let Ok(n) = ns(w) else { return json!({}) }; let f = n.frame(); json!({ "x": f.origin.x.round(), "y": (high() - f.origin.y - f.size.height).round(), "width": f.size.width.round(), "height": f.size.height.round(), "visible": n.isVisible(), "minimized": n.isMiniaturized(), "focused": n.isKeyWindow() }) }
+pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
+    let n = ns(w)?; let on = yes(a, "on"); let app = NSApplication::sharedApplication(mark());
+    match what {
+        "show" => { if !crate::unseen() { n.makeKeyAndOrderFront(None); } } "showInactive" => { if !crate::unseen() { n.orderFrontRegardless(); } } "hide" => n.orderOut(None),
+        "focus" => { if crate::unseen() { return Ok(Value::Null); } if !n.isKindOfClass(NSPanel::class()) { #[allow(deprecated)] app.activateIgnoringOtherApps(true); } n.makeKeyAndOrderFront(None); if let Some(v) = n.contentView() { if let Some(web) = v.subviews().firstObject() { n.makeFirstResponder(Some(&web)); } } }
+        "bounds" => { let f = n.frame(); let (x, y) = (num(a, "x").unwrap_or(f.origin.x), num(a, "y").unwrap_or(high() - f.origin.y - f.size.height)); let (wide, tall) = (num(a, "width").unwrap_or(f.size.width), num(a, "height").unwrap_or(f.size.height)); n.setFrame_display(NSRect::new(NSPoint::new(x, high() - y - tall), NSSize::new(wide, tall)), true); }
+        "opacity" => n.setAlphaValue(num(a, "n").unwrap_or(1.0)), "focusable" => { KEYS.store(on, Ordering::SeqCst); if !on && n.isKeyWindow() { n.resignKeyWindow(); } } "through" => n.setIgnoresMouseEvents(on),
+        "top" => n.setLevel(if !on { 0 } else { match text(a, "level") { "pop-up-menu" => 101, "screen-saver" => 1000, "status" => 25, "modal-panel" => 8, _ => 3 } }),
+        "everywhere" => { let all = NSWindowCollectionBehavior::CanJoinAllSpaces; let full = NSWindowCollectionBehavior::FullScreenAuxiliary; let mut b = n.collectionBehavior(); if on { b |= all; if yes(a, "full") { b |= full; } } else { b &= !(all | full); } n.setCollectionBehavior(b); }
+        "handle" => return Ok(json!(n.windowNumber())), _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
+    } Ok(Value::Null)
+}
+/// What the page looks like, also while its window is not on the screen.
+pub fn picture(w: &WebviewWindow) -> Answer {
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+    w.with_webview(move |v| unsafe { let web = v.inner() as *mut AnyObject; let done = RcBlock::new(move |image: *mut AnyObject, _e: *mut AnyObject| { let mut out = vec![]; if !image.is_null() { let t: *mut AnyObject = msg_send![image, TIFFRepresentation]; let rep: *mut AnyObject = msg_send![class!(NSBitmapImageRep), imageRepWithData: t]; let empty: *mut AnyObject = msg_send![class!(NSDictionary), dictionary]; let png: *mut AnyObject = msg_send![rep, representationUsingType: 4usize, properties: empty]; if !png.is_null() { let n: usize = msg_send![png, length]; let p: *const u8 = msg_send![png, bytes]; out = std::slice::from_raw_parts(p, n).to_vec(); } } let _ = tx.send(out); }); let none: *mut AnyObject = std::ptr::null_mut(); let _: () = msg_send![web, takeSnapshotWithConfiguration: none, completionHandler: &*done]; }).map_err(bad)?;
+    let b = rx.recv_timeout(std::time::Duration::from_secs(10)).map_err(|_| Fault::new("ETIMEDOUT", "no picture"))?; let (w, h, px) = crate::data::read_png(&b)?; Ok((json!({ "width": w, "height": h }), px))
+}
+pub fn mouse() -> Answer { let p = NSEvent::mouseLocation(); static H: std::sync::Mutex<(f64, Option<std::time::Instant>)> = std::sync::Mutex::new((0.0, None)); let mut h = H.lock().unwrap(); if h.1.is_none_or(|t| t.elapsed().as_secs() >= 2) { *h = (on_main(|_| high())?, Some(std::time::Instant::now())); } Ok((json!({ "x": p.x, "y": h.0 - p.y }), vec![])) }
+pub fn image(op: &str, a: &Value, _body: &[u8]) -> Answer {
+    match op {
+        "thumb" => { let dir = std::env::temp_dir().join(format!("swoopdive-look-{}", crate::random(10))); std::fs::create_dir(&dir)?; let most = num(a, "width").unwrap_or(512.0).max(num(a, "height").unwrap_or(0.0)); let mut c = Command::new("/usr/bin/qlmanage").args(["-t", "-s", &format!("{most:.0}"), "-o"]).arg(&dir).arg(text(a, "p")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?; for _ in 0..600 { if c.try_wait()?.is_some() { break; } std::thread::sleep(std::time::Duration::from_millis(25)); } let _ = c.kill(); let _ = c.wait(); let made = std::fs::read_dir(&dir)?.flatten().find(|e| e.path().extension().is_some_and(|x| x == "png")).map(|e| std::fs::read(e.path())); let _ = std::fs::remove_dir_all(&dir); let (w, h, px) = crate::data::read_png(&made.ok_or_else(|| Fault::new("ENOENT", "no preview"))??)?; Ok((json!({ "width": w, "height": h }), px)) }
+        _ => Err(Fault::new("ENOSYS", format!("image.{op}"))),
+    }
+}
+pub fn open(what: &str) -> Answer { let s = Command::new("/usr/bin/open").arg(what).stderr(Stdio::null()).status()?; if s.success() { Ok((json!(true), vec![])) } else { Err(bad("it could not be opened")) } }
+pub fn reveal(p: &str) -> Answer { Command::new("/usr/bin/open").args(["-R", p]).spawn()?; Ok((Value::Null, vec![])) }
+/// The computer stays awake as long as this is kept; the system's own program looks after it and ends with us.
+pub struct Hold(Child); impl Drop for Hold { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+pub fn hold(screen: bool) -> Result<Hold, Fault> { Ok(Hold(Command::new("/usr/bin/caffeinate").args([if screen { "-di" } else { "-i" }, "-w", &std::process::id().to_string()]).stdin(Stdio::null()).spawn()?)) }
+
+#[link(name = "ApplicationServices", kind = "framework")] extern "C" { fn AXIsProcessTrustedWithOptions(o: *const AnyObject) -> Bool; fn CGPreflightScreenCaptureAccess() -> bool; fn CGRequestScreenCaptureAccess() -> bool; fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64; }
+#[link(name = "AVFoundation", kind = "framework")] extern "C" {}
+#[link(name = "ServiceManagement", kind = "framework")] extern "C" {}
+fn mic() -> &'static str { let s: isize = unsafe { msg_send![class!(AVCaptureDevice), authorizationStatusForMediaType: ns_string!("soun")] }; ["not-determined", "restricted", "denied", "granted"][s.clamp(0, 3) as usize] }
+/// The system asks the user; this waits for the answer, away from the main thread.
+pub fn ask(k: &str) -> Answer {
+    if k == "screen" { return Ok((json!(unsafe { CGRequestScreenCaptureAccess() }), vec![])); } let (tx, rx) = std::sync::mpsc::channel(); let done = RcBlock::new(move |yes: Bool| { let _ = tx.send(yes.as_bool()); }); let _: () = unsafe { msg_send![class!(AVCaptureDevice), requestAccessForMediaType: ns_string!("soun"), completionHandler: &*done] }; Ok((json!(rx.recv().unwrap_or(false)), vec![]))
+}
+static LOCKED: AtomicBool = AtomicBool::new(false);
+pub fn call(app: &AppHandle, op: &str, a: &Value, _body: &[u8]) -> Answer {
+    let ok = |v: Value| Ok((v, vec![])); let ns_app = NSApplication::sharedApplication(mark()); let space = NSWorkspace::sharedWorkspace(); let board = NSPasteboard::generalPasteboard();
+    match op {
+        "app.state" => { let dark = ns_app.effectiveAppearance().name().to_string().contains("Dark"); ok(json!({ "hidden": ns_app.isHidden(), "active": ns_app.isActive(), "calm": space.accessibilityDisplayShouldReduceMotion(), "dark": dark })) }
+        "app.hide" => { ns_app.hide(None); ok(Value::Null) } "app.show" => { ns_app.unhide(None); ok(Value::Null) } "app.focus" => { if !crate::unseen() { #[allow(deprecated)] ns_app.activateIgnoringOtherApps(yes(a, "steal")); } ok(Value::Null) }
+        "app.dock" => { ns_app.setActivationPolicy(if yes(a, "on") { NSApplicationActivationPolicy::Regular } else { NSApplicationActivationPolicy::Accessory }); ok(Value::Null) }
+        "app.beep" => { #[link(name = "AppKit", kind = "framework")] extern "C" { fn NSBeep(); } unsafe { NSBeep() }; ok(Value::Null) }
+        "app.login" | "app.loginIs" => { let s: *mut AnyObject = unsafe { msg_send![class!(SMAppService), mainAppService] }; if op == "app.loginIs" { let v: isize = unsafe { msg_send![s, status] }; return ok(json!(v == 1)); } let none: *mut *mut AnyObject = std::ptr::null_mut(); let good: bool = if yes(a, "on") { unsafe { msg_send![s, registerAndReturnError: none] } } else { unsafe { msg_send![s, unregisterAndReturnError: none] } }; ok(json!(good)) }
+        "allow.is" => ok(json!(match text(a, "k") { "microphone" => mic(), "screen" => if unsafe { CGPreflightScreenCaptureAccess() } { "granted" } else { "denied" }, _ => "granted" })),
+        "allow.control" => { let o: *const AnyObject = if yes(a, "ask") { let yes: *mut AnyObject = unsafe { msg_send![class!(NSNumber), numberWithBool: true] }; unsafe { msg_send![class!(NSDictionary), dictionaryWithObject: yes, forKey: ns_string!("AXTrustedCheckOptionPrompt")] } } else { std::ptr::null() }; ok(json!(unsafe { AXIsProcessTrustedWithOptions(o) }.as_bool())) }
+        "clip.read" => ok(json!(board.stringForType(unsafe { NSPasteboardTypeString }).map(|s| s.to_string()).unwrap_or_default())), "clip.clear" => { board.clearContents(); ok(Value::Null) }
+        "clip.write" => { board.clearContents(); board.setString_forType(&NSString::from_str(text(a, "t")), unsafe { NSPasteboardTypeString }); ok(Value::Null) }
+        "power.idle" => ok(json!({ "seconds": unsafe { CGEventSourceSecondsSinceLastEventType(0, u32::MAX) }, "locked": LOCKED.load(Ordering::SeqCst) })),
+        "clip.files" => { let l: Vec<String> = board.pasteboardItems().map(|items| items.iter().filter_map(|i| i.stringForType(ns_string!("public.file-url"))).filter_map(|u| NSURL::URLWithString(&u)).filter_map(|u| u.path()).map(|p| p.to_string()).collect()).unwrap_or_default(); ok(json!(l)) }
+        _ => { let _ = app; Err(Fault::new("ENOSYS", op)) }
+    }
+}
+fn watch(center: &NSNotificationCenter, name: &str, f: impl Fn() + 'static) { let b = RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| f()); let kept = unsafe { center.addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(name)), None, None, &b) }; std::mem::forget(kept); }
+/// Sleep, waking up, the lock and the screens; and the system is told that this program may not be put to rest in the background.
+pub fn begin(app: &AppHandle) {
+    let space = NSWorkspace::sharedWorkspace().notificationCenter(); for (n, e) in [("NSWorkspaceWillSleepNotification", "suspend"), ("NSWorkspaceDidWakeNotification", "resume"), ("NSWorkspaceSessionDidResignActiveNotification", "user-did-resign-active"), ("NSWorkspaceSessionDidBecomeActiveNotification", "user-did-become-active")] { watch(&space, n, move || hub::engine(json!({ "k": "power", "e": e }))); }
+    let all = NSDistributedNotificationCenter::defaultCenter(); for (n, e, on) in [("com.apple.screenIsLocked", "lock-screen", true), ("com.apple.screenIsUnlocked", "unlock-screen", false)] { watch(&all, n, move || { LOCKED.store(on, Ordering::SeqCst); hub::engine(json!({ "k": "power", "e": e })); }); }
+    watch(&NSNotificationCenter::defaultCenter(), "NSApplicationDidChangeScreenParametersNotification", || hub::engine(json!({ "k": "screen", "e": ["display-metrics-changed"] })));
+    for (n, e) in [("NSWindowDidBecomeKeyNotification", "focus"), ("NSWindowDidResignKeyNotification", "blur"), ("NSWindowDidMoveNotification", "moved")] { let a = app.clone(); let b = RcBlock::new(move |x: std::ptr::NonNull<NSNotification>| { let Some(o) = (unsafe { x.as_ref() }).object() else { return }; let p = Retained::as_ptr(&o) as *const NSWindow; for (label, w) in a.webview_windows() { if label != "engine" && w.ns_window().is_ok_and(|q| q as *const NSWindow == p) { hub::engine(json!({ "k": "win", "w": label, "e": e })); } } }); let kept = unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(n)), None, None, &b) }; std::mem::forget(kept); }
+    let info: *mut AnyObject = unsafe { msg_send![class!(NSProcessInfo), processInfo] }; let kept: Option<Retained<AnyObject>> = unsafe { msg_send![info, beginActivityWithOptions: 0x00FF_FFFF_u64 & !(1u64 << 20), reason: ns_string!("SwoopDive waits for its user and keeps time for its jobs")] }; std::mem::forget(kept);
+}
+/// Version of the system, languages, folders.
+pub fn about() -> Value {
+    let info: Retained<AnyObject> = unsafe { msg_send![class!(NSProcessInfo), processInfo] }; let v: objc2_foundation::NSOperatingSystemVersion = unsafe { msg_send![&*info, operatingSystemVersion] }; let langs: Vec<String> = { let l: Retained<NSArray<NSString>> = NSLocale::preferredLanguages(); l.iter().map(|s| s.to_string()).collect() };
+    json!({ "system": if v.patchVersion > 0 { format!("{}.{}.{}", v.majorVersion, v.minorVersion, v.patchVersion) } else { format!("{}.{}", v.majorVersion, v.minorVersion) }, "languages": langs })
+}
