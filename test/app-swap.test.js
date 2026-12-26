@@ -15,13 +15,16 @@ function app(at, version, { id = TEST_ID, sign = true, needs = '' } = {}) {
 const says = (at) => { try { return execFileSync(path.join(at, 'Contents', 'MacOS', 'SwoopDive')).toString().trim(); } catch (_) { return ''; } };
 let usual = null; // the image with the right app is made once
 test.after(() => { if (usual) usual.then((f) => fs.rmSync(path.dirname(f), { recursive: true, force: true })); });
-const press = (box, dmg) => start('/usr/bin/hdiutil', ['create', '-srcfolder', box, '-volname', 'SwoopDive', '-format', 'UDZO', '-ov', dmg]).then(() => dmg);
+/** An image as a release has it. `hdiutil create` opens a half-done image for a moment, and two at the same time can leave theirs open and locked: so one after the other. */
+let turn = Promise.resolve(); const press = (box, dmg) => { turn = turn.catch(() => {}).then(() => start('/usr/bin/hdiutil', ['create', '-srcfolder', box, '-volname', 'SwoopDive', '-format', 'UDZO', '-ov', dmg])); return turn.then(() => dmg); };
+/** The quick way for the many wrong ones: nothing is opened for it. It cannot hold a link. */
+async function quick(box, dmg) { await start('/usr/bin/hdiutil', ['makehybrid', '-udf', '-udf-volume-name', 'SwoopDive', '-o', dmg, box]); const made = fs.readdirSync(path.dirname(dmg)).find((f) => f.startsWith(path.basename(dmg))); if (made !== path.basename(dmg)) fs.renameSync(path.join(path.dirname(dmg), made), dmg); return dmg; }
 function fill(box, version, image) { fs.mkdirSync(box); app(path.join(box, 'SwoopDive.app'), version, image); fs.symlinkSync('/Applications', path.join(box, 'Applications')); }
 /** One Mac: Applications with the old app, the data folder, and a disk image with the new one. */
 async function world(o1 = null) {
   const dir = folder(); const apps = path.join(dir, 'Applications'); fs.mkdirSync(apps); const old = app(path.join(apps, 'SwoopDive.app'), '1.0.0');
   const dmg = path.join(dir, 'new.dmg');
-  if (o1) { const box = path.join(dir, 'box'); fill(box, o1.version || '2.0.0', o1.image); if (o1.extra) o1.extra(box); await press(box, dmg); } else { usual = usual || (async () => { const d = folder(); fill(path.join(d, 'box'), '2.0.0'); return press(path.join(d, 'box'), path.join(d, 'usual.dmg')); })(); fs.copyFileSync(await usual, dmg); }
+  if (o1) { const box = path.join(dir, 'box'); fill(box, o1.version || '2.0.0', o1.image); if (o1.extra) o1.extra(box); await (o1.link ? press : quick)(box, dmg); } else { usual = usual || (async () => { const d = folder(); fill(path.join(d, 'box'), '2.0.0'); return press(path.join(d, 'box'), path.join(d, 'usual.dmg')); })(); fs.copyFileSync(await usual, dmg); }
   const x = { dir, apps, old, dmg, data: path.join(dir, 'data'), downloads: path.join(dir, 'Downloads'), quits: 0, shown: [], opened: path.join(dir, 'opened') };
   x.opener = path.join(dir, 'open.sh'); fs.writeFileSync(x.opener, `#!/bin/sh\n[ "$1" = -n ] || exit 9\nv=$("$2/Contents/MacOS/SwoopDive") || exit 1\necho "$v" >> '${x.opened}'\n[ "$v" = 2.0.0 ] && [ ! -e '${dir}/mute' ] && echo "$v" > '${x.data}/started'\nexit 0\n`, { mode: 0o755 });
   x.make = (o = {}) => createSwap({ dir: x.data, version: '1.0.0', id: TEST_ID, platform: 'darwin', exec: path.join(old, 'Contents', 'MacOS', 'SwoopDive'), quit: () => { x.quits++; }, downloads: () => x.downloads, show: (f) => x.shown.push(f), opener: x.opener, wait: 3, system: '27.2.1', ...o }); x.swap = x.make(); return x;
@@ -62,7 +65,7 @@ test('swap on a Mac: only SwoopDive itself, whole, in the version that was asked
   await Promise.all([
     bad({ image: { id: 'com.example.other' } }, /is not SwoopDive 2\.0\.0/), bad({ version: '1.9.0' }, /is not SwoopDive 2\.0\.0/), bad({ image: { needs: '99.0' } }, /needs macOS 99\.0/), bad({ image: { sign: false } }, /damaged/),
     bad({ extra: (box) => app(path.join(box, 'Second.app'), '2.0.0') }, /is not SwoopDive/), bad({ extra: (box) => fs.appendFileSync(path.join(box, 'SwoopDive.app', 'Contents', 'MacOS', 'SwoopDive'), '# changed after it was signed\n') }, /damaged/),
-    bad({ extra: (box) => { const away = path.join(path.dirname(box), 'elsewhere.app'); fs.renameSync(path.join(box, 'SwoopDive.app'), away); fs.symlinkSync(away, path.join(box, 'SwoopDive.app')); } }, /is not SwoopDive/), // the right app in every way, but not in the image
+    bad({ link: true, extra: (box) => { const away = path.join(path.dirname(box), 'elsewhere.app'); fs.renameSync(path.join(box, 'SwoopDive.app'), away); fs.symlinkSync(away, path.join(box, 'SwoopDive.app')); } }, /is not SwoopDive/), // the right app in every way, but not in the image
   ]);
   const x = await world(); fs.writeFileSync(x.dmg, 'no disk image'); await assert.rejects(x.swap.prepare(x.dmg, FILE), /disk image could not be opened/); assert.deepStrictEqual([beside(x), fs.readdirSync(x.data)], [['SwoopDive.app'], []]); over(x);
 });
