@@ -526,7 +526,7 @@ Edge, repaired since and not run again for this table. What was said above holds
 
 ### Fast scenes: Skydive-Arena
 
-[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, nine of them with sound that has to be heard. **SwoopDive does badly there.** One run each on
+[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, ten of them with speech or music. **With DeepSeek, SwoopDive does badly there.** One run each on
 26 December 2026, a state shortly before 0.12.1 (`5fa0554`), DeepSeek V4.1 Flash, Safari on a Mac; 0 to 1000 points. The other numbers are those the makers of the test have published; their open programs ran with DeepSeek V4.1 Flash too.
 
 | | cups | penguin | that | chorus | foley | stop | studio | courier | festival | duet | desk | mask | robot | mean |
@@ -540,6 +540,16 @@ Edge, repaired since and not run again for this table. What was said above holds
 
 Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes were plain faults of ours,
 repaired in 0.12.2, and the scores were not measured again since: SwoopDive did not read lines that the AI had wrapped in other marks, and in *robot* it took one of them for the end of the job after 13 seconds. For ordinary work in apps and on web pages the tables above and below say more; for games, music and rhythm take something else.
+
+**With a stronger AI it goes much better, but only five tasks are measured.** One run each on 26 December 2026, a state after 0.12.3 (`6243ab9`), GPT-6.3 Astra through Codex on a ChatGPT plan, same Mac, same rules:
+
+| | that | chorus | stop | studio | courier |
+| --- | --- | --- | --- | --- | --- |
+| Skydive | 994 | 430 | 972 | 938 | 1000 |
+| SwoopDive with GPT-6.3 Astra | 909 | 737 | 238 | 679 | 824 |
+
+Both the AI and SwoopDive's own state are others than in the table above, so the difference is not the AI's alone. In *chorus* SwoopDive recognised the tune by itself and pressed the key about 0.3 s later. In *stop* it decided right in four of five levels, but did too little of the work beside it.
+In *studio* it passed four of five levels; in the last one a drag was let go too late and the AI then gave no answer for 52 s. *festival* and *duet* were spoiled in this round, because the Mac itself asked a question on the screen, and do not count; the other tasks have not been played with this AI.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
@@ -808,11 +818,22 @@ New in 0.12, tried on the Mac so far, and good for one thing at a time.
 - **Sounds without words:** it can act on a signal, on the beat of the music, or when a tune comes again, in another key and speed too. That works for single tones. From 0.12.3 on it also finds a tune under drums, bass and chords in mixes that we computed (69 of 72); we have not tried recordings of real music.
 - **Following and watching, on the Mac, from 0.12.1 on.** Beside your own pointer, SwoopDive's pointer can follow a moving thing, also with the button held down. It can watch one place or several, and click or press a key when something comes there. On 26 December 2026, with DeepSeek V4.1 Flash, through the app, on four pages of our own, one run each: a thing followed 1000 of 1000 points, followed with the button held 1000, one lamp watched 1000 (the key came 0.03 to 0.08 s after the light), four lamps watched 900. We changed what the AI is told after seeing misses on these same pages. So this shows that it can work, not how often it will work elsewhere.
 - **Not reliable while you work in another window.** The same jobs with a window of another program in front: 650 points for the four lamps, 0 for holding and following. The program in which something moves may not notice SwoopDive's pointer then, and a held button can be lost. Following without the button did not reach Safari at all there (0 of 14 rounds). Your own mouse stayed where it was, and your window got no key and no click. (The first text of 0.12.0 promised following and watching too early: in that version both refuse to start in a normal job.) **From 0.12.3 on a watched page gets all its clicks** when you change to another app for 6 to 13 seconds: 24 of 24 and 23 of 23, with 0.12.2 15 of 21. Holding scored 997 and 1000 in the same test (1000 with 0.12.2, too), following 999 twice. These runs used fixed lines instead of an AI. That was Safari, on pages of our own. We have not repeated the runs with an AI yet, so do not rely on it.
+- **What is to be done by sight in a job that listens** is asked for separately from the version after 0.12.3 on. On a page of our own, where every customer at a till is to be clicked until a voice says stop, DeepSeek V4.1 Flash got 1000 of 1000 points in one run (23 of 23, 0.05 to 0.4 s after each came). Three runs of earlier states of it had 215 to 474; one more does not count, because a window of another test lay over the page. **Things that slide up to a mark and stop beside it do not work:** 0 to 125 points in eight runs.
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes pictures from around that moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
 - **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: 196 and 98. So it is not reliable when words and pictures follow each other every second: [all 13 tasks](#fast-scenes-skydive-arena).
-- **Not proven in live jobs:** tunes and beats, whole voice messages, calls and dictation, and hearing during a job on Windows and Linux. When the computer is very busy it can fall behind by many seconds.
+- **Voice message, call, dictation.** Three pages of our own with computer voices, one run each on 26 December 2026 with the state after 0.12.3, 0 to 1000 points:
+
+  | | DeepSeek V4.1 Flash | GPT-6.3 Astra |
+  | --- | --- | --- |
+  | A voice message with a booking and a change of mind | 1000 | 1000 |
+  | A call with a colleague at a board, four requests | 650 | 1000 |
+  | A dictated lesson, four sentences | 33 | 1000 |
+
+  From the end of a request in the call to the click it took 2.3 to 2.5 s with DeepSeek and 3.3 to 5.8 s with Astra. DeepSeek put the red label on the wrong card, because it did not wait for "the one that is blinking". In the lesson it wrote all four sentences correctly, but the teacher's greeting too; the page compares line by line, so nearly nothing counted. These are clean computer voices without noise: real calls will be harder.
+- **Tunes in live jobs:** on a page of our own with tunes made by chance, it pressed the key for 0, 5, 3 and 4 of 5 in four runs of successive states with DeepSeek. The one wrong press was in the first of them.
+- **Not proven in live jobs:** beats, recordings of real music, real calls and recorded human voices, and hearing during a job on Windows and Linux. When the computer is very busy it can fall behind by many seconds.
 
 ### Games and other long jobs
 
