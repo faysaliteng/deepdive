@@ -294,7 +294,8 @@ function createLiveLoop(deps = {}) {
     const queue = [];   // tool calls waiting to run, in order
     let wake = null;
     r.wakeUp = () => { if (wake) { const w = wake; wake = null; w(); } };
-    const push = (c) => { queue.push(c); r.idle = false; r.wakeUp(); };
+    /** Each call notes how often the user had spoken when it came: a clock cannot tell what was first within one ms. */
+    const push = (c) => { c.halts = r.halts || 0; queue.push(c); r.idle = false; r.wakeUp(); };
     const next = async () => { while (!queue.length && r.status === 'running' && !r.paused && !r.expired && !r.endWith) await new Promise((res) => { wake = res; }); return queue.shift() || null; };
     const wide = view !== 'app' && mode !== 'background';
     let frameMeta = { width: 0, height: 0, scale: 1, pointsWidth: 0, pointsHeight: 0, originX: 0, originY: 0 };
@@ -1112,6 +1113,7 @@ function createLiveLoop(deps = {}) {
       let safe = describeCall(call); if (call.name === 'type' && (a.given === true || a.password)) safe = 'type the password'; const own1 = call.name === 'type' && (a.card != null || a.address != null); if (own1) { a.text = ''; safe = `type the ${walletRules.partSaid(a)}`; } if (SHOWN.has(call.name)) emit({ type: 'swoopdive', kind: 'doing', runId: r.runId, command: safe, ...(a.target ? { target: String(a.target).slice(0, 80) } : {}) });
       /** The pointer is on its way to the place of the next step while that one is being checked: the hands do not stop between two steps. */
       const goAhead = () => { if (r.paused || !stillGood()) return; const p = toPoint(a.then[0], a.then[1], fr ? fr.meta : frameMeta); if (p) cursor(p.x, p.y, '', false); };
+      const heard1 = call.halts == null ? r.halts || 0 : call.halts; const spoke = () => (r.halts || 0) !== heard1; // the user has said something since this step came
       let out1 = null; // what goes out with this step, when the user has asked to be asked
       const finish = (res) => {
         if (res.ok !== false && !['wait', 'look', 'say'].includes(call.name)) r.gone = out1 ? { goes: out1.goes, label: out1.label, names: out1.names || [], dialog: out1.dialog || '', followed: !!out1.follows, at: now() } : null; if (res.ok !== false && out1) { r.once = { ...r.once, [out1.goes]: true }; emit({ type: 'swoopdive', kind: 'went', runId: r.runId, goes: out1.goes, thing: out1 }); }
@@ -1284,8 +1286,8 @@ function createLiveLoop(deps = {}) {
           label(`About to: ${String(a.reason || 'continue').slice(0, 60)} (Esc twice to stop)`);
           emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: String(a.reason || '').slice(0, 200), ms });
           const t1 = now();
-          while (now() - t1 < ms && stillGood() && !(r.haltAt >= t1)) await sleep(100);
-          label('SwoopDive is watching your screen'); if (r.haltAt >= t1) return finish({ ok: false, reason: SPOKE });
+          while (now() - t1 < ms && stillGood() && !spoke()) await sleep(100);
+          label('SwoopDive is watching your screen'); if (spoke()) return finish({ ok: false, reason: SPOKE });
           return finish({ ok: stillGood(), waitedMs: now() - t1 });
         }
         case 'mail': {
@@ -1591,9 +1593,9 @@ function createLiveLoop(deps = {}) {
         const what = PAUSE_WORDS[verdict.category] || 'do this';
         const s1 = verdict.sign || (verdict.category === 'pay' ? signed : null); label(`${s1 ? s1.short : `About to ${what}`} (Esc twice to stop)`);
         emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: s1 ? s1.long : `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs, asks: cardOf({ ...cardFacts(verdict, rowed && rowed.view), waits: false, ms: pauseMs }) });
-        const t1 = now(); while (now() - t1 < pauseMs && stillGood() && !r.paused && !(r.haltAt >= t1)) await sleep(100);
+        const t1 = now(); while (now() - t1 < pauseMs && stillGood() && !r.paused && !spoke()) await sleep(100);
         log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: stillGood() && !r.paused });
-        if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); if (r.haltAt >= t1) { label('SwoopDive is watching your screen'); return finish({ ok: false, reason: SPOKE, under }); }
+        if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); if (spoke()) { label('SwoopDive is watching your screen'); return finish({ ok: false, reason: SPOKE, under }); }
         if (['delete', 'quit'].includes(verdict.category) && !r.paused) r.passed.add(verdict.category); // once in a job: nobody stopped it, so the next ones of that kind follow without a stop
         label('SwoopDive is watching your screen');
         asked = true;
@@ -1934,7 +1936,7 @@ function createLiveLoop(deps = {}) {
     async function chain(call) {
       const a = call.args || {}; const list = Array.isArray(a.steps) ? a.steps : [];
       if (!list.length || list.length > 20) return { ok: false, reason: 'do needs a list of 1 to 20 steps' };
-      const began = r.lastUserInputAt; const begun = now();
+      const began = r.lastUserInputAt; const begun = r.halts || 0;
       const base = r.frames.get(Number(a.frame_id) || 0);
       const expect = String(a.expect || '').trim();
       await noteExpected(expect);
@@ -1949,7 +1951,7 @@ function createLiveLoop(deps = {}) {
         const aims = !named && ['click', 'drag', 'scroll'].includes(action);
         if (aims && opened) return until(k, 'another app came to the front; look at the new frame first');
         if (action === 'click' && !named && r.session.closer === true) return until(k, 'send a click as a command of its own');
-        if (k && (r.paused || r.lastUserInputAt !== began)) return { ...until(k, 'the user took over'), stale: true }; if (k && r.haltAt >= begun) return until(k, SPOKE);
+        if (k && (r.paused || r.lastUserInputAt !== began)) return { ...until(k, 'the user took over'), stale: true }; if (k && (r.halts || 0) !== begun) return until(k, SPOKE);
         res = await execute({ id: call.id, name: action, at: call.at, chained: k > 0, args: { ...rest, frame_id: id, ahead: k === 0 && first >= 0 ? clicks : undefined, more: action === 'look' && list.slice(0, k).some((x) => x && x.action === 'look') ? true : undefined, planned: clicks[k] ? k : undefined, quick: undefined, known: action === 'click' && !named && k > 0, follows: k < list.length - 1 || undefined } });
         if (!stillGood() || r.endWith) return res;
         if (res.ok === false) return { ...res, ...until(k, res.reason || 'refused') };
@@ -2076,7 +2078,7 @@ function createLiveLoop(deps = {}) {
         }
         const call = await next();
         if (!call) continue;
-        if (r.haltAt >= call.at && (call.name === 'do' || INPUT.has(call.name))) { log({ kind: 'nack', cmd: describeCall(call), why: 'the user has spoken' }); r.timing.nacks++; reply([{ id: call.id, name: call.name, result: { ok: false, superseded: true, reason: SPOKE, newest_frame: lastSentFrame } }]); continue; }
+        if ((r.halts || 0) !== call.halts && (call.name === 'do' || INPUT.has(call.name))) { log({ kind: 'nack', cmd: describeCall(call), why: 'the user has spoken' }); r.timing.nacks++; reply([{ id: call.id, name: call.name, result: { ok: false, superseded: true, reason: SPOKE, newest_frame: lastSentFrame } }]); continue; }
         r.busy = true; r.mark = null;
         // The very same step a third time after nothing came of the first two: say so instead of doing it again.
         const key = call.name === 'do' || INPUT.has(call.name) ? sameStep(call) : '';
@@ -2189,7 +2191,7 @@ function createLiveLoop(deps = {}) {
   const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on));
   function cut() { const r = current; if (r && r.status === 'running') r.cutAt = now(); }
   /** The user has said something: what waits ends, a stop before a press does not end in the press, and a list ends between two steps. What is being done at this moment is done to its end. */
-  function halt() { const r = current; if (r && r.status === 'running') { r.cutAt = now(); r.haltAt = r.cutAt; } }
+  function halt() { const r = current; if (r && r.status === 'running') { r.cutAt = now(); r.halts = (r.halts || 0) + 1; } }
   async function hold(on, why = 'you are writing') {
     const r = current; if (!r || r.status !== 'running') return false; if (!on) { if (r.writes) { r.writes = false; r.lastUserInputAt = 0; } return true; }
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
