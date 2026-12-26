@@ -40,13 +40,13 @@ test('bar: the app takes every use into account, lets the mouse through, and tak
   for (const f of ['function showBar(', 'function become(']) { const i = main.indexOf(f); assert.ok(main.slice(i, i + 260).includes('fade.use()'), f); } assert.match(main, /box\.isVisible\(\) && !fade\.away\(\) && !service\.busy\(\)\)\) showWindow\(\)/);
   const reads = new Function(`${main.slice(main.indexOf('const READS'), main.indexOf('\n', main.indexOf('const reads =')))}; return reads;`)();
   assert.deepStrictEqual([{ kind: 'ended' }, { kind: 'step' }, { kind: 'schedule' }, { kind: 'schedule', text: 'x' }, { kind: 'standby', report: [1] }, { kind: 'voice', listening: false }, { kind: 'voice', error: 'x' }, { kind: 'voice_did', why: 'x' }, { kind: 'voice_did', did: 'run' }].map(reads), [12000, 0, 0, 20000, 60000, 0, 10000, 10000, 0]);
-  const { DEFAULTS = null } = require('../app/lib/store'); if (DEFAULTS) assert.strictEqual(DEFAULTS.barFades, true); assert.match(app('ui/index.html'), /id="bar-fades"/); assert.match(app('ui/app.js'), /act\('set', \{ barFades: /);
+  const { DEFAULTS = null } = require('../app/lib/store'); if (DEFAULTS) assert.strictEqual(DEFAULTS.barFades, true); assert.match(app('ui/index.html'), /id="bar-fades"/); assert.match(app('ui/look.js'), /'bar-fades': 'barFades'/);
 });
 
 test('box: beside a job it is thin glass; it is solid under the mouse, while it asks, and at the end, and for those who want less to shine through', () => {
   const css = app('ui/style.css'); const at = css.indexOf('#box.work:is('); const rule = css.slice(at, css.indexOf('}', at)); for (const c of ['.ask', '.good', '.bad', '.held', ':hover', ':focus-within']) assert.ok(rule.includes(c), c);
-  const see = [...rule.matchAll(/--bar(?:-low)?: rgba\([^)]*, (\.\d+)\)/g)].map((m) => Number(m[1])); assert.strictEqual(see.length, 2); for (const n of see) assert.ok(n >= 0.35 && n <= 0.55, String(n)); assert.ok((rule.match(/0 0 \d+px #020a1a/g) || []).length >= 3, 'the letters bring their own dark ground');
-  assert.match(css.slice(css.lastIndexOf('@media', at), at), /prefers-reduced-transparency: no-preference\) and \(prefers-contrast: no-preference\) and \(forced-colors: none/); assert.match(css, /#box\.away \{ opacity: 0;/);
+  assert.match(rule, /--bar: var\(--thin\); --bar-low: var\(--thin-low\)/); const see = [...css.matchAll(/--thin(?:-low)?: rgba\([^)]*, (\.\d+)\)/g)].map((m) => Number(m[1])); assert.strictEqual(see.length, 10, 'five themes of glass; high contrast has none'); for (const n of see) assert.ok(n >= 0.35 && n <= 0.6, String(n)); assert.ok((rule.match(/0 0 \d+px var\(--halo\)/g) || []).length >= 3, 'the letters bring their own dark ground');
+  assert.match(css.slice(css.lastIndexOf('@media', at), at), /prefers-reduced-transparency: no-preference\) and \(prefers-contrast: no-preference\) and \(forced-colors: none/); assert.match(css, /#box\.away \{ opacity: 0 !important;/, 'whatever opacity the user has chosen');
 });
 
 test('AI and keys: the services stand there by name; one press chooses it and opens the page where its keys are made', () => {

@@ -4,7 +4,7 @@
  * it, from 340 to 1400 wide, with letters of 100 % and 130 %, in five languages, with empty and with very full lists, and writes what is wrong as JSON. With SHOTS=<folder> it also
  * keeps pictures; TONGUE=ar or en,ar takes only these languages, ONLY=history one page, WINDOW_UI=<folder> another copy of app/ui.
  */
-const { app, BrowserWindow, ipcMain } = require('electron'); const path = require('path'); const fs = require('fs'); const { windowState } = require('./helpers/window-state');
+const { app, BrowserWindow, ipcMain } = require('electron'); const path = require('path'); const fs = require('fs'); const { windowState } = require('./helpers/window-state'); const { reader } = require('./helpers/contrast'); const { CHOICES } = require('../app/lib/look');
 const UI = process.env.WINDOW_UI || path.join(__dirname, '..', 'app', 'ui'); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const shots = process.env.SHOTS || '';
 
 /** Every page, and what is opened on it besides. */
@@ -30,6 +30,8 @@ function measure() {
   // text over the edge of a box: ranges
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const range = document.createRange();
   for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.data.trim()) continue; const e = n.parentElement; if (!seen(e) || e.closest('script, option')) continue; const c = css(e); let clip = e; while (clip && css(clip).overflowX === 'visible' && clip !== main) clip = clip.parentElement; if (clip && clip !== main) continue; range.selectNodeContents(n); const box = e.closest('#note') ? { left: 0, right: innerWidth } : R(main); for (const r of range.getClientRects()) if (r.right > box.right + 1 || r.left < box.left - 1) { bad.push(`words over the edge: ${nameOf(e)}`); break; } }
+  // words of a choice under the field that is laid over all of it
+  for (const e of all.filter((x) => x.matches('label > input'))) { const c = css(e); if (c.position !== 'absolute' || Number(c.zIndex) < 0) continue; const r = R(e); for (const n of e.parentElement.childNodes) { if (n.nodeType !== 3 || !n.data.trim()) continue; range.selectNodeContents(n); const t = range.getBoundingClientRect(); if (t.left < r.right && t.right > r.left && t.top < r.bottom && t.bottom > r.top) bad.push(`${nameOf(e.parentElement)}: the words lie under the field`); } }
   // things that can be clicked: on each other, too near, too small
   const hits = all.filter((e) => e.matches('button, input, select, textarea, a[href]') && !e.closest('#log-rows, .orb, .picker-menu') && !(css(e).position === 'fixed'));
   for (const e of hits) { const r = R(e); if (e.matches('a, .link')) continue; if (r.height < 20 || r.width < 20) bad.push(`${nameOf(e)} is small: ${r.width.toFixed(0)}×${r.height.toFixed(0)}`); }
@@ -40,16 +42,19 @@ function measure() {
   for (const e of all.filter((x) => x.matches('input:not([type="checkbox"]):not([type="date"]):not([type="time"]):not([type="number"]):not([type="url"]):not([type="password"]):not(.keys), textarea, p, strong, small, li > div, .grow, bdi, dd, h3, .files span, .skill-when'))) {
     const t = e.matches('input, textarea') ? e.value : [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(''); const first = /\p{L}/u.exec((t || '').replace(/\u2068[^\u2069]*\u2069/g, '')); if (!first) continue; const from = /[\u0590-\u08ff]/.test(first[0]) ? 'rtl' : 'ltr'; const c = css(e); if (c.direction !== from && c.unicodeBidi !== 'plaintext') bad.push(`${nameOf(e)} does not run the way it is written (${from})`); }
   // names for a screen reader are read from the accessibility tree outside
-  // contrast, over white, as clear glass
-  const num = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s); if (m) { const p = m[1].split(/[,/ ]+/).filter(Boolean).map(Number); return p.length > 3 ? p : [...p, 1]; } const k = /color\(srgb ([^)]+)\)/.exec(s); if (k) { const p = k[1].split(/[ /]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; } return null; };
-  const over = (g, l) => g.slice(0, 3).map((v, i) => l[i] * l[3] + v * (1 - l[3])); const light = (c) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  const stops = (img) => [...img.matchAll(/rgba?\([^)]+\)|color\(srgb [^)]+\)/g)].map((m) => num(m[0])).filter((x) => x && x[3] > 0);
-  const lowest = (e, color) => { // every layer from the page up, the lightest and the darkest stop of each gradient
-    const chain = []; for (let p = e; p; p = p.parentElement) chain.unshift(p); let grounds = [[255, 255, 255]]; let fade = 1;
-    for (const p of chain) { const c = css(p); const o = Number(c.opacity); const b = num(c.backgroundColor); if (b && b[3] > 0) grounds = grounds.map((g) => over(g, b)); if (p === document.body) { const v = getComputedStyle(document.documentElement); const a = num(v.getPropertyValue('--pane')) || [6, 32, 80, 0.84]; const z = num(v.getPropertyValue('--pane-low')) || [3, 18, 52, 0.86]; grounds = [over(over(over(grounds[0], a), [60, 170, 235, 0.08]), [205, 238, 255, 0.035]), over(grounds[0], z)]; } else if (/gradient/.test(c.backgroundImage)) { const s = stops(c.backgroundImage); if (s.length) grounds = grounds.flatMap((g) => s.map((x) => over(g, x))); } if (o < 1) fade *= o; }
-    const t = num(color); return Math.min(...grounds.map((g) => ratio(over(g, [t[0], t[1], t[2], t[3] * fade]), g))); };
-  const done = new Set(); for (const e of all) { if (e.matches('option, .orb *') || e.closest('[aria-hidden="true"]')) continue; const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.matches('input, textarea, select'); if (!own || e.disabled || (e.closest('button') || {}).disabled) continue; if (e.matches('input[type="checkbox"]')) continue; const k = `${e.className}|${css(e).color}|${(e.parentElement || {}).className}|${e.tagName}`; if (done.has(k)) continue; done.add(k); const n = lowest(e, css(e).color); if (n < 4.5) bad.push(`contrast ${n.toFixed(2)}: ${nameOf(e)}`); }
   return [...new Set(bad)];
+}
+
+/** Runs in the page: letters that are too pale for what is under them, over white and over black behind the clear glass. */
+function pale() {
+  const bad = []; const had = new Map(); const css = (e) => { let c = had.get(e); if (!c) { c = getComputedStyle(e); had.set(e, c); } return c; }; const low = reader(css); const done = new Set();
+  for (const e of document.body.querySelectorAll('*')) { if (!e.checkVisibility() || e.matches('option, .orb *') || e.closest('[aria-hidden="true"]')) continue; const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.matches('input, textarea, select'); if (!own || e.disabled || (e.closest('button') || {}).disabled || e.matches('input:is([type="checkbox"], [type="radio"], [type="range"])')) continue; const k = `${e.className}|${css(e).color}|${(e.parentElement || {}).className}|${e.tagName}`; if (done.has(k)) continue; done.add(k); const n = low(e); if (n < 4.5) bad.push(`contrast ${n.toFixed(2)}: ${e.id || e.className || e.tagName} “${(e.innerText || e.value || '').trim().slice(0, 28)}”`); }
+  return bad;
+}
+/** Every theme and design on this page: the letters stay readable, and nothing gets another size by it. */
+function themes(names, designs) {
+  const bad = []; const all = document.querySelector('main').scrollHeight; for (const theme of names) for (const design of designs) { wear({ ...S.settings, theme, design }); void getComputedStyle(document.body).color; for (const a of document.getAnimations()) { try { a.finish(); } catch (_) { a.cancel(); } } for (const x of pale()) bad.push(`${theme}, ${design}: ${x}`); const h = document.querySelector('main').scrollHeight; if (Math.abs(h - all) > 1) bad.push(`${theme}, ${design}: the page is ${h} tall, not ${all}`); }
+  wear(S.settings); return bad;
 }
 
 /** In a narrow window the pages are a list that opens: by a click, and closed by Escape, by a click beside it and by choosing a page. */
@@ -86,7 +91,8 @@ async function through(jobs, found, n) {
     await js(`window.answers = ${JSON.stringify({ state: answers.state, updates: answers.updates, words: { long } })}; page(${JSON.stringify(page)}); refresh().then(() => 0)`); if (how) { await js(how); await wait(60); }
     for (const [wide, letters, tight = false] of [[340, 1], [480, 1], [720, 1], [720, 1.3], [1000, 1], [1400, 1], [720, 1, true]]) {
       if (tight) await w.webContents.insertCSS(TIGHT, { cssOrigin: 'user' }); const inside = Math.round(wide / letters); let bad = []; let real = 0; let bar = 0; let same = 0;
-      for (let i = 0; i < 20; i++) { real = await widen(w, js, wide, letters, inside); if (Math.abs(real - inside) > 1) continue; let now; [real, now, bar] = await js(`document.querySelector('main').scrollTop = 0; [innerWidth, (${measure})(), document.querySelector('nav').offsetWidth - document.querySelector('nav').clientWidth - 2]`); if (Math.abs(real - inside) > 1) continue; same = String(now) === String(bad) ? same + 1 : 0; bad = now; if (!bad.length || same === 3) break; await wait(120); } // a slow computer: again, until all has settled
+      for (let i = 0; i < 20; i++) { real = await widen(w, js, wide, letters, inside); if (Math.abs(real - inside) > 1) continue; let now; [real, now, bar] = await js(`document.querySelector('main').scrollTop = 0; [innerWidth, [...(${measure})(), ...(() => { ${reader}; return (${pale})(); })()], document.querySelector('nav').offsetWidth - document.querySelector('nav').clientWidth - 2]`); if (Math.abs(real - inside) > 1) continue; same = String(now) === String(bad) ? same + 1 : 0; bad = now; if (!bad.length || same === 3) break; await wait(120); } // a slow computer: again, until all has settled
+      if (wide === 1000 && !tight && lang === 'en' && much) { bad.push(...await js(`(() => { ${reader}; ${pale}; return (${themes})(${JSON.stringify(CHOICES.theme)}, ${JSON.stringify(CHOICES.design)}); })()`)); if (shots) for (const [theme, design] of [...CHOICES.theme.map((t) => [t, 'glass']), ['ocean', 'solid'], ['ocean', 'minimal'], ['light', 'minimal']]) { await js(`wear({ theme: '${theme}', design: '${design}' }); 0`); await wait(300); fs.writeFileSync(path.join(shots, `theme-${page}${kind ? `-${kind}` : ''}-${much}-${theme}-${design}.png`), (await w.webContents.capturePage()).toPNG()); } if (shots) await js('wear(S.settings); 0'); }
       if (inside < 620 && page === 'history') bad.push(...await js(`(${list})()`));
       if (wide === 340 || wide === 1000) { const { nodes } = await w.webContents.debugger.sendCommand('Accessibility.getFullAXTree'); for (const n of nodes) if (!n.ignored && ROLES.includes((n.role || {}).value) && !((n.name || {}).value || '').trim()) bad.push(`a ${n.role.value} has no name`); }
       found.push({ lang, much, page, kind, wide, letters, tight, bar, real, bad: [...new Set(bad)] }); if (shots) fs.writeFileSync(path.join(shots, `${page}${kind ? `-${kind}` : ''}-${wide}-${letters * 100}${tight ? '-tight' : ''}-${lang}-${much}.png`), (await w.webContents.capturePage()).toPNG());

@@ -25,14 +25,14 @@ test('box: on Windows another window that comes to lie over it does not stay the
 
 test('box: it can be taken hold of anywhere but on a button, goes with the mouse, and stays where it was let go, whole on the screen', async () => {
   const css = app('ui/style.css'); const own = css.split('\n').filter((l) => /#box|body\.box/.test(l)).join('\n'); assert.ok(!/app-region/.test(own), 'the page itself takes hold: a drag region leaves out the text and the field, and hides the press from the page');
-  let cursor = { x: 500, y: 800 }; let at = { x: 430, y: 782, width: 580, height: 160 }; const area = { x: 0, y: 33, width: 1440, height: 867 };
+  let cursor = { x: 500, y: 800 }; let at = { x: 430, y: 782, width: 440, height: 160 }; const area = { x: 0, y: 33, width: 1440, height: 867 };
   const box = { isDestroyed: () => false, isVisible: () => true, getPosition: () => [at.x, at.y], getBounds: () => ({ ...at }), setBounds: (b) => { at = { ...b }; } };
   const screen = { getCursorScreenPoint: () => cursor, getDisplayMatching: () => ({ workArea: area }) }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const make = new Function('box', 'screen', 'store', `let hiding = null; ${part('const WIDE =', 'const toBoxWindow')} tall = 160; ${part('function spotFor(kind)', '/** From the bar to the box')} return { grab, putAt };`);
-  const w = make(box, screen, {}); w.grab({ on: true }); cursor = { x: 502, y: 801 }; await wait(30); assert.strictEqual(at.x, 430, 'a click does not move it'); w.grab({ on: false }); assert.strictEqual(w.putAt.bar, null, 'and is no new place');
+  const make = new Function('box', 'screen', 'looks', `let hiding = null; ${part('let worn =', 'const toBoxWindow')} tall = 160; ${part('function spotFor(kind)', '/** From the bar to the box')} return { grab, putAt };`);
+  const w = make(box, screen, require('../app/lib/look')); w.grab({ on: true }); cursor = { x: 502, y: 801 }; await wait(30); assert.strictEqual(at.x, 430, 'a click does not move it'); w.grab({ on: false }); assert.strictEqual(w.putAt.bar, null, 'and is no new place');
   cursor = { x: 500, y: 800 }; w.grab({ on: true }); w.grab({ moves: true }); cursor = { x: 300, y: 400 }; await wait(30); assert.deepStrictEqual([at.x, at.y], [230, 382], 'it goes with the mouse'); w.grab({ on: false }); assert.deepStrictEqual(w.putAt.bar, [230, 382]);
   cursor = { x: 900, y: 900 }; await wait(30); assert.deepStrictEqual([at.x, at.y], [230, 382], 'let go, it stays');
-  w.grab({ on: true }); w.grab({ moves: true }); cursor = { x: 1700, y: 1400 }; await wait(30); w.grab({ on: false }); await wait(300); assert.deepStrictEqual([at.x, at.y], [860, 740], 'past the edge it comes back whole');
+  w.grab({ on: true }); w.grab({ moves: true }); cursor = { x: 1700, y: 1400 }; await wait(30); w.grab({ on: false }); await wait(300); assert.deepStrictEqual([at.x, at.y], [1000, 740], 'past the edge it comes back whole');
 });
 
 test('box: a click anywhere on the bar begins writing, so nothing typed lands in the window behind; beside a job, or while it listens, only one on the field does', () => {

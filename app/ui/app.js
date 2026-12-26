@@ -13,7 +13,7 @@ const KEYS = ['shortcut', 'pauseKey', 'windowKey']; let S = null; let t0 = 0; le
 
 function note(text, bad = false) { $('note').textContent = text; $('note').className = bad ? 'bad' : ''; $('note').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('note').hidden = true; }, bad ? 9000 : 4000); }
 function page(name) {
-  for (const s of document.querySelectorAll('main section')) s.hidden = s.id !== name;
+  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== name;
   for (const b of document.querySelectorAll('nav button[data-page]')) { if (b.dataset.page === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (name !== 'wallet') wallet.leave(); document.querySelector('main').scrollTop = 0; const now = document.querySelector('nav [aria-current]').textContent; $('pages').textContent = now; $('pages').setAttribute('aria-label', `Pages. This one: ${now}`); pages(false);
 }
@@ -26,7 +26,7 @@ const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'N
 
 const card = (name, about, using, ...rest) => el('div', { className: 'card' }, el('div', { className: 'row' }, el('strong', { textContent: name }), el('span', { className: 'soft', textContent: about }), el('span', { className: 'grow' }), el('span', { className: 'good', textContent: using ? 'In use' : '' })), ...rest);
 async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 'Testing…'; const r = await api.call(op, payload); b.disabled = false; b.textContent = 'Test'; note(r.ok ? `${name} answered in ${took(r.ms)}.` : r.error, !r.ok); }
-async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); updates.refresh(); }
+async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); updates.refresh(); look.draw(S); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(good); await refresh(); return r; }
 
 // Every model of a service, to choose from. A list is asked for when it is opened, and kept while the window is open.
@@ -109,7 +109,7 @@ function draw() {
   if (!facts.length && !ways.length) $('memory-list').replaceChildren(el('p', { className: 'soft', textContent: 'Nothing yet.' })); $('clear-memory').hidden = !facts.length && !ways.length;
 
   for (const k of ['approvals', 'mode', 'speed', 'sends', 'awake']) $(k).value = s[k]; $('sends-row').hidden = s.approvals === 'ask'; for (const k of ['approvals', 'sends', 'awake']) $(`${k}-how`).textContent = HOWS[k][s[k]] || ''; $('sends-how').hidden = s.approvals === 'ask'; glow();
-  for (const k of KEYS) $(k).value = pretty(s[k]); $('key-settings').textContent = pretty('CommandOrControl+,'); $('show-box').checked = s.box; $('box-stays').checked = s.boxStays; $('bar-fades').checked = s.barFades; $('bar-fades').disabled = !s.boxStays; $('openAtLogin').checked = s.openAtLogin; $('captcha').checked = s.captcha; $('hide-managers').checked = s.hideManagers !== false; $('system-questions').checked = s.systemQuestions !== false;
+  for (const k of KEYS) $(k).value = pretty(s[k]); $('key-settings').textContent = pretty('CommandOrControl+,'); $('openAtLogin').checked = s.openAtLogin; $('captcha').checked = s.captcha; $('hide-managers').checked = s.hideManagers !== false; $('system-questions').checked = s.systemQuestions !== false;
   $('logins-note').textContent = `When you have it open an account, SwoopDive makes a strong password and types it only on that site. ${S.platform === 'darwin' ? 'They are kept in your Mac’s Keychain' : S.platform === 'linux' ? 'They are kept in the keyring of your desktop' : 'They are kept sealed for your Windows user'}; the AI never sees them.`;
   $('logins').replaceChildren(...S.logins.map((l) => el('li', {}, el('div', {}, asWritten(l.site.replace(/^app /, '')), el('small', { textContent: `${l.old ? `${l.user.replace(/\.before-.*$/, '')} · the password before the newest` : l.user} · ${new Date(l.at).toLocaleDateString()}` })), does(button('Copy password', () => act('copyLogin', { site: l.site, user: l.user }, 'Copied. The clipboard is cleared after a minute.')), sure('Remove', 'Remove for good?', () => act('dropLogin', { site: l.site, user: l.user }, 'The password is removed from this computer.'))))));
   drawVoice(s, S.voice);
@@ -319,7 +319,7 @@ $('clear-memory').addEventListener('click', twice($('clear-memory'), 'Clear all 
 $('reset-row').append(sure('Reset all settings', 'Really reset?', () => act('reset', {}, 'All settings are back to the first day.')), sure('Erase everything', 'Erase all of it for good?', async () => { const r = await act('reset', { all: true }, 'Everything is erased.'); if (r && r.note) note(r.note, true); page('job'); }));
 for (const k of ['approvals', 'mode', 'speed', 'sends', 'awake']) $(k).addEventListener('change', () => act('set', { [k]: $(k).value }, 'Saved.'));
 $('say-yes').addEventListener('click', () => act('set', { agreed: true }, 'Thank you. You can take it back in Settings.')); $('unyes').addEventListener('click', () => act('set', { agreed: false }, 'Taken back. No AI sees your screen until you say yes again.'));
-$('show-box').addEventListener('change', () => act('set', { box: $('show-box').checked })); $('box-stays').addEventListener('change', () => act('set', { boxStays: $('box-stays').checked })); $('bar-fades').addEventListener('change', () => act('set', { barFades: $('bar-fades').checked })); $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
+$('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
 for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
   if (e.key === 'Backspace') { act('set', { [field]: '' }, 'The shortcut is off.'); return; }

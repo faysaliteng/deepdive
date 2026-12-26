@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
+<script src="wear.js"></script>
 </head>
 <body>
 <nav aria-label="Pages">
@@ -333,9 +334,6 @@
       <p class="soft how" id="sends-how"></p>
       <label>Mouse<select id="mode"><option value="drive">Its own pointer, beside your mouse</option><option value="background">In the background, where the app allows it</option></select></label>
       <label>Pace<select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
-      <label class="tick"><input type="checkbox" id="show-box"> While it works, the bar goes to the right side and shows what is done and what comes next</label>
-      <label class="tick"><input type="checkbox" id="box-stays"> Keep the floating bar on the screen, to write or talk to</label>
-      <label class="tick"><input type="checkbox" id="bar-fades"> Make it invisible when I do not use it. It is back when the mouse rests at its place, with the shortcut, or when I call it</label>
       <label>Keep this computer awake<select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label>
       <p class="soft how" id="awake-how"></p>
       <label class="tick" id="login-row"><input type="checkbox" id="openAtLogin"> Open when I sign in</label>
@@ -355,6 +353,24 @@
     <div id="yes-row" class="card" hidden><p>You said yes: while a job runs, the AI you chose gets pictures of your screen and the words on it.</p><button id="unyes">Take it back</button></div>
     <p class="soft"><a href="https://swoopdive.com/privacy.html" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://swoopdive.com/support.html" target="_blank" rel="noreferrer">Help</a></p>
     <p>To stop a job at any time, press Esc twice. You can move your mouse as you like. SwoopDive waits only while you click or type where it is working (on Windows and Linux: anywhere), and then it goes on by itself.</p>
+    <section id="bar-card">
+      <h2>Floating bar</h2>
+      <p>How the bar looks, and the box at the right side while a job runs. The theme and the design are for this window, too. You see every change at once.</p>
+      <div class="card form">
+        <div id="look-show" aria-hidden="true"><div class="show-page"><i></i><i></i><i></i><i></i></div><div class="show-pane show-bar"><b></b><i></i><u></u></div><div class="show-pane show-box"><b></b><s></s><s></s><i></i><i></i><i></i><i></i><i></i></div></div>
+        <label>Size <span class="soft" id="barSize-is"></span><input type="range" id="barSize" min="60" max="140" step="5"></label>
+        <label>Opacity <span class="soft" id="barSeen-is"></span><input type="range" id="barSeen" min="30" max="100" step="5"></label>
+        <p class="soft">When it asks you something, or when something went wrong, it is fully visible, so that you can read it. “Are you OK?” in the emergency mode is always large, with strong colours.</p>
+        <label>Width of the box while it works<select id="boxWide"><option value="narrow">Narrow</option><option value="normal">Normal</option><option value="wide">Wide</option></select></label>
+        <label>What the box shows while it works<select id="boxShows"><option value="all">Everything: what is done, what it does and what comes next</option><option value="step">Only the current step, with Pause and Stop</option></select></label>
+        <fieldset id="themes"><legend>Theme</legend><label><input type="radio" name="theme" value="ocean"><i data-theme="ocean"></i>Ocean</label><label><input type="radio" name="theme" value="night"><i data-theme="night"></i>Night</label><label><input type="radio" name="theme" value="light"><i data-theme="light"></i>Daylight</label><label><input type="radio" name="theme" value="forest"><i data-theme="forest"></i>Forest</label><label><input type="radio" name="theme" value="sunset"><i data-theme="sunset"></i>Sunset</label><label><input type="radio" name="theme" value="contrast"><i data-theme="contrast"></i>High contrast</label></fieldset>
+        <label>Design<select id="design"><option value="glass">Glass</option><option value="solid">Solid: nothing shines through</option><option value="minimal">Minimal: no borders, no shadows</option></select></label>
+        <label class="tick"><input type="checkbox" id="show-box"> While it works, the bar goes to the right side and becomes the box</label>
+        <label class="tick"><input type="checkbox" id="box-stays"> Keep the floating bar on the screen, to write or talk to</label>
+        <label class="tick"><input type="checkbox" id="bar-fades"> Make it invisible when I do not use it. It is back when the mouse rests at its place, with the shortcut, or when I call it</label>
+        <div class="row"><button id="look-back">Back to standard</button></div>
+      </div>
+    </section>
     <h2>Keyboard shortcuts</h2>
     <p>They work in every app. Click a field and press the keys you want; Backspace turns that shortcut off.</p>
     <div class="card form">
@@ -447,5 +463,6 @@
 <script src="wallet.js"></script>
 <script src="reach.js"></script>
 <script src="updates.js"></script>
+<script src="look.js"></script>
 </body>
 </html>
