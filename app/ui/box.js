@@ -186,9 +186,10 @@ api.on((e) => {
   if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return; else if (e.kind === 'noted') { noted(e.text); return; } else if (e.kind === 'skills') { if (e.use && working) say('skill', e.from === 'online' ? `From the internet: ${e.use}` : `Skill: ${e.use}`); return; }
   else if (e.kind === 'rests') resting(!!e.on);
   else if (e.kind === 'idle') { heard = ''; look(); }
+  else if (e.kind === 'left') { if (!working) { $('answer').hidden = true; state('Not done'); say('now', 'It was not done.'); } }
   else if (e.kind === 'ended') {
     working = false; reins(false); rests = false; clearInterval(tick); done = [e.message || e.status, e.note].filter(Boolean).join(' '); const good = e.status === 'done'; if (heard && !good && e.status !== 'stopped') done = iHeard(heard, done);
-    t0 = Date.now() - (e.ms || Date.now() - t0); clock(); state(WORDS[e.status] || 'Done', good ? 'good' : 'bad'); say('job', ''); say('skill', ''); next(); say('thought', ''); say('now', good || e.waits || e.question ? done : `${WORDS[e.status] || 'Not done'}. ${done}`); if (e.waits || e.question) state('It asks you', 'ask'); if (e.waits) { $('yes').textContent = e.yes || 'Yes, do it'; $('answer').hidden = false; } calm = !!e.quiet; if (calm) state('Quiet', 'calm'); if (checking && !e.waits && !e.question) checks(); hint();
+    t0 = Date.now() - (e.ms || Date.now() - t0); clock(); state(WORDS[e.status] || 'Done', good ? 'good' : 'bad'); say('job', ''); say('skill', ''); next(); say('thought', ''); say('now', good || e.waits || e.question ? done : `${WORDS[e.status] || 'Not done'}. ${done}`); if (e.waits || e.question) state('It asks you', 'ask'); if (e.waits && !e.card) { $('yes').textContent = e.yes || 'Yes, do it'; $('answer').hidden = false; } calm = !!e.quiet; if (calm) state('Quiet', 'calm'); if (checking && !e.waits && !e.question) checks(); hint();
   } else if (!working) return;
   else if (e.kind === 'switched') { steers = true; hint(); if (e.text) say('thought', e.text); }
   else if (e.kind === 'step' && e.now) { if (asks && !rests) state('Working'); say('now', e.now); }

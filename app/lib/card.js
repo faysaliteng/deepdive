@@ -1,0 +1,47 @@
+'use strict';
+/**
+ * The card at the top of the screen: one line with what is about to happen, "Don't" and "Allow". It is there for a question that waits, and for the seconds in which a step can be stopped. What it says comes from what the
+ * code has read (`asks` of the event: { kind, title, detail, waits, ms, more }), not from the AI. One card at a time; an answer counts for the card that was seen, and only after it was there for a moment.
+ */
+const { answerOf } = require('./answers');
+const SEEN = 300; // ms: a click that was meant for something else does not hit a card that has just come
+const DOES = { Pay: 'Pays', Send: 'Sends', Delete: 'Deletes', Quit: 'Quits', Run: 'Runs', Post: 'Posts', Publish: 'Publishes', Submit: 'Submits', Order: 'Orders', Buy: 'Buys', Close: 'Closes', Empty: 'Empties', Remove: 'Removes', Type: 'Types', Force: 'Forces', Move: 'Moves', Share: 'Shares', Book: 'Books', Answer: 'Answers', Click: 'Clicks', Press: 'Presses' };
+const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1).replace(/[\s,;:.–-]+$/u, '')}…` : s; };
+const big = (t) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase()); const bare = (t, end = '?？؟।!！:：') => String(t || '').trim().replace(new RegExp(`[${end}]+$`, 'u'), '');
+
+/** What the card says. `seconds`: it goes on by itself after them. */
+function cardOf(e) {
+  const a = e.asks || {}; const waits = a.waits === undefined ? !e.ms : !!a.waits; const ms = waits ? 0 : Number(a.ms || e.ms) || 3000; const kind = a.kind || e.category || '';
+  if (!e.asks && e.kind === 'ended') return { kind: 'asks', about: e.waits, title: { send: 'Send this?', pay: 'Pay this?', delete: 'Delete this?' }[e.waits] || 'Do this?', more: cut(String(e.message || '').split(/(?<=[.!?।？！。])\s+/u).slice(-2).join(' '), 160), ms: 0, no: 'Don’t', yes: 'Allow', all: '' };
+  const what = cut(big(a.title ? bare(a.title) : bare(String(e.reason || e.command || 'Do this').replace(/^About to /i, ''), '?？؟.।。!！:：')), 150); const more = cut(a.detail || '', 160); const rest = waits ? Number(a.more) || 0 : 0; const next = a.more === true && waits;
+  return { kind: waits ? 'asks' : 'soon', about: kind, title: waits ? `${what}?` : `${what.replace(/^\p{L}+/u, (w) => DOES[w] || w)} in {s} s`, more, ms, no: 'Don’t', yes: waits ? 'Allow' : 'Allow now', all: rest > 1 ? `Allow all ${rest}` : next ? 'Allow the rest too' : '' };
+}
+
+/**
+ * show(card or null), ear(on): the microphone may listen for the answer; hint(): may the card say that it listens; sending: src/sending.js.
+ */
+function createCards({ show, ear = () => {}, sending = null, now = Date.now, timer = setTimeout }) {
+  let card = null; let n = 0; let done = () => {}; let late = null;
+  function close(answer = '') { if (!card) return false; clearTimeout(late); const f = done; card = null; done = () => {}; ear(false); show(null); f(answer); return true; }
+  /** A new card takes the place of the one before, whose question is over then. `reads`: it goes by itself after so many ms, whatever it says. */
+  function open(c, then = () => {}, { listens = true, reads = 0, where = null, failed = () => {} } = {}) { close(); const id = ++n; card = { ...c, id, at: now() }; done = then; Promise.resolve(show(card, where)).then((ok) => { if (ok === false && card && card.id === id) failed(); }); if (listens && c.no) ear(true); if (reads) { const mine = card.id; late = timer(() => { if (card && card.id === mine) close(); }, reads); if (late && late.unref) late.unref(); } return card.id; }
+  /** A click on a button of the card with this number. */
+  function press(id, what) { if (!card || card.id !== id) return { ok: false, why: 'gone' }; if (now() - card.at < SEEN) return { ok: false, why: 'new' }; if (!['yes', 'no', 'all'].includes(what) || !card[what]) return { ok: false, why: 'none' }; close(what); return { ok: true, answer: what }; }
+  /** Something was said while a card is there; `since`: when it began, so that a "yes" to something before counts for nothing. Null: no card, or nothing for it. */
+  function heard(text, since = now()) {
+    if (!card || !card.no || !sending) return null; const a = answerOf(text, { kind: card.about, all: !!card.all, sending }); if (a.is === 'stop') { close('no'); return { is: 'stop', more: false }; }
+    if (!a.is || (a.is !== 'no' && since < card.at)) return { is: '', more: a.more }; close(a.is); return a;
+  }
+  /** The card is on the screen now: from here on it counts how long it was seen. */
+  function seen(id) { if (card && card.id === id) card.at = now(); }
+  return { open, close, press, heard, seen, means: (t) => !!card && !!card.no && !!sending && !!answerOf(t, { kind: card.about, all: !!card.all, sending }).is, kind: () => (card ? card.kind : ''), card: () => card, id: () => (card ? card.id : 0) };
+}
+/**
+ * Has the card to show this event? 'soon': the seconds in which a step can be stopped, which the engine itself keeps; 'asks': a question that waits, and only one the user has chosen to be asked: with everything allowed no card
+ * ever waits for them; 'tells': the computer's own question, where they want to answer that themselves; '' : it stays in the box and the bar, as what the AI itself announces does.
+ */
+function cardFor(e, s = {}) {
+  if (e.kind === 'confirm_pill') return e.byAI ? '' : 'soon'; if (e.kind === 'system_asks') return s.systemQuestions === false ? 'tells' : ''; const kind = (e.asks && e.asks.kind) || e.waits || e.category; if (e.kind === 'confirm') return s.approvals === 'ask' || (kind === 'delete' && s.deleteAsk === 'always') ? 'asks' : '';
+  if (e.kind !== 'ended' || !['send', 'pay', 'delete'].includes(e.waits)) return ''; if (s.approvals === 'ask' || e.careful) return 'asks'; return (kind === 'delete' ? s.deleteAsk === 'always' : s.sends === 'ask' || (kind === 'pay' && !!s.payAsk && s.payAsk !== 'never')) ? 'asks' : '';
+}
+module.exports = { createCards, cardOf, cardFor, SEEN };

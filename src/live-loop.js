@@ -115,6 +115,7 @@ const HELD = 'A password field has the keyboard focus, so SwoopDive sends no pic
 /** Keys that press what has the keyboard, and what is a page and no control in it. */
 const PRESSES = /^(?:shift\+)?(?:return|enter|space)$/i; const PAGES = /web ?area|group|canvas|window/i;
 /** `approvals: 'task'`: what a step that the gate would ask about gets instead: nothing, a pause, or still the question. */
+const STANDS = 20000; // so much longer than its seconds a pause lasts at most, however long somebody speaks
 const PAUSE_WORDS = { send: 'send this', pay: 'pay', delete: 'delete this', quit: 'quit', shell: 'run this command' };
 const HARD_SHELL = /\b(remove-item|del|erase|rd|format|diskpart|reg|sc|bcdedit|taskkill|(stop|restart)-(process|computer|service)|net\s+(user|localgroup|stop)|sudo|rm|rmdir|kill|killall|pkill|shutdown|reboot|dd|chmod|chown|git\s+(push|reset|clean)|npm\s+publish)\b/i;
 const PAY_WORDS = /\b(pay|buy|purchase|check ?out|subscribe|donate|place (an?|the|my|this) order|order (an?|some|me|one|two|\d+)|transfer (money|funds|\d|[$€£])|book (an?|the|me))\b/i;
@@ -206,7 +207,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
@@ -517,6 +518,20 @@ function createLiveLoop(deps = {}) {
           timer = setTimeout(no, cardMs); if (timer.unref) timer.unref();
         })]));
       } finally { clearTimeout(timer); off(); r.asking = false; r.askedMs += now() - t0; r.graceUntil = now() + graceMs; }
+    };
+    /**
+     * The seconds in which a step can be stopped. Nobody has to say anything. Where the host shows a card for it (`cards`), "Don't" holds back this one step and "Allow now" lets it go at once, and the time stands
+     * still while somebody speaks or their hand is on its way there. A click beside the card, a key and the wheel are the user's own work, as ever. False: they said no.
+     */
+    const seconds = async (ms, card = true) => {
+      const p = r.pill = { card: card && !!(cards && cards()), answer: '', speaks: 0, handAt: 0, clickAt: 0 }; let left = ms; const t0 = now(); let was = t0; let stood = false;
+      while (left > 0 && !p.answer && stillGood() && !r.paused) {
+        await sleep(p.card ? 40 : 100); const t = now(); if (p.answer) break; if (p.clickAt && t - p.clickAt > 400) { r.lastUserInputAt = p.clickAt; r.yieldTo('you clicked', 'click'); break; }
+        const still = p.card && t - t0 < ms + STANDS && ((p.speaks > 0 && t - p.speaks < 10000) || (p.handAt > 0 && t - p.handAt < 700) || p.clickAt > 0); if (!still) left -= t - was; was = t;
+        if (still !== stood) { stood = still; emit({ type: 'swoopdive', kind: 'pill', runId: r.runId, still, left: Math.max(0, left) }); }
+      }
+      if (p.card && r.paused && !p.answer) await sleep(120); // Esc on the card: the key is noticed before the answer it stands for
+      r.pill = null; if (p.card) { emit({ type: 'swoopdive', kind: 'pill', runId: r.runId, over: true, answer: p.answer }); if (p.answer) r.graceUntil = now() + graceMs; } return p.answer !== 'no';
     };
     /**
      * A step only a person does (a password, a code, "I'm not a robot"): the sign says so, and when they have done it the job
@@ -1251,11 +1266,10 @@ function createLiveLoop(deps = {}) {
         case 'confirm': {
           const ms = 2500;
           label(`About to: ${String(a.reason || 'continue').slice(0, 60)} (Esc twice to stop)`);
-          emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: String(a.reason || '').slice(0, 200), ms });
-          const t1 = now();
-          while (now() - t1 < ms && stillGood()) await sleep(100);
+          emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: String(a.reason || '').slice(0, 200), ms, byAI: true });
+          const t1 = now(); const may = await seconds(ms, false);
           label('SwoopDive is watching your screen');
-          return finish({ ok: stillGood(), waitedMs: now() - t1 });
+          return finish(may || !stillGood() ? { ok: stillGood(), waitedMs: now() - t1 } : { ok: false, declined: true, reason: 'the user declined', waitedMs: now() - t1 });
         }
         case 'mail': {
           const m = String(a.mail || a.action || 'new').toLowerCase();
@@ -1536,10 +1550,10 @@ function createLiveLoop(deps = {}) {
         // No question, only time to stop it: the user sees what comes next.
         const what = PAUSE_WORDS[verdict.category] || 'do this';
         const s1 = verdict.sign || (verdict.category === 'pay' ? signed : null); label(`${s1 ? s1.short : `About to ${what}`} (Esc twice to stop)`);
-        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: s1 ? s1.long : `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs });
-        for (const t1 = now(); now() - t1 < pauseMs && stillGood() && !r.paused;) await sleep(100);
-        log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: stillGood() && !r.paused });
+        emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: s1 ? s1.long : `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs, category: verdict.category, ...(el && el.frame ? { at: { x: Math.round(el.frame.x + el.frame.w / 2), y: Math.round(el.frame.y + el.frame.h / 2) } } : {}) });
+        const may = await seconds(pauseMs); log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: may && stillGood() && !r.paused });
         if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
+        if (!may) { auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'declined', detail: { rule: verdict.rule, category: verdict.category } }); label('SwoopDive is watching your screen'); return finish({ ok: false, declined: true, reason: 'the user declined', under }); }
         if (['delete', 'quit'].includes(verdict.category) && !r.paused) r.passed.add(verdict.category); // once in a job: nobody stopped it, so the next ones of that kind follow without a stop
         label('SwoopDive is watching your screen');
         asked = true;
@@ -1973,6 +1987,7 @@ function createLiveLoop(deps = {}) {
           }
           if (e.type === 'input' && e.kind !== 'mouse' && r.field) r.field.open = false; // their hand came near it: from now on what stands there may be half a password
           if (e.type === 'input') { r.handAt = now(); if (r.mode === 'show') { if (e.kind !== 'mouse') r.didAt = now(); return; } } // being shown something, it is their hand that works
+          if (e.type === 'input' && r.pill && r.pill.card && (e.kind === 'mouse' || e.kind === 'click')) { if (e.kind === 'mouse') r.pill.handAt = now(); else r.pill.clickAt = r.pill.clickAt || now(); return; } // on its way to the card, or on it
           if (e.type === 'input' && !r.asking && !fromCard) {
             r.lastUserInputAt = e.at || now();
             // Yield: what is queued was planned on frames older than this input; drop it (the nack path answers each).
@@ -2126,12 +2141,14 @@ function createLiveLoop(deps = {}) {
   /** Something was heard that calls off what is under way: a wait, a reflex, a long press or a pull ends where it is; the job goes on. */
   const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on));
   function cut() { const r = current; if (r && r.status === 'running') r.cutAt = now(); }
+  /** The user's answer to the seconds before a step, and whether somebody speaks just now: then they stand still. False: there are none. */
+  const pill = () => (current && current.status === 'running' ? current.pill : null); const answer = (yes) => { const p = pill(); if (!p || p.answer) return false; p.answer = yes ? 'yes' : 'no'; return true; }; const speaks = (on) => { const p = pill(); if (p) p.speaks = on ? now() : 0; return !!p; };
   async function hold(on, why = 'you are writing') {
     const r = current; if (!r || r.status !== 'running') return false; if (!on) { if (r.writes) { r.writes = false; r.lastUserInputAt = 0; } return true; }
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
-  return { run, stop, end, steer, spoke, fire, cut, wentOff, following, unready, moment, keepPast, hold, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
+  return { run, stop, end, steer, spoke, fire, cut, wentOff, following, unready, moment, keepPast, hold, answer, speaks, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
 /** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
