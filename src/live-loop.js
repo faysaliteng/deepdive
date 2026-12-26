@@ -305,6 +305,28 @@ function createLiveLoop(deps = {}) {
     const rowOf = (el, at) => ({ name: `${el.kind} ${rows.plain(el.label)}`, y: el.frame ? el.frame.y + el.frame.h / 2 : at.y });
     /** The same button is there, but in another row than the one it was meant in. */
     const anotherRow = async (was, el, at) => { try { const s = await appSnapshot(); return rows.movedRow(was, rows.ofWindow(s, el, frontWindow(s)), el, rowOf(el, at)); } catch (_) { return ''; } };
+    /**
+     * Before something is waited for (the three seconds, a card): what tells of the row that this step belongs to. A button knows its own row; a key, and an entry of a menu, belong to the row that
+     * was clicked last. Afterwards `sameRow` says whether that is still so.
+     */
+    const rowMark = async (call, el, pt, focused) => {
+      try {
+        const menu = !!el && /menu item/.test(el.kind); const key = !pt && ['key', 'type'].includes(call.name); if (!pt && !key) return null; const s = await appSnapshot(); if (!s) return null; const front = frontWindow(s);
+        const on = key ? (focused && focused.frame && focused.label && !/field|text ?area|combo|list|table|outline|web ?area|group|window/.test(focused.kind) ? focused : null) : menu ? null : el;
+        if (on && on.frame && String(on.label || '').trim()) return { on, key, m: rows.mark(rows.ofWindow(s, on, front), whereOf(on)) };
+        if (key || menu) return { key, focus: key && s.focus ? `${s.focus.kind} ${s.focus.label}` : '', behind: r.row && s.app && s.app.pid === r.row.pid ? r.row : null, menu };
+        return { behind: rows.place(rows.ofSnapshot({ elements: s.elements.filter((e) => !e.windowIndex || !front || e.windowIndex === front) }), pt.y, el && el.frame && el.frame.h) };
+      } catch (_) { return null; }
+    };
+    const whereOf = (e) => ({ name: `${e.kind} ${rows.plain(e.label)}`, x: e.frame.x + e.frame.w / 2, y: e.frame.y + e.frame.h / 2, h: e.frame.h });
+    /** `{ same }`, `{ at }` the new place of that control, or `{ why }`. */
+    const sameRow = async (k) => {
+      const s = await appSnapshot().catch(() => null); if (!s) return { same: true }; const front = frontWindow(s);
+      if (k.m) { const on = k.key && s.focus && s.focus.frame ? { ...k.on, frame: s.focus.frame } : k.on; if (k.key && s.focus && (s.focus.kind !== k.on.kind || s.focus.label !== k.on.label)) return { why: `the keyboard is on ${s.focus.kind} "${String(s.focus.label).slice(0, 60)}" now` }; const n = rows.again(k.m, rows.ofWindow(s, on, front), whereOf(on)); return n.same ? n : k.key ? { why: `the rows moved, and the keyboard is on another row now${n.is ? ` (beside it stands ${n.is})` : ''}` } : n.at ? n : { why: `the rows moved, and the one that was meant is not surely there any more${n.is ? `: beside that place now stands ${n.is}` : ''}` }; }
+      if (k.focus && s.focus && /field|text ?area|combo/.test(k.focus) && `${s.focus.kind} ${s.focus.label}` !== k.focus) return { why: 'the keyboard is in another field now' };
+      if (!k.behind || (k.focus && /field|text ?area|combo/.test(k.focus))) return { same: true }; const items = rows.ofSnapshot({ elements: s.elements.filter((e) => (!e.windowIndex || !front || e.windowIndex === front) && !/menu/.test(e.kind)) });
+      return rows.stays(k.behind, items) ? { same: true } : { why: k.menu ? 'the rows behind that menu moved, so it may belong to another row now: close it with escape and open it again on the right one' : k.key ? 'the rows moved, so another one may be chosen now' : 'the rows moved, and another one stands at that place now' };
+    };
     /** Is this the thing that was told at that place, by its name? */
     const isThing = (e, t) => !!e && [e.label, e.value].some((x) => !!x && rows.plain(x) === rows.plain(t.label));
     /** Where the things of that name and kind stand now: `here`, at the place that was told, and the others. */
@@ -1530,6 +1552,8 @@ function createLiveLoop(deps = {}) {
       if (call.name === 'react' && (verdict.verdict !== 'allow' || floorCategory(`${under} ${a.target || ''}`))) { const cat = floorCategory(`${under} ${a.target || ''}`); return finish({ ok: false, refused: true, reason: `that is nothing for a reflex${cat ? `, because by its name ${under ? JSON.stringify(String(under).slice(0, 60)) : 'it'} may be something to ${{ delete: 'delete or put back', pay: 'pay', send: 'send' }[cat] || 'be asked about first'}` : ''}: do it with one click or key of its own`, under }); }
       if (verdict.verdict === 'deny') { auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'denied', detail: { rule: verdict.rule, category: verdict.category } }); log({ kind: 'deny', cmd: safe, rule: verdict.rule }); return finish({ ok: false, refused: true, reason: verdict.reason, under }); }
       if (verdict.verdict === 'handover') { auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'handover', detail: { rule: verdict.rule } }); log({ kind: 'handover', cmd: safe, rule: verdict.rule }); if (await personDoes(/code/i.test(verdict.reason) ? 'type the code, then I go on' : /person/i.test(verdict.reason) ? 'show the page that you are a person, then I go on' : 'fill in this field, then I go on', verdict.rule === 'human-check' ? 5000 : 2500)) return finish({ ...THEIRS, under }); if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); r.endWith = { status: 'handover', message: verdict.reason }; return finish({ ok: false, handover: true, reason: verdict.reason, under }); }
+      // What is waited for from here on can last for seconds, and a list can move meanwhile: the row that is meant is noted now.
+      const rowed = ['click', 'drag', 'key', 'type'].includes(call.name) && !a.hover && (['pause', 'confirm'].includes(verdict.verdict) || !(free() || !appInfo || grants.allows(appInfo, 'full'))) ? await rowMark(call, el, named && named.menu ? null : pt, focused) : null;
       if (call.name !== 'open' && !(await ensureGrant(appInfo))) { if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); r.endWith = { status: 'denied', message: `No grant for ${appInfo && appInfo.name ? appInfo.name : 'this app'}.` }; return finish({ ok: false, reason: 'no grant for this app' }); }
       if (a.whole && (verdict.grave || ['pause', 'confirm'].includes(verdict.verdict))) { if (!(await a.whole())) return finish({ ok: false, stale: true, reason: 'the answer broke off before this step' }); asked = true; }
       if (verdict.verdict === 'pause') {
@@ -1564,6 +1588,12 @@ function createLiveLoop(deps = {}) {
         if (pt && (asked || raised) && el) {
           const own = named && named.menu ? await inMenus(el.label, el.kind === 'menu item') : null; const again = named && named.menu ? own && own.el : el0 ? elFromHit(await elementAt(pt)) : null; const other = (el0 || (named && named.menu)) && (!again || again.label !== (el0 || el).label || again.kind !== (el0 || el).kind); const v = !other && el !== el0 ? await appSnapshot() : null;
           if (other || (v && !(v.elements || []).some((e) => e.frame && String(e.label || '') === String(el.label || '') && around(e.frame, { x: pt.x - 0.5, y: pt.y - 0.5, w: 1, h: 1 })))) return finish({ ok: false, stale: true, reason: raised ? 'another window came to the front and lies over that point; look at the fresh frame' : 'the screen changed while the user was asked; look at the fresh frame' });
+        }
+        // The same button stands in every row: it has to be the row that was meant. When that one stands elsewhere now, the pointer goes there.
+        for (let k = 0; rowed && asked; k++) {
+          const s = await sameRow(rowed); if (s.same) break; const lost = (why) => { log({ kind: 'row_moved', cmd: safe, at: null }); return finish({ ok: false, stale: true, reason: `${why}; nothing was done, look at the fresh frame`, under }); };
+          if (!s.at || k > 2 || call.name !== 'click') return lost(s.why || 'the rows moved'); const to1 = { x: Math.round(s.at.x), y: Math.round(s.at.y) }; const h = await elementAt(to1); const e = elFromHit(h); if (!e || e.label !== el.label || e.kind !== el.kind) return lost('the rows moved, and something else lies over the one that was meant');
+          log({ kind: 'row_moved', cmd: safe, at: to1 }); pt = to1; hit = h; el = e; cmd.x = pt.x; cmd.y = pt.y; rowed.on = e; cursor(pt.x, pt.y, '', false); await arrive();
         }
       }
       if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
@@ -1604,6 +1634,7 @@ function createLiveLoop(deps = {}) {
         }
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; r.fresh = !!r.clicked; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; r.keysTold = !!r.keysWere && !/combo/.test(String(el.kind || '')) && !around(f.frame, r.clicked); }
+          if (!(el && /menu/.test(el.kind))) { const v = engine && engine.last && engine.last(); const m = v && !(named && named.menu) ? rows.place(rows.ofSnapshot({ elements: (v.elements || []).filter((e) => !/menu/.test(e.kind) && (!e.windowIndex || !frontWindow(v) || e.windowIndex === frontWindow(v))) }), pt.y, el && el.frame && el.frame.h) : null; r.row = m && el && m.words.includes(rows.plain(el.label)) ? { ...m, pid: v.app && v.app.pid } : null; } // a key or a menu that comes next belongs to this row
           r.clickedAt = r.actedAt = now(); const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...asKeys(), ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
           r.listAt = el && (/^(?:pop.?up(?: button)?|menu button|combo ?box)$/i.test(String(el.kind || '')) || (r.listAt && /menu item/.test(String(el.kind || '')))) ? now() : null;
           r.pressed = byName && el && el.frame && !(named && named.menu) ? { at: now(), name: byName, label: el.label, frame: spot(el.frame) } : null;
