@@ -45,7 +45,7 @@
     fs: { existsSync: (f) => f in files, readFileSync: (f) => native.read(f), writeFileSync: (f, text) => { kept.set(f, text); }, rmSync: (f) => { kept.delete(f); } },
     path: { join: (...p) => (p[0] === '/app/lib' ? flat(p.join('/')) : p.join('/')) },
     os: { cpus: () => Array.from({ length: native.cpus }) },
-    worker_threads: { isMainThread: true },
+    worker_threads: { isMainThread: true }, rust: native,
   };
   const made = new Map();
   function load(name) {

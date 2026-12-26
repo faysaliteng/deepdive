@@ -5,6 +5,8 @@ pub mod c_api;
 #[cfg(feature = "worker")]
 mod engines;
 #[cfg(feature = "worker")]
+mod sounds;
+#[cfg(feature = "worker")]
 pub mod worker;
 #[cfg(feature = "app")]
 pub mod app;

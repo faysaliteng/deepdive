@@ -1,7 +1,7 @@
 //! The process that hears (`voice`) or speaks (`talk`). It runs app/lib/voice-worker.js or app/lib/talk-worker.js as they are, in a small JavaScript engine (QuickJS),
 //! so that when a sentence is over, what is a call and what is a stop word is decided by the same lines as ever; the speech library behind them is reached from Rust.
 //! Two threads: this one hears and decides, the other writes down, so that sound is listened to while a sentence is written. It ends with the pipe, that is, with the app.
-use crate::{c_api, engines::*, pipe};
+use crate::{c_api, engines::*, pipe, sounds::{tone_of, Spectrum}};
 use rquickjs::{function::Opt, CatchResultExt, Context, Ctx, Exception, Function, Object, Result as Js, Runtime, TypedArray};
 use serde_json::{json, Value};
 use std::{cell::{Cell, OnceCell, RefCell}, io::Write, path::PathBuf, rc::Rc, sync::mpsc, thread};
@@ -14,6 +14,9 @@ const FILES: &[(&str, &str)] = &[
     ("/app/lib/hear.js", include_str!("../../../../app/lib/hear.js")), ("/app/lib/one-ear.js", include_str!("../../../../app/lib/one-ear.js")), ("/app/lib/sounds.js", include_str!("../../../../app/lib/sounds.js")),
     ("/app/lib/spotter.js", include_str!("../../../../app/lib/spotter.js")), ("/src/language.js", include_str!("../../../../src/language.js")),
 ];
+
+/// What a file gets behind its last line: the arithmetic of sounds.js is Rust here (src/sounds.rs). A name that is gone there would be told at once, when the file is loaded.
+const MORE: &[(&str, &str)] = &[("/app/lib/sounds.js", "createSpectrum = (n = SIZE) => require('rust').spectrum(n); toneOf = (x) => require('rust').toneOf(x) ?? null; Object.assign(module.exports, { createSpectrum, toneOf });")];
 
 enum Job { Recogniser(Value), Decode(Value, Vec<f32>), Tts(Value), Say(Value) }
 /// What a job leaves: words, or sound and its rate.
@@ -70,6 +73,8 @@ fn native<'js>(ctx: &Ctx<'js>, lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c
     let lib = sherpa; give!(room, "voices", move |ctx: Ctx<'js>, c: String| -> Js<()> { let v = fail(&ctx, Voices::new(lib(&ctx)?, &parse(&c)))?; *room.voices.borrow_mut() = Some(v); Ok(()) });
     give!(room, "voicesCompute", move |ctx: Ctx<'js>, x: TypedArray<'js, f32>| -> Js<TypedArray<'js, f32>> { let b = room.voices.borrow(); let v = fail(&ctx, b.as_ref().ok_or_else(|| "The part that tells voices apart is not there.".to_string()).and_then(|v| v.compute(&samples(&x))))?; TypedArray::new(ctx.clone(), v) });
     o.set("read", Function::new(ctx.clone(), |ctx: Ctx<'js>, f: String| fail(&ctx, std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{f}: {e}"))))?)?;
+    o.set("spectrum", Function::new(ctx.clone(), |ctx: Ctx<'js>, n: usize| -> Js<Function<'js>> { let s = RefCell::new(Spectrum::new(n)); Function::new(ctx, move |ctx: Ctx<'js>, x: TypedArray<'js, f32>| TypedArray::new(ctx, s.borrow_mut().of(&samples(&x)))) })?)?;
+    o.set("toneOf", Function::new(ctx.clone(), |x: TypedArray<'js, f32>| tone_of(&samples(&x)))?)?;
     o.set("platform", if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" })?;
     o.set("pid", std::process::id())?; o.set("cpus", thread::available_parallelism().map_or(1, |n| n.get()) as u32)?; Ok(o)
 }
@@ -83,8 +88,8 @@ impl Script {
             (|| -> Js<_> {
                 let files = Object::new(c.clone())?; for (n, _) in FILES { files.set(*n, true)?; }
                 let compile = Function::new(c.clone(), |c: Ctx<'_>, name: String| -> Js<rquickjs::Persistent<Function<'static>>> {
-                    let src = FILES.iter().find(|(n, _)| *n == name).map_or("", |(_, s)| s); let mut o = rquickjs::context::EvalOptions::default(); o.strict = false; o.filename = Some(name);
-                    let f: Function = c.eval_with_options(format!("(function(exports,require,module,__filename,__dirname,process){{{src}\n}})"), o)?; Ok(rquickjs::Persistent::save(&c, f))
+                    let src = FILES.iter().find(|(n, _)| *n == name).map_or("", |(_, s)| s); let more = MORE.iter().find(|(n, _)| *n == name).map_or("", |(_, s)| s); let mut o = rquickjs::context::EvalOptions::default(); o.strict = false; o.filename = Some(name);
+                    let f: Function = c.eval_with_options(format!("(function(exports,require,module,__filename,__dirname,process){{{src}\n{more}}})"), o)?; Ok(rquickjs::Persistent::save(&c, f))
                 })?;
                 let make: Function = c.eval(include_str!("../js/host.js"))?; let host: Object = make.call((native(&c, lib, jobs, out)?, files, compile))?; Ok(rquickjs::Persistent::save(&c, host))
             })().catch(&c).map_err(|e| e.to_string())
@@ -107,6 +112,13 @@ impl Script {
 pub struct Rules(Script);
 impl Rules {
     pub fn new() -> Result<Rules, String> { let (jobs, _) = mpsc::channel(); Script::new(PathBuf::new(), jobs, Rc::new(|_, _| ())).map(Rules) }
+    /// Every sound that sounds.js finds in these samples, given to it in blocks as from the microphone.
+    pub fn sounds(&self, x: Vec<f32>) -> Result<String, String> {
+        self.0.ctx.with(|c| (|| -> Js<String> {
+            let h = self.0.host.clone().restore(&c)?; let load: Function = h.get("load")?; let m: Object = load.call(("/app/lib/sounds.js",))?;
+            let ask: Function = c.eval("(m, x) => { const out = []; const s = m.createSounds({ emit: (e) => out.push(e) }); for (let i = 0; i + 512 <= x.length; i += 512) s.hear(x.slice(i, i + 512)); return JSON.stringify(out); }")?; ask.call((m, TypedArray::<f32>::new(c.clone(), x)?))
+        })().catch(&c).map_err(|e| e.to_string()))
+    }
     pub fn ask(&self, file: &str, name: &str, args: &str) -> Result<String, String> {
         self.0.ctx.with(|c| (|| -> Js<String> {
             let h = self.0.host.clone().restore(&c)?; let load: Function = h.get("load")?; let m: Object = load.call((file,))?;
