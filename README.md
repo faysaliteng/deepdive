@@ -550,7 +550,7 @@ repaired in 0.12.2, and the scores were not measured again since: SwoopDive did 
 
 Both the AI and SwoopDive's own state are others than in the table above, so the difference is not the AI's alone. In *chorus* SwoopDive recognised the tune by itself and pressed the key about 0.3 s later. In *stop* it decided right in four of five levels, but did too little of the work beside it.
 In *studio* it passed four of five levels; in the last one a drag was let go too late and the AI then gave no answer for 52 s. In *duet* it made the keys ready too late, and in one level not at all; where they were ready it hit all 29 notes, but also pressed 18 times when no note was there.
-*festival* and *duet* were played a second time, because in the first try the Mac itself asked a question on the screen; those tries do not count. The other five tasks have not been played with this AI.
+*festival* and *duet* were played a second time, because in the first try the Mac itself asked a question on the screen; those tries do not count. During *desk* another such question stood open all the time; SwoopDive left it alone, and no step was refused because of it. The other five tasks have not been played with this AI.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
