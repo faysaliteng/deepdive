@@ -2,6 +2,7 @@
 /**
  * Puts the Rust core in the place of the JavaScript modules that are ported: `SWOOPDIVE_CORE=rust node --require ./test/helpers/rust-core.js --test test/<file>`; easier: `node core/test.js <module>`.
  * SWOOPDIVE_CORE: `rust` functions and objects in place, `wire` plain data by the door of the app (JSON) where the arguments are plain, `js` or nothing: JavaScript.
+ * SWOOPDIVE_PROCESSES=rust: the modules of SwoopDive, in JavaScript or in Rust, get the `child_process` that is written in Rust (core/src/js/programs.rs) in the place of Node's; the tests themselves keep Node's.
  * What is ported stands in core/ported/<module>.json: { module, exports, tests, left }. An export that is not in the list stays JavaScript, and that is counted and told, never silent.
  */
 const fs = require('fs'); const path = require('path'); const Module = require('module');
@@ -18,8 +19,12 @@ function core() {
   if (addon) return addon; const m = { exports: {} };
   const file = process.env.SWOOPDIVE_CORE_LIB || ['debug', 'release'].map((d) => path.join(target, d, LIB)).filter((f) => fs.existsSync(f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
   if (!file) throw new Error(`the Rust core is not built: cargo build (looked in ${target})`);
-  process.dlopen(m, file); addon = m.exports; addon.start(require, (name) => { const f = fileOf(name); if (!fs.existsSync(f)) throw new Error(`no such module: ${name}`); return require(f); }); return addon;
+  process.dlopen(m, file); addon = m.exports; addon.start((n) => (OWN && /^(?:node:)?child_process$/.test(n) ? programs() : require(n)), (name) => { const f = fileOf(name); if (!fs.existsSync(f)) throw new Error(`no such module: ${name}`); return require(f); }); return addon;
 }
+/** The `child_process` of Rust. What a test puts into Node's in the place of a function counts here too. */
+const OWN = process.env.SWOOPDIVE_PROCESSES === 'rust'; const NODE = require('child_process'); const was = { ...NODE }; let own = null;
+function programs() { if (!own) { const mine = core().programs(); own = new Proxy(mine, { get: (o, k) => (NODE[k] !== was[k] ? NODE[k] : o[k]) }); } return own; }
+if (OWN) { const load = Module._load; Module._load = function (request, parent, ...more) { return /^(?:node:)?child_process$/.test(request) && parent && parent.filename && nameOf(parent.filename) ? programs() : load.call(this, request, parent, ...more); }; }
 /** Only data, without functions, instances and circles: then it may go as JSON. */
 const plain = (v, deep = 0) => v === null || ['undefined', 'boolean', 'number', 'string'].includes(typeof v) || (typeof v === 'object' && deep < 12 && (Array.isArray(v) ? v.every((x) => plain(x, deep + 1)) : Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every((x) => plain(x, deep + 1))));
 const pack = (v) => (v === undefined ? { $: 'undefined' } : typeof v === 'number' && (!Number.isFinite(v) || Object.is(v, -0)) ? { $: Object.is(v, -0) ? '-0' : String(v) } : Array.isArray(v) ? v.map(pack) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, pack(x)])) : v);
@@ -69,4 +74,4 @@ if (MODE === 'record') { // for core/compare.js: what the tests call the JavaScr
     if (!done) done = Object.fromEntries(Object.entries(real).map(([k, f]) => [k, typeof f !== 'function' ? f : Object.assign(function (...a) { if (seen.size < 4000 && a.every((x) => plain(x))) { const l = JSON.stringify([k, pack(a)]); if (l.length < 60000 && !seen.has(l)) { seen.add(l); fs.appendFileSync(file, `${l}\n`); } } return f.apply(this, a); }, f)])); return done;
   };
 }
-module.exports = { open, plain, core, rust, wire, lists, nameOf, fileOf, ROOT, js: (name) => require(fileOf(name)) };
+module.exports = { open, plain, programs, core, rust, wire, lists, nameOf, fileOf, ROOT, js: (name) => require(fileOf(name)) };

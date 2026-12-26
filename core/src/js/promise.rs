@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
 
 type Then = Box<dyn FnOnce(&R)>;
@@ -161,13 +161,12 @@ thread_local! {
     static NEXT: Cell<u64> = const { Cell::new(1) };
     static NOW: RefCell<Option<Vec<u64>>> = const { RefCell::new(None) };
 }
-/// Woken from another thread: the loop of the host takes them from here
-pub static FAR: Mutex<Vec<u64>> = Mutex::new(Vec::new());
-struct Id(u64, std::thread::ThreadId);
+struct Id(u64, std::thread::ThreadId, super::Far);
 impl Wake for Id {
     fn wake(self: Arc<Self>) {
         if std::thread::current().id() != self.1 {
-            FAR.lock().unwrap().push(self.0);
+            let id = self.0;
+            self.2.send(move || run(id));
             return;
         }
         let id = self.0;
@@ -186,7 +185,7 @@ fn now(f: impl FnOnce()) {
 }
 pub fn run(id: u64) {
     let Some(mut t) = TASKS.with(|x| x.borrow_mut().remove(&id)) else { return };
-    let waker = Waker::from(Arc::new(Id(id, std::thread::current().id())));
+    let waker = Waker::from(Arc::new(Id(id, std::thread::current().id(), super::far())));
     let before = NOW.with(|n| n.replace(None)); // what is woken while it runs waits for its turn
     let r = t.as_mut().poll(&mut Context::from_waker(&waker));
     NOW.with(|n| n.replace(before));

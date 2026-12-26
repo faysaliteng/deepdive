@@ -1,7 +1,8 @@
 'use strict';
 /**
- * node core/test.js <module> [more modules] [--wire] [--only-rust] [--all]   the tests of these modules, on JavaScript and on Rust, one beside the other; ends with 1 when Rust fails one that JavaScript passes,
+ * node core/test.js <module> [more modules] [--wire] [--only-rust] [--all] [--processes]   the tests of these modules, on JavaScript and on Rust, one beside the other; ends with 1 when Rust fails one that JavaScript passes,
  * or when no call at all went to Rust. The names of the tests stand in core/ported/<module>.json. --all: everything that is ported, together.
+ * --processes: Rust also takes the place of Node's child_process, for the modules (not for the tests); what differs there tells core/processes.js.
  */
 const { spawnSync } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { lists, ROOT } = require('../test/helpers/rust-core');
 const given = process.argv.slice(2); const names = given.includes('--all') ? [...lists.keys()] : given.filter((x) => !x.startsWith('--')); if (!names.length) { console.error('node core/test.js <module> | --all'); process.exit(2); }
@@ -9,7 +10,7 @@ const files = [...new Set(names.flatMap((n) => { const l = lists.get(n); if (!l)
 for (const f of files) if (!fs.existsSync(path.join(ROOT, f))) { console.error(`no such test: ${f}`); process.exit(2); }
 const report = path.join(os.tmpdir(), `swoopdive-core-${process.pid}.jsonl`);
 function run(mode) {
-  const t0 = Date.now(); const helper = path.join(ROOT, 'test', 'helpers', 'rust-core.js'); const env = { ...process.env, SWOOPDIVE_CORE: mode, SWOOPDIVE_CORE_REPORT: report }; delete env.NODE_TEST_CONTEXT;
+  const t0 = Date.now(); const helper = path.join(ROOT, 'test', 'helpers', 'rust-core.js'); const env = { ...process.env, SWOOPDIVE_CORE: mode, SWOOPDIVE_CORE_REPORT: report, ...(given.includes('--processes') && mode !== 'js' ? { SWOOPDIVE_PROCESSES: 'rust' } : {}) }; delete env.NODE_TEST_CONTEXT;
   const r = spawnSync(process.execPath, ['--require', helper, '--test', '--test-reporter=tap', '--test-timeout=100000', '--test-concurrency=4', ...files], { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 1 << 28 }); const out = `${r.stdout}${r.stderr}`;
   const all = [...out.matchAll(/^ *(not ok|ok) \d+ - (.*?)(?: # (SKIP|TODO).*)?$/gm)].filter((m) => !m[2].endsWith('.test.js')); const bad = new Set(all.filter((m) => m[1] === 'not ok').map((m) => m[2]));
   let calls = []; try { calls = fs.readFileSync(report, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); fs.unlinkSync(report); } catch (_) {} const sum = (k) => { const o = {}; for (const c of calls) for (const [n, v] of Object.entries(c[k])) o[n] = (o[n] || 0) + v; return o; };

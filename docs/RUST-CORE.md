@@ -11,6 +11,7 @@ What the owner allowed (OWNER-APPROVED.md, CLAUDE.md) holds here too: a port nar
 | `core/ported/<name>.json` | what is ported, its tests, and the commit and day of the JavaScript it was made from |
 | `core/compare/<name>.js` | cases of your own for the difference finder (only for what keeps a state or takes functions) |
 | `core/src/js/` | JavaScript's ways in Rust. `use crate::js::*;` brings all of it |
+| `core/src/proc.rs` | other programs, below `js/programs.rs` and for the app itself |
 | `core/src/wire.rs` | the door of the app: `call(op, args, body)` |
 
 There is no list of modules to enter yours in: the build finds the files. So nobody gets in anybody's way.
@@ -60,7 +61,9 @@ When the JavaScript of a ported module changes, `--check` names the commit it wa
 
 `module("…")` gives the Rust module when it is ported and the JavaScript one until then. **So nobody waits for anybody**, and the order of the groups is free. Call it where it is used, not once at the start (modules that need each other would run in a circle). When both are in Rust and it is called often, call the function itself: `super::words::count(t)`.
 
-`builtin` and `global` are Node's own while the tests run. The app without Node has none of them yet: what a module needs from there, its group builds in Rust in the end (group 5 begins with processes).
+`builtin` and `global` are Node's own while the tests run. The app without Node has only what is built in Rust: so far `child_process`; the rest its group builds in the end.
+
+**Processes.** `builtin("child_process")` has `spawn`, `execFile`, `spawnSync` and `execFileSync`, in an app of its own from `core/src/js/programs.rs`, with Node's events, streams and errors. A port calls them as the JavaScript does: `builtin("child_process").call("spawn", &["sh".into(), arr!["-c", x], obj! { "windowsHide" => true }])?`, then `c.get("stdout").call("on", &["data".into(), func!(|d| …).into()])?`; `programs::lines(&c.get("stdout"), |line| …)?` gives whole lines, also from the made-up program of a test. `node core/processes.js` starts programs in 82 ways, with Node's and with ours, and compares what is told of them; `node core/processes.js <module>` runs the tests of a module with its JavaScript on both, `node core/test.js <module> --processes` those of a ported one with Rust on both sides of the pipe. The layer below, `swoopdive_core::proc`, knows no JavaScript and may be called from any thread. Another thread hands something back with `let back = far();` (taken on the thread of the logic) and `back.send(move || …)`. `Emitter` is Node's EventEmitter.
 
 ## Functions, promises, clocks
 

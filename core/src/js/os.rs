@@ -35,7 +35,6 @@ pub fn pid() -> u32 {
 #[cfg(unix)]
 unsafe extern "C" {
     fn getuid() -> u32;
-    fn kill(pid: i32, sig: i32) -> i32;
 }
 /// `process.getuid()`, None on Windows
 pub fn uid() -> Option<u32> {
@@ -46,34 +45,9 @@ pub fn uid() -> Option<u32> {
     None
 }
 /// Whether a process of this number is there (`process.kill(pid, 0)`, where EPERM is a yes)
-#[cfg(unix)]
 pub fn alive(pid: f64) -> bool {
-    if !(pid >= 1.0 && pid <= i32::MAX as f64) {
-        return false;
-    }
-    // SAFETY: the signal 0 is sent to nobody, it only asks
-    let there = unsafe { kill(pid as i32, 0) } == 0;
-    there || std::io::Error::last_os_error().raw_os_error() == Some(1)
-}
-#[cfg(windows)]
-pub fn alive(pid: f64) -> bool {
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
-        fn GetExitCodeProcess(h: isize, code: *mut u32) -> i32;
-        fn CloseHandle(h: isize) -> i32;
-    }
-    // SAFETY: the handle is closed again, `code` is a value of our own; 5 is "access denied": it is there, but somebody else's
-    unsafe {
-        let h = OpenProcess(0x1000, 0, pid as u32);
-        if h == 0 {
-            return std::io::Error::last_os_error().raw_os_error() == Some(5);
-        }
-        let mut code = 0;
-        let ok = GetExitCodeProcess(h, &mut code);
-        CloseHandle(h);
-        ok != 0 && code == 259
-    }
+    let not_ours = Some(if cfg!(windows) { 5 } else { 1 });
+    pid >= 1.0 && pid <= i32::MAX as f64 && crate::proc::signal(pid as u32, 0).map_or_else(|e| e.raw_os_error() == not_ours, |_| true)
 }
 /// `os.uptime()`, in seconds
 pub fn uptime() -> f64 {

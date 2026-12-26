@@ -2,6 +2,7 @@
 //! file of `src/`, `app` one for each of `app/lib/`. How to add one: docs/RUST-CORE.md.
 #[macro_use]
 pub mod js;
+pub mod proc;
 pub mod traps;
 pub mod wire;
 
