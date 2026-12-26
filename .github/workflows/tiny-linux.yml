@@ -53,16 +53,26 @@ jobs:
           cache-dependency-path: native/computer-helper-linux/helper/go.sum
       - run: sudo apt-get update -q && sudo apt-get install -yq $NEEDS
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: npm run build:helper:linux -- $A
       - run: bash tiny/pack/build.sh ${{ matrix.what }} $A
       - name: What an AppImage begins with (tiny/pack/linux.js holds its checksum)
         run: curl -fsSL --retry 5 -o runtime "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$([ $A = arm64 ] && echo aarch64 || echo x86_64)"
       - name: The packages
         run: |
-          if [ ${{ matrix.what }} = trial ]; then node tiny/pack/pack.js linux --arch $A --trial --version 9.0.0 --program tiny/built/$A/stand-in --runtime runtime; exit; fi
+          if [ ${{ matrix.what }} = trial ]; then node tiny/pack/pack.js linux --arch $A --trial --version 9.0.0 --program tiny/built/$A/stand-in --runtime runtime; exit 0; fi
           s=tiny/built/$A/swoopdive-speech; [ -f "$s" ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
-          node tiny/pack/pack.js linux --arch $A --program tiny/built/$A/SwoopDive --beside "$s" --runtime runtime; cd dist-tiny && sha256sum *.deb *.AppImage | tee SHA256SUMS-linux-$A.txt
+          node tiny/pack/pack.js linux --arch $A --program tiny/built/$A/SwoopDive --beside "$s" --runtime runtime; (cd dist-tiny && sha256sum *.deb *.AppImage | tee SHA256SUMS-linux-$A.txt)
+          # the same app under a number that 0.12.4 takes for a newer one, for the job "live"
+          node tiny/pack/pack.js linux --arch $A --trial --version 9.0.0 --program tiny/built/$A/SwoopDive --beside "$s" --runtime runtime --out live
+      - uses: actions/upload-artifact@v4
+        if: matrix.what == 'app'
+        with:
+          name: tiny-linux-live-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+          path: |
+            live/*.deb
+            live/*.AppImage
+          retention-days: 2
       - run: node --test --test-timeout 240000 tiny/pack/test/pack.test.js
       - uses: actions/upload-artifact@v4
         with:
@@ -93,7 +103,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: tiny-linux-${{ matrix.what }}-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+          name: tiny-linux-${{ matrix.what == 'app' && 'live' || 'trial' }}-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
           path: dist-tiny
       - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils fuse3 zenity desktop-file-utils gnome-keyring
       - name: Without WebKitGTK the AppImage says which line installs it
@@ -106,5 +116,4 @@ jobs:
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: |
-          if [ ${{ matrix.what }} = trial ]; then v=9.0.0; real=; else v=$(node -p "require('./app/package.json').version"); real=--real; fi
-          sh scripts/linux-desk.sh node tiny/pack/test/live.js --to "$v" --packages dist-tiny $real
+          sh scripts/linux-desk.sh node tiny/pack/test/live.js --to 9.0.0 --packages dist-tiny ${{ matrix.what == 'app' && '--real' || '' }}

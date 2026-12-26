@@ -47,14 +47,14 @@ jobs:
           node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --broken trial-9.9.9 --broken-to 9.9.9
   app:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: npm run build:helper -- --release
       - name: The app for both processors
         run: |
@@ -76,14 +76,15 @@ jobs:
           retention-days: 14
       - name: What they weigh
         run: node tiny/pack/sizes.js --check dist-tiny/sizes-*.json
-      - name: 0.12.4 in Applications brings itself to this one, and back from one that does not start
+      - name: 0.12.4 in Applications brings itself to this app (under a number that is newer for it), and back from one that does not start
         if: ${{ !cancelled() }}
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: |
-          bash tiny/pack/build.sh trial; node tiny/pack/pack.js mac --arch arm64 --trial --version 9.9.9 --program tiny/built/arm64/stand-in --out trial-9.9.9
-          v=$(node -p "require('./app/package.json').version"); [ -f "dist-tiny/SwoopDive-$v-mac-arm64.dmg" ] || exit 1
-          node tiny/pack/test/live.js --to "$v" --packages dist-tiny --real --broken trial-9.9.9 --broken-to 9.9.9
+          b=tiny/built/arm64; bash tiny/pack/build.sh trial; rm -rf live
+          node tiny/pack/pack.js mac --arch arm64 --trial --version 9.0.0 --program $b/SwoopDive --beside $b/swoopdive-speech --out live/new
+          node tiny/pack/pack.js mac --arch arm64 --trial --version 9.9.9 --program $b/stand-in --out live/broken
+          node tiny/pack/test/live.js --to 9.0.0 --packages live/new --real --broken live/broken --broken-to 9.9.9
       - name: The way to Apple, rehearsed without a certificate
         if: ${{ !cancelled() }}
         run: bash scripts/mac-sign-notarize.sh dist-tiny/SwoopDive-*-mac-arm64.dmg --rehearse --out rehearsal

@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: 22
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: choco install nsis -y --no-progress
       - run: bash tiny/pack/build.sh app ${{ matrix.arch }}
       - name: The installer and the package for the Store
@@ -83,7 +83,17 @@ jobs:
           b=tiny/built/${{ matrix.arch }}; [ -f $b/swoopdive-speech.exe ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
           node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
           node tiny/pack/pack.js store --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe
-          cd dist-tiny && sha256sum *.exe | tee SHA256SUMS-win-${{ matrix.arch }}.txt
+          (cd dist-tiny && sha256sum *.exe | tee SHA256SUMS-win-${{ matrix.arch }}.txt)
+      - name: The same app under a number that 0.12.4 takes for a newer one, and a higher one that does not start, for the job "live"
+        run: |
+          b=tiny/built/${{ matrix.arch }}; bash tiny/pack/build.sh trial ${{ matrix.arch }}
+          node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --trial --version 9.0.0 --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe --out live/new
+          node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --trial --version 9.9.9 --program $b/stand-in.exe --setup $b/swoopdive-setup.exe --out live/broken
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-windows-${{ matrix.arch }}
+          path: live/*/*.exe
+          retention-days: 2
       - uses: actions/upload-artifact@v4
         with:
           name: tiny-windows-${{ matrix.arch }}
@@ -95,14 +105,31 @@ jobs:
           retention-days: 14
       - name: What they weigh
         run: node tiny/pack/sizes.js --check dist-tiny/sizes-*.json
-      - name: 0.12.4 brings itself to this one, and back from one that does not start
-        if: ${{ !cancelled() && matrix.arch == 'x64' }}
-        env:
-          SWOOPDIVE_LIVE: this-computer-is-for-tests
-        run: |
-          bash tiny/pack/build.sh trial x64; node tiny/pack/pack.js windows --arch x64 --trial --version 9.9.9 --program tiny/built/x64/stand-in.exe --setup tiny/built/x64/swoopdive-setup.exe --out trial-9.9.9
-          v=$(node -p "require('./app/package.json').version"); node tiny/pack/test/live.js --to "$v" --packages dist-tiny --real --broken trial-9.9.9 --broken-to 9.9.9
       - name: The package for the Store, signed on the spot, installed, opened and removed
         if: ${{ !cancelled() }}
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/pack/test/store.ps1 -Arch ${{ matrix.arch }}
+  live:
+    # 0.12.4 takes the installer for x64 on ARM too, so both installers are on both machines
+    needs: app
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: live-windows-*
+          path: live
+          merge-multiple: true
+      - name: 0.12.4 brings itself to this one, and back from one that does not start
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: node tiny/pack/test/live.js --to 9.0.0 --packages live/new --real --broken live/broken --broken-to 9.9.9
