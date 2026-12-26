@@ -279,6 +279,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
         r = await over(s, lead); if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
         continue;
       }
+      // Two in a row for two places are meant to watch both at the same time, and the second would only begin when the first is over.
+      const place = (x) => !!x && x.action === 'react' && !x.when && x.x != null && !x.color; if (place(s) && Number(s.times) > 1 && place(next) && Math.hypot(s.x - next.x, s.y - next.y) > 20) {
+        const n = live ? (await list.all()).length : list.length; r = say(`${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: Not done: two react lines do not watch at the same time, the second begins only when the first is over. For places that stay where they are write one line for each: when COLOR X Y always: click X Y (the color it turns to, or change; the place to click, or key K). If they really come one after the other, write the second react when the first is over.`, true); return r;
+      }
       if (s.action === 'wait') waited = true; const column = s.action === 'drag' && s.x != null && s.x2 != null && Math.abs(s.x - s.x2) <= 20 ? Number(s.x) : null;
       const twice = next && nameOf(s) && nameOf(s) === nameOf(next) ? await looksLike() : null;
       const more = looked && s.action === 'look'; if (s.action === 'look') looked = true;

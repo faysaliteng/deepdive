@@ -7,7 +7,7 @@
 const { ours, withGuides } = require('./guides'); const { returns, createPlaces } = require('./habits'); const { strange } = require('./addresses');
 const { RULES, lastWord, describe, outcome } = require('./claude-driver'); const { checksFor } = require('./human-check');
 const { HANDS, createLineReader } = require('./hand-lines'); const { HOW } = require('./screen-stream'); const { meant, stepsFor } = require('./simple');
-const { createListening, namesIn, speaksOfSound, TURNED, HOW_HEARS } = require('./listening'); const { wanted } = require('./marks'); const { KEEPS } = require('./memory');
+const { createListening, namesIn, speaksOfSound, TURNED, HOW_HEARS } = require('./listening'); const { wanted } = require('./marks'); const { colorOf } = require('./colors'); const { KEEPS } = require('./memory');
 
 /** What the owner's rules say about passwords, codes and checks holds in this language word for word. */
 const OWN = RULES.split('\n').filter((l) => /^- (?:Work the way a person does|A password field is yours|See it through|A job over many things|What goes out to other people|When the user only tells you|A call or a video call|Buying:|A game is played|Do only what the job says|About a real person|When the user asks what is on the screen)/.test(l)).map((l) => l.replace(/call swoopdive_mark with it/g, 'write its mark line').replace(/call swoopdive_step with action mail/g, 'write a step with action mail')).join('\n');
@@ -73,6 +73,20 @@ const PANEL = /"(?:Save As|Where|File name)[: ]*"/i; const panelOn = (screen) =>
 
 /** "key a 3 times, the last one 0.4 s ago; click Save not done: …" */
 function wentOff(l, t) { const by = new Map(); for (const x of l) { const k = `${x.what}${x.at ? ` for ${x.at}` : ''}${x.ok ? '' : ` not done${x.why ? ` (${x.why})` : ''}`}`; const o = by.get(k) || { n: 0, when: 0 }; o.n++; o.when = Math.max(o.when, x.when || 0); by.set(k, o); } return [...by].map(([k, o]) => `${k}${o.n > 1 ? `, ${o.n} times` : ''}, ${o.n > 1 ? 'the last one ' : ''}${(Math.max(0, t - o.when) / 1000).toFixed(1)} s ago`).join('; '); }
+/**
+ * What came and was gone again while the AI was thinking: when the same colour did that more than once, it is told that its hands can wait for it there. Only what the screen itself has shown
+ * goes into it: the places, and the colour. Twice in a job at the most.
+ */
+function createFlashes() {
+  const seen = new Map(); let said = 0; return (screen) => {
+    if (said >= 2) return ''; const here = new Map(); for (const m of String(screen || '').matchAll(/^Meanwhile at (-?\d+),(-?\d+)[^:"\n]*: ([^"\n]*); now ([a-z ]+)$/gm)) for (const p of m[3].split(', ')) {
+      const q = /^([a-z ]+) (\d+(?:\.\d+)?) s$/.exec(p); if (!q || q[1] === m[4] || Number(q[2]) > 3 || /black|white|gray|grey/.test(q[1]) || !colorOf(q[1])) continue;
+      // Something that only goes by is there for a moment too: what is short counts when it comes at the same place again.
+      const x = seen.get(q[1]) || { n: 0, brief: new Map() }; seen.set(q[1], x); const at = `${Math.round(m[1] / 40)},${Math.round(m[2] / 40)}`; if (Number(q[2]) < 0.45) { const k = (x.brief.get(at) || 0) + 1; x.brief.set(at, k); if (k < 2) continue; x.n += k === 2 ? 2 : 1; } else x.n++; here.set(q[1], (here.get(q[1]) || new Map()).set(at, `${m[1]} ${m[2]}`));
+    }
+    for (const [c, l] of here) { const x = seen.get(c); if (x.n < 2 || l.size > 6) continue; const at = [...l.values()]; seen.clear(); said++; return `(${c[0].toUpperCase()}${c.slice(1)} came up ${x.n} times while you were thinking, just now at ${at.join(' and at ')}, and was gone again. If something is to be done each time that happens, looking is too slow: make it ready, one line for each place where it can come, and your hands do it at once by themselves: when ${c} ${at[0]} always: and behind the colon the click or key that belongs to it.)`; } return '';
+  };
+}
 /** One job, line after line. What listens for it stops listening when it ends, however it ends. */
 async function lineJob(o) { const own = { along: null }; try { return await theJob(o, own); } finally { if (own.along) await own.along.stop(); } }
 async function theJob({ ask, f, t, text, context = '', memory = null, skills = null, guides = ours(), plans = null, mine, files = null, humanChecks = false, sees = true, hint = '', known = null, did = () => {}, early = true, limit, maxRounds, now, onEvent, end, clean, ears = null }, own0) {
@@ -93,7 +107,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
   }; mine.stop.signal.addEventListener('abort', drop, { once: true });
   // A job that goes by what this computer plays (listening.js). What is heard reaches the AI at once: an answer of which nothing was done yet is asked for anew, words that turn something round call off what is under way, and what was
   // made ready for these words is done without asking. `due`: what was made ready and takes more than one click or key; it is done as lines.
-  let round1 = null; const due = []; let anew1 = 0; let heardAny = false; let hold = null; let toldHow = false; let deafTold = false; let prepared = false; let reminded = 0; // is anything made ready so far, and how often the AI was reminded of that
+  const flashed = createFlashes(); let round1 = null; const due = []; let anew1 = 0; let heardAny = false; let hold = null; let toldHow = false; let deafTold = false; let prepared = false; let reminded = 0; // is anything made ready so far, and how often the AI was reminded of that
   const callOff = () => { const x = round1; if (!x || x.off) return; if (!x.sent()) { x.off = true; x.cut.abort(); return; } x.off = true; if (t.cut) t.cut(); x.cut.abort(); const run = live || cut1; if (run) run.drop(); };
   const along = own0.along = createListening({ ear: ears, now, onEvent, names: namesIn(text), around: (since) => (sees && t.pictureOf ? t.pictureOf(since, 3, 3) : null), moment: async (since) => { const [text, pic] = await Promise.all([t.moment ? t.moment() : '', sees && t.pictureOf ? t.pictureOf(since) : null]); return { text, pic }; },
     act: async (rule) => {
@@ -161,7 +175,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
       const { rule, done } = due.shift(); const t2 = now(); mine.touched = true; const run = live = t.begin('swoopdive_steps', {}); for (const s of rule.steps) run.push(s); const r = await run.end({}); live = null; const said = split(r).said; const ok = !r.isError && !r.waiting; const o = outcome(said); if (ok) acted++; rule.steps.forEach((s, i) => { if (ok || !i) onEvent({ kind: 'action', command: describe(s), ms: now() - t2, ok, heard: true, ...(ok ? {} : { why: clean(said) }) }); }); done({ ok, why: ok ? '' : plain(said).slice(0, 200) });
       if (mine.stopped) return end('stopped', 'You stopped it.'); if (o && o.over && o.over !== 'done') return end(o.over === 'stopped' ? 'stopped' : 'failed', o.message); show(r, '', []);
     }
-    if (along.on() && !toldHow) { toldHow = true; tell({ said: HOW_HEARS }, null, []); } { const h = await along.take(); const p = along.picture(); if (h) tell({ said: h }, p ? { type: 'image', data: p.data, mimeType: 'image/jpeg' } : null, []); const w = [...(t.wentOff ? t.wentOff() : []), ...along.wentOff()]; if (w.length) tell({ said: `(Made ready by you, and gone off by itself since then: ${wentOff(w, now())}.${w.some((x) => x.over) ? ' What went off as often as it was written for is used up now: where the job wants it each time, write it once more with always.' : ''})` }, null, []); const f = t.following ? t.following() : null; if (f) tell({ said: f.ended ? `(What you had the pointer follow is not followed any more: ${clean(f.ended)}.)` : `(It is still followed${f.hold ? ' with the button held' : ''}, all by itself: at ${f.at} now. To go on with that there is nothing to do but to wait for what ends it.)` }, null, []); } if (mine.stopped) return end('stopped', 'You stopped it.');
+    if (along.on() && !toldHow) { toldHow = true; tell({ said: HOW_HEARS }, null, []); } { const h = await along.take(); const p = along.picture(); if (h) tell({ said: h }, p ? { type: 'image', data: p.data, mimeType: 'image/jpeg' } : null, []); const w = [...(t.wentOff ? t.wentOff() : []), ...along.wentOff()]; if (w.length) tell({ said: `(Made ready by you, and gone off by itself since then: ${wentOff(w, now())}.${w.some((x) => x.over) ? ' What went off as often as it was written for is used up now: where the job wants it each time, write it once more with always.' : ''})` }, null, []); const f = t.following ? t.following() : null; if (f) tell({ said: f.ended ? `(What you had the pointer follow is not followed any more: ${clean(f.ended)}.)` : `(It is still followed${f.hold ? ' with the button held' : ', without the button (follow X Y hold: with it)'}, all by itself: at ${f.at} now. To go on with that there is nothing to do but to wait for what ends it.)` }, null, []); } if (mine.stopped) return end('stopped', 'You stopped it.');
     const reader = createLineReader({ held: (s) => foreign.why(s), skill: skills ? (k) => skills.waits(k) : null, done: lead && lead.steps });
     // What is through is kept: a mark counts when every line before it was carried out.
     const through = (upTo) => { for (const k of reader.marks.splice(0)) if (k.after <= upTo && t.mark) { const got = t.mark(k, text); if (got) { onEvent({ kind: 'action', command: `mark ${got.state} ${JSON.stringify(got.item)}${got.why ? ` ${got.why}` : ''}`, ms: null, ok: true }); if (got.state === 'done') marked++; } } };
@@ -309,6 +323,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
     if (idle >= 9) return end('failed', 'Nothing on the screen changed any more, whatever was tried.');
     if ((idle && idle % 3 === 0) || same >= 3) { told.push('(What you try changes nothing. Read the whole screen again and go another way: another thing, a drag from the thing itself, a key.)'); if (t.anew) t.anew(); const w = await t.call('swoopdive_step', { action: 'wait', ms: 50 }); const over1 = w && ended(w); if (over1) return over1; if (w && w.screen) r = w; same = 0; }
     if (r.again && !offered) { offered = true; told.push(`(${r.again.line} came up again and again, always at another place. If it goes on like that, do the rest in one line: react ${r.again.x != null ? `${r.again.x} ${r.again.y}` : r.again.color} xN, with N = how often it is still to come. The hands then act by themselves, much faster than you can be asked.)`); } else if (!r.again) offered = false;
+    { const w = prepared ? '' : flashed(r.screen); if (w) told.push(w); }
     if (r.brings) freshAt = now(); const open2 = along.on() ? (reader.steps.slice(0, Math.min(n, bad)).some((s) => !['look', 'wait'].includes(s.action)) ? along.settle() : r.brings && n ? await along.owed() : null) : null; if (open2) recall(open2); const look = looks || !!open2; tell({ said: told.join('\n'), screen: r.screen || '', whole: r.whole }, sees && pic && (poor(r) || look || drawn) ? pic : null, words);
     if (reader.listens && along.on() && !last && !half && !reader.held && !r.isError && !r.waiting && !words.length) { const x = await quietly(n > 0 ? (r.brings ? 'new' : 'same') : ''); if (x) return x; if (mine.stopped) return end('stopped', 'You stopped it.'); }
   }
@@ -317,4 +332,4 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
 /** Somebody who wants to learn a thing, or to understand how it works, gets a lesson (see the rules), not a finger that points at one button after the other. */
 const LESSON = /\b(?:teach|learn|explain|understand)\b|\bhow (?:\S+ ){1,8}works?\b|\bwie (?:\S+ ){1,8}funktionier|\bcomment (?:\S+ ){0,8}(?:fonctionne|marche)|\bc[oó]mo funciona/i;
 const TEACH = { test: (t) => SHOWS.test(t) && !LESSON.test(t) };
-module.exports = { placeOf, panelOn, lineJob, LINES, TEACH, spoken, plain };
+module.exports = { placeOf, panelOn, lineJob, LINES, TEACH, spoken, plain, createFlashes };
