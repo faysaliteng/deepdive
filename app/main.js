@@ -201,10 +201,10 @@ function showBar(quietly = false) {
   clearTimeout(hiding); fade.use(); asker = 'bar'; const was = shape; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else if (!quietly && shape === 'voice') shape = 'bar';
   if (!box.isVisible()) appear(); else if (was !== shape && [was, shape].includes('voice')) swap(shape); sayShape(); pass(); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
-/** The list of the AIs in the bar (ui/ai-menu.js): it opens where there is room, above the bar or below it, and as long as it is there nothing hides the bar. The voice button has no room for it: there the bar comes for as long. */
+/** The list of the AIs in the bar (ui/ai-menu.js): it opens where there is room, above the bar or below it, and as long as it is there nothing hides the bar. The voice button has no room for it: there the bar comes for as long (`soon`: and goes again at once). */
 let listed = ''; let cameFrom = null;
-function listAis(on) {
-  if (!on) { const b = box.getBounds(); if (cameFrom && listed && cameFrom.shape === shape && cameFrom.x === b.x) set({ ...b, y: listed === 'up' ? cameFrom.y + cameFrom.height - b.height : cameFrom.y }); cameFrom = null; listed = ''; hideSoon(4000); return { ok: true }; } clearTimeout(hiding); fade.use(); if (shape === 'voice' || !box.isVisible()) { full = 'read'; become('bar', true); }
+function listAis(on, soon = false) {
+  if (!on) { const b = box.getBounds(); if (cameFrom && listed && cameFrom.shape === shape && cameFrom.x === b.x) set({ ...b, y: listed === 'up' ? cameFrom.y + cameFrom.height - b.height : cameFrom.y }); cameFrom = null; listed = ''; hideSoon(soon ? 300 : 4000); return { ok: true }; } clearTimeout(hiding); fade.use(); if (shape === 'voice' || !box.isVisible()) { full = 'read'; become('bar', true); }
   const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const over = b.y + b.height - a.y; const under = a.y + a.height - b.y; listed = shape === 'bar' && (!putAt.bar || over > under) ? 'up' : 'down'; cameFrom = { ...b, shape }; const room = Math.max(listed === 'up' ? over : under, Math.min(a.height, looks.list(shape, worn))); return { ok: true, up: listed === 'up', room: Math.min(looks.most(shape, worn), room) };
 }
 /** The + button: the system's own dialog. A running job rests meanwhile, so that nothing it types can land there. */
@@ -421,7 +421,7 @@ else {
         if (op === 'settings') { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page: 'settings' }); return { ok: true }; }
         if (op === 'sends') return service.call('set', { sends: payload && payload.how === 'auto' ? 'auto' : 'ask' }); // the one setting it may change
         if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); return { ok: true }; } // it never listens on unseen; the list is in the history
-        if (op === 'near' && payload && 'list' in payload) return listAis(!!payload.list);
+        if (op === 'near' && payload && 'list' in payload) return listAis(!!payload.list, !!payload.soon);
         if (op === 'near') { if (payload && 'text' in payload) aired = !!payload.text; else if (payload && payload.open && shape === 'voice') opens(true); else if (payload && payload.read && shape === 'voice') { full = 'read'; become('bar', true); hideSoon(20000); } else reach(); return { ok: true }; } // the mouse moves over the voice button's window; a text is there beside it; the button was clicked while it works; the whole answer is wanted
         if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));

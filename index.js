@@ -253,7 +253,7 @@ function createAgent(o = {}) {
 
   return {
     run, warm, close,
-    stop, resume: () => L().resume(), steer: (t) => L().steer(t), interrupt: (w) => L().interrupt(w), spoke: () => { if (typeof L().spoke === 'function') L().spoke(); }, fire: (id) => (typeof L().fire === 'function' ? L().fire(id) : Promise.resolve(null)), cut: () => { if (typeof L().cut === 'function') L().cut(); },
+    stop, resume: () => L().resume(), steer: (t, o) => L().steer(t, o), interrupt: (w) => L().interrupt(w), spoke: () => { if (typeof L().spoke === 'function') L().spoke(); }, fire: (id) => (typeof L().fire === 'function' ? L().fire(id) : Promise.resolve(null)), cut: () => { if (typeof L().cut === 'function') L().cut(); }, halt: () => { if (typeof L().halt === 'function') L().halt(); },
     /** For a job that listens along: what went off by itself, the end of everything that was made ready, what stood on the screen a moment ago, and whether that is kept at all. */
     wentOff: () => (typeof L().wentOff === 'function' ? L().wentOff() : []), following: () => (typeof L().following === 'function' ? L().following() : null), unready: () => (typeof L().unready === 'function' ? L().unready() : null), moment: (o1) => (typeof L().moment === 'function' ? L().moment(o1) : Promise.resolve(null)), keepPast: (on) => (typeof L().keepPast === 'function' ? L().keepPast(on) : Promise.resolve(null)),
     hold: (on, why) => (typeof L().hold === 'function' ? L().hold(on, why) : Promise.resolve(false)),
@@ -287,6 +287,7 @@ module.exports = {
   walletRules: require('./src/wallet-rules'), // when something of it may be typed, what is asked before paying, and what an AI is told of it
   pays: require('./src/live-loop').pays, // do these words of the user want something bought or paid for?
   sending: require('./src/sending'), // "ask before sending" or "auto"
+  outgoing: require('./src/outgoing'), // to whom, with which subject, how it begins: what a yes is held to
   fence: require('./src/fence'), // what may be done while the user is away
   schedule: require('./src/schedule'), // when something is due: from the words of the user to a rule, and the next time of it
   plans: require('./src/plans'), // what is planned: the lines of the AI and what is looked at before it is kept

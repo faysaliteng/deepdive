@@ -56,7 +56,7 @@ const aiMenu = (() => {
   /** Without the keyboard, while a job runs, nothing says that the user went on to something else: so it closes when the mouse has been away for a while. */
   let idle = 0; const gone = () => { idle = menu.matches(':hover') || menu.contains(document.activeElement) ? 0 : idle + 1; if (idle > 20) close(false); };
   function close(back = true) {
-    if (!isOpen()) return; menu.hidden = true; root.classList.remove('choosing'); chip.setAttribute('aria-expanded', 'false'); turn++; clearInterval(away); if (typeof fit === 'function') fit(); api.call('near', { list: false }).then(() => document.body.classList.remove('up')); if (voice) { voice = false; if (writing) write(false); return; } if (back && writing) (had && had.isConnected && had !== document.body && had.checkVisibility() ? had : by('t')).focus();
+    if (!isOpen()) return; menu.hidden = true; root.classList.remove('choosing'); chip.setAttribute('aria-expanded', 'false'); turn++; clearInterval(away); if (typeof fit === 'function') fit(); const soon = voice; voice = false; (soon ? write(false) : Promise.resolve()).then(() => api.call('near', { list: false, soon })).then(() => { if (!isOpen()) document.body.classList.remove('up'); }); if (soon) return; if (back && writing) (had && had.isConnected && had !== document.body && had.checkVisibility() ? had : by('t')).focus();
   }
   /** What is not there yet is set up in the window, on the page AI; what cannot work now is shown there, with the way to put it right. */
   function add(at = '') { close(false); api.call('window', { page: 'ai', at }); }
@@ -65,7 +65,8 @@ const aiMenu = (() => {
     told(r && r.ok ? r.why || `${name} is in use.` : (r && r.error) || 'That did not work.', !(r && r.ok), r && r.ok ? 8000 : 15000);
   }
 
-  chip.addEventListener('click', () => (isOpen() ? close() : open({ from: chip }))); mini.addEventListener('click', () => { voice = true; open({ from: by('t') }); });
+  chip.addEventListener('click', (e) => (isOpen() ? close() : open({ from: e.detail ? by('t') : chip }))); // who came with the mouse writes on afterwards, who came with the keyboard is back where they were
+  mini.addEventListener('click', () => { voice = true; open({ from: by('t') }); });
   find.addEventListener('input', () => { draw(false); if (words().length) for (const x of data.all) load(x); }); find.addEventListener('focus', () => { if (!writing) api.call('write', { on: true }).then(() => { if (isOpen()) find.focus({ preventScroll: true }); }); });
   menu.addEventListener('pointerdown', (e) => e.stopPropagation()); // here the bar is not taken hold of
   menu.addEventListener('keydown', (e) => {
