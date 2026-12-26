@@ -26,7 +26,7 @@ function createCardHost({ pane, page, screen, look, box = () => null, cursor, ne
   /** Shows it, or takes it away. True: it is there to be seen; false: that did not work, and the question has to be asked in another way. */
   function show(c, where = null) {
     if (shown) { const f = shown; shown = null; f(false); } card = c; if (!c) { clearInterval(clock); clock = null; esc.off(); over = null; if (w && !w.isDestroyed()) { w.hide(); send({ kind: 'card', card: null }); } return Promise.resolve(true); }
-    at = real(where); open(); if (w.isVisible()) w.hide(); send({ kind: 'card', card: c }); return new Promise((done) => { const late = setTimeout(() => { if (shown === f) { shown = null; done(false); } }, 2500); const f = (ok) => { clearTimeout(late); done(ok); }; shown = f; });
+    at = real(where); open(); if (w.isVisible()) w.hide(); send({ kind: 'card', card: c }); return new Promise((done) => { const late = setTimeout(() => { if (shown === f) { shown = null; done(false); } }, c.ms ? 700 : 2500); /* of three seconds enough are left to tell it in the box */ const f = (ok) => { clearTimeout(late); done(ok); }; shown = f; });
   }
   const ops = {
     cardReady() { ready = true; send({ kind: 'look', look: look() }); if (card) send({ kind: 'card', card }); return { ok: true }; },
