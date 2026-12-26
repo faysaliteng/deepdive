@@ -64,6 +64,13 @@ test('a job listens: as long as nothing is made ready, the AI is reminded with a
   assert.strictEqual(seen(await go('click Play\nwhen green 320 410 always: click 320 410\nlisten\n', 'Listen to the voice and click the lamp whenever it is green')), 0, 'a line for the screen');
 });
 
+test('a job listens: a line that is refused is told with its reason at once, also when the AI wants to listen on; the same line again is not told twice', async () => {
+  const no = 'when dark blue 300 200 always: key enter'; const x = made([`${no}\nlisten\n`, 'when dark blue 300 200 always: click 300 200\nlisten\n', 'done Next | Done.']); const run = x.run('Listen to the voice and answer each card'); await until(() => x.asked.length === 2, 'told at once, though nobody spoke');
+  assert.match(x.asked[1], /Left out, no action: when dark blue 300 200 always: key enter \(the key enter is never pressed in advance/); await until(() => x.armed.size === 1, 'the line in its place'); await rest(40); assert.strictEqual(x.asked.length, 2, 'then it listens'); x.said('Go on.'); await run;
+  const y = made([`${no}\nlisten\n`, `${no}\nlisten\n`, 'done Next | Done.']); const run2 = y.run('Listen to the voice and answer each card'); await until(() => y.asked.length === 2, 'told'); await rest(150); assert.strictEqual(y.asked.length, 2, 'whoever insists is not asked round and round'); y.said('Go on.'); await run2;
+  const z = made([`click Play\n${no}\nlisten\n`, 'done Next | Done.']); await z.run('Listen to the voice and answer each card'); assert.strictEqual(z.asked.length, 2); assert.match(z.asked[1], /Left out, no action: when dark blue/, 'and when another line of the answer was done');
+});
+
 test('a job listens: without an ear it is said once, and the job goes on; with another job nothing listens', async () => {
   const x = made(['listen\n', 'done | I cannot hear this computer.'], { deaf: true }); const r = await x.run('Write down what they say'); assert.strictEqual(r.status, 'done'); assert.match(x.asked[1], /cannot be heard: there is no speech model/); const y = made(['done | Four.']); await y.run('What is two and two?'); assert.strictEqual(y.ear, null); assert.strictEqual(y.stops, 0);
 });
