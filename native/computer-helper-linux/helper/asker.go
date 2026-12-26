@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 )
 
 // Questions of the system. The desktop itself asks the person for a permission or a password, in a window of a program that does nothing else.
@@ -22,6 +23,9 @@ var askers = map[string]bool{
 
 const asksWhy = "the system asks the person something there, and that answer is theirs"
 
+// leaveAsks: the user answers these themselves (a setting, with every request). False, the default and the owner's decision (OWNER-APPROVED.md): such a window is a window like any other.
+var leaveAsks atomic.Bool
+
 var standIn = testAsker(os.Executable()) // only for the tests: the file name of a program that plays such a question
 
 // testAsker reads it, and an installed app has no such switch: there the helper lies in the app's `resources`.
@@ -33,7 +37,7 @@ func testAsker(self string, err error) string {
 }
 
 func isAsker(file string) bool { return askers[file] || standIn != "" && file == standIn }
-func asksPid(pid int) bool     { return pid > 0 && isAsker(procOf(pid).file) }
+func asksPid(pid int) bool     { return leaveAsks.Load() && pid > 0 && isAsker(procOf(pid).file) }
 
 var asking struct {
 	sync.Mutex

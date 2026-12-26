@@ -27,6 +27,7 @@
  * questions in the terminal; --allow-grants answers the per-app grant card with yes (the gate's own cards still ask).
  * --allow-captcha (with run and mcp): SwoopDive answers "I am not a robot" itself; without it that step is yours.
  * --show-password-managers (with run and mcp): the windows of password managers are not hidden from the AI; without it they are black in every picture.
+ * --leave-system-questions (with run and mcp): what the computer itself asks (permissions, its password window) stays yours; without it SwoopDive answers there like anywhere else.
  * --json prints the result as JSON. Events (frames, commands, three latencies per step) go to stderr.
  */
 for (const [k, v] of Object.entries(process.env)) { const m = /^DEEPDIVE_(\w+)$/.exec(k); if (m && process.env[`SWOOPDIVE_${m[1]}`] === undefined) process.env[`SWOOPDIVE_${m[1]}`] = v; } // the old name of the settings
@@ -37,7 +38,7 @@ const dd = require('..');
 
 const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'help';
-const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !/^--(live|no-live|json|quiet|ask|blind|calls|allow-grants|show-password-managers)$|^--file=/.test(all[i - 1])));
+const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !/^--(live|no-live|json|quiet|ask|blind|calls|allow-grants|show-password-managers|leave-system-questions)$|^--file=/.test(all[i - 1])));
 function flag(name, def) { const i = argv.indexOf(`--${name}`); if (i < 0) return def; const v = argv[i + 1]; return v && !v.startsWith('--') ? v : true; }
 
 function provider() {
@@ -109,7 +110,7 @@ async function drive(driver, tools, sees = true) {
 /** Off unless the user says so: who answers "I am not a robot" (src/human-check.js). */
 const CAPTCHA = process.argv.includes('--allow-captcha');
 /** The windows of password managers stay hidden from the AI unless the user says otherwise (src/managers.js). */
-const SHOWN = process.argv.includes('--show-password-managers') ? { hideManagers: false } : {};
+const SHOWN = { ...(process.argv.includes('--show-password-managers') ? { hideManagers: false } : {}), ...(process.argv.includes('--leave-system-questions') ? { systemQuestions: false } : {}) };
 /** What is dealt with already in jobs over many things: one short file in SwoopDive's own folder. */
 const marks = () => require('../src/marks').createMarks({ file: require('path').join(process.env.SWOOPDIVE_HOME || require('path').join(require('os').homedir(), '.swoopdive'), 'marks.json') });
 async function main() {

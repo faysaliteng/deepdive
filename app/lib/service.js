@@ -135,10 +135,10 @@ function createService(o) {
   const noPictures = (by = busy && busy.by) => { if (!busy || busy.toldBlind) return; busy.toldBlind = true; send({ kind: 'say', text: `${by === 'claude' ? 'Claude' : nameOf(by)} takes no pictures of files: it gets the words in them, their names, places and sizes.` }); };
 
   /** How Claude starts SwoopDive, with what the user has allowed in the settings. */
-  const entered = () => { const s = store.settings(); const more = [...(s.captcha ? ['--allow-captcha'] : []), ...(s.hideManagers === false ? ['--show-password-managers'] : [])]; return more.length ? { ...entry, args: [...entry.args, ...more] } : entry; };
+  const entered = () => { const s = store.settings(); const more = [...(s.captcha ? ['--allow-captcha'] : []), ...(s.hideManagers === false ? ['--show-password-managers'] : []), ...(s.systemQuestions === false ? ['--leave-system-questions'] : [])]; return more.length ? { ...entry, args: [...entry.args, ...more] } : entry; };
   /** Claude Code, when it is installed: looked for again as long as it is not. */
   function theClaude() {
-    if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals, captcha, hideManagers } = how(); const want = `${speed} ${approvals} ${captcha} ${hideManagers}`;
+    if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals, captcha, hideManagers, systemQuestions } = how(); const want = `${speed} ${approvals} ${captcha} ${hideManagers} ${systemQuestions}`;
     if (driver && !driver.busy() && (driverFor !== want || !driver.installed())) { driver.close(); driver = null; }
     if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ extra: ofItself(), humanChecks: captcha, entry: approvals === 'ask' ? { ...entered(), args: [...entered().args, '--ask'] } : entered(), ...(CLAUDE[speed] || CLAUDE.balanced), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
     return driver.installed() ? driver : null;
@@ -165,7 +165,7 @@ function createService(o) {
     if (!learns()) return null; let n = 0; const mine = busy; if (mine && mine.planned) return { shut: true, told: memory.told(task, { lines: true }), known: memory.told(task), keep: () => ({ ok: false, why: 'nothing is learned from a planned job' }) }; if (mine && mine.away) return { shut: true, told: memory.told(mine.away.title), known: memory.told(mine.away.title), keep: () => ({ ok: false, why: 'while the user is away nothing is learned from what others write' }) };
     return { told: memory.told(task, { lines: true }), known: memory.told(task), keep: (k) => (n >= memory.PER_JOB && !k.lesson ? { ok: false, why: 'enough for one job' } : ((r) => { if (r.ok && !k.lesson) n++; if (r.ok && !k.lesson && !k.app && mine) mine.noted = true; return r; })(memory.keep({ ...k, text: hide(k.text) }, saidBy(task, mine), [task, ...(mine ? mine.words : [])].join('\n')))) };
   }
-  const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), hideManagers: () => store.settings().hideManagers !== false, asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), agentOptions: purse, confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
+  const toolsFor = () => { const { approvals, captcha } = how(); const want = `${approvals} ${captcha}`; if (seeing && seeingFor !== want) { seeing.close(); seeing = null; } seeingFor = want; return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, journal: ledger(x.journal), hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false, asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), agentOptions: purse, confirm, badge, approvals, humanChecks: captcha, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
     const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
     if (chat && !chat.busy() && chatFor !== want) { chat.close(); chat = null; }
@@ -208,13 +208,13 @@ function createService(o) {
     if (!agent) {
       made = want;
       agent = core.createAgent({
-        realtime, approvals, asksFirst, saidBefore, strange, files: known1, fence, ...purse, humanChecks: captcha, hideManagers: () => store.settings().hideManagers !== false, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
+        realtime, approvals, asksFirst, saidBefore, strange, files: known1, fence, ...purse, humanChecks: captcha, hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false, confirm, journalDir: runs(), journalTtlDays: store.settings().historyDays || 90, ...(core.createJournal ? { journal: ledger(core.createJournal({ dir: runs(), cipher: o.cipher || null, ttlDays: store.settings().historyDays || 90 })) } : {}), grantsFile: require('path').join(o.dir, 'grants.json'), cipher: o.cipher || null,
         ...signFor(), ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}),
       });
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, journal: ledger(x.journal), hideManagers: () => store.settings().hideManagers !== false, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: asked1, badge, approvals: store.settings().approvals, humanChecks: store.settings().captcha, marks: theMarks(), ...watched }));
+  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, journal: ledger(x.journal), hideManagers: () => store.settings().hideManagers !== false, systemQuestions: () => store.settings().systemQuestions !== false, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: asked1, badge, approvals: store.settings().approvals, humanChecks: store.settings().captcha, marks: theMarks(), ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -564,7 +564,7 @@ function createService(o) {
       if (s.historyDays !== before.historyDays) { store.prune(); talk = null; if (files) files.sweep(); }
       if (before.agreed && !s.agreed && shop && busy && !busy.quick) await stop(); // the yes was taken back in the middle of a job
       // The entry in Claude Desktop, when there is one, follows the tick.
-      if (s.captcha !== before.captcha || s.hideManagers !== before.hideManagers) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (e) { return { ok: false, error: e.message }; } }
+      if (s.captcha !== before.captcha || s.hideManagers !== before.hideManagers || s.systemQuestions !== before.systemQuestions) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (e) { return { ok: false, error: e.message }; } }
       return { ok: true }; },
     access: ({ id } = {}) => { access.open(id); return { ok: true }; },
     check,
@@ -585,7 +585,7 @@ function createService(o) {
     /** Factory settings. `all`: everything that was collected goes too; the passwords SwoopDive made stay, since nobody else has them. */
     reset: async ({ all = false } = {}) => {
       if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; const before = store.settings(); let kept = ''; if (all) { talk = []; if (absent) absent.forget(); if (schedule) schedule.forget(); if (noted) noted.forget(); if (memory) memory.clear(); if (desk) desk.clear(); wipe(); try { require('fs').rmSync(require('path').join(o.dir, 'grants.json'), { force: true }); } catch (_) {} if (agent) { await agent.close(); agent = null; } if (seeing) { await seeing.close(); seeing = null; } billed = null; if (wallet) { try { await wallet.clear(); } catch (_) { kept = 'The secret store of this computer did not let go of everything in the wallet. Look at the page Wallet, and delete it there.'; } } }
-      const s = store.reset({ all }); if (files) files.sweep(); const r = o.onSettings ? await o.onSettings(s, before) : null; if (s.captcha !== before.captcha || s.hideManagers !== before.hideManagers) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (_) {} }
+      const s = store.reset({ all }); if (files) files.sweep(); const r = o.onSettings ? await o.onSettings(s, before) : null; if (s.captcha !== before.captcha || s.hideManagers !== before.hideManagers || s.systemQuestions !== before.systemQuestions) { try { const c = claude.status(entered(), o.claudeFile); if (c.connected && !c.current) claude.connect(entered(), o.claudeFile); } catch (_) {} }
       if (all) await raw.clear(); else if (s.logDays !== before.logDays) await raw.clean(); return (r && r.error) || kept ? { ok: true, note: [kept, r && r.error].filter(Boolean).join(' ') } : { ok: true };
     },
     /** A password that SwoopDive made, for its owner: into the clipboard, never into the window. */

@@ -42,7 +42,7 @@
  * Everything with a side effect is injected (tests run with a fake session, a fake native layer and fakes
  * for the watcher and the monitor); nothing is stored except the journal.
  */
-const { browserIn, sameBrowser, browserNamed } = require('./simple'); const systemAsks = require('./system-asks'); const { profile: speedProfile } = require('./speed');
+const { browserIn } = require('./simple'); const systemAsks = require('./system-asks'); const { profile: speedProfile } = require('./speed');
 const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
@@ -129,6 +129,7 @@ function needs(v, cmd, task, { el = null, before = [], after = [], yes = false, 
   }
   // Ending a program by force loses what is not saved in it. Being stuck is no reason: only the user can want that, and even then there is a moment to stop it.
   if (v.rule === 'force-quit') return yes || [...all, ...before.slice(-1).flatMap(partsOf)].some((x) => endsIt(x, app, el) && !bans(x, 'quit')) ? 'pause' : 'refuse';
+  if (v.rule === 'dangerous-shell') return told(cmd.text, task) ? 'allow' : 'pause'; // no ban: what was ordered is done, and what nobody spoke of can be stopped for a moment
   if (v.category === 'shell') return HARD_SHELL.test(String(cmd.text || '')) && !told(cmd.text, task) ? 'pause' : 'allow';
   // Sending goes on without a stop. Deleting for good and quitting too, when the task speaks of it. What nobody spoke of, or what the task forbids, gets a moment in which it can be stopped.
   if (!forbids(task, v.category) && (v.category === 'send' || (v.category === 'delete' && all.some((x) => says(x, 'delete'))) || (v.category === 'quit' && all.some((x) => endsIt(x, app, el) && !bans(x, 'quit'))))) return 'allow';
@@ -198,7 +199,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null,
-    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, strange = null, fence = null, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
+    fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   let unsaid = null; // while the person has the mouse the sign says so: anything but a question to them waits until they are done
@@ -550,8 +551,6 @@ function createLiveLoop(deps = {}) {
         if (theirs) n = theirs; else if (typeof native.browser === 'function') { try { n = String((await native.browser()).name || '').trim() || n; } catch (_) {} }
       }
       if (!gate.isSafeAppTarget(n)) throw Object.assign(new Error('apps are opened by name only'), { code: 'bad_target' });
-      // A window that is not to be seen just now is not looked for in every browser the person has: a job stays in the one it began with, unless the order speaks of another.
-      if (r.browser && gate.isBrowser(n) && !sameBrowser(n, r.browser) && !browserNamed(`${r.task}\n${r.given || ''}`, n)) throw Object.assign(new Error(`this job works in ${r.browser}, and ${n} is another browser of the user that the order does not name, so it was not opened. Go on in ${r.browser}: "open ${r.browser}" brings its window back`), { code: 'other_browser' });
       const term = TERMINALS.test(n);
       const windowOf = async () => { try { const v = await engine.see({ app: n }); return (v.snapshot && v.snapshot.windowFrame) || null; } catch (_) { return null; } };
       const before = term && openTerminal && !r.ownWindow && engine ? await windowOf() : null;
@@ -1364,9 +1363,9 @@ function createLiveLoop(deps = {}) {
       // A password with a Return behind it, while a button has the keyboard: the Return would press that button. A password belongs into a field.
       if (call.name === 'type' && r.mode !== 'background' && focused && /button/.test(`${focused.kind || ''} ${focused.role || ''}`.toLowerCase()) && (a.given === true || a.password || (speaks(r.given) && holds(r.given, String(a.text || ''))))) return finish({ ok: false, typed: 0, reason: `not typed: a button${focused.label ? ` ("${String(focused.label).slice(0, 40)}")` : ''} has the keyboard, not a field. Look, and click into the password field first` });
       if (call.name === 'type' || call.name === 'key') {
-        // Secure keyboard entry with no readable focus: this may be a password prompt.
+        // Secure keyboard entry with no readable focus: this may be a password prompt. SwoopDive types there too, unless the user keeps such windows for themselves.
         const f = call.name === 'type' ? await frontNow() : null;
-        if (f && f.secureInput && !focused && !r.question) { r.endWith = { status: 'handover', message: 'A password prompt seems to have the keyboard. SwoopDive stops here: the keyboard is yours.' }; auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'handover', detail: { rule: 'secure-input' } }); if (await personDoes('type your password, then I go on')) { r.endWith = null; return finish({ ...THEIRS, under }); } return finish({ ok: false, handover: true, reason: r.endWith.message }); }
+        if (f && f.secureInput && !focused && !r.question && leaveAsks()) { r.endWith = { status: 'handover', message: 'A password prompt seems to have the keyboard. SwoopDive stops here: the keyboard is yours.' }; auditSoft({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'handover', detail: { rule: 'secure-input' } }); if (await personDoes('type your password, then I go on')) { r.endWith = null; return finish({ ...THEIRS, under }); } return finish({ ok: false, handover: true, reason: r.endWith.message }); }
         // Terminal: only the window SwoopDive opened, never the user's.
         // Windows' own shortcuts (win+r, win+e) never reach a window, whatever is in front.
         if (openTerminal && gate.isTerminal(appInfo) && !(call.name === 'key' && platform !== 'darwin' && /^(?:win|windows|super|meta)(?:\+|$)/i.test(String(a.combo || '').trim()))) {

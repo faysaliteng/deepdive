@@ -197,6 +197,7 @@ func x11Cmd(s *Screen, cmd string, r D) D {
 	if hands[cmd] && darkNow() != "" {
 		fail("locked", "the screen is locked")
 	}
+	leaveAsks.Store(r["leave"] == true)
 	s.may(cmd, r)
 	if acts[cmd] {
 		acting.Lock()

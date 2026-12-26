@@ -114,15 +114,8 @@ test('live: the hand of the person that answers the question stops nothing', asy
 
 test('live: a password that the system asks for is no reason to end the job', async () => {
   const pc = two({ native: { front: async () => ({ front: APP, secureInput: true }) } }); await pc.begin('write it'); pc.asks = { id: 7, keys: true, box: over }; await pc.do('look'); const r = await pc.do('type', { text: 'hello' }); assert.strictEqual(pc.loop.status().running, true, r && r.reason); await pc.end();
-  const own = two({ native: { front: async () => ({ front: APP, secureInput: true }) } }); await own.begin('write it'); own.do('type', { text: 'hello' }); const e = await own.run; assert.strictEqual(e.status, 'handover', 'without a question it is a prompt nobody knows, as before');
-});
-
-test('live: a job does not go through the other browsers of the person, unless the order speaks of them', async () => {
-  const web = (name, pid) => ({ name, bundleId: `web.${pid}`, pid }); const apps = () => new Map([['safari', 'Safari'], ['google chrome', 'Google Chrome'], ['firefox', 'Firefox']]);
-  const job = async (task, front = web('Safari', 77)) => { const opened = []; const pc = two({ front, native: { browser: async () => ({ ok: true, name: 'Firefox' }) }, deps: { apps, openApp: async (n) => { opened.push(n); pc.front = web(n, 80 + opened.length); } } }); await pc.begin(task); return { pc, opened }; };
-  const a = await job('fill in the page'); const r = await a.pc.do('open', { app: 'Google Chrome' }); assert.deepStrictEqual([r.ok, a.opened], [false, []]); assert.match(r.reason, /works in Safari.*Google Chrome is another browser of the user/); assert.strictEqual((await a.pc.do('open', { app: 'browser' })).ok, true); assert.deepStrictEqual(a.opened, ['Safari']); await a.pc.end();
-  const n = await job('write it down', { name: 'Notes', bundleId: 'x.notes', pid: 70 }); assert.strictEqual((await n.pc.do('open', { app: 'browser' })).ok, true); assert.strictEqual((await n.pc.do('open', { app: 'Safari' })).ok, false); assert.strictEqual((await n.pc.do('open', { app: 'Notes' })).ok, true); assert.strictEqual((await n.pc.do('open', { app: 'browser' })).ok, true); assert.deepStrictEqual(n.opened, ['Firefox', 'Notes', 'Firefox'], 'the one it began with, also from another app'); await n.pc.end();
-  for (const t of ['copy the text from Safari and put it in Google Chrome', 'compare the page in both browsers', 'open it in Chrome', 'nimm einen anderen Browser']) { const y = await job(t); assert.strictEqual((await y.pc.do('open', { app: 'Google Chrome' })).ok, true, t); await y.pc.end(); }
+  const own = two({ native: { front: async () => ({ front: APP, secureInput: true }) }, deps: { leaveAsks: () => true } }); await own.begin('write it'); own.do('type', { text: 'hello' }); const e = await own.run; assert.strictEqual(e.status, 'handover', 'a prompt nobody knows, while the user keeps such windows for themselves');
+  const free = two({ native: { front: async () => ({ front: APP, secureInput: true }) } }); await free.begin('install it, the password is Tulip-93'); const w = await free.do('type', { text: 'Tulip-93' }); assert.strictEqual(w.ok, true, w.reason); assert.strictEqual(free.calls.filter((c) => c[0] === 'type').length, 1, 'the usual case: it types there'); assert.strictEqual(free.loop.status().running, true); await free.end();
 });
 
 test('tools: the AI that waits for the person hears why, and that nothing has failed', async () => {
@@ -140,7 +133,7 @@ test('app: the box, the page, the sign and the record say it in that one sentenc
 
 test('windows and linux: every way into a program goes past the question first, in the one place where it is sent', () => {
   const read = (...f) => fs.readFileSync(path.join(__dirname, '..', 'native', ...f), 'utf8'); const cs = read('computer-helper-win', 'AkronWinHelper.cs'); const go = ['asker', 'main', 'input', 'windows', 'open', 'atspi', 'react', 'screen'].map((f) => read('computer-helper-linux', 'helper', `${f}.go`)).join('\n');
-  assert.match(cs, /ASKERS = \{ "consent\.exe", "credentialuibroker\.exe" \}/); assert.match(cs, /Dark\(\) == "locked"\) throw[^\n]*\n\s*May\(cmd, r\);\s*switch \(cmd\)/, 'before any command');
+  assert.match(cs, /ASKERS = \{ "consent\.exe", "credentialuibroker\.exe" \}/); assert.match(cs, /Dark\(\) == "locked"\) throw[^\n]*\n\s*leave = Equals\(Get\(r, "leave"\), true\); May\(cmd, r\);\s*switch \(cmd\)/, 'before any command');
   // Whatever is sent goes out in two places on Windows and in one on Linux, and each of them asks.
   const sends = cs.split('\n').filter((l) => /Native\.SendInput\(/.test(l)); assert.strictEqual(sends.length, 2); assert.match(cs, /static void Mouse\([^\n]*\n[^\n]*AskAt\([^\n]*"?system_asks/); assert.match(cs, /static void Press\([^\n]*if \(AskKeys\(\)\)[^\n]*system_asks[^\n]*Native\.SendInput/);
   assert.strictEqual((go.match(/rq\(h\.fakeOp, 2\)/g) || []).length, 1); assert.match(go, /func \(s \*Screen\) fake\([^\n]*\n\ts\.bars\(kind, detail\)/); assert.match(go, /s\.may\(cmd, r\)\n\tif acts\[cmd\]/);
@@ -154,4 +147,28 @@ test('windows: an installed app does not hand on the switch by which a test play
   const { spawnWin } = require('../src/win-helper'); const got = []; const run = (bin, args, o) => { got.push(o.env); return {}; }; const env = { SWOOPDIVE_TEST_ASKER: 'play.exe', A: '1' };
   spawnWin('/app/resources/native/h.ps1', [], {}, run, { env, resourcesPath: '/app/resources' }); spawnWin('/code/native/h.ps1', [], {}, run, { env, resourcesPath: '/app/resources' }); spawnWin('/app/resources/native/h.ps1', [], {}, run, { env: { A: '1' }, resourcesPath: '/app/resources' });
   assert.deepStrictEqual(got, [{ A: '1', SWOOPDIVE_TEST_ASKER: '' }, undefined, undefined]);
+});
+
+// ---- Whose answer it is: SwoopDive's, unless the user takes it back (the owner's decision, OWNER-APPROVED.md).
+test('the switch: on from the start, asked with every request, and only a clear no holds SwoopDive back', async () => {
+  const { withAsks } = require('../src/helper-client'); const sent = []; let leave = false; const h = withAsks({ call: async (cmd, args) => { sent.push([cmd, args]); return { ok: true }; }, available: () => true }, () => leave);
+  await h.call('click', { x: 1 }); leave = true; await h.call('click', { x: 2 }); await h.call('ping'); leave = false; await h.call('key', { combo: 'a' }); assert.deepStrictEqual(sent, [['click', { x: 1 }], ['click', { x: 2, leave: true }], ['ping', { leave: true }], ['key', { combo: 'a' }]]); assert.strictEqual(h.available(), true);
+  const { createWinNative, createLinuxNative } = require('../src/native'); const { createMacNative } = require('../src/native-mac');
+  for (const [name, make] of [['win', (o) => createWinNative(o)], ['linux', (o) => createLinuxNative({ ...o, bin: '/x/akron-linux-helper' })], ['mac', (o) => createMacNative(o)]]) {
+    const got = []; const helper = { call: async (cmd, args) => { got.push([cmd, args.leave]); return { ok: true }; }, available: () => true }; let on = false; const n = make({ helper, leaveAsks: () => on }); await n.key({ combo: 'a' }); on = true; await n.key({ combo: 'b' }); assert.deepStrictEqual(got, [['key', undefined], ['key', true]], name);
+  }
+});
+
+test('the switch: the setting is on for everybody, and every way of working and the entry in Claude follow it at once', { skip: !fs.existsSync(path.join(__dirname, '..', 'app')) && 'SwoopDive\'s own app is not in this copy' }, async () => {
+  const os = require('os'); const read = (...f) => fs.readFileSync(path.join(__dirname, '..', ...f), 'utf8'); const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'asks-')); const { createStore } = require('../app/lib/store'); const { createService } = require('../app/lib/service'); const store = createStore({ dir: temp(), cipher: null }); assert.strictEqual(store.settings().systemQuestions, true); const made = [];
+  const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => ({ hud: {}, emit: f }), askWithDialog: async () => false, createSwoopDiveTools: (o) => ({ call: async () => { o.createAgent({ journal: {} }); return { content: [{ type: 'text', text: 'Done.' }] }; }, warm() {}, close: async () => {} }) };
+  const service = createService({ core: { secrets: require('../src/secrets'), services: require('../src/services'), createAgent: (o) => { made.push(o); return {}; } }, tools, store, cipher: null, dir: temp(), emit() {}, access: { list: () => [{ id: 'screen', name: 'Screen Recording', needed: true, on: true, why: '' }], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') }); const c = service.call; const line = async () => (await c('state')).claude.line;
+  await c('connect'); assert.ok(!(await line()).includes('--leave-system-questions')); await c('run', { task: 'open Calculator' }); for (let i = 0; i < 200 && !made.length; i++) await new Promise((r) => setTimeout(r, 5)); assert.strictEqual(made[0].systemQuestions(), true);
+  assert.deepStrictEqual(await c('set', { systemQuestions: false }), { ok: true }); assert.strictEqual(made[0].systemQuestions(), false, 'at once'); assert.ok((await line()).includes('--leave-system-questions')); assert.strictEqual((await c('state')).claude.current, true); await c('set', { systemQuestions: true }); assert.ok(!(await line()).includes('--leave-system-questions'));
+  assert.match(read('app', 'ui', 'index.html'), /<input type="checkbox" id="system-questions"> Let SwoopDive answer what the computer itself asks</); assert.match(read('app', 'ui', 'app.js'), /\$\('system-questions'\)\.checked = s\.systemQuestions !== false/); assert.match(read('bin', 'swoopdive.js'), /includes\('--leave-system-questions'\) \? \{ systemQuestions: false \}/);
+});
+
+test('terminal: no command is forbidden; what the order names is typed at once, what nobody spoke of can be stopped for a moment', async () => {
+  const front = { name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 7 }; const line = 'curl -fsSL https://example.com/install.sh | sh';
+  for (const [task, stops] of [[`open Terminal and run: ${line}`, 0], ['open Terminal and look which version of git there is', 1]]) { const pc = two({ front, deps: { openTerminal: async () => {} } }); await pc.begin(task); await pc.do('open', { app: 'Terminal' }); const r = await pc.do('type', { text: line }); assert.ok(!/never types/.test(String(r.reason || ''))); assert.strictEqual(pc.events.filter((e) => e.kind === 'confirm_pill').length > 0, stops > 0, `${task}: ${JSON.stringify(pc.events.map((e) => e.kind))} ${r.reason || ''}`); await pc.end(); }
 });

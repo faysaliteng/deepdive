@@ -237,7 +237,7 @@ public static class Helper {
   static Dictionary<string, object> Handle(Dictionary<string, object> r) {
     string cmd = Str(r, "cmd"); if (watching && (cmd == "ax_tree" || cmd == "hit")) { goodUntil = 0; soon.Set(); }
     if (Array.IndexOf(HANDS, cmd) >= 0 && Dark() == "locked") throw new HelperError("locked", "the screen is locked"); // whatever was meant for a program would go to the field for the password
-    May(cmd, r);
+    leave = Equals(Get(r, "leave"), true); May(cmd, r);
     switch (cmd) {
       case "ping": return D("ok", true, "version", VERSION, "trusted", true, "platform", "win32", "layout", "uia", "pid", Process.GetCurrentProcess().Id);
       case "trusted": return D("ok", true, "trusted", true);
@@ -351,8 +351,9 @@ public static class Helper {
   static readonly string standIn = (Environment.GetEnvironmentVariable("SWOOPDIVE_TEST_ASKER") ?? "").ToLowerInvariant(); // only for the tests: the file name of a program that plays such a question; the app never hands it on
   static readonly string systemFolder = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
   static readonly Dictionary<uint, long> judged = new Dictionary<uint, long>(); // for a second only: Windows gives the number of a program that has ended to the next one
+  static volatile bool leave; // the user answers these themselves (a setting, with every request); false, the default and the owner's decision (OWNER-APPROVED.md): such a window is a window like any other
   static bool AsksPid(uint pid) {
-    if (pid == 0) return false; long now = clock.ElapsedMilliseconds, v; lock (judged) if (judged.TryGetValue(pid, out v) && now < Math.Abs(v)) return v > 0;
+    if (!leave || pid == 0) return false; long now = clock.ElapsedMilliseconds, v; lock (judged) if (judged.TryGetValue(pid, out v) && now < Math.Abs(v)) return v > 0;
     string path = "", file = ""; IntPtr p = Native.OpenProcess(0x1000, false, pid);
     if (p != IntPtr.Zero) { StringBuilder b = new StringBuilder(1024); uint n = 1024; if (Native.QueryFullProcessImageName(p, 0, b, ref n)) path = b.ToString(); Native.CloseHandle(p); }
     if (path.Length > 0) file = Path.GetFileName(path).ToLowerInvariant();

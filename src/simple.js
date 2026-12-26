@@ -89,11 +89,4 @@ function browserIn(task, apps = null) {
   }
   const [one] = found; return found.size === 1 && !one.startsWith('?') ? all.get(one.toLowerCase()) : '';
 }
-/** The order speaks of more than one browser: then a job may go from one to the other. */
-const BROWSERS = /(?<!\p{L})(?:browsers|navigateurs|navegadores|(?:both|each|every|all|an?other|other|different|second|beide[nr]?|jede[mnrs]?|alle[nr]?|andere[mnrs]?|autre|otro|outro|altro)\s+(?:web\s*)?(?:browser|navigateur|navegador))(?!\p{L})/iu;
-const bare = (app) => String(app || '').toLowerCase().trim().replace(/^(?:google|microsoft|mozilla|apple) /, '').replace(/ browser$/, '');
-/** The same browser, whichever of its names it goes by: "Google Chrome" is "Chrome". */
-const sameBrowser = (a, b) => !!bare(a) && bare(a) === bare(b);
-/** Does the order speak of this browser, by one of its names, or of several browsers? */
-const browserNamed = (order, app) => { const t = String(order || '').normalize('NFC'); const n = bare(app); return !!n && (BROWSERS.test(t) || new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(t)); };
-module.exports = { meant, stepsFor, installed, browserIn, sameBrowser, browserNamed };
+module.exports = { meant, stepsFor, installed, browserIn };
