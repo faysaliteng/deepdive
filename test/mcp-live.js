@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /** An installed SwoopDive app, called the way Claude calls it: one real job in Calculator. Run: SWOOPDIVE_EXE=<SwoopDive.exe, SwoopDive.app/Contents/MacOS/SwoopDive, /opt/SwoopDive/swoopdive or an .AppImage> node test/mcp-live.js */
 const { spawn } = require('child_process'); const path = require('path');
 const exe = process.env.SWOOPDIVE_EXE; const parts = process.platform === 'darwin' ? path.join(path.dirname(exe), '..', 'Resources') : path.join(path.dirname(exe), 'resources');

@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * The app on a real Windows or Linux desktop: its own window starts a simple command, the real engine does it in Calculator, and
  * the result is read back from Calculator. Run: SWOOPDIVE_APP_TEST=test/app-live.js SHOTS=<folder> electron app

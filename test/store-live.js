@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * SwoopDive as the Microsoft Store delivers it, installed and open. Its window is used from outside, by the SwoopDive of this folder: it must ask before
  * an AI sees the screen, have no CAPTCHA tick and no page for Claude Desktop, link to privacy, help and the report, and do a simple job in Calculator.

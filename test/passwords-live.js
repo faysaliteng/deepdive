@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * Accounts on a real computer: a small site of our own on this machine, a real browser, the real password store. SwoopDive opens
  * an account with a password it makes, signs in with it later, and must not type it on another site.
