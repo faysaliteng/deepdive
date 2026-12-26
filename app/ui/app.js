@@ -15,6 +15,8 @@ $('note').addEventListener('click', () => { $('note').hidden = true; }); // it m
 function note(text, bad = false) { $('note').textContent = text; $('note').className = bad ? 'bad' : ''; $('note').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('note').hidden = true; }, bad ? 9000 : 4000); }
 /** Every page, and every part of one, has an address: the id of what is meant. Those of earlier versions, and a single setting, lead there too: the page comes up, its tab, what is folded opens, and it is scrolled to. */
 const ALSO = { settings: 'look-bar', passwords: 'logins-title', shortcuts: 'look-keys' }; const TABS = '[role="tabpanel"]';
+/** Without internet a download would try for half a minute without a word. */
+const offline = () => { if (navigator.onLine !== false) return false; note('This computer has no internet connection. Connect it, then press the button again.', true); return true; };
 let forCalls = false; // the way to the natural voices came from Standby or Emergency: they are fetched for calls, and whether it talks back otherwise stays as it is
 function page(name) {
   if (name !== 'talk-get') forCalls = false;
@@ -103,7 +105,9 @@ const near = (() => {
 })();
 /** Under which tab the AI in use stands. */
 const kindOf = () => (!S || !S.who || ['claude', 'plan'].includes(S.who) ? 'ai-plans' : S.who === 'service' && S.service && S.service.own ? 'ai-local' : 'ai-keys');
+let toldLost = false;
 function draw() {
+  if (S.lost && !toldLost && document.hasFocus()) { toldLost = true; note('The file with your settings could not be read, so every setting is as on the first day. Keys, jobs, history and memory are still there.', true); }
   const s = S.settings; const has = !!S.who; const missing = S.access.filter((a) => a.needed && !a.on);
   $('version').textContent = S.version ? `Version ${S.version}` : '';
   dot('access', missing.length > 0);
@@ -176,7 +180,7 @@ function drawVoice(s, v) {
   $('voiceLanguage').value = s.voiceLanguage;
   const best = suits(v.models, S.tongues); const named = best ? new Intl.DisplayNames(['en'], { type: 'language' }).of(best.language) : ''; const title = (id) => (v.models.find((m) => m.id === id) || {}).name || '';
   $('voice-which').textContent = `${best ? `This computer also uses ${named}: take ${title(best.id)} for it. ` : ''}For Hindi and Bengali take Precise, and then choose yours under “Language you speak”. For a language that neither Quick nor Precise knows, take Worldwide.`;
-  const load = async (m) => { getting({ id: m.id, part: 0 }); const r = await api.call('getModel', { id: m.id }); if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
+  const load = async (m) => { if (offline()) return; getting({ id: m.id, part: 0 }); const r = await api.call('getModel', { id: m.id }); if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
   fresh($('voice-models'), v.models.map((m) => el('li', {}, el('div', {}, m.name, best && best.id === m.id ? el('span', { className: 'tag', textContent: `For ${named}` }) : '', el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
     m.has && s.voiceModel === m.id ? el('span', { className: 'good', textContent: 'In use' }) : '', m.has && s.voiceModel !== m.id ? button('Use this one', () => act('set', { voiceModel: m.id, voice: true })) : '',
     m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting }))));
@@ -222,7 +226,7 @@ function event(e) {
   if (e.kind === 'goto') { page(e.page); return refresh(); }
   if (e.kind === 'mic') return mic(e.on);
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
-  if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends') return refresh();
+  if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
   if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
@@ -292,7 +296,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && talking)
 navigator.mediaDevices.addEventListener('devicechange', () => api.call('micChanged'));
 $('mic-off').addEventListener('click', () => act('set', { voiceWake: false }, 'The microphone is off.'));
 $('voice-get-stop').addEventListener('click', () => api.call('stopGet'));
-$('callName').addEventListener('change', () => act('set', { callName: $('callName').value }, 'Saved.').then(() => { $('callName').value = S.settings.callName; })); $('teach').addEventListener('click', teach); $('teach-stop').addEventListener('click', () => api.call('stopTeach')); $('forget-voice').addEventListener('click', () => act('forgetVoice', {}, 'Your voice is forgotten. It answers to everybody again.'));
+$('callName').addEventListener('change', async () => { const typed = $('callName').value.trim(); const r = await act('set', { callName: typed }); const now = S.settings.callName; $('callName').value = now; if (r && r.ok === false) return; if (typed && now === 'SwoopDive' && !/swoop\s?dive/i.test(typed)) note(`“${typed.slice(0, 40)}” cannot be a name: it needs at least two letters. It is called SwoopDive.`, true); else note(`Saved. It is called ${now}.`); }); $('teach').addEventListener('click', teach); $('teach-stop').addEventListener('click', () => api.call('stopTeach')); $('forget-voice').addEventListener('click', () => act('forgetVoice', {}, 'Your voice is forgotten. It answers to everybody again.'));
 $('voiceOnly').addEventListener('change', () => { if ($('voiceOnly').checked && !S.voice.knowsMe) { $('voiceOnly').checked = false; teach(); } else act('set', { voiceOnly: $('voiceOnly').checked }, 'Saved.'); });
 $('voice').addEventListener('change', () => act('set', { voice: $('voice').checked })); $('voiceWake').addEventListener('change', () => act('set', { voiceWake: $('voiceWake').checked })); $('voiceStay').addEventListener('change', () => act('set', { voiceStay: $('voiceStay').checked })); $('voiceAuto').addEventListener('change', () => act('set', { voiceAuto: $('voiceAuto').value === 'yes' }, 'Saved.')); $('voiceLanguage').addEventListener('change', () => act('set', { voiceLanguage: $('voiceLanguage').value }, 'Saved.'));
 
@@ -377,6 +381,6 @@ for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
 // A new voice, speed or way of talking is heard at once.
 for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
 $('sample').addEventListener('click', () => api.call('sampleVoice')); $('talk-drop').addEventListener('click', () => act('dropModel', { id: 'talk' }, 'The natural voices are removed.'));
-$('talk-load').addEventListener('click', async () => { getting({ id: 'talk', part: 0 }); const calls = forCalls; const r = await api.call('getModel', { id: 'talk', calls }); if (r.ok) { note('The natural voices are here.'); if (!calls) api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
+$('talk-load').addEventListener('click', async () => { if (offline()) return; getting({ id: 'talk', part: 0 }); const calls = forCalls; const r = await api.call('getModel', { id: 'talk', calls }); if (r.ok) { note('The natural voices are here.'); if (!calls) api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
 window.addEventListener('focus', () => { if (document.readyState !== 'loading') refresh(); }); // before that the other scripts are not there yet
 window.addEventListener('DOMContentLoaded', () => { api.on(event); page('job'); refresh(); }); // the pages of absent.js are there then; an answer that comes at once would not find them

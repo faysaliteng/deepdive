@@ -11,8 +11,8 @@ exports.start = async ({ app, win, service, store }) => {
   const shot = async (n) => { await sleep(300); fs.writeFileSync(path.join(out, `${n}.png`), (await win.webContents.capturePage()).toPNG()); };
   try {
     fs.mkdirSync(out, { recursive: true }); await sleep(1500);
-    for (const p of ['job', 'ai', 'claude', 'access', 'history', 'settings']) { await js(`document.querySelector('[data-page=${p}]').click()`); await shot(p); }
-    await js("document.querySelector('[data-page=access]').click(); $('check').click()"); for (let i = 0; i < 60 && !(await js("document.querySelectorAll('#check-list li').length")); i++) await sleep(500);
+    for (const p of ['job', 'ai', 'permissions', 'look', 'know', 'away', 'wallet', 'general']) { await js(`document.querySelector('#page-list [data-page=${p}]').click()`); await shot(p); }
+    await js("document.querySelector('#page-list [data-page=permissions]').click(); $('check').click()"); for (let i = 0; i < 60 && !(await js("document.querySelectorAll('#check-list li').length")); i++) await sleep(500);
     say(`check: ${await js("[...document.querySelectorAll('#check-list li')].map((l) => l.innerText.replace(/\\n/g, ' ')).join(' | ')")}`); await shot('check');
     await js("fill({ task: 'open Calculator, wait 2 s, type 12*34, press return' }); $('run').click()"); await sleep(1000);
     for (let i = 0; i < 120 && service.busy(); i++) await sleep(500);

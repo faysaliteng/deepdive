@@ -9,8 +9,8 @@ const walk = async (dir, more = {}) => {
   const line = out.split('\n').find((l) => l.startsWith('WALKED ')); assert.ok(line, `code ${code}: ${out.slice(-900)}${err.slice(-600)}`); return JSON.parse(line.slice(7));
 };
 
-test('the window: every page does what it says, and all of it is there after a restart', { skip: !there && 'needs Electron on a Mac', timeout: 230000 }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-walk-')); try { const a = await walk(dir); assert.deepStrictEqual(a.bad, []); assert.ok(a.controls.length > 140, `${a.controls.length} controls were pressed`); assert.deepStrictEqual((await walk(dir, { WALK: 'again' })).bad, []); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+test('the window: every page does what it says, and all of it is there after a restart; half a settings file is said', { skip: !there && 'needs Electron on a Mac', timeout: 230000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-walk-')); try { const a = await walk(dir); assert.deepStrictEqual(a.bad, []); assert.ok(a.controls.length > 140, `${a.controls.length} controls were pressed`); assert.deepStrictEqual((await walk(dir, { WALK: 'again' })).bad, []); fs.writeFileSync(path.join(dir, 'settings.json'), '{ "speed": "fast", "payLi'); assert.deepStrictEqual((await walk(dir, { WALK: 'broken' })).bad, []); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the window: at most eight entries in the menu, no id twice, and the names of earlier versions still lead somewhere', () => {

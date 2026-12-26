@@ -20,7 +20,12 @@ const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p
 /** `shop`: the copy from the Microsoft Store. It has no tick for CAPTCHAs, whatever stands in its file. */
 function createStore({ dir, cipher = null, shop = false }) {
   const at = (f) => path.join(dir, f);
-  const write = (f, data, sure = false) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${at(f)}.new`; fs.writeFileSync(tmp, data, { mode: 0o600, ...(sure ? { flush: true } : {}) }); fs.renameSync(tmp, at(f)); };
+  /** Written whole or not at all; what the system says when it cannot be is said in words. */
+  const write = (f, data, sure = false) => {
+    const tmp = `${at(f)}.new`; try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(tmp, data, { mode: 0o600, ...(sure ? { flush: true } : {}) }); fs.renameSync(tmp, at(f)); } catch (e) {
+      try { fs.rmSync(tmp, { force: true }); } catch (_) {} throw Object.assign(new Error(['ENOSPC', 'EDQUOT'].includes(e.code) ? 'This was not saved: there is no space left on this computer.' : ['EACCES', 'EPERM', 'EROFS'].includes(e.code) ? 'This was not saved: SwoopDive may not write into its own folder.' : `This was not saved (${e.code || 'unknown reason'}).`), { code: e.code });
+    }
+  };
   let refused = false; const unread = new Set();
   const readSealed = (f, none) => {
     if (!cipher || !fs.existsSync(at(f))) return none;
@@ -32,9 +37,9 @@ function createStore({ dir, cipher = null, shop = false }) {
     if (unread.delete(f)) { try { fs.renameSync(at(f), `${at(f)}.unread`); } catch (_) {} }
     write(f, data, sure);
   };
-  const AWAY = { standby: 'standby.bin', watch: 'watch.bin', sounds: 'sounds.bin' }; const away = {}; let settings = { ...DEFAULTS };
+  const AWAY = { standby: 'standby.bin', watch: 'watch.bin', sounds: 'sounds.bin' }; const away = {}; let settings = { ...DEFAULTS }; let text = ''; let lost = false; try { text = fs.readFileSync(at('settings.json'), 'utf8'); } catch (_) {}
   try {
-    const was = JSON.parse(fs.readFileSync(at('settings.json'), 'utf8'));
+    const was = JSON.parse(text);
     // Up to version 0.7 there was room for one service.
     if (!Array.isArray(was.services) && was.serviceUrl && was.models && was.models.service) { was.services = [{ id: 'first', url: was.serviceUrl, model: was.models.service, format: 'openai', sees: true }]; was.service = 'first'; }
     // Up to version 0.9 standby ("Hey SwoopDive") was off at first. Whoever never turned the voice on never said no to it; with the voice on, no microphone opens by an update.
@@ -42,9 +47,10 @@ function createStore({ dir, cipher = null, shop = false }) {
     // Up to version 0.10.0 there were two ticks for reading aloud. Whoever heard it answer goes on hearing it.
     if (!('talks' in was)) was.talks = was.speak ? 'always' : was.voice === true && was.voiceWhy !== false ? 'asked' : 'off';
     settings = clean({ ...DEFAULTS, ...was });
-  } catch (_) {}
+  } catch (_) { if (text) { lost = true; try { fs.renameSync(at('settings.json'), at('settings.json.unread')); } catch (_e) {} } } // a file that nobody can read is put aside, and the window says so
   let keys = readSealed('keys.bin', {}); if (keys.service) { const { service, ...rest } = keys; keys = { 'service:first': service, ...rest }; } let jobs = { saved: [], past: [], ...readSealed('jobs.bin', {}) }; let print = null; const theirVoice = (v) => (Array.isArray(v) && v.length > 60 && v.length < 1100 && v.every(Number.isFinite) ? v : null);
 
+  const saved = (list) => { const was = jobs.saved; jobs.saved = list; try { writeSealed('jobs.bin', jobs); } catch (e) { jobs.saved = was; throw e; } };
   const recent = (list) => { const d = settings.historyDays; return d ? list.filter((j) => Date.now() - j.at < d * DAY) : list; };
 
   function clean(s) {
@@ -63,18 +69,20 @@ function createStore({ dir, cipher = null, shop = false }) {
   const keyed = (b) => LIVE.includes(b) || /^service:[a-z0-9]{1,40}$/.test(b);
   return {
     settings: () => ({ ...settings, models: { ...settings.models }, services: settings.services.map((x) => ({ ...x })) }),
-    set(patch) { if (patch && patch.callName !== undefined && !patch.nameSpelled && nameOf(patch.callName) !== settings.callName) patch = { ...patch, nameSpelled: [] }; settings = clean({ ...settings, ...patch, models: { ...settings.models, ...((patch && patch.models) || {}) } }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`); return this.settings(); },
+    set(patch) { if (patch && patch.callName !== undefined && !patch.nameSpelled && nameOf(patch.callName) !== settings.callName) patch = { ...patch, nameSpelled: [] }; const next = clean({ ...settings, ...patch, models: { ...settings.models, ...((patch && patch.models) || {}) } }); write('settings.json', `${JSON.stringify(next, null, 2)}\n`, true); settings = next; return this.settings(); }, // what could not be saved does not count until the next start only
+    /** The file with the settings could not be read at the start: everything is as on the first day. */
+    get lost() { return lost; },
     /** Only for the engine; the window gets `keyInfo`. */
     key: (backend) => String(keys[backend] || ''),
-    setKey(backend, key) { if (!keyed(backend)) throw new Error('unknown provider'); keys = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', keys); },
+    setKey(backend, key) { if (!keyed(backend)) throw new Error('unknown provider'); const next = { ...keys, [backend]: String(key).trim() }; writeSealed('keys.bin', next); keys = next; },
     removeKey(backend) { keys = { ...keys }; delete keys[backend]; if (Object.keys(keys).length) writeSealed('keys.bin', keys); else if (!unread.has('keys.bin')) fs.rmSync(at('keys.bin'), { force: true }); },
     keyInfo: () => Object.fromEntries([...LIVE, ...settings.services.map((x) => `service:${x.id}`)].map((b) => [b, keys[b] ? { saved: true, end: keys[b].slice(-4) } : { saved: false }])),
     get sealed() { return !!cipher && !refused; },
     jobs: () => ({ saved: jobs.saved.slice(), past: recent(jobs.past) }),
     /** What is older than the user wants it kept is taken out of the file too. */
     prune() { const left = recent(jobs.past); if (left.length === jobs.past.length) return 0; const n = jobs.past.length - left.length; jobs.past = left; writeSealed('jobs.bin', jobs); return n; },
-    save(job) { const name = String(job.name || job.task).trim().slice(0, 80); const same = jobs.saved.find((j) => j.task === String(job.task).trim().slice(0, 4000) && j.app === String(job.app || '').trim().slice(0, 80)); if (same) return same; /* the same job pressed twice is one */ jobs.saved = [{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100); writeSealed('jobs.bin', jobs); return jobs.saved[0]; },
-    unsave(id) { jobs.saved = jobs.saved.filter((j) => j.id !== id); writeSealed('jobs.bin', jobs); },
+    save(job) { const name = String(job.name || job.task).trim().slice(0, 80); const same = jobs.saved.find((j) => j.task === String(job.task).trim().slice(0, 4000) && j.app === String(job.app || '').trim().slice(0, 80)); if (same) return same; /* the same job pressed twice is one */ saved([{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100)); return jobs.saved[0]; },
+    unsave(id) { saved(jobs.saved.filter((j) => j.id !== id)); },
     past(entry) { if (!settings.history) return; jobs.past = recent([entry, ...jobs.past]).slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
     unpast(at) { const n = jobs.past.length; jobs.past = jobs.past.filter((j) => j.at !== at); if (jobs.past.length !== n) writeSealed('jobs.bin', jobs); return jobs.past.length !== n; },
     /** The user's voice as a row of numbers: encrypted, on this computer only, gone when they say so. */
@@ -94,8 +102,8 @@ function createStore({ dir, cipher = null, shop = false }) {
     /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory and the skills. */
     reset({ all = false } = {}) {
       const ai = all ? {} : Object.fromEntries(['backend', 'models', 'services', 'service', 'plan', 'planModels', 'agreed', 'welcomed'].map((k) => [k, settings[k]]));
-      settings = clean({ ...DEFAULTS, ...ai }); write('settings.json', `${JSON.stringify(settings, null, 2)}\n`);
-      if (all) { keys = {}; jobs = { saved: [], past: [] }; print = null; for (const f of ['keys.bin', 'jobs.bin', 'voice.bin']) { unread.delete(f); fs.rmSync(at(f), { force: true }); } }
+      const next = clean({ ...DEFAULTS, ...ai }); write('settings.json', `${JSON.stringify(next, null, 2)}\n`, true); settings = next;
+      if (all) { keys = {}; jobs = { saved: [], past: [] }; print = null; for (const f of ['keys.bin', 'jobs.bin', 'voice.bin']) { unread.delete(f); fs.rmSync(at(f), { force: true }); } for (const f of fs.readdirSync(dir)) if (/^[a-z]+\.(?:bin|json)\.(?:unread|new)$/.test(f)) fs.rmSync(at(f), { force: true }); lost = false; } // what was put aside because nobody could read it goes too
       return this.settings();
     },
   };

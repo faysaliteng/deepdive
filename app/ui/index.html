@@ -46,7 +46,7 @@
         <button class="main" id="run">Start</button>
         <button type="button" id="keep">Save job</button>
       </div>
-      <p class="soft"><span id="who"></span> <a href="#ai" id="job-ai" data-go="ai" hidden>Choose another AI</a></p>
+      <p class="soft"><span id="who"></span> <a href="#ai" id="job-ai" data-go="ai" hidden>Change AI</a></p>
       <p class="soft" id="talk-note" role="status" hidden></p>
     </form>
     <div id="live" class="card" hidden>
@@ -97,7 +97,7 @@
       <div id="local-all">
       <p class="soft">A model that runs on this computer costs nothing, and your screen stays here. It needs a strong computer.</p>
       <ul id="locals" class="list rows"></ul>
-      <div class="row"><button id="find-local">Look again</button><button id="local-other">Another address</button></div>
+      <div class="row"><button id="find-local">Look again</button><button id="local-other" class="link">Another program on this computer</button></div>
       </div>
       <div id="local-home"></div>
     </div>
@@ -271,6 +271,7 @@
           <ul id="sb-places" class="people" aria-labelledby="sb-where"></ul>
           <div class="row"><button type="button" id="sb-more">Add an app or a website</button></div>
           <label>Your name, as I say it<input id="sb-me" maxlength="60" dir="auto" autocomplete="off" placeholder="Sam"></label>
+          <p id="sb-me-said" class="myname" hidden></p>
         </div>
         <h2>What I may do</h2>
         <div class="card form">
@@ -303,7 +304,8 @@
         </div>
         <h2>What I say</h2>
         <div class="card form">
-          <label>Your name<input id="em-name" maxlength="80" dir="auto" autocomplete="off" placeholder="Meera Mehra"></label>
+          <label>Your name<input id="em-name" maxlength="60" dir="auto" autocomplete="off" placeholder="Meera Mehra"></label>
+          <p id="em-name-said" class="myname" hidden></p>
           <label>Language of the call and of the question<select id="em-lang"></select></label>
           <label>Your address<input id="em-address" maxlength="300" dir="auto" autocomplete="off" placeholder="12 Lake Road, second floor"></label>
           <label>What helpers should know<textarea id="em-helpers" rows="2" maxlength="600" dir="auto" placeholder="The key is with the neighbour on the ground floor."></textarea></label>
