@@ -7,6 +7,7 @@ mod host;
 mod hub;
 mod net;
 mod procs;
+#[cfg(not(target_os = "macos"))] mod screens;
 mod seal;
 mod sound;
 mod speech;
@@ -54,6 +55,8 @@ fn usual(p: PathBuf) -> PathBuf { let s = p.to_string_lossy(); match s.strip_pre
 fn keeps_the_clipboard() { if cfg!(feature = "trial") || std::env::var_os("SWOOPDIVE_UNSEEN").is_some() { std::env::set_var("SWOOPDIVE_LEAVES_CLIPBOARD", "1"); } }
 pub fn unseen() -> bool { static U: OnceLock<bool> = OnceLock::new(); *U.get_or_init(|| (!place().packaged || stage::on()) && std::env::var_os("SWOOPDIVE_UNSEEN").is_some()) }
 /// One line of the trace, with the milliseconds since the start.
+/// Seconds since the first question.
+fn uptime() -> u64 { static T: OnceLock<Instant> = OnceLock::new(); T.get_or_init(Instant::now).elapsed().as_secs() }
 pub fn trace(s: String) { static T: OnceLock<Instant> = OnceLock::new(); eprintln!("{:>9.1} {s}", T.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0); }
 pub fn traces() -> bool { static T: OnceLock<bool> = OnceLock::new(); *T.get_or_init(|| (!place().packaged || stage::on()) && std::env::var_os("SWOOPDIVE_TRACE").is_some()) }
 /// As a program for others (Claude's settings start it as `… app/core/bin/swoopdive.js mcp`, as every version since 0.8 did, or with `--mcp`): the script of the engine to run and what follows it. No window, no Dock.
@@ -79,6 +82,7 @@ fn take_over() {
     let (then, now) = (old.join("update"), new.join("update")); let by_old = swoopdive_update::swap::awaited(&then, &v); if by_old && took["how"] == "taken" { let _ = std::fs::create_dir_all(&now).and_then(|()| std::fs::copy(then.join("swap.json"), now.join("swap.json"))); }
     // a version whose engine never comes up must not stay (swap::end_unless): the 40 seconds count from its start, and what the taking over needed is a part of them
     if by_old || swoopdive_update::swap::awaited(&now, &v) { AWAITED.store(true, Ordering::Relaxed); if let Some(rest) = Duration::from_secs(28).checked_sub(t.elapsed()).filter(|d| d.as_secs() >= 12) { swoopdive_update::swap::end_unless(|| UP.load(Ordering::Relaxed), rest); } }
+    #[cfg(target_os = "macos")] if by_old || took["how"] == "taken" || swoopdive_update::swap::awaited(&now, &v) { sys::login_again(new, &UP); }
     let _ = TOOK.set(took);
 }
 
@@ -161,6 +165,7 @@ fn page_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
         let done = || hub::bytes(wire::pack(&Value::Null, &[]));
         match what {
             "events" => return hub::ask(label, r), "close" => { hub::engine(json!({ "k": "win", "w": label, "e": "close" })); return r.respond(done()); } "drag" | "zoom" | "minimize" => { let _ = host::call("win.do", &json!({ "w": label, "do": what }), &[]); return r.respond(done()); }
+            "files" => { tauri::async_runtime::spawn_blocking(move || { let l = host::call("clip.files", &json!({}), &[]).map(|(v, _)| v).unwrap_or_else(|_| json!([])); r.respond(plain(200, "application/json; charset=utf-8", l.to_string().into_bytes())); }); return; }
             "path" => { let name = String::from_utf8_lossy(q.body()).into_owned(); tauri::async_runtime::spawn_blocking(move || { let mut all = DROPPED.lock().unwrap().clone(); if let Ok((v, _)) = host::call("clip.files", &json!({}), &[]) { all.extend(v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(PathBuf::from))); } let hit = all.into_iter().find(|p| p.file_name().is_some_and(|n| n.to_string_lossy() == name)).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); r.respond(plain(200, "text/plain; charset=utf-8", hit.into_bytes())); }); return; }
             _ => {}
         }
@@ -179,7 +184,7 @@ fn see_through(css: &str, solid: bool) -> String { let is = |on: bool| if on { "
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
-    stage::begin(data); keeps_the_clipboard(); if traces() { trace(format!("begins at {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))); } speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
+    uptime(); stage::begin(data); keeps_the_clipboard(); if traces() { trace(format!("begins at {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))); } speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
     // a build for tests on its stage is another app than the user's: with the same name the second one started would hand over to the first
     let mut context = tauri::generate_context!(); if stage::on() { context.config_mut().identifier.push_str(".trial"); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();
@@ -189,6 +194,11 @@ fn main() {
     let app = b.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("engine", |c, q, r| engine_side(c.webview_label(), q, r)).register_asynchronous_uri_scheme_protocol("ui", |c, q, r| page_side(c.webview_label(), q, r))
         .on_menu_event(|_, e| hub::engine(json!({ "k": "menu", "id": e.id().0 })))
+        ;
+    // The process of a page can break off. A window's page is loaded again by the app (render-process-gone); without the engine's page there is no app: it starts anew, but not again and again.
+    #[cfg(target_os = "macos")] let app = app.on_web_content_process_terminate(|w| { let l = w.label().to_string(); if l != "engine" { hub::engine(json!({ "k": "win", "w": l, "e": "broke" })); return; }
+        eprintln!("the engine's page broke off"); procs::close(); let up = uptime(); if script().is_some() || unseen() || up < 60 { std::process::exit(70); } w.app_handle().restart(); });
+    let app = app
         .on_window_event(|w, e| { let l = w.label().to_string(); match e {
             WindowEvent::CloseRequested { api, .. } if l != "engine" => { api.prevent_close(); hub::engine(json!({ "k": "win", "w": l, "e": "close" })); }
             #[cfg(not(target_os = "macos"))] WindowEvent::Focused(on) => hub::engine(json!({ "k": "win", "w": l, "e": if *on { "focus" } else { "blur" } })), #[cfg(not(target_os = "macos"))] WindowEvent::Moved(_) => hub::engine(json!({ "k": "win", "w": l, "e": "moved" })),
@@ -201,7 +211,8 @@ fn main() {
         }).build(context).expect("SwoopDive could not start: the system's web view is missing");
     app.run(|app, e| match e {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => { api.prevent_exit(); hub::engine(json!({ "k": "app", "e": "quit" })); }
-        RunEvent::Exit => { speech::close(); procs::close(); if let Some(args) = AGAIN.lock().unwrap().take() { if let Ok(exe) = std::env::current_exe() { let _ = std::process::Command::new(exe).args(args).spawn(); } } }
+        RunEvent::Exit => { speech::close(); procs::close(); if let Some(args) = AGAIN.lock().unwrap().take() { // an AppImage unpacks itself to another place at every start, and this one goes away: so its file is started, without what the old start has set
+            let image = if cfg!(target_os = "linux") { std::env::var_os("APPIMAGE").filter(|v| !v.is_empty()).map(PathBuf::from) } else { None }; if let Some(exe) = image.or_else(|| std::env::current_exe().ok()) { let mut c = std::process::Command::new(exe); if cfg!(target_os = "linux") { for k in ["APPDIR", "APPIMAGE", "ARGV0", "OWD"] { c.env_remove(k); } } let _ = c.args(args).spawn(); } } }
         #[cfg(target_os = "macos")] RunEvent::Reopen { .. } => hub::engine(json!({ "k": "app", "e": "activate" })),
         _ => { let _ = app; }
     });
