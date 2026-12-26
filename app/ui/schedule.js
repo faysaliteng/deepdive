@@ -1,7 +1,7 @@
 'use strict';
 /** The page "Schedule": what is planned, when it comes next, what became of it. Everything here can be written or said as well; the time is worked out by the app, never here. */
 const schedule = (() => {
-  let all = []; let zone = ''; let open = null; let asked = 0; let saving = false; // open: the plan that is being edited, 0 for a new one
+  let all = []; let zone = ''; let open = null; let asked = 0; let saving = false; let made = null; // open: the plan that is being edited, 0 for a new one; made: its form, kept with what is typed in it while the list is drawn anew
   const KIND = { remind: 'Remind me', message: 'Write a message', mail: 'Send a mail', call: 'Call somebody', do: 'Do a job' }; const HOW = { done: 'Done', failed: 'Did not work', unclear: 'Broken off: it may have been done or not', missed: 'Missed', cancelled: 'You cancelled it', stopped: 'You stopped it', asks: 'It had a question' };
   const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']; const dayName = (i) => new Intl.DateTimeFormat([], { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 23 + i)));
   const act = async (action, n, x, good) => { const r = await api.call('schedule', { action, n, ...(x ? { x } : {}) }); if (r && r.ok === false) note(r.error || 'That did not work.', true); else if (good) note(good); load(); return !!(r && r.ok); };
@@ -13,14 +13,15 @@ const schedule = (() => {
 
   /** One plan: when it comes next stands first, then what will happen, word for word. */
   function item(p) {
-    if (open === p.n) return el('li', { className: 'card' }, form(p)); const words = p.words || p.do; const who = [p.to.join(', '), p.by, p.address].filter(Boolean).join(' · ');
+    if (open === p.n) return el('li', { className: 'card' }, theForm(p)); const words = p.words || p.do; const who = [p.to.join(', '), p.by, p.address].filter(Boolean).join(' · ');
     const head = p.state === 'paused' ? 'Paused' : p.state === 'over' ? 'Over' : p.next ? p.next.text : 'Over'; const li = el('li', { className: `card plan ${p.state}` }, el('strong', { className: 'when', textContent: head }), el('span', { className: 'soft kind', textContent: `${KIND[p.kind]}${p.comes ? `, ${p.rule}` : ''}` }));
     if (who && p.kind !== 'remind') li.append(auto(el('p', { className: 'who', textContent: who }))); if (p.subject) li.append(auto(el('p', { className: 'who', textContent: `Subject: ${p.subject}` }))); if (words) li.append(auto(el('p', { className: 'words', textContent: words })));
     if (p.waits) li.append(el('p', { className: 'warns' }, 'It waits for your yes. ', button('Yes, like this', () => act('yes', p.n, null, 'It goes out at its time.'), 'main'))); if (p.last) li.append(el('p', { className: `soft last ${['failed', 'missed', 'unclear'].includes(p.last.how) ? 'bad' : ''}`, textContent: `${HOW[p.last.how] || p.last.how}, ${p.last.text}${p.last.said && !/^(?:done|cancelled)$/.test(p.last.how) ? `: ${p.last.said}` : ''}` }));
-    const del = button('Delete', () => { if (del.dataset.sure) { act('delete', p.n, null, 'Deleted.'); return; } del.dataset.sure = '1'; del.textContent = 'Delete it?'; del.classList.add('stop'); setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete'; del.classList.remove('stop'); }, 4000); });
+    const del = sure('Delete', 'Delete it?', () => act('delete', p.n, null, 'Deleted.'));
     li.append(el('div', { className: 'row' }, button('Edit', () => { open = p.n; draw(); }), ...(p.state === 'paused' ? [button('Go on', () => act('go', p.n))] : p.state === 'on' ? [button('Pause', () => act('pause', p.n))] : []), button('Do it now', () => act('now', p.n, null, 'It begins in a moment.')), del)); return li;
   }
 
+  const theForm = (p) => { if (!made || made.n !== open) made = { n: open, node: form(p) }; return made.node; };
   /** The form of one plan. What the user does not touch stays as it is: only what is different is sent. */
   function form(p) {
     const w = (p && p.when) || {}; const kind = pickOne(Object.entries(KIND), p ? p.kind : 'remind'); const text = (v, more = {}) => el('input', { value: v || '', autocomplete: 'off', dir: 'auto', ...more }); const m = /^(\d+) (min|hour|day|week|month|year)s?$/.exec(w.every || ''); const every = !w.every ? 'once' : m ? m[2] : w.every === 'weekday' ? 'week' : String(w.every).replace(/s$/, ''); const on = [].concat(w.on == null || w.on === '' ? [] : w.on).flatMap((x) => String(x).split(/\s*,\s*/));
@@ -44,13 +45,13 @@ const schedule = (() => {
   const pickOne = (list, v) => { const s = el('select'); s.append(...list.map(([k, t]) => el('option', { value: k, textContent: t }))); s.value = v; return s; };
 
   function draw() {
-    const on = all.filter((p) => p.state !== 'over'); const over = all.filter((p) => p.state === 'over'); $('plan-new').hidden = open === 0; $('plan-add').replaceChildren(...(open === 0 ? [el('div', { className: 'card' }, form(null))] : [])); $('plan-list').replaceChildren(...on.map(item)); $('plan-none').hidden = !!on.length || open === 0; $('plan-over-title').hidden = !over.length; $('plan-over').replaceChildren(...over.map(item)); $('plan-clear').hidden = !all.length; $('schedule-dot').hidden = !all.some((p) => p.waits || p.card);
-    $('plan-zone').textContent = zone ? `Times go by the clock of this computer: ${zone.replace(/_/g, ' ')}.` : ''; const s = S && S.settings; if (s) { $('plan-login').checked = !!s.openAtLogin; $('plan-login-row').hidden = $('login-row').hidden; $('plan-ask').textContent = s.sends === 'ask' || s.approvals === 'ask' ? 'A message, a mail or a call that you plan by writing or talking is read back to you first, and goes out only when you have said yes to it.' : '“Auto” is on: a message, a mail or a call that you plan by writing or talking goes out at its time without another question.'; }
+    if (open === null) made = null;
+    const on = all.filter((p) => p.state !== 'over'); const over = all.filter((p) => p.state === 'over'); $('plan-new').hidden = open === 0; $('plan-add').replaceChildren(...(open === 0 ? [el('div', { className: 'card' }, theForm(null))] : [])); fresh($('plan-list'), on.map(item)); $('plan-none').hidden = !!on.length || open === 0; $('plan-over-title').hidden = !over.length; fresh($('plan-over'), over.map(item)); $('plan-clear').hidden = !all.length; dot('schedule', all.some((p) => p.waits || p.card));
+    $('plan-zone').textContent = zone ? `Times go by the clock of this computer: ${zone.replace(/_/g, ' ')}.` : ''; const s = S && S.settings; if (s) { $('plan-login-row').querySelector('a').hidden = s.openAtLogin || $('login-row').hidden; $('plan-ask').textContent = s.sends === 'ask' || s.approvals === 'ask' ? 'A message, a mail or a call that you plan by writing or talking is read back to you first, and goes out only when you have said yes to it.' : '“Auto” is on: a message, a mail or a call that you plan by writing or talking goes out at its time without another question.'; }
     if (open !== null) { const i = document.querySelector('.plan-form select'); if (i && asked !== open) i.focus(); } asked = open;
   }
   async function load() { const r = await api.call('schedule', { action: 'state' }); if (!r || !r.list) return; all = r.list; zone = r.zone; drawNow(r.show); if (open !== null && $('schedule').contains(document.activeElement) && document.querySelector('.plan-form')) return; draw(); }
-  let later = 0; const clear = $('plan-clear'); $('plan-new').addEventListener('click', () => { open = 0; draw(); }); clear.addEventListener('click', () => { if (clear.dataset.sure) { delete clear.dataset.sure; clear.textContent = 'Delete all'; act('clear', 0, null, 'All plans are deleted.'); return; } clear.dataset.sure = '1'; clear.textContent = 'Really delete all?'; setTimeout(() => { delete clear.dataset.sure; clear.textContent = 'Delete all'; }, 4000); });
-  $('plan-login').addEventListener('change', async () => { await api.call('set', { openAtLogin: $('plan-login').checked }); refresh(); });
+  let later = 0; const clear = $('plan-clear'); $('plan-new').addEventListener('click', () => { open = 0; draw(); }); clear.addEventListener('click', twice(clear, 'Really delete all?', () => act('clear', 0, null, 'All plans are deleted.')));
   return { refresh: load, event(e) { if (e.failed) note(e.failed, true); clearTimeout(later); later = setTimeout(load, 150); } };
 })();
 schedule.refresh();
