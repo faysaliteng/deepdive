@@ -34,6 +34,13 @@ test('live: where the sign would say "About to pay" the question comes too, what
   const b = await at({ page }, (pc) => pc.do('click', { name: 'Subscribe' }), { task: 'subscribe to the paper on this page and pay with my card', says: () => false }); assert.deepStrictEqual([b.pressed, b.pills.length], [['Subscribe'], 1]); const c = await at({ page: [press('Checkout', 620)] }, (pc) => pc.do('click', { name: 'Checkout' })); assert.deepStrictEqual([c.bills, c.pressed], [[], ['Checkout']], 'the way to the checkout');
 });
 
+test('live: subscribing to what costs nothing is no payment: no question, also with "Every time"; with a price on the page, or words about money, it is one', async () => {
+  const click = (pc) => pc.do('click', { name: 'Subscribe' }); const free = [words('Garden news by mail, free of charge', 300), press('Subscribe', 620)]; const paid = [total('$60.00'), press('Subscribe', 620)];
+  for (const task of ['subscribe me to the newsletter on this page', 'abonnier den Newsletter auf dieser Seite, press Subscribe']) { const a = await at({ page: free }, click, { task }); assert.deepStrictEqual([a.bills, a.pressed], [[], ['Subscribe']], task); }
+  const b = await at({ page: paid }, click, { task: 'subscribe me to the paper on this page' }); assert.deepStrictEqual([b.bills.map((x) => x.slice(0, 2)), b.pressed], [[['pay', '$60.00']], []]);
+  const c = await at({ page: free }, click, { task: 'buy the subscription on this page' }); assert.deepStrictEqual([c.bills.map((x) => x.slice(0, 2)), c.pressed], [[['pay', null]], []], 'they speak of money');
+});
+
 test('live: a page that draws itself: the amount is read in the picture', async () => {
   const lines = [{ text: 'Total $140.00', x: 100, y: 100, w: 120, h: 20 }, { text: 'Pay now', x: 120, y: 420, w: 80, h: 20 }]; const pc = require('./helpers/computer').computer({ front: { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 }, controls: [], words: async () => lines, native: { hit: async () => ({ ok: true, hit: false, app: { name: 'Safari', bundleId: 'com.apple.Safari', pid: 7 } }) }, deps: { asksFirst: (what, b) => { pc.bill = b; return true; } } });
   await pc.begin(ORDER); const r = await pc.do('click', { x: 160, y: 430, target: 'Pay now button' }); assert.ok(pc.bill, JSON.stringify(r)); assert.strictEqual(pc.bill.amount && pc.bill.amount.text, '$140.00'); assert.strictEqual(pc.clicks(), 0); await pc.end();
