@@ -98,6 +98,9 @@ function clear(words, deed, alone = false) {
   const t = String(words || '').normalize('NFC').trim(); if (!t || /[?？؟]/.test(t)) return ''; let had = ''; let some = false; const take = (s, kind) => s.replace(SAID[kind], () => { if (kind === deed) had = 'do'; else if (kind === 'yes') had = had || 'yes'; else if (kind === 'all') some = true; return ' '; });
   if (OWN[deed] && OWN[deed].has(plain(t))) return 'do'; const rest = ['yes', deed, 'all', 'fill'].reduce(take, t); return /[\p{L}\p{N}]/u.test(rest) ? '' : had || (alone && some && all(t) ? 'yes' : ''); // "All of them." is an answer to the question
 }
+/** A bare yes, a thank you: words that turn nothing round, so nobody has to stop for them. */
+const THANKS = /thank|danke|merci|gracias|obrigad|grazie|bedankt|dzięk|спасибо|дякую|teşekkür|धन्यवाद|शुक्रिया|ধন্যবাদ|شكر|شکریہ|ありがとう|고마워|감사|谢谢|謝謝/iu;
+function fine(words) { const t = String(words || '').normalize('NFC').trim(); if (!t || /[?？؟]/.test(t)) return false; let yes1 = THANKS.test(t); const rest = ['yes', 'fill'].reduce((s, k) => s.replace(SAID[k], () => { if (k === 'yes') yes1 = true; return ' '; }), t); return yes1 && !/[\p{L}\p{N}]/u.test(rest.replace(/\b(?:thanks|you|danke|very much|so much|a lot)\b/giu, ' ')); }
 /** "Change Friday to Saturday and then send it": a change, and the order at the end of it. Not with a condition or a time in it. */
 const AND_SEND = /\b(?:and|then)\s+(?:(?:then|just|please)\s+)*(?:send|submit|post|publish)\s+(?:it|that|this|them)(?:\s+(?:now|off|out|please))*\W*$/i; const LATER = /\b(?:if|when|once|unless|until|till|before|after|wait|hold|later|tomorrow|tonight|o'?clock|ask|show|only|instead|cancel|stop)\b|\d\s?(?:am|pm)\b/i;
 /** Do these words of the user let it go out? `waits`: something is ready and they were asked. What is no clear yes is none here: what it means, the AI tells (LINES.yes). */
@@ -149,4 +152,4 @@ function waitsFor({ held = '', asks: told = '', said = '' } = {}) {
   if (held) return held === 'pay' ? 'pay' : 'send'; if (!asks(said)) return told === 'pay' ? 'pay' : told ? 'send' : ''; if (openly(said)) return 'ask'; if (told) return told === 'pay' ? 'pay' : 'send';
   const q = question(said).replace(PRICE, ' '); return BUY_IT.test(q) ? 'pay' : !COSTS.test(q) && (SENDS.test(q) || GOES.test(q)) ? 'send' : 'ask'; // what it cannot tell gets no button; the AI understands the answer all the same
 }
-module.exports = { langOf, waitsFor, toCheckout, openly, all, many, TOLD, LINES, agrees, HELD, HELD_NEXT, HELD_PAY, GO, goesOut, lets, buys, yes, asks, says: (t) => GOES.test(String(t || '')), costs: (t) => COSTS.test(String(t || '')) };
+module.exports = { langOf, waitsFor, toCheckout, openly, all, many, TOLD, LINES, agrees, HELD, HELD_NEXT, HELD_PAY, GO, goesOut, lets, fine, buys, yes, asks, says: (t) => GOES.test(String(t || '')), costs: (t) => COSTS.test(String(t || '')) };

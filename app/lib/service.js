@@ -391,18 +391,19 @@ function createService(o) {
     return { ok: true };
   }
 
-  const pass = (t0, more = []) => {
+  /** `aside`: it turns nothing round (a bare yes, a thank you, a note of the program itself), so the hands go on. Everything else that the user says calls off what has not begun. */
+  const pass = (t0, more = [], aside = false) => {
     const sees = seesFor(busy.by); const t = more.length ? `${t0}\n\n${core.files.told(more, { platform, sees })}` : t0; const pics = more.length && sees ? core.files.pictured(more, 8) : [];
-    if (busy.by === 'claude') return driver ? driver.steer(t, pics) : { ok: false }; if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; return x ? x.steer(t, pics) : { ok: false }; }
-    return !busy.quick && agent ? agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t) : { ok: false };
+    if (busy.by === 'claude') return driver ? driver.steer(t, pics, { aside }) : { ok: false }; if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; return x ? x.steer(t, pics, { aside }) : { ok: false }; }
+    return !busy.quick && agent ? agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t, { aside }) : { ok: false };
   };
   /** A word to a job that is running. Its loop takes a sentence that begins with "stop" for a stop, so "stop the music" goes in quotes. A job that was paused goes on with it. */
   function steer(text, more = []) {
     const t = String(text || '').trim(); if (!busy || !t) return { ok: false };
-    if (isStop(t)) return stop();
+    if (isStop(t)) return stop(); const aside = !!sending && !busy.held && !more.length && sending.fine(t);
     if (core.secrets) for (const x of core.secrets.given(t)) if (!busy.secrets.includes(x)) busy.secrets.push(x);
     if (sending) { const pays = busy.held === 'pay'; if (!pays && sending.lets(t, { waits: busy.held })) yesTo('send', sending.all(t), busy.words.length + 1, busy.held ? busy.thing : null); if (sending.buys(t, { waits: pays, open: true })) yesTo('pay', false, busy.words.length + 1); }
-    const r = pass(t, more); if (r && r.ok) { busy.files.push(...more.filter((f) => !busy.files.some((x) => x.path === f.path))); busy.raw.push(t); busy.words.push(hide(t)); if (!busy.purse) { const w = inWallet({ lines: here(busy.by) || busy.by === 'claude' }); if (w) { busy.purse = true; pass(`(${w})`); } } sure(); jot('words', { text: told(t), files: more.map((f) => f.name) }); if (busy.rests) rest(false); } return r;
+    const r = pass(t, more, aside); if (r && r.ok) { busy.files.push(...more.filter((f) => !busy.files.some((x) => x.path === f.path))); busy.raw.push(t); busy.words.push(hide(t)); if (!busy.purse) { const w = inWallet({ lines: here(busy.by) || busy.by === 'claude' }); if (w) { busy.purse = true; pass(`(${w})`, [], true); } } sure(); jot('words', { text: told(t), files: more.map((f) => f.name) }); if (busy.rests) rest(false); } return r;
   }
   /** The same with what lies ready: files for the job that is running. With no word of the user they are only handed over. */
   async function steerWith(text) {
@@ -572,7 +573,7 @@ function createService(o) {
     removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
     /** The AI services are not among these: an address changes only together with its key. */
     set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
-      if (s.sends !== before.sends) { if (busy && !busy.quick && sending && s.approvals !== 'ask') pass(sending.TOLD[s.sends]); emit({ at: Date.now(), kind: 'sends', sends: s.sends }); }
+      if (s.sends !== before.sends) { if (busy && !busy.quick && sending && s.approvals !== 'ask') pass(sending.TOLD[s.sends], [], true); emit({ at: Date.now(), kind: 'sends', sends: s.sends }); }
       if (['history', 'historyDays', 'logDays'].some((k) => s[k] !== before[k])) sweep();
       if (s.logDays !== before.logDays) await (s.logDays ? raw.clean() : raw.clear());
       if (s.historyDays !== before.historyDays) { store.prune(); talk = null; if (files) files.sweep(); }

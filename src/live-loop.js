@@ -110,6 +110,7 @@ const SHOWING = 'this job only shows: use point, and the user does the step';
 const siteFor = (f, app, web) => (!f || f.page === undefined ? '' : f.page ? f.site || '' : app && app.name && !web ? `app ${app.name}` : '');
 /** Where a field stands, to know it again. */
 const spot = (f) => (f ? [f.x, f.y, f.w, f.h].map((v) => Math.round(Number(v) || 0)).join(',') : '');
+const SPOKE = 'the user has said something meanwhile, so this was not done; their words count now';
 const HELD = 'A password field has the keyboard focus, so SwoopDive sends no picture and types nothing. The keyboard is yours.';
 
 /** Keys that press what has the keyboard, and what is a page and no control in it. */
@@ -246,11 +247,12 @@ function createLiveLoop(deps = {}) {
   function stop(reason = 'user') { if (!current || current.status !== 'running') return false; current.stopReason = reason; current.status = 'stopping'; try { current.abort.abort(); } catch (_) {} current.wakeUp && current.wakeUp(); return true; }
   /** The host ends the job, with a sentence of its own for the person: the one window it was for is gone. */
   function end(result) { if (!current || current.status !== 'running') return false; current.ended = result; return stop('ended'); }
-  function steer(text) {
+  function steer(text, { aside = false } = {}) {
     const t = String(text || '').trim();
     if (!current || current.status !== 'running' || !t) return { ok: false, reason: 'no run' };
     if (/^\W*(?:please\s+)?(stop|cancel|abort|halt|quit|enough)(?:\s+(?:it|that|this|now|swoopdive|please|the (?:job|task)))*\W*$/i.test(t)) { stop('voice'); return { ok: true, action: 'stop' }; } // "stop the music" is a wish, not a stop
     current.given += `\n${t}`; // a password or a code may come only now
+    if (!aside) halt();
     try { current.session.sendText(`The user says: ${t}`); } catch (_) {}
     return { ok: true, action: 'note' };
   }
@@ -1278,8 +1280,8 @@ function createLiveLoop(deps = {}) {
           label(`About to: ${String(a.reason || 'continue').slice(0, 60)} (Esc twice to stop)`);
           emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: String(a.reason || '').slice(0, 200), ms });
           const t1 = now();
-          while (now() - t1 < ms && stillGood()) await sleep(100);
-          label('SwoopDive is watching your screen');
+          while (now() - t1 < ms && stillGood() && !(r.haltAt >= t1)) await sleep(100);
+          label('SwoopDive is watching your screen'); if (r.haltAt >= t1) return finish({ ok: false, reason: SPOKE });
           return finish({ ok: stillGood(), waitedMs: now() - t1 });
         }
         case 'mail': {
@@ -1565,9 +1567,9 @@ function createLiveLoop(deps = {}) {
         const what = PAUSE_WORDS[verdict.category] || 'do this';
         const s1 = verdict.sign || (verdict.category === 'pay' ? signed : null); label(`${s1 ? s1.short : `About to ${what}`} (Esc twice to stop)`);
         emit({ type: 'swoopdive', kind: 'confirm_pill', runId: r.runId, reason: s1 ? s1.long : `About to ${what}${el && el.label ? `: “${el.label}”` : ''}`, ms: pauseMs });
-        for (const t1 = now(); now() - t1 < pauseMs && stillGood() && !r.paused;) await sleep(100);
+        const t1 = now(); while (now() - t1 < pauseMs && stillGood() && !r.paused && !(r.haltAt >= t1)) await sleep(100);
         log({ kind: 'paused_before', cmd: safe, rule: verdict.rule, ok: stillGood() && !r.paused });
-        if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
+        if (!stillGood()) return finish({ ok: false, reason: 'stopped' }); if (r.haltAt >= t1) { label('SwoopDive is watching your screen'); return finish({ ok: false, reason: SPOKE, under }); }
         if (['delete', 'quit'].includes(verdict.category) && !r.paused) r.passed.add(verdict.category); // once in a job: nobody stopped it, so the next ones of that kind follow without a stop
         label('SwoopDive is watching your screen');
         asked = true;
@@ -1908,7 +1910,7 @@ function createLiveLoop(deps = {}) {
     async function chain(call) {
       const a = call.args || {}; const list = Array.isArray(a.steps) ? a.steps : [];
       if (!list.length || list.length > 20) return { ok: false, reason: 'do needs a list of 1 to 20 steps' };
-      const began = r.lastUserInputAt;
+      const began = r.lastUserInputAt; const begun = now();
       const base = r.frames.get(Number(a.frame_id) || 0);
       const expect = String(a.expect || '').trim();
       await noteExpected(expect);
@@ -1923,7 +1925,7 @@ function createLiveLoop(deps = {}) {
         const aims = !named && ['click', 'drag', 'scroll'].includes(action);
         if (aims && opened) return until(k, 'another app came to the front; look at the new frame first');
         if (action === 'click' && !named && r.session.closer === true) return until(k, 'send a click as a command of its own');
-        if (k && (r.paused || r.lastUserInputAt !== began)) return { ...until(k, 'the user took over'), stale: true };
+        if (k && (r.paused || r.lastUserInputAt !== began)) return { ...until(k, 'the user took over'), stale: true }; if (k && r.haltAt >= begun) return until(k, SPOKE);
         res = await execute({ id: call.id, name: action, at: call.at, chained: k > 0, args: { ...rest, frame_id: id, ahead: k === 0 && first >= 0 ? clicks : undefined, more: action === 'look' && list.slice(0, k).some((x) => x && x.action === 'look') ? true : undefined, planned: clicks[k] ? k : undefined, quick: undefined, known: action === 'click' && !named && k > 0, follows: k < list.length - 1 || undefined } });
         if (!stillGood() || r.endWith) return res;
         if (res.ok === false) return { ...res, ...until(k, res.reason || 'refused') };
@@ -2050,6 +2052,7 @@ function createLiveLoop(deps = {}) {
         }
         const call = await next();
         if (!call) continue;
+        if (r.haltAt >= call.at && (call.name === 'do' || INPUT.has(call.name))) { log({ kind: 'nack', cmd: describeCall(call), why: 'the user has spoken' }); r.timing.nacks++; reply([{ id: call.id, name: call.name, result: { ok: false, superseded: true, reason: SPOKE, newest_frame: lastSentFrame } }]); continue; }
         r.busy = true; r.mark = null;
         // The very same step a third time after nothing came of the first two: say so instead of doing it again.
         const key = call.name === 'do' || INPUT.has(call.name) ? sameStep(call) : '';
@@ -2161,12 +2164,14 @@ function createLiveLoop(deps = {}) {
   /** Something was heard that calls off what is under way: a wait, a reflex, a long press or a pull ends where it is; the job goes on. */
   const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on));
   function cut() { const r = current; if (r && r.status === 'running') r.cutAt = now(); }
+  /** The user has said something: what waits ends, a stop before a press does not end in the press, and a list ends between two steps. What is being done at this moment is done to its end. */
+  function halt() { const r = current; if (r && r.status === 'running') { r.cutAt = now(); r.haltAt = r.cutAt; } }
   async function hold(on, why = 'you are writing') {
     const r = current; if (!r || r.status !== 'running') return false; if (!on) { if (r.writes) { r.writes = false; r.lastUserInputAt = 0; } return true; }
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
-  return { run, stop, end, steer, spoke, fire, cut, wentOff, following, unready, moment, keepPast, hold, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
+  return { run, stop, end, steer, spoke, fire, cut, halt, wentOff, following, unready, moment, keepPast, hold, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
 /** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
