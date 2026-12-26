@@ -46,8 +46,7 @@
         <button class="main" id="run">Start</button>
         <button type="button" id="keep">Save job</button>
       </div>
-      <div id="job-ai"></div>
-      <p class="soft" id="who"></p>
+      <p class="soft"><span id="who"></span> <a href="#ai" id="job-ai" data-go="ai" hidden>Choose another AI</a></p>
       <p class="soft" id="talk-note" role="status" hidden></p>
     </form>
     <div id="live" class="card" hidden>
@@ -102,7 +101,7 @@
       </div>
       <div id="local-home"></div>
     </div>
-    <details class="about"><summary>Who sees my screen?</summary><p>While a job runs, the AI in use gets pictures of your screen and the words on it: Anthropic with Claude Code, OpenAI with Codex, and so on. A key goes only to its own service. With a model on this computer nothing leaves it; the cloud models in Ollama run on Ollama’s servers. SwoopDive’s maker gets nothing.</p></details>
+    <details class="about" id="who-sees"><summary>Who sees my screen?</summary><p>While a job runs, the AI in use gets pictures of your screen and the words on it: Anthropic with Claude Code, OpenAI with Codex, and so on. A key goes only to its own service. With a model on this computer nothing leaves it; the cloud models in Ollama run on Ollama’s servers. SwoopDive’s maker gets nothing.</p></details>
     <details id="claude" class="about"><summary data-words="mcp, claude desktop, connect, tools">Use SwoopDive inside Claude</summary>
     <p>The other way round: you ask in Claude, and Claude uses SwoopDive as its hands. It needs no key. The pictures of your screen become part of that conversation.</p>
     <h3>Claude Desktop</h3><p id="claude-state"></p><div class="row"><button class="main" id="connect">Connect</button><button id="disconnect" hidden>Disconnect</button></div>
@@ -140,7 +139,7 @@
         </div>
         <div class="set" data-words="password, 1password, bitwarden, secret, private"><label class="tick"><input type="checkbox" id="hide-managers"> Hide password managers from the AI</label><p class="more" hidden>The windows of 1Password, Bitwarden, KeePass, Apple’s Passwords and others are black in every picture that goes to the AI. It cannot hide the small window of a browser extension, or the pages where a browser keeps passwords. If SwoopDive is connected to Claude, restart Claude after a change.</p></div>
       </div>
-    <div id="yes-row" class="card" hidden><p>You said yes: while a job runs, the AI you chose gets pictures of your screen and the words on it.</p><button id="unyes">Take it back</button></div>
+    <div id="yes-row" class="card" hidden><p>You said yes: your AI may see your screen while a job runs. <a href="#who-sees" data-go="who-sees">Who sees what?</a></p><button id="unyes">Take it back</button></div>
   </section>
 
   <section id="look" hidden>
