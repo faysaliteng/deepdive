@@ -5,19 +5,19 @@
  */
 const { answerOf } = require('./answers');
 const SEEN = 300; // ms: a click that was meant for something else does not hit a card that has just come
-const DOES = { Pay: 'Pays', Send: 'Sends', Delete: 'Deletes', Quit: 'Quits', Run: 'Runs', Post: 'Posts', Publish: 'Publishes', Submit: 'Submits', Order: 'Orders', Buy: 'Buys', Close: 'Closes', Empty: 'Empties', Remove: 'Removes', Type: 'Types', Force: 'Forces', Move: 'Moves', Share: 'Shares', Book: 'Books', Answer: 'Answers', Click: 'Clicks', Press: 'Presses' };
+const DOES = { Pay: 'Pays', Send: 'Sends', Delete: 'Deletes', Quit: 'Quits', Run: 'Runs', Post: 'Posts', Publish: 'Publishes', Submit: 'Submits', Order: 'Orders', Buy: 'Buys', Close: 'Closes', Empty: 'Empties', Remove: 'Removes', Replace: 'Replaces', Throw: 'Throws', Use: 'Uses', Go: 'Goes', Do: 'Does', Type: 'Types', Force: 'Force', Move: 'Moves', Share: 'Shares', Book: 'Books', Answer: 'Answers', Click: 'Clicks', Press: 'Presses' };
 const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1).replace(/[\s,;:.–-]+$/u, '')}…` : s; };
 /** A title has room for a few lines, and the seconds stand at its end: a long subject in quotation marks gives way first, then a word longer than a line loses its middle. To whom it goes, and the type of a file, can always be read. */
 const signs = (t) => [...new Intl.Segmenter().segment(t)].map((x) => x.segment); const mid = (w, n) => { const l = signs(w); return l.length > n ? `${l.slice(0, Math.ceil((n - 1) * 0.6)).join('')}…${l.slice(-Math.floor((n - 1) * 0.4)).join('')}` : w; };
 const fits = (t) => { let s = String(t || '').replace(/\s+/g, ' ').trim(); if (signs(s).length > 76) s = s.replace(/“([^”]*)”/u, (_, q) => `“${cut(q, 30)}”`); return cut(s.split(' ').map((w) => mid(w, w.includes('@') ? 42 : 31)).join(' '), 92); };
 const big = (t) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase()); const bare = (t, end = '?？؟।!！:：') => String(t || '').trim().replace(new RegExp(`[${end}]+$`, 'u'), '');
 
-/** What the card says. `seconds`: it goes on by itself after them. */
+/** What the card says. Without a title nothing was read, because the AI asks before it is there: then its question itself is the title. */
 function cardOf(e) {
-  const a = e.asks || {}; const waits = a.waits === undefined ? !e.ms : !!a.waits; const ms = waits ? 0 : Number(a.ms || e.ms) || 3000; const kind = a.kind || e.category || '';
-  if (!e.asks && e.kind === 'ended') return { kind: 'asks', about: e.waits, title: { send: 'Send this?', pay: 'Pay this?', delete: 'Delete this?' }[e.waits] || 'Do this?', more: cut(String(e.message || '').split(/(?<=[.!?।？！。])\s+/u).slice(-2).join(' '), 160), ms: 0, no: 'Don’t', yes: 'Allow', all: '' };
-  const what = fits(big(a.title ? bare(a.title) : bare(String(e.reason || e.command || 'Do this').replace(/^About to /i, ''), '?？؟.।。!！:：'))); const more = cut(a.detail || '', 160); const rest = waits ? Number(a.more) || 0 : 0; const next = a.more === true && waits;
-  return { kind: waits ? 'asks' : 'soon', about: kind, title: waits ? `${what}?` : `${what.replace(/^\p{L}+/u, (w) => DOES[w] || w)} in {s} s`, more, ms, no: 'Don’t', yes: waits ? 'Allow' : 'Allow now', all: rest > 1 ? `Allow all ${rest}` : next ? 'Allow the rest too' : '' };
+  const a = e.asks || {}; const waits = a.waits === undefined ? !e.ms : !!a.waits; const ms = waits ? 0 : Number(a.ms || e.ms) || 3000; const kind = a.kind || e.waits || e.category || ''; const all = waits && a.more ? 'Yes to all' : '';
+  if (!a.title && e.kind === 'ended') { const said = String(e.message || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?।？！。؟])\s+/u); const at = said.reduce((x, t, i) => (/[?？؟]["”»)]?$/u.test(t) ? i : x), -1); const own = at >= 0 && signs(said[at]).length <= 90; return { kind: 'asks', about: kind, title: own ? said[at] : { send: 'Send this?', pay: 'Pay this?', delete: 'Delete this?' }[kind] || 'Do this?', more: cut((own ? said.slice(Math.max(0, at - 2), at) : said.slice(-2)).join(' '), 160), ms: 0, no: 'Don’t', yes: 'Allow', all }; }
+  const what = fits(big(a.title ? bare(a.title) : bare(String(e.reason || e.command || 'Do this').replace(/^About to /i, ''), '?？؟.।。!！:：')));
+  return { kind: waits ? 'asks' : 'soon', about: kind, title: waits ? `${what}?` : `${what.replace(/^Force quit\b/, 'Force-quits').replace(/^\p{L}+/u, (w) => DOES[w] || w)} in {s} s`, more: cut(a.detail || '', 160), ms, no: 'Don’t', yes: waits ? 'Allow' : 'Allow now', all };
 }
 
 /**
@@ -47,7 +47,7 @@ function createCards({ show, ear = () => {}, sending = null, now = Date.now, tim
  * ever waits for them; 'tells': the computer's own question, where they want to answer that themselves; '' : it stays in the box and the bar, as what the AI itself announces does.
  */
 function cardFor(e, s = {}) {
-  if (e.kind === 'confirm_pill') return e.byAI ? '' : 'soon'; if (e.kind === 'system_asks') return s.systemQuestions === false ? 'tells' : ''; const kind = (e.asks && e.asks.kind) || e.waits || e.category; if (e.kind === 'confirm') return s.approvals === 'ask' || (kind === 'delete' && s.deleteAsk === 'always') ? 'asks' : '';
+  if (e.kind === 'confirm_pill') return e.byAI ? '' : 'soon'; if (e.kind === 'system_asks') return s.systemQuestions === false ? 'tells' : ''; const kind = e.kind === 'ended' ? e.waits : (e.asks && e.asks.kind) || e.category; if (e.kind === 'confirm') return s.approvals === 'ask' || (['delete', 'quit'].includes(kind) && s.deleteAsk === 'always') ? 'asks' : '';
   if (e.kind !== 'ended' || !['send', 'pay', 'delete'].includes(e.waits)) return ''; if (s.approvals === 'ask' || e.careful) return 'asks'; return (kind === 'delete' ? s.deleteAsk === 'always' : s.sends === 'ask' || (kind === 'pay' && !!s.payAsk && s.payAsk !== 'never')) ? 'asks' : '';
 }
 module.exports = { createCards, cardOf, cardFor, SEEN };
