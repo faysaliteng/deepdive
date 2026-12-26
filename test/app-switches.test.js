@@ -66,3 +66,8 @@ test('live: a line that was typed into the terminal first waits at the Return af
   const { computer } = require('./helpers/computer'); const front = { name: 'Terminal', bundleId: 'com.apple.Terminal', pid: 7 }; const asked = []; const pc = computer({ front, controls: [{ kind: 'text area', label: 'shell', x: 100, y: 100, w: 400, h: 300 }], deps: { asksFirst: (what) => { asked.push(what); return true; } } }); await pc.begin('send Kim a mail with the terminal'); const keys = () => pc.calls.filter((c) => c[0] === 'key').length;
   await pc.do('type', { text: 'mail -s Hi kim@example.com < a.txt' }); const r = await pc.do('key', { combo: 'return' }); assert.deepStrictEqual([asked, r.ok, keys()], [['send'], false, 0], JSON.stringify(r)); await pc.do('key', { combo: 'ctrl+u' }); await pc.do('type', { text: 'ls' }); await pc.do('key', { combo: 'return' }); assert.deepStrictEqual([asked.length, keys()], [1, 2]); await pc.end();
 });
+
+test('command line: with --calls Claude Code starts a server of its own, and what the user has switched goes along to it', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../bin/swoopdive.js'), 'utf8'); const code = /entry: \{ command: process\.execPath, args: (\[__filename, 'mcp'.*?\])(?= \}, \.\.\.\(tools)/.exec(src)[1]; const args = (...argv) => new Function('__filename', 'CAPTCHA', 'process', `return ${code}`)('f.js', argv.includes('--allow-captcha'), { argv });
+  assert.deepStrictEqual(args('run', 'x', '--calls'), ['f.js', 'mcp']); const all = ['--allow-captcha', '--ask', '--show-password-managers', '--leave-system-questions']; assert.deepStrictEqual(args('run', 'x', '--calls', ...all), ['f.js', 'mcp', ...all]);
+});
