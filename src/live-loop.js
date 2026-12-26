@@ -899,15 +899,19 @@ function createLiveLoop(deps = {}) {
       if (drawsItself(snap, snap.focus, platform !== 'darwin')) return; // it names no element: its words are read in the picture
       const own = closest((snap.elements || []).filter((e) => e.enabled !== false && !e.off && e.label && e.center && (bears(e, name) || isNamed(e, name))), name); if (own.length === 1) cursor(Math.round(own[0].center.x), Math.round(own[0].center.y), '', false);
     };
-    const byItsName = async (name) => {
-      let near = []; let many = 0; let covers = null; let offered = false; let count = 0; let grewAt = now(); let shown = false; let whole = 0; const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    /** The entry of that name in an open menu or list of a look: of the last one, if nothing was done since it was taken. `told` below: the AI read it in such a list. */
+    const openEntry = (name, snap = ((v) => (v && v.at >= (r.actedAt || 0) ? v : null))(engine && engine.last && engine.last())) => [...((snap && snap.elements) || []), ...((snap && snap.away) || [])].find((e) => /menu item/.test(e.kind) && e.label && (bears(e, name) || isNamed(e, name))) || null;
+    const byItsName = async (name, told = false) => {
+      let near = []; let many = 0; let covers = null; let offered = false; let count = 0; let grewAt = now(); let shown = false; let whole = 0; const meant = told || !!openEntry(name); const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
       for (const t1 = now(); stillGood() && !r.paused;) {
         const [snap, entries] = await Promise.all([appSnapshot(whole === 1), menusNow()]); const menu = await inMenus(name, true, entries); noteApp(snap); if (whole === 1) whole = 2;
         if (menu) return menu; // an open menu lies on top of everything else
+        // It was read in a list that lay open, and that list is gone (it closes when the person goes to another app): what else bears that name, a button of the window or a menu of the bar, was not meant.
+        if (meant && !openEntry(name, snap)) { if (!whole && ((snap && snap.stats) || {}).timedOut) whole = 1; else if (now() - t1 >= (snap ? 400 : 1500)) { log({ kind: 'list_closed', name }); return { closed: true, why: `"${name}" stood in a list that has closed meanwhile, so nothing was clicked. Open that list again, then choose` }; } await sleep(60); continue; }
         const front = frontWindows(snap); const hereabouts = (e) => !e.windowIndex || front.has(e);
         const all = ((snap && snap.elements) || []).filter((e) => hereabouts(e) && e.enabled !== false && e.label && e.center);
         const away = ((snap && snap.away) || []).filter((e) => hereabouts(e) && (bears(e, name) || isNamed(e, name) || (e.kind === 'text' && same(e.label, name)))); const out = new Set(away.map((e) => e.index));
-        const named = withBoxes(all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index)), all.filter((e) => !out.has(e.index)), name); const lying = named.filter(front.over); const own = closest(lying.length ? lying : named, name); // an open menu or list lies on top of everything else
+        const named = withBoxes(all.filter((e) => (bears(e, name) || isNamed(e, name)) && !out.has(e.index) && (!meant || /menu item/.test(e.kind))), all.filter((e) => !out.has(e.index)), name); const lying = named.filter(front.over); const own = closest(lying.length ? lying : named, name); // an open menu or list lies on top of everything else
         // "The job" is no second name of the button "Job" that was pressed a moment ago: what that click opens is still on its way.
         const p = r.pressed; if (own.length === 1 && p && t1 - p.at < 1500 && !same(p.name, name) && !same(own[0].label, name) && same(own[0].label, p.label) && spot(own[0].frame) === p.frame) { if (now() - t1 > 1500) return { why: `"${name}" has not come: there is only "${p.label}", which was just clicked. Look first` }; await sleep(60); continue; }
         many = own.length;
@@ -931,7 +935,7 @@ function createLiveLoop(deps = {}) {
         } else covers = null;
         if (!own.length) {
           if (!whole && ((snap && snap.stats) || {}).timedOut) whole = 1; // a slow window was read only in part: once to its end, before the name is given up
-          const bar = await inMenus(name, false, entries); if (bar) return bar;
+          const bar = now() - (r.listAt || -9999) < 800 ? null : await inMenus(name, false, entries); if (bar) return bar; // a list that was just opened, or chosen from, takes a moment to come and to show what was chosen
           // No control, but words that stand alone and say just that, once: a card, a letter, an entry of a list the page has drawn itself.
           const said = ((snap && snap.elements) || []).filter((e) => e.kind === 'text' && e.center && hereabouts(e) && (same(e.value, name) || same(e.label, name)) && !out.has(e.index));
           const box = snap && snap.windowFrame; const within = (c) => !box || (c.x >= box.x && c.x <= box.x + box.w && c.y >= box.y && c.y <= box.y + box.h);
@@ -1231,7 +1235,7 @@ function createLiveLoop(deps = {}) {
         if (put !== 'popup' && call.name === 'key' && /^(return|enter|space)$/i.test(String(a.combo || '').trim())) return finish({ ok: false, stale: true, reason: 'the browser had asked whether to save the password; that was answered with "not now", so this key was not pressed. Look at the fresh picture' });
       }
       if (r.list) { const l = r.list; r.list = null; if (call.name !== 'type' && !(call.name === 'key' && /\+/.test(String(a.combo || '')))) await listGone(l.f, l.appInfo, l.at); }
-      let named = byName ? await byItsName(byName) : null;
+      let named = byName ? await byItsName(byName, a.listed === true) : null;
       // An app sets the check marks of a closed menu about a second after a change: until then they tell how it was before.
       if (named && named.menu && typeof a.on === 'boolean' && typeof named.state === 'boolean' && r.changedAt && now() - r.changedAt < 1300) { await sleep(1300 - (now() - r.changedAt)); named = await byItsName(byName); }
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
@@ -1256,7 +1260,7 @@ function createLiveLoop(deps = {}) {
         const lost = await isOff(named); const hit1 = there; const off = !lost && await isOff(goal); there = named && !lost ? hit1 : null; if (!lost && !off) break;
         if (r.scrolled - lay > 1) return finish({ ok: false, reason: `"${byName}" and "${String(a.onto).trim()}" are not on the screen at the same time, so nothing was dragged` });
         if (k > 2) return finish({ ok: false, stale: true, reason: `"${lost ? byName : String(a.onto).trim()}" is moving all the time; look at the fresh frame` });
-        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim()); now1.lay = r.scrolled; if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
+        const was = lost ? named : goal; const now1 = await byItsName(lost ? byName : String(a.onto).trim(), lost && a.listed === true); now1.lay = r.scrolled; if (!now1.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : now1.why || 'stopped' });
         if (lost) { named = now1; pt = now1.pt; } else { goal = now1; to = now1.pt; } there = null; if (!goal && (now1.menu || (now1.pt.x === was.pt.x && now1.pt.y === was.pt.y))) break;
         cursor(pt.x, pt.y, '', false); await arrive(); if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
       }
@@ -1529,6 +1533,7 @@ function createLiveLoop(deps = {}) {
         if (call.name === 'click') {
           cursor(pt.x, pt.y, safe.slice(0, 40), true); r.clicked = el && /field|text area|combo/.test(String(el.kind || '')) ? el.frame : null; r.fresh = !!r.clicked; { const f = r.clicked && (engine && engine.last && engine.last() || {}).focus; r.keysWere = f && f.frame && spot(f.frame) !== spot(r.clicked) ? spot(f.frame) : ''; r.keysTold = !!r.keysWere && !/combo/.test(String(el.kind || '')) && !around(f.frame, r.clicked); }
           r.clickedAt = r.actedAt = now(); const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...asKeys(), ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
+          r.listAt = el && (/^(?:pop.?up(?: button)?|menu button|combo ?box)$/i.test(String(el.kind || '')) || (r.listAt && /menu item/.test(String(el.kind || '')))) ? now() : null;
           r.pressed = byName && el && el.frame && !(named && named.menu) ? { at: now(), name: byName, label: el.label, frame: spot(el.frame) } : null;
           if (Number(a.press) > 0 && (!stillGood() || r.paused)) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); if (bill && bill.kind === 'pay') purse.paid();
           if (!(named && named.menu)) await follow(appInfo, !!(pt && isFixture(hit)), !!inPage);

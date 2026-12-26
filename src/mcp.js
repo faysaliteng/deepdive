@@ -78,7 +78,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   const caller = createCallerSession();
   let prior = null; // the job before: what it was and how it ended
   let given = []; // files of the user for this job: these may be opened, no others
-  let agent = null; let job = null; let idle = null; const elsewhere = new Set(); const lights = { page: '', list: [] }; const stream = createScreenStream(); let read = '';
+  let agent = null; let job = null; let idle = null; const elsewhere = new Set(); const lights = { page: '', list: [] }; const stream = createScreenStream(); let read = ''; let readOld = false; // `readOld`: something was done since that was read
   const sign = createSign(badge, onEvent); if (makeWay) sign.hud.makeWay = makeWay; // the host hears of every step, and lets a floating window of its own be seen through where SwoopDive works underneath
   const theAgent = () => agent || (agent = createAgent({
     realtime: caller.realtime, confirm, grants: createGrants({ file: require('os').devNull }), judge: createJudge({ gate: strictGate() }),
@@ -148,13 +148,15 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   const again = () => { if (kin.n < 2) return null; const s = shapes.find((i) => i.id === kin.id && i.size && (i.p[0] !== kin.p[0] || i.p[1] !== kin.p[1])); return { line: kin.line, color: kin.id.split(':')[2] || '', ...(s ? { x: s.p[0], y: s.p[1] } : {}) }; };
   /** Buttons and menu items that bring an empty page. */
   const NEW = /^\+?\s*(?:new|blank|empty|neu(?:e[srn]?)?|leer(?:e[srn]?)?|nouveau|nouvelle|vierge|nuevo|nueva|en blanco|novo|nova|em branco|nuovo|nuova|vuoto|nieuwe?|leeg|now[yae]|pust[ya]|нов(?:ый|ая|ое)|пуст(?:ой|ая)|нов(?:ий|а|е)|yeni|boş|जديد|جديد|नया|नई|নতুন|新規|新建|空白|새)(?![\p{L}\p{M}])/iu;
+  /** Whether that name stood in an open menu or list on the screen that was told last: then that entry is meant, also when the list has closed since, and nothing else that is called the same. */
+  const inOpenList = (n) => { const t = plainText(n); return !!t && !readOld && read.split('\n').some((l) => { const m = /^"(.+)" menu item -?\d/.exec(l); return !!m && plainText(m[1]) === t; }); };
   async function send(name, args, o = {}) {
     if (!job) return say('No job is running. Call swoopdive_start first.', true);
     if (caller.pending()) { if (name !== 'look') return say('The step before is not finished; this one was not done. Call swoopdive_step with "look" to wait for it.', true); return answer(); }
-    const from = Date.now(); kinOf(name, args); caller.command(name, args); // refused when the job has ended by itself: the answer is then how it ended
+    const from = Date.now(); kinOf(name, args); caller.command(name, name === 'click' && inOpenList(args.name) ? { ...args, listed: true } : args); // refused when the job has ended by itself: the answer is then how it ended
     const out = await answer(name === 'yours' ? { ...o, ms: 3600000 } : ['wait', 'react'].includes(name) && Number(args.ms) >= 10000 ? { ...o, ms: Math.min(120000, Number(args.ms)) + 8000 } : inWords && name === 'type' && String(args.text || '').length > 1000 ? { ...o, ms: stepMs + String(args.text).length * 30 } : o); // a whole script is typed for minutes
     // After a deed a row of lights begins anew, and what lights up right after it is the answer to it. A click that was not done, on a button that is still off, leaves the row as it is.
-    if (!['look', 'wait'].includes(name) && !out.isError) { lights.list = []; lights.after = from + 400; } return out;
+    if (!['look', 'wait'].includes(name) && !out.isError) { readOld = true; lights.list = []; lights.after = from + 400; } return out;
   }
   async function step({ action, ...rest } = {}, plan = {}) {
     if (action !== 'yours' && !STEP.properties.action.enum.includes(action)) return say(`Unknown action "${action}".`, true);
@@ -338,7 +340,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
         const s = await at(); if (!s || off) { if (!s) return null; break; } if (idOf(s) === base) continue; if (!from) from = Date.now(); if (Number(s.stillMs) < 50 && Date.now() - from < 350) continue;
         if (caller.pending()) return null; base = idOf(s); from = 0; const f = caller.view(); let w = null; const was = new Set(elsewhere); try { w = f && await readScreen({ agent, frame: f, before: was, isBrowser: gate.isBrowser }); } catch (_) {}
         const d0 = w && w.text && job && stream.next(w, { only: true, try: true }); if (d0 && d0.text) stale = true; if (!d0 || !(d0.whole || tidings(d0.text))) { if (d0) toldAt = base; continue; } // the keyboard went elsewhere, a colour trembles, a clock goes on: no news
-        const out = await send('wait', { ms: 50 }); if (!job || out.waiting) return out; const g = caller.view(); const p = picture(); try { w = await readScreen({ agent, frame: g, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); } catch (_) { return null; } const d = w.text && stream.next(w); if (!d) return null; toldAt = idOf(await p); read = w.text; keep(w); const b = brings(d.text, d.whole); telling(d.text, d.whole); return Object.assign(out, { screen: [d.text, w.meanwhile].filter(Boolean).join('\n\n'), brings: b, whole: d.whole, calm: d.calm, rich: w.rich, unseen: w.unseen });
+        const out = await send('wait', { ms: 50 }); if (!job || out.waiting) return out; const g = caller.view(); const p = picture(); try { w = await readScreen({ agent, frame: g, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); } catch (_) { return null; } const d = w.text && stream.next(w); if (!d) return null; toldAt = idOf(await p); read = w.text; readOld = false; keep(w); const b = brings(d.text, d.whole); telling(d.text, d.whole); return Object.assign(out, { screen: [d.text, w.meanwhile].filter(Boolean).join('\n\n'), brings: b, whole: d.whole, calm: d.calm, rich: w.rich, unseen: w.unseen });
       }
       return null;
     };
@@ -358,7 +360,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (!inWords && job && f && f.where && f.where.silent && out && out.content && out.content.length > 1) out.content[0].text += ` ${f.where.app} does not answer just now: it hangs or is busy. What was done may still come, so do not do it again; wait and look.`;
     const more = guides && out && !out.waiting && out.content ? lesson(name, a, ask.text) : ''; if (more) out.content[0].text += `\n\n${more}`;
     // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
-    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
+    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; readOld = false; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
     return out;
   }
   const LEFT_OPEN = /no step came/; // nobody ended it: the chat was silent for a while, perhaps because the user had the mouse
