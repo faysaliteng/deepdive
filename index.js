@@ -287,6 +287,7 @@ module.exports = {
   walletRules: require('./src/wallet-rules'), // when something of it may be typed, what is asked before paying, and what an AI is told of it
   pays: require('./src/live-loop').pays, // do these words of the user want something bought or paid for?
   sending: require('./src/sending'), // "ask before sending" or "auto"
+  outgoing: require('./src/outgoing'), // to whom, with which subject, how it begins: what a yes is held to
   fence: require('./src/fence'), // what may be done while the user is away
   schedule: require('./src/schedule'), // when something is due: from the words of the user to a rule, and the next time of it
   plans: require('./src/plans'), // what is planned: the lines of the AI and what is looked at before it is kept
