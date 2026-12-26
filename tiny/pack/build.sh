@@ -16,6 +16,8 @@ SEP=$'\x1f'; FLAGS="--remap-path-prefix=$CARGO_HOME_=cargo${SEP}--remap-path-pre
 export CARGO_ENCODED_RUSTFLAGS="$FLAGS"
 # macOS 27 does not load a library that the compiler has stripped, and the macros of other crates are such libraries: "can't find crate for ..._derive"
 export CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none
+# tiny/src/main.rs: the folder of the source has no place in a program that goes out
+export SWOOPDIVE_PACKED=1
 rustup target list --installed 2>/dev/null | grep -qx "$TRIPLE" || rustup target add "$TRIPLE"
 one() { # <folder with Cargo.toml> <kind> <name> <name in the package> [more for cargo]
   local dir="$1" kind="$2" name="$3" to="$4"; shift 4; (cd "$dir" && cargo build --locked --release --target "$TRIPLE" "--$kind" "$name" "$@"); local from="$CARGO_TARGET_DIR/$TRIPLE/release/$name$EXE"; [[ $kind != example ]] || from="$CARGO_TARGET_DIR/$TRIPLE/release/examples/$name$EXE"; cp -f "$from" "$OUT/$to$EXE"; ls -l "$OUT/$to$EXE"
