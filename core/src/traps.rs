@@ -53,6 +53,24 @@ pub fn exports() -> Value {
             log.push("slept");
             aw(race(vec![sleep(30.0), a[1].call("ask", &["two".into()])?])).await
         }),
+        // so many numbers from a thread of its own, one after the other, then what `work` makes of the last one
+        "far" => async_func!(|a| {
+            let (n, seen) = (a[0].num() as u32, a[1].clone());
+            let end = Promise::new();
+            let port = far::port({
+                let end = end.clone();
+                move |i: u32| {
+                    if let Err(e) = seen.invoke(&[i.into()]) {
+                        end.reject(e);
+                    } else if i + 1 == n {
+                        end.resolve(i);
+                    }
+                }
+            });
+            std::thread::spawn(move || (0..n).for_each(|i| port.send(i)));
+            let last = aw(end).await?.num();
+            aw(far::work(move || last * 2.0, |x| if x > 100.0 { Err(Value::error("Error", "too much")) } else { Ok(x.into()) })).await
+        }),
         "panics" => func!(|_a| panic!("on purpose")),
         "counter" => func!(|_a| {
             let o = Obj::new();

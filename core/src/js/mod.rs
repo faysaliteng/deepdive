@@ -2,6 +2,7 @@
 #[macro_use]
 mod macros;
 pub mod date;
+pub mod far;
 pub mod fs;
 pub mod host;
 pub mod json;

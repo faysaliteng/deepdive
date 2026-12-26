@@ -12,6 +12,7 @@ What the owner allowed (OWNER-APPROVED.md, CLAUDE.md) holds here too: a port nar
 | `core/compare/<name>.js` | cases of your own for the difference finder (only for what keeps a state or takes functions) |
 | `core/src/js/` | JavaScript's ways in Rust. `use crate::js::*;` brings all of it |
 | `core/src/wire.rs` | the door of the app: `call(op, args, body)` |
+| `core/tests/` | tests in Rust, without Node: JavaScript's ways, the door, other threads. `cargo test -p swoopdive-core` |
 
 There is no list of modules to enter yours in: the build finds the files. So nobody gets in anybody's way.
 
@@ -71,7 +72,7 @@ When the JavaScript of a ported module changes, `--check` names the commit it wa
 - `now`, `sleep` that are handed in: use them when they are functions, otherwise `now()` and `sleep(ms)`. `set_timeout`, `set_interval`, `clear`; `.call_if("unref", &[])`.
 - `src/one-at-a-time.js` shows all of this in one small file.
 - `func!([state] |a| …)` clones `state` into the function. State that a closure of JavaScript keeps in `let` is an `Rc<Cell<…>>` or `Rc<RefCell<…>>`. **Never hold a `borrow()` across an `await` or a call to a function that was handed in**: take the value out first (`let t = state.borrow().text.clone();`).
-- Everything lives on one thread. `Value` cannot go to another one, and nothing here blocks: a thread that reads or waits hands its result over at the end.
+- Everything lives on one thread. `Value` cannot go to another one, and nothing here blocks. What reads or waits gets a thread of its own and sends plain Rust data back: `let port = far::port(move |line: String| …);`, in the thread `port.send(line)`. Each piece is taken here in a turn of its own, in order, like an event of a pipe in Node, and as long as a port is there the process does not end. For one answer: `aw(far::work(move || slow(&path), |r| Ok(r.into())))`.
 
 ## The kinds of numbers
 
@@ -106,7 +107,7 @@ A panic becomes an error with the code `EPANIC`, in the addon and at the door. F
 
 ## The groups
 
-Sizes in KB of JavaScript, state of e364d99. amounts, curve, hand-lines, journal, language, one-at-a-time and sending belong to the foundation and are in no group. Because of `module("…")` all can begin at the same time; the numbers behind say on whom a group leans most.
+Sizes in KB of JavaScript, state of e364d99, with the modules that came with de28ea5. amounts, curve, hand-lines, journal, language, one-at-a-time and sending belong to the foundation and are in no group. Because of `module("…")` all can begin at the same time; the numbers behind say on whom a group leans most.
 
 1. **Rules** (201): gate 34, secrets 23, card-fields 15, fence 14, people 13, wipes 9, planned 9, managers 9, named 9, grounding 8, judge 8, corrections 8, habits 7, early 6, stray 5, outgoing 5, ask-card 5, addresses 5, grants 4, used 2, system-asks 2, home 1. Leans on nobody; nearly everybody leans on it, so gate, secrets and people first.
 2. **The screen** (205): screen-words 40, ax-snapshot 30, icons 22, steer 14, perceive 12, rows 11, watch 11, screen-stream 11, one-window 10, web 9, which-screen 8, marks 8, monitor 4, keypad 4, speed 3, icon-math 3, choice 3, colors 2. Leans on 1. Rows, colors and marks first.
@@ -115,13 +116,13 @@ Sizes in KB of JavaScript, state of e364d99. amounts, curve, hand-lines, journal
 5. **The edge** (228): mcp 74, loop 51, native 15, helper-client 14, planner 10, native-mac 10, services 10, badge 9, tempmail 7, ask 6, dialog 4, voice 4, model 3, caller-session 3, linux-helper 3, win-helper 2, open-file 2, words 1. Leans on 1, 2, 4. First of all processes and pipes in Rust (`builtin("child_process")` without Node), which others need too.
 6. **Wallet, files and updates of the app** (224): app/raw-log 24, wallet-hand 20, app/updates 18, app/store 16, wallet 15, app/models 15, app/log-words 14, app/swap 13, wallet-rules 10, app/linux 10, vault 9, app/peek 8, app/files 7, app/unpack 7, app/keyring 6, app/keys 5, app/upkeep 5, app/claude 4, app/repair 4, app/look 4, app/reach 3, app/mac-app 2, app/installed 2, app/reader 2, app/moved 1, app/permission-names. Leans on nobody.
 7. **The service of the app** (195): app/service 97, app/schedule 25, app/plan-book 20, app/skills 16, app/fact-check 16, app/skill-files 8, app/noted 3, app/steps 3, app/look-up 2, app/fade 2, app/floats 2, app/awake 1. Leans on 6, 8 and 9.
-8. **Voice** (176): app/quick 30, app/voice 28, app/words 20, app/ears 18, app/wording 16, app/hear 16, app/sounds 10, app/spotter 8, app/mouth 7, app/names 6, app/letters 5, app/voice-worker 5, app/hear-window 3, app/one-ear 2, app/loudness 1, app/talk-worker 1. Leans on nobody. The two workers load a native library (sherpa-onnx) and stay until last.
-9. **While nobody is there** (139): app/standby 34, app/help-words 29, app/watch-over 23, app/absent 19, app/hands 17, app/call-voice 8, app/public-lines 5, app/absent-host 4. Leans on 8. Whoever is done first helps group 5 with `loop`.
+8. **Voice** (188): app/quick 30, app/voice 28, app/words 20, app/ears 18, app/wording 16, app/hear 16, app/sounds 10, app/near 12, app/spotter 8, app/mouth 7, app/names 6, app/letters 5, app/voice-worker 5, app/hear-window 3, app/one-ear 2, app/loudness 1, app/talk-worker 1. Leans on nobody. The two workers load a native library (sherpa-onnx) and stay until last.
+9. **While nobody is there, and the card at the top** (191): app/standby 34, app/help-words 29, app/watch-over 23, app/absent 19, app/hands 17, app/call-voice 8, app/public-lines 5, app/absent-host 4, app/ai-switch 33, app/card 8, app/card-host 7, app/answers 4. Leans on 8. Whoever is done first helps group 5 with `loop`.
 
-**live-loop** (330), two people. It is one function, `createLiveLoop`, and in it one more, `run`, in which 116 KB are one function `execute`. A folder `core/src/modules/live_loop/` with `mod.rs`:
+**live-loop** (335), two people; the lines are those of e364d99. It is one function, `createLiveLoop`, and in it one more, `run`, in which 116 KB are one function `execute`. A folder `core/src/modules/live_loop/` with `mod.rs`:
 - first, together and before anything else, `state.rs`: what `createLiveLoop` keeps (`struct Live`) and what `run` keeps in `r` and its `let`s (`struct Run`), each field a `Cell` or `RefCell`, both handed on as `Rc`. A closure of JavaScript becomes a function that takes them.
 - person A: `words.rs`, all that stands before line 206 and after 2201 (63 KB, no state: `needs`, `pays`, `forbids`, `instructions`, `describeCall`, …; it can be ported, compared and committed on its own first), then `session.rs`, the frame, the pictures, the talk with the model and the reflexes: 206 to 592 and 1799 to 2201.
-- person B: `places.rs`, 593 to 1098 (where something stands, what is in front, scrolling, `byItsName`), then `execute.rs`, 1099 to 1798: cut into one function for what is checked before a step, one for the question or the pause, one for each kind of step, one for what is told afterwards.
+- person B: `places.rs`, 593 to 1098 (where something stands, what is in front, scrolling, `byItsName`), with `typing.js` (5), then `execute.rs`, 1099 to 1798: cut into one function for what is checked before a step, one for the question or the pause, one for each kind of step, one for what is told afterwards.
 - `run` moves over as a whole or not at all: until both halves stand, `createLiveLoop` stays in `left` of the list and only `words.rs` counts as ported.
 
 ## What is ported
@@ -142,4 +143,4 @@ Every later one is not entered here (eight people would meet in this table) but 
 
 ## Dependencies
 
-regress 0.12 (MIT or Apache-2.0; the expressions, with ECMAScript's grammar; a copy in `core/vendor/regress` with three small changes, see there), memchr (MIT or Unlicense), unicode-normalization (MIT or Apache-2.0) with tinyvec (Zlib, Apache-2.0 or MIT), indexmap, equivalent, hashbrown (MIT or Apache-2.0), serde_json with serde_core, itoa and zmij (MIT or Apache-2.0); only in the addon: napi-sys (MIT), libloading (ISC), cfg-if (MIT or Apache-2.0).
+regress 0.12 (MIT or Apache-2.0; the expressions, with ECMAScript's grammar; a copy in `core/vendor/regress` with four small changes, see there), memchr (MIT or Unlicense), unicode-normalization (MIT or Apache-2.0, its tables Unicode-3.0) with tinyvec (Zlib, Apache-2.0 or MIT), indexmap, equivalent and hashbrown (MIT or Apache-2.0) with foldhash (Zlib), serde_json with serde_core and itoa (MIT or Apache-2.0) and zmij (MIT); only in the addon: napi-sys (MIT), libloading (ISC) with cfg-if or, on Windows, windows-link (MIT or Apache-2.0). This is what `cargo tree` names for macOS, Windows and Linux; Cargo.lock lists a few more that are not built.

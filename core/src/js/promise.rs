@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
 
 type Then = Box<dyn FnOnce(&R)>;
@@ -161,14 +161,11 @@ thread_local! {
     static NEXT: Cell<u64> = const { Cell::new(1) };
     static NOW: RefCell<Option<Vec<u64>>> = const { RefCell::new(None) };
 }
-/// Woken from another thread: the loop of the host takes them from here
-pub static FAR: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 struct Id(u64, std::thread::ThreadId);
 impl Wake for Id {
     fn wake(self: Arc<Self>) {
         if std::thread::current().id() != self.1 {
-            FAR.lock().unwrap().push(self.0);
-            return;
+            panic!("a promise of the logic was woken by another thread: js::far brings work of other threads back");
         }
         let id = self.0;
         if NOW.with(|n| n.borrow_mut().as_mut().map(|v| v.push(id)).is_none()) {

@@ -9,7 +9,9 @@ use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
-use swoopdive_core::js::{Args, Arr, Func, Host, HostKind, HostObj, Obj, Promise, R, Value, set_host};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use swoopdive_core::js::{Args, Arr, Func, Host, HostKind, HostObj, Obj, Promise, R, Value, far, set_host};
 use swoopdive_core::wire;
 
 type V = n::napi_value;
@@ -362,7 +364,45 @@ impl Node {
         help(name, args).map_or(Value::Undefined, from_js)
     }
 }
+/// How another thread wakes Node's loop. The address is only used through N-API, which allows it from every thread.
+struct Bell(n::napi_threadsafe_function);
+unsafe impl Send for Bell {}
+unsafe impl Sync for Bell {}
+impl Bell {
+    fn ring(&self) {
+        if !CLOSED.load(Ordering::Acquire) {
+            unsafe { n::napi_call_threadsafe_function(self.0, null_mut(), n::ThreadsafeFunctionCallMode::nonblocking) };
+        }
+    }
+}
+static CLOSED: AtomicBool = AtomicBool::new(false);
+thread_local! { static BELL: Cell<n::napi_threadsafe_function> = const { Cell::new(null_mut()) }; }
+unsafe extern "C" fn rung(e: n::napi_env, _: V, _: *mut c_void, _: *mut c_void) {
+    if !e.is_null() {
+        give(|| {
+            far::take();
+            Ok(Value::Undefined)
+        });
+    }
+}
 impl Host for Node {
+    fn waker(&self) -> Arc<dyn Fn() + Send + Sync> {
+        let mut f = null_mut();
+        let made = unsafe { n::napi_create_threadsafe_function(env(), null_mut(), null_mut(), text("swoopdive-core"), 0, 1, null_mut(), None, null_mut(), Some(rung), &mut f) };
+        if ok(made).is_err() {
+            return Arc::new(|| {});
+        }
+        BELL.with(|b| b.set(f));
+        self.hold(false);
+        let bell = Bell(f);
+        Arc::new(move || bell.ring())
+    }
+    fn hold(&self, on: bool) {
+        let f = BELL.with(|b| b.get());
+        if !f.is_null() {
+            unsafe { if on { n::napi_ref_threadsafe_function(env(), f) } else { n::napi_unref_threadsafe_function(env(), f) } };
+        }
+    }
     fn now(&self) -> f64 {
         self.ask("now", &[]).num()
     }
@@ -409,6 +449,7 @@ impl Host for Node {
 }
 
 unsafe extern "C" fn ended(_: *mut c_void) {
+    CLOSED.store(true, Ordering::Release);
     ENV.with(|e| e.set(null_mut()));
 }
 #[unsafe(no_mangle)]

@@ -198,7 +198,8 @@ impl<'a, Input: InputIndexer> MatchAttempter<'a, Input> {
     fn with_scm_loop_impl<Dir: Direction>(re: &CompiledRegex, input: &Input, pos: Input::Position, min: usize, max: usize, dir: Dir, ip: IP) -> Option<(Input::Position, Input::Position)> {
         match re.insns.iat(ip + 1) {
             &Insn::Char(c) => {
-                let c = <<Input as InputIndexer>::Element as ElementType>::try_from(c)?;
+                // swoopdive: a letter that ASCII text cannot hold is there zero times, which is enough when the loop allows it
+                let Some(c) = <<Input as InputIndexer>::Element as ElementType>::try_from(c) else { return (min == 0).then_some((pos, pos)) };
                 Self::run_scm_loop_impl(input, pos, min, max, dir, scm::Char { c })
             }
             &Insn::Bracket(idx) => {
@@ -228,7 +229,7 @@ impl<'a, Input: InputIndexer> MatchAttempter<'a, Input> {
     fn with_scm_compute_max<Dir: Direction>(re: &CompiledRegex, input: &Input, pos: Input::Position, limit: usize, dir: Dir, ip: IP) -> Option<Input::Position> {
         let result = match re.insns.iat(ip + 1) {
             &Insn::Char(c) => {
-                let c = <<Input as InputIndexer>::Element as ElementType>::try_from(c)?;
+                let Some(c) = <<Input as InputIndexer>::Element as ElementType>::try_from(c) else { return Some(pos) };
                 Self::compute_max_pos(input, pos, limit, dir, scm::Char { c })
             }
             &Insn::Bracket(idx) => {
