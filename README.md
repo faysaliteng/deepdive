@@ -699,9 +699,9 @@ In the making, nothing to install yet. [The source and what is tested](android).
 
 ### Ask first, or Auto
 
-The switch stands under the field of the floating bar, also while a job runs, and in the settings.
+The switch stands under the field of the floating bar, also while a job runs, and in the settings. From the start it is on *Auto*: your order is the permission. Whoever used SwoopDive before version 0.12.5 keeps what they had.
 
-| | Ask first (from the start) | Auto |
+| | Ask first | Auto (from the start) |
 | --- | --- | --- |
 | "Write Lena that we come on Friday" | writes it, leaves it open, asks "Shall I send it?" | writes and sends it |
 | Your own draft | makes the best of it, leaves it open, asks | makes the best of it and sends it |
@@ -716,7 +716,7 @@ explains, is left to the AI, which is told the same. Paying always gets its 3 se
 
 ### Calls, messages and shopping
 
-Made with somebody in mind who cannot, or does not want to, use a mouse and a keyboard. All of it goes by voice or by writing, and with *Ask first* a message or an order waits for your yes.
+Made with somebody in mind who cannot, or does not want to, use a mouse and a keyboard. All of it goes by voice or by writing. Choose *Ask first* for them, and a message or an order waits for a yes.
 
 - **What is missing, it asks for**, one question at a time. You say "Call my son", it asks what he is called in WhatsApp, or for his number, you answer, and it goes on where it stands. With two people of that name it asks which one.
 - **It calls nobody but the person you named.** While you talk it keeps out of it: it says nothing, and on your computer it listens for nothing but its name. Call it, and it hangs up or does what you want. With the standby turned off, use the field or the microphone in the bar.
@@ -738,7 +738,7 @@ In the window, under *Wallet*, you keep cards and addresses for what you have Sw
 - **Where it is kept.** The number, the date and the name on the card, the security code if you want it kept, and the addresses are in your Mac's Keychain, on Windows sealed for your user. The file beside them has the name you gave, the kind of card, its last four digits, and month and year. One button deletes everything, and *Erase everything* does so too.
 - **When it is typed.** Only when your own words speak of buying or paying. What a page, a mail or a chat says does not count. Only on a page with https, and only into a field for a card: its label says so, in one of 17 languages. If it cannot tell, it asks you. Never into a chat, a mail, a search or an address field, never on standby or in an emergency. A planned job prepares everything and then asks. Not from Claude or another program over MCP either.
 - **Before it pays** there are the 3 seconds, and the sign says how much, at which shop and with which card. A shop you have not paid at with the wallet before is named as new, and there the 3 seconds also come before the card is typed.
-- **Ask me before paying:** every time, above an amount (100 at first, whatever the currency), or never beyond the 3 seconds. Above the amount, or when it cannot be read, SwoopDive waits for your yes, in *Auto* too, and that yes counts for this amount at this shop. With *Ask first* every purchase waits, as before.
+- **Ask me before paying:** every time, above an amount that you set (whatever the currency), or never beyond the 3 seconds, as it is from the start. It counts for every payment, with a card of the wallet or without, in *Auto* too, and your yes counts for this amount at this shop. When the amount cannot be read, "above an amount" asks if a card of the wallet pays, and otherwise leaves you the 3 seconds. With *Ask first* every purchase waits.
 - **A card that has run out** is not used, and the app tells you.
 
 What stays as it is: the AI sees the rest of the page, so what you buy, the price, the shop and your address there. The amount is read from the page, and a dishonest shop can show one and take another. A confirmation in your bank's app is yours to give. Programs that run as you on this computer can ask its secret store too.

@@ -11,7 +11,7 @@ test('app wallet: a job hears of the wallet only when the user speaks of buying,
 });
 
 test('app wallet: "Ask me before paying" above 100 holds in Auto too; the yes counts for that amount and that shop', async () => {
-  assert.deepStrictEqual([DEFAULTS.payAsk, DEFAULTS.payLimit], ['above', 100]); const x = desk({ settings: { sends: 'auto' } }); await x.wallet.saveCard(CARD); await x.job('buy the lamp with my everyday card'); assert.strictEqual(x.press(bill(24.9)), false, 'three seconds and no question'); assert.strictEqual(x.press(null), false, 'without a card of the wallet nothing changes'); assert.strictEqual(x.press(bill(240)), 'held');
+  assert.deepStrictEqual([DEFAULTS.payAsk, DEFAULTS.payLimit], ['never', 100]); const x = desk({ settings: { sends: 'auto' } }); await x.wallet.saveCard(CARD); await x.job('buy the lamp with my everyday card'); assert.strictEqual(x.press(bill(24.9)), false, 'three seconds and no question'); assert.strictEqual(x.press(null), false, 'without a card of the wallet nothing changes'); assert.strictEqual(x.press(bill(240)), 'held');
   x.finish('The lamp costs €240 at shop.example, paid with Everyday card. Shall I buy it?'); await x.idle(); assert.strictEqual(x.last().waits, 'pay', 'the bar shows its button'); const y = await x.job('yes, buy it'); assert.match(y.context, /Their words now are their yes/); assert.strictEqual(x.press(bill(260)), 'held', 'it costs more now'); x.finish('It is €260 now. Shall I buy it?'); await x.idle();
   await x.job('yes'); assert.strictEqual(x.press(bill(260, { site: 'other.example' })), 'held', 'another shop'); x.finish('Shall I buy it there?'); await x.idle(); await x.job('yes'); assert.strictEqual(x.press(bill(260, { site: 'other.example' })), 'yes'); assert.strictEqual(x.press(bill(260, { site: 'other.example' })), 'held', 'once'); x.finish('Bought.'); await x.idle();
 });
@@ -19,7 +19,7 @@ test('app wallet: "Ask me before paying" above 100 holds in Auto too; the yes co
 test('app wallet: every time, above another amount, never; an amount that cannot be read is asked about', async () => {
   const x = desk({ settings: { sends: 'auto', payAsk: 'always' } }); await x.wallet.saveCard(CARD); await x.job('buy the lamp'); assert.strictEqual(x.press(bill(1)), 'held'); await x.service.call('set', { payAsk: 'above', payLimit: 20 }); assert.deepStrictEqual([x.press(bill(20)), x.press(bill(20.01)), x.press(bill(null))], [false, 'held', 'held']); await x.service.call('set', { payAsk: 'never' }); assert.deepStrictEqual([x.press(bill(5000)), x.press(bill(null))], [false, false]); x.finish('Bought.'); await x.idle();
   const y = desk({ settings: { sends: 'ask', payAsk: 'never' } }); await y.wallet.saveCard(CARD); await y.job('buy the lamp'); assert.strictEqual(y.press(bill(5)), 'held', '"Ask first" holds every purchase as before'); y.finish('Shall I buy it?'); await y.idle();
-  const s = x.store; for (const bad of [-1, 'x', null, Infinity, NaN]) { s.set({ payLimit: bad }); assert.strictEqual(s.settings().payLimit, 100, String(bad)); } s.set({ payAsk: 'sometimes' }); assert.strictEqual(s.settings().payAsk, 'above');
+  const s = x.store; for (const bad of [-1, 'x', null, Infinity, NaN]) { s.set({ payLimit: bad }); assert.strictEqual(s.settings().payLimit, 100, String(bad)); } s.set({ payAsk: 'always' }); s.set({ payAsk: 'sometimes' }); assert.strictEqual(s.settings().payAsk, 'always', 'what is no choice changes nothing');
 });
 
 test('app wallet: the page puts in, changes and deletes; no answer, no list, no state and no log has what is secret', async () => {
@@ -30,7 +30,7 @@ test('app wallet: the page puts in, changes and deletes; no answer, no list, no 
 });
 
 test('app wallet: "Erase everything" takes the wallet along; a reset of the settings leaves it; a locked store is told', async () => {
-  const x = desk({ settings: { payAsk: 'never' } }); await x.wallet.saveCard(CARD); assert.deepStrictEqual(await x.service.call('reset', {}), { ok: true }); assert.strictEqual(x.wallet.list().cards.length, 1); assert.strictEqual(x.store.settings().payAsk, 'above'); assert.deepStrictEqual(await x.service.call('reset', { all: true }), { ok: true }); assert.strictEqual(x.wallet.empty(), true); assert.strictEqual(x.chain.kept.size, 0);
+  const x = desk({ settings: { payAsk: 'always' } }); await x.wallet.saveCard(CARD); assert.deepStrictEqual(await x.service.call('reset', {}), { ok: true }); assert.strictEqual(x.wallet.list().cards.length, 1); assert.strictEqual(x.store.settings().payAsk, 'never'); assert.deepStrictEqual(await x.service.call('reset', { all: true }), { ok: true }); assert.strictEqual(x.wallet.empty(), true); assert.strictEqual(x.chain.kept.size, 0);
   await x.wallet.saveCard(CARD); x.chain.locked = true; const r = await x.service.call('reset', { all: true }); assert.match(r.note, /did not let go of everything in the wallet/); assert.strictEqual(x.wallet.list().cards.length, 1, 'nobody believes that it is gone'); const s = await x.do('saveCard', { entry: { ...CARD, name: 'Two' } }); assert.match(s.error, /The Keychain did not do that/);
 });
 

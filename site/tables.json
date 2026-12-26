@@ -384,8 +384,8 @@
   "label": "Ask first and Auto compared",
   "head": [
    "You say",
-   "Ask first (from the start)",
-   "Auto"
+   "Ask first",
+   "Auto (from the start)"
   ],
   "rows": [
    [

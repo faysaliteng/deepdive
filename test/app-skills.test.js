@@ -7,7 +7,7 @@ const temp = () => fs.mkdtempSync(path.join(os.homedir(), 'skills-')); const res
 
 /** The app without windows; the AI is made up. `think`: what it answers to a short question beside the jobs. */
 function desk({ dir = temp(), settings = {}, think = null, fetchFn = null } = {}) {
-  const x = { dir, events: [], runs: [], thoughts: [], agent: null }; x.store = createStore({ dir, cipher }); x.store.set({ backend: 'claude', ...settings }); let end = null; let on = null;
+  const x = { dir, events: [], runs: [], thoughts: [], agent: null }; x.store = createStore({ dir, cipher }); x.store.set({ backend: 'claude', sends: 'ask', payAsk: 'above', ...settings }); let end = null; let on = null;
   const core = { secrets: require('../src/secrets'), sending: require('../src/sending'), memory: require('../src/memory'), skills: K, ...(fetchFn ? { createFinder: require('../src/skill-finder').createFinder } : {}), files: require('../src/files'), gate: { isBrowser: () => false }, createAgent: (o) => { x.agent = o; return { native: {}, close: async () => {}, hold: async () => true }; },
     createClaudeDriver: (o1) => ({ installed: () => true, here: () => true, warm() {}, close() {}, busy: () => !!end, steer: () => ({ ok: true }), stop: () => { x.finish({ status: 'stopped', message: 'You stopped it.' }); return true; }, run: (o) => { o1.tools(); x.runs.push(o); on = o.onEvent; on({ kind: 'started', task: o.task }); return new Promise((r) => { end = r; }); } }) };
   x.did = (...c) => c.forEach((command) => on({ kind: 'action', command, ok: true })); x.finish = (e) => { const f = end; end = null; const r = { actions: 2, ms: 900, status: 'done', message: 'Done.', ...e }; on({ kind: 'ended', ...r }); f(r); };
