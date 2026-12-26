@@ -5,12 +5,12 @@ const app = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8')
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-look-')); const part = (from, to) => { const m = app('main.js'); const i = m.indexOf(from); assert.ok(i >= 0, from); return m.slice(i, m.indexOf(to, i)); };
 
 test('look: at first today’s blue glass at 100 %, a smaller bar and a narrower box than before', () => {
-  for (const k of looks.KEYS) assert.strictEqual(DEFAULTS[k], looks.LOOK[k], k); assert.deepStrictEqual(looks.LOOK, { barSize: 100, barSeen: 100, boxWide: 'normal', boxShows: 'all', theme: 'ocean', design: 'glass' });
+  for (const k of looks.KEYS) assert.strictEqual(DEFAULTS[k], looks.LOOK[k], k); assert.deepStrictEqual(looks.LOOK, { floats: 'bar', beside: 'box', boxSide: 'right', barSize: 100, barSeen: 100, boxWide: 'normal', boxShows: 'all', theme: 'ocean', design: 'glass' });
   assert.ok(looks.width('bar') <= 460, 'it was 580'); assert.ok(looks.width('box') >= 300 && looks.width('box') <= 320, 'it was 420'); assert.ok(looks.width('box', { boxWide: 'narrow' }) < looks.width('box') && looks.width('box', { boxWide: 'wide' }) < 420); assert.ok(looks.CHOICES.theme.length >= 6);
 });
 
 test('look: every value is checked, kept over a restart, and taken back by the factory settings; an old file without them loads well', () => {
-  const dir = folder(); const make = () => createStore({ dir }); let s = make(); const mine = { barSize: 65, barSeen: 45, boxWide: 'narrow', boxShows: 'step', theme: 'light', design: 'minimal' };
+  const dir = folder(); const make = () => createStore({ dir }); let s = make(); const mine = { floats: 'voice', beside: 'text', boxSide: 'left', barSize: 65, barSeen: 45, boxWide: 'narrow', boxShows: 'step', theme: 'light', design: 'minimal' };
   s.set(mine); s = make(); assert.deepStrictEqual(looks.lookOf(s.settings()), mine); for (const [k, list] of Object.entries(looks.CHOICES)) for (const v of list) assert.strictEqual(s.set({ [k]: v })[k], v);
   for (const [k, [low, high]] of Object.entries(looks.RANGE)) { assert.strictEqual(s.set({ [k]: low })[k], low); assert.strictEqual(s.set({ [k]: high })[k], high); assert.strictEqual(s.set({ [k]: 77.4 })[k], 77); for (const bad of [low - 1, high + 1, NaN, Infinity, '90', null, {}, 0, -100]) assert.strictEqual(s.set({ [k]: bad })[k], 100, `${k}: ${String(bad)}`); }
   for (const k of Object.keys(looks.CHOICES)) for (const bad of ['', 'x', 1, null, ['ocean'], 'constructor']) assert.strictEqual(s.set({ [k]: bad })[k], looks.LOOK[k], `${k}: ${String(bad)}`);
@@ -48,7 +48,7 @@ test('look: the opacity is the page’s, so what turns the window see-through fo
 
 test('look: the card stands by itself, has everything once, and knows the same standard as the store', () => {
   const page = app('ui/index.html'); const card = page.slice(page.indexOf('<section id="bar-card"'), page.indexOf('</section>', page.indexOf('<section id="bar-card"'))); assert.ok(card.length > 500);
-  for (const id of ['barSize', 'barSeen', 'boxWide', 'boxShows', 'design', 'show-box', 'box-stays', 'bar-fades', 'look-back']) { assert.strictEqual(page.split(`id="${id}"`).length, 2, `${id} once`); assert.ok(card.includes(`id="${id}"`), id); assert.ok(!app('ui/app.js').includes(`$('${id}')`), `${id}: look.js looks after it`); }
+  for (const id of ['barSize', 'barSeen', 'boxWide', 'boxShows', 'design', 'floats', 'beside', 'boxSide', 'bar-fades', 'look-back']) { assert.strictEqual(page.split(`id="${id}"`).length, 2, `${id} once`); assert.ok(card.includes(`id="${id}"`), id); assert.ok(!app('ui/app.js').includes(`$('${id}')`), `${id}: look.js looks after it`); }
   for (const [k, list] of Object.entries(looks.CHOICES)) assert.deepStrictEqual([...(k === 'theme' ? card.slice(card.indexOf('id="themes"')).split('</fieldset>')[0] : card.slice(card.indexOf(`<select id="${k}"`)).split('</select>')[0]).matchAll(/value="(\w+)"/g)].map((m) => m[1]), list, k);
   for (const [k, [low, high]] of Object.entries(looks.RANGE)) assert.match(card, new RegExp(`id="${k}" min="${low}" max="${high}"`)); const standard = new Function(`return ${/const STANDARD = (\{[^}]*\})/.exec(app('ui/look.js'))[1]}`)(); for (const [k, v] of Object.entries(standard)) assert.strictEqual(v, DEFAULTS[k], k); for (const k of looks.KEYS) assert.ok(k in standard, k);
   const css = app('ui/style.css'); for (const [t, c] of Object.entries(looks.GROUND)) { const at = t === 'ocean' ? css.indexOf(':root {') : css.indexOf(`:root[data-theme="${t}"]`); assert.strictEqual(/--ground: (#[0-9a-f]{6});/.exec(css.slice(at))[1], c, t); }

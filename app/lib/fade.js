@@ -11,7 +11,7 @@ function makeFade({ on, used, seen, at, show, first = () => 0, now = Date.now, a
   const go = (a) => { rests = 0; was = null; if (a !== away) { away = a; show(a); } };
   const stay = (ms = 0) => { until = Math.max(until, now() + after + ms); };
   return {
-    away: () => away,
+    away: () => away, at,
     /** Something happens in it: it is there, and `ms` longer than usual when there is something to read. */
     use(ms = 0) { stay(ms); go(false); },
     /** Asked about three times a second. */

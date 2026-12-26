@@ -3,20 +3,33 @@
  * How the window and the floating bar look: what can be chosen, what it is at first, and how wide the bar and the box become by it. The colours stand in ui/style.css, under
  * the names of the themes; the pages put them on with ui/wear.js.
  */
-const LOOK = { barSize: 100, barSeen: 100, boxWide: 'normal', boxShows: 'all', theme: 'ocean', design: 'glass' }; const KEYS = Object.keys(LOOK);
-const CHOICES = { boxWide: ['narrow', 'normal', 'wide'], boxShows: ['all', 'step'], theme: ['ocean', 'night', 'light', 'forest', 'sunset', 'contrast'], design: ['glass', 'solid', 'minimal'] };
+const LOOK = { floats: 'bar', beside: 'box', boxSide: 'right', barSize: 100, barSeen: 100, boxWide: 'normal', boxShows: 'all', theme: 'ocean', design: 'glass' }; const KEYS = Object.keys(LOOK);
+const CHOICES = { floats: ['bar', 'voice', 'none'], beside: ['box', 'text', 'none'], boxSide: ['right', 'left'], boxWide: ['narrow', 'normal', 'wide'], boxShows: ['all', 'step'], theme: ['ocean', 'night', 'light', 'forest', 'sunset', 'contrast'], design: ['glass', 'solid', 'minimal'] };
 const RANGE = { barSize: [60, 140], barSeen: [30, 100] }; // in percent
 /** The ground of the window before its page is there, where the system does not blur what lies behind; the same as --ground in style.css. */
 const GROUND = { ocean: '#061a3a', night: '#131417', light: '#e8eff6', forest: '#062419', sunset: '#2a0f14', contrast: '#000000' };
 /** At 100 %, the 10 around it for the shadow included. "Are you OK?" is as wide as it is, whatever was chosen: it has to be read from across the room. */
 const BAR = 440; const BOX = { narrow: 256, normal: 312, wide: 400 }; const ASK = 860;
+/** The voice button: how large it is, the room round it, the room for the text beside it, and how tall the window is with the small buttons above or below it. The same numbers stand in style.css (#box.voice). */
+const VOICE = { button: 52, room: 10, text: 300, tall: 168 };
 
 const lookOf = (s) => Object.fromEntries(KEYS.map((k) => [k, s && s[k] !== undefined ? s[k] : LOOK[k]]));
 /** How large the page of that shape is drawn. */
 const scale = (shape, s) => (shape === 'ask' ? 1 : lookOf(s).barSize / 100);
-const width = (shape, s) => (shape === 'ask' ? ASK : Math.round((shape === 'box' ? BOX[lookOf(s).boxWide] : BAR) * scale(shape, s)));
+const width = (shape, s) => (shape === 'ask' ? ASK : Math.round((shape === 'box' ? BOX[lookOf(s).boxWide] : shape === 'voice' ? VOICE.button + 2 * VOICE.room + VOICE.text : BAR) * scale(shape, s)));
 /** The tallest it may become; the screen counts besides. */
 const most = (shape, s) => (shape === 'ask' ? 4000 : Math.round((shape === 'box' ? 770 : 680) * scale(shape, s)));
 /** The height by which the box stands in the middle: that of a full list, or of the small box with one step. So its top stays where it is while it grows. */
 const middle = (s) => Math.round((lookOf(s).boxShows === 'step' ? 150 : 560) * scale('box', s));
-module.exports = { LOOK, KEYS, CHOICES, RANGE, GROUND, lookOf, scale, width, most, middle };
+/**
+ * Where the voice button stands on a screen (`a`: the part of it that is free), and its window with it. `at` is the middle of the button, where the user put it; without that it stands low at the side of
+ * the box. The text goes to the side with more room, the small buttons go up, near the upper edge down: so the button itself is never moved by what comes beside it.
+ */
+function voiceSpot(s, a, at = null) {
+  const k = scale('voice', s); const r = (VOICE.button / 2 + VOICE.room) * k; const h = Math.min(Math.round(VOICE.tall * k), a.height); const within = (v, from, size) => Math.round(Math.max(from + r, Math.min(from + size - r, v)));
+  const x = within(at ? at.x : lookOf(s).boxSide === 'left' ? a.x + r + 16 : a.x + a.width - r - 16, a.x, a.width); const y = within(at ? at.y : a.y + a.height - r - 16, a.y, a.height);
+  const left = x > a.x + a.width / 2; const w = Math.round(Math.min(width('voice', s), left ? x + r - a.x : a.x + a.width - x + r)); const up = y + r - h >= a.y; return { x, y, r, left, up, window: { x: Math.round(left ? x + r - w : x - r), y: Math.round(up ? y + r - h : y - r), width: w, height: h } };
+}
+/** Is the mouse on the button, or, while the small buttons are there, on their column? */
+const onVoice = (spot, p, open = false) => (open ? Math.abs(p.x - spot.x) <= spot.r && p.y >= spot.window.y && p.y <= spot.window.y + spot.window.height : Math.hypot(p.x - spot.x, p.y - spot.y) <= (spot.r * VOICE.button) / (VOICE.button + 2 * VOICE.room) + 2);
+module.exports = { LOOK, KEYS, CHOICES, RANGE, GROUND, lookOf, scale, width, most, middle, VOICE, voiceSpot, onVoice };
