@@ -7,6 +7,10 @@ mod host;
 mod hub;
 mod net;
 mod procs;
+mod seal;
+mod sound;
+mod speech;
+mod update;
 mod wire;
 #[cfg(target_os = "macos")] #[path = "mac.rs"] mod sys;
 #[cfg(not(target_os = "macos"))] #[path = "other.rs"] mod sys;
@@ -33,19 +37,39 @@ fn place() -> &'static Place {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap_or_default(); Place { engine: root.join("tiny/dist/engine.js"), resources: root.join("tiny/dist"), root, packaged: false }
     })
 }
+pub fn packaged() -> bool { place().packaged }
 /// A test run: nothing is shown on the screen. Only when it is not a built app.
 pub fn unseen() -> bool { static U: OnceLock<bool> = OnceLock::new(); *U.get_or_init(|| !place().packaged && std::env::var_os("SWOOPDIVE_UNSEEN").is_some()) }
 pub fn traces() -> bool { static T: OnceLock<bool> = OnceLock::new(); *T.get_or_init(|| !place().packaged && std::env::var_os("SWOOPDIVE_TRACE").is_some()) }
-/// This program with a script of the engine in front (`… bin/swoopdive.js mcp`), as Electron does it with ELECTRON_RUN_AS_NODE: no window, no Dock, the words go to whoever started it.
-fn script() -> Option<String> { let a = std::env::args().nth(1)?; (a.ends_with(".js") && std::env::var_os("ELECTRON_RUN_AS_NODE").is_some()).then_some(a) }
+/// As a program for others (Claude's settings start it as `… app/core/bin/swoopdive.js mcp`, as every version since 0.8 did, or with `--mcp`): the script of the engine to run and what follows it. No window, no Dock.
+fn script() -> Option<&'static (String, Vec<String>)> {
+    static S: OnceLock<Option<(String, Vec<String>)>> = OnceLock::new(); S.get_or_init(|| {
+        let args: Vec<String> = std::env::args().skip(1).collect(); if let swoopdive_update::Start::Mcp(more) = swoopdive_update::started_for(&args) { return Some((place().root.join("bin/swoopdive.js").to_string_lossy().into_owned(), [vec!["mcp".into()], more].concat())); }
+        let a = args.first()?; if !a.ends_with(".js") || std::env::var_os("ELECTRON_RUN_AS_NODE").is_none() { return None; } Some((a.replace('\\', "/").replace("/app/core/", "/app/"), args[1..].to_vec()))
+    }).as_ref()
+}
+/// The folder of this version. The one of the version with Electron stays as it was, beside it, so that everybody can go back (crates/seal).
+fn data() -> PathBuf {
+    if !place().packaged { if let Some(d) = std::env::args().find_map(|a| a.strip_prefix("--user-data-dir=").map(PathBuf::from)).or_else(|| std::env::var_os("SWOOPDIVE_APP_DATA").map(PathBuf::from)) { return d; } }
+    swoopdive_seal::take::electron_folder().map(|d| d.with_file_name("SwoopDive App")).unwrap_or_else(|| std::env::temp_dir().join("SwoopDive App"))
+}
+static TOOK: OnceLock<Value> = OnceLock::new();
+/// Before anything else opens the folder: what the user has had in the version with Electron comes along, once. And whoever has put this version in is told that it runs, in the folder where that one looks.
+fn take_over() {
+    if !place().packaged { return; } let Some(old) = swoopdive_seal::take::electron_folder() else { return }; let new = data(); let r = seal::call("take_over", &json!({ "dir": new }), &[]); let v = match r { Ok((v, _)) => v, Err(f) => json!({ "how": "failed", "problems": [f.message] }) };
+    let note = |d: &Path| std::fs::read_to_string(d.join("update/swap.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|n| n["step"] == "swap" && n["to"] == json!(version()));
+    if let Some(n) = note(&old) { let _ = std::fs::write(old.join("update/started"), format!("{}\n", version())); if v["how"] == "taken" { let _ = std::fs::create_dir_all(new.join("update")).and_then(|()| std::fs::write(new.join("update/swap.json"), n.to_string())); } }
+    let _ = TOOK.set(v);
+}
 
 /// From source, as `electron <file.js>` does it: the pages that measure for the tests (test/…-page.js) are programs of their own. Never in a built app.
 fn page_of_a_test() -> Option<String> { let a = std::env::args().nth(1)?; (!place().packaged && script().is_none() && a.ends_with(".js")).then_some(a) }
 
 fn hello() -> Value {
+    let argv: Vec<String> = match script() { Some((f, more)) => [vec![std::env::args().next().unwrap_or_default(), f.clone()], more.clone()].concat(), None => std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect() };
     let p = place(); let env: HashMap<String, String> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect(); let at = |r: tauri::Result<PathBuf>| r.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); let paths = host::app().path(); let s = |p: &Path| p.to_string_lossy().trim_end_matches(['/', '\\']).trim_start_matches(r"\\?\").to_string();
-    let own = if p.packaged { None } else { std::env::args().find_map(|a| a.strip_prefix("--user-data-dir=").map(PathBuf::from)) }; let data = own.unwrap_or_else(|| paths.data_dir().map(|d| d.join("SwoopDive")).unwrap_or_default()); let mut v = json!({
-        "platform": if cfg!(target_os = "macos") { "darwin" } else if cfg!(windows) { "win32" } else { "linux" }, "arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" }, "pid": std::process::id(), "argv": std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>(), "exe": std::env::current_exe().map(|e| s(&e)).unwrap_or_default(), "script": script(), "main": page_of_a_test(),
+    let data = data(); let mut v = json!({
+        "platform": if cfg!(target_os = "macos") { "darwin" } else if cfg!(windows) { "win32" } else { "linux" }, "arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" }, "pid": std::process::id(), "argv": argv, "exe": std::env::current_exe().map(|e| s(&e)).unwrap_or_default(), "script": script().map(|s| &s.0), "took": TOOK.get(), "main": page_of_a_test(),
         "resources": s(&p.resources), "root": s(&p.root), "packaged": p.packaged, "version": version(), "env": env, "cwd": std::env::current_dir().map(|d| s(&d)).unwrap_or_else(|_| "/".into()), "home": at(paths.home_dir()), "tmp": s(&std::env::temp_dir()), "appData": at(paths.data_dir()), "userData": s(&data), "documents": at(paths.document_dir()), "downloads": at(paths.download_dir()), "desktop": at(paths.desktop_dir()), "logs": s(&data.join("logs")),
         "cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1), "cpu": "", "memory": 0, "host": "", "user": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).unwrap_or_default(), "tty": std::io::IsTerminal::is_terminal(&std::io::stdin()), "locale": "en-US", "languages": ["en-US"], "system": "", "release": "",
     });
@@ -80,17 +104,16 @@ fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         ("app", "out") => { use std::io::Write; if int(a, "to") == 2 { std::io::stderr().write_all(body)?; } else { let mut o = std::io::stdout(); o.write_all(body)?; o.flush()?; } Ok((Value::Null, vec![])) } ("app", "log") => { eprintln!("{}", text(a, "text")); Ok((Value::Null, vec![])) }
         ("app", "stdin") => { std::thread::spawn(|| { use std::io::Read; let mut i = std::io::stdin(); let mut b = vec![0; 65536]; loop { match i.read(&mut b) { Ok(0) | Err(_) => break, Ok(n) => hub::emit("engine", &json!({ "k": "stdin" }), &b[..n]) } } hub::engine(json!({ "k": "stdin", "over": true })); }); Ok((Value::Null, vec![])) }
         ("app", "uptime") => Ok((json!(sys_uptime()), vec![])), ("app", "freemem") => Ok((json!(0), vec![])), ("app", "online") => Ok((json!(true), vec![])),
-        ("app", "exit") => { procs::close(); let code = int(a, "code") as i32; if script().is_some() { std::process::exit(code); } host::app().exit(code); Ok((Value::Null, vec![])) }
-        ("app", "again") => { let args: Vec<String> = a["args"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(Into::into)).collect(); *AGAIN.lock().unwrap() = Some(args); Ok((Value::Null, vec![])) }
-        ("seal", n) => trial_seal(n, body), ("speech", _) => Err(Fault::new("ENOSYS", "the speech engine is not in this build yet")),
+        ("app", "exit") => { speech::close(); procs::close(); let code = int(a, "code") as i32; if script().is_some() { std::process::exit(code); } host::app().exit(code); Ok((Value::Null, vec![])) }
+        ("app", "wait") => { std::thread::sleep(Duration::from_secs_f64(num(a, "ms").unwrap_or(0.0).max(0.0) / 1000.0)); Ok((json!(true), vec![])) } ("app", "again") => { let args: Vec<String> = a["args"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(Into::into)).collect(); *AGAIN.lock().unwrap() = Some(args); Ok((Value::Null, vec![])) }
+        ("seal", n) if place().packaged => seal::call(n, a, body), ("seal", n) => trial_seal(n, body), ("speech", n) => speech::call(n, a, body), ("sound", n) => sound::call(n, a, body), ("update", n) => update::call(n, a, body),
         _ => host::call(op, a, body),
     }
 }
 static AGAIN: Mutex<Option<Vec<String>>> = Mutex::new(None);
-/// Until src/seal.rs is there: only for a run from source with a data folder of its own, so no real key is ever written this way.
+/// From source the keys of the user are out of reach: nothing is asked of the Keychain, and what a test seals is only marked, never a real key.
 fn trial_seal(op: &str, body: &[u8]) -> Answer {
-    if place().packaged || std::env::var_os("SWOOPDIVE_APP_DATA").is_none() { return match op { "there" => Ok((json!(false), vec![])), _ => Err(Fault::new("ENOSYS", "no key store in this build yet")) }; }
-    match op { "there" => Ok((json!(true), vec![])), "kind" => Ok((json!("trial"), vec![])), "close" => Ok((json!({}), [b"trial:", body].concat())), "open" => body.strip_prefix(b"trial:").map(|b| (json!({}), b.to_vec())).ok_or_else(|| Fault::new("EINVAL", "sealed by something else")), _ => Err(Fault::new("ENOSYS", op)) }
+    match op { "there" => Ok((json!(true), vec![])), "kind" => Ok((json!("trial"), vec![])), "close" => Ok((json!({}), [b"trial:", body].concat())), "open" => body.strip_prefix(b"trial:").map(|b| (json!({}), b.to_vec())).ok_or_else(|| Fault::new("EINVAL", "sealed by something else")), "settle" => Ok((json!({ "paths": 0 }), vec![])), _ => Err(Fault::new("ENOSYS", op)) }
 }
 #[cfg(unix)] fn sys_uptime() -> f64 { let mut t: libc::timespec = unsafe { std::mem::zeroed() }; unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) }; t.tv_sec as f64 }
 #[cfg(windows)] fn sys_uptime() -> f64 { #[link(name = "kernel32")] extern "system" { fn GetTickCount64() -> u64; } unsafe { GetTickCount64() as f64 / 1000.0 } }
@@ -123,8 +146,11 @@ fn page_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
+    speech::begins(); if script().is_none() { take_over(); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();
     if !tools && std::env::var_os("SWOOPDIVE_APP_DATA").is_none() { b = b.plugin(tauri_plugin_single_instance::init(|_, args, _| { if !args.iter().any(|a| a == "--hidden") { hub::engine(json!({ "k": "app", "e": "second-instance" })); } })); }
+    // the app comes to the front when it wants to show something, not because it was started: at the start of the computer, for Claude and in a test nobody is to lose the keyboard
+    #[cfg(target_os = "macos")] { b = b.activate_ignoring_other_apps(false); }
     let app = b.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("engine", |c, q, r| engine_side(c.webview_label(), q, r)).register_asynchronous_uri_scheme_protocol("ui", |c, q, r| page_side(c.webview_label(), q, r))
         .on_menu_event(|_, e| hub::engine(json!({ "k": "menu", "id": e.id().0 })))
@@ -135,12 +161,12 @@ fn main() {
             _ => {}
         } })
         .setup(move |app| {
-            host::set(app.handle()); #[cfg(target_os = "macos")] if tools || unseen() { app.set_activation_policy(tauri::ActivationPolicy::Accessory); } sys::begin(app.handle());
+            host::set(app.handle()); #[cfg(target_os = "macos")] if tools || unseen() { app.set_activation_policy(tauri::ActivationPolicy::Accessory); } sys::begin(app.handle()); let say = || std::sync::Arc::new(|v: Value, b: Vec<u8>| hub::emit("engine", &v, &b)); speech::start(say()); sound::start(std::sync::Arc::new(|mut v: Value, b: Vec<u8>| { v["k"] = json!("sound"); hub::emit("engine", &v, &b) }));
             let u = if cfg!(windows) { "http://engine.localhost/" } else { "engine://localhost/" }; WebviewWindowBuilder::new(app, "engine", WebviewUrl::CustomProtocol(u.parse()?)).title("SwoopDive engine").visible(false).focused(false).skip_taskbar(true).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).devtools(cfg!(debug_assertions)).build()?; Ok(())
         }).build(tauri::generate_context!()).expect("SwoopDive could not start: the system's web view is missing");
     app.run(|app, e| match e {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => { api.prevent_exit(); hub::engine(json!({ "k": "app", "e": "quit" })); }
-        RunEvent::Exit => { procs::close(); if let Some(args) = AGAIN.lock().unwrap().take() { if let Ok(exe) = std::env::current_exe() { let _ = std::process::Command::new(exe).args(args).spawn(); } } }
+        RunEvent::Exit => { speech::close(); procs::close(); if let Some(args) = AGAIN.lock().unwrap().take() { if let Ok(exe) = std::env::current_exe() { let _ = std::process::Command::new(exe).args(args).spawn(); } } }
         #[cfg(target_os = "macos")] RunEvent::Reopen { .. } => hub::engine(json!({ "k": "app", "e": "activate" })),
         _ => { let _ = app; }
     });
