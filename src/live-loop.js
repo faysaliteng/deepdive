@@ -593,7 +593,7 @@ function createLiveLoop(deps = {}) {
       const bare = wordless(el) || /area|group|image|canvas|window|unknown/.test(el.kind); const at = { element: el, meant, points, view: v, said };
       if (onCheck(at)) return true; if (!bare || !gate.isBrowser(app) || typeof watcher.words !== 'function') return false;
       // The page tells nothing about this place (it draws itself, or the browser is silent): the words in the picture do. Now and then, and every time once such words stood there.
-      const [p] = points; const near = (e) => e.frame && !e.off && (e.label || e.value) && !/web ?area/.test(e.kind) && Math.abs(e.frame.y + e.frame.h / 2 - p.y) < 30 && e.frame.x - 90 <= p.x && e.frame.x + e.frame.w + 90 >= p.x; if (((v && v.elements) || []).some(near) || (r.readFor && now() - r.readFor.at < 4000 && !r.readFor.had)) return false;
+      const [p] = points; if (!p) return false; /* hands that find their places themselves, by a colour: none is known beforehand */ const near = (e) => e.frame && !e.off && (e.label || e.value) && !/web ?area/.test(e.kind) && Math.abs(e.frame.y + e.frame.h / 2 - p.y) < 30 && e.frame.x - 90 <= p.x && e.frame.x + e.frame.w + 90 >= p.x; if (((v && v.elements) || []).some(near) || (r.readFor && now() - r.readFor.at < 4000 && !r.readFor.had)) return false;
       const lines = (await watcher.words({ mask: (v && v.secureFrames) || [], budgetMs: 900, sleep })) || []; const had = lines.some((l) => gate.HUMAN_CHECK.test(String(l.text || ''))); r.readFor = { at: now(), had }; return had && onCheck({ ...at, lines });
     };
     const THEIRS = { ok: false, stale: true, theirs: true, reason: 'the user did that part themselves; go on from the new picture' };
