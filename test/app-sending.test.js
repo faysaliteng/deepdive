@@ -29,6 +29,13 @@ test('sending: the yes is read from the words of the user, in their language', (
   assert.ok(asks('It is ready. Shall I send it?') && asks('Soll ich sie senden?”') && asks('要发送吗？') && !asks('It is sent.'));
 });
 
+test('permission in the words of a permission: "Allow", as it stands on the card, is a yes in any language, and "Don\u2019t" is none', () => {
+  const ways = [(t) => lets(t, { waits: true }), (t) => buys(t, { waits: true })];
+  for (const t of ['Allow', 'allow it', 'Yes, allow it', 'approve', 'approved', 'I approve this', 'accept', 'confirm', 'permission granted', 'erlauben', 'ja, erlaube es', 'zulassen', 'j’autorise', 'oui, autorise', 'permitir', 'sí, lo permito', 'autorizo', 'autorizzo', 'akkoord', 'zgoda', 'разрешаю', 'дозволяю', 'onaylıyorum', 'अनुमति है', 'हाँ, अनुमति देता हूँ', 'मंज़ूर है', 'सहमत हूँ', 'অনুমতি দিলাম', 'হ্যাঁ, অনুমতি আছে', 'মঞ্জুর', 'أوافق', 'اجازت ہے', '許可', '허용', '允许', '同意']) for (const w of ways) assert.ok(w(t), t);
+  for (const t of ['Don’t', "don't allow", 'do not allow it', 'not allowed', 'disallow', 'deny', 'denied', 'reject', 'allow?', 'is that allowed?', 'allow me to change it first', 'allow only the first', 'nicht erlauben', 'nicht erlaubt', 'ablehnen', 'refuser', 'je n’autorise pas', 'no permitir', 'не разрешаю', 'अनुमति नहीं है', 'मत करो', 'मत भेजो', 'অনুমতি নেই', 'অনুমতি দিলাম না', 'لا أوافق', '不允许', '不同意', '許可しない']) for (const w of ways) assert.ok(!w(t), t);
+  for (const t of ['Allow', 'approve', 'confirm', 'মঞ্জুর']) assert.ok(!lets(t) && !buys(t, { open: true }), `${t}: nothing waits`);
+});
+
 /** The app without windows and with a made-up Claude Code; `press()` is the engine asking whether a Send button may be pressed. */
 function desk({ settings = {} } = {}) {
   const dir = temp(); const x = { events: [], runs: [], steers: [] }; x.store = createStore({ dir, cipher: { encrypt: (s) => s, decrypt: (s) => s } }); x.store.set({ sends: 'ask', payAsk: 'above', ...settings }); let end = null; let on = null; let agent = null; let watch = null;
