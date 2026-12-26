@@ -46,7 +46,8 @@ windows-sys = { version = "0.61", features = [
 
 # short statements stand beside each other here, as in the rest of SwoopDive
 [lints.clippy]
-suspicious_else_formatting = "allow"
+possible_missing_else = "allow"
+type_complexity = "allow"
 wrong_self_convention = "allow"
 
 [profile.release]
