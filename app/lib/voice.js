@@ -89,7 +89,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   /** A name of the user's own is heard by its sound; the small part for that is downloaded when there is such a name. Without it (no network), the name is only looked for in what was written down. */
   let fetching = false; let refused = '';
   async function learnName() {
-    if (fetching || closed || !on() || s().callName === 'SwoopDive' || refused === s().callName || models.has('spot') || models.busy()) return; fetching = true; let told = 0;
+    if (fetching || closed || !on() || s().callName === 'SwoopDive' || refused === s().callName || models.has('spot')) return; fetching = true; let told = 0;
     try { await models.get('spot', (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id: 'spot', part }); } }); known(); emit({ kind: 'voice_get', id: 'spot', ended: true, ok: true }); } catch (e) { if (e.stopped) refused = s().callName; emit({ kind: 'voice_get', id: 'spot', ended: true, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }); } finally { fetching = false; }
   }
   function quit() { clearTimeout(idle); clearInterval(guard); const e = engine; engine = null; ready = false; if (e) e.kill(); }
@@ -248,14 +248,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       if (engine && (engine.uses !== s().voiceModel || !on() || (engine.uses === 'precise' && engine.calls !== s().callName))) { if (turn) { turn = null; tell({ text: '' }); } quit(); } else if (engine) post({ op: 'language', precise: s().voiceModel === 'precise', lang: s().voiceLanguage });
       clearTimeout(again); misses = 0; known(); learnName(); if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
     },
-    info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), natural: models.talk ? { ...models.talk(), voices: VOICES } : null, languages: LANGUAGES, name: s().callName, hearsName: s().callName === 'SwoopDive' || models.has('spot'), knowsMe: !!store.voice(), teaching: !!lesson }),
+    info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), waits: models.waits ? models.waits() : [], natural: models.talk ? { ...models.talk(), voices: VOICES } : null, languages: LANGUAGES, name: s().callName, hearsName: s().callName === 'SwoopDive' || models.has('spot'), knowsMe: !!store.voice(), teaching: !!lesson }),
     /** `calls`: the natural voice is wanted for calls only; whether it talks back otherwise stays as the user has it. */
     async get(id, { calls = false } = {}) {
       let told = 0; get = models.get(id, (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id, part }); } });
       try { await get; } catch (e) { emit({ kind: 'voice_get', id, ended: true }); return { ok: false, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }; }
       if (id === 'talk' && calls) { /* nothing else changes */ } else if (id === 'talk') { if (s().talks === 'off') store.set({ talks: 'always' }); if (s().talkVoice === 'system') store.set({ talkVoice: VOICES[0].id }); } else { store.set({ voice: true, voiceModel: id }); this.apply(); } emit({ kind: 'voice_get', id, ended: true }); return { ok: true };
     },
-    stopGet() { models.stop(); return { ok: true }; },
+    stopGet(id) { models.stop(id || (models.busy() || {}).id); return { ok: true }; },
     drop(id) {
       if (id === 'talk') { quiet(); if (mouth) mouth.quit(); models.drop(id); return { ok: true }; }
       if (s().voiceModel === id) { this.cancel(); quit(); }
