@@ -52,7 +52,7 @@ fn to_front(h: HWND) {
 fn give_back(h: HWND, any: bool) {
     unsafe {
         let ours = |n: HWND| { let mut p = 0u32; GetWindowThreadProcessId(n, &mut p); p == std::process::id() }; let now = GetForegroundWindow(); if now != h && !(any && !now.is_null() && ours(now)) { return; } let mut n = now;
-        for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { return; } if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && !cloaked(n) && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 && !(any && ours(n)) { SetForegroundWindow(n); return; } }
+        for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { SetForegroundWindow(GetShellWindow()); return; } /* nothing is open: the desktop, as Windows does it */ if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && !cloaked(n) && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 && !(any && ours(n)) { SetForegroundWindow(n); return; } }
     }
 }
 /// Windows keeps windows that nobody sees among the others: those of sleeping apps, and those of another desktop.
@@ -108,6 +108,8 @@ fn keep_top(h: HWND, on: bool) {
         for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
     }); });
 }
+/// The mouse in pixels, asked for directly: cheap enough for every look.
+pub fn pointer() -> Option<(i32, i32)> { let mut p = POINT { x: 0, y: 0 }; unsafe { GetCursorPos(&mut p) != 0 }.then_some((p.x, p.y)) }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);
 fn feel(w: &WebviewWindow, on: bool) {
