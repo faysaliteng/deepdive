@@ -9,7 +9,7 @@
 const fs = require('fs'); const path = require('path'); const LIMITS = path.join(__dirname, 'limits.json'); const MORE = 1.1;
 const mb = (n) => (n / 1e6).toFixed(2).padStart(7); const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 /** The numbers of today's version with Electron, for comparison (release 0.12.4; installed: measured on a Mac and on Windows). */
-const BEFORE = { 'SwoopDive-mac-arm64.dmg': [136958764, 341e6], 'SwoopDive-mac-x64.dmg': [143954182, 0], 'SwoopDive-win-x64.exe': [120523414, 402e6], 'SwoopDive-linux-amd64.deb': [113339964, 0], 'SwoopDive-linux-arm64.deb': [109538624, 0], 'SwoopDive-linux-x86_64.AppImage': [135216350, 0], 'SwoopDive-linux-arm64.AppImage': [137405006, 0] };
+const BEFORE = { 'SwoopDive-mac-arm64.dmg': [136958764, 341e6], 'SwoopDive-mac-x64.dmg': [143954182, 0], 'SwoopDive-win-x64.exe': [120523414, 402e6], 'SwoopDive-win-arm64.exe': [120523414, 402e6], 'SwoopDive-linux-amd64.deb': [113339964, 0], 'SwoopDive-linux-arm64.deb': [109538624, 0], 'SwoopDive-linux-x86_64.AppImage': [135216350, 0], 'SwoopDive-linux-arm64.AppImage': [137405006, 0] };
 
 function table(all) {
   return all.map((p) => { const was = BEFORE[p.name]; const less = (a, b) => (b ? `   (${mb(b).trim()} MB with Electron, now ${((100 * a) / b).toFixed(1)} %)` : ''); return [`${p.name}`, `  ${mb(p.bytes)} MB to download${less(p.bytes, was && was[0])}`, `  ${mb(p.installed)} MB installed${less(p.installed, was && was[1])}`, ...Object.entries(p.parts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `    ${mb(n)}  ${k}`)].join('\n'); }).join('\n');
