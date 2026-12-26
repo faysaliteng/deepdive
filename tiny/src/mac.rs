@@ -9,18 +9,18 @@ use objc2::{class, define_class, msg_send, ClassType, MainThreadMarker, MainThre
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEvent, NSPanel, NSPasteboard, NSPasteboardTypeString, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace};
 use objc2_foundation::{ns_string, NSObjectProtocol, NSArray, NSDistributedNotificationCenter, NSLocale, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize, NSString, NSURL};
 use serde_json::{json, Value};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-static KEYS: AtomicBool = AtomicBool::new(false); // may the floating window have the keyboard
+static KEYS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(vec![]); // the floating windows that may have the keyboard at the moment
 define_class!(
     #[unsafe(super(NSPanel))]
     #[thread_kind = MainThreadOnly]
     #[name = "SwoopDivePanel"]
     struct Panel;
     impl Panel {
-        #[unsafe(method(canBecomeKeyWindow))] fn key(&self) -> bool { KEYS.load(Ordering::SeqCst) }
+        #[unsafe(method(canBecomeKeyWindow))] fn key(&self) -> bool { KEYS.lock().unwrap().contains(&(self as *const Self as usize)) }
         #[unsafe(method(canBecomeMainWindow))] fn main(&self) -> bool { false }
     }
 );
@@ -31,7 +31,9 @@ fn high() -> f64 { NSScreen::screens(mark()).firstObject().map(|s| s.frame().siz
 
 pub fn float(w: &WebviewWindow) {
     let Ok(n) = ns(w) else { return }; unsafe { objc2::ffi::object_setClass(Retained::as_ptr(&n) as *mut AnyObject, Panel::class()); } // smaller than the class it was made as, so nothing of it lies outside
-    n.setStyleMask(n.styleMask() | NSWindowStyleMask::NonactivatingPanel); n.setHidesOnDeactivate(false); n.setMovableByWindowBackground(false); let _: () = unsafe { msg_send![&*n, setFloatingPanel: true] }; let _: () = unsafe { msg_send![&*n, setBecomesKeyOnlyIfNeeded: false] }; n.setLevel(101);
+    n.setStyleMask(n.styleMask() | NSWindowStyleMask::NonactivatingPanel); n.setHidesOnDeactivate(false); n.setMovableByWindowBackground(false); let _: () = unsafe { msg_send![&*n, setFloatingPanel: true] }; let _: () = unsafe { msg_send![&*n, setBecomesKeyOnlyIfNeeded: false] }; n.setLevel(101); n.setAcceptsMouseMovedEvents(true);
+    // The page learns of the mouse also while another app has the keyboard, and while clicks go through the window: the voice button wakes up by that.
+    if let Some(web) = n.contentView().and_then(|v| v.subviews().firstObject()) { let none: *mut AnyObject = std::ptr::null_mut(); unsafe { let area: *mut AnyObject = msg_send![class!(NSTrackingArea), alloc]; let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)); let area: *mut AnyObject = msg_send![area, initWithRect: zero, options: 0x283usize, owner: &*web, userInfo: none]; let _: () = msg_send![&*web, addTrackingArea: area]; } }
 }
 pub fn made(_: &WebviewWindow, _: &Value) {}
 pub fn state(w: &WebviewWindow) -> Value { let Ok(n) = ns(w) else { return json!({}) }; let f = n.frame(); json!({ "x": f.origin.x.round(), "y": (high() - f.origin.y - f.size.height).round(), "width": f.size.width.round(), "height": f.size.height.round(), "visible": n.isVisible(), "minimized": n.isMiniaturized(), "focused": n.isKeyWindow() }) }
@@ -41,7 +43,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
         "show" => { if !crate::unseen() { n.makeKeyAndOrderFront(None); } } "showInactive" => { if !crate::unseen() { n.orderFrontRegardless(); } } "hide" => n.orderOut(None),
         "focus" => { if crate::unseen() { return Ok(Value::Null); } if !n.isKindOfClass(NSPanel::class()) { #[allow(deprecated)] app.activateIgnoringOtherApps(true); } n.makeKeyAndOrderFront(None); if let Some(v) = n.contentView() { if let Some(web) = v.subviews().firstObject() { n.makeFirstResponder(Some(&web)); } } }
         "bounds" => { let f = n.frame(); let (x, y) = (num(a, "x").unwrap_or(f.origin.x), num(a, "y").unwrap_or(high() - f.origin.y - f.size.height)); let (wide, tall) = (num(a, "width").unwrap_or(f.size.width), num(a, "height").unwrap_or(f.size.height)); n.setFrame_display(NSRect::new(NSPoint::new(x, high() - y - tall), NSSize::new(wide, tall)), true); }
-        "opacity" => n.setAlphaValue(num(a, "n").unwrap_or(1.0)), "focusable" => { KEYS.store(on, Ordering::SeqCst); if !on && n.isKeyWindow() { n.resignKeyWindow(); } } "through" => n.setIgnoresMouseEvents(on),
+        "opacity" => n.setAlphaValue(num(a, "n").unwrap_or(1.0)), "focusable" => { let me = Retained::as_ptr(&n) as usize; { let mut k = KEYS.lock().unwrap(); k.retain(|x| *x != me); if on { k.push(me); } } if !on && n.isKeyWindow() { n.resignKeyWindow(); } } "through" => n.setIgnoresMouseEvents(on),
         "top" => n.setLevel(if !on { 0 } else { match text(a, "level") { "pop-up-menu" => 101, "screen-saver" => 1000, "status" => 25, "modal-panel" => 8, _ => 3 } }),
         "everywhere" => { let all = NSWindowCollectionBehavior::CanJoinAllSpaces; let full = NSWindowCollectionBehavior::FullScreenAuxiliary; let mut b = n.collectionBehavior(); if on { b |= all; if yes(a, "full") { b |= full; } } else { b &= !(all | full); } n.setCollectionBehavior(b); }
         "handle" => return Ok(json!(n.windowNumber())), _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
@@ -62,9 +64,6 @@ pub fn image(op: &str, a: &Value, _body: &[u8]) -> Answer {
 }
 pub fn open(what: &str) -> Answer { let s = Command::new("/usr/bin/open").arg(what).stderr(Stdio::null()).status()?; if s.success() { Ok((json!(true), vec![])) } else { Err(bad("it could not be opened")) } }
 pub fn reveal(p: &str) -> Answer { Command::new("/usr/bin/open").args(["-R", p]).spawn()?; Ok((Value::Null, vec![])) }
-/// The computer stays awake as long as this is kept; the system's own program looks after it and ends with us.
-pub struct Hold(Child); impl Drop for Hold { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
-pub fn hold(screen: bool) -> Result<Hold, Fault> { Ok(Hold(Command::new("/usr/bin/caffeinate").args([if screen { "-di" } else { "-i" }, "-w", &std::process::id().to_string()]).stdin(Stdio::null()).spawn()?)) }
 
 #[link(name = "ApplicationServices", kind = "framework")] extern "C" { fn AXIsProcessTrustedWithOptions(o: *const AnyObject) -> Bool; fn CGPreflightScreenCaptureAccess() -> bool; fn CGRequestScreenCaptureAccess() -> bool; fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64; }
 #[link(name = "AVFoundation", kind = "framework")] extern "C" {}

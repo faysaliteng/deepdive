@@ -1,0 +1,50 @@
+[package]
+name = "swoopdive-speech"
+version = "0.12.4"
+description = "Hearing and speaking for SwoopDive, in a process of its own"
+authors = ["AkronLogic"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+# `worker` is the process that hears and speaks, `app` is what the app needs to start it and to fetch the speech library.
+[features]
+default = ["worker", "app"]
+worker = ["dep:libloading", "dep:rquickjs"]
+app = ["dep:bzip2", "dep:sha2", "dep:reqwest"]
+
+[lib]
+name = "swoopdive_speech"
+
+[[bin]]
+name = "swoopdive-speech"
+path = "src/main.rs"
+required-features = ["worker"]
+
+[dependencies]
+serde_json = "=1.0.157"
+libloading = { version = "=0.9.1", optional = true }
+bzip2 = { version = "=0.6.1", optional = true }
+sha2 = { version = "=0.11.3", optional = true }
+reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "native-tls", "system-proxy"], optional = true }
+rquickjs = { version = "=0.15.0", default-features = false, features = ["std"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+debug = 0
+
+# The engine for the word rules is C: without this it is many times slower in a trial build.
+[profile.dev.package."*"]
+opt-level = 2
+
+[workspace]

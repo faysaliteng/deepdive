@@ -106,7 +106,6 @@ fn dialog(op: &str, a: &Value) -> Answer {
 }
 pub fn image(op: &str, a: &Value, body: &[u8]) -> Answer { let _ = body; sys::image(op, a, body) }
 
-fn held() -> &'static Mutex<HashMap<u64, sys::Hold>> { static H: OnceLock<Mutex<HashMap<u64, sys::Hold>>> = OnceLock::new(); H.get_or_init(Default::default) }
 pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     let (part, name) = op.split_once('.').unwrap_or((op, ""));
     match (part, name) {
@@ -117,7 +116,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         ("app", "theme") => { let t = match text(a, "t") { "light" => Some(Theme::Light), "dark" => Some(Theme::Dark), _ => None }; on_main(move |a| a.set_theme(t))?; none() }
         ("app", "open") => { let u = text(a, "url"); if !u.is_empty() { if !["https://", "http://", "mailto:", "x-apple.systempreferences:", "ms-settings:"].iter().any(|s| u.starts_with(s)) { return Err(Fault::new("EACCES", "this kind of address is not opened")); } sys::open(u) } else { sys::open(text(a, "path")) } } ("app", "reveal") => sys::reveal(text(a, "p")),
         ("allow", "ask") => sys::ask(text(a, "k")),
-        ("power", "hold") => { let h = sys::hold(yes(a, "screen"))?; held().lock().unwrap().insert(int(a, "id"), h); none() } ("power", "free") => { held().lock().unwrap().remove(&int(a, "id")); none() }
+        
         _ => { let (op, a, b) = (op.to_string(), a.clone(), body.to_vec()); on_main(move |app| sys::call(app, &op, &a, &b))? }
     }
 }

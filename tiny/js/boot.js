@@ -7,5 +7,5 @@ bridge.on('!', (e) => { if (e && e.over) return; if (process.listenerCount('unca
 const builtin = (n) => { const m = n.replace(/^node:/, ''); if (m === 'electron') return require('./electron'); if (m === 'pngjs') return require('./png'); if (Object.prototype.hasOwnProperty.call(modules, m)) return modules[m]; return null; };
 module.exports = { builtin, run(load) {
   if (self.location.search === '?part') { self.onmessage = ({ data }) => { const port = { postMessage: (m) => self.postMessage({ m }), on() {}, once() {} }; Object.assign(modules.worker_threads, { isMainThread: false, parentPort: port, workerData: data.workerData }); try { load(data.file); self.postMessage({ over: true }); } catch (e) { self.postMessage({ over: true, error: String((e && e.message) || e) }); } }; return; }
-  bridge.listen().catch(oops); try { if (hello.script) { process.argv.splice(1, 1, hello.script); load(hello.script); } else load(modules.path.join(hello.root, 'app', 'main.js')); } catch (e) { oops(e); if (hello.script) process.exit(1); }
+  bridge.listen().catch(oops); try { if (hello.script) { process.argv.splice(1, 1, hello.script); load(hello.script); } else load(hello.main || modules.path.join(hello.root, 'app', 'main.js')); } catch (e) { oops(e); if (hello.script) process.exit(1); }
 } };
