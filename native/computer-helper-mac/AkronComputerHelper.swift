@@ -2097,7 +2097,7 @@ final class Track {
     var others: [Like] = [], wrong = 0.0, own = 0.0 // `own`: how far the thing itself mostly is from the look that is kept of it
     /// One picture more: where the thing is now. False: it is not to be seen; for a moment it is taken to go on as it went.
     func next(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ shown: UInt64, _ pt: Double, _ now: Date) -> Bool {
-        let dt = wasAt > 0 && shown > wasAt ? Swift.min(200, Double(shown - wasAt) * Reflex.tick) : 0; wasAt = shown; let gone = now.timeIntervalSince(seenAt)
+        let dt = wasAt > 0 && shown > wasAt ? Swift.max(8, Swift.min(200, Double(shown - wasAt) * Reflex.tick)) : 0; /* no screen is faster than 8 ms */ wasAt = shown; let gone = now.timeIntervalSince(seenAt)
         // The first look may be for a thing that has gone on since the picture the AI saw.
         if first {
             let far = 260 * pt * Swift.max(1, Swift.min(2.5, age)), b = best(p, w, h, stride, at.x, at.y, far: far, pull: stands * 0.12 / far); if b.off > Swift.max(20, stands * 0.75) { return false }
@@ -2146,6 +2146,8 @@ final class Track {
         go(0, 0); for i in to.indices where miss[i] == 0 { if let w = ways[i].first(where: { w in !best.contains(w.c) }) { best[i] = w.c } }; return best
     }
     var aim: Aim? = nil // the window its moves go to, beside the person
+    /// So many points the pointer may be ahead of what was seen: as far as the thing reaches, so that a speed or a delay that is wrong for one picture does not take it off the thing.
+    var lead: Double { reach * watch.pointsW / Double(Swift.max(1, watch.width)) }
     func again(hold: Bool, click: Bool, pid: pid_t, until: Date) -> Track { let t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: until); t.pace = pace; t.seenAt = seenAt; t.pick = pick; t.lately = lately; t.first = first; t.wasAt = wasAt; t.stands = stands; t.others = others; t.own = own; return t }
 }
 final class Follow {
@@ -2176,14 +2178,14 @@ final class Follow {
     func go(_ t: Track, _ seen: CGPoint, _ v: (x: Double, y: Double), _ shown: UInt64) {
         lock.lock(); let still = now1 === t, isDown = down; lock.unlock(); if !still { return }
         if elsewhere(t.pid) { end("another app came to the front"); return }
-        let now = mach_absolute_time(), since = now > shown ? Double(now - shown) * Reflex.tick : 0, ahead = hypot(v.x, v.y) > 0.02 ? since + 18 : 0, to = CGPoint(x: (seen.x + v.x * ahead).rounded(), y: (seen.y + v.y * ahead).rounded())
+        let now = mach_absolute_time(), since = now > shown ? Double(now - shown) * Reflex.tick : 0, fast = hypot(v.x, v.y), ahead = fast > 0.02 ? Swift.min(since + 18, t.lead / fast) : 0, to = CGPoint(x: (seen.x + v.x * ahead).rounded(), y: (seen.y + v.y * ahead).rounded())
         acting.lock(); defer { aimed = nil; acting.unlock() }; targetPid = nil; aimed = nil; if beside { let no = aimOwn(to, t.pid, &t.aim, keep: 0.1); if !no.isEmpty { end(no); return }; if let g = grip, g.taken { g.letGo() } }
         if t.hold && !isDown { postMouse(.mouseMoved, to, .left); sleepMs(3); postMouse(.leftMouseDown, to, .left, clicks: 1); lock.lock(); down = true; done = 1; lock.unlock() } else if hypot(to.x - posted.x, to.y - posted.y) >= 1 { postMouse(isDown ? .leftMouseDragged : .mouseMoved, to, .left) }
         lock.lock(); posted = to; lags.append(since); if lags.count > 200 { lags.removeFirst() }; spots.append([Int(to.x), Int(to.y), Int(Date().timeIntervalSince(began) * 1000)]); if spots.count > 60 { spots.removeFirst(20) }; let over = now1 !== t && now1 == nil, d = down; if over { down = false }; lock.unlock(); if over && d { lift(t, to) }
     }
     func start(_ req: [String: Any]) throws -> [String: Any] {
         let wants = Date().addingTimeInterval(Swift.max(0.2, Swift.min(120, num(req["ms"], 10000) / 1000))), hold = (req["hold"] as? Bool) == true, click = (req["click"] as? Bool) == true, pid = pid_t(Int(num(req["pid"], 0)))
-        watch.lock.lock(); let w = watch.width, h = watch.height, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, now = watch.bgra; let asked = Int(num(req["frame"], -1)); let old = watch.given.last { $0.id == asked }; watch.lock.unlock()
+        watch.lock.lock(); let w = watch.width, h = watch.height, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, now = watch.bgra; let asked = Int(num(req["frame"], -1)); let old = watch.given.last { $0.id == asked }, late = Swift.max(0, Swift.min(0.06, -watch.keptAt.timeIntervalSinceNow)); watch.lock.unlock()
         guard w > 0, h > 0, pw > 0, now.count == w * h * 4 else { throw bad("no_frame", "no frame yet") }
         var t: Track; let use = text(req["use"]), keep = text(req["keep"])
         lock.lock(); let known = use.isEmpty ? nil : kept[use]?.again(hold: hold, click: click, pid: pid, until: wants); lock.unlock()
@@ -2201,7 +2203,7 @@ final class Follow {
             if beside { let p = CGPoint(x: ox + t.at.x * pw / Double(w), y: oy + t.at.y * ph / Double(h)), no = aimOwn(p, pid, &t.aim); if !no.isEmpty { throw bad("beside", no) }; if hold { grip = Grip(!arrow.asks(t.aim!.pid) && showsPages(t.aim!.pid)) } }
             lock.lock(); began = Date(); why = ""; done = 0; spots = []; posted = .zero; lags = []; mine = true; now1 = t; count(); lock.unlock()
         }
-        reflex.speed(true); if known == nil || keep.isEmpty { now.withUnsafeBufferPointer { b in see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) } } // a still screen sends no new picture
+        reflex.speed(true); if known == nil || keep.isEmpty { now.withUnsafeBufferPointer { b in see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time() - UInt64(late * 1000 / Reflex.tick)) } } // a still screen sends no new picture
         return ["ok": true, "kind": "follow", "reach": Int(t.reach * pw / Double(w))]
     }
     func later(_ s: Double) { lock.lock(); now1?.movedAt.addTimeInterval(-s); lock.unlock(); watch.lock.lock(); watch.lastChangeAt.addTimeInterval(-s); watch.lock.unlock() }
@@ -3661,10 +3663,10 @@ func runPlay() -> Never {
         case "beside": // windows that are made up, the front one first, and the program that is worked in; nothing is sent any more, only noted
             playWindows = ((q["list"] as? [[String: Any]]) ?? []).enumerated().map { i, d in appsLock.lock(); apps[pid_t(num(d["pid"]))] = true; appsLock.unlock(); return ScreenWindow(id: i + 1, pid: pid_t(num(d["pid"])), layer: Int(num(d["layer"])), box: box(d)) }
             beside = true; ownApp = pid_t(num(q["app"])); if playPosted == nil { playPosted = [] }
-        case "look": // the next picture of the stream, with boxes in it; then what the reflexes have sent for it. `give`: the AI got this one as number so and so, `age` seconds ago
+        case "look": // the next picture of the stream, with boxes in it; then what the reflexes have sent for it. `give`: the AI got this one as number so and so, `age` seconds ago; `late`: it comes so many ms after it was shown
             let w = Int(num(q["w"], 800)), h = Int(num(q["h"], 400)); var px = [UInt8](repeating: 255, count: w * h * 4); for d in (q["boxes"] as? [[String: Any]]) ?? [] { let c = (d["c"] as? [Any]) ?? [0, 0, 0], r = box(d); for y in Swift.max(0, Int(r.minY))..<Swift.max(0, Swift.min(h, Int(r.maxY))) { for x in Swift.max(0, Int(r.minX))..<Swift.max(0, Swift.min(w, Int(r.maxX))) { let i = (y * w + x) * 4; px[i + 2] = UInt8(num(c[0])); px[i + 1] = UInt8(num(c[1])); px[i] = UInt8(num(c[2])) } } }
             watch.lock.lock(); watch.pointsW = Double(w); watch.pointsH = Double(h); watch.originX = 0; watch.originY = 0; watch.fps = 10; watch.bgra = px; watch.width = w; watch.height = h; watch.frames += 1; watch.keptFrame = watch.frames; watch.keptAt = Date(); if q["give"] != nil { watch.given.append((id: Int(num(q["give"])), bgra: px, w: w, h: h, at: Date().addingTimeInterval(-num(q["age"])))) }; watch.lock.unlock()
-            px.withUnsafeBufferPointer { b in lookouts.see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()); follow.see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) }; lookouts.hand.sync {}; follow.hand.sync {}
+            let shown = mach_absolute_time() - UInt64(num(q["late"]) / Reflex.tick); px.withUnsafeBufferPointer { b in lookouts.see(b.baseAddress!, w, h, w * 4, shown: shown); follow.see(b.baseAddress!, w, h, w * 4, shown: shown) }; lookouts.hand.sync {}; follow.hand.sync {}
             res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
         case "later": follow.later(num(q["s"])) // the thing that is followed, and the screen, have been still for so much longer: the tests do not wait for a clock
         case "sent": follow.hand.sync {}; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []

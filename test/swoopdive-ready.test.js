@@ -171,3 +171,7 @@ test('follow: the job asks whether it is the same thing before it lets go; where
   assert.ok((await go({ x: 300 })).ok); await until(() => pc.loop.following()); assert.deepStrictEqual(pc.loop.following(), { x: 300, y: 200, hold: true }); const r = await go({ x: 305 }); assert.match(r.note, /followed already/); assert.strictEqual(x.begun.length, 1); assert.strictEqual(x.stops, 0); assert.ok((await go({ x: 500 })).ok); assert.strictEqual(x.begun.length, 2); assert.strictEqual(x.stops, 1);
   x.react.status = async () => ({ ok: true, on: false, done: 0, why: 'it was lost', spots: [] }); await until(() => { const w = pc.loop.following(); return w && w.ended && (assert.strictEqual(w.ended, 'it was lost'), true); }); assert.strictEqual(pc.loop.following(), null); await pc.end();
 });
+
+test('follow: a picture that comes late, and two close together after it, do not throw the pointer off the thing: it is never further ahead than the thing reaches', { skip: !built }, () => {
+  const late = (x, ms) => ({ ...look(at(x, 200)), late: ms }); const a = talk([DESK, look(at(100, 200)), { cmd: 'react_start', to: 'follow', x: 100, y: 200, pid: 500, ms: 8000 }, late(100, 900), late(150, 895), late(200, 800), late(250, 790), late(300, 785)]); const xs = [150, 200, 250, 300]; a.slice(4).forEach((r, i) => { const e = r.sent.at(-1); if (e) assert.ok(Math.abs(e.x - xs[i]) <= 40, `thing at ${xs[i]}, pointer at ${e.x}`); }); assert.ok(a.slice(4).some((r) => r.sent.length));
+});
