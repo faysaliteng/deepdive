@@ -5,13 +5,13 @@
 //!   args  the list of arguments. What JSON does not have: { "$": "undefined" | "NaN" | "Infinity" | "-Infinity" | "-0" }, { "$": "body" } for the bytes that came along.
 //!   answer  the same way; a function or an object with functions in it is a handle: { "$": "fn", "id": 7 }, { "$": "obj", "id": 7, "data": {…}, "fns": ["append"] }. Bytes come behind the answer.
 //! It may be called from any thread: all logic lives on one of its own, one call after the other. A promise is waited for, and others get their turn meanwhile only if they come through `start`.
-use crate::js::{Alone, Args, Date, HostKind, Obj, R, Value as J, far, set_host};
+use crate::js::{Alone, Args, Date, HostKind, Obj, R, Value as J, set_host};
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 pub type Answer = Result<(Value, Vec<u8>), Fault>;
@@ -33,8 +33,8 @@ fn logic() -> Sender<Job> {
             .stack_size(16 << 20)
             .spawn(move || {
                 let host = Rc::new(Alone::default());
+                *host.wake.borrow_mut() = Some(Arc::new(move || drop(wake.send(Box::new(|_| {})))));
                 set_host(host.clone());
-                far().on_wake(Some(Box::new(move || drop(wake.send(Box::new(|_| {})))))); // what another thread has sent waits in there, this only wakes
                 loop {
                     while host.turn() {}
                     // timers go on while nobody calls

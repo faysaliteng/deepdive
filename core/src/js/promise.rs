@@ -161,13 +161,11 @@ thread_local! {
     static NEXT: Cell<u64> = const { Cell::new(1) };
     static NOW: RefCell<Option<Vec<u64>>> = const { RefCell::new(None) };
 }
-struct Id(u64, std::thread::ThreadId, super::Far);
+struct Id(u64, std::thread::ThreadId);
 impl Wake for Id {
     fn wake(self: Arc<Self>) {
         if std::thread::current().id() != self.1 {
-            let id = self.0;
-            self.2.send(move || run(id));
-            return;
+            panic!("a promise of the logic was woken by another thread: js::far brings work of other threads back");
         }
         let id = self.0;
         if NOW.with(|n| n.borrow_mut().as_mut().map(|v| v.push(id)).is_none()) {
@@ -185,7 +183,7 @@ fn now(f: impl FnOnce()) {
 }
 pub fn run(id: u64) {
     let Some(mut t) = TASKS.with(|x| x.borrow_mut().remove(&id)) else { return };
-    let waker = Waker::from(Arc::new(Id(id, std::thread::current().id(), super::far())));
+    let waker = Waker::from(Arc::new(Id(id, std::thread::current().id())));
     let before = NOW.with(|n| n.replace(None)); // what is woken while it runs waits for its turn
     let r = t.as_mut().poll(&mut Context::from_waker(&waker));
     NOW.with(|n| n.replace(before));

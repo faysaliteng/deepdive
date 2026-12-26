@@ -14,7 +14,14 @@ pub fn to_str(n: f64) -> String {
     if n.fract() == 0.0 && n.abs() < 1e15 {
         return (n as i64).to_string();
     }
-    let e = format!("{:e}", n.abs()); // the shortest digits that read back as the same number, as in JavaScript
+    let mut e = format!("{:e}", n.abs()); // the shortest digits that read back as the same number, as in JavaScript
+    if e.len() > 14 {
+        // where two of that length do, Rust may take the upper one of two that are equally near, JavaScript the even one
+        let near = format!("{:.*e}", e.find('e').unwrap_or(2).saturating_sub(2), n.abs());
+        if near != e && near.parse() == Ok(n.abs()) {
+            e = near;
+        }
+    }
     let (m, x) = e.split_once('e').unwrap();
     let digits: String = m.chars().filter(|c| *c != '.').collect();
     let (k, n10) = (digits.len() as i32, x.parse::<i32>().unwrap() + 1);

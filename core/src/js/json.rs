@@ -124,6 +124,11 @@ impl Parser<'_> {
     }
     fn wrong(&self) -> Value {
         let Some(c) = self.t[self.i..].chars().next() else { return Value::error("SyntaxError", "Unexpected end of JSON input") };
+        match c {
+            '-' | '0'..='9' => return self.said("Unexpected number in JSON"),
+            '"' => return self.said("Unexpected string in JSON"),
+            _ => {}
+        }
         let n = s::len(self.t);
         let u = s::len(&self.t[..self.i]);
         let around = if n <= 20 { format!("\"{}\"", self.t) } else { format!("{}\"{}\"{}", if u >= 10 { "..." } else { "" }, s::slice(self.t, u.saturating_sub(10) as i64, (u + 10) as i64), if u + 10 < n { "... " } else { " " }).trim_end().to_string() };
@@ -294,7 +299,8 @@ impl Parser<'_> {
                             }
                             out.push(char::from_u32(c).unwrap_or('\u{fffd}'));
                         }
-                        Some(_) => return Err(self.said("Bad escaped character in JSON")),
+                        Some(_) if self.t[self.i..].starts_with(|c| c <= '\u{ff}') => return Err(self.said("Bad escaped character in JSON")),
+                        Some(_) => return Err(self.wrong()),
                         None => return Err(self.wrong()),
                     }
                     self.i += 1;

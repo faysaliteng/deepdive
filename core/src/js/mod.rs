@@ -3,6 +3,7 @@
 mod macros;
 pub mod date;
 pub mod events;
+pub mod far;
 pub mod fs;
 pub mod host;
 pub mod json;
@@ -16,7 +17,7 @@ mod value;
 
 pub use date::Date;
 pub use events::Emitter;
-pub use host::{Alone, Far, Host, HostKind, HostObj, builtin, clear, far, global, host, module, now, random, set_host, set_interval, set_timeout};
+pub use host::{Alone, Host, HostKind, HostObj, builtin, clear, global, host, module, now, random, set_host, set_interval, set_timeout};
 pub use promise::{Promise, all, aw, race, sleep, spawn, tick};
 pub use re::{Caps, Re};
 pub use std::cell::{Cell, RefCell};

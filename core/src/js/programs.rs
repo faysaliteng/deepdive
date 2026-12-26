@@ -1,9 +1,9 @@
 //! `require('child_process')` without Node: `spawn`, `execFile`, `spawnSync`, `execFileSync`, with the events, streams and errors that Node has for them. `builtin("child_process")` is this in an app
 //! of its own, and under Node with SWOOPDIVE_PROCESSES=rust (`node core/processes.js`, `node core/test.js <module> --processes`), so that both can be held side by side.
 //! The programs themselves are in `crate::proc`. What is not here, because nobody uses it: `pipe`, `read()`, `for await` of a stream, other encodings than UTF-8, `signal`, `uid`, more than three pipes, `fork`, `exec`.
-use super::{Cell, Emitter, Far, Obj, R, Rc, RefCell, Value, clear, far, fs, host, num, set_timeout};
+use super::{Cell, Emitter, Obj, R, Rc, RefCell, Value, clear, far, fs, host, num, set_timeout};
 use crate::proc::{self, How, Kid, Order, Said};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::time::Duration;
 
 /// Something that keeps the loop of Node going: while it is alive and nobody said `unref`
@@ -18,7 +18,7 @@ impl Keeps {
         on.set(to);
         let is = self.alive.get() && !self.loose.get();
         if was != is {
-            host().hold(if is { 1 } else { -1 });
+            far::keep(if is { 1 } else { -1 });
         }
     }
     fn alive(&self, to: bool) {
@@ -422,8 +422,6 @@ struct Program {
     /// 'close' comes when all of them are shut and it has ended
     open: Cell<usize>,
 }
-thread_local! { static PROGRAMS: RefCell<HashMap<u64, Rc<Program>>> = RefCell::default(); }
-
 impl Program {
     fn say(&self, event: &str, args: &[Value]) {
         let me = self.me.borrow().clone();
@@ -486,7 +484,6 @@ impl Program {
                 *self.kid.borrow_mut() = None;
                 self.ended(c.map_or(Value::Null, Value::from), s.map_or(Value::Null, |s| proc::signal_name(s).map_or_else(|| Value::Null, Value::from)), None)
             }
-            Note::Closed => {}
         }
     }
 }
@@ -496,7 +493,6 @@ enum Note {
     Over(u8),
     Wrote(usize, std::io::Result<()>),
     Exit(Option<i32>, Option<i32>),
-    Closed,
 }
 
 /// How a value is named in the errors of Node, in the usual cases
@@ -578,23 +574,25 @@ pub fn spawn(file: &Value, args: &Value, o: &Value) -> R {
     let kill_with = o.get("killSignal");
     signal_of(&kill_with)?;
     let (real, list, _) = order.line();
-    let back: Far = far();
-    thread_local! { static NEXT: Cell<u64> = const { Cell::new(1) }; }
-    let id = NEXT.with(|n| n.replace(n.get() + 1));
+    // stays here until its last thread has gone
+    let program: Rc<RefCell<Option<Rc<Program>>>> = Default::default();
+    let back = far::loose({
+        let program = program.clone();
+        move |n: Note| {
+            let p = program.borrow().clone();
+            if let Some(p) = p {
+                p.heard(n);
+            }
+        }
+    });
     let started = proc::spawn(&order, move |s| {
-        let s = match s {
+        back.send(match s {
             Said::Out(w, b) => Note::Out(w, b.to_vec()),
             Said::Over(w) => Note::Over(w),
             Said::Wrote(n, r) => Note::Wrote(n, r),
             Said::Exit(c, s) => Note::Exit(c, s),
-            Said::Closed => Note::Closed,
-        };
-        back.send(move || {
-            let p = PROGRAMS.with(|p| if matches!(s, Note::Closed) { p.borrow_mut().remove(&id) } else { p.borrow().get(&id).cloned() });
-            if let Some(p) = p {
-                p.heard(s);
-            }
-        });
+            Said::Closed => return,
+        })
     });
     let (kid, bad) = match started {
         Ok(k) => (Some(k), None),
@@ -648,7 +646,7 @@ pub fn spawn(file: &Value, args: &Value, o: &Value) -> R {
         return Ok(me.into());
     }
     p.keeps.alive(true);
-    PROGRAMS.with(|x| x.borrow_mut().insert(id, p.clone()));
+    *program.borrow_mut() = Some(p.clone());
     let q = p.clone();
     soon(move || q.say("spawn", &[]));
     if limit.num() > 0.0 {

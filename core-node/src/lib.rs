@@ -9,6 +9,8 @@ use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use swoopdive_core::js::{Args, Arr, Func, Host, HostKind, HostObj, Obj, Promise, R, Value, far, set_host};
 use swoopdive_core::wire;
 
@@ -362,7 +364,49 @@ impl Node {
         help(name, args).map_or(Value::Undefined, from_js)
     }
 }
+/// How another thread wakes Node's loop. The address is only used through N-API, which allows it from every thread.
+struct Bell(n::napi_threadsafe_function);
+unsafe impl Send for Bell {}
+unsafe impl Sync for Bell {}
+impl Bell {
+    fn ring(&self) {
+        if !CLOSED.load(Ordering::Acquire) {
+            unsafe { n::napi_call_threadsafe_function(self.0, null_mut(), n::ThreadsafeFunctionCallMode::nonblocking) };
+        }
+    }
+}
+static CLOSED: AtomicBool = AtomicBool::new(false);
+thread_local! { static BELL: Cell<n::napi_threadsafe_function> = const { Cell::new(null_mut()) }; }
+unsafe extern "C" fn rung(e: n::napi_env, _: V, _: *mut c_void, _: *mut c_void) {
+    if !e.is_null() {
+        give(|| {
+            far::take();
+            Ok(Value::Undefined)
+        });
+    }
+}
 impl Host for Node {
+    fn waker(&self) -> Arc<dyn Fn() + Send + Sync> {
+        let mut f = null_mut();
+        let made = unsafe { n::napi_create_threadsafe_function(env(), null_mut(), null_mut(), text("swoopdive-core"), 0, 1, null_mut(), None, null_mut(), Some(rung), &mut f) };
+        if ok(made).is_err() {
+            return Arc::new(|| {});
+        }
+        BELL.with(|b| b.set(f));
+        self.hold(false);
+        let bell = Bell(f);
+        Arc::new(move || bell.ring())
+    }
+    fn hold(&self, on: bool) {
+        let f = BELL.with(|b| b.get());
+        if !f.is_null() {
+            unsafe { if on { n::napi_ref_threadsafe_function(env(), f) } else { n::napi_unref_threadsafe_function(env(), f) } };
+        }
+    }
+    /// As when a listener throws in Node: 'uncaughtException'
+    fn uncaught(&self, e: Value) {
+        unsafe { n::napi_fatal_exception(env(), to_js(&e)) };
+    }
     fn now(&self) -> f64 {
         self.ask("now", &[]).num()
     }
@@ -400,18 +444,6 @@ impl Host for Node {
     fn builtin(&self, name: &str) -> Value {
         self.ask("builtin", &[text(name)])
     }
-    fn hold(&self, more: i32) {
-        thread_local! { static HELD: Cell<i32> = const { Cell::new(0) }; }
-        let (was, is) = HELD.with(|h| (h.get(), h.replace(h.get() + more) + more));
-        let line = LINE.with(Cell::get);
-        if !line.is_null() && (was > 0) != (is > 0) {
-            unsafe { if is > 0 { n::napi_ref_threadsafe_function(env(), line) } else { n::napi_unref_threadsafe_function(env(), line) } };
-        }
-    }
-    /// As when a listener throws in Node: 'uncaughtException'
-    fn uncaught(&self, e: Value) {
-        unsafe { n::napi_fatal_exception(env(), to_js(&e)) };
-    }
     fn module(&self, name: &str) -> Option<Value> {
         match help("module", &[text(name)]) {
             Ok(v) => Some(from_js(v)),
@@ -420,35 +452,8 @@ impl Host for Node {
     }
 }
 
-thread_local! { static LINE: Cell<n::napi_threadsafe_function> = const { Cell::new(null_mut()) }; }
-/// One thing that another thread has sent, in a turn of its own
-unsafe extern "C" fn from_far(e: n::napi_env, _: V, _: *mut c_void, _: *mut c_void) {
-    if !e.is_null() {
-        give(|| {
-            far().turn();
-            Ok(Value::Undefined)
-        });
-    }
-}
-/// Other threads wake the loop of Node through this. It does not keep the loop going; `hold` does, while something is under way.
-fn listen_to_far() {
-    struct Line(n::napi_threadsafe_function);
-    unsafe impl Send for Line {} // it is made for other threads
-    let mut line = null_mut();
-    unsafe {
-        n::napi_create_threadsafe_function(env(), null_mut(), null_mut(), text("swoopdive-core"), 0, 1, null_mut(), None, null_mut(), Some(from_far), &mut line);
-        n::napi_unref_threadsafe_function(env(), line);
-    }
-    LINE.with(|l| l.set(line));
-    let line = Line(line);
-    far().on_wake(Some(Box::new(move || {
-        let line = &line;
-        unsafe { n::napi_call_threadsafe_function(line.0, null_mut(), n::ThreadsafeFunctionCallMode::nonblocking) };
-    })));
-}
 unsafe extern "C" fn ended(_: *mut c_void) {
-    far().on_wake(None);
-    LINE.with(|l| l.set(null_mut()));
+    CLOSED.store(true, Ordering::Release);
     ENV.with(|e| e.set(null_mut()));
 }
 #[unsafe(no_mangle)]
@@ -456,8 +461,7 @@ pub unsafe extern "C" fn napi_register_module_v1(e: n::napi_env, exports: V) -> 
     static LIB: std::sync::Once = std::sync::Once::new();
     LIB.call_once(|| std::mem::forget(unsafe { n::setup() }));
     ENV.with(|x| x.set(e));
-    listen_to_far();
-    unsafe { n::napi_add_env_cleanup_hook(e, Some(ended), null_mut()) }; // behind the line: the hooks run backwards, so nobody uses it when it is gone
+    unsafe { n::napi_add_env_cleanup_hook(e, Some(ended), null_mut()) };
     let mut h = null_mut();
     if ok(unsafe { n::napi_run_script(e, text(include_str!("help.js")), &mut h) }).is_err() {
         return exports;

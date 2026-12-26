@@ -1,11 +1,11 @@
 //! What the logic stands on: the clock, timers, chance, and what is not written in Rust yet. Under Node (core-node) all of it is Node's own, so that the clocks and fakes of the
 //! tests hold here too; in an app of its own it is `Alone`.
-use super::{Args, Func, Obj, R, Value};
+use super::{Args, Func, Obj, R, Value, far};
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -59,6 +59,12 @@ pub trait Host {
     /// setTimeout, setInterval; what comes back goes to `clear`
     fn timer(&self, ms: f64, repeat: bool, f: Rc<dyn Fn()>) -> Value;
     fn clear(&self, t: &Value);
+    /// What another thread calls so that this one calls `far::take`, once for each time
+    fn waker(&self) -> Arc<dyn Fn() + Send + Sync> {
+        Arc::new(|| {})
+    }
+    /// Whether something of another thread is still to come: the process does not end until then
+    fn hold(&self, _on: bool) {}
     /// `new Date(utc).getTimezoneOffset()`, in minutes
     fn offset(&self, utc: f64) -> f64;
     /// A name of the global object: "Intl", "AbortController", "fetch"
@@ -67,42 +73,9 @@ pub trait Host {
     fn builtin(&self, name: &str) -> Value;
     /// A module of SwoopDive that is not ported yet
     fn module(&self, name: &str) -> Option<Value>;
-    /// So many more (or fewer) things are under way that a program waits for before it ends: a process that runs, a pipe that is read. For Node, whose loop ends by itself.
-    fn hold(&self, _more: i32) {}
     /// Something was thrown where nobody can catch it: a listener of an event
     fn uncaught(&self, e: Value) {
         eprintln!("swoopdive-core: nobody caught {e:?}");
-    }
-}
-
-/// The way back from other threads. Taken on the thread of the logic (`far()`), it goes to any other one; what is sent runs on the first, in its order, each in a turn of its own.
-#[derive(Clone, Default)]
-pub struct Far(Arc<FarData>);
-type FarJob = Box<dyn FnOnce() + Send>;
-#[derive(Default)]
-struct FarData {
-    jobs: Mutex<VecDeque<FarJob>>,
-    wake: Mutex<Option<Box<dyn Fn() + Send>>>,
-}
-thread_local! { static FAR: Far = Far::default(); }
-pub fn far() -> Far {
-    FAR.with(Clone::clone)
-}
-impl Far {
-    pub fn send(&self, f: impl FnOnce() + Send + 'static) {
-        self.0.jobs.lock().unwrap().push_back(Box::new(f));
-        if let Some(wake) = &*self.0.wake.lock().unwrap() {
-            wake();
-        }
-    }
-    /// For the host: what is called, on the thread that sends, for each thing that was sent; then the host calls `turn`. None: nobody is woken any more.
-    pub fn on_wake(&self, f: Option<Box<dyn Fn() + Send>>) {
-        *self.0.wake.lock().unwrap() = f;
-    }
-    /// For the host: runs the next thing that was sent. False when there is none.
-    pub fn turn(&self) -> bool {
-        let job = self.0.jobs.lock().unwrap().pop_front();
-        job.map(|f| f()).is_some()
     }
 }
 thread_local! { static HOST: RefCell<Option<Rc<dyn Host>>> = const { RefCell::new(None) }; }
@@ -148,6 +121,8 @@ pub fn clear(t: &Value) {
 /// Without Node: a loop of our own. `run_until` turns it until a promise is settled.
 #[derive(Default)]
 pub struct Alone {
+    /// How another thread ends the wait of the loop; without it the loop looks by itself every few milliseconds
+    pub wake: RefCell<Option<Arc<dyn Fn() + Send + Sync>>>,
     queue: RefCell<VecDeque<Box<dyn FnOnce()>>>,
     timers: RefCell<Vec<Timer>>,
     next: Cell<u64>,
@@ -162,10 +137,16 @@ struct Timer {
 impl Alone {
     /// One turn: what is due. False when nothing was.
     pub fn turn(&self) -> bool {
-        let mut any = far().turn();
+        let mut any = false;
         while let Some(f) = { self.queue.borrow_mut().pop_front() } {
             f();
             any = true;
+        }
+        if any {
+            return true;
+        }
+        if far::take() {
+            return true;
         }
         let due = {
             let mut t = self.timers.borrow_mut();
@@ -202,6 +183,9 @@ impl Alone {
     }
 }
 impl Host for Alone {
+    fn waker(&self) -> Arc<dyn Fn() + Send + Sync> {
+        self.wake.borrow().clone().unwrap_or_else(|| Arc::new(|| {}))
+    }
     fn now(&self) -> f64 {
         SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
     }
