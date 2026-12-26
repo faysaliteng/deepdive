@@ -39,8 +39,8 @@ test('memory off in the middle of a job: nothing more is learned from it', async
   const x = desk(); const o = await x.job('reply to Kim, always sign with Sam'); await x.set({ memory: false }); assert.strictEqual(o.memory.keep({ text: 'Always signs with Sam' }).ok, false); await x.set({ memory: true }); assert.ok(o.memory.keep({ text: 'Always signs with Sam' }).ok); x.finish(); await x.idle(); await x.service.close();
 });
 
-test('mouse in the background: every AI works like that, not only the ones with live video; to be shown something comes first', async () => {
-  const x = desk({ settings: { mode: 'background' } }); await x.job('write down the names in Notes'); const at = async (a) => { const n = x.runs.length; await x.tools.call('swoopdive_start', { task: 'write down the names', app: 'Notes', ...a }); return x.runs[n].mode; }; assert.strictEqual(await at({}), 'background'); assert.strictEqual(await at({ show: true }), 'show'); await x.set({ mode: 'drive' }); assert.strictEqual(await at({}), undefined); x.finish(); await x.idle(); await x.service.close();
+test('mouse in the background: the AIs with live video work like that; Claude Code and the others keep the pointer, because what is sent behind the window does not reach a page in Safari', async () => {
+  const x = desk({ settings: { mode: 'background' } }); await x.job('write down the names in Notes'); const at = async (a) => { const n = x.runs.length; await x.tools.call('swoopdive_start', { task: 'write down the names', app: 'Notes', ...a }); return x.runs[n].mode; }; assert.strictEqual(await at({}), undefined); assert.strictEqual(await at({ show: true }), 'show'); x.finish(); await x.idle(); await x.service.close();
   const y = desk({ live: true, settings: { mode: 'background' } }); assert.strictEqual((await y.job('write down the names in Notes')).mode, 'background'); await y.idle(); await y.service.close();
 });
 
