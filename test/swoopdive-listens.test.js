@@ -54,7 +54,9 @@ test('a job listens: when its lines led to something it has not seen, and nobody
 });
 
 test('a job listens: when its lines changed nothing and nobody speaks, the AI hears of that after a few seconds and not after a minute', async () => {
-  const x = made(['click Play\nlisten\n', 'listen\n', 'done Next | Done.']); const t0 = Date.now(); const run = x.run('Listen to the voice and do what it says'); while (x.asked.length < 2 && Date.now() - t0 < 12000) await rest(30); assert.strictEqual(x.asked.length, 2); assert.ok(Date.now() - t0 > 7000, 'it had time to begin'); assert.match(x.asked[1], /8 s: nobody has said anything yet, and your lines changed nothing/); x.said('Now.'); await run;
+  const x = made(['click Play\nlisten\n', 'listen\n', 'listen\n', 'done Next | Done.']); const t0 = Date.now(); const run = x.run('Listen to the voice and do what it says'); const until2 = async (n) => { while (x.asked.length < n && Date.now() - t0 < 12000) await rest(30); assert.strictEqual(x.asked.length, n); };
+  await until2(2); assert.ok(Date.now() - t0 > 2500 && Date.now() - t0 < 5000, 'first the question about the screen'); assert.match(x.asked[1], /3 s: nobody has said anything yet\. Before you go on, one question only/); assert.doesNotMatch(x.asked[1], /changed nothing/, 'what it began may still begin');
+  await until2(3); assert.ok(Date.now() - t0 > 7000, 'it had time to begin'); assert.match(x.asked[2], /8 s: nobody has said anything yet, and your lines changed nothing/); x.said('Now.'); await run;
 });
 
 test('a job listens: as long as nothing is made ready, the AI is reminded with a new screen that nothing happens by itself, three times at most; with a line made ready it is not', async (t) => {
