@@ -74,6 +74,8 @@ function measure() {
   const ends = new Set([...document.querySelectorAll('#done time')].filter(seen).map((e) => Math.round(R(e).right))); if (ends.size > 1) bad.push('the times of the steps do not stand in one column');
   const t = document.getElementById('t'); if (asking || !seen0('field')) { /* no field */ } else if (!t.value) { const s = document.createElement('span'); s.textContent = t.placeholder; const c = getComputedStyle(t); for (const k of ['font', 'letterSpacing']) s.style[k] = c[k]; s.style.position = 'fixed'; s.style.whiteSpace = 'nowrap'; document.body.append(s); if (R(s).width > t.clientWidth - parseFloat(c.paddingLeft)) bad.push(`“${t.placeholder}” does not fit into the field`); s.remove(); } else { const rows = t.clientHeight / parseFloat(getComputedStyle(t).lineHeight); if (rows > 4.1) bad.push(`the field has ${rows.toFixed(1)} lines`); if (rows < 1.9) bad.push('the field does not grow'); }
   if (b.height + 20 > (innerHeight + 1) / size) bad.push(`it is taller (${Math.round((b.height + 20) * size)}) than its window (${innerHeight})`);
+  if (document.documentElement.dataset.shows === 'step' && box.classList.contains('work')) for (const id of ['done', 'job', 'next', 'thought', 'skill', 'sends', 'away']) if (seen0(id)) bad.push(`only the current step is wanted, and #${id} is there`); if (box.classList.contains('work') && document.getElementById('facts').children.length && !seen0('facts')) bad.push('the claims are not there');
+  if (seen0('stop') && seen0('title') && R(document.getElementById('stop')).bottom <= R(document.getElementById('title')).top + 1) bad.push('Stop stands above the title');
   if (box.classList.contains('over')) bad.push('it has to be scrolled'); if (Number(getComputedStyle(box).opacity) < 1 && (box.matches('.ask, .bad, .asking') || ['answer', 'plan', 'watch'].some(seen0))) bad.push('a question shines through');
   return { bad: [...new Set(bad)], height: Math.round(b.height + 20), time: document.getElementById('time').textContent, invites: t.placeholder };
 }
@@ -95,7 +97,7 @@ async function through(letters, found, tongues) {
 /** Runs in the page: a screen of its own height, so that the same is measured on every computer. */
 const tall = (n) => `Object.defineProperty(screen, 'availHeight', { get: () => ${n}, configurable: true }); 0`;
 /** Every size and width of the bar and of the box, and in each of them every theme and design. The page is loaded anew for each size, so the box has all its steps again. */
-const SOME = { bar: ['rest', 'asks and writes', 'many files and both', 'bad', 'has called'], box: ['works', 'paths', 'all at once, and written', 'confirm', 'asks', 'files and words'], ask: ['asks, with the number'] }; const SIZES = [60, 80, 100, 120, 140];
+const SOME = { bar: ['rest', 'asks and writes', 'many files and both', 'bad', 'has called'], box: ['works', 'paths', 'all at once, and written', 'confirm', 'asks', 'files and words', 'checks facts'], ask: ['asks, with the number'] }; const SIZES = [60, 80, 100, 120, 140];
 async function inAllLooks(jobs, found) {
   const w = new BrowserWindow({ width: 440, height: 148, show: false, frame: false, transparent: true, useContentSize: true, webPreferences: { preload: path.join(UI, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false } }); const js = (t) => w.webContents.executeJavaScript(t);
   for (let j = jobs.shift(); j; j = jobs.shift()) {
